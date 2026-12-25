@@ -1,0 +1,236 @@
+## 1. The requirements
+
+- [x] 1.1 The delta spec adds three `task-execution` requirements: *An artifact carries a
+      changed path as the tree holds it*, *A path git cannot store as the tree holds it is
+      unreadable* and *A changed file that names a filter is unreadable*
+- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of them
+
+## 2. Choose the shape, against the consumers
+
+- [ ] 2.1 Enumerate every consumer of `ChangedFile` — `carried()`, `undone()`, the publish path,
+      the handoff rendering, the outcome record — and what each does with `content`
+- [ ] 2.2 Choose what `content: string` becomes, on that evidence: a union discriminated on
+      kind, where a file carries bytes, a link its target and a submodule a commit id; or a byte
+      buffer for every kind, with the entry's mode beside it
+- [ ] 2.3 Confirm the chosen shape makes a consumer that ignores a kind fail to compile rather
+      than fail at runtime
+
+## 3. The read
+
+- [ ] 3.1 Once the worker has exited, and before the status read in `changes()`, the Igor
+      writes `* -filter` to the clone's `info/attributes`, so that neither that read nor
+      staging runs a filter driver: `git status` runs one on a file whose size an edit left
+      unchanged. The status read gets `--ignore-submodules=dirty`, because without it git runs
+      `git status` inside each submodule, and with it a filter that the submodule's own
+      configuration defines
+- [ ] 3.1a The Igor then adds each changed path to the index of its own clone with `git add`,
+      except each path already known to be unreadable (3.5), a file whose attributes name a
+      filter (3.1d), a removal and a submodule. A removal comes from the status read and is
+      never staged, because `git add` fails on a path whose removal is already staged, as after
+      `git rm` or a merge that brought in a deletion. Before staging, the Igor removes an
+      `index.lock` that a killed git command of the worker's left in the clone, because `git
+      add` fails on every path while it is there. A submodule is staged with `git
+      update-index`, because a second `git add` of a moved submodule runs `git status` inside
+      it. The staging passes `-c core.safecrlf=false`, because where git configuration sets it
+      to `true`, `git add` refuses a file whose line endings it could not convert back
+- [ ] 3.1b Paths reach `git add` literally and as bytes, with `git --literal-pathspecs add
+      --pathspec-from-file=- --pathspec-file-nul`, since a file named `*` would otherwise stage
+      others, and reach `git update-index` through `-z --stdin`. One path git refuses fails the
+      whole command, so the Igor then stages the others without it. A path git refuses is
+      unreadable (3.5)
+- [ ] 3.1c After staging, the Igor reads each entry's mode, and a regular file's blob, back
+      from its clone's index. This read of the index must be byte-exact on names, and must not
+      pair a removal with an addition as a rename, so give it the `-z` and `--no-renames` flags
+      that the status read already has
+- [ ] 3.1d Find the files whose attributes name a filter driver, twice: before the worker
+      starts, once any merge is made, and after the worker exits. For each one the index holds
+      before the worker starts, save its index entry and the object id `git hash-object
+      --no-filters` gives its bytes. After the worker exits, a changed regular file whose
+      attributes name a driver is unreadable, with the filter as the reason, unless its bytes
+      still match its saved id. Where they do, never stage it: put its saved entry back in the
+      index, with the mode the file now has. The handoff and the message name the filter in the
+      form #120 uses for a path, which markup in the name cannot alter
+- [ ] 3.1e Ask for the attributes three ways, and count a driver that any of them names: from
+      the working tree, with `git check-attr -z --stdin filter`; and from the commit the run
+      started from and the base commit it merged, each read into a temporary index with
+      `GIT_INDEX_FILE=<temporary> git read-tree <commit>` and asked with `git check-attr
+      --cached`. A value of `unset`, `unspecified` or `set` names no driver. After the worker
+      exits, first remove the clone's `info/attributes`, because it overrides `.gitattributes`
+      and the worker may have written one. Then ask, then write 3.1's line, and only then read
+      the status or stage. Pass `-c attr.tree=` too, because the worker can set `attr.tree` in
+      the clone's `.git/config`, and git then reads the attributes from the tree it names. `git
+      check-attr` runs no driver
+- [ ] 3.2 `changes()` reports a symbolic link by its target, read as bytes with `readlink`,
+      since a target need not be valid UTF-8, rather than by following it — a link to a missing
+      path is carried, not skipped
+- [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
+      names after 3.1's staging, not as a deletion. `changes()` runs no git command in the
+      submodule's directory, which the Igor's clone leaves empty
+      ([#127](https://github.com/adamstallard/igor/issues/127))
+- [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 with the bytes of the blob
+      3.6 describes, never decoded as text
+      ([#67](https://github.com/adamstallard/igor/issues/67))
+- [ ] 3.5 `changes()` gives #120's unreadable entry, with the reason, to each path that *A path
+      git cannot store as the tree holds it is unreadable* names. The reasons are: a nested
+      repository, which it finds before staging and never stages; files in a submodule that is
+      not checked out (3.5d); a path git refused to stage; and a conflict left alone (3.5a). A
+      changed file whose attributes name a filter gets such an entry too (3.1d). #120's code
+      then does the stop, the handoff, the naming and the record. A path gone from the working
+      tree is a removal, never one of these
+- [ ] 3.5a `merge()` records, for each path git leaves unmerged, whether the index holds a
+      version from both sides (stages 2 and 3), whether the file on disk holds conflict
+      markers, and the bytes or the link target on disk. `changes()` reports a path that had no
+      markers as a conflict left alone in two cases: both sides have a version and the bytes or
+      target are still the same, or git made the name up and the path is still on disk. A name
+      git made up is a path followed by either `~HEAD` or `~<the base commit's id>`, and
+      neither side's commit holds it. The handoff then names the path without the ending too.
+      Record it in `merge()`, because a worker that stages its edits clears the stages. A
+      submodule needs no comparison. If its directory is as the merge left it, which is empty,
+      `git update-index` refuses it, and the handoff gives the unresolved conflict as the
+      reason. If the worker checked it out, the commit it is at is the worker's resolution
+- [ ] 3.5c `conflictPrompt` tells the worker about a conflict without markers (3.5a), after its
+      sentence on a file one side deleted. The text may be reworded so long as it says which
+      paths stop the run if left alone, and how to resolve a file under a name git made up:
+
+      ```text
+      Other conflicted paths can have no markers. A file that each side renamed is on disk under both names: delete the one you do not want, and if you delete the base branch's name, declare that deletion as you would any base change you undo. If one side turned a file into a link or a directory, git puts the other side's version beside it under a made-up name such as `a~HEAD`: keep what you want at the original name and delete the made-up one. Any other path without markers, such as a binary file, a symbolic link or a submodule, is as the merge left it. If you leave such a path as it is, or leave a made-up name on disk, nothing is published and a person is asked to resolve it.
+      ```
+
+- [ ] 3.5d For each gitlink in the index, list the submodule's directory. Where it holds
+      anything and has no `.git` entry, the submodule is unreadable. This reads one directory
+      and runs no git command there
+- [ ] 3.6 `changes()` reports a regular file as the blob that 3.1's `git add` stores for it.
+      Where a built-in conversion applies (the `core.autocrlf` setting, or an `eol=`, `text`
+      or `ident` attribute), the artifact then holds the bytes git stores, not the checkout's
+
+## 4. The publish
+
+- [ ] 4.2 `CodeHost.resolve` and the tree requests send modes `120000` and `160000` for a link
+      and a submodule, beside the `100644` and `100755` they already send
+- [ ] 4.3 A submodule is sent as a commit id, not a blob
+
+## 5. The comparison
+
+- [ ] 5.1 `undone()` compares a submodule by the commit its gitlink names, and a symbolic link
+      by its target
+- [ ] 5.2 As it stands, `undone()` passes over a path that has the same blob at the merge base
+      and on the base, taking it that the base changed only its mode. Do not let that skip
+      reach a submodule, which has no blob: a comparison that found two absent blobs equal
+      would treat every gitlink as equal to every other. Test a resolution that puts a
+      submodule back at the commit the submodule named before the base changed it, where the
+      worker wrote no revert declaration for the path under *A base change is undone only where
+      the resolution says so*: the resolution is refused
+- [ ] 5.3 A base change to a symbolic link or a submodule that the resolution keeps is not
+      flagged as undone ([#134](https://github.com/adamstallard/igor/issues/134))
+- [ ] 5.4 Confirm `undone()` needs no change for a path whose line endings git converts, once
+      section 3's read carries what git stores: `undone()` then compares the stored blob the
+      resolution publishes with the stored blob the base holds. `undone()` keeps comparing what
+      is published, never the checkout's bytes, as *A base change is undone only where the
+      resolution says so* states
+
+## 6. Tests
+
+- [ ] 6.1 A symbolic link added, modified and deleted by a worker, each carried
+- [ ] 6.1a A file the worker removed with `git rm`, one it renamed with `git mv` and one whose
+      deletion a merge of the base brought in: each removal carried, and the run is not handed
+      off
+- [ ] 6.2 A dangling symbolic link carried rather than skipped — the reachable cause of
+      [#115](https://github.com/adamstallard/igor/issues/115)
+- [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published;
+      and one the worker checked out and moved, carried at the commit the worker moved it to,
+      on a first staging and a second, with a filter defined in the submodule's own
+      configuration that does not run
+- [ ] 6.4 Four runs, each with a real merge that leaves one path in conflict and a worker that
+      leaves that path alone. The path is a submodule, a symbolic link, a binary file, or a
+      text file with the attribute `-merge`. Each run publishes nothing, its handoff names the
+      path and says that the conflict was not resolved, and its recorded outcome holds no
+      removal of the path
+- [ ] 6.4a A submodule that a merge left unmerged and whose directory the worker deleted: its
+      removal is published
+- [ ] 6.4b A symbolic link and a binary file that a merge left in conflict and the worker
+      replaced: what the worker wrote is published. A submodule in conflict that the worker
+      checked out: it is carried at that commit. A file that the artifact's branch deleted and
+      the base changed, which the worker leaves on disk: that copy is published. A file each
+      side renamed to another name, where the worker deletes the copy under the name the branch
+      gave it: the copy under the base's name is published
+- [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
+- [ ] 6.5a A changed file at mode `100755` carried at that mode, on a new artifact and on a
+      resolution
+- [ ] 6.6 A run that created or changed a nested repository, one with a commit and one without,
+      publishes nothing, and its handoff and recorded outcome name the path. The Igor's index
+      gains no gitlink for it
+- [ ] 6.6a A worker runs `git init` in a directory that holds a tracked file and adds a file
+      there: the artifact carries the added file, and nothing is reported as a nested
+      repository
+- [ ] 6.7 A run that created or changed a nested repository, and changed a regular file, calls
+      neither `codeHost.produce` nor `codeHost.resolve`. Four cases: a nested repository with
+      no commit; one whose every file is as its commit holds it; one with an untracked file;
+      and one with a file changed since its commit
+- [ ] 6.7b A submodule the worker checked out and edited without committing: the submodule is
+      not among the run's changes, a run that changed another file publishes that file, and no
+      git command ran inside the submodule
+- [ ] 6.7c A file with attribute `working-tree-encoding=UTF-16` and no byte order mark, which
+      `git add` refuses: the run publishes nothing, and its handoff names the file. With
+      `core.safecrlf` set to `true` in the clone's `.git/config`, a file with CRLF line endings
+      under `* text` is staged and published
+- [ ] 6.7d A worker writes a file into the empty directory of a submodule: the run publishes
+      nothing, and its handoff names the submodule
+- [ ] 6.7e Two real merges, one where a side replaced a file with a link and one where it
+      replaced the file with a directory, while the other side edited the file. The worker
+      leaves the file under the name git made up, and in a second case edits it there: nothing
+      is published, and the handoff names both paths. The worker deletes that file: the
+      artifact carries the link or the directory
+- [ ] 6.7f A worker killed for a limit that left an `index.lock` in the clone: the recorded
+      outcome names the paths it changed
+- [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
+      is the evidence the widening broke nothing
+- [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
+      change for a path the worker never touched, and the stored bytes, with LF line endings,
+      for one it edited. `git status` shows nothing for the untouched paths although their
+      checked-out bytes differ from the stored blobs, so the test asserts on what is published
+- [ ] 6.10 In a repository where a file was committed with CRLF line endings and `* text=auto`
+      was added afterwards without renormalising: a path a merge brought in, which the worker
+      never touched, stages to the blob already stored, and a one-line edit publishes one
+      changed line
+- [ ] 6.11 A file whose attributes name a filter driver that the `.git/config` of the Igor's
+      clone defines, edited so that its size does not change: the driver's program does not
+      run, in the status read or in staging
+- [ ] 6.11a With the driver defined in no configuration, each of these stops the run, and the
+      handoff names the file and the filter: a new file whose attributes name a filter; a
+      changed one; a changed one whose line in `.gitattributes` the worker removed; and a
+      changed one whose filter is turned off by a `.git/info/attributes` that the worker wrote.
+      Where the filter's name holds a backtick, nothing in it renders as markup
+- [ ] 6.11b With the driver defined in the global configuration, so that the checkout holds
+      what the filter produced: a file the worker left alone, whose modification time the test
+      sets, does not stop the run, and the artifact holds its stored blob. The same for one
+      that a merge brought in
+- [ ] 6.12 Each of 6.1–6.7f and 6.9–6.11b mutation-checked. Each is also observed red before its
+      fix, except one that tests what `main` already does, as 6.5a and 6.6a may
+
+## 7. Documentation
+
+- [ ] 7.1 `docs/architecture.md` §6.7.3 rewritten rather than deleted: the gap is retired, and what
+      it records about why reading as `utf8` produces a plausible wrong file is the clearest
+      statement of that hazard in the repository
+- [ ] 7.2 §8 item 12 removed from the same file's list of work agreed in principle, as done
+- [ ] 7.3 §6.7.2a, which describes how the tree is read, says what the read now carries
+- [ ] 7.4 Rewrite the other places that say a binary is published corrupted. Remove
+      `docs/architecture.md` §6.7.2b's false negative, where `undone()` misses a binary
+      restored to the merge base because the corrupted content read from the binary never
+      hashes to the base's blob: it no longer happens. Make README's *Point a role only at work
+      that is text* and `docs/deployment.md`'s warning that a role's work has to be text say
+      that a binary is carried byte for byte
+- [ ] 7.5 Make README and `docs/deployment.md` say what happens in a repository that stores
+      files through a filter, such as Git LFS or a filter that encrypts: the Igor runs no
+      filter, so a run whose worker created or changed such a file publishes nothing and hands
+      the item off. Say too that the Igor does not notice filtered content that a worker copies
+      or moves to a file no filter covers
+
+## 8. Boundaries
+
+- [ ] 8.1 Build this change once [#120](https://github.com/adamstallard/igor/pull/120) has
+      merged, on its code: 3.5 reuses its unreadable entry, its handoff and its lost-claim
+      message, and adds the reason to the entry, so that the handoff and the message give it.
+      On `main` a dangling link cannot be read, so #120 alone would refuse it, and this change
+      carries it (6.2). #120's tests use a file without read permission, which `git add`
+      refuses too, so they still pass
