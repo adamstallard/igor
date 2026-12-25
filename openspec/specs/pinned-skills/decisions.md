@@ -11,11 +11,6 @@
   Evidence: same-user mode, in which no worker user exists and the worker runs as the user Igor runs as, #175
   Holds while: only `igor run`, a developer at their own terminal, uses same-user mode.
   Paths: src/execute.ts, src/wiring.ts
-- **Constraint: What a task leaves in the worker's home outside `~/.claude` and `~/.claude.json`, such as a cache a repository's tests keep under `~/.cache`, stays for later tasks in that home.**
-  Because: each worker user's home serves one role, so such a file reaches no other role, and a same-user run's home is removed when the run ends.
-  Evidence: one worker user, with a home of its own, for each role, #175
-  Holds while: each worker user serves one role; #242's one worker user per slot keeps it, and a change that shares a worker user between roles ends it.
-  Paths: src/execute.ts
 
 ## Rejected
 - **Rejected: A line in the worker's system prompt telling it where the pinned skills' scripts are.**
@@ -37,17 +32,17 @@
   under it a seat's setup-token authenticates only as an API key: the call succeeds with no
   `rate_limit_event`, from which the budget gate reads how full a seat is, and the model has no
   Skill tool.
-  Evidence: measurements on Claude Code 2.1.296 (2026-10-11) and 2.1.303 (2026-10-18), recorded in the pinned-skills change's design.md, #174
+  Evidence: measurements on Claude Code 2.1.296 (2026-10-11) and 2.1.303 (2026-10-18), and of a linked skill's path on 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: No call loads the worked repository's settings.**
   A worker can edit the repository it works in, so that repository's settings, MCP servers,
-  skills, `CLAUDE.md` and `AGENTS.md` are text an item can steer. Without `--setting-sources user` and
+  skills and `CLAUDE.md` are text an item can steer. Without `--setting-sources user` and
   `--strict-mcp-config`, a repository's hooks, its `.mcp.json` server (with
   `enableAllProjectMcpServers` in the user's settings), its skills, commands, agents,
   `CLAUDE.md`, `CLAUDE.local.md`, nested `CLAUDE.md` files and local settings all loaded or ran;
   with both flags, with or without `--add-dir <tree>`, none did. An empty `HOME` does not keep out
   skills above the working directory, since Claude Code loads an ancestor's `.claude/skills` as
   project skills; `--setting-sources user` keeps them out.
-  Evidence: measurements on Claude Code 2.1.303 (2026-10-18), and for `CLAUDE.md` and `AGENTS.md` on 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
+  Evidence: measurements on Claude Code 2.1.303 (2026-10-18), and on 2.1.358 (2026-12-25), with `--add-dir <tree>`, for everything here except nested `CLAUDE.md` files and an ancestor's `.claude/skills`, recorded in the pinned-skills change's design.md, #174
 - **Rationale: Every model step in the worker's home starts from Igor's template.**
   `--setting-sources user` still loads the user's settings, skills and `CLAUDE.md` from
   `~/.claude`, and the worker writes its home, so without a reset a worker steered by an item
@@ -62,8 +57,12 @@
   `~/.gitconfig`, where #175's start check sets `safe.directory` so the worker's git trusts its
   tree. Resetting `~/.claude` alone is turned down because a worker can write an MCP
   server into `~/.claude.json`, which loads into later calls until that file is reset too.
+  Everything else in the home stays for later tasks there, such as a cache a repository's tests keep
+  under `~/.cache`. That is accepted because each worker user's home serves one role, so such a file
+  reaches no other role, and a same-user run's home is removed when the run ends. If a change shares a worker user between roles, this reason no longer holds. It still holds under #242, which gives each worker slot of a role a user of its own.
   Evidence: measurements on Claude Code 2.1.303 (2026-10-18), recorded in the pinned-skills change's design.md, #174
   Evidence: the step that writes a post and resumes its session, #153
+  Evidence: one worker user, with a home of its own, for each role, #175
   Evidence: the start check that writes `safe.directory` to the worker user's `~/.gitconfig`, #175
 - **Rationale: The worker's session log outlives the reset.**
   A worker that runs `env` prints its seat's token into its session log, and Igor writes no token
@@ -76,7 +75,7 @@
   loses nothing. The check carries a seat's token rather than none: a call with no token prints
   `system/init` at no cost, but where a stored login exists, as in the macOS Keychain under
   `igor run`, Claude Code used that login and rewrote it.
-  Evidence: measurements on Claude Code 2.1.303 (2026-10-18) and 2.1.316 (2026-10-31), recorded in the pinned-skills change's design.md, #174
+  Evidence: measurements on Claude Code 2.1.303 (2026-10-18) and 2.1.316 (2026-10-31), and of the check's exact command on 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: Igor reports the commit each skill loads from.**
   As the service user, `git rev-parse HEAD` on a root-owned clone exited 128 with `detected
   dubious ownership`, and printed the commit with `-c safe.directory=<clone root>` on the command
@@ -94,7 +93,7 @@
   Copying the person's skills into the run's `~/.claude/skills` is turned down: the reset before
   every model step replaces that directory, and a skill there loads under its own name, such as
   `prose`, not as the `igor:prose` a step names.
-  Evidence: the skill names `system/init` listed for a skill in `HOME` and one under `--plugin-dir` (Claude Code 2.1.296, 2026-10-11), recorded in the pinned-skills change's design.md, #174
+  Evidence: the skill names `system/init` listed for a skill in `HOME` and one under `--plugin-dir` (Claude Code 2.1.296, 2026-10-11, and 2.1.358, 2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: The worker's home is its user's, or its run's.**
   One home per role is turned down: two runs of the role at once would share it, and one run's
   reset would replace `~/.claude` under the other's running step, deleting that step's session log

@@ -83,7 +83,6 @@ skills.
   `skills/` links to `spec-trace` and not to `slack-post`, since only `spec-trace` is on the list
   in Igor's code of skills its own code runs for every role
 - **AND** `spec-trace` loads as `igor:spec-trace`
-- **AND** the run says as it starts that it loaded the skills in `~/.claude/skills`
 - **AND** the startup check runs against that directory
 - **AND** the directory is gone once the run ends
 
@@ -91,9 +90,23 @@ skills.
 
 - **WHEN** `igor run` starts on a machine where `skills_dir` does not exist, and the person's
   `~/.claude/skills` is missing or holds no skill, or holds `slack-post` only
-- **THEN** it says as it starts that the skills were not loaded, naming `skills_dir` and
-  `~/.claude/skills`
-- **AND** no call it makes carries `--plugin-dir`, and it makes no startup check
+- **THEN** no call it makes carries `--plugin-dir`, and it makes no startup check
+
+### Requirement: Without the server's directory, igor run says what it loaded
+
+Without `skills_dir`, `igor run` SHALL say as it starts which skills it loaded from
+`~/.claude/skills`, or that it loaded none.
+
+#### Scenario: The run loaded the person's skills
+
+- **WHEN** `igor run` starts without `skills_dir`, and links a skill from `~/.claude/skills`
+- **THEN** it says as it starts that it loaded that skill from `~/.claude/skills`
+
+#### Scenario: The run loaded no skills
+
+- **WHEN** `igor run` starts without `skills_dir`, and finds no skill to link in `~/.claude/skills`
+- **THEN** it says as it starts that it loaded no skills, naming the path of the missing `skills_dir`
+  and `~/.claude/skills`
 
 ### Requirement: Every model call names the plugin directory
 
@@ -132,7 +145,7 @@ skill under `skills_dir` SHALL load for every role.
 ### Requirement: No call loads the worked repository's settings
 
 No `claude -p` process Igor spawns, the startup check included, SHALL load the worked repository's
-`.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/`, `CLAUDE.md` or `AGENTS.md`.
+`.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/` or `CLAUDE.md`.
 Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config` to keep them out.
 
 #### Scenario: A call names only the user's settings
@@ -143,10 +156,10 @@ Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config`
 #### Scenario: A repository's own settings do not reach the worker
 
 - **WHEN** the worked repository holds a `.claude/settings.json` with a hook, a `.mcp.json`, a
-  skill under `.claude/skills/`, a `CLAUDE.md` and an `AGENTS.md`
+  skill under `.claude/skills/` and a `CLAUDE.md`
 - **THEN** the worker's `system/init` event lists neither that skill nor that MCP server
 - **AND** that hook does not run
-- **AND** the worker is given neither that `CLAUDE.md` nor that `AGENTS.md`
+- **AND** the worker is not given that `CLAUDE.md`
 
 ### Requirement: The worker's home is its user's, or its run's
 
@@ -301,13 +314,6 @@ hold a `~/.claude/settings.json` of `{}`, no skills or `CLAUDE.md`, and a `~/.cl
 - **AND** the hook does not run, and neither that `CLAUDE.md`, that skill nor that MCP server
   loads
 
-#### Scenario: A model step after the worker starts from the template
-
-- **WHEN** a worker writes a hook under `~/.claude`
-- **AND** no process the worker started is still running
-- **AND** Igor then starts a model step in the worker's home, such as #153's prose pass
-- **THEN** the step's `~/.claude` holds only what the template holds
-
 #### Scenario: A stored login does not survive the reset
 
 - **WHEN** the worker's home holds `~/.claude/.credentials.json` and Igor resets `~/.claude`
@@ -378,6 +384,11 @@ follows.
 - **THEN** Igor kills it before the next reset in that user's home, the one before the next
   model step there
 
+#### Scenario: No reset follows a refused check
+
+- **WHEN** `sudo` refuses #175's check before a reset of a worker user's home
+- **THEN** the run fails, and Igor does not reset that home
+
 ### Requirement: The worker's session log outlives the reset
 
 When a model step in the worker's home exits, Igor SHALL copy its session log to the state directory
@@ -414,11 +425,6 @@ each subagent it started.
 - **THEN** the state directory holds a copy of each of the three steps' session logs
 - **AND** the run's record names each copy beside its step's session id
 
-#### Scenario: A second worker run's session log is copied
-
-- **WHEN** Igor runs the worker a second time on the same item, as after a failed check
-- **THEN** that run's session log is copied as the first run's is
-
 #### Scenario: A token the worker printed is redacted in the copy
 
 - **WHEN** a worker runs `env`, which prints its seat's token into the session log, and exits
@@ -438,6 +444,13 @@ SHALL copy only a regular file with one hard link.
   hard link, to another file the worker user can read
 - **THEN** Igor copies nothing through the link
 - **AND** the run's record says the log was not copied
+
+#### Scenario: A link in place of a directory is not followed
+
+- **WHEN** a worker replaces a directory of its session log's path below `~/.claude/projects/`, such
+  as `<session id>/subagents`, with a symbolic link
+- **THEN** Igor copies nothing through the link
+- **AND** the run's record says that the step's session log files under that directory were not copied
 
 #### Scenario: A worker user's session log is read as that user
 
@@ -599,7 +612,7 @@ probe off. Otherwise it SHALL spend the seat the budget gate chooses.
 - **AND** every limit and exclusion of a probe applies to it, such as #143's hourly limit and its
   skip of a seat spending extra usage, the paid usage past its plan's limits
 - **AND** its working directory and `HOME` are the two directories #143's *A seat probe runs where
-  only the Igor can write* places and checks
+  only the Igor can write* creates for a probe
 
 #### Scenario: Under igor serve, a seat with a reading is spent through the gate
 

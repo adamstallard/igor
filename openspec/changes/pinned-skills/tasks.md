@@ -45,11 +45,14 @@
 
 - [x] 0.4 Run the startup check's exact command from task 3.1, `--tools ""` included, against a plugin
       with one skill. `system/init` lists the skill (design.md, *Measured on 2026-12-25*)
-- [ ] 0.5 Once the Claude Code version the server runs is known, repeat each measurement of task
-      0.3 on it, and record in `design.md` any result that differs from 2.1.303's. Where one of
-      task 0.3's stop conditions then holds, stop as that task says. Start with what Claude Code's
-      changelog says has changed since: how `--setting-sources` excludes a settings file (2.1.314),
-      how `claude -p` writes `~/.claude.json` (2.1.318), and how a plugin's skills load (2.1.325)
+- [ ] 0.5 Once the Claude Code version the server runs is known, repeat each measurement of task 0.3
+      on it, and record in `design.md` any result that differs from 2.1.303's. Where one of task
+      0.3's stop conditions then holds, stop as that task says. On 2.1.358, two of them are measured
+      again and hold: a linked skill's path, and what `--setting-sources user` and
+      `--strict-mcp-config` keep out (design.md, *Measured on 2026-12-25*). Start with two that are
+      not measured again: that a worker cannot write under `skills_dir`, and that a call uses only
+      its seat's token beside a stored login, since 2.1.318 changed how `claude -p` writes
+      `~/.claude.json`
 - [x] 0.6 Read the skill listing sent to the model where a different `prose` sits in `HOME`'s
       `.claude/skills/`, and see whether a `SKILL.md` can declare hooks. `igor:prose` keeps the pinned
       skill's description, and such hooks run only once the skill is used (design.md, *Measured on
@@ -384,6 +387,3 @@ check exits 78 wherever it runs.
       ```
       Igor never uses a stored Claude login. Every seat has a token, and each call gets only its seat's token, in its environment; docs/seats.md, "Getting the token", shows how to create one. Before every model step in a worker's home Igor replaces ~/.claude and ~/.claude.json from its template, which deletes any login stored there, so don't log the service user or a worker user in to Claude.
       ```
-- [ ] 5.5 When this change is archived, move `model/` to `openspec/specs/pinned-skills/model/` and
-      point `.github/workflows/tla-pinned-skills.yml`'s paths and working directory there, so
-      TLC keeps running once the change's directory moves under `archive/`

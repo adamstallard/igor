@@ -70,10 +70,10 @@ manager's links under `skills/`.
 | `--bare --plugin-dir <dir>` | `igor:prose`, `igor:bug-hunter`. No home skills. |
 | `--plugin-dir <dir>`, no `--bare`, with a `prose` in `HOME`'s `.claude/skills` and a repository skill in the working directory | `prose` and the repository's skill, beside `igor:prose` and `igor:bug-hunter` |
 
-- **A plugin skill's name carries the plugin's name**, so a same-named skill elsewhere loads
-  under a different name, and `system/init` listed both. A step that asks for `igor:prose`
-  therefore cannot be given the other copy. This is inferred from the names, not measured: the
-  skill listing sent to the model was not read (task 0.6).
+- **A plugin skill's name carries the plugin's name**, so a same-named skill elsewhere loads under a
+  different name, and `system/init` listed both. A step that asks for `igor:prose` therefore cannot
+  be given the other copy. The skill listing sent to the model held both too (*Measured on
+  2026-12-25*).
 - **The plugin loads under `--bare`** and appears in the event's `plugins` list.
 
 ### What holds whichever flag is used
@@ -250,6 +250,16 @@ rest.
   pinned `prose` declared a `SessionStart`, a `Stop` and a `PreToolUse` hook. In the calls that did
   not use the skill, none ran. In a call where the local server's answer told Claude Code to use it,
   the `PreToolUse` hook ran.
+- **A linked skill loads with its path under the plugin directory.** The manager installs each skill
+  as a link into a clone. With such a link under the plugin's `skills/`, `system/init` listed
+  `igor:prose`, and the model was given the link's path as the skill's base directory, not the
+  clone's.
+- **`--setting-sources user` and `--strict-mcp-config` keep out the worked repository's hooks, MCP
+  server, skills, commands, agents and local settings, as on 2.1.303.** The repository held one of
+  each, a `CLAUDE.md` and a `CLAUDE.local.md`, and the user's settings held
+  `{"enableAllProjectMcpServers": true}`, without which Claude Code would not start the repository's
+  MCP server by itself. Each call named the repository with `--add-dir`. Without the flags all of
+  them loaded or ran, and with both flags none did.
 - **Claude Code wrote nothing in `HOME` outside `~/.claude` and `~/.claude.json`** (task 0.7), in a
   call that started a subagent, a call that resumed it, and the startup check's.
 - **A step's session is more than one file when it starts a subagent** (task 0.8). The session wrote
@@ -257,10 +267,13 @@ rest.
   `<session id>/subagents/`. A resumed call added no file.
 - **A project's memory lives under `~/.claude/projects/`** (task 0.8): `system/init` named
   `~/.claude/projects/<project>/memory/` as the memory path.
-- **`--setting-sources user` keeps out the working directory's `CLAUDE.md` and `AGENTS.md`.** Claude
-  Code reads an `AGENTS.md` where there is no `CLAUDE.md`, or where the user's settings ask for
-  both. With settings asking for both, a call without `--setting-sources user` and
-  `--strict-mcp-config` sent the text of both files, and a call with those two flags sent neither.
+- **The worker, as Igor's code on `main` starts it, is given the worked repository's conventions,
+  and `--setting-sources user` and `--strict-mcp-config` take them away.** Each call ran in a git
+  repository with the arguments `claudeWorker` in `src/execute.ts` passes, less the outbox and the
+  allowed tools. Without the two flags, Claude Code sent the model the repository's `CLAUDE.md`, its
+  `AGENTS.md` where there was no `CLAUDE.md`, and both where `CLAUDE.md` imported `AGENTS.md`. With
+  them it sent none of these. Igor's own prompt does not carry either file or tell the worker to
+  read it.
 
 ## Decisions
 
@@ -291,8 +304,8 @@ rest.
    `CLAUDE.md` or home skills.** This is a Constraint in the decision record
    (`openspec/specs/pinned-skills/decisions.md`), with the condition under which it holds. No
    same-named skill replaces `igor:<name>` in the skill listing sent to the model (*Measured on
-   2026-12-25*). `docs/deployment.md` tells the operator to keep the service user and the worker
-   user (#175) free of hooks, a `CLAUDE.md` and home skills, and why (task 5.3).
+   2026-12-25*). `docs/deployment.md` tells the operator to keep the service user free of hooks, a
+   `CLAUDE.md` and home skills, and why the worker user (#175) needs no such care (task 5.3).
 7. **One plugin directory for every role.** *Rejected:* a plugin directory per role, each to
    install, pin and check.
 8. **Every call excludes the worked repository's own settings, with `--setting-sources user` and
@@ -722,7 +735,8 @@ How the reset works:
 - **What persists:** everything else in the home: `~/.gitconfig`, where #175's start check sets
   `safe.directory` so the worker's git trusts a tree the service user owns, and the files a
   repository's tests cache in the home. Such a file can steer later tasks in that home. The decision
-  record holds that as a Constraint, with the condition under which it holds.
+  record's Rationale for *Every model step in the worker's home starts from Igor's template* says
+  why that is accepted.
 
 Resetting `~/.claude` alone, a fresh, empty home for every task, and keeping a stored login are
 turned down in the decision record's Rationale for *Every model step in the worker's home starts
@@ -801,10 +815,11 @@ skills are (task 4.1).
 
 ### Session log copies when executions overlap: the TLA+ model
 
-Under decision 38 an execution's end deletes earlier executions' copies. Where two executions of
-one item run at once, whether an end can delete a copy Igor must keep depends on
-how they interleave. `model/LogCopies.tla` checks it with TLC, the TLA+ model checker,
-and CI runs it (`.github/workflows/tla-pinned-skills.yml`).
+Under decision 38 an execution's end deletes earlier executions' copies. Where two executions of one
+item run at once, whether an end can delete a copy Igor must keep, one of a running execution's or
+of the latest to start on the host, depends on how they interleave.
+`openspec/specs/pinned-skills/model/LogCopies.tla` checks it with TLC, the TLA+ model checker, and
+CI runs it (`.github/workflows/tla-pinned-skills.yml`).
 
 The model holds one item's executions, numbered in the order they start. Each runs on one host,
 makes its copies while it runs, and then ends, or stops because its Igor process
@@ -821,8 +836,8 @@ execution of it ends*, named in the model above the invariant and below in paren
   later-started execution on its host has ended after it (the same scenario, and *A crashed
   execution's log copies go when the next execution ends*).
 
-Each rule decision 38 relies on is a boolean constant in the model, TRUE as specified.
-Each file in `model/negative/` sets one to FALSE, and TLC must find the violation it names:
+Each rule decision 38 relies on is a boolean constant in the model, TRUE as specified. Each file in
+`negative/` beside it sets one to FALSE, and TLC must then find the violation listed for that file:
 
 | Rule turned off | File | Violation |
 | --- | --- | --- |
@@ -845,6 +860,17 @@ selects copies on the host where the execution ended.
 
 Each item names its owner. "This change" means this change's authors.
 
+- **How a worker is given the worked repository's conventions** (Adam). A repository's `CLAUDE.md`
+  or `AGENTS.md` says how to work in it. Igor's code on `main` gives a worker that text (*Measured
+  on 2026-12-25*). Decision 8 keeps it out, because a worker can edit those files, and nothing in
+  this change takes its place. The requirement *No call loads the worked repository's settings*
+  names only `CLAUDE.md`, but its flags keep `AGENTS.md` out too. Three ways to settle it:
+  - Igor reads both files from the base branch, which holds only merged text, and puts them in the
+    worker's prompt. This is the authors' recommendation: the worker keeps the conventions, and a
+    worker's edit reaches a later prompt only once it is merged.
+  - Igor's prompt tells the worker to read the files from its working tree. That is one line, but a
+    step after the worker would read what the worker wrote.
+  - Workers go without, and a team repeats its conventions in the role's `instructions` or in lore.
 - **How a worker with no stop API would meet *Nothing a step left running survives into the next
   reset*** (the change that adds cloud workers). A cloud Claude Code session documents none, so
   this change specifies only the local mechanism.
@@ -871,8 +897,6 @@ Each item names its owner. "This change" means this change's authors.
   no path.
 - **Whether #153's Read grant on `skills_dir` reaches the files behind a link** (#153). A skill's
   entry is a link into a clone outside `skills_dir`; #153 measures it.
-- **Issue #152's body** (this change's authors, an edit to the issue, not to this text). It states
-  the reset and the check as they were before decisions 28 and 31.
 
 ## How it composes
 
@@ -921,8 +945,7 @@ stops running as a seat.
 
 The seat probe is a `claude -p` and carries `--plugin-dir` like any other call. Under
 `igor serve` the startup check can be a seat's first probe, which #143 records and limits like any
-probe (decision 28). #143's switch of triage to `stream-json --verbose` changes the output flags,
-not `--plugin-dir`. One argument builder for every call keeps the probe's arguments and every other
+probe (decision 28). One argument builder for every call keeps the probe's arguments and every other
 call's from drifting apart (task 2.1). That builder also gives the probe
 `--setting-sources user`, which keeps out skills above its working directory (measured
 2026-10-18, above).

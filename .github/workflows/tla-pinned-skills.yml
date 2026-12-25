@@ -16,11 +16,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'openspec/changes/pinned-skills/model/**'
+      - 'openspec/specs/pinned-skills/model/**'
       - '.github/workflows/tla-pinned-skills.yml'
   pull_request:
     paths:
-      - 'openspec/changes/pinned-skills/model/**'
+      - 'openspec/specs/pinned-skills/model/**'
       - '.github/workflows/tla-pinned-skills.yml'
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
           echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
       - name: Run TLC
-        working-directory: openspec/changes/pinned-skills/model
+        working-directory: openspec/specs/pinned-skills/model
         run: |
           java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
             -workers auto -cleanup -metadir "$RUNNER_TEMP/states" \
@@ -75,7 +75,7 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
           echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
       - name: Run TLC on each negative configuration, expecting a violation
-        working-directory: openspec/changes/pinned-skills/model
+        working-directory: openspec/specs/pinned-skills/model
         run: |
           # TLC exits 12 for a broken invariant. Any other code, including 0,
           # fails this step.
@@ -91,7 +91,7 @@ jobs:
             echo "::endgroup::"
             case $code in
               12) echo "$cfg: violation found, as required" ;;
-              *) echo "::error file=openspec/changes/pinned-skills/model/$cfg::TLC exited $code; a violation was required"
+              *) echo "::error file=openspec/specs/pinned-skills/model/$cfg::TLC exited $code; a violation was required"
                  failed="$failed $cfg" ;;
             esac
           done
