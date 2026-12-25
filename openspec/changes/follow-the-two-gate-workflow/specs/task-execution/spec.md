@@ -5,9 +5,9 @@
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
 on what an artifact carries SHALL add to it, and no rule SHALL refuse a run over a path phase one
-does not carry. The one exception is the stops of #175 (`worker-user`) and #137 that `two-phase-workflow`'s
-*Phase one keeps worker-user's stops on a path it drops* lists: they still stop the run as they
-stop any run.
+does not carry. The one exception is the stops that
+`two-phase-workflow`'s *Phase one keeps worker-user's stops on a path it drops* lists: they still
+stop the run as they stop any run.
 
 #### Scenario: A phase-one revision is confined too
 
@@ -65,7 +65,7 @@ the item SHALL name the commit.
 
 - **WHEN** phase two's claim is lost after its worker finished
 - **THEN** the worker's work is committed onto the branch, after the run record that
-  `two-phase-workflow`'s *A phase two that loses its claim logs its record before its commit*
+  `two-phase-workflow`'s *Just before its push a run checks its pull request and logs its record*
   requires, and a message names what was committed
 - **AND** no review is requested, and the title, the draft state and the body below its opening
   line are unchanged
@@ -76,26 +76,20 @@ the item SHALL name the commit.
   `openspec/changes/` and one under `src/`
 - **THEN** the commit onto the branch carries the first file and not the second
 
+#### Scenario: A lost claim with an unreadable path pushes nothing
+
+- **WHEN** phase two merged the base branch into its artifact's branch, the merge left a submodule
+  unmerged, the worker left it so, and phase two's claim is lost after its worker finished
+- **THEN** no commit is added to the artifact's branch and no run record is logged, as #120's *A path
+  execution cannot read is never silently omitted* has a run publish nothing
+- **AND** the message on the item names the submodule
+
 #### Scenario: With no artifact open, the general rule for a loss applies
 
 - **WHEN** phase two runs on a fresh `-build` branch after a merged specification, no pull
   request is open for it, and the run loses its claim after its worker finished
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
   claim is lost is offered, not discarded* has it
-
-### Requirement: A lost claim pushes nothing where #137 publishes nothing
-
-Where a revision or phase two lost its claim, and #137's *A lost claim offers no partial merge and
-no empty draft* says that such a run publishes nothing, the Igor SHALL push none of the worker's
-work and log no run record: an exception to *A claim lost during a revision or phase two commits onto the open
-artifact*.
-
-#### Scenario: A phase two that lost its claim leaves an unmerged submodule's conflict in place
-
-- **WHEN** phase two merged the base branch into its artifact's branch, the merge left a submodule
-  unmerged, the worker left the submodule as the merge left it, and phase two's claim is lost after its worker finished
-- **THEN** no commit is added to the artifact's branch, and no run record is logged
-- **AND** the message on the item names the submodule, as #137 requires
 
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 

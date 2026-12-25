@@ -77,6 +77,17 @@ the function.
 
 ## Measured
 
+- **GitHub shows whether a pull request ever held a commit, and does not count what its branch gets
+  after a merge** (task 13.25). Measured on 2026-12-24, by reading public pull requests. A force push
+  leaves a `HeadRefForcePushedEvent` whose `beforeCommit` is the head it replaced
+  ([cli/cli#15337](https://github.com/cli/cli/pull/15337) has three). So whether a replaced head holds a commit can still be asked: GitHub's comparison of that
+  head with its parent answers `ahead` by 1, though the head is on no branch
+  ([850c8d1c...df86c3ef](https://github.com/cli/cli/compare/850c8d1c6f400eb0a37e24e90ab64100b6cb12e7...df86c3ef0770cf34d3fb11753589ab024025945b)).
+  After [ninetails-io/gnucash-mcp#169](https://github.com/ninetails-io/gnucash-mcp/pull/169) merged,
+  its branch `develop` went on 399 commits, and the pull request's own head stayed the commit
+  that was merged. Not measured: a push in the seconds after a merge, and how long GitHub takes to show a new head.
+  Task 1.4 measures both.
+
 - **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured
   on 2026-12-05 on [igor-throwaway-tests#34](https://github.com/adamstallard/igor-throwaway-tests/pull/34).
   The same test does not show that `latestOpinionatedReviews` leaves out a comment-only review:

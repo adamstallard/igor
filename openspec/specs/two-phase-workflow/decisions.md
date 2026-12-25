@@ -122,7 +122,7 @@
   to a person push it unread: an error the read found in the change, and a lost claim.
   Evidence: at commit 377d5ed8 the change's entry for *The worker's work is pushed before its read* gave as its only reason "so that a later cycle can run a read that waited for budget", [openspec/specs/two-phase-workflow/decisions.md at 377d5ed8](https://github.com/adamstallard/igor/blob/377d5ed8/openspec/specs/two-phase-workflow/decisions.md)
 - **Rationale: A specification that holds other paths is still a specification.**
-  The phase is read from the run records and what the branch holds (*An artifact is at
+  The phase is read from the run records and the commits the pull request has held (*An artifact is at
   phase one until phase two has published on it*). A person who pushes files writes no run record,
   so a specification onto which a person pushed other files is still at phase one. An approval of
   it is answered with a reply that names the files, and phase two does not start. No event on it goes unanswered.
@@ -167,18 +167,13 @@
   path beneath a link or with more than one hard link, a file the Igor cannot read, and a
   path #137 counts as unreadable because git cannot store it in the form the tree has it. The
   link and hard-link stops are security stops, which keep the Igor from reading through what the
-  worker controls. The others are kept with them so that a phase-one run that holds its claim
-  stops wherever any other run that holds its claim stops on a path the worker left. After a
-  lost claim, a run leaves out a file it cannot read, or a path #137 counts as unreadable, and names it in the message it
-  posts on finding its claim lost, because #120 refuses an unreadable path only for a run that
-  holds its claim. #137 has a run that lost its claim publish nothing where a merge changed that path or left
-  it unmerged, or where nothing else is left to publish.
+  worker controls. The others are kept with them so that a phase-one run
+  stops wherever any other run stops on a path the worker left, whether or not it holds its claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
-  Evidence: [#137's *A path git cannot store as the tree holds it is unreadable*](https://github.com/adamstallard/igor/blob/acaf7164eaf74cee6b7bdce4ba3de3add35d996c/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L77-L87) at commit acaf7164 says such a path counts "as a path execution cannot read", and names a nested repository, a path git refuses to stage and a path a merge left in conflict without markers, such as a submodule, that nobody has touched since
-  Evidence: [#137's *A lost claim offers no partial merge and no empty draft*](https://github.com/adamstallard/igor/blob/acaf7164eaf74cee6b7bdce4ba3de3add35d996c/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L134-L141) at commit acaf7164 says a run that lost its claim publishes nothing "where a merge changed that path or left it unmerged, or where nothing else is left to publish"
-  Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
+  Evidence: [#137's *A path git cannot store as the tree holds it is unreadable*](https://github.com/adamstallard/igor/blob/f91ebd245cf6d2f14ea446943c5e0153c1290783/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md) at commit f91ebd24 says such a path "SHALL count as one execution cannot read", and names a nested repository, a file git refuses to stage and a conflict left alone
+  Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/27ac45afb9be94e439b6213380ebcecffaacbf0d/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md) at commit 27ac45af says that a run with such a path "SHALL publish nothing, whether it holds its claim or lost it"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
   A branch a run pushed without opening its pull request, because the code
   host refused to open it, the run handed off for an error in the change or its follow-up file, or
@@ -287,91 +282,74 @@
   After a lost claim the run ends, and `main`'s rule for a lost claim offers the work as a draft
   so it is not lost.
   Evidence: `main`'s `task-execution` requirement *Work finished before a claim is lost is offered, not discarded*, [openspec/specs/task-execution/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/task-execution/spec.md)
-- **Rationale: A late request asks only for the head its record names.**
-  A review request asks for a review of the head as it stands. A run record names the commit the
-  run pushed, and a later row of it names the link commit pushed after its follow-up issues. Where a base merge
-  moved the head, the commit the record names is no longer what a reviewer would see, so no late request is made, and the next run on the artifact asks for the
-  head it pushes.
+- **Rationale: The review request is a record's last write.**
+  A review request asks for a review of the head as it stands. So it comes after the link commit, and
+  where a base merge or a person's commit moved the head it lapses, and the next run on the
+  artifact asks for the head it pushes. It lapses too where a review is there to act on, since the
+  run that acts on it asks again.
   Rejected: accepting a head whose commits since the record's are all merges of the base. A clean
   merge keeps a review already given current, but nobody was asked for one here, and the request
   would cover base commits that no read of this change covered.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that a base merge after a kill left the head unasked. The head now waits for the next
   run on the artifact, which may need a person to start it.
 - **Rationale: An artifact is at phase one until phase two has published on it.**
-  Before its push a run logs a run record naming the commit, whether the run is a phase two and
-  the texts it will publish, and pushes nothing where that write fails (*A run logs its record
-  before its push, and a failed write publishes nothing*). Phase two has published once the
-  branch holds a commit a phase two's record names as its push, or once the loop's entry saying so is in the
-  log. A phase two killed after its push is therefore past phase one at once, and a later cycle
-  makes the writes it left from its record (*A later cycle finishes the writes a run left after
-  its push*), and a phase two that loses its claim logs its record before its commit too (*A phase two that
-  loses its claim logs its record before its commit*), so no phase two runs twice on its own
-  commits. Known limit: where phase two is killed right after its push and a person rebases or squashes the
-  branch before the next cycle, the branch no longer holds the commit the run
-  record names, and the log has no entry saying that phase two has published, so the artifact counts as phase one
-  again. The title and body still describe a specification. The person's next approval gets the
-  reply that lists the code as files outside the specification and says that no build changed
-  the pull request, and a further approval has phase two build on top of that code. Putting the branch back to the
-  commit it held before the rebase lets the next cycle make the writes the killed run left, with no second build.
-  The body carries a line on the phase for people, but a person can edit the body, and a person can tidy the title, so neither
-  gives the phase. Nor do the answers phase two's workers give on whether every requirement is met,
-  which its commits record: they speak of the requirements and not of what was published.
-  Rejected: reading the phase only from the entry written after phase two's last write. That left
-  a window between the push and that entry in which the head carried phase two's code at phase
-  one, and living with it took four rules: a line marking phase two's commits with the review they
-  answer, an approval kept current through those commits, a phase two answering a change request
-  on them, and an empty commit recording the answer of a phase two that added nothing. The
-  entry then written before the push could fail without stopping the push, which left the window
-  open whenever it did. Also rejected: doing phase two on a side branch and fast-forwarding the
-  pull request's branch at the end, which only moves the window to the fast-forward, and adds a
-  sweep for abandoned branches.
-  Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to that window; the earlier reads, at 7ad5939c and 971a78a7, found a start-over trigger catching a lost-claim phase two and a killed run's own push ending its approval.
-  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) before commit 1eeca9e3 found the known limit above.
+  The run record, logged before the push, names the commit and says that the run is a phase two, and
+  the pull request shows whether it ever held that commit. So a phase two killed right after its
+  push is past phase one at once, and a rebase or squash before the next cycle does not undo
+  that, because the code host keeps the head a force push replaced.
+  The alternative to the record is a line the loop writes in its own commit's message. It arrives with the
+  push and needs no log. But the line alone does not say what the killed run still had to write, so
+  the pull request keeps a title and body that call it a specification, and a squash can drop
+  the line. The record says both, at the cost of a write that must succeed before every push.
+  The title and the body do not give the phase, since a person can edit either. Nor do the answers
+  phase two's workers give on whether every requirement is met: they speak of the requirements and
+  not of what was published.
+  Rejected: a mark written after phase two's last write. A run killed between its push and that mark
+  left code at phase one, and living with it took four rules: a line marking phase two's commits
+  with the review they answer, an approval kept current through those commits, a phase two answering
+  a change request on them, and an empty commit recording the answer of a phase two that added
+  nothing. Also rejected: doing phase two on a side branch and fast-forwarding the pull request's
+  branch at the end, which only moves the window to the fast-forward, and adds a sweep for
+  abandoned branches.
+  Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to the window before a mark written after the push; the earlier reads, at 7ad5939c and 971a78a7, found a phase two built a second time after its first run lost its claim and, with the line in the commit, that a killed run's own push ends the approval a later run would need.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
   The run record lists the follow-up issues, and the loop files them only after the run's push, when #216
-  (`lore-search`) can no longer flag the run and so withhold its texts. The loop logs each issue it files as a row of the record; the
-  commit linking them in the archived tasks follows, pushed on its own. A run that ends without
-  publishing files none, and a run killed between filings leaves the rest to a later cycle's
-  late finish, which files only the issues the record lists with no URL logged. So each issue is
-  filed once for its record. A phase two on a fresh branch killed after filing and before it
-  opened its pull request leaves no artifact for a late finish to reach, and its start-over lists
-  the same issues; so any run, before filing, looks through the item's run records for the
-  title of the follow-up file's entry, and reuses the issue a URL row gives. Where a title row
-  has no URL row, because a run was killed between its filing and that row, it reuses an issue
-  the Igor's App opened with that title and the item's reference. A `createIssue` that keeps failing stops after a day with a
-  handoff (*A late finish that still fails after a day hands off*); issue #204 also asks #173's
+  (`lore-search`) can no longer flag the run and so withhold its texts. The loop logs a
+  row before each filing and another with the issue's URL after it; the commit linking the issues in the
+  archived tasks follows, pushed on its own. A run that ends without publishing files none. A run
+  killed between a filing and its URL row leaves the first row, and the late finish
+  then looks for the issue before it files, by the identifier the row names and the issue's body
+  carries. It does not look by title, since the adapter changes a title that holds an `@`. A build opens its pull request before it files, so no
+  issue exists for a build that leaves no pull request. A `createIssue`
+  that keeps failing stops after a day with a handoff (*What cannot be written is handed off*); issue #204 also asks #173's
   breaker, which sets an item down after repeated failures, to count them.
   Rejected: filing before the push. A run killed between the filing and the push left issues no
   branch linked. Also rejected: filing after the push with no commit after it, which leaves the
   pushed archive commit unable to link the issues it ticks tasks for.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push, with no link commit after it, broke the archived tasks' links; the root-cause review at d0c8372e found the reuse rules and the unbounded `createIssue` failures among the findings that writes around the push caused; the split read at 55c00240 found that a phase two killed after filing and before opening its pull request had its issues filed twice.
-- **Rationale: A phase two that loses its claim logs its record before its commit.**
-  A lost claim's commit with no record left the artifact at phase one: the next approval started
-  phase two again on its own commits, a change request could start a phase-one revision over its
-  code, and the follow-up issues of its archive were never filed. With the record the artifact
-  is past phase one at once. Nobody is asked for review, since the lost claim's message defers
-  the item to a person, and the late finish files the archive's follow-up issues once that
-  message is answered or the pull request is merged. Where the claim was lost before the archive step, the change stays open
-  on a phase-two artifact, and a later phase-two revision archives it.
-  Rejected: accepting a second phase two after a lost claim and saying only that a phase two
-  killed after its push never runs twice. That left a lost claim's commits at phase one, the
-  window the four rules in the entry above were needed for.
-  Evidence: four of the five readers of the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the re-run after a lost claim.
-- **Rationale: A run pushes only onto a pull request that is still open.**
-  A phase two can run for hours, and a person can merge the approved specification meanwhile.
-  Code pushed onto the merged pull request's branch reaches no base branch, and the pushed commit
-  puts the artifact past phase one, so the loop would never build the specification. So just before it pushes, a run checks that its pull request is still open. A run that pushes nothing
-  leaves the artifact a merged specification, and the item's next run builds it on a fresh branch, at
-  the cost of one more worker run. The run makes the check before it writes its run record, because a record of a
-  commit never pushed would have a later cycle file the follow-up issues of an archive that no
-  branch holds.
-  Known limit: a merge between the check and the push is missed. The person then sees a merged pull
-  request whose title and body describe an implementation, while the base branch holds only the
-  specification, and the loop starts nothing more on the item. The person opens a new pull request from the merged one's branch to
-  land the code, or hands the item over again, which starts it from a new specification.
-  Rejected: moving the pushed code to a new branch and pull request in the same run, which needs
-  its own record, title and body for a case the next run already handles.
-  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) before commit 1eeca9e3 found that no rule covered a merge while phase two runs.
+- **Rationale: Just before its push a run checks its pull request and logs its record.**
+  Every run that pushes takes the same steps, a revision and a run that lost its claim included,
+  because a push with no record leaves writes that nobody knows are owed. Where a phase two that lost its claim
+  logged none, the artifact stayed at phase one, and the next approval built again on its commits. A
+  revision with none lost the follow-up issues of its archive, and its message where it was
+  killed. The cost is that a run that lost its claim cannot push while the state branch refuses
+  writes; its message then says that nothing was published.
+  The check comes first because a phase two can run for hours and a person can merge the approved
+  specification meanwhile. Code pushed onto that branch would reach no base branch. A run that pushes
+  nothing leaves the item to a new run on a fresh branch, at the cost of one more worker run.
+  Rejected: accepting a second phase two after a lost claim; and moving the finished work to a new
+  branch and pull request in the same run, which needs its own record, title and body for a case the
+  next run already handles.
+  Evidence: four of the five readers of the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the re-run after a lost claim, the read before commit 1eeca9e3 found that no rule covered a merge while phase two runs, and the read before 57f54560 found the revision's lost issues; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `LostRecord` or `RecordFirst` switched off.
+- **Rationale: A run record's commit has landed once its pull request held it.**
+  A record is written before the push, so by itself it does not show that the push was made. Nor does
+  the branch: a rebase takes a pushed commit off it, and a push just after a merge puts a commit on it that
+  no base branch will get. The pull request's own head and its force-push events answer both. So a
+  specification merged in the moment between a run's check and its push is still built on a
+  fresh branch, and a rebase just after a kill still leaves the artifact past phase one.
+  Rejected: reading the branch, which gets both cases wrong; and a row the run logs after its push,
+  which a kill between the two leaves out.
+  Evidence: on 2026-12-24 the `HeadRefForcePushedEvent` of [cli/cli#15337](https://github.com/cli/cli/pull/15337) named the head it replaced, and GitHub's compare API still answered how that head relates to its parent, though no branch held it, and [ninetails-io/gnucash-mcp#169](https://github.com/ninetails-io/gnucash-mcp/pull/169) kept its merged head while its branch went on 399 commits; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `SeesForcePush` switched off, and an issue filed for work no pull request holds with `LandedTest` switched off.
 - **Rationale: Unreviewed phase-two work stops the body promising a build.**
   A phase two pushes work with no review asked after a lost claim, and after an error
   spec-check's script reported in the change. Its commit puts the artifact past phase
@@ -405,34 +383,43 @@
   lane still apply, because each can have changed since the approval.
   Rejected: triaging a crashed build again, as #242 has it for an item with no pull request open.
   Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) after 18b96110 found this rule and #242's adoption rule disagreeing about a phase two that died before its pull request opened.
-- **Rationale: A merged artifact's late finish files only its follow-up issues.**
-  The archived tasks point at follow-up issues, and the work those issues carry outlives the
-  merge, so a merge does not cancel their filing. That holds after a lost claim too, where the
-  Igor's message on the item is still unanswered: the person who merged has accepted the work,
-  and may never answer the message. Nothing else a record lists matters once the
-  branch is merged. A pull request closed unmerged was declined, so nothing more is written, and
-  the record is marked done so that no cycle reads it again.
-  Rejected: no late finish on a merged or closed artifact, which dropped the issues of a phase
-  two killed before its filing whenever a person merged first. Also rejected: waiting for the
-  message's answer after a merge, which could leave the work the archived tasks hand to follow-up
-  issues with no issue ever filed.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the issues lost on a merge.
-- **Rationale: A late finish that still fails after a day hands off.**
-  The late finish comes before any run on its artifact, so a write that fails every cycle would
-  stop work there with no bound. After a day of failures a person is told in fixed words, and
-  the record is marked done. #173's breaker counting the failures, which issue #204 asks for, is
-  a further bound that this change does not rely on.
-  Rejected: retrying without a limit until #173 archives.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it.
-- **Rationale: A run whose texts may not be kept writes its record without them.**
-  Where a run's texts draw on a source more private than the state branch's readers, its record
-  still names the commit, the phase and whom to ask, which the phase test and the late request
-  need. Without the texts no late finish can make the writes that need them, and the
-  item cannot start over either: the push already ended the review the run answered, and a phase two's push put its
-  artifact past phase one. So a person is told which writes are left.
-  Rejected: such a run writing no record, which would leave the phase unknown after its push
-  where the run was killed or lost its claim.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found #216's private-answer runs writing records without their content.
+- **Rationale: What is still written depends on the pull request.**
+  One table serves the run and every later cycle, so a kill at any step changes who writes and not
+  what is written. The archived tasks point at follow-up issues, and the work those carry outlives
+  a merge, so a merge does not cancel their filing, even while a lost claim's message is
+  unanswered: the person who merged has accepted the work. Nothing else a record lists matters once the
+  branch is merged. A pull request closed unmerged was declined, so nothing more is written. After a
+  lost claim on an open pull request the issues wait, because the person who answers may decline the
+  work. A run killed before its pull request opened left nothing to finish, and starts over.
+  Rejected: a rule for each kind of run and each kind of end, which left out revisions and drifted
+  apart where the same case was stated twice; and dropping the issues of a merged pull request.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the issues lost on a merge; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) checks that every write a record lists is made, handed off, or has nothing left to be written on.
+- **Rationale: Each write a run record lists is made once.**
+  A write and its row are two steps, and a kill between them leaves a write with no row. So a late
+  finish looks on the code host first. It leaves the record of a run still going alone, because a run
+  that lost its claim holds nothing on the item that would show the cycle that it is still writing.
+  Rejected: accepting a handoff or a message posted twice after such a kill.
+  Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write made twice with `LooksFirst` or `SkipsLiveRun` switched off.
+- **Rationale: No run starts on an item whose run record is open.**
+  A late finish makes the writes of one record. A run started beside an open record would write a
+  second, and a title, reply or issue of the first would be late or lost. The cost is that a review given while a write
+  keeps failing waits for up to a day, after which the write is handed off.
+  Rejected: finishing only the newest record, which leaves the older one open for good; and finishing
+  several, where an older title or body could replace a newer one.
+  Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a record that never closes with `OneRecord` switched off.
+- **Rationale: What cannot be written is handed off.**
+  A late finish comes before any run on its artifact, so a write that fails every cycle would
+  stop work there with no bound. After a day a person is told in fixed words which writes are left, and
+  where those words cannot be posted either, as on a locked pull request, the cycle's report names
+  them after one day more.
+  #173's breaker counting the failures, which issue #204 asks for, is a further bound that this change
+  does not rely on. A write whose text is too private for the state branch cannot be made
+  by a later cycle at all, so it is handed off with no day's wait: its record
+  still names the commit and whether the run is a phase two, but no later cycle has the text, and the item cannot start over,
+  since the push ended the review the run answered.
+  Rejected: retrying without a limit until #173 archives; and such a run writing no record, which
+  would leave the phase unknown after its push.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it, and #216's private-answer runs writing records without their content; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `HandsOff` switched off.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as the step ends with its own seat and time, lets spend be
@@ -450,13 +437,14 @@
   credential failure on a seat other than the failing one, so that seat's condition never opens.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found no rule for which seat the outcome row names once steps run on several seats, and the read at 971a78a7 found that `main`'s `observes` (`src/conditions.ts`) counts a row toward a seat's condition only where the row names that seat.
 - **Rationale: The archive step is budgeted and confined to `openspec/`.**
-  The archive step and the read after the archive are admitted with the model run before them,
-  as the fix round is, so a reserve that the fix round spent into does not then refuse them and
-  throw the run's finished work away.
+  The archive step is a model run, so it spends like one, and the gate admits it as *A call admitted
+  with the run before it may spend into the reserve* says. Its worker is asked only to write the follow-up file and archive
+  the change. A path it changes outside `openspec/` is one that phase two's worker did not
+  write, so the step's result is refused.
   Rejected: publishing with the change unarchived, which asks a reviewer to approve a
   build whose specification is still open, and leaves the archive undone on a pull request a
   person may merge.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found the three outcomes, and the read at 971a78a7 found a reserve refusing the archive step after the fix round had spent into it.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found no rule for an archive step that the gate refuses, and the read at 971a78a7 found a reserve refusing the archive step after the fix round had spent into it.
 - **Rationale: A step the gate still refuses costs the run and not the item.**
   Where a seat still refuses a step's call after the run's wait for a cause that needs no
   person, such as a window spent until it resets, the run ends without publishing and a later

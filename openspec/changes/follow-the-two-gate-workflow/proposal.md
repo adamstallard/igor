@@ -77,14 +77,16 @@ Questions* lists two facts that nobody has measured yet, each with a fallback.
   hour. One table, in *The cause table decides how a run goes on*, gives the wait, the post and the
   end for each cause that refuses or ends a step after the worker, and every step follows it, the
   archive step included. A run that ends without publishing pushes nothing, releases its claim in
-  silence save for the handoff the table gives, and any Igor serving the role may take the item for a new run. No later cycle resumes a run's steps from before its push. Before its push a run logs a run record
-  in the execution log, holding the texts it will publish and the follow-up issues it will file,
-  and pushes nothing where that write fails; it files those issues only after its push. A later
-  cycle does only three things for a run: it asks the reviewers a killed run did not ask (a late
-  review request); it makes from the record the writes a run killed after its push left (a late
-  finish); and it runs a consistency read made due on an open artifact by a change such as a
-  base merge. A branch that holds a commit a phase two's record names as its push is past phase one, and a phase two
-  that loses its claim logs its record before its commit too. Only an approval at phase one
+  silence save for the handoff the table gives, and any Igor serving the role may take the item for a new run. No later cycle resumes a run's steps from before its push. Just before its push every
+  run, one that lost its claim included, checks that its pull request is still open and logs a run
+  record in the execution log, which lists each write it owes with its text; where the check or the
+  record fails, it pushes nothing. After the push, one table says which of those writes are
+  still made, by the state of the pull request. The run makes them, and where it has ended a later
+  cycle does, which is called a late finish. A late finish first looks on the code host whether the
+  write was already made. No run starts on an item while a record of
+  it is open. A later cycle otherwise only runs a consistency read made due on an open artifact by a
+  change such as a base merge. A pull request is past phase one once it has held the commit that a phase two's
+  record names as its push, even where a person has rebased the branch since. Only an approval at phase one
   starts a phase two, so no second phase two starts on a head carrying the first one's commits. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
 - **Until a run ends, it publishes none of its texts.** A two-phase run keeps its transcripts,
@@ -104,8 +106,9 @@ before this change archives. A change is listed where this change's deltas modif
 requirements, state an exception to one of them or rely on them, and also where another listed
 change builds on it. Four of the ten, as examples:
 
-- This change relies on #120's rules for a file in a run's tree that the run cannot read once it
-  has lost its claim: such a run leaves the file out and names it in the comment it posts.
+- This change relies on #120's rule that a run with a path it cannot read publishes nothing, whether
+  or not it holds its claim: a phase-one run stops on such a path even where the path is outside the
+  specification.
 - This change's `two-phase-workflow` delta states exceptions to two requirements, quoting the two as #143 words them: *`budget_share` is a ceiling, not a reservation* and *The reserve is untouchable*.
 - This change's `stuck-conditions` delta relies on #82's *The listing shows each condition as
   its kind defines it* and *An open condition never ends a running service*. This change adds a
@@ -151,17 +154,20 @@ Explicitly out of scope:
 ## The model
 
 `model/RunLifecycle.tla` is a TLA+ model of two-phase runs that finish in the process that
-started them. Two processes of the role take an item's runs; either can be killed between any
+started them. A second model, `model/RunRecord.tla`, follows what an ended run still owes, write by
+write. In the first, two processes of the role take an item's runs; either can be killed between any
 two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
 meanwhile. TLC checks what the code host and the execution log are left holding: nothing of a run
 that ends without publishing reaches the host; a start-over never builds on a branch an earlier run left without a pull request; a run
-killed after its push still gets its reviewers asked; an approval leads to phase two counting as
+killed after its push still gets its reviewers asked; each write a run owed after its push is made once,
+or is handed off to a person, or has no open or merged pull request left to go on, whatever step the run was killed at and whether the pull request was
+merged, closed or rebased meanwhile; no approval is built twice; an approval leads to phase two counting as
 published even where its run was killed between its push and its rewrite of the title and
 body, since a late finish makes that rewrite; and
 no phase-one run starts on a commit a phase two pushed, whether it was killed after its push or
 lost its claim.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
-constant of the model, TRUE as specified, and each configuration under `model/negative/`
+constant of its model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that
 must fail.
 
