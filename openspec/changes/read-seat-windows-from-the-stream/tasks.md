@@ -126,7 +126,7 @@
 
 ## 3. Recording
 
-- [ ] 3.1 Extend `Observation`'s `source` to `'usage' | 'limit' | 'stream'`, and add optional
+- [ ] 3.1 Add `'stream'` to `Observation`'s `source` (9.4 removes `'usage'`), and add optional
       `named` (this row is the window the event's `rateLimitType` named), `status`,
       `surpassedThreshold` and `isUsingOverage`; rows without them read exactly as today. Add an
       optional `noSession`, true or false, on the week row of a stream event, holding 2.3a's value
@@ -160,8 +160,8 @@
       later `at`. Of two rows with the same `at`, the higher figure counts as the later. Rows that name
       a model are ignored, as today (*The newer of
       two readings is the one taken later*). Never order rows by their place in the log. Test that a
-      stream row newer than a `/usage` row supersedes it, that a lower row newer than a refusal
-      lifts it, that a lower row taken before the refusal and recorded after it does not, and that the
+      newer stream row supersedes an older one, that a row with a lower figure taken after a refusal
+      lifts it, that one taken before the refusal and recorded after it does not, and that the
       run's own spend is left out of the capacity estimate's spend by `at`
 - [ ] 4.1a Work out from the log, per seat, whether it has a session window. Take the seat's `stream` rows that are session rows, or week rows with a
       `noSession` value. Among them, find the rows with the latest `at`. The seat has no session
@@ -203,8 +203,8 @@
 ## 5. Saying so, in `igor budget`
 
 - [ ] 5.1 A figure derived from a stream row names its route. The tail currently ends
-      `(usage)` or `(limit)`; for a stream row it ends as below. **May be reworded**, provided it
-      still distinguishes a stream reading from a `/usage` one:
+      with the row's source, such as `(limit)`; for a stream row it ends as below. **May be
+      reworded**, provided it still tells a `stream` row from a `limit` one:
 
       ```
       $20.00 capacity observed, from 86% used at 2026-09-27T14:02:11.000Z (worker stream)
@@ -264,7 +264,7 @@
       of it that this process started is still running; and every probe of it in the last five hours
       got an event, was refused for a usage limit or was answered with an authentication failure. A
       probe is due for any one of these reasons: a window the seat has (4.1a) has no unexpired
-      `usage` or `stream` observation; the gate holds the seat for this process's role on a reading
+      `stream` observation; the gate starts no work on the seat for this process's role because of a reading
       at 100%, at or past the line, or that puts the role at its `budget_share` ceiling (*A seat
       held by a reading is probed once an hour*); or task 6.7 asks for one, for an open credential
       condition. Where a probe is due but the overage flag, the hourly limit, a running probe or the
@@ -522,16 +522,17 @@
       `reported` from `src/capacity.ts`. Keep `readUsage`, `parseUsage`, `runUsage` and
       `hasSubscription` in `src/budget.ts`: `readAllSeats` still reads live through them, until
       #175, the first change built after #171's code lands, removes them in its task 1.10
-- [ ] 9.2 Remove `test/observe.test.ts`. Keep the `source: 'usage'` fixtures in the other tests:
-      they are existing rows, which must still be read
+- [ ] 9.2 Remove `test/observe.test.ts`, and the `source: 'usage'` fixtures in the other tests. In
+      a test that is still needed, change them to `stream` or `limit` rows
 - [ ] 9.3 Reword the remedies in `src/budget.ts` that send an operator to `igor observe`
       (`SeatVerdict`'s comment, `WindowState`'s comment, and the "run `igor observe …` on the
       owner's machine" consequence in `describeWindow`) to what starts a seat now: a reading below
       its line, from a run or the probe. Also the `whyNoFigure` comment in
       `src/capacity.ts` that says an unread seat "wants `igor observe`". Update the tests that
       assert the old text
-- [ ] 9.4 Leave `Observation.source`'s `'usage'` member in place, and test that a `usage` row is
-      still read while nothing writes one
+- [ ] 9.4 Remove `'usage'` from `Observation`'s `source`, and have `loadObservations` skip a row
+      whose `source` is neither `limit` nor `stream` (*An observation whose source Igor does not
+      know is skipped*). Test it
 - [ ] 9.5 Verify that `README.md`, `docs/deployment.md` and `docs/seats.md` name no `igor
       observe` command and no `capacity_estimate`
 

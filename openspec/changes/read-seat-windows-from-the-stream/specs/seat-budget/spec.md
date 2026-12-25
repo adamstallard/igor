@@ -273,8 +273,8 @@ of a seat is measured against its reading*.
 In a deployment that declares seats, the server running the Igors, and no other machine, SHALL
 probe a seat whose token it holds when any of these is true:
 
-- a window has no unexpired `usage` or `stream` reading, save as *A seat with no session window
-  is judged on its week alone* says;
+- a window has no unexpired `stream` reading, except the session of a seat that has no session
+  window (*A seat with no session window is judged on its week alone*);
 - a reading of it keeps the gate from starting a role's work on it, under *A seat held by a reading
   is probed once an hour*;
 - its credential condition is open: then once an hour.
@@ -1129,9 +1129,9 @@ decides only whether work starts.
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
 The line SHALL be checked against the window's newest unreset reading that names no model, of any
-source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal,
-which needs no `rate_limit_event`. An older reading governs instead where *A newer reading of an
-instance replaces an older one* names an exception.
+source: a `stream` reading, a refusal, even one that came with no `rate_limit_event`, or, wherever
+one is made, a live `/usage` read, which is never logged. An older reading governs instead where *A
+newer reading of an instance replaces an older one* names an exception.
 
 #### Scenario: Work may start once the line has risen past the reading
 
@@ -1229,20 +1229,17 @@ a larger reserve of its own.
 - **WHEN** a seat declares reserve 0 and a role drawing on it declares 0.3
 - **THEN** reporting shows the seat's line and, beside it, the line that role checks
 
-### Requirement: A new observation's source is `limit` or `stream`
+### Requirement: An observation whose source Igor does not know is skipped
 
-New observations SHALL be `limit` or `stream` only; rows already recorded as `usage` SHALL still be
-read like any other.
+When Igor reads the observation log, it SHALL skip a row whose source it does not know. The row
+SHALL bear on nothing, and Igor SHALL raise no error over it.
 
-#### Scenario: A recorded usage reading is still read
+#### Scenario: A row from an unknown source changes nothing
 
-- **WHEN** the log holds an observation with source `usage`
-- **THEN** it is read, and bears on capacity, expiry and reporting as any observation does
-
-#### Scenario: Nothing new is recorded as a usage reading
-
-- **WHEN** any observation is recorded
-- **THEN** its source is `limit` or `stream`
+- **WHEN** the log holds a `stream` row that puts a seat's week at 20%, and a later row, with a
+  source Igor does not know, that puts it at 100%
+- **THEN** Igor takes the seat's week to be at 20%
+- **AND** no error is raised or reported
 
 ### Requirement: An approximate hour is worded "back around"
 
@@ -1377,8 +1374,8 @@ fraction of its remaining window* defines. A role SHALL reference the seat it sp
 ### Requirement: An observation records how full a window was, and when it resets
 
 A capacity observation SHALL record the seat, the window, the fraction consumed, the instant it was
-taken, the instant the window resets, and its source: a usage reading (`usage`), a provider limit
-error (`limit`), or a `rate_limit_event` (`stream`). An observation of a window scoped to one model
+taken, the instant the window resets, and its source: a `rate_limit_event` (`stream`), or a provider
+limit error that no `stream` row records (`limit`). An observation of a window scoped to one model
 SHALL record that model. The reset SHALL be recorded as an instant comparable with the present.
 
 #### Scenario: One record shape for every source
@@ -1386,7 +1383,7 @@ SHALL record that model. The reset SHALL be recorded as an instant comparable wi
 - **WHEN** a reading of seat `adam`'s week is recorded from a run's stream
 - **THEN** it is a row such as
   `{"at":…,"seat":"adam","window":"week","percentUsed":86,"resetsAt":…,"source":"stream"}`, the
-  shape a `limit` or `usage` row also has
+  shape a `limit` row also has
 
 #### Scenario: A limit error becomes an observation at 100%
 
