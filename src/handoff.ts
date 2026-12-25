@@ -143,13 +143,14 @@ export function stepsFrom(
   const { written, removed } = carried(result.changed)
   if (written.length > 0) done.push(`changed ${written.length} file${written.length === 1 ? '' : 's'}`)
   if (removed.length > 0) done.push(`removed ${removed.length} file${removed.length === 1 ? '' : 's'}`)
+  const asDraft = result.artifact?.opened?.draft === true
   // An artifact that already existed was brought up to date, not opened — saying otherwise
   // tells the reader a pull request they have been reviewing for a week is new.
   if (result.artifact) {
     done.push(
       result.caughtUp === true
         ? `brought ${result.artifact.ref} up to date`
-        : `opened ${result.artifact.ref} as a draft`,
+        : `opened ${result.artifact.ref}${asDraft ? ' as a draft' : ''}`,
     )
   }
 
@@ -159,7 +160,7 @@ export function stepsFrom(
 
   switch (result.outcome) {
     case 'produced':
-      remaining.push('review the draft, finish it, or discard it')
+      remaining.push(`review ${asDraft ? 'the draft' : (result.artifact?.ref ?? 'it')}, finish it, or discard it`)
       break
     case 'nothing-to-do':
       remaining.push('all of it — nothing was changed, so this needs a person to look')

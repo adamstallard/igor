@@ -336,7 +336,6 @@ task-execution: Permitted artifact produced
 task-execution: The ceiling is reported as length
 task-execution: The check runs before the commit, not after it
 task-execution: The declaration does not reach the artifact
-task-execution: The new holder is told what exists
 task-execution: The provisioning strategy is replaceable
 task-execution: The recovered removal reaches the artifact
 task-execution: The run still says what it changed
