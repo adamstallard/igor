@@ -175,6 +175,15 @@ again or probe again* decides what happens to the condition next.
 - **THEN** the condition neither clears nor stops its scope again, and an Igor may take the probe
   with another item once it is due
 
+#### Scenario: A probe worker killed before the model answers settles nothing
+
+- **WHEN** a condition on a seat's refused credential has stopped the seat, and a probe item's worker
+  is killed, for producing nothing for too long or for running too long, before the model has
+  answered the worker once
+- **THEN** the run's row ends the item's probe row
+- **AND** the run observed nothing, so the condition neither clears nor stops the seat for a longer
+  cooldown, and the probe is due again at once
+
 #### Scenario: A voided probe item settles nothing
 
 - **WHEN** an Igor took a condition's probe item, ended it with no run row and voided its probe row
@@ -375,7 +384,7 @@ Where a condition clears without a probe, that is, other than by a probe run, ea
 naming an occurrence row from before the clear SHALL end, even one landing after the clear. Once a
 log row records the clear, those probe rows SHALL stay ended, even if the condition reopens. Where
 the row's item also has a probe row for another key, whose condition is open, the clear SHALL NOT
-end that other row. The item's run row SHALL still end it, and settle that key's condition.
+end that other row. The item's run row SHALL still end it and count as any probe row's end does.
 
 #### Scenario: A probe row holds nothing once its condition clears without a probe
 
