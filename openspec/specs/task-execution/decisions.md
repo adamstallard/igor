@@ -4,7 +4,7 @@
 - **Rejected: Keeping the seat token out of reach of what the worker runs.**
   Facing: a worker, or a test it writes, reading its own seat's token and spending or leaking that seat.
   Lost because: the token has to be in `claude`'s environment, and Claude Code hands the commands it runs `CLAUDE_PID` while `claude` runs as the same worker user, so a test reads the token from `/proc/$CLAUDE_PID/environ` whatever `ProtectProc=invisible` hides, measurements 6.1 and 6.4 (2026-10-18) recorded in design.md of the `worker-user` change, #175.
-  Instead: a worker can spend or leak its own seat and no other, and the comment on `npm test` in `templates/org.yaml` says so.
+  Instead: a worker can spend or leak its own seat and no other.
   Paths: src/execute.ts, templates/org.yaml
 
 ## Rationale
@@ -31,6 +31,7 @@
 - **Rationale: A prompt reaches claude on stdin, never in its arguments.**
   Any local user can read any process's command line, and a prompt holds the item's text and the lore its scope allows. `ProtectProc=invisible` alone is not enough: it has no effect on a kernel without per-mount `hidepid`, and the arguments would still reach `sudo`'s log line.
   Evidence: proc(5), `/proc/<pid>/cmdline`, https://man7.org/linux/man-pages/man5/proc.5.html
+  Evidence: systemd.exec(5), *ProtectProc=*, on a kernel without per-mount `hidepid=`, https://man7.org/linux/man-pages/man5/systemd.exec.5.html
   Evidence: measurements 6.5, 6.8 and 6.9 (2026-10-18), on the log line, the hidden processes and Claude Code reading its prompt from stdin, recorded in design.md of the `worker-user` change, #175
 - **Rationale: serve always has a worker user, and run never does.**
   `igor serve` is an unattended Igor working issues anyone can file, and a server whose worker user was never created would otherwise run its worker as the service user, which can read every credential the Igor holds. So `serve` has no `--same-user` flag.

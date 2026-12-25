@@ -11,20 +11,22 @@
       one does. Done on 2026-10-18: `design.md`, *Measurements*. 6.2 changed the kill (proposal,
       decision 27) and 6.5 the sudoers file (decision 28).
 - [ ] 0.3 Under the cure key `instance:<role>@<host>:sudoers`, `<host>` being the host's name,
-      record each failed `sudo` spawn of the worker, and each refused token-free `sudo -n -u
-      <worker> true` check that runs before a spawn, a later `claude -p`, one of #189's checks or
-      a kill (5.8 and 4.1). A refused check before the metadata probe, or at process exit, is not
+      record each refused token-free `sudo -n -u <worker> true` check that runs before a spawn, a
+      later `claude -p`, one of #189's checks or a kill (5.8 and 4.1). A refused check before the
+      metadata probe, or at process exit, is not
       recorded there. A cure key is the key `condition-backoff` (#101) records a failure under.
       #101's code on `main` has scopes for a role, a seat and an Igor; add the instance scope, a
       role's `igor serve` processes, as `stuck-conditions`' *A failed worker spawn is a condition
       on its instance* states it; an `igor run` of the role is not in it, nor the role's `igor
       serve` on another host. Each run row, in `src/budget.ts`, names its instance. While the
       condition is open, the instance runs the check at each cycle's start, takes no probe item,
-      and appends a condition row only where a passing check clears the condition. The stop names
-      the sudoers line for `igor-worker-<role>` and the host as the cure. The Igor does not exit
-      when the condition opens (#82). Tests: one per scenario of *A failed worker spawn is a
+      and appends a condition row only where a passing check clears the condition: a `check` row
+      with `met: false`, which says the fault was not seen, and #228's row identifier. The stop
+      names the sudoers line for `igor-worker-<role>` and the host as the cure. The Igor does not
+      exit when the condition opens (#82). Tests: one per scenario of *A failed worker spawn is a
       condition on its instance*, of *A sudoers condition clears only on a passing check at a
-      cycle's start* and of *A cycle-start check is logged only where it clears the condition*
+      cycle's start*, of *A sudoers condition has no cooldown* and of *A cycle-start check is logged
+      only where it clears the condition*
       (proposal, decisions 31 and 53)
 - [ ] 0.4 #137 (`carry-what-a-tree-holds`) is built before this change (issue #204). Build 3.3's
       publishing of a changed link as a link, on #137's code, which also decides when a nested
@@ -115,7 +117,8 @@
       `claudeWorker` (`src/execute.ts`), `runClaude` (`src/triage.ts`),
       #143's seat probe and #174's startup check where those are built. `runUsage` is not among
       them: task 1.10 removes it. The Igor writes the system prompt file before the spawn and
-      removes it after the process exits. For a process running as the worker user, it goes in a
+      removes it after the last call that uses it, resumed calls included, has exited. For a process
+      running as the worker user, it goes in a
       directory the Igor owns beside the tree, `<tree>-prompt`, mode `2750`, group the worker
       user's primary group, so the worker user can read it and not write it; never in the tree or
       the outbox. For a process running as the Igor, it goes in a directory only the Igor can
@@ -144,9 +147,11 @@
       7-character seat token starts no worker.
 - [ ] 1.10 Remove the live `/usage` read (proposal, decision 40):
       `readUsage`, `runUsage`, `hasSubscription` and `parseUsage` in `src/budget.ts`, and the
-      paths of `chooseSeat`, `budgetGate` and `renderBudget` that take a live reading through
-      them. The gate and `igor budget` then read a seat only from #143's stream and probe, which #204
-      builds before this change. Remove the
+      paths of `chooseSeat`, `budgetGate` and `renderBudget` that take a live reading through them.
+      Remove also the check in #143's probe selection (its task 6.1) that skips a seat naming no
+      token: #171's code refuses such a seat. The gate and `igor budget` then read a seat only from
+      the usage events in a run's output and from #143's probe. #143's code is built before this
+      change, in the order #204 sets. Remove the
       tests of the removed functions, and test that no `claude -p` runs `/usage`.
 
 ## 2. The tree and the outbox
@@ -167,8 +172,9 @@
       `<tree>-git` and `<tree>-prompt` as it takes `<tree>-outbox`, and also a tree-less model
       step's `igor-step-<id>` directory and its `-prompt` and `-outbox` siblings (1.4), and the
       startup sweep removes every system prompt file 1.7 left, beside a tree or in 1.7's directory
-      only the Igor can read. Test: a system prompt file left by a crash is gone after the next
-      start.
+      only the Igor can read. The in-force threshold for an abandoned tree applies to every name.
+      Test: at a start, a system prompt file older than the threshold that a crash left is removed,
+      and a newer one stays.
 - [ ] 2.4a Under `serve`, provision every tree, outbox and `<tree>-git` under
       `/var/lib/igor/trees/<role>`, never under the unit's `/tmp`, with 2.1's groups and modes,
       and have the startup sweep look only in that directory. Test: a sweep of role `dev` leaves
@@ -242,9 +248,8 @@
       deleted file would stay in the published tree. And where the deleted file was one a merge had
       left unmerged, its leftover conflict entries would make `git write-tree` fail. The one
       exception is a removal that the run must not publish because another OpenSpec change says so,
-      as #120 does for every removal of a run that lost its claim and has an unreadable path, since
-      any of them may be half of a rename to that path, and #150 for some removals in phase one of
-      its two-phase workflow: that entry stays, so the published tree still holds the file. After
+      as #150 does for some removals in phase one of its two-phase workflow: that entry stays, so
+      the published tree still holds the file. After
       the deletions, never before them, the Igor adds each changed path the run publishes to its own
       index, a submodule with `git update-index` (3.1) and any other path with `git add`. A file
       that a merge deleted and the worker wrote again is on disk, but the status shows it as both
@@ -256,8 +261,7 @@
       that tree object. Under #189 a failed check starts a second worker run, whose work can become
       a second commit on top of the first run's. The Igor then uploads the difference between the
       first commit's tree and the tree it has just written, not the list from `changes()`, which is
-      measured from before the first commit. A run that lost its claim leaves a file it cannot read
-      out of the second commit (#120), and that file stays as the first commit has it. Tests, each
+      measured from before the first commit. Tests, each
       on the published tree. It lacks a file the worker deleted, one it removed with `git rm`, and
       one that one staging added and a later model step deleted. It holds with its original content
       a file that a model step edited or deleted before one staging and a later model step restored
@@ -266,8 +270,7 @@
       and the old name of a file that the base branch and the artifact's branch each renamed; and it
       holds a file the merge deleted and the worker wrote again. After a second commit, it holds
       with its original content a file the first commit changed and the second worker run restored,
-      it lacks a file the first commit added and the second worker run deleted, and, with the claim
-      lost, it holds the first commit's version of a file that has since become unreadable.
+      and it lacks a file the first commit added and the second worker run deleted.
 - [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each component
       with `lstat`. A changed path that is itself a link is read with `readlink` and published as a
       link, on #137's code (0.4). `changes()` reads a changed file's link count with `lstat`.
@@ -286,9 +289,7 @@
       skipped. Execution stops before publishing on a path beneath a link, a file that cannot be
       opened and a file with more than one hard link, with the messages below (verbatim; Adam may
       reword at review). A run that lost its claim on the item to another Igor stops in the same
-      cases except for a file the Igor cannot open: it names the file and publishes the rest of its
-      work as a draft (#120), unless it merged the base branch or has nothing else to publish
-      (#137). A path beneath a link:
+      cases. A path beneath a link:
 
       ```
       `<path>` lies under a symbolic link, and Igor reads no file a worker changed through a link, so nothing was published
@@ -326,12 +327,19 @@
       the worker's declaration file has more than one hard link, so it was not read and nothing was published
       ```
 
-      An error parsing a file read from the worker names the file and never quotes its content.
+      The signing scripts open the files named on their command line with a plain read, so the Igor
+      names none in the tree or the outbox: it reads each itself, with these checks, and passes a
+      copy only it can write. The scripts read the changed files from the index (`design.md`,
+      *Measurements
+      of 2026-12-24*). An error parsing a file read from the worker names the file and never quotes
+      its content.
       Node's `JSON.parse` error message quotes the start of the text, so it is never passed on.
 
 - [ ] 3.5 Tests, in both modes: a hook and a `core.fsmonitor` setting in the tree do not run; a
       link to a file outside the tree is published as a link to that path, and that file's content
-      is in no `ChangedFile`, reason or record; a file under a linked directory stops the run; the Igor's checks catch a link that a model step made after the worker exited; a file with mode `000` stops a run that holds its claim; a declaration
+      is in no `ChangedFile`, reason or record; a file under a linked directory stops the run; the
+      Igor's checks catch a link that a model step made after the worker exited; a file with mode
+      `000` stops the run, whether or not it still holds its claim; a declaration
       file that is a symbolic link is not read and stops the run; the filter that a nested
       repository's configuration defines does not run; with a moved gitlink, no git command runs inside the
       submodule; a check that rewrites a changed file and tries to write
@@ -346,13 +354,13 @@
       runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, so no filter a
       worker's `.gitattributes` names is defined for them (proposal, decision
       33). A Git LFS file is then checked out and read as its pointer. If the worker changes it,
-      #137 has a run that holds its claim publish nothing. A call that needs a committer identity,
+      #137 has the run publish nothing. A call that needs a committer identity,
       such as `ClonedTree.merge()`'s `git merge`, passes the Igor's with `-c user.name=… -c
       user.email=…`, since neither the system nor the global configuration supplies one. The signing
       scripts work under both variables (`design.md`, *Measurements of 2026-12-24*). Tests: with
       `filter.lfs` defined in the global configuration and named in the tree's `.gitattributes`,
-      neither the checkout, the status read nor the staging runs it, and a run that holds its claim
-      publishes nothing if its worker changed a file for which `.gitattributes` names `filter.lfs`.
+      neither the checkout, the status read nor the staging runs it, and a run publishes nothing if
+      its worker changed a file for which `.gitattributes` names `filter.lfs`.
 
 - [ ] 3.7 `ghEnv` (`src/gh.ts`) and `gitEnv` and `networkEnv` (`src/worktree.ts`) build their
       environments from a list, as `workerEnv` does, never from `process.env` (proposal, decision
@@ -493,6 +501,12 @@
       fs.protected_hardlinks is not 1 on this host, so a worker could hard-link a file only this Igor can read into its tree. Set it with `sysctl fs.protected_hardlinks=1` and in /etc/sysctl.d, then restart.
       ```
 
+      Where the worker's git does not trust a repository the Igor owns, even after 5.2:
+
+      ```
+      git run as "<worker>" refuses a repository <igor-user> owns, so a worker could run no git command (git said: <first line of its stderr>). This Igor set safe.directory to * in ~/.gitconfig of "<worker>" and git still refuses, so fix what git names, then restart.
+      ```
+
       As the worker, an HTTP request to port 80 of `169.254.169.254` or `[fd00:ec2::254]`, made
       directly and through the worker's proxy where it has one, that gets an HTTP response
       within 2 seconds (proposal, decision 41). `<through>` is empty for a direct response, and
@@ -523,19 +537,40 @@
       this Igor could not make itself undumpable (<why>), so a crash could write its memory, seat tokens included, to disk. See docs/deployment.md, "A separate user for the worker".
       ```
 
-      The worker user's home holding `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
-      `~/.docker/config.json`, `~/.aws/credentials` or `~/.config/gh/hosts.yml`, as a file or a
-      link (proposal, decision 54); a missing file passes. Each file found gets its own line:
+      The worker user's home still holding `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
+      `~/.docker/config.json`, `~/.aws/credentials` or `~/.config/gh/hosts.yml` after 5.2a, as a
+      file or a link (proposal, decision 54); a missing file passes. Each file found gets its own
+      line:
 
       ```
-      the worker user "<worker>" has <path> in its home, a file that commonly holds credentials, and whatever the worker runs could use them. Remove it: a worker gets a credential only from this Igor. See docs/deployment.md, "A separate user for the worker".
+      the worker user "<worker>" has <path> in its home, a file that commonly holds credentials, and this Igor could not remove it, so whatever the worker runs could use them. Remove it: a worker gets a credential only from this Igor. See docs/deployment.md, "A separate user for the worker".
       ```
 
       Each refusal above exits with status 78 (0.9), which the unit's
       `RestartPreventExitStatus=` keeps from restarting.
 
 - [ ] 5.2 The check sets `safe.directory=*` in the worker user's global git configuration, as the
-      worker, where it is missing.
+      worker, where it is missing. Where the worker's git still does not trust a repository the Igor
+      owns, the check removes `~/.gitconfig` and `~/.gitconfig.lock` as 5.2a removes a file, and
+      sets it again. Where git still does not trust it, the start is refused with 5.1's message.
+- [ ] 5.2a Just before the check on the worker's home, `serve` removes the six files 5.1 lists from
+      it, as the worker user. For each, it takes the path one name at a time from the home down: the
+      home and each directory on the way get `u+rwx`; a link on the way is itself removed, and
+      nothing under it; and the file, link or directory at the end of the path is removed, a
+      directory with all it contains, after `u+rwx` on each directory inside it. A `chmod` that
+      fails does not stop the removal. For
+      each path removed, `serve` logs this line (may be reworded, but never holds the file's
+      content):
+
+      ```
+      removed <path> from the home of the worker user "<worker>": a worker gets a credential only from this Igor
+      ```
+
+      Tests, on a real directory as one user: each of the six as a file is removed and logged;
+      `~/.netrc` as a directory with an unwritable directory inside it is removed; a link in place
+      of `~/.aws` is removed and what it names is untouched; `~/.docker/config.json` in a directory
+      with mode `0500` is removed; a file the injected runner cannot remove refuses the start; a
+      `~/.gitconfig` that does not parse is replaced; and a leftover `~/.gitconfig.lock` is removed.
 - [ ] 5.3 `serve` has no `--same-user` flag, and refuses a missing worker user with 5.1's first
       refusal. `run` always runs the worker as the Igor's own user, whether or not a user named
       `igor-worker-<role>` exists on the host.
@@ -711,21 +746,20 @@ file in the service user's home. Each holds a random string and nothing else. Ne
 - [ ] 6.18 Before 8.2 ships, under the shipped unit: remove the worker user's group, then separately
       its home, and start the unit. Record whether systemd fails the unit before Igor runs (on
       `SupplementaryGroups=` and `ReadWritePaths=`), with what status and journal line, and whether
-      Igor's start check ever runs. Where systemd fails the unit first, add that status
-      (systemd.exec(5) gives 216 for a group, 226 for a path) to 8.2's `RestartPreventExitStatus=`,
-      so the unit stays failed instead of restarting every 30 seconds. Record the result in
+      Igor's start check ever runs. Where systemd fails the unit first (systemd.exec(5) gives status
+      216 for a group, 226 for a path), it restarts the unit every 30 seconds, since #82 has
+      `RestartPreventExitStatus=` name 78 alone. That is accepted: no Igor runs, and the journal
+      names what is missing. Record the result in
       `design.md`, and have 8.7's table name systemd's message for each.
 - [x] 6.19 Record what `sudo -n -l` prints, and its exit status, for a worker user with no sudoers
       entry, for one whose rule needs a password, and for the service user under 8.1's file, and
       whether a run mails root. Done 2026-12-24 (`design.md`): with no entry it exits 1 and lists
       nothing, and on Debian 12 and Ubuntu 24.04 each start mails root once where the host has a
       mail program.
-- [ ] 6.20 Before 3.7 is built, on a Linux developer's machine: run `gh auth status` as a person's
-      own login with only 3.7's list of variables, once with the login in the system keyring and
-      once in `hosts.yml`, and record whether `gh` finds it; then add `DBUS_SESSION_BUS_ADDRESS`,
-      `XDG_RUNTIME_DIR`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` one at a time and
-      record which it needs. If it needs any, the list goes back to Adam. Record the result in
-      `design.md`. The result on macOS, with the login in the keyring, is already in `design.md`.
+- [x] 6.20 Record whether `gh` finds a person's own login with only 3.7's list of variables, with
+      the login in the system keyring and in `hosts.yml`, on macOS and on Linux. Done 2026-12-24
+      (`design.md`): it does with the session bus where systemd puts it. With the bus elsewhere a
+      person sets `GH_TOKEN`, so the list stays as it is.
 
 ## 7. An automated end-to-end test
 
@@ -805,7 +839,7 @@ file in the service user's home. Each holds a random string and nothing else. Ne
       # No crash writes a process's memory, seat tokens included, to disk.
       LimitCORE=0
       # A crash is restarted; a clean exit (status 0) is not. A process that refuses to start,
-      # such as on a missing worker user, exits 78 (EX_CONFIG) and is not restarted: fix what
+      # such as on a missing sudoers line, exits 78 (EX_CONFIG) and is not restarted: fix what
       # the journal names, then start it again. A start GitHub or the model provider did not
       # answer, or where GitHub refused the App's credential, exits 1 and is retried every 30
       # seconds, slowly enough that systemd's start-rate limit does not trip.
@@ -828,8 +862,11 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         Leave `claude` in `/usr/local/bin`, where #192's image installs it and the worker user can
         run it. Install `procps` for its `pkill`, with which the Igor kills a worker's processes
         (4.1) and which start check 4 runs.
-      - `deploy/docker-compose.yml`: each service sets a stable `hostname:`, `igor-<role>`, so the
-        `<host>` of the sudoers condition's key (0.3) survives a new container. This change owns
+      - `deploy/docker-compose.yml`: each service sets `hostname:` to `${IGOR_HOST:?}-<role>`, where
+        `IGOR_HOST` is the machine's name, set in `deploy/.env`, so the `<host>` of the sudoers
+        condition's key (0.3) survives a new container and differs between two machines that run one
+        role. Compose refuses to start where `IGOR_HOST` is unset. `deploy/env.example` and the
+        container steps in `docs/deployment.md` name it. This change owns
         the file's trees volume and its `STATE_DIRECTORY` setting, which stays `/var/lib/igor`, as
         #143 sets it. A later change edits either by citing this task. Each service
         runs `igor serve <role>`, one container per role, so each container's worker user is `igor-worker-<role>`. The trees volume mounts at
@@ -903,12 +940,12 @@ file in the service user's home. Each holds a random string and nothing else. Ne
       the worker is shut out, run `sudo -u igor-worker-maintenance cat /etc/igor/env`, which must
       say `Permission denied`.
 
-      **Put no credential in a worker user's home, and add it to no `docker` group.** A
-      registry token in `~/.npmrc` or a key under `~/.ssh` there reaches whatever the worker
-      runs, and Igor never learns of it, so it cannot redact it. The start check refuses
-      `~/.npmrc`, `~/.netrc`, `~/.git-credentials`, `~/.docker/config.json`,
-      `~/.aws/credentials` and `~/.config/gh/hosts.yml` there; nothing checks the rest of the
-      home. Igor gives a repository's
+      **Put no credential in a worker user's home, and add it to no `docker` group.** A key under
+      `~/.ssh` there reaches whatever the worker runs, and Igor never learns of it, so it cannot
+      redact it. Each time it starts, Igor deletes
+      `~/.npmrc`, `~/.netrc`, `~/.git-credentials`, `~/.docker/config.json`, `~/.aws/credentials`
+      and `~/.config/gh/hosts.yml` from that home, whoever put them there, and logs each path;
+      nothing checks the rest of the home. Igor gives a repository's
       checks no credential except a password in the proxy URL (*A proxy*, below): a check that
       needs a secret is marked CI-only in the repository's
       entry in the `repos` map of `roles/org.yaml`, and the repository's own CI runs it. The `docker` group lets the
@@ -977,7 +1014,8 @@ file in the service user's home. Each holds a random string and nothing else. Ne
 - [ ] 9.2 `docs/architecture.md` §6.7.2, the paragraph that begins **Cleanup is a startup
       sweep**, and the one after it: under `igor serve` trees live in
       `/var/lib/igor/trees/<role>`, not the temp directory, each process sweeps only its own
-      role's directory, and the sweep's names include `-git` and `-prompt` beside `-outbox`.
+      role's directory, and the sweep's names include `-git` and `-prompt` beside `-outbox`, and
+      `igor-step-<id>`, the directory of a model step with no tree.
       §6.7.2b, the paragraph that begins "The outbox is a directory beside the clone": under
       `igor serve` the outbox is shared through the worker's group, so the Igor can read it, and
       it also holds the worker's index copy, which is never read as a declaration. Reword both
@@ -985,7 +1023,7 @@ file in the service user's home. Each holds a random string and nothing else. Ne
 
 ## 10. Closing
 
-- [ ] 10.1 Every requirement in `specs/task-execution/spec.md` met. Section 6's results are in
+- [ ] 10.1 Every requirement in both files under `specs/` met. Section 6's results are in
       `design.md`. #163 is closed by the gate-two pull request.
 - [ ] 10.2 At archive, after `openspec archive` merges the deltas, edit the Purpose of
       `openspec/specs/stuck-conditions/spec.md` so its list of the scopes a key names reads "a

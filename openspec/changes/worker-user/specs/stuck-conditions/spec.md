@@ -2,17 +2,16 @@
 
 ### Requirement: A failed worker spawn is a condition on its instance
 
-Under `igor serve`, each failed `sudo` spawn of the worker, and each refused check that
-`task-execution` counts as a failed spawn, SHALL be recorded under
-`instance:<role>@<host>:sudoers`, `<host>` being the system's host name. A role's *instance* is
-its `igor serve` processes on one host; a condition on it SHALL stop new items only for that
-instance. Each run row SHALL name its instance, and a clean run ends the instance's count. The
-stop SHALL name the worker user's sudoers line and the host.
+Under `igor serve`, each refused check that `task-execution` counts as a failed spawn SHALL be
+recorded under `instance:<role>@<host>:sudoers`, `<host>` being the system's host name. A role's
+*instance* is its `igor serve` processes on one host; a condition on it SHALL stop new items only
+for that instance. Each run row of an `igor serve` SHALL name its instance, and a clean run sets its
+count of refused checks to zero. The stop SHALL name the worker user's sudoers line and the host.
 
 #### Scenario: A recurring spawn failure stops only its instance
 
-- **WHEN** role `dev`'s `igor serve` on `host-a` fails to spawn its worker through `sudo` as many
-  times as #101's recurrence threshold
+- **WHEN** role `dev`'s `igor serve` on `host-a` has its check before a spawn refused as many times
+  in a row as #101's recurrence threshold
 - **THEN** a condition opens on `instance:dev@host-a:sudoers`, `dev`'s `igor serve` on `host-a`
   takes no new item, every other role goes on taking items, and the stop names the host `host-a` and
   the sudoers line for `igor-worker-dev`
@@ -46,7 +45,7 @@ stop SHALL name the worker user's sudoers line and the host.
 
 #### Scenario: A first spawn failure stops nothing
 
-- **WHEN** an instance's `sudo` spawn of its worker fails once
+- **WHEN** an instance's check before a spawn of its worker is refused once
 - **THEN** the failure is recorded under the instance's cure key, and the instance goes on taking
   items
 
@@ -70,10 +69,9 @@ stop SHALL name the worker user's sudoers line and the host.
 ### Requirement: A sudoers condition clears only on a passing check at a cycle's start
 
 While the condition on an instance is open, the instance SHALL run its `sudo -n -u <worker user>
-true` check at the start of each cycle, before taking any item. As an exception to *A condition
-clears by not recurring, and a probe is what observes that*, the condition SHALL clear only when
-that check passes: never by a probe item (an item let through to test it), and with no cooldown.
-A refused check there SHALL keep the condition open and SHALL NOT count as an occurrence.
+true` check at the start of each cycle, before taking any item. The condition SHALL clear only when
+that check passes, never by a probe item, an exception to *A condition clears by not recurring, and
+a probe is what observes that*.
 
 #### Scenario: A passing check clears the condition at a cycle's start
 
@@ -81,6 +79,12 @@ A refused check there SHALL keep the condition open and SHALL NOT count as an oc
   instance starts its next cycle
 - **THEN** its check passes, and the condition clears before the instance takes an item, with no
   cooldown waited
+
+### Requirement: A sudoers condition has no cooldown
+
+A condition on an instance SHALL have no cooldown, whatever row opens it. This is an exception to
+*No recurrence count or cooldown is fixed here*, whose cooldown grows with each recurrence, and to
+#228's *A row that starts a cooldown is its occurrence row*, under which that row starts one.
 
 #### Scenario: A refused check keeps the condition open
 
@@ -90,9 +94,11 @@ A refused check there SHALL keep the condition open and SHALL NOT count as an oc
 
 ### Requirement: A cycle-start check is logged only where it clears the condition
 
-Where the check at a cycle's start clears the condition on an instance, the instance SHALL
-append a condition row whose `kind` is `check`, naming the condition's key. A refused check
-there SHALL append nothing.
+Where the check at a cycle's start clears the condition on an instance, the instance SHALL append a
+condition row whose `kind` is `check`, naming the condition's key, recording the condition as not
+met, and carrying an identifier of its own, which #228 requires of every `check` row. A refused
+check there SHALL keep the condition open, SHALL NOT count
+as an occurrence and SHALL append nothing.
 
 #### Scenario: A clearing check appends one row
 

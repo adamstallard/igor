@@ -50,9 +50,9 @@ Terms used below:
    user, which would run the Igor itself as the worker; an environment variable such as
    `IGOR_WORKER_USER`, a second source for a name the argument gives; and a unit drop-in
    generated per role.
-6. **A changed file the Igor cannot read stops a run that still holds its claim on the item**,
-   rather than being left out of the artifact. The worker chooses which files the Igor cannot
-   read, so leaving them out would let it drop any change from the artifact silently. #120
+6. **A changed file the Igor cannot read stops the run, whether or not the run still holds its
+   claim**, rather than being left out of the artifact. The worker chooses which files the Igor
+   cannot read, so leaving them out would let it drop any change from the artifact silently. #120
    (`rename-arrives-whole`) states the rule, *A path execution cannot read is never silently
    omitted*, and this change cites it.
 7. **One worker user per role, `igor-worker-<role>`**, with its own home and sudoers line,
@@ -123,9 +123,10 @@ Terms used below:
     (`pinned-skills`) owns three rules this relies on: the reset (its decision 9), the kill of
     every process the worker user owns before every reset (its decision 13), and the rewording of
     the in-force scenario *No state carries between tasks* to name what the home keeps (its
-    decision 15). `~/.gitconfig` with its `safe.directory` setting and tool caches stay, and a
-    file one run leaves elsewhere in the home, such as `~/.npmrc`, reaches later runs of the same
-    role on that host only.
+    decision 15). `~/.gitconfig` with its `safe.directory` setting and tool caches stay, and a file
+    one run leaves elsewhere in the home reaches later runs of the same role on that host only. Six
+    credential files, such as `~/.npmrc`, last only until the next start of `igor serve`, which
+    removes them (decision 54).
 15. Merged into decision 12.
 16. **Hard links are refused twice**. At startup the Igor refuses unless
     `fs.protected_hardlinks` is `1`, under which the worker cannot hard-link a file it cannot
@@ -180,10 +181,11 @@ Terms used below:
     system prompt, which cannot share stdin, goes in a file named by `--system-prompt-file`,
     written where no worker user can write and removed when the process exits. For a process
     running as the worker user that is `<tree>-prompt`, a directory the Igor owns beside the tree,
-    mode `2750` with the worker's group, never the tree or the outbox; after a crash, the Igor's
-    next start removes any such file left. Measurement 6.9 confirmed both work with `-p` and
-    stream-json output on Claude Code 2.1.303. Text the Igor appends to a system prompt, such as
-    #153's step instructions, goes the same way through `--append-system-prompt-file`, which
+    mode `2750` with the worker's group, never the tree or the outbox; after a crash, the startup
+    sweep removes any such file once it is older than the threshold for an abandoned tree.
+    Measurement 6.9 confirmed that a prompt on stdin and a system prompt in a file both work with
+    `-p` and stream-json output on Claude Code 2.1.303. Text the Igor appends to a system prompt,
+    such as #153's step instructions, goes the same way through `--append-system-prompt-file`, which
     #153's measurement 0.13 confirmed under `-p`. `ProtectProc=invisible` hides every other user's
     processes inside the unit, so a worker user cannot see the Igor's or another worker user's. It
     hides nothing between processes of one user, which is why decision 7 still holds. It needs
@@ -241,10 +243,11 @@ Terms used below:
     Igor's, and the setting is honoured only outside the repository. The file affects only the
     worker user, whose trees are the only repositories it works in. *Rejected:* `GIT_CONFIG_*` in
     the worker's environment, which #156 forbids.
-31. **A failed `sudo` spawn of the worker is recorded under a cure key scoped to its instance,
-    `instance:<role>@<host>:sudoers`, where `<host>` is the host name the operating system reports
-    (in #192's container, the `hostname:` the compose file sets per service, task 8.3), and a
-    condition it opens clears at the start of a cycle where the instance's token-free check
+31. **A refused check before a `sudo` spawn or kill is recorded under a cure key scoped to its
+    instance, `instance:<role>@<host>:sudoers`, where `<host>` is the host name the operating system
+    reports (in #192's container, the `hostname:` the compose file builds from the machine's name
+    and the role, task 8.3), and the condition that repeated refusals open clears at the start of a
+    cycle where the instance's token-free check
     passes**. The check is decision 52's `sudo -n -u <worker user> true`, which passes no secret.
     A cure key, in `condition-backoff` (#101, merged), is the key a failure is recorded under;
     this one names the cure, a sudoers line, in the `<scope>:<name>:<setting>` shape #101's code
@@ -254,8 +257,8 @@ Terms used below:
     another host's clean runs end the broken host's count and its passing check clear the
     condition. The key and the stop carry the host's name to the state branch, which may be
     public; #242's decision 6 accepts host names there for its serving record, and the stop needs
-    the host to say which sudoers line to fix. A first occurrence stops nothing; once occurrences
-    under one key, spawn failures and refused checks together, reach #101's recurrence threshold,
+    the host to say which sudoers line to fix. A first occurrence stops nothing; once refused checks
+    under one key reach #101's recurrence threshold,
     a condition opens on the key's scope. The in-force *A condition clears by not recurring, and a
     probe is what observes that* clears a condition after a cooldown and one probe item, and one
     carrying a discriminator also as soon as the discriminator changes. This check looks at the
@@ -291,8 +294,8 @@ Terms used below:
     directory's, which under `igor serve` defines none and the worker cannot write. Under `igor
     run` the git directory sits inside the tree and the worker, as the same user, can write a
     filter into it, as it can anything the person can. The clone and checkout run the same way, so
-    an LFS file is checked out as its pointer, and a run that holds its claim publishes nothing if
-    its worker changed it (#137). No filter from the service user's or the system's configuration
+    an LFS file is checked out as its pointer, and a run whose worker changed it publishes nothing
+    (#137). No filter from the service user's or the system's configuration
     runs on any file. Git's built-in conversions, such as `eol`, still apply.
 34. **The in-force ambient login stands until #171 archives**. In-force
     `seat-budget` still lets a seat name no token and lets an organization with no seats run on
@@ -495,23 +498,31 @@ Terms used below:
     exit the check runs synchronously, like the kill, and a refusal is written to standard error
     only. No run is left to fail then, and recording a refusal means appending to the state
     branch's execution log, which an `exit` handler cannot wait for.
-54. **The start check refuses a credential file in the worker user's home.**
-    Where the home holds `~/.npmrc`, `~/.netrc`, `~/.git-credentials`, `~/.docker/config.json`,
-    `~/.aws/credentials` or `~/.config/gh/hosts.yml`, as a file or a link, `igor serve` refuses
-    to start, naming the file. Without it, decision 41's fifth point binds only the operator, and
-    nothing notices a credential left there. Igor itself reads none of these files. A credential
-    the check missed would leak silently, while a refusal costs a start and names the file. A
-    credential elsewhere in the home, such as a key under `~/.ssh`, is still the operator's to
-    keep out.
+54. **Each start of `igor serve` removes six common credential files from the worker user's home,
+    and logs each path.** They are `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
+    `~/.docker/config.json`, `~/.aws/credentials` and `~/.config/gh/hosts.yml`. Without it, decision
+    41's fifth point binds only the operator, and nothing notices a credential left there. Removing
+    them is safe: Igor itself reads none of them, and the home belongs to the worker alone. The
+    start check
+    refuses only for one that the worker user cannot remove, such as one in a directory root owns. A
+    credential elsewhere in the home, such as a key under `~/.ssh`, is still the operator's to keep
+    out.
 
-    Two costs are accepted, cheap to undo before this change is built. The home lasts across runs
-    (decision 14), so a worker, or a check, can write one of these files, as `npm config set` or
-    `docker login` would; the process runs on, and its next start refuses until a person removes
-    the file and starts the unit again, since the unit does not restart on status 78 (decision
-    23). And the check goes by name, not content, so a `~/.npmrc` holding only a registry mirror
-    is refused; the worker's environment is built from a fixed list, so a host that needs a mirror
-    cannot use one until a later change gives it a place. *Rejected:* deleting the files before
-    each run, which would silently discard what an operator put there.
+    The home lasts across runs (decision 14), so a worker, or a check, can write one of these
+    files, as `npm config set` or `docker login` would. A start that refused for it would let the
+    code of any item keep the role down until a person removed the file. A `~/.gitconfig` that
+    git cannot parse, or that turns `safe.directory` off again, would do the same, so a start
+    replaces it. A worker can also
+    take write permission from a directory or put a link in its place, so the removal gives the
+    permission back first and removes the link itself, never what it names.
+
+    One cost is accepted, and this decision is cheap to change before it is built. The removal goes
+    by name, not content, so a `~/.npmrc` holding only a registry mirror goes too; the worker's
+    environment is
+    built from a fixed list, so a host that needs a mirror cannot use one until a later change
+    gives it a place. *Rejected:* refusing the start for any of the six, for the reason above;
+    emptying the whole home, which would also drop the tool caches that decision 14 keeps; and
+    leaving the files to #174's reset, which replaces only `~/.claude` and `~/.claude.json`.
 55. **The worker's guarantees are properties any worker must meet; the worker user is how a local
     host meets them.** No worker can read the Igor's credentials or reach another role's worker or
     that worker's files; a worker gets only what the Igor hands it; and the Igor can end a run and
@@ -527,9 +538,11 @@ Terms used below:
     run, which the last property needs, so no mechanism for cloud workers is specified here, and
     nothing here depends on them (design.md).
 
-56. **The sudoers condition's details.** A failed spawn means `sudo` refused or the process could
-    not start, never the worker's exit status, which is the item's outcome and says nothing about
-    the sudoers line. The condition opens at #101's recurrence threshold, as every condition does.
+56. **The sudoers condition's details.** A failed spawn means a refused token-free check (decision
+    52), never the worker's exit status, which is the item's outcome and says nothing about the
+    sudoers line. A `sudo` refused in the moment after its check passed exits 1, as a worker can, so
+    that one is not counted; the next check is refused, and that counts. The condition opens at
+    #101's recurrence threshold, as every condition does.
     Each run row names its instance, so a clean run of that instance breaks the count. The key
     names the host as well as the role (decision 31), and the stop names the sudoers line and the
     host as the cure. A condition row is appended only where the check clears the condition, so a
@@ -585,7 +598,6 @@ measurement settles it.
     `fs.suid_dumpable=2`, before 5.6 is built.
   - 6.18, whether the shipped unit fails before Igor runs where the worker user's group or home
     is missing, before 8.2 ships.
-  - 6.20, whether `gh` finds a person's login in a Linux keyring, before 3.7 is built.
   - 8.3's run of the start check in #192's container, with its re-run of 6.2 and 6.9 on the
     image's Claude Code.
 
@@ -622,11 +634,11 @@ that doesn't depend on Claude Code enforcing anything.
   (decision 33), and follows no symbolic link (decision 18). #120 says
   what a file the Igor cannot read does to a run, and #137 says when a nested repository or a
   submodule stops one.
-  A path beneath a link, or a changed file with more than one hard link, stops any run, even one
-  that lost its claim. It publishes a changed link or gitlink as #137 does (decisions 9 and 13).
-  These checks, and every read and staging, come only after every model step started before them
-  has exited and, under `igor serve`, the Igor has killed every process the worker user owns. The
-  Igor makes #153's
+  A path beneath a link, a changed file with more than one hard link or a file the Igor cannot read
+  stops any run, even one that lost its claim. The Igor publishes a changed link or gitlink as #137
+  does (decisions 9 and 13). These checks, and every read and staging, come only after every model
+  step started before them has exited and, under `igor serve`, the Igor has killed every process the
+  worker user owns. The Igor makes #153's
   trailers against the last staging with the signing scripts from `skills_dir`, records that tree,
   runs #189's checks, and publishes the recorded tree.
 - **A kill, a release and the startup sweep act as the worker user** where the worker's processes
@@ -644,8 +656,8 @@ that doesn't depend on Claude Code enforcing anything.
   `fs.protected_hardlinks` is not `1` (decisions 37 and 38); if the worker user can reach the
   cloud metadata endpoint, is in a root-equivalent group such as `docker`, can write a container
   engine's socket or holds a sudo right, or if the Igor is still dumpable (decisions 41 to 43); or
-  if the worker user's home holds one of six common credential files (decision 54). A refused
-  start exits with status 78 (decision 23).
+  if one of six common credential files is still in the worker user's home after the start tried to
+  remove it (decision 54). A refused start exits with status 78 (decision 23).
 - **A secret reaches the worker only through the Igor, which registers it with #217's
   `rememberSecret`** (decision 41). The Igor passes no agent socket and stores no credential in a
   tree's git directory. The unit blocks the metadata endpoint and sets `LimitCORE=0`, and the Igor
@@ -677,10 +689,10 @@ None.
 - `task-execution`: thirty-two requirements added. The worker, every model step in its
   tree and #153's steps with no tree run as a separate user. That user can write nothing the Igor depends on, and can
   read neither the lore nor the Igor's state directory. The Igor runs nothing the worker writes,
-  follows no link, and publishes the tree it recorded before #189's checks. It runs every signing
-  script itself and stages only after the kill and the checks. A kill and a release reach what the
+  follows no link, and publishes the tree it recorded before #189's checks. It stages only after it
+  has killed the worker's processes and checked for links. A kill and a release reach what the
   worker owns. A start check proves the isolation before any work, in one general requirement and
-  four that list what it proves. Every `claude -p` takes its prompt on stdin. Secrets reach the
+  five that list what it proves. Every `claude -p` takes its prompt on stdin. Secrets reach the
   worker only as decisions 41 and 45 say. `gh` and `git` get environments built from a list, and the
   Igor's memory is never dumped. And `serve` always has a worker user, while `run` never does. Three
   are modified: *The worker is given an explicit environment holding no credential but its seat's*
@@ -691,8 +703,8 @@ None.
   outbox*, and leaves what the outbox holds to the added *What the outbox holds when a worker
   starts* (decision 36).
 - `stuck-conditions`: adds *A failed worker spawn is a condition on its instance*, *A sudoers
-  condition clears only on a passing check at a cycle's start* and *A cycle-start check is logged
-  only where it clears the condition* (decision 31).
+  condition clears only on a passing check at a cycle's start*, *A sudoers condition has no
+  cooldown* and *A cycle-start check is logged only where it clears the condition* (decision 31).
 
 ## Impact
 

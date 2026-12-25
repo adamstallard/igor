@@ -114,8 +114,8 @@ nothing new, and the rule grants no path to root. Naming
 `claude`, the kill and the removal, with argument patterns sudo matches loosely, would protect
 nothing the runas restriction doesn't. `ALL` also grants `SETENV`, which `--preserve-env` needs.
 
-Rejected alternatives (`systemd-run --uid=` and Claude Code's sandbox, which have evidence, are
-in `openspec/specs/task-execution/decisions.md`, under *The worker runs as a separate,
+Rejected alternatives (`systemd-run --uid=` and the evidence against it are in
+`openspec/specs/task-execution/decisions.md`, under *The worker runs as a separate,
 unprivileged user*):
 
 - **A setuid helper:** security-critical code Igor would write and ship. The unit would have to
@@ -229,7 +229,7 @@ affects only the worker.
   worker cannot write; under `igor run` the worker, as the same user, can write it. Leaving out
   the system and global configuration, in both modes, has two costs. A Git LFS repository is not
   supported until a change defines filters the Igor trusts: an LFS file is checked out and read as
-  its pointer, and a run that holds its claim publishes nothing if its worker changed it (#137). No
+  its pointer, and a run whose worker changed it publishes nothing (#137). No
   other filter that the system or global configuration defines runs either, and #137 treats a
   changed file that one covers the same way. Git's built-in conversions, such as `eol`, still apply,
   as #137's scenario *No filter driver runs* has it.
@@ -353,10 +353,9 @@ So, once the waits and the kill above are done, and before anything is read:
   process the worker started can still be running and swap a file for a symbolic link. `O_NOFOLLOW`
   and the real-path check protect the Igor's own read from that, but not the read `git add` makes, a
   risk accepted because the worker runs there as the developer (*Risks*).
-- A file the Igor cannot open stops a run that still holds its claim on the item, naming it; a run
-  that lost its claim to another Igor names the file, and publishes the rest of its work as a draft
-  (#120), unless it merged the base branch or has nothing else to publish (#137). Skipping it
-  without a word would leave it out of the artifact, and the worker can choose which files are
+- A file the Igor cannot open stops the run, naming it, whether or not the run still holds its claim
+  (#120, #137). Skipping it without a word would leave it out of the artifact, and the worker can
+  choose which files are
   unreadable.
 - **A changed file whose link count is above 1 stops the run, naming it.** A hard link to
   `/etc/igor/<role>.pem` made in the tree is a regular file whose real path is inside the tree,
@@ -404,8 +403,10 @@ change publishes links and gitlinks as #137 does.
   worker owns and the Igor's files in directories the worker can write; then the Igor's own `rm`
   removes the rest and the git directory, which only the Igor can write. The second pass runs
   even when the first fails, as on `main`.
-- **Sweep:** the same passes over each sweepable name. The name rule gains the `-git` suffix
-  beside `-outbox`.
+- **Sweep:** the same passes over each sweepable name. The sweep recognizes a tree's sibling
+  directories by name: `-git` and `-prompt`
+  beside `-outbox`, and `igor-step-<id>` with its own `-prompt` and `-outbox` (task 2.4). The
+  in-force threshold for an abandoned tree applies to each.
 
 **Trees live in `/var/lib/igor/trees/<role>`.** Under `serve`, every tree, outbox and
 `<tree>-git` is created in the role's directory of the state directory the unit's
@@ -468,7 +469,9 @@ Before the first cycle, `serve` checks in this order, stopping at the first fail
    the App's key in its tree.
 7. As the service user, `sudo -n -l` lists `!log_allowed` among the `Defaults` that apply to it.
    Without it sudo writes the seat token to the journal on every worker start (measurement 6.5).
-8. As the worker, `git config --global safe.directory '*'` is set if missing.
+8. As the worker, `git config --global safe.directory '*'` is set if missing. Where the worker's git
+   still does not trust a tree of the Igor's, the Igor removes `~/.gitconfig` and
+   `~/.gitconfig.lock` as the worker and sets it again.
 9. As the worker, an HTTP `GET /` to port 80 of `169.254.169.254` and of `[fd00:ec2::254]`, each
    with a 2-second limit, made by the `node` the Igor runs on: directly, and again through each
    proxy the worker is given in `HTTP_PROXY`, `http_proxy`, `HTTPS_PROXY` or `https_proxy`, the
@@ -488,8 +491,9 @@ Before the first cycle, `serve` checks in this order, stopping at the first fail
     `/proc/sys/fs/suid_dumpable` reads 0 (*The Igor cannot be dumped*).
 12. As the worker, none of `~/.npmrc`, `~/.netrc`, `~/.git-credentials`, `~/.docker/config.json`,
     `~/.aws/credentials` and `~/.config/gh/hosts.yml` exists in its home, as a file or a link,
-    checked with `test -e` or `test -L`, so a dangling link counts (proposal, decision 54). Each
-    that does is a refusal naming it.
+    checked with `test -e` or `test -L`, so a dangling link counts (proposal, decision 54). Just
+    before, the Igor removes each as the worker (task 5.2a), so one that still exists is one the
+    worker user cannot remove, and is a refusal naming it.
 
 A socket in check 10 or a file in check 12 that does not exist passes, unlike the paths in
 check 5, since a host without it is the safe case. A file the check has no path for is reported
@@ -539,7 +543,7 @@ Five side channels could carry a secret to the worker past the Igor:
 | an SSH agent | `workerEnv` builds the environment from a list, which holds no `SSH_AUTH_SOCK`, in both modes; a test proves no agent variable passes (task 1.9) |
 | the `docker`, `lxd`, `incus` or `disk` group, a container engine's socket, or a sudo right, each of which reads `/etc/igor` as root | start check 10 |
 | a credential in the tree's git configuration or a remote URL, which the worker can read in `<tree>-git` | `gitEnv` on `main` already gives each git command its token in that command's environment and writes none to a file; a test proves `<tree>-git/config` holds none (task 2.7) |
-| credentials an operator put in the worker's home, such as `~/.npmrc` | start check 12 refuses six common credential files there (proposal, decision 54); the rest of the home rests on the operator, and the deployment guide says to put no credential there (task 8.4) |
+| credentials an operator put in the worker's home, such as `~/.npmrc` | each start removes six common credential files there, and start check 12 refuses for one that stays (proposal, decision 54); the rest of the home rests on the operator, and the deployment guide says to put no credential there (task 8.4) |
 
 **The metadata endpoint is blocked for the whole unit** (proposal, decision 42). The unit sets
 `IPAddressDeny=169.254.169.254 fd00:ec2::254`, which systemd enforces with a BPF program on the
@@ -649,7 +653,8 @@ evidence and why `ProtectProc=invisible` alone is not enough. Two things close i
   `<tree>-prompt`, a directory the Igor owns beside the tree, mode `2750` with the worker's group,
   so the worker can read it and not write it; never in the tree or the outbox, which the worker
   writes. For a process running as the Igor, such as triage, it sits in a directory only the Igor
-  can read. The startup sweep removes a file a crash left in either place. Measurement 6.9, on
+  can read. The startup sweep removes a file a crash left in either place, once it is older than the
+  threshold for an abandoned tree. Measurement 6.9, on
   Claude Code 2.1.303: `-p` with stream-json output reads its prompt from stdin and its system
   prompt from `--system-prompt-file`, and the usage read and triage's `json` call take their
   prompts from stdin too.
@@ -675,8 +680,8 @@ evidence and why `ProtectProc=invisible` alone is not enough. Two things close i
   trees sit.
 
 So the command says whether there is a worker user, and nothing in the environment or the
-configuration does (proposal, decision 3). Why `serve --same-user` and the other alternatives
-lost is in the decision record, under *serve always has a worker user, and run never does*.
+configuration does (proposal, decision 3). Why `serve --same-user` lost is in the decision record,
+under *serve always has a worker user, and run never does*.
 
 **macOS runs `serve` only in #192's container image** (`deploy-image`), and runs `run` on the
 host. macOS has no `/proc` to probe and no `fs.protected_hardlinks`, so start check 6 would
@@ -757,8 +762,8 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
   Under `igor run` a link reaches nothing the person could not already publish, since the worker
   runs as the person, but the Igor keeps one code path for both modes, and task 3.5 tests it in
   each.
-- *No model step runs a prose or bug-hunter script* and *The Igor stages only after its checks, and
-  #153's trailers bind the last staging.* The terms are #153's: prose's first call prints prose's
+- *The Igor stages only after its checks, and #153's trailers bind the last staging.* These words
+  are #153's: prose's first call prints prose's
   rules and a one-use pass token, which its second call needs to sign; bug-hunter's minting script
   writes `Bug-hunter-Tree:`; its triage decides whether a diff gets a bug hunt. Each rule applies to
   one run of the model steps, and #189's second worker run starts another. *#153's steps run no
@@ -828,8 +833,8 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
 
 - **The seat token is within reach of what the worker runs:** a test reads it from
   `/proc/$CLAUDE_PID/environ`. The decision record's Rejected entry on keeping it out of reach
-  says why, and the comment on `npm test` in
-  `templates/org.yaml` says so to operators.
+  says why, and the comment on `npm test` in `templates/org.yaml` tells operators that a test can
+  reach the token.
 - **Other clouds' metadata addresses are not blocked.** The line names two: `169.254.169.254`,
   which AWS, Google Cloud, Azure and Oracle use, and EC2's IPv6 `fd00:ec2::254`. A cloud that
   serves metadata elsewhere, such as Alibaba Cloud's `100.100.100.200`, stays reachable.
@@ -851,8 +856,9 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
 - **The sudoers condition puts the host's name on the state branch.** The cure key
   `instance:<role>@<host>:sudoers` is per host, so one host's broken sudoers line stops only that
   host's `igor serve`, and another host's clean runs and passing checks neither end its count nor
-  clear it. `<host>` is the host name the operating system reports, which the compose file fixes
-  per service in #192's container (task 8.3). The key and the stop carry the host's name to the
+  clear it. `<host>` is the host name the operating system reports, which in #192's container the
+  compose file builds from the machine's name and the role (task 8.3), so two machines running one
+  role keep two conditions. The key and the stop carry the host's name to the
   state branch, which may be public.
 - **With `Defaults:igor !log_allowed`, the journal does not record which commands the Igor ran
   as a worker user.** The pam session lines remain, holding no command and no environment
@@ -967,9 +973,21 @@ secret.
   Debian 13 it does not. So on those two, with a mail program, each start of `igor serve` sends
   one such mail. That is accepted; `Defaults:igor-worker-<role> !mail_badpass` in the sudoers file
   stops it.
-- **6.20, a person's `gh` login: confirms on macOS.** `gh auth status` with only `PATH` and `HOME`
-  found a login in the system keyring (gh 2.103.2).
+- **6.20, a person's `gh` login: confirms.** On macOS, `gh auth status` with only `PATH` and `HOME`
+  found a login in the system keyring (gh 2.103.2). In a container of Debian 13, with gh 2.46.0 and
+  GNOME Keyring, `gh auth token` with the same two variables found a dummy login in the keyring, and
+  one in `hosts.yml`. It found the session bus at `/run/user/<uid>/bus`, where systemd puts it. With
+  the bus moved elsewhere it found the keyring login only when `DBUS_SESSION_BUS_ADDRESS` was passed
+  too. A `gh` child does not get that variable (proposal, decision 44), so a person whose bus is
+  elsewhere has to set `GH_TOKEN`. The enterprise token
+  variables were not tried.
 - **3.6, the signing scripts: confirms.** Both of prose's calls and bug-hunter's `mint-trailer.sh`
   worked with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`.
+- **3.4, how the signing scripts read a file: read in their code, not run.**
+  Signing a commit, prose reads the changed files from the index (`git show :<path>`), never from
+  the tree, and bug-hunter's `mint-trailer.sh` reads only the staged tree's hash. prose opens the
+  message, goals and answer files named on its command line with a plain read, which follows a link.
+  So the Igor passes copies of its own (task 3.4).
 
-Not measured yet: every task the proposal's *Still open* lists under owed measurements.
+Not measured yet: every unticked task in section 6 of `tasks.md`, and task 8.3's runs in #192's
+container.
