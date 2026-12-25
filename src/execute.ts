@@ -3,11 +3,13 @@ import { stillHeld } from './claiming.js'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Publishing, Tracker } from './adapter.js'
 import {
   AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
 } from './budget.js'
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
+import { describeCondition, type Condition } from './conditions.js'
+import type { RunWatch } from './probe.js'
 import type { Action, Role } from './role.js'
 import {
   carried,
@@ -131,6 +133,16 @@ export interface ExecutionResult {
   probes?: readonly string[]
   /** Only on a budget stop or a failure. */
   terminalReason?: string
+  /**
+   * Set where the run was ended by a condition's stop, by a person's, or because the log could not
+   * be read just before a write that publishes. Such a run says nothing about any condition,
+   * whatever it met.
+   */
+  stopped?: true
+  /** What ended the run, where that was not a person: the condition's key, or the unread log. */
+  stoppedBy?: { condition: string } | 'unread'
+  /** Set where the run ended before any worker started, having published nothing: no run to record. */
+  unstarted?: true
   /**
    * The whole terminal envelope, for `recordExecution` to write to `refusals/`. Set on a budget
    * stop, and on any run not reported as a success whose envelope names a limit in a field the
@@ -1194,6 +1206,44 @@ export function prBody(
   return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
 }
 
+/** Thrown in place of a write that publishes, once a condition's stop or an unread log ends the run. */
+class RunEnded extends Error {
+  constructor(readonly by: { condition: string } | 'unread', message: string) {
+    super(message)
+  }
+}
+
+const endedBy = (condition: Condition): RunEnded =>
+  new RunEnded({ condition: condition.key }, `stopped partway through: ${describeCondition(condition)}`)
+
+/** Throws where a condition has stopped the run, or where the log cannot be read to tell. */
+export async function mayPublish(watch: RunWatch | undefined): Promise<void> {
+  const condition = await watch?.stop().catch((error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error)
+    throw new RunEnded('unread', `could not read the log to tell whether a condition stops this run: ${why}`)
+  })
+  if (condition !== undefined) throw endedBy(condition)
+}
+
+/**
+ * The result of a run that `error` ended, or undefined where `error` is some other failure.
+ * `run` is what the run had come to by then.
+ */
+export function asStopped(
+  error: unknown,
+  run: Omit<ExecutionResult, 'outcome' | 'reason'>,
+): ExecutionResult | undefined {
+  if (!(error instanceof RunEnded)) return undefined
+  return {
+    ...run,
+    outcome: 'refused',
+    stopped: true,
+    stoppedBy: error.by,
+    ...(run.workerless === true && run.artifact === undefined ? { unstarted: true as const } : {}),
+    reason: error.message,
+  }
+}
+
 export interface ExecuteOptions {
   /** Defaults to headless Claude. */
   worker?: WorkerRunner
@@ -1238,6 +1288,12 @@ export interface ExecuteOptions {
    * still publishes its work.
    */
   claimStatus?: () => Promise<ClaimVerdict['status']>
+  /**
+   * Tells the run whether a condition has stopped its role or seat, in which case the run ends. The
+   * run asks before its worker starts, every few minutes while the worker runs, and just before each
+   * write that publishes its work. Absent, no condition ends the run.
+   */
+  watch?: RunWatch
   /** How long between mid-run claim re-reads; zero checks on every worker event. */
   checkpointMs?: number
   onPublish?: () => void
@@ -1467,6 +1523,7 @@ export async function execute(
     const stop = new AbortController()
     const checkpointMs = options.checkpointMs ?? CHECKPOINT_INTERVAL_MS
     let stopped = false
+    let ended = undefined as RunEnded | undefined
     let checking = false
     let lastCheck = Date.now()
 
@@ -1635,11 +1692,22 @@ export async function execute(
      */
     const asksAWorker = merge === undefined || merge.conflicts.length > 0
     let worker: WorkerOutput = {}
+    let unwatch = () => {}
     try {
       if (asksAWorker) {
+        // A log that cannot be read ends nothing here: the run may still do its work, and reads the
+        // log again before it publishes any.
+        const condition = await options.watch?.stop().catch(() => undefined)
+        if (condition !== undefined) {
+          return asStopped(endedBy(condition), { changed: [], refusals, transcript: '', ...spend(), ...cured() })!
+        }
         const env = await workerEnv(options.seatToken, process.env, options.seat)
         credential = credentialFingerprint(env)
         asked = true
+        unwatch = options.watch?.during((found) => {
+          ended = endedBy(found)
+          stop.abort()
+        }) ?? unwatch
         worker = await (options.worker ?? headlessClaude)({
           cwd: tree.path,
           outbox: tree.outbox,
@@ -1657,8 +1725,8 @@ export async function execute(
         })
       }
     } catch (error) {
-      // A worker killed at a checkpoint is a stop however it exited, not a failure.
-      if (!stopped) {
+      // A worker killed by a stop, whether a person's or a condition's, has not failed.
+      if (!stopped && ended === undefined) {
         // The tree is read even here. A worker can be killed hours into real editing, and the
         // record of a failure that says it changed nothing is a record of the wrong failure.
         const changed = await tree.changes().catch(() => [])
@@ -1702,6 +1770,8 @@ export async function execute(
         }
       }
       worker = {}
+    } finally {
+      unwatch()
     }
 
     // Anything but a string counts as no transcript. Every reader downstream splits, trims or
@@ -1728,7 +1798,10 @@ export async function execute(
     // Every change in the tree belongs to the artifact, with nothing filtered out: the worker
     // writes its declarations to the outbox, a directory outside the tree, so none of Igor's own
     // files are among the changes.
-    const changed = await tree.changes()
+    //
+    // A run a condition ended publishes none of them, so it does not count as failed where the tree
+    // cannot be read.
+    const changed = await (ended === undefined ? tree.changes() : tree.changes().catch(() => []))
     options.onChanges?.(changed)
     // The outbox is a directory Igor empties for each run and grants to the worker alone, so a
     // declarations file there was written by this run's worker, not found in the clone, and git
@@ -1738,7 +1811,17 @@ export async function execute(
 
     // Read before anything is decided, not merely before publishing: a stop during a run that
     // changed nothing is still a stop, and owes a receipt rather than a handoff.
-    const status = stopped ? 'stopped' : options.claimStatus === undefined ? 'held' : await options.claimStatus()
+    //
+    // The claim is read for a run a condition ended too, since a person may have stopped it as well
+    // and is then owed a receipt. Where that read fails, the run ends as the condition's stop alone.
+    const status = stopped
+      ? 'stopped'
+      : options.claimStatus === undefined
+        ? 'held'
+        : await options.claimStatus().catch((error: unknown) => {
+            if (ended === undefined) throw error
+            return 'held' as const
+          })
     if (status === 'stopped') {
       return {
         outcome: 'refused' as const,
@@ -1750,6 +1833,21 @@ export async function execute(
         reason: 'stopped mid-execution; nothing was published',
       }
     }
+
+    /** What the run left where others can open it, for a run that ends before it published all. */
+    let made = undefined as { artifact: Artifact; caughtUp?: true } | undefined
+    const publishing: Publishing = {
+      before: () => mayPublish(options.watch),
+      made: (published) => {
+        made = { artifact: published }
+      },
+    }
+    const endedRun = (error: unknown): ExecutionResult => {
+      const run = asStopped(error, { changed, refusals, transcript, ...kept, ...cured(), ...made })
+      if (run === undefined) throw error
+      return run
+    }
+    if (ended !== undefined) return endedRun(ended)
 
     if (changed.length === 0) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
@@ -1940,18 +2038,24 @@ export async function execute(
       const declaredAs = reverts.map(undoneAs)
       const undoneRecord = declaredAs.length === 0 ? {} : { reverts: declaredAs }
       options.onPublish?.()
-      await codeHost.resolve({
-        repo: candidate.repo,
-        branch: artifact.branch,
-        parents: [merge.head, merge.broughtIn],
-        files,
-        deletions,
-        message:
-          `Merge ${artifact.base} into ${artifact.branch}` +
-          (declaredAs.length === 0
-            ? ''
-            : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
-      })
+      try {
+        await codeHost.resolve({
+          publishing,
+          repo: candidate.repo,
+          branch: artifact.branch,
+          parents: [merge.head, merge.broughtIn],
+          files,
+          deletions,
+          message:
+            `Merge ${artifact.base} into ${artifact.branch}` +
+            (declaredAs.length === 0
+              ? ''
+              : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
+        })
+      } catch (error) {
+        return endedRun(error)
+      }
+      made = { artifact: { kind: 'pull-request', ref: artifact.ref, url: artifact.url }, caughtUp: true }
       // After publishing, the host is asked once whether the branch now merges (`catchUp`, past
       // the lost-claim return below). Without it, a resolution that did not resolve would run a
       // worker at the same artifact every cycle forever; reported as a failure, it becomes one
@@ -1974,6 +2078,12 @@ export async function execute(
           ...undoneRecord,
           reason: `lost mid-execution; brought ${artifact.ref} up to date and left it`,
         }
+      }
+      // Asking the host to catch the branch up is itself a write: where the branch merges, it merges it.
+      try {
+        await publishing.before()
+      } catch (error) {
+        return { ...endedRun(error), ...undoneRecord }
       }
       const after = await codeHost.catchUp({
         repo: candidate.repo,
@@ -2027,18 +2137,24 @@ export async function execute(
     // `artifact` is undefined here (a catch-up took the resolution path above), so the tree was
     // cloned at no ref, the default branch.
     const baseSha = await tree.head?.()
-    const opened = await codeHost.produce({
-      repo: candidate.repo,
-      branch: branchFor(role, candidate, options.branchPrefix),
-      ...(baseSha === undefined ? {} : { baseSha }),
-      title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
-      files,
-      deletions,
-      reviewers: lost ? [] : role.reviewers,
-      // Reversible by default: a draft asks for review rather than announcing completion.
-      draft: lost || wanted === 'draft-pr',
-    })
+    let opened: Artifact
+    try {
+      opened = await codeHost.produce({
+        publishing,
+        repo: candidate.repo,
+        branch: branchFor(role, candidate, options.branchPrefix),
+        ...(baseSha === undefined ? {} : { baseSha }),
+        title: candidate.title,
+        body: prBody(linkage, transcript, candidate, options.store),
+        files,
+        deletions,
+        reviewers: lost ? [] : role.reviewers,
+        // Reversible by default: a draft asks for review rather than announcing completion.
+        draft: lost || wanted === 'draft-pr',
+      })
+    } catch (error) {
+      return endedRun(error)
+    }
 
       if (lost) {
         return {
@@ -2209,6 +2325,7 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.stopped === true ? { stopped: true } : {}),
       ...(result.probes === undefined || result.probes.length === 0 ? {} : { probes: result.probes }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,

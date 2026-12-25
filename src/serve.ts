@@ -4,7 +4,7 @@ import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './l
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
-import { NO_PROBE, working, type Taken } from './probe.js'
+import { NO_PROBE, working, type RunWatch, type Taken } from './probe.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -51,6 +51,8 @@ export interface ServeOptions extends CycleOptions {
    * the cause. Asked only where the gate says the item is a probe, and before the item is claimed.
    */
   take?: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  /** Makes the watch by which a run learns that a condition has stopped the role or the run's seat. */
+  watchFor?: (item: string, seat?: string) => RunWatch
   /** Judges probes that ended and voids the rows of dead Igors, before each cycle's plan. */
   tend?: () => Promise<void>
 }
@@ -102,6 +104,9 @@ export async function serve(
     await taken.release()
     return undefined
   }
+
+  const watched = (item: Candidate, gate: Gate): { watch?: RunWatch } =>
+    options.watchFor === undefined ? {} : { watch: options.watchFor(item.id, gate.seat) }
 
   for (let cycle = 1; options.maxCycles === undefined || cycle <= options.maxCycles; cycle++) {
     if (winding) break
@@ -194,6 +199,7 @@ export async function serve(
         const run = await working(probe, () =>
           catchUpItem(deps, candidate, role, identity, {
             ...options,
+            ...watched(candidate, gate),
             budget: gate,
             claim: { ...options.claim, since: report.readAt },
           }),
@@ -247,6 +253,7 @@ export async function serve(
         const run = await working(probe, () =>
           runItem(deps, candidate, role, identity, {
             ...options,
+            ...watched(candidate, gate),
             budget: gate,
             lore,
             // A claim scans for stops from when the cycle read the item, or for a handed-over item

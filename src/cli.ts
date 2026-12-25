@@ -436,7 +436,7 @@ program
     }
     const { identity, deps } = await actAsApp(role, destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, take, tend, settleProbes } = await wire(
+    const { gate: gateFor, loreFor, record, store, stopped, take, watchFor, tend, settleProbes } = await wire(
       config, role, destination, out,
     )
 
@@ -466,6 +466,7 @@ program
       const run = await working(probe, () => runItem(deps, item, role, identity, {
         claim: { ...(directed ? { directed: true } : {}), ...(since === undefined ? {} : { since }) },
         budget: gate,
+        watch: watchFor(item.id, gate.seat),
         lore,
         store,
         progressMs: live ? 1_000 : 300_000,
@@ -528,7 +529,9 @@ program
         }
         const probe = await take(gate.probes ?? [], item.id)
         if (probe === undefined) return
-        const run = await working(probe, () => catchUpItem(deps, item, role, identity, { budget: gate, store }))
+        const run = await working(probe, () => catchUpItem(deps, item, role, identity, {
+          budget: gate, store, watch: watchFor(item.id, gate.seat),
+        }))
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
         if (run.execution) await record(item, run.execution, gate.seat)
         await settleProbes()
@@ -586,7 +589,9 @@ program
       const probe = await take(gate.probes ?? [], c.candidate.id)
       if (probe === undefined) continue
       const run = await working(probe, () =>
-        catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, claim: { since: report.readAt } }),
+        catchUpItem(deps, c.candidate, role, identity, {
+          budget: gate, store, watch: watchFor(c.candidate.id, gate.seat), claim: { since: report.readAt },
+        }),
       )
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
@@ -653,7 +658,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, take, tend, appCredential } = await wire(config, role, destination, {
+    const { gate, loreFor, record, store, stopped, take, watchFor, tend, appCredential } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
@@ -666,6 +671,7 @@ program
       gate,
       stopped,
       take,
+      watchFor,
       tend,
       loreFor,
       store,

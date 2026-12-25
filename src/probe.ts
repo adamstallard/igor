@@ -53,6 +53,20 @@ export interface Taken {
   release: () => Promise<void>
 }
 
+/** How a run under way learns that a condition has stopped its role or its seat. */
+export interface RunWatch {
+  /**
+   * The condition whose stop ends the run, by a fresh read of the log. Undefined where none does.
+   * Throws where the log cannot be read.
+   */
+  stop: () => Promise<Condition | undefined>
+  /**
+   * Reads the log every few minutes, calls `ended` once a read shows such a stop, and returns what
+   * turns the watch off. A read that fails is made again at the next interval.
+   */
+  during: (ended: (condition: Condition) => void) => () => void
+}
+
 export interface Prober {
   /**
    * Bids for these conditions' probe with `item`, and resolves once every bid is won. Undefined
@@ -61,6 +75,8 @@ export interface Prober {
   bid: (keys: readonly string[], item: string) => Promise<Taken | undefined>
   /** Stops the keepalives of these probe rows, once they have ended or this Igor gave up ending them. */
   finish: (probes: readonly string[]) => void
+  /** The watch of one run on this seat. `probes` returns the identifiers of the run's probe rows. */
+  watch: (probes: () => readonly string[], seat?: string) => RunWatch
   /** False where this machine's clock is known to be too far off GitHub's to act on, and warns then. */
   clockIsRight: (instead: string) => Promise<boolean>
   /** Notes when an outcome waiting to be judged was first seen. */
@@ -86,6 +102,8 @@ export async function working<T extends { execution?: unknown }>(taken: Taken, w
 }
 
 const RETRY_MS = 30_000
+/** Under the keepalive interval, so that a stop is read within one interval of the row that causes it. */
+const WATCH_MS = KEEPALIVE_MS - RETRY_MS
 /** Attempts at a void row. Where all fail, the probe row goes on holding the scope until it lapses. */
 const VOID_ATTEMPTS = 3
 
@@ -237,6 +255,37 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
     return { probes: [...rows.keys()], release: () => release(rows) }
   }
 
+  const watch = (probes: () => readonly string[], seat?: string): RunWatch => {
+    const stop = async (): Promise<Condition | undefined> => {
+      const open = await openIn(await log.read())
+      const own = probes()
+      // A condition does not end the run of its own probe item while that run's probe row stands.
+      return open.find(
+        (c) =>
+          c.state !== 'counting' &&
+          (c.scope.kind === 'role' || c.scope.name === seat) &&
+          !(c.probe?.standing ?? []).some((p) => own.includes(p.id)),
+      )
+    }
+    const during = (ended: (condition: Condition) => void): (() => void) => {
+      const over = new AbortController()
+      void (async () => {
+        for (;;) {
+          await clock.sleep(WATCH_MS, over.signal)
+          if (over.signal.aborted) return
+          const found = await stop().catch((error: unknown) => {
+            out.warn(`could not read whether a condition has stopped this run: ${say(error)}`)
+            return undefined
+          })
+          if (over.signal.aborted) return
+          if (found !== undefined) return ended(found)
+        }
+      })()
+      return () => over.abort()
+    }
+    return { stop, during }
+  }
+
   const waiting = (key: string, u: Unjudged): string => `${key}\n${u.occurrence}`
 
   const note = (conditions: readonly Condition[]): void => {
@@ -314,5 +363,5 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
     }
   }
 
-  return { bid, finish, clockIsRight, note, tend, settle }
+  return { bid, finish, watch, clockIsRight, note, tend, settle }
 }

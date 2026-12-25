@@ -26,7 +26,7 @@
       clear stays ended when its condition reopens*, *An old credential returns before any row
       carries the new one*, *An old credential returns once a row carries the new one* and *Storage
       order, not stamps, picks the deciding row*
-- [ ] 1.2a The lapse 1.2 uses. `probeRunning` reports an unended probe row as stale where its
+- [x] 1.2a Build the lapse, which ends the probe row of an Igor that died. `probeRunning` reports an unended probe row as stale where its
       newest stamp, the row's own or that of a keepalive row naming it, is more than
       `PROBE_LAPSE_MS` old by the reader's clock; the constant is new, 20 minutes, in
       `src/conditions.ts`. A stale row still holds the scope: no row's age ends it. `probe` in
@@ -143,9 +143,9 @@
 - [x] 2.8b When the cooldown passes, choose as the probe the next item the scope would take other than
       the item in work when the condition opened, which the occurrence row's `item` names. Test: *The
       probe skips the item in work when the condition opened*
-- [ ] 2.8c An item whose worker has not started when its Igor reads a stop of its scope starts no
-      worker and writes no run row; hand it off, give the claim back and void its probe row if it has
-      one. Test: *An item whose worker has not started has no run under way*
+- [x] 2.8c Where an Igor reads that an item's role or seat is stopped before it has started the
+      item's worker, start no worker and write no run row. Hand the item off, give the claim back and
+      void its probe row if it has one. Test: *An item whose worker has not started has no run under way*
 - [x] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
       and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for the next cooldown, longer than the judged one up to the cooldown ceiling, where one meets it. A meeting run's row that lands
@@ -208,9 +208,9 @@
       stop counts as nothing*, *A check row that clears nothing counts as nothing* and *A token
       check inside a stop clears at once or counts as nothing*, the last with a stand-in row
       that the replaced function says clears at once
-- [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
-      the probe item of the condition stopping its scope with its probe row unended, once a read
-      of the log shows a condition that clears by a probe item stopping that scope. Stop its
+- [x] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way once a
+      read of the log shows its role or seat stopped by a condition that clears by a probe item. Let
+      the run go on where it is that condition's own probe item and its probe row has not ended. Stop its
       worker and end the run by the path a run that cannot go on already takes: the handoff
       composed by `composeHandoff` in `src/handoff.ts` with no model call, giving the reason (a
       stop, or the failed read of task 2.18), and the release of the claim. Make `shouldDefer` in `src/deferred.ts` return false for a handoff whose reason is a stop or
@@ -225,12 +225,12 @@
       item ends no run. Tests: *A run under way when its role stops ends as a handoff*, *A probe
       item's run goes on through the stop*, *Another condition's probe item ended by a stop
       settles nothing* and *A condition that takes no probe ends no run*
-- [ ] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
-      the constant of task 1.2c, and end the run as task 2.16 says when the read shows the stop. A
+- [x] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
+      the constant of task 1.2c, and end the run as task 2.16 says where the read shows a condition stopping its role or seat. A
       probe item's run may make this read alongside each keepalive append. Where a read fails, let
       the run go on, and read the log again within one keepalive interval of the failed read. Tests: *A stop is read within a keepalive
       interval* and *A failed periodic read leaves the run going*
-- [ ] 2.18 Just before each write by which a run publishes its work, read the log afresh and,
+- [x] 2.18 Just before each write by which a run publishes its work, read the log afresh and,
       where it shows a condition that clears by a probe item stopping the run's scope, or the read
       fails, do not make that write, and end the run as task 2.16 says. Put the read in one place
       that every such write passes through. In the code on `main`, those writes are pushes, pull requests, review requests, labels and the comments that carry a run's work. The handoff and the
@@ -253,8 +253,8 @@
       that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
       writes still clears it. Test: *An accepted App credential
       clears its condition*
-- [ ] 2.21 Set `stopped`, the field of task 2.16, also on the row of a run that a person's stop of
-      its item ended. Set it in one place in `src/loop.ts`, wherever `runItem` returns its existing
+- [x] 2.21 Set `stopped`, the field of task 2.16, also on the row of a run that ended because a
+      person stopped its item. Set it in one place in `src/loop.ts`, wherever `runItem` returns its existing
       outcome `stopped` for a run that has a row to write. That covers a run whose worker was killed and whose
       working tree then could not be read, for which `runItem` builds a result of its own. As in
       task 2.16, the row carries the identifiers of the run's probe rows, so it ends them, and
@@ -279,15 +279,15 @@
 
 - [x] 3.1 Write a test of two Igors racing for one probe, which #226 describes as one bug-hunter
       wrote and deleted; check it fails on `main`, then make it pass
-- [ ] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
+- [x] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
       `work-claiming`, with its `@scenario` tag. A scenario that already has a tagged test on `main`
       needs no second one
-- [ ] 3.3 Build the test of *A probe item a person stops settles nothing* from the one in the body
+- [x] 3.3 Build the test of *A probe item a person stops settles nothing* from the one in the body
       of [#282](https://github.com/adamstallard/igor/issues/282). That test has two cases, and the
       one where a person stops the probe item fails on `main`. Adapt it to this change: a clock the test controls, since a bid
       now waits 5 minutes 30 seconds; rows that carry their identifiers; and a check of each
       result the scenario lists
-- [ ] 3.4 Build the test of *A probe worker killed before the model answers settles nothing* from
+- [x] 3.4 Build the test of *A probe worker killed before the model answers settles nothing* from
       #282's test too, with no person stopping anything. For the probe item, have the fake `claude`
       print one `init` event and then, in one case, print nothing more, so that the limit on silence
       kills it; in the other, repeat that event, so that the limit on the whole run does. Shorten

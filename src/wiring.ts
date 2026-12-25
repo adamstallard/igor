@@ -14,7 +14,7 @@ import {
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
-import { NO_PROBE, prober, SYSTEM_CLOCK, type Clock, type Taken } from './probe.js'
+import { NO_PROBE, prober, SYSTEM_CLOCK, type Clock, type RunWatch, type Taken } from './probe.js'
 import { appendRecord, clockOffset, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -50,6 +50,8 @@ export interface Wiring {
    * not won, whatever the cause. With no keys it takes the item at once.
    */
   take: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  /** Makes the watch by which a run of `item` learns that a condition has stopped the role or `seat`. */
+  watchFor: (item: string, seat?: string) => RunWatch
   /** Judges the probes that ended, and voids the probe rows of Igors that died. */
   tend: () => Promise<void>
   /** Judges the probes that ended, first waiting until no other probe row can still land beside them. */
@@ -225,6 +227,8 @@ export async function wire(
         },
       }
     },
+
+    watchFor: (item, seat) => probes.watch(() => takenBy.get(item) ?? [], seat),
 
     tend: probes.tend,
     settleProbes: probes.settle,

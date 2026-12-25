@@ -70,6 +70,8 @@ export async function createBranchWithFiles(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
+  /** Called just before the branch is created. No reader sees what is written earlier. */
+  before?: () => Promise<void>,
 ): Promise<string> {
   const blobs: { path: string; mode: string; sha: string }[] = []
   for (const file of files) {
@@ -97,11 +99,19 @@ export async function createBranchWithFiles(
     JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
   )) as { sha: string }
 
+  await before?.()
   await gh(
     ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
     JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }),
   )
   return commit.sha
+}
+
+/** Whether a pull request from this branch is open. */
+export async function hasOpenPullRequest(repo: string, branch: string): Promise<boolean> {
+  const head = encodeURIComponent(`${repo.split('/')[0]}:${branch}`)
+  const found = (await gh(['api', `repos/${repo}/pulls?state=open&head=${head}`])) as unknown[]
+  return found.length > 0
 }
 
 /**
@@ -153,6 +163,8 @@ export async function commitOnBranch(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
+  /** Called just before the branch is moved. No reader sees what is written earlier. */
+  before?: () => Promise<void>,
 ): Promise<string> {
   const first = parents[0]
   if (first === undefined) throw new GitHubError('a commit on an existing branch needs a parent')
@@ -182,6 +194,7 @@ export async function commitOnBranch(
     JSON.stringify({ message, tree: tree.sha, parents: [...parents] }),
   )) as { sha: string }
 
+  await before?.()
   await gh(
     ['api', `repos/${repo}/git/refs/heads/${branch}`, '--method', 'PATCH', '--input', '-'],
     JSON.stringify({ sha: commit.sha }),

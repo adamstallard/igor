@@ -25,10 +25,14 @@ import {
   commitOnBranch,
   createBranchWithFiles,
   defaultBranch,
+  hasOpenPullRequest,
   mergeIntoBranch,
   openPullRequest,
   requestReviewers,
 } from './github.js'
+
+/** How many names a new branch is tried under. The bound only ends the search. */
+const MOST_NAMES = 20
 
 /**
  * One request returns issues with their labels, assignees and linked pull requests, at a
@@ -668,30 +672,53 @@ export class GitHubCodeHost implements CodeHost {
       throw new AdapterError('an artifact needs at least one changed path')
     }
     this.checkWorkflows(request)
+    const { publishing } = request
     const base = request.base ?? (await defaultBranch(request.repo))
     // The sha the caller's tree was cut from, in preference to the branch head now. Reading the
     // head here is a round-trip that buys a race: the base branch can delete a path inside the
     // worker's run, and a removal of a path the base tree no longer holds is refused with
     // `422 GitRPC::BadObjectState` — the whole request, so nothing publishes.
     const baseSha = request.baseSha ?? (await branchSha(request.repo, base))
-    await createBranchWithFiles(
-      request.repo,
-      request.branch,
-      baseSha,
-      request.files,
-      request.deletions,
-      request.title,
-    )
+    // A run that ended between its push and its pull request left its branch behind, and a person
+    // may have built on it. So a name already in use is passed over, and its branch never moved.
+    // Where a pull request from it is open, the item's work is already up for review, such as from
+    // another process of the same role, and a second one would duplicate it.
+    let branch = request.branch
+    for (let n = 2; ; n++) {
+      try {
+        await createBranchWithFiles(
+          request.repo,
+          branch,
+          baseSha,
+          request.files,
+          request.deletions,
+          request.title,
+          publishing?.before,
+        )
+        break
+      } catch (error) {
+        const inUse = error instanceof GhError && error.message.includes('Reference already exists')
+        if (!inUse || n > MOST_NAMES || (await hasOpenPullRequest(request.repo, branch))) throw error
+        branch = `${request.branch}-${n}`
+      }
+    }
+    publishing?.made({ kind: 'branch', ref: branch, url: `https://github.com/${request.repo}/tree/${branch}` })
+    await publishing?.before()
     const pr = await openPullRequest(
       request.repo,
-      request.branch,
+      branch,
       base,
       request.title,
       request.body,
       request.draft,
     )
-    if (request.reviewers?.length) await requestReviewers(request.repo, pr.number, request.reviewers)
-    return { kind: 'pull-request', ref: `#${pr.number}`, url: pr.url }
+    const artifact: Artifact = { kind: 'pull-request', ref: `#${pr.number}`, url: pr.url }
+    publishing?.made(artifact)
+    if (request.reviewers?.length) {
+      await publishing?.before()
+      await requestReviewers(request.repo, pr.number, request.reviewers)
+    }
+    return artifact
   }
 
   async catchUp(request: CatchUpRequest): Promise<CatchUp> {
@@ -713,6 +740,7 @@ export class GitHubCodeHost implements CodeHost {
       request.files,
       request.deletions,
       request.message,
+      request.publishing?.before,
     )
   }
 }

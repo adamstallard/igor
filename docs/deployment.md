@@ -282,10 +282,11 @@ Nothing warns beforehand.
 
 What you get instead is a clear failure. The provider refuses each run on the seat, and after
 three refusals of one credential in a row the seat stops on `seat:<id>:credential`: no role
-draws on it, and `igor budget` says so on the seat's own line, distinctly from a credential
-this machine could not read. While it is stopped, one item is let through after a cooldown to
-test whether the provider still refuses that credential, and `igor budget --credentials` prints
-which credential resolves and when that item is due.
+draws on it, and the runs already on it end and hand their items back. `igor budget` shows the
+seat as stopped on its own line, distinctly from a credential this machine could not read. While
+it is stopped, one item is let through after a cooldown to test whether the provider still refuses
+that credential, and `igor budget --credentials` prints which credential resolves and when that
+item is due.
 
 To rotate, the seat's owner runs `claude setup-token` again, signed in as that seat, and you
 store the new token as in step 2 of *Before it can run*. You do not wait for the test item: the
