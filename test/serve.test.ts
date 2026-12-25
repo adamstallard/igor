@@ -619,6 +619,20 @@ describe('a surface credential refused while serving', () => {
     expect(s.worked).toBe(1)
     expect(events.filter((e) => e.kind === 'credential-refused')).toHaveLength(1)
   })
+
+  it('does not come back to an item it passed over once the credential is refused', async () => {
+    // Both items were in work when a condition opened. The gate declines each until the end of the
+    // cycle, when it is asked again about the first as the only item.
+    const gate = async (_?: string, only = false): Promise<Gate> => (only ? open : { ...shut, notThisItem: true })
+    const worked = async (...answers: (true | string)[]) => {
+      const { events, onEvent } = collect()
+      const credential = async () => answers.shift() ?? true
+      await serve(deps([rotting(7), rotting(8)]).d, role(), 'igor-bot', { ...base, maxCycles: 1, onEvent, credential, gate })
+      return events.filter((e) => e.kind === 'working').length
+    }
+    expect(await worked(true, true, 'refused')).toBe(0)
+    expect(await worked()).toBe(1)
+  })
 })
 
 describe('items a person hands to this Igor by label', () => {

@@ -1,10 +1,10 @@
 import type { Candidate } from './adapter.js'
-import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
+import type { CycleCandidate, CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
-import { NO_PROBE, working, type RunWatch, type Taken } from './probe.js'
+import { LastResort, NO_PROBE, working, type RunWatch, type Taken } from './probe.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -44,13 +44,16 @@ export interface ServeOptions extends CycleOptions {
    * until it is accepted again.
    */
   credential?: () => Promise<true | string>
-  /** The seat the next item spends, and the conditions it would probe. Asked of each item. */
-  gate: (item?: string) => Promise<Gate>
+  /**
+   * The seat the next item spends, and the conditions it would probe. Asked of each item. `only`
+   * says that this cycle can take no other item.
+   */
+  gate: (item?: string, only?: boolean) => Promise<Gate>
   /**
    * Takes an item as the probe for these conditions. Undefined where the bid is not won, whatever
    * the cause. Asked only where the gate says the item is a probe, and before the item is claimed.
    */
-  take?: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  take?: (keys: readonly string[], item: string, only?: boolean) => Promise<Taken | undefined>
   /** Makes the watch by which a run learns that a condition has stopped the role or the run's seat. */
   watchFor?: (item: string, seat?: string) => RunWatch
   /** Judges probes that ended and voids the rows of dead Igors, before each cycle's plan. */
@@ -96,9 +99,9 @@ export async function serve(
   })
 
   /** Takes an item, as a probe where the gate says so. Undefined where the cycle passes it over. */
-  const take = async (gate: Gate, item: Candidate): Promise<Taken | undefined> => {
+  const take = async (gate: Gate, item: Candidate, only: boolean): Promise<Taken | undefined> => {
     if ((gate.probes ?? []).length === 0 || options.take === undefined) return NO_PROBE
-    const taken = await options.take(gate.probes ?? [], item.id)
+    const taken = await options.take(gate.probes ?? [], item.id, only)
     // A bid takes minutes, and a shutdown asked for meanwhile should not begin an item.
     if (taken === undefined || !winding) return taken
     await taken.release()
@@ -176,25 +179,28 @@ export async function serve(
       summary.costUsd += report.triageCostUsd
       emit({ kind: 'planned', cycle, report })
 
-      // Before new work. An artifact already published and no longer merging is the closest
+      const lastResort = new LastResort()
+      // Each of `catchUp` and `claim` works one item, and says whether to stop its loop there.
+      //
+      // Catching up comes before new work. An artifact already published and no longer merging is the closest
       // thing this Igor has to unfinished business, and the ordinary case of it is one request.
-      for (const { candidate } of report.toCatchUp) {
+      const catchUp = async (candidate: Candidate, only = false): Promise<boolean> => {
         if (winding) {
           emit({ kind: 'stopping', reason: 'asked to stop between items' })
-          break
+          return true
         }
-        if (await refused()) break
+        if (await refused()) return true
         // Catching up counts against the gate like any other work. The quiet path spends
         // nothing, but the conflicting one spends a worker, and it is the same gate that
         // decides whether there is a worker to spend.
-        const gate = await options.gate(candidate.id)
-        if (gate.notThisItem === true) continue
+        const gate = await options.gate(candidate.id, only)
+        if (lastResort.passOver(gate.notThisItem === true, () => catchUp(candidate, true))) return false
         if (gate.exhausted()) {
           emit({ kind: 'stopping', reason: gate.reason })
-          break
+          return true
         }
-        const probe = await take(gate, candidate)
-        if (probe === undefined) continue
+        const probe = await take(gate, candidate, only)
+        if (probe === undefined) return false
         emit({ kind: 'working', item: candidate, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         const run = await working(probe, () =>
           catchUpItem(deps, candidate, role, identity, {
@@ -210,8 +216,9 @@ export async function serve(
           await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
-        if (abandon(run)) break
+        return abandon(run)
       }
+      for (const { candidate } of report.toCatchUp) if (await catchUp(candidate)) break
 
       // A person handed these to this Igor while another Igor holds them. One notice each, which
       // the cycle stops finding once it is posted; nothing is claimed.
@@ -226,29 +233,30 @@ export async function serve(
         await deps.tracker.report(candidate, notice ?? waitingNotice(role, holders ?? [])).catch(() => undefined)
       }
 
-      for (const { candidate, directed, handedOverAt } of report.toClaim) {
+      const claim = async (chosen: CycleCandidate, only = false): Promise<boolean> => {
+        const { candidate, directed, handedOverAt } = chosen
         // The outage the catch-up loop met answers every claim here the same way, and claiming
         // is the louder of the two — a claim comment and a handoff on each.
-        if (abandoned) break
+        if (abandoned) return true
         // Checked between items rather than once per cycle: an item can take minutes, and a
         // shutdown or an exhausted budget should stop the next one rather than the next cycle.
         if (winding) {
           emit({ kind: 'stopping', reason: 'asked to stop between items' })
-          break
+          return true
         }
-        if (await refused()) break
-        const gate = await options.gate(candidate.id)
-        if (gate.notThisItem === true) continue
+        if (await refused()) return true
+        const gate = await options.gate(candidate.id, only)
+        if (lastResort.passOver(gate.notThisItem === true, () => claim(chosen, true))) return false
         if (gate.exhausted()) {
           emit({ kind: 'stopping', reason: gate.reason })
-          break
+          return true
         }
         // Read before the bid: a malformed lore entry throws here, and a bid holds the role for minutes.
         const lore = await options.loreFor(candidate)
         // A condition whose cooldown has passed lets exactly one item through: this one, where this
         // Igor wins the bid. The bid comes before the claim, so that only one item is claimed as the probe.
-        const probe = await take(gate, candidate)
-        if (probe === undefined) continue
+        const probe = await take(gate, candidate, only)
+        if (probe === undefined) return false
         emit({ kind: 'working', item: candidate, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         const run = await working(probe, () =>
           runItem(deps, candidate, role, identity, {
@@ -273,8 +281,10 @@ export async function serve(
           await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
-        if (abandon(run)) break
+        return abandon(run)
       }
+      for (const chosen of report.toClaim) if (await claim(chosen)) break
+      if (!abandoned) await lastResort.run()
       // A directed item is found by its label each cycle, whatever the watermark says, so it never
       // needs the mark held back for it.
       const untaken = report.toClaim.filter((c) => c.directed !== true && !taken.has(c.candidate.id))

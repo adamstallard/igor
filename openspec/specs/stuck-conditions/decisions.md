@@ -171,6 +171,15 @@
   `ProbeClaimJudge.tla` models the rows a run that a stop ends leaves: those written before its Igor read the stop, and the run row written once the stop ends it. Counting those rows as nothing, the model passes every configuration that must pass; it fails where such a row counts.
     Evidence: `work-triage` exempts from its wait a handoff whose cause is a fact about the Igor, [*An item handed back is not re-worked until something answers* in work-triage](../work-triage/spec.md)
   Evidence: a model that places such rows by the condition's clear row, counting rows filed before it in their cooldown and rows after it by the base rules, has TLC find in three steps a clear row filed late at midnight undoing a cooldown already started, and a condition read as closed stopped again by a meeting row filed late ahead of its clear row, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
+- **Rationale: A condition clears by not recurring, and a probe is what observes that.**
+  The item in work when a condition opened may itself be what fails. Used as the probe, it could keep
+  the condition open though every other item would run, so another item is the probe wherever an Igor
+  could take one. Where it could take no other, barring that item too would leave the scope stopped
+  after its fault is cured, until new work arrives. So the Igor probes with it. The cost is small: a
+  probe that fails only makes the next cooldown longer. Each Igor judges by the items of its own
+  cycle, so one Igor may bid with that item while another bids with a different one. The bid lets
+  only one of them through.
+  Evidence: where the gate always declines the item in work when the condition opened, a role that has only that item never probes: the tests of *The only item an Igor could take may be the probe* in [test/probe-cycle.test.ts](../../../test/probe-cycle.test.ts) fail on [`gate` in src/wiring.ts at commit 756bc6d1](https://github.com/adamstallard/igor/blob/756bc6d19487042d6d7412d5da83cdc3f3892900/src/wiring.ts#L205-L208)
 - **Rationale: A run row marked as ended by a stop counts as nothing.**
   A run can be stopped before it tests anything, and its row then shows no fault. If that counted as
   the fault being gone, a person's stop of a probe item would let the scope take items again with the

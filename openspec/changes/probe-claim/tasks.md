@@ -141,10 +141,21 @@
       first in storage order. Tests: *A run row filed late after the judgement changes no verdict* and
       *Two judgement rows that disagree*
 - [x] 2.8b When any cooldown of a condition passes, choose as the probe the next item the scope would
-      take other than the item in work when the condition opened. Read that item from the `item` of the
-      row that opened the condition. Do not read it from the current cooldown's occurrence row: from the
-      second cooldown on, that row's `item` is the last probe's, which the next probe may take again.
+      take other than the item in work when the condition opened, except as task 2.8d says. Read that
+      item from the `item` of the row that opened the condition. Do not read it from the current
+      cooldown's occurrence row: from the second cooldown on, that row's `item` is the last probe's,
+      which the next probe may take again.
       Test: *The probe skips the item in work when the condition opened*
+- [x] 2.8d Let `igor serve` and `igor run` probe with the item in work when the condition opened, where
+      it is the only item they could take. Each passes over an item that was in work when a condition
+      now due opened. At the end of the cycle it comes back to the first such item, unless the plan
+      chose some other item to claim or catch up. The plan chooses an item that passes every check
+      before a claim, triage included, so those are the items that count as available. An item left
+      untriaged by the cycle's cap does not count: the cap could leave out the same items every cycle. `igor run --claim` looks for no other item, so it never probes with
+      this one. Tests: *The only item an Igor could take may be the probe*, *An Igor told to work the
+      item that opened the condition does not probe with it*, *Two items that each opened a condition do
+      not bar each other*, and one in which the Igor takes another item whose worker cannot start, and
+      does not then come back to the item it passed over
 - [x] 2.8c Where an Igor reads that an item's role or seat is stopped before it has started the
       item's worker, start no worker and write no run row. Hand the item off, give the claim back and
       void its probe row if it has one. Test: *An item whose worker has not started has no run under way*

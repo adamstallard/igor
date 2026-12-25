@@ -157,7 +157,7 @@ export interface Condition {
 export interface ProbeState {
   /** The identifier of the row that started the current cooldown, which a bid names. */
   occurrence?: string
-  /** The item in work when the condition opened. It stays the same in later cooldowns, and no probe takes it. */
+  /** The item in work when the condition opened, the same in every cooldown. It is the probe only where an Igor can take no other. */
   item?: string
   /** Every probe row that has not ended, in storage order. */
   standing: readonly StandingProbe[]

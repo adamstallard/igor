@@ -174,7 +174,7 @@ again or probe again* decides what happens to the condition next.
 
 - **WHEN** a condition's probe item runs and its run observes nothing, as when it has no worker
 - **THEN** the condition neither clears nor stops its scope again, and an Igor may take the probe
-  with another item once it is due
+  again once it is due
 
 #### Scenario: A probe worker killed before the model answers settles nothing
 
@@ -189,7 +189,7 @@ again or probe again* decides what happens to the condition next.
 
 - **WHEN** an Igor took a condition's probe item, ended it with no run row and voided its probe row
 - **THEN** the condition neither clears nor stops its scope again, and an Igor may take the probe
-  with another item once it is due
+  again once it is due
 
 ### Requirement: A run the model never answered counts as nothing
 
@@ -803,7 +803,7 @@ probe again* gives the verdict.
 The verdict on a cooldown's probe items SHALL be to clear the condition where a probe run counting
 in the cooldown counts as clearing and none meets the condition, and to stop the scope for the next
 cooldown where one meets it. Where no probe run counting in the cooldown does either, there SHALL be
-no verdict and no judgement row, and an Igor of the scope SHALL take another probe item.
+no verdict and no judgement row, and an Igor of the scope SHALL take the probe again.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -822,7 +822,7 @@ no verdict and no judgement row, and an Igor of the scope SHALL take another pro
 - **WHEN** every probe row of a cooldown has ended, and no probe run counting in it met the
   condition or counted as clearing, as where the probe row of its one probe item was voided
 - **THEN** no judgement row is written, the probe is due again, and an Igor of the scope takes
-  another probe item
+  it again, with an item it has already probed with or another
 
 ### Requirement: In a stopped scope, only probe runs settle its condition
 
@@ -1279,12 +1279,13 @@ it.
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
 A condition SHALL clear by being observed not to recur, and SHALL need no outside signal of the
-cure. After a cooldown an Igor of the scope SHALL take the condition's probe: the next item the
-scope would take, not the item in work when the condition opened. A verdict on that cooldown's probe
-items SHALL clear the condition or stop the scope for longer.
+cure. After a cooldown an Igor of the scope SHALL take the condition's probe: the next item it
+would take. Only where it could take no other SHALL that be the item in work when the condition
+opened. A verdict on that cooldown's probe items SHALL clear the condition or stop the scope for
+longer.
 
 A condition SHALL also clear at once when what its fault was seen on, its *discriminator*, is
-replaced, as a seat's token can be.
+replaced.
 
 #### Scenario: A cured condition clears itself
 
@@ -1324,6 +1325,29 @@ replaced, as a seat's token can be.
 
 #### Scenario: The probe skips the item in work when the condition opened
 
-- **WHEN** the cooldown passes, and the item in work when the condition opened is one the scope could
-  take again
-- **THEN** the probe is the next other item the scope would take, not that one
+- **WHEN** the cooldown passes, and in one cycle an Igor could take the item in work when the
+  condition opened and could also take another item
+- **THEN** it bids for the probe with that other item, even where the item in work when the
+  condition opened would be taken first
+
+#### Scenario: The only item an Igor could take may be the probe
+
+- **WHEN** the cooldown passes, and in a cycle that looked for every item, an Igor could take only
+  the item in work when the condition opened: its checks before a claim rule out every other item,
+  such as one that triage declined, a person stopped, the Igor deferred or somebody else holds, or
+  the cycle's cap on triage left those other items out
+- **THEN** it bids for the probe with that item
+- **AND** where another Igor of the scope bids with another item, only one of the two is the probe
+
+#### Scenario: An Igor told to work the item that opened the condition does not probe with it
+
+- **WHEN** the cooldown passes, and a person has an Igor work one named item, the one in work when
+  the condition opened, so that the Igor looks for no other
+- **THEN** it does not bid for the probe with that item
+
+#### Scenario: Two items that each opened a condition do not bar each other
+
+- **WHEN** the probes of two conditions are due, and an Igor could take only two items, each the one
+  in work when one of the conditions opened
+- **THEN** it bids for both probes with the first of them, since any item it could take would have
+  opened one of the two conditions

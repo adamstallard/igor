@@ -36,10 +36,11 @@ export interface Wiring {
   /**
    * The seat this role spends next, or why none. Where a condition stops the role, `exhausted()`
    * is true and `condition` names it. Where the item would be a probe, `probes` holds the keys of
-   * the conditions it would test. Asked with an item, it also declines one that was in work when a condition now due
-   * opened, and marks that answer `notThisItem`.
+   * the conditions it would test. An `item` that was in work when a condition now due opened is
+   * declined, and that answer marked `notThisItem`, unless `only` says that this Igor can take no
+   * other item.
    */
-  gate: (item?: string) => Promise<Gate>
+  gate: (item?: string, only?: boolean) => Promise<Gate>
   /**
    * The condition that stops this role from taking any item, read from the execution log alone.
    * Asked once per cycle before triage, so a stopped role spends no model call.
@@ -47,9 +48,9 @@ export interface Wiring {
   stopped: () => Promise<Condition | undefined>
   /**
    * Takes `item` as the probe for these conditions, which takes minutes. Undefined where the bid is
-   * not won, whatever the cause. With no keys it takes the item at once.
+   * not won, whatever the cause. With no keys it takes the item at once. `only` is as for `gate`.
    */
-  take: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  take: (keys: readonly string[], item: string, only?: boolean) => Promise<Taken | undefined>
   /** Makes the watch by which a run of `item` learns that a condition has stopped the role or `seat`. */
   watchFor: (item: string, seat?: string) => RunWatch
   /** Judges the probes that ended, and voids the probe rows of Igors that died. */
@@ -164,7 +165,7 @@ export async function wire(
     // nothing, which is the side to be wrong on.
     store: { destination, isPublic: config.publicStore === true },
 
-    gate: async (item) => {
+    gate: async (item, only = false) => {
       await settled()
       // Seats are read, and their credentials resolved and hashed, before any condition is
       // judged: a seat stopped on one credential and given another clears at once, and only a
@@ -201,9 +202,9 @@ export async function wire(
         // With no budget left the item isn't worked, so there is nothing to bid for.
         return keys.length === 0 || gate.exhausted() ? gate : { ...gate, probes: keys }
       }
-      const inWork = (c: Condition): boolean => c.state === 'due' && item !== undefined && c.probe?.item === item
+      const inWork = (c: Condition): boolean => !only && c.state === 'due' && item !== undefined && c.probe?.item === item
       if (!conditions.some(inWork)) return answer(conditions)
-      const barred = 'its probe is another item, since this one was in work when it opened'
+      const barred = 'this item was in work when it opened, so it is the probe only where a cycle finds no other to take'
       const gate = answer(conditions.map((c) => (inWork(c) ? { ...c, barred } : c)))
       return gate.exhausted() && !answer(conditions).exhausted() ? { ...gate, notThisItem: true } : gate
     },
@@ -214,9 +215,9 @@ export async function wire(
       return ownStop(await byTheClock(conditionsFrom(rows, settings, clock.now(), appKeyFor))).stop
     },
 
-    take: async (keys, item) => {
+    take: async (keys, item, only) => {
       if (keys.length === 0) return NO_PROBE
-      const taken = await probes.bid(keys, item)
+      const taken = await probes.bid(keys, item, only)
       if (taken === undefined) return undefined
       takenBy.set(item, taken.probes)
       return {

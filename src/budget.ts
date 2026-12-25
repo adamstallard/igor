@@ -1043,7 +1043,8 @@ export interface Gate {
   probes?: readonly string[]
   /**
    * Set where `exhausted()` holds for this item alone: it was in work when a condition opened, so
-   * the probe is another item, and the caller may go on to the cycle's next item.
+   * another item is the probe where the cycle has one. The caller goes on to the next item, and comes
+   * back to this one if it could take no other.
    */
   notThisItem?: true
   /**

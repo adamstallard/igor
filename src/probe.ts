@@ -70,9 +70,10 @@ export interface RunWatch {
 export interface Prober {
   /**
    * Bids for these conditions' probe with `item`, and resolves once every bid is won. Undefined
-   * where any is not, after trying to void every row it wrote.
+   * where any is not, after trying to void every row it wrote. `only` says that this Igor can take
+   * no other item, and lets it bid with the one that was in work when a condition opened.
    */
-  bid: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  bid: (keys: readonly string[], item: string, only?: boolean) => Promise<Taken | undefined>
   /** Stops the keepalives of these probe rows, once they have ended or this Igor gave up ending them. */
   finish: (probes: readonly string[]) => void
   /** The watch of one run on this seat. `probes` returns the identifiers of the run's probe rows. */
@@ -89,6 +90,31 @@ export interface Prober {
 
 /** Taken with no bid, for an item that is not a probe. */
 export const NO_PROBE: Taken = { probes: [], release: async () => {} }
+
+/**
+ * One cycle's choice of whether an item that was in work when a condition opened may be its probe:
+ * only where the cycle could take no other item.
+ */
+export class LastResort {
+  private other = false
+  private first: (() => Promise<unknown>) | undefined
+
+  /**
+   * Notes one item of the cycle, and returns `opened`: whether its gate said `notThisItem`, so that
+   * it is passed over for now. `run` calls the `take` of the first item passed over, to work it as
+   * the only item.
+   */
+  passOver(opened: boolean, take: () => Promise<unknown>): boolean {
+    if (opened) this.first ??= take
+    else this.other = true
+    return opened
+  }
+
+  /** Call at the end of a cycle that asked about every item it could take. Do not call it where the cycle stopped early. */
+  async run(): Promise<void> {
+    if (!this.other) await this.first?.()
+  }
+}
 
 /** Works a taken item, and ends its probe rows where the run left no row to end them. */
 export async function working<T extends { execution?: unknown }>(taken: Taken, work: () => Promise<T>): Promise<T> {
@@ -218,11 +244,11 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
   }
 
   /** Appends one key's probe row to `rows`, and says whether it won along with those before it. */
-  const bidFor = async (key: string, item: string, rows: Map<string, string>): Promise<boolean> => {
+  const bidFor = async (key: string, item: string, only: boolean, rows: Map<string, string>): Promise<boolean> => {
     if (!(await clockIsRight('bids for no probe'))) return false
     const due = (await openIn(await log.read())).find((c) => c.key === key)
     const occurrence = due?.probe?.occurrence
-    if (due?.state !== 'due' || occurrence === undefined || due.probe?.item === item) return false
+    if (due?.state !== 'due' || occurrence === undefined || (!only && due.probe?.item === item)) return false
 
     const id = randomUUID()
     rows.set(id, key)
@@ -236,14 +262,14 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
     return [...rows].every(([row, of]) => decides(now.find((c) => c.key === of), row))
   }
 
-  const bid = async (keys: readonly string[], item: string): Promise<Taken | undefined> => {
+  const bid = async (keys: readonly string[], item: string, only = false): Promise<Taken | undefined> => {
     const rows = new Map<string, string>()
     // One at a time and in one order for every Igor, so that two items probing the same two keys
     // cannot each win one and lose the other.
     for (const key of [...keys].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))) {
       let won = false
       try {
-        won = await bidFor(key, item, rows)
+        won = await bidFor(key, item, only, rows)
       } catch (error) {
         out.warn(`could not bid for the probe of ${key}: ${say(error)}`)
       }

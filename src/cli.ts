@@ -22,8 +22,8 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport, type ItemRun } from './loop.js'
-import { working } from './probe.js'
+import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleCandidate, type CycleReport, type ItemRun } from './loop.js'
+import { LastResort, working } from './probe.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -440,12 +440,18 @@ program
       config, role, destination, out,
     )
 
-    /** Works one item. `passed over` where another item may still be worked, `stopped` where none may. */
-    const work = async (item: Candidate, directed = false, since?: string): Promise<ItemRun | 'passed over' | 'stopped'> => {
-      const gate = await gateFor(item.id)
+    /**
+     * Works one item. Returns `passed over` or `opened` where it did not and the next item may still be
+     * worked, and `stopped` where none may. `opened` means that the item was in work when a condition
+     * now due opened. `only` says that this cycle can take no other item, and such an item is then worked.
+     */
+    const work = async (
+      item: Candidate, directed = false, since?: string, only = false,
+    ): Promise<ItemRun | 'passed over' | 'stopped' | 'opened'> => {
+      const gate = await gateFor(item.id, only)
       if (gate.notThisItem === true) {
         process.stdout.write(`\nnot working ${item.id}: ${gate.reason}\n`)
-        return 'passed over'
+        return 'opened'
       }
       // A condition stops the role before any claim: claimed and then handed back, the item
       // would carry a notification about something only an operator can fix.
@@ -455,7 +461,7 @@ program
       }
       // Read before the bid: a malformed lore entry throws here, and a bid holds the role for minutes.
       const lore = loreFor(item)
-      const probe = await take(gate.probes ?? [], item.id)
+      const probe = await take(gate.probes ?? [], item.id, only)
       if (probe === undefined) return 'passed over'
       process.stdout.write(`\nworking ${item.id}  "${item.title}"\n  seat: ${gate.seat ?? '(unenforced)'}\n`)
       // A terminal redraws one line; a log gets a line every few minutes, because the gap this
@@ -579,15 +585,17 @@ program
       return
     }
 
-    for (const c of report.toCatchUp) {
-      const gate = await gateFor(c.candidate.id)
-      if (gate.condition !== undefined || gate.notThisItem === true) {
+    const lastResort = new LastResort()
+    /** Catches up one item, and says whether to stop the loop there. */
+    const catchUp = async (c: CycleCandidate, only = false): Promise<boolean> => {
+      const gate = await gateFor(c.candidate.id, only)
+      const passedOver = lastResort.passOver(gate.notThisItem === true, () => catchUp(c, true))
+      if (gate.condition !== undefined || passedOver) {
         process.stdout.write(`  not catching up ${c.candidate.id}: ${gate.reason}\n`)
-        if (gate.notThisItem === true) continue
-        break
+        return !passedOver
       }
-      const probe = await take(gate.probes ?? [], c.candidate.id)
-      if (probe === undefined) continue
+      const probe = await take(gate.probes ?? [], c.candidate.id, only)
+      if (probe === undefined) return false
       const run = await working(probe, () =>
         catchUpItem(deps, c.candidate, role, identity, {
           budget: gate, store, watch: watchFor(c.candidate.id, gate.seat), claim: { since: report.readAt },
@@ -598,7 +606,9 @@ program
         await noteHandoff(destination, c.candidate, run.reason).catch(() => undefined)
       }
       if (run.execution) await record(c.candidate, run.execution, gate.seat)
+      return false
     }
+    for (const c of report.toCatchUp) if (await catchUp(c)) break
 
     // Owed whether or not anything is claimed, and usually the cycle's only finding.
     for (const c of report.stopped) {
@@ -617,6 +627,7 @@ program
           .map((c) => c.candidate.id),
       )
     if (report.toClaim.length === 0) {
+      await lastResort.run()
       await settle()
       await settleProbes()
       process.stdout.write('\nnothing to claim\n')
@@ -625,20 +636,24 @@ program
     // Where `--max-items` isn't a number, no item is worked, rather than every item.
     const cap = opts.maxItems === undefined ? report.toClaim.length : Math.trunc(Number(opts.maxItems)) || 0
     let worked = 0
-    for (const c of report.toClaim) {
-      if (worked >= cap) break
-      const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt)
-      if (run === 'stopped') break
-      if (run === 'passed over') continue
+    /** Claims one item, and says whether to stop the loop there. */
+    const claim = async (c: CycleCandidate, only = false): Promise<boolean> => {
+      if (worked >= cap) return true
+      const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt, only)
+      lastResort.passOver(run === 'opened', () => claim(c, true))
+      if (run === 'stopped') return true
+      if (run === 'passed over' || run === 'opened') return false
       worked++
       if (passesMark(run)) taken.add(c.candidate.id)
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the
       // handoff kind rather than the prose, which is written for whoever reads the item.
-      if (run.outcome === 'handed-off' && run.handoff === 'budget') {
-        process.stdout.write('\nstopping this cycle: the budget is spent\n')
-        break
-      }
+      if (run.outcome !== 'handed-off' || run.handoff !== 'budget') return false
+      process.stdout.write('\nstopping this cycle: the budget is spent\n')
+      return true
     }
+    let stoppedEarly = false
+    for (const c of report.toClaim) if ((stoppedEarly = await claim(c))) break
+    if (!stoppedEarly) await lastResort.run()
     await settle()
     await settleProbes()
   })

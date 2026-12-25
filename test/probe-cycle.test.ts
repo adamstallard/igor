@@ -80,8 +80,12 @@ const kinds = (kind: string | undefined): Row[] => state.rows.filter((r) => r['k
 const voided = (): unknown[] => state.rows.filter((r) => r['void'] === true).map((r) => r['probe'])
 
 interface Options {
-  /** Called at each gate the Igor asks of one item, before it goes on. */
+  /** Called at each gate that lets the Igor go on with one item, before it does. */
   atGate?: () => Promise<void>
+  /** Items the model declines at triage. */
+  declined?: number[]
+  /** Items a person said stop on, a minute ago. */
+  stopped?: number[]
   cycles?: number
   trees?: Partial<TreeProvider>
 }
@@ -93,7 +97,9 @@ async function igor(numbers: number[], options: Options = {}) {
     name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:web', holderSetBy: async () => undefined, directed: async () => [], findLinking: async () => undefined,
     identity: async () => 'igor-bot', search: async () => numbers.map(issue), claim: async () => true,
-    commentsSince: async () => [], verifyClaim: async () => ({ status: 'held' }), report: async () => {},
+    commentsSince: async (c: Candidate) =>
+      options.stopped?.includes(Number(c.native)) === true ? [{ author: 'alice', body: 'stop', at: ago(1) }] : [],
+    verifyClaim: async () => ({ status: 'held' }), report: async () => {},
     release: async () => true, linkage: () => 'Closes #1',
   } as unknown as Tracker
   const trees: TreeProvider = {
@@ -112,13 +118,13 @@ async function igor(numbers: number[], options: Options = {}) {
     maxCycles: options.cycles ?? 1, limit: 3, loreFor: () => '', triageModel: 'unused', sleep: clock.sleep,
     triage: async (cs: readonly Candidate[]) => ({
       results: cs.map((candidate) => ({
-        candidate, verdict: { outcome: 'proceed' as const, stage: 'model' as const, reason: 'in lane' },
+        candidate, verdict: { outcome: options.declined?.includes(Number(candidate.native)) === true ? 'skip' as const : 'proceed' as const, stage: 'model' as const, reason: 'by the lane' },
       })),
       costUsd: 0, costUnreported: 0, failures: [],
     }),
-    gate: async (item) => {
-      const gate = await w.gate(item)
-      if (item !== undefined) await options.atGate?.()
+    gate: async (item, only) => {
+      const gate = await w.gate(item, only)
+      if (item !== undefined && !gate.exhausted()) await options.atGate?.()
       return gate
     },
     stopped: w.stopped, take: w.take, tend: w.tend, store: w.store,
@@ -230,6 +236,67 @@ describe('which item is the probe', () => {
     due(key)
     expect((await clock.until(igor([20, 7]))).worked).toEqual([7])
     expect(kinds('probe').map((r) => r['item'])).toEqual(['github:o/r#7'])
+  })
+
+  // @scenario stuck-conditions: The only item an Igor could take may be the probe
+  it.each([ROLE, SEAT])('is the item in work when it opened, for %s, where the Igor could take no other', async (key) => {
+    due(key)
+    expect((await clock.until(igor([20]))).worked).toEqual([20])
+    expect(kinds('probe').map((r) => r['item'])).toEqual(['github:o/r#20'])
+  })
+
+  // @scenario stuck-conditions: The only item an Igor could take may be the probe
+  it.each([
+    ['triage declined', { declined: [7] }],
+    ['a person stopped', { stopped: [7] }],
+  ])('is that item where the only other one is one %s', async (_, options) => {
+    due(ROLE)
+    expect((await clock.until(igor([20, 7], options))).worked).toEqual([20])
+  })
+
+  it('is not that item where a person stopped it', async () => {
+    due(ROLE)
+    expect((await clock.until(igor([20], { stopped: [20] }))).worked).toEqual([])
+    expect(kinds('probe')).toEqual([])
+  })
+
+  // @scenario stuck-conditions: The probe skips the item in work when the condition opened
+  it('is not that item in a cycle where another was taken and came to no run', async () => {
+    due(ROLE)
+    const provision = async () => {
+      throw new Error('no space left on device')
+    }
+    await clock.until(igor([20, 7], { trees: { provision } }))
+    expect(kinds('probe').map((r) => r['item'])).toEqual(['github:o/r#7'])
+    expect(voided()).toEqual([kinds('probe')[0]!['id']])
+  })
+
+  // @scenario stuck-conditions: Two items that each opened a condition do not bar each other
+  it('is one of two items that were each in work when another condition opened', async () => {
+    due(ROLE)
+    due(SEAT)
+    for (const r of state.rows) if (r['id'] === `${SEAT}-20`) r['item'] = 'github:o/r#21'
+    expect((await clock.until(igor([20, 21]))).worked).toEqual([20])
+    expect(kinds('probe').map((r) => r['key'])).toEqual([ROLE, SEAT])
+  })
+
+  // @scenario stuck-conditions: The only item an Igor could take may be the probe
+  // One Igor can take only the item in work when the condition opened, and the other can take item 7 too.
+  it('is one item between two Igors, though only one of them could take another', async () => {
+    due(ROLE)
+    let arrived = 0
+    let open = () => {}
+    const both = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const atGate = async () => {
+      if (++arrived === 2) open()
+      await both
+    }
+    const igors = await clock.until(Promise.all([igor([20], { atGate }), igor([20, 7], { atGate })]))
+    expect(kinds('probe').map((r) => r['item']).sort()).toEqual(['github:o/r#20', 'github:o/r#7'])
+    expect(igors.flatMap((i) => i.worked)).toHaveLength(1)
+    expect(voided()).toEqual([kinds('probe')[1]!['id']])
   })
 })
 

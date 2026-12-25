@@ -294,6 +294,12 @@ describe('bidding', () => {
     expect(await clock.until(igor().bid([ROLE], 'o/r#25'))).toBeDefined()
   })
 
+  // @scenario stuck-conditions: The only item an Igor could take may be the probe
+  it('bids with that item where it is told there is no other', async () => {
+    due()
+    expect(await clock.until(igor().bid([ROLE], 'o/r#20', true))).toBeDefined()
+  })
+
   // @scenario stuck-conditions: The probe skips the item in work when the condition opened
   // Item 20 was in work when the condition opened. The probe takes item 1 and finds the fault still
   // there, which starts the second cooldown.
