@@ -11,6 +11,7 @@
   Evidence: a model that Igor does not run can have its own limit, which an event reports under `usageScopes` and Igor ignores: on one seat, a call with `--model fable` listed a limit under `claimed`, and a haiku call listed the same limit under `others`, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-fable-call-same-seat.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a `claude -p` run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+  Evidence: `claude -p /usage` under a `setup-token` printed only that run's cost, durations and token counts, with no line for the five-hour or the weekly window, on a Pro seat and on an Ultra seat, measured on Claude Code 2.1.358 on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat's fullness is read from the seat, not supplied by a person.**
   The requirement uses a live `/usage` read only where the credential yields windows to it, and
   says a `setup-token` does not. That rests on the measurement below. A seat holding a
@@ -18,6 +19,7 @@
   readings in its seat probes' streams, and the provider's refusals. A seat probe is one minimal
   model call made to get a reading. Since the seat reports its own fullness, no person has to.
   Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+  Evidence: `claude -p /usage` under a `setup-token` printed only that run's cost, durations and token counts, with no line for the five-hour or the weekly window, on a Pro seat and on an Ultra seat, measured on Claude Code 2.1.358 on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: The reserve is untouchable.**
   A seat's reserve is a share of what remains of each window, left to the seat's owner. The requirement keeps it
   untouchable in one sense: no work starts on a seat whose reading is at or past its reserve line.

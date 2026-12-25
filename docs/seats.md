@@ -85,6 +85,8 @@ credential you hand over. The line above is checked against that reading. So:
 - While your seat is full or at its line, the server makes that same small call once an hour, because
   the provider sometimes resets usage early. It makes none while your seat is spending extra usage,
   the paid use past your subscription's limit, because the call could cost you money.
+- These small calls can start your five-hour window before you do, if your account has one. That
+  helps you: the window resets, and your allowance is fresh again, sooner after you start work.
 - A run's reading arrives right after its first call, so it shows none of that run's own spend.
   An item already running finishes, and the next one starts on a reading that missed the run
   before it, so an Igor can pass the line by about two runs' worth.

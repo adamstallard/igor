@@ -35,6 +35,11 @@
       spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
       means extra usage is being spent; if it means something else, 4.2 reads the field that does.
       Task 6.1 does not wait for this: it stops probes on a flagged seat from the start.
+      Record also which window the event's `rateLimitType` names. As the rules stand, an event
+      that reports extra usage and names neither the session nor the week stops probes of the seat
+      but shuts neither window, so work still starts on the seat. If the capture is such an event,
+      ask the repository's owner whether it should shut the whole seat. If it names the session or
+      the week, the rules stand.
       If there is still no capture when the rest of phase two, this change's implementation, is
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
@@ -58,15 +63,17 @@
       rate-limit event is recorded as a reading of the seat that paid* entry. If it did not rise,
       the reserve line does not see the owner's use, and the reserve's design goes back to review
 - [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
-      Igor will then run. The decision records of `seat-budget` and `stuck-conditions` hold them
-      as measured on 2.1.296 and 2.1.303: `/usage` under a `setup-token`, the probe as specified,
-      and what a call loads from the directories above it. Take
-      `claude -p /usage` first: the changelog of Claude Code 2.1.323 says that
-      `/usage` now keeps the session and weekly bars under a `setup-token`, and does not say whether
-      `claude -p /usage` does. If `claude -p /usage` reports a seat's windows, tell the owner before
-      building the seat probe, which is needed only because it did not. The count of events in a run
-      is not repeated here: task 1.1b takes it. Update each Evidence line to the new release, and report to the owner any
-      result that differs
+      Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
+      the Evidence lines that rest on them to the new release, and report to the repository's owner
+      any result that differs.
+      - The probe as specified, and what a call loads from the directories above the one it runs
+        in, both last measured on 2.1.303.
+      - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
+        an Ultra seat (2026-12-25), so the seat probe is needed. If Igor will run a later release,
+        check once more. If that release reports a seat's windows, tell the repository's owner
+        before building the probe.
+
+      The count of events in a run is not repeated here: task 1.1b takes it
 - [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
       whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
       `seven_day`, and a Pro seat's reports both windows, with `five_hour` at 0 on the call that
