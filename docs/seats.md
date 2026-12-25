@@ -87,9 +87,10 @@ credential you hand over. The line above is checked against that reading. So:
   the paid use past your subscription's limit, because the call could cost you money.
 - These small calls can start your five-hour window before you do, if your account has one. That
   helps you: the window resets, and your allowance is fresh again, sooner after you start work.
-- A run's reading arrives right after its first call, so it shows none of that run's own spend.
-  An item already running finishes, and the next one starts on a reading that missed the run
-  before it, so an Igor can pass the line by about two runs' worth.
+- A run's readings arrive with its first call and, it seems, each time your usage rises by a whole
+  percent. A piece of work already running
+  when your seat reaches the line finishes, so each Igor using
+  your seat can pass the line by about one run's worth.
 - If the provider ever stops sending that reading, a seat with a reserve goes idle rather than
   being spent blind.
 - A seat with **no** reserve, used by roles that declare none either, is spent from with no

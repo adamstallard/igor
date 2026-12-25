@@ -1339,10 +1339,10 @@ five-hour window and 11% of its week, status `allowed`). The event arrives with 
 and `resetsAt` for both windows inside `unifiedWindows`, and with no top-level `utilization` or
 `surpassedThreshold`: the top level carries `status`, `resetsAt`, `rateLimitType`,
 `isUsingOverage`, and `overageStatus` with `overageDisabledReason`. So `unifiedWindows` is where a
-reading is taken, whatever the status. **In both runs captured on 2026-10-11, a run of one API call
-and a run of three, one event arrived, right after the first call's response**, and none after later calls, so a reading describes the seat as the
-run began; whether every ordinary run does the same is not yet measured. The
-captures are kept with the `read-seat-windows-from-the-stream` change.
+reading is taken, whatever the status. **An event arrives with a run's first call and, as far as one longer run shows, whenever a window's figure moves by a whole percent.** In a run of nine
+calls on 2026-12-25, events arrived after the first, second and seventh calls, with the five-hour
+window at 0, 0.01 and 0.02, and none after the others. In runs of one call and of three on
+2026-10-11, one event arrived, right after the first call's response. The captures are kept with the `read-seat-windows-from-the-stream` change.
 
 **A window missing from the event is one the seat does not have** (measured 2026-12-25). An Ultra
 seat with no five-hour limit reported only `seven_day`. A Pro seat, which has one, reported
@@ -1445,13 +1445,13 @@ may raise the reserve it inherits, never lower it.
 - **A reserve that decays on a schedule of its own.** The line narrows the reserve in both
   windows, the week included, all the way to the reset.
 
-**Accepted cost: overshoot by about two runs.** In both runs captured (§6.3.3) the one event arrived right
-after the first API call, so such a run's reading shows at most that first call's spend; whether
-every ordinary run does the same is not yet measured. When the gate admits an item,
-the reading it sees therefore misses the previous run, and the item it admits adds a second run
-before the next reading shows either. So each Igor process can overshoot the line by about two
-runs. Igors sharing a seat do not coordinate, so N processes on one seat can overshoot by about 2N
-runs; a coordination marker is taken up once a reserved seat is actually shared by several.
+**Accepted cost: overshoot by about one run.** When the gate admits an item, nothing stops that
+item's run at the line, so each Igor process can overshoot the line by about the one run. The
+reading the gate sees already holds nearly all of the previous run's spend: if an event comes
+whenever a figure moves by a whole percent, as §6.3.3 infers, the previous run's last event leaves
+less than about one percent of a window unseen. Igors sharing a seat do not coordinate, so N
+processes on one seat can overshoot by about N runs; a way for them to coordinate is to be designed
+once several really share a reserved seat.
 
 **A refusal counts as a reading.** When the provider refuses a run for a usage limit, Igor records
 the refusal, from the run's envelope as #39 built, as a 100% observation of the refused window

@@ -10,28 +10,32 @@
   first refuses one of its runs for a usage limit.
   Evidence: a model that Igor does not run can have its own limit, which an event reports under `usageScopes` and Igor ignores: on one seat, a call with `--model fable` listed a limit under `claimed`, and a haiku call listed the same limit under `others`, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-fable-call-same-seat.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a `claude -p` run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
-  Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
   Evidence: `claude -p /usage` under a `setup-token` printed only that run's cost, durations and token counts, with no line for the five-hour or the weekly window, on a Pro seat and on an Ultra seat, measured on Claude Code 2.1.358 on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: the JSON envelope of a `claude -p --output-format json` call, the form triage uses, carried no `rate_limit_info` or other reading at any depth, so a triage call yields no reading, measured on Claude Code 2.1.358 on 2026-12-25 under a `setup-token` on a Pro seat, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat's fullness is read from the seat, not supplied by a person.**
   The requirement uses a live `/usage` read only where the credential yields windows to it, and
   says a `setup-token` does not. That rests on the measurement below. A seat holding a
   `setup-token` is read from three sources Igor records: readings in its worker runs' streams,
   readings in its seat probes' streams, and the provider's refusals. A seat probe is one minimal
   model call made to get a reading. Since the seat reports its own fullness, no person has to.
-  Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
   Evidence: `claude -p /usage` under a `setup-token` printed only that run's cost, durations and token counts, with no line for the five-hour or the weekly window, on a Pro seat and on an Ultra seat, measured on Claude Code 2.1.358 on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: The reserve is untouchable.**
-  A seat's reserve is a share of what remains of each window, left to the seat's owner. The requirement keeps it
-  untouchable in one sense: no work starts on a seat whose reading is at or past its reserve line.
-  The line is the fullness past which the gate, which decides before each work item whether a seat
-  may take it, starts no new work. The requirement's scenario *Human capacity preserved* still
-  allows each worker an overshoot, and this explains its size. Each process serving a role is an
-  Igor, and it does not see its own spend between readings. In each run measured, the run's one
-  reading arrived right after its first API call, so nearly all of the run's spend came after its
-  reading. A worker can therefore pass the line by about two runs' spend: the item the gate
-  admits, and the unseen spend of the run before it.
+  A seat's reserve is a share of what remains of each window, left to the seat's owner. The
+  requirement keeps it untouchable in one sense: no work starts on a seat whose reading is at or
+  past its reserve line. The line is the fullness past which the gate, which decides before each
+  work item whether a seat may take it, starts no new work. The requirement's scenario *Human
+  capacity preserved* still allows each worker an overshoot, and this explains its size. Each
+  process serving a role is an Igor, and it does not see its own spend between readings. In the
+  longest run measured, an event arrived after the first API call, and again after each of the two
+  calls at which the session's figure rose by a whole percent. The inference, from that one run, is
+  that an event comes with the first call and then whenever a window's figure moves by a whole
+  percent. A shorter run whose one event came after its first call fits it, if its figures never
+  moved. So a run's last event leaves less than about one percent of a window unseen, and the
+  reading on which the gate admits the next item already holds nearly all of the run before. What
+  can pass the line is the spend of the item the gate admits, about one run's.
   Evidence: a one-call run carried one event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/f30e0ae000396046927a052a48092befbf3de409/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
+  Evidence: a nine-call run on sonnet carried three events, after its first call with the session at 0%, after its second at 1% and after its seventh at 2%, and none after the others, measured on Claude Code 2.1.358 on 2026-12-25, in `2026-12-25-nine-call-run-event-sequence.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never

@@ -44,15 +44,9 @@ budget:
       dedicated: true
       token_env: IGOR_SEAT_FLEET_1
 
-    # A person's own subscription, lent to the fleet. `reserve` is their floor: at 0.5 an Igor
-    # stops at half the window and leaves the rest to them. See docs/seats.md.
-    #
-    # `capacity_estimate` is an optional starting figure, per window, in dollars of list-price
-    # spend that window holds. A reserve is a fraction of capacity, so a reserved seat with no
-    # figure at all is passed over rather than guessed at; a declared one gets it started. The
-    # first observation of that seat and window replaces it outright, and until then it is
-    # reported as declared. Declare only a window you know the size of — a plausible-looking
-    # number authorises real spend, and waiting for an observation is the safer course.
+    # A person's own subscription, lent to the fleet. `reserve` is their floor: at 0.5, an Igor
+    # starts no work once the seat is 50% used just after a reset, or 75% used halfway through a
+    # window. See docs/seats.md.
     - id: adam
       owner: adamstallard
       reserve: 0.5
@@ -62,9 +56,6 @@ budget:
       # Exactly one per seat. All three name where the token is rather than holding it, which
       # is what keeps this file committable.
       token_command: pass show igor/seat-adam
-      # capacity_estimate:
-      #   session: <dollars>
-      #   week: <dollars>
 
   # Order is the allocation mechanism: an Igor takes the first seat with headroom, so listing
   # dedicated capacity first means a person's is only ever reached once it is spent.

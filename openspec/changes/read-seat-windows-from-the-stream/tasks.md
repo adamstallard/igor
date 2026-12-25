@@ -11,16 +11,19 @@
 - [x] 1.1a In the same capture, record **when** in a run each `rate_limit_event` arrives
       relative to the run's first and last API call, which bounds how far past its line one worker
       can carry a seat. Done, on two captured runs, of one API call and of three: one event per
-      run, right after the first call's response, and none after later calls. Each worker's
-      overshoot is therefore about two runs: the item the gate admits, and nearly all of the run
-      before it, spent after its only reading, as seat-budget's decision record says under *The
-      reserve is untouchable*. Each capture keeps only its events and five `init` fields; the
+      run, right after the first call's response, and none after later calls. Each capture keeps
+      only its events and five fields of the stream's opening `init` message; the
       three-call one's `capture_note` line also says when its event arrived. Task 1.1b measures
-      ordinary worker runs
-- [ ] 1.1b On several ordinary worker runs, including one that crosses a warning threshold
-      mid-run, record how many `rate_limit_event`s arrive and when. If a run carries an event
-      after its first call, correct the overshoot figure in seat-budget's decision record, under
-      *The reserve is untouchable*
+      a longer run
+- [x] 1.1b Record how many `rate_limit_event`s an ordinary run carries, and when. Done on 2026-12-25,
+      on one nine-call run: three events, after the first, second and seventh calls, with the
+      session at 0%, 1% and 2%. It looks as though an event comes with the first call and then
+      whenever a window's figure moves by a whole percent. That is an inference from one run. The next
+      item is then admitted on a reading that holds nearly all of this run's spend, and nothing
+      stops that item's run at the line, so a worker's overshoot is about one run, as seat-budget's decision record says under
+      *The reserve is untouchable*. The run crossed no
+      warning threshold. No run that crosses one is needed, because a warning decides nothing. The sequence is in
+      `captures/2026-12-25-nine-call-run-event-sequence.jsonl`
 - [ ] 1.1c When a never-used seat is available, before anything else runs on it, repeat 1.1's
       capture on it, and add to seat-budget's decision record, under *A seat nothing has read is
       probed on the Igor server with its own token*, whether a seat with no current week gets an
@@ -28,8 +31,11 @@
       session got one, with `five_hour` at 0 and the week at 1%. If a never-used seat gets no
       event, a reserved one stays unread and is not drawn on, and `igor budget` says that nothing
       has read it
-- [ ] 1.2 Keep the captures in `captures/`, the three of 2026-12-25 included, as test fixtures beside the 2026-09-27 one from §6.3.3, so the parser
-      is tested against what the provider sent rather than what was guessed
+- [ ] 1.2 Keep the captures of events in `captures/`, as test fixtures
+      beside the 2026-09-27 one from §6.3.3, so the parser
+      is tested against what the provider sent rather than what was guessed. Leave out
+      `2026-12-25-nine-call-run-event-sequence.jsonl`, which holds summaries of events, not the
+      events themselves
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
       spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
@@ -72,8 +78,6 @@
         an Ultra seat (2026-12-25), so the seat probe is needed. If Igor will run a later release,
         check once more. If that release reports a seat's windows, tell the repository's owner
         before building the probe.
-
-      The count of events in a run is not repeated here: task 1.1b takes it
 - [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
       whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
       `seven_day`, and a Pro seat's reports both windows, with `five_hour` at 0 on the call that
@@ -512,12 +516,13 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 ## 11. Left open, recorded so they are not lost
 
-- [ ] 11.1 Triage: capture whether `--output-format json`'s single envelope carries
-      `rate_limit_info`, and record the answer in seat-budget's decision record
+- [x] 11.1 Check whether the single envelope of `--output-format json`, the form Igor's
+      triage call uses, carries `rate_limit_info`. Done on 2026-12-25, on Claude Code 2.1.358: it carries no reading at any
+      depth, as seat-budget's decision record says under *A worker run's rate-limit event is
+      recorded as a reading of the seat that paid*
 - [ ] 11.3 Before archiving, file an issue to give triage's model call a reading once this
-      change is built: switch it to `--output-format stream-json --verbose`, as the worker runs,
-      or read `rate_limit_info` from its envelope if 11.1 finds it there. If 11.1 is not done
-      by then, the issue includes doing it first. Tick this task with a pointer to the issue
+      change is built. The issue asks for the call to be switched to `--output-format stream-json
+      --verbose`, as the worker runs. Tick this task with a pointer to the issue
 - [ ] 11.4 Before archiving, file an issue for `capacity.ndjson`'s growth: this change adds up
       to two rows per worker run, and the log is still read whole, a limit to revisit before a
       fleet runs many seats. Tick this task with a pointer to the issue

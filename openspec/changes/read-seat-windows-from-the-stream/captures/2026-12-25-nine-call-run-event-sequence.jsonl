@@ -1,0 +1,4 @@
+{"type": "capture_note", "note": "When each rate_limit_event arrived in one nine-call run on 2026-12-25: --model sonnet, the Read tool only, Claude Code 2.1.358, under a setup-token, on a seat of a Pro account. The run ended without an error. Each line below is a summary of one event, not the event as sent. No event followed calls 3 to 6, 8 or 9. Neither window's reset time changed during the run. No warning threshold was crossed."}
+{"type": "event_summary", "after_call": 1, "status": "allowed", "five_hour": 0, "seven_day": 0.01}
+{"type": "event_summary", "after_call": 2, "status": "allowed", "five_hour": 0.01, "seven_day": 0.01}
+{"type": "event_summary", "after_call": 7, "status": "allowed", "five_hour": 0.02, "seven_day": 0.01}

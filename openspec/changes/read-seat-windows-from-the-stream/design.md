@@ -12,12 +12,6 @@ says.
   there is still no capture when the rest of this change's implementation is built, whoever does
   task 1.4 moves *A seat spending extra usage has no headroom* out of this change into a follow-up
   issue.
-- **When an ordinary worker run's events arrive** (task 1.1b). A worker's overshoot is how far
-  past the reserve line it can carry a seat between readings: the item the gate admits, plus what
-  its previous run spent after that run's last event. Both captured runs carried one event, right
-  after the first call, so nearly all of a run's spend went unseen, and the overshoot is about two
-  runs. If an ordinary run carries a later event, less goes unseen and the overshoot is nearer one
-  run. No rule changes; the overshoot figure in seat-budget's decision record is corrected.
 - **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
   current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
   on, and `igor budget` says that nothing has read it.
@@ -29,9 +23,6 @@ says.
 - **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
   them, and at what cost (task 6.0a). If it gets none, a reserved seat that no run reads stays
   unread and is not drawn on, and `igor budget` says that its probe returned nothing.
-- **Whether triage's `--output-format json` envelope carries the reading as `rate_limit_info`**
-  (task 11.1). Until it is known, a triage call yields no reading. Its only observation from
-  triage is the row that #75's code records for a refused triage call.
 - **Whether a seat's reading counts its owner's own use** from other devices (task 1.7). The
   provider's usage limits are per subscription, and the reserve line is designed on the reading
   being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one

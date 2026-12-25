@@ -458,15 +458,16 @@ anyway:
 | 0.5 | 50% | 57% | 75% | 95% | 100% |
 | 1 | 0% | 14% | 50% | 90% | 100% |
 
-It needs no figure for what the owner has used and no figure in dollars for the window. An owner
-who uses less leaves the Igor more, and one who uses more leaves it less. It assumes the owner's use
-is spread across the window, since the reserve is a share of the time still to come; an owner who
-finds the Igor takes too much, or who uses the seat late in the window, raises the reserve.
-The reading comes from the provider in each run's output, right after the run's first call, so
-it shows none of that run's own spend. An item already running finishes, and the next item starts
-on a reading that missed the one before it, so an Igor can pass the line by about two runs. A seat with a reserve that nothing has read is not drawn on until the server reads it,
-and `igor budget` says that is why it is idle. No figure in dollars decides anything, a role's
-`budget_share` included.
+It needs no figure for what the owner has used and no figure in dollars for the window. An owner who
+uses less leaves the Igor more, and one who uses more leaves it less. It assumes the owner's use is
+spread across the window, since the reserve is a share of the time still to come; an owner who finds
+the Igor takes too much, or who uses the seat late in the window, raises the reserve. The readings
+come from the provider in each run's output: one with the run's first call and, as far as one
+measured run shows, another each time the seat's usage rises by a whole percent. An item already
+running when the seat reaches the line finishes, so an Igor can pass the line by about one run. A
+seat with a reserve that nothing has read is not drawn on until the server reads it, and `igor
+budget` says that is why it is idle. No figure in dollars decides anything, a role's `budget_share`
+included.
 
 **On a dedicated seat a reserve is pacing.** It holds capacity back for work that arrives later in
 the window, and at `1` it spends the window evenly. Dedicated seats default to `0`, which fills the
