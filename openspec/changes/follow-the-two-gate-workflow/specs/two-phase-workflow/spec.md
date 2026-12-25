@@ -459,7 +459,8 @@ again, and release the claim.
 ### Requirement: A phase-one revision rewrites the artifact's body
 
 Where a revision of an artifact at phase one commits, the Igor SHALL replace the artifact's body
-with one describing the specification as revised, unless the run lost its claim: `task-execution` then has the body left alone. The new body SHALL meet what *A
+with one describing the specification as revised, unless the run lost its claim, when
+`task-execution` has the body stay. The new body SHALL meet what *A
 phase-one artifact says it is a specification and closes nothing* requires of a body, and SHALL
 name each path that phase one or any revision of the artifact dropped. The title SHALL stay as
 it is.
@@ -975,8 +976,8 @@ without publishing, counted as failed.
 
 A run record SHALL name:
 
-- the commit the run will push, its pull request where one is open, and whether the run is a
-  phase two;
+- the commit the run will push, its branch, its pull request where one is open, and whether the
+  run is a phase two;
 - each review the run answers, and whom to ask for review;
 - each write its end will make: follow-up issues, the title, body, reply or handoff, and for a
   phase two, the closing keyword for the item and the log entry saying that phase two has
@@ -1042,16 +1043,17 @@ and count as failed.
 
 ### Requirement: A late finish after a lost claim waits for the message's answer
 
-Where a phase two that lost its claim was killed after its push, the late finish SHALL first post
-the message its run record holds, where the run had not, and SHALL make no other write the record
+Where a first run or phase two that lost its claim was killed after its push, the late finish
+SHALL first make two writes, unless the run made them: the new opening line of the body, where
+the run record lists one, and the message on the item. It SHALL make no other write the record
 lists until a person answers that message.
 
 #### Scenario: A lost claim's message is posted before any issue is filed
 
 - **WHEN** a phase two lost its claim, pushed its archive commit, and was killed before it posted
   its message
-- **THEN** a later cycle posts the message on the item, and files no follow-up issue until a
-  person answers it
+- **THEN** a later cycle replaces the body's opening line, posts the message on the item, and
+  files no follow-up issue until a person answers it
 
 ### Requirement: A later cycle finishes the writes a run left after its push
 
@@ -1230,6 +1232,45 @@ not act on that review again.
 - **THEN** no reply is posted on the artifact, the claim is released, and the cycle's report counts
   the run as failed
 - **AND** the end is one of those *Repeated unfinished ends hand the item off* counts
+
+### Requirement: A first run that loses its claim logs its record before its draft
+
+A first run that lost its claim SHALL log a run record before its draft's push, listing the
+message on the item and naming nobody to ask. Where that write fails, it SHALL do as *A phase two
+that loses its claim logs its record before its commit* has a phase two do.
+
+#### Scenario: A first run's lost claim leaves a phase-one artifact
+
+- **WHEN** a first run loses its claim after its worker finished, and opens its draft pull request
+- **THEN** its run record was logged before its push, and the draft is a two-phase artifact at
+  phase one
+
+#### Scenario: A first run's lost claim whose record cannot be written pushes nothing
+
+- **WHEN** a first run loses its claim after its worker finished, and the write of its run record
+  fails
+- **THEN** nothing is pushed, no pull request opens, its message on the item says so, and the
+  cycle's report counts the run as failed
+
+### Requirement: Unreviewed phase-two work stops the body promising a build
+
+Where a phase two pushes work it asks no review for onto its open artifact, after a lost claim or
+an error spec-check's script reported in the change, it SHALL replace the body's opening line, which promises a
+build on approval, with one saying that the pull request holds code from a run that stopped
+early, and that an approval starts no further work. Where the old line is gone, the new
+one SHALL open the body. The run record SHALL list this write.
+
+#### Scenario: The body stops saying that an approval starts the build
+
+- **WHEN** phase two lost its claim after its worker finished, and its commit is on the branch
+- **THEN** the body opens with the new line and no longer holds the old one, and the rest of the
+  body is unchanged
+
+#### Scenario: An error in the change stops the promise too
+
+- **WHEN** phase two pushed its worker's commit with no recorded read, because spec-check's script reported
+  an error in the change
+- **THEN** the body opens with the new line, and the handoff on the item names the error
 
 ### Requirement: A phase two that lost its claim with nothing built commits nothing
 
@@ -1727,16 +1768,22 @@ SHALL report no finding about one that is not among them.
 ### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
 
 The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
-App authored on a branch whose name `surface-adapter` matches to an item, for as long as the
-`workflow` in effect for
-the role the Igor holds is `two-phase`. To no other pull request SHALL
-it apply a requirement of this capability that speaks of a two-phase artifact.
+App authored on a branch whose name `surface-adapter` matches to an item, where a run record
+logged before the pull request opened names that branch, for as long as the `workflow` in effect
+for the role the Igor holds is `two-phase`. To no other pull request SHALL it apply a requirement
+of this capability that speaks of a two-phase artifact.
 
 #### Scenario: Another author's pull request is not a two-phase artifact
 
 - **WHEN** a person opens a pull request that holds only an OpenSpec change and refers to an
   item of a two-phase role
 - **THEN** the loop reads no phase from that pull request and resumes nothing on it
+
+#### Scenario: A one-phase run's pull request stays one-phase after the role changes
+
+- **WHEN** a one-phase run's pull request is open, its role's effective `workflow` changes to
+  `two-phase`, and a person with authority approves the pull request
+- **THEN** no phase two starts on it, and its item is skipped as work in flight
 
 ### Requirement: The phase rules bind only while the role's workflow is two-phase
 
@@ -3228,12 +3275,12 @@ only for some.
 
 ### Requirement: Work whose read found an error in the change waits for a person, unreviewed
 
-Where, after the read, spec-check's script reports an error in the change and prints no value
-to record the read, the loop SHALL discard what the fix round edited,
+Where, after the read, spec-check's script reports an error in the change, and so prints no
+`Spec-check:` value, the loop SHALL discard the fix round's edits,
 push the worker's commit alone and unread (an exception to *The worker's work is pushed after
-its read*), and request no review.
-It SHALL open no pull request; where one is already open, it SHALL leave the title and body as they
-are. It SHALL hand the item off (*The handoff about an error in the change names it and quotes no
+its read*), request no review and open no pull request.
+One already open keeps its title and body, but for the
+opening line a phase two replaces. It SHALL hand the item off (*The handoff about an error in the change names it and quotes no
 file*).
 
 #### Scenario: An error the script finds leaves the work unreviewed

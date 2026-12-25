@@ -40,11 +40,11 @@ the item instead.
 ### Requirement: A claim lost during a revision or phase two commits onto the open artifact
 
 Where a revision or phase two loses its claim after its worker finished, with its artifact open,
-execution SHALL commit and push the worker's work onto that artifact's branch, even before its
-consistency read; for a phase-one revision, only what phase one may publish. It SHALL leave
-the title, body and draft state as they are, an exception to *Work finished before a claim is
-lost is offered, not discarded*, and SHALL request no reviewers. Its message on the item
-SHALL name what was committed.
+execution SHALL push the worker's work onto its branch, even before its read; for a
+phase-one revision, only what phase one may publish. It SHALL leave the title, draft state and
+body as they are, except the opening line a phase two replaces: an exception to *Work finished
+before a claim is lost is offered, not discarded*. It SHALL ask no reviewers. Its message on
+the item SHALL name the commit.
 
 #### Scenario: A loss on a resumed two-phase artifact does not make it a draft
 
@@ -61,13 +61,14 @@ SHALL name what was committed.
 - **THEN** what the worker produced is committed onto the artifact's branch, and the artifact is
   still a draft
 
-#### Scenario: A lost claim during phase two keeps the pull request as it was
+#### Scenario: A lost claim during phase two edits only the body's opening line
 
 - **WHEN** phase two's claim is lost after its worker finished
 - **THEN** the worker's work is committed onto the branch, after the run record that
   `two-phase-workflow`'s *A phase two that loses its claim logs its record before its commit*
   requires, and a message names what was committed
-- **AND** no review is requested, and the title, body and draft state are unchanged
+- **AND** no review is requested, and the title, the draft state and the body below its opening
+  line are unchanged
 
 #### Scenario: A lost claim during a phase-one revision stays confined
 

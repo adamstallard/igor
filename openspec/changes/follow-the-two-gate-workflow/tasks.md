@@ -445,17 +445,22 @@ Code is cited by file and name; line numbers drift.
       wording. Tests for its scenario
 - [ ] 13.2 *A claim lost during a revision or phase two commits onto the open artifact*
       (`task-execution`): commit what exists onto the branch, request no review, leave a message
-      on the item naming what exists, and leave the title, body and draft state alone. Entries
+      on the item naming what exists, and leave the title, body and draft state alone, save the
+      body's opening line after a phase two. *Unreviewed phase-two work stops the body promising a build*: a phase two that lost its claim puts 14.21's line in place of the first text of 14.2, or
+      first in the body where that text is gone, before it posts its message. Entries
       `changes()` marks unreadable follow #120's lost-claim rules. *The message a lost claim
       leaves on a two-phase item defers it*: the message gets the deferral record of 10.6. Where
       phase two runs on a fresh `-build` branch with no pull request open, this task gives way
       to `task-execution`'s *Work finished before a claim is lost is offered, not discarded*.
       *A phase two that loses its claim logs its record before its commit*: before that commit,
       or before the draft push of a phase two on a fresh `-build` branch,
-      a phase two logs a 13.25 record naming the commit as its push, listing the message and the
-      follow-up issues of an archive the commit holds, and naming nobody to ask; where that
-      write fails, it pushes nothing, its message says that nothing was pushed, and the cycle's report counts the
-      run as failed. The run makes only the commit and the message; 13.25's
+      a phase two logs a 13.25 record naming the commit as its push, listing the message, 14.21's
+      line where a pull request is open and the follow-up issues of an archive the commit holds,
+      and naming nobody to ask; *A first run that loses its claim logs its record before its
+      draft*: a first run does the same before its draft's push, listing the message alone. Where the
+      record's write fails in either, the run pushes nothing, its message says that nothing was pushed, and the cycle's report counts the
+      run as failed. A run whose record was written makes only the commit, the message and,
+      where the record lists it, the line; 13.25's
       late finish files the issues once the message is answered. *A phase two that lost its claim with
       nothing built commits nothing*: where 9.4's test finds nothing implemented, that run makes no commit,
       record or reply, and its message says that nothing was implemented. Tests for each scenario of those requirements
@@ -514,7 +519,9 @@ Code is cited by file and name; line numbers drift.
       *The handoff about an error in the change names it and quotes no file*
       and *Work whose read found an error in the change waits for a person, unreviewed*: in
       both cases the loop resets the tree to the worker's commit, adds no read commit and
-      requests no review. Where the read's run ends without its findings (where #216's code is on `main` and flags the item's run for that, #216's
+      requests no review. After an error in the change, a phase two whose pull request is open
+      puts 14.21's line in the body as 13.2 does, listed in its 13.25 record, the one change this
+      task makes to an open pull request's body. Where the read's run ends without its findings (where #216's code is on `main` and flags the item's run for that, #216's
       rules for a flagged run apply instead), for a cause other than the budget (13.15) or a cut-off
       from outside (13.70), or the script cannot run, the run ends without publishing (13.59): it
       pushes nothing, posts and defers nothing but what 13.72 gives, and releases the claim (`graceful-handoff`). Where the script cannot run, it also records
@@ -522,8 +529,8 @@ Code is cited by file and name; line numbers drift.
       `instance:<role>@<host>:spec-check` (13.34). 13.26 has `stuck-conditions` count the entry. A loop started with
       `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
       script is missing*, tested here). Where the script runs and reports an error in the
-      change, the loop pushes the worker's commit alone, opens no pull request and
-      leaves the title and body of one already open as they are. It posts a handoff on the item that
+      change, the loop pushes the worker's commit alone, opens no pull request, and leaves the
+      title and body of one already open as they are, except for the line above. It posts a handoff on the item that
       names the error and says that the read could not be recorded; where no pull request is open, the
       handoff also names the branch. That handoff defers the item as any does,
       which keeps 13.15 from resuming it
@@ -601,9 +608,11 @@ Code is cited by file and name; line numbers drift.
       the release, and posts a handoff only where 13.37 or 13.72 gives one. Tests for each scenario of the two requirements
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true for an open pull request
-      authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
-      `role-config` gives the role after inheritance is `two-phase`. The merged artifacts of
-      10.2 are found by 10.2's own walk, not by this predicate
+      authored by the Igor's own App on a branch 3.7 matches, where the execution log holds a
+      13.25 record naming that branch and logged before the pull request's `createdAt`, while the
+      `workflow` that `role-config` gives the role after inheritance is `two-phase`. The merged
+      artifacts of 10.2 are found by 10.2's own walk, not by this predicate, and that walk makes
+      the same test of the records. Tests for its scenarios
 - [ ] 13.21 *Text a run wrote is shown in a body as text*: one function that returns a fenced
       block whose fence is longer than any run of backticks in the text. It leaves each `@` as written, adding no zero-width character after it: GitHub
       turns no `@` inside a fenced block into a mention, as #140's design.md measured, and such a
@@ -640,7 +649,7 @@ Code is cited by file and name; line numbers drift.
       a lost claim waits for the message's answer* and *A run whose texts may not be kept writes its record without them*. **The record.** Before its
       push, after its last check of the claim, a run writes a run record to the execution log,
       with a row kind of its own so that code counting runs in the log skips it, naming the
-      commit it is about to push, the pull request's number where one is open, whether the run is a phase two, the review ids it answers, the
+      commit it is about to push, its branch, the pull request's number where one is open, whether the run is a phase two, the review ids it answers, the
       people it is to ask, and each write its end will make; 9.4's record names the head the run started on, no push and
       nobody to ask, and 13.2's record names a lost claim's commit and nobody to ask. The
       writes are: the follow-up issues 9.10 lists; the title, body, reply or handoff it will
@@ -672,7 +681,8 @@ Code is cited by file and name; line numbers drift.
       newest such record and, unless it is marked done, make each write it lists that has no
       row: the title, body and reply or handoff; each follow-up issue, filed as 9.10 files it,
       then the link commit, logged before it is pushed; and the linkage and 9.5's entry. Where the run was
-      killed before posting a lost claim's message (13.2), the late finish posts it and makes no
+      killed before posting a lost claim's message (13.2), the late finish first writes 14.21's
+      line, where the record lists that write and holds no row saying it was made, then posts the message, and makes no
       other write until a person answers it, by the test 10.6 applies to an answer to a deferral. Once every listed write is made, mark the record done. Look the
       artifact up by the pull request number in the record, even where its item is closed or its
       branch deleted. Where it was merged, make only the follow-up filings, and then mark the record done; where it was closed unmerged, make no
@@ -826,7 +836,7 @@ Code is cited by file and name; line numbers drift.
       **The posts.** For a cause that needs a person, or a step that fails on its seat, the step ends
       through the path `runItem` takes for a worker's run so refused or failed, which posts a
       handoff only where `seat-budget` or `stuck-conditions` requires one. For a condition's stop
-      the handoff is the one #228's code posts, and for a removed seat file #171's (13.49). This
+      the handoff is the one #228's code posts, and for a removed seat file the one 13.49 posts. This
       task adds no handoff code beside them.
       **After the push.** Where #228's code ends a run after its push, `runItem` leaves the run
       record not done, and 13.25's late finish skips the item while the condition is open.
@@ -943,8 +953,8 @@ Code is cited by file and name; line numbers drift.
       was under way, after the review it answers, which the run's push ended. A mention's run,
       which makes no other request, requests review from those people alone, after its reply.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
-      the first text of 14.2 at phase one, and first among the body's visible lines past phase
-      one.
+      the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
+      where the body opens with it, and otherwise before every other line but HTML comments.
       Tests for each scenario of the other ten requirements, and for two scenarios of
       *A resume for a read and a late request for review pass the item's gates*, which 13.27
       builds and whose two scenarios here need this task's admissions: *A run still going is not resumed beside itself* and *A read that waits for
@@ -991,11 +1001,14 @@ Code is cited by file and name; line numbers drift.
       mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's *While a condition stops the role, a resume is tried only as its probe* states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
       as its probe (the spec-check condition takes none), with a test for the scenario
-- [ ] 13.49 The removed-seat-file row of *The cause table decides how a run goes on*: where #171's
-      code ends a model step after the worker because its seat file was removed, `runItem` holds
-      back #171's handoff while 13.59's wait lasts, and lets #171's code post it, before 13.19
-      releases the claim, only where the run ends without publishing. That handoff says that the
-      item will be tried again, and writes no deferral. Where a seat's file was removed or no
+- [ ] 13.49 The removed-seat-file row of *The cause table decides how a run goes on*: a model
+      step after the worker can end with the cause *seat file removed*, beside the causes 13.37
+      sorts. No code in this change ends a step with it, because seat files are files of the lore repository, and no running process
+      sees one removed until `lore-pull` (#208) builds the fetch of that repository; #208's task 4.2 ends the
+      step and passes the cause, and the tests here pass it themselves. On that cause `runItem`
+      waits as 13.59 has it, and only where the run then ends without publishing posts 14.22's
+      handoff, before 13.19 releases the claim, and writes no deferral (`seat-budget`'s *A handoff
+      after a removed seat's later step defers nothing*). Where a seat's file was removed or no
       longer lists the role, `budgetGate` refuses there the calls that *A call admitted with the
       run before it may spend into the reserve* would otherwise admit. Build this after #171's code
       is on `main`. Tests for the scenarios *A read whose seat file is removed runs on another
@@ -1263,6 +1276,22 @@ when phase two starts.
 
       ```text
       So does a new review of #<number> that approves or requests changes.
+      ```
+
+- [ ] 14.21 The line that opens a pull request's body after a phase two pushed work it asked no
+      review for, after a lost claim (13.2) or an error in the change (13.11). It may be reworded so long as it says that the pull request holds code, that the run that wrote it stopped
+      early, and that an approval starts no further work:
+
+      ```text
+      This pull request holds an OpenSpec change and code for it. The run that wrote the code stopped before the work was ready for review, so the code may be incomplete. An approving review starts no further work. I left a message on the issue this pull request answers, and I do nothing more until someone replies to it. To ask for more work, reply there, and then request changes here.
+      ```
+
+- [ ] 14.22 The handoff on the item where a removed seat file ended a step after the worker and the
+      run ended without publishing (13.49). It may be reworded so long as it says that nothing
+      was published and that the item will be tried again:
+
+      ```text
+      The Claude seat this run was using was removed before the run finished, and no other seat was free for it, so nothing was published. I will try this item again.
       ```
 
 ## 15. What the loop's own checks run

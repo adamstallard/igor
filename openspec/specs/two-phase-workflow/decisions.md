@@ -346,6 +346,23 @@
   killed after its push never runs twice. That left a lost claim's commits at phase one, the
   window the four rules in the entry above were needed for.
   Evidence: four of the five readers of the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the re-run after a lost claim.
+- **Rationale: Unreviewed phase-two work stops the body promising a build.**
+  A phase two pushes work with no review asked after a lost claim, and after an error
+  spec-check's script reported in the change. Its commit puts the artifact past phase
+  one, where no approval starts a phase two, so a body
+  that still opens by promising one would have a person approve and wait for a build that never
+  comes. The rest of the body still describes the specification
+  truly, so it stays; a body describing the code would present unfinished work as finished.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at b015abe8 found the body false after a lost claim, and the next read found it false after an error in the change too.
+- **Rationale: A two-phase artifact is the Igor's own pull request on a two-phase role's item.**
+  The pull request is recognised by the run record that names its branch, because every two-phase run that opens a pull request logs one
+  before its push, and a one-phase run logs none. The record must be older
+  than the pull request, since a later run can reuse the name of a deleted branch.
+  Rejected: recognising it by its author and branch alone. After a role changes from `one-phase`
+  to `two-phase`, an open pull request of a one-phase run, which holds a finished implementation, would be
+  mistaken for a specification, and an approval would start a phase two on it. Also rejected: a mark in the body,
+  which a person can edit.
+  Evidence: the same read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at b015abe8 found that an approval would build again on a one-phase run's pull request.
 - **Rationale: A phase two that implements nothing hands off.**
   Whether phase two implemented anything is measured against the head it started on, so files a
   person pushed onto the branch, and merges of the base, do not count as its work. Its record
