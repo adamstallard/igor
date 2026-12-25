@@ -140,9 +140,11 @@
       cooldown, even where it becomes its probe row's end; where two judgement rows differ, take the
       first in storage order. Tests: *A run row filed late after the judgement changes no verdict* and
       *Two judgement rows that disagree*
-- [x] 2.8b When the cooldown passes, choose as the probe the next item the scope would take other than
-      the item in work when the condition opened, which the occurrence row's `item` names. Test: *The
-      probe skips the item in work when the condition opened*
+- [x] 2.8b When any cooldown of a condition passes, choose as the probe the next item the scope would
+      take other than the item in work when the condition opened. Read that item from the `item` of the
+      row that opened the condition. Do not read it from the current cooldown's occurrence row: from the
+      second cooldown on, that row's `item` is the last probe's, which the next probe may take again.
+      Test: *The probe skips the item in work when the condition opened*
 - [x] 2.8c Where an Igor reads that an item's role or seat is stopped before it has started the
       item's worker, start no worker and write no run row. Hand the item off, give the claim back and
       void its probe row if it has one. Test: *An item whose worker has not started has no run under way*

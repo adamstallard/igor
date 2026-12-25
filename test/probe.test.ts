@@ -293,6 +293,22 @@ describe('bidding', () => {
     expect(kinds('probe')).toEqual([])
     expect(await clock.until(igor().bid([ROLE], 'o/r#25'))).toBeDefined()
   })
+
+  // @scenario stuck-conditions: The probe skips the item in work when the condition opened
+  // Item 20 was in work when the condition opened. The probe takes item 1 and finds the fault still
+  // there, which starts the second cooldown.
+  it('skips that item after a later cooldown too, and not the item of the last probe', async () => {
+    due()
+    const a = igor()
+    const first = await clock.until(a.bid([ROLE], 'o/r#1'))
+    ran(first!, { cures: [ROLE] })
+    a.finish(first!.probes)
+    await clock.pass(30 * MINUTE)
+    expect(condition()).toMatchObject({ state: 'due', count: 4 })
+    expect(await clock.until(a.bid([ROLE], 'o/r#20'))).toBeUndefined()
+    expect(kinds('probe')).toHaveLength(1)
+    expect(await clock.until(a.bid([ROLE], 'o/r#1'))).toBeDefined()
+  })
 })
 
 describe('keeping a probe row alive', () => {

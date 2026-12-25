@@ -157,7 +157,7 @@ export interface Condition {
 export interface ProbeState {
   /** The identifier of the row that started the current cooldown, which a bid names. */
   occurrence?: string
-  /** The item whose run wrote the row that started the current cooldown. The probe is another item. */
+  /** The item in work when the condition opened. It stays the same in later cooldowns, and no probe takes it. */
   item?: string
   /** Every probe row that has not ended, in storage order. */
   standing: readonly StandingProbe[]
@@ -528,6 +528,7 @@ function stopped(
 
 function probeState(rows: readonly SpendRecord[], cooldowns: readonly Cooldown[]): ProbeState {
   const { occurrence, outcomes, probes: own } = cooldowns.at(-1)!
+  const opened = cooldowns[0]!.occurrence
   const newest = new Map<string, number>()
   for (const row of rows) {
     const id = row.kind === 'keepalive' ? row.probe : row.kind === 'probe' && row.void !== true ? row.id : undefined
@@ -543,7 +544,7 @@ function probeState(rows: readonly SpendRecord[], cooldowns: readonly Cooldown[]
   const holder = standing.find((p) => !p.current) ?? standing[0]
   return {
     ...(occurrence.id === undefined ? {} : { occurrence: occurrence.id }),
-    ...(occurrence.item === undefined ? {} : { item: occurrence.item }),
+    ...(opened.item === undefined ? {} : { item: opened.item }),
     standing,
     ...(holder === undefined ? {} : { holder }),
     settled: outcomes.length > 0,
