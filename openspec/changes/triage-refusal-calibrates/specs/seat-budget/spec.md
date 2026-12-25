@@ -4,26 +4,32 @@
 
 Where the provider refuses a triage call on a seat the budget gate named, an observation at 100%
 SHALL be recorded for that seat from the call's envelope, the JSON result it prints on exit, with
-source `limit`. Its window and its reset SHALL be decided as for a refused run. A preview, a cycle
-run only to show what it would do, SHALL record none.
+source `limit`. The observation SHALL name no model. A preview, a cycle run only to show what it
+would do, SHALL record none. A write that fails SHALL NOT stop the cycle.
 
 #### Scenario: A refused triage call records the observation
 
-- **WHEN** the provider refuses a triage call on a seat the gate named, in a field the provider
-  fills
+- **WHEN** the provider refuses a triage call on a seat the gate named, and the call's
+  `rate_limit_info` names a reset still to come
 - **THEN** an observation is recorded at 100% for that seat and window, with source `limit`
-- **AND** the reset the refusal stated is recorded with it
+- **AND** that reset is recorded with it
 
 #### Scenario: The same reading as a refused run
 
-- **WHEN** a triage refusal and a run's refusal have the same envelope
+- **WHEN** a triage refusal and a run's refusal have the same envelope, whose `rate_limit_info`
+  names a reset still to come
 - **THEN** the same window is concluded and the same reset is recorded for each
-- **AND** neither observation names a model, since a refusal does not say that the limit is on one
+- **AND** neither observation names a model
 
 #### Scenario: A preview records no refusal
 
 - **WHEN** a preview of a cycle meets a triage refusal
 - **THEN** no observation is recorded
+
+#### Scenario: The observation cannot be written
+
+- **WHEN** writing the observation of a triage refusal fails
+- **THEN** the cycle goes on, and its report says that the observation was not written
 
 #### Scenario: A refusal with no seat behind it records nothing
 
@@ -32,10 +38,57 @@ run only to show what it would do, SHALL record none.
 - **THEN** no observation is recorded
 - **AND** nothing is attributed to a seat that was not named
 
-#### Scenario: A refusal naming no reset is still recorded
+### Requirement: A triage refusal's reset comes only from `rate_limit_info`
 
-- **WHEN** a triage refusal names no reset, or names one already past
+The reset recorded for a triage refusal SHALL be read only from its envelope's `rate_limit_info`,
+never from its result text or error output, because that text can quote the item, and an item must
+not be able to keep Igor off a seat. Where `rate_limit_info` names no reset, or one already past,
+the refusal SHALL be recorded without a reset.
+
+#### Scenario: A date in the refusal's text does not keep Igor off the seat
+
+- **WHEN** a triage call is refused with a 429 status and no `rate_limit_info`, and its result text
+  quotes from the item the words "until" and a date months ahead, which Igor would read as the reset
+  if a run had been refused
+- **THEN** the observation is recorded without a reset, for the session
+- **AND** it does not keep Igor off the seat until that date: it expires five hours after it was
+  taken, as any observation of a session without a reset does
+
+#### Scenario: A reset in `rate_limit_info` is used, not a date in the text
+
+- **WHEN** a refused triage call's `rate_limit_info` names a reset two hours ahead, and its result
+  text names a date months ahead
+- **THEN** the reset recorded is the one two hours ahead, and the window is the session
+
+#### Scenario: A reset already past is not recorded
+
+- **WHEN** a refused triage call's `rate_limit_info` names a reset already past
 - **THEN** the observation is recorded without a reset
+
+### Requirement: A triage refusal's window is inferred only from its reset
+
+A triage refusal SHALL be recorded for the week where its recorded reset is more than five hours
+away, and otherwise for the session. A refusal recorded without a reset SHALL be recorded for the
+session, the shorter hold, since no field Igor trusts says which window was full. The window SHALL
+NOT be read from the call's result text or error output.
+
+#### Scenario: A reset days ahead means the week
+
+- **WHEN** a refused triage call's `rate_limit_info` names a reset three days ahead
+- **THEN** the observation is recorded for the week, with that reset
+
+#### Scenario: A week about to reset is recorded as the session
+
+- **WHEN** the week is full, and a refused triage call's `rate_limit_info` names its reset, two hours
+  ahead
+- **THEN** the observation is recorded for the session, with that reset
+- **AND** the seat is held until that reset, as it would be had the week been recorded
+
+#### Scenario: A window named only in the text is not used
+
+- **WHEN** a triage call is refused with a 429 status and no `rate_limit_info`, and its result text
+  says that the weekly limit is reached
+- **THEN** the observation is recorded for the session, without a reset
 
 ### Requirement: A triage refusal is recognised from a provider-filled field
 
@@ -80,8 +133,10 @@ envelope whose `is_error` is `false`.
 ### Requirement: One refusal is one observation, however many calls met it
 
 A cycle's model stage SHALL make no further triage call once one is refused, whether or not a seat
-was named for it. The stage SHALL record at most one observation of the refusal, without reading the
-log first. After a call that fails for any other reason, the stage SHALL go on to the next candidate.
+was named for it. Where another seat has room, this delays the remaining candidates by one cycle,
+since the next cycle chooses a seat again. The stage SHALL record at most one observation of the
+refusal, without reading the log first. After a call that fails for any other reason, the stage
+SHALL go on to the next candidate.
 
 #### Scenario: Many refused calls record one row
 
@@ -94,6 +149,12 @@ log first. After a call that fails for any other reason, the stage SHALL go on t
 - **WHEN** an organization declares no seats, and the provider refuses a triage call
 - **THEN** no further triage call is made in that stage
 
+#### Scenario: Another seat with room waits for the next cycle
+
+- **WHEN** a triage call is refused on a seat, and another seat that serves the role has room
+- **THEN** no further triage call is made in that stage, on either seat
+- **AND** the next cycle chooses a seat for its triage calls as any cycle does
+
 #### Scenario: A failure that is no refusal does not stop the stage
 
 - **WHEN** a triage call fails for a reason that is not a usage limit, and candidates remain
@@ -103,8 +164,6 @@ log first. After a call that fails for any other reason, the stage SHALL go on t
 
 - **WHEN** an observation is recorded for a triage refusal
 - **THEN** the log is not read first to decide whether to write
-- **AND** two Igors recording refusals on the same seat neither lose a row nor depend on having
-  read each other's
 
 #### Scenario: A later cycle records its own refusal
 
@@ -141,8 +200,8 @@ recorded for the candidate SHALL name the refusal.
 - **THEN** the candidate is recorded as untriaged, naming the refusal as the reason
 - **AND** `work-discovery`, which keeps the ids of candidates whose triage call failed, does not keep
   this candidate's id because of the refusal
-- **AND** the candidate holds its source's watermark back, as any candidate left untriaged does, so a
-  later cycle sees it again
+- **AND** a later cycle considers it again under the same conditions as any other candidate left
+  untriaged
 
 ### Requirement: A refused triage call leaves one triage refusal record
 
@@ -217,7 +276,7 @@ value out and name the field as left out.
 
 ### Requirement: A triage refusal record says what Igor concluded
 
-A triage refusal record SHALL say which of its kept fields showed a usage limit, the window and the
+A triage refusal record SHALL say which of the listed fields showed a usage limit, the window and the
 reset Igor concluded, whether the call returned a result text or an error output, and how many
 fields at the top level of `rate_limit_info` it left out because they are not listed.
 
@@ -227,15 +286,14 @@ fields at the top level of `rate_limit_info` it left out because they are not li
   `rate_limit_info` and names no reset
 - **THEN** its triage refusal record says that `api_error_status` showed the limit, that the call
   returned a result text, and that no field of `rate_limit_info` was left out
-- **AND** it gives no reset, and gives the window as the session, as for a refused run that names no
-  reset
+- **AND** it gives no reset, and gives the window as the session
 
 ### Requirement: No message of a refused triage call is published
 
 Igor SHALL NOT write the message of a refused triage call, meaning its result text or its error
 output, to the state branch, because that text can quote the item. This SHALL hold for the triage
-refusal record and for the reason recorded for the candidate. It SHALL hold also where the call
-spent no tokens, so that no model wrote the message, because an error message can quote the request.
+refusal record and for the reason recorded for the candidate. It SHALL hold also for a message no
+model wrote, as where the call spent no tokens.
 
 #### Scenario: A message that quotes the item is not kept
 

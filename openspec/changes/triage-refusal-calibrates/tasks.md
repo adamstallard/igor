@@ -19,17 +19,27 @@
 
 ## 2. One recogniser, reached from triage
 
-- [ ] 2.1 The refusal is recognised by `usageLimit` (`src/execute.ts`), called on the
-      `TriageResponse`; no second pattern list is added
-- [ ] 2.2 `structuralLimit` gates it: a limit named only in `result` does not record an observation
+- [ ] 2.1 The refusal is recognised by `usageLimit` (`src/execute.ts`), called on a copy of the
+      `TriageResponse` without its `result`; no second pattern list is added. `usageLimit` reads
+      both a limit and a reset from `result`, so without it neither can come from text that quotes
+      the item. `limitWindow` then gives the window from that reset. Don't change what `usageLimit`
+      does for a run
+- [ ] 2.2 A comment where the copy is made says why `result` is left out: an item's text must not be
+      able to hold a seat
 - [ ] 2.3 Every path a refusal can arrive on is covered. `runClaude` attaches the envelope to
       `TriageError` only where the child exited non-zero; `verdictOf` throws with **no** envelope
       where the call exited zero with `is_error` set or with no `result`, and so does `parseVerdict`
       where the result holds no readable verdict. A refusal arriving where the envelope is dropped
       would be invisible to the recogniser
 - [ ] 2.4 Tests: each structural signal recognised; a limit named only in prose not counted as a
-  refusal; an exit-zero errored envelope recognised, and an exit-zero one with a 429 status, no
-  `is_error` and no readable verdict
+      refusal; an errored envelope from a call that exited zero recognised as a refusal; an envelope
+      from such a call with a 429 status, no `is_error` and no readable verdict recognised as one
+      too
+- [ ] 2.5 One test for each scenario of *A triage refusal's reset comes only from `rate_limit_info`*
+      and of *A triage refusal's window is inferred only from its reset*. In *A date in the
+      refusal's text does not keep Igor off the seat*, the `result` holds `until` and an ISO instant
+      three months after the test's clock. Given the whole envelope, `usageLimit` reads that instant
+      as the reset, so the test fails if `result` is passed on
 
 ## 3. The stage stops, and the batch reports one refusal
 
@@ -56,10 +66,12 @@
       work-triage's *A candidate left untriaged is not a candidate triage decided about*. The
       refused candidate is recorded the same way, not left in `report.failures`, and if #99 is built
       the refusal does not add it to the candidates #99 carries
-- [ ] 4.5 Tests: one refusal writes one row naming the gate's seat; a refusal with no seats
-      declared writes nothing; a cycle with no refusal writes nothing; a preview that meets a
-      refusal writes nothing; the refused candidate holds the mark; if #99 is built, a carried
-      candidate whose call is refused stays carried and holds no mark
+- [ ] 4.5 Tests: one refusal writes one row naming the gate's seat; a refusal with no seats declared
+      writes no observation; a cycle with no refusal writes no observation; a preview that meets a
+      refusal writes neither an observation nor a triage refusal record; an observation that cannot
+      be written leaves the cycle running and is named in its report; the refused candidate holds
+      the mark; if #99 is built, a candidate it already carries, meaning one whose earlier triage
+      call failed and whose id is kept, stays carried when its call is refused, and holds no mark
 - [ ] 4.6 If [#143](https://github.com/adamstallard/igor/pull/143)'s gate is built first, check that
       it reads the row this change writes as a 100% reading until the window the row
       names resets or a newer reading shows room, and that #143's hourly probe is made of a seat

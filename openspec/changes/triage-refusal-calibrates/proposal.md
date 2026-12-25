@@ -58,8 +58,8 @@ change at all.
 
 - **A refusal is a refusal wherever Igor meets it.** Where the provider refuses a triage call on a
   seat the gate named, an observation is recorded at 100% for that seat and window, with source
-  `limit`: the same row a refused run writes, by the same rules for which window was hit and
-  whether a reset still to come can be worked out. 
+  `limit`, as a refused run records one. Its reset is read only from the envelope's
+  `rate_limit_info`, never from text that could quote the item.
 - **Only a provider-filled field counts.** A limit named only in the result text records nothing,
   and the refusal is recognised by the recogniser a refused run uses, `usageLimit`.
 - **One refusal is one observation, and the stage stops.** The model stage makes no further call
