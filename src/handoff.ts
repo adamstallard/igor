@@ -1,4 +1,4 @@
-import { stillAssigned } from './claiming.js'
+import { relabelSentence, stillHeld } from './claiming.js'
 import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
@@ -63,7 +63,8 @@ export type HandoffReason =
        * What happens to the item next, where that is not "nothing until somebody answers". Absent
        * means the default sentence, "It will not retry", which is true of every handoff the
        * deferral record then holds. A caller whose item comes back unasked says so here, or the
-       * item carries a promise the next cycle breaks.
+       * item carries a promise the next cycle breaks. On a directed handoff, `retry` and the
+       * default both read as the sentence saying how to hand the item over again.
        */
       next?: 'retry' | 'published'
     }
@@ -76,6 +77,11 @@ export interface Handoff {
   remaining: string[]
   suggested: string[]
   artifact?: Artifact
+  /**
+   * Set where a person handed the item to this Igor. Releasing it removes the label they added,
+   * so the handoff says how to hand it over again in place of any promise that it comes back.
+   */
+  directed?: true
 }
 
 const MINUTE = 60_000
@@ -189,12 +195,13 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 /**
  * What to say where no seat could be used and none of them ran out.
  *
- * `undefined` for a pool that really is spent, which keeps the sentence it always had. The
- * others each name a different thing to go and look at: one sends the reader to configuration,
- * one to a reading nobody has taken. Saying "the budget is used up" about either was #49 —
- * true of one way to reach "no seat" and false of the rest.
+ * `undefined` for a pool that really is spent, so the caller says the budget is used up. Every
+ * other verdict names a different thing to go and look at, such as configuration for
+ * `credential`, a reading nobody has taken for `no-figure`, or a replaced credential for
+ * `rejected`. Saying "the budget is used up" about any of them is false, which was #49.
  *
- * No hour is offered, and none exists: nothing here comes back on a clock.
+ * No hour is offered. None of these is capacity returning, so an hour here would be read as one,
+ * including for `rejected`, whose seats do get one item on a clock: a probe, not a return.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
@@ -213,6 +220,13 @@ function unspendable(
   switch (blocked) {
     case 'credential':
       return `no seat's usage could be read${named}, so nothing was spent and nothing says the budget is`
+    case 'rejected':
+      return (
+        `the provider refused the credential on every seat this role draws on${named}, so they are ` +
+        'held out of rotation rather than spending items on a credential that buys nothing. A ' +
+        'different credential releases a seat at once, and otherwise one item is let through ' +
+        'after a cooldown to find out whether it still holds'
+      )
     case 'no-figure':
       return (
         `no seat has a capacity figure to spend against${named} — a reserve is a fraction of one, ` +
@@ -232,6 +246,8 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
   switch (verdict) {
     case 'credential':
       return `${seat}'s usage could not be read`
+    case 'rejected':
+      return `${seat}'s credential was refused by the provider`
     case 'no-figure':
       return `nothing bounds ${seat}`
     case 'spent':
@@ -274,23 +290,40 @@ export function noCapacity(
 }
 
 export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
+  const reason = handoff.reason
+  const directed = handoff.directed === true
+  // A directed item's hand-over is the label a person added, and the release that follows this
+  // handoff removes it, so nothing brings the item back but the person: every tail says so.
+  const relabel = relabelSentence(role).replace(/\.$/, '')
+  const tail =
+    reason.kind !== 'failure'
+      ? undefined
+      : reason.cures !== undefined && reason.cures.length > 0
+        ? `Nothing about this item caused that — ${keys(reason.cures)} ` +
+          `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
+          (directed ? `. ${relabel}` : ' — so it comes back to this rather than waiting for a reply')
+        : reason.next === 'published'
+          ? directed
+            ? // Handing the item over again while the pull request is open changes nothing: a
+              // hand-over waits for work in flight to close.
+              `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
+              `label again to have it try again`
+            : 'What it published stands, and is caught up there if it stops merging'
+          : directed
+            ? relabel
+            : reason.next === 'retry'
+              ? 'It will try again next cycle'
+              : 'It will not retry'
   const why =
-    handoff.reason.kind === 'budget'
-      ? noCapacity(handoff.reason, now)
-      : handoff.reason.kind === 'nothing-to-do'
-        ? handoff.reason.detail
+    reason.kind === 'budget'
+      ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
+      : reason.kind === 'nothing-to-do'
+        ? directed
+          ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`
+          : reason.detail
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
-          `it hit something it could not get past: ${handoff.reason.detail.replace(/\.$/, '')}. ` +
-          (handoff.reason.cures !== undefined && handoff.reason.cures.length > 0
-            ? `Nothing about this item caused that — ${keys(handoff.reason.cures)} ` +
-              `${handoff.reason.cures.length === 1 ? 'is' : 'are'} what would change it — so it ` +
-              'comes back to this rather than waiting for a reply'
-            : handoff.reason.next === 'retry'
-              ? 'It will try again next cycle'
-              : handoff.reason.next === 'published'
-                ? 'What it published stands, and is caught up there if it stops merging'
-                : 'It will not retry')
+          `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
 
   const who =
     handoff.suggested.length > 0 ? `${handoff.suggested.join(' or ')} could pick this up.` : ''
@@ -368,7 +401,7 @@ export async function handOff(
   // nothing landed the correction still stands on its own: the item is held, and saying so is
   // true whether or not anybody read a handoff first.
   if (!released) {
-    await tracker.report(candidate, stillAssigned()).catch(() => undefined)
+    await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
   }
 
   return { posted, released, text, ...(error === undefined ? {} : { error }) }
@@ -383,12 +416,13 @@ export async function handOffFrom(
   candidate: Candidate,
   role: Role,
   identity: string,
-  claimedAt: string,
+  /** The claim being given up: when it was taken, and whether a person directed it. */
+  claim: { claimedAt: string; directed?: true },
   reason: HandoffReason,
   result?: ExecutionResult,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {
-  const { done, remaining } = stepsFrom(claimedAt, result, now)
+  const { done, remaining } = stepsFrom(claim.claimedAt, result, now)
   return handOff(
     tracker,
     candidate,
@@ -400,6 +434,7 @@ export async function handOffFrom(
       remaining,
       suggested: suggest(role, candidate, identity),
       ...(result?.artifact ? { artifact: result.artifact } : {}),
+      ...(claim.directed === true ? { directed: true as const } : {}),
     },
     now,
   )
