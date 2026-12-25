@@ -1,14 +1,15 @@
 ## 1. The requirements
 
-- [x] 1.1 The delta spec adds six `task-execution` requirements: *An artifact carries a
-      changed path as the tree holds it*, *A run's changed paths are those git status
-      reports*, *A path the Igor must not stage is never published*, *A path the Igor must not
-      stage stops a run holding its claim*, *A lost claim offers no partial merge and no empty
-      draft* and *A path the Igor must not stage is named with its kind*
+- [x] 1.1 The delta spec adds seven `task-execution` requirements: *An artifact carries a
+      changed path as the tree holds it*, *A run's changed paths are those git status reports*,
+      *A path the Igor must not stage is never published*, *A path the Igor must not stage
+      stops a run holding its claim*, *A lost claim offers no partial merge and no empty
+      draft*, *A path the Igor must not stage is named with its kind* and *A path git add
+      refuses is never silently omitted*
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of them
-      except the second and the last. An entry must link a failure, a measurement or an outside
-      fact, and those two have none to link: the second only defines *changed path* and *nested
-      repository*
+      except two, which have no failure, measurement or outside fact to link, as an entry must:
+      the second, which only defines *changed path* and *nested repository*, and *A path the
+      Igor must not stage is named with its kind*
 
 ## 2. Choose the shape, against the consumers
 
@@ -23,16 +24,19 @@
 ## 3. The read
 
 - [ ] 3.1 The Igor adds each changed path to the index of its own clone with `git add`, except
-      a nested repository and a submodule that a merge left unmerged (3.5). Once the worker has
-      exited, and before the status read in `changes()`, it writes `* -filter` to the clone's
-      `info/attributes`, so that neither that read nor staging runs a filter driver: `git
-      status` runs one on a file whose size an edit left unchanged. It stages with `-c
-      core.safecrlf=false`, because with that setting `true` `git add` refuses a file whose
-      line endings it could not convert back. A path `git add` still refuses is reported as
-      #120's unreadable entry (8.1). It reads each entry's mode, and a regular file's blob,
-      back from that index. The index read must be byte-exact on names, and must not pair a
-      removal with an addition as a rename. The status read in `changes()` already meets both,
-      through its `-z` and `--no-renames` flags
+      a nested repository, a submodule that a merge left unmerged (3.5) and a removal. It takes
+      a removal from the status read and never stages it, because `git add` fails on a path
+      whose removal is already staged, as after `git rm` or a merge that brought in a deletion.
+      Once the worker has exited, and before the status read in `changes()`, it writes `*
+      -filter` to the clone's `info/attributes`, so that neither that read nor staging runs a
+      filter driver: `git status` runs one on a file whose size an edit left unchanged. It
+      stages with `-c core.safecrlf=false`, because where git configuration sets it to `true`,
+      `git add` refuses a file whose line endings it could not convert back. A path `git add`
+      still refuses is reported as #120's unreadable entry (8.1), as *A path git add refuses is
+      never silently omitted* requires. After staging, the Igor reads each entry's mode, and a
+      regular file's blob, back from its clone's index. That read must be byte-exact on names,
+      and must not pair a removal with an addition as a rename, so give it the `-z` and
+      `--no-renames` flags that the status read in `changes()` already has
 - [ ] 3.2 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
       following it — a link to a missing path is carried, not skipped
 - [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
@@ -89,6 +93,9 @@
 ## 6. Tests
 
 - [ ] 6.1 A symbolic link added, modified and deleted by a worker, each carried
+- [ ] 6.1a A file the worker removed with `git rm`, one it renamed with `git mv` and one whose
+      deletion a merge of the base brought in: each removal carried, and the run is not handed
+      off
 - [ ] 6.2 A dangling symbolic link carried rather than skipped — the reachable cause of
       [#115](https://github.com/adamstallard/igor/issues/115)
 - [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published
@@ -98,6 +105,8 @@
       `codeHost.resolve` nor `codeHost.produce`, its message on the item and its recorded
       outcome each name the path and the kind, and the outcome holds no deletion of the
       submodule
+- [ ] 6.4a A submodule that a merge left unmerged and whose directory the worker deleted: its
+      removal is published, with the claim held and with it lost
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
 - [ ] 6.5a A changed file at mode `100755` carried at that mode, on a new artifact and on a
       resolution
@@ -120,6 +129,13 @@
       the base branch brought in a file, publishes that file
 - [ ] 6.7b A nested repository whose name holds a backtick: nothing in the name renders as
       markup in the handoff or in a lost claim's message
+- [ ] 6.7c A file with attribute `working-tree-encoding=UTF-16` and no byte order mark, which
+      `git add` refuses: a run holding its claim publishes nothing and its handoff names the
+      file; a run that lost its claim and also changed an ordinary file publishes that file,
+      and its message names the refused one; and a run that lost its claim and changed only the
+      refused file publishes nothing, and its message names the file. With `core.safecrlf` set
+      to `true` in the clone's `.git/config`, a file with CRLF line endings under `* text` is
+      staged and published
 - [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
       is the evidence the widening broke nothing
 - [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
@@ -134,8 +150,8 @@
       clone defines, edited so that its size does not change: the driver's program does not
       run, in the status read or in staging, and the artifact carries the blob that staging
       stores when no driver runs
-- [ ] 6.12 Each of 6.1–6.7b and 6.9–6.11 mutation-checked, and observed red before its fix unless
-      it tests what `main` already does, as 6.5a and 6.6a may
+- [ ] 6.12 Each of 6.1–6.7c and 6.9–6.11 mutation-checked. Each is also observed red before its
+      fix, except one that tests what `main` already does, as 6.5a and 6.6a may
 
 ## 7. Documentation
 

@@ -5,7 +5,8 @@
 The artifact SHALL represent each changed path as the Igor's own index holds it once `git add`
 has staged the path, with git's built-in conversions and no filter driver: a regular file, text
 or not, by the blob and the mode that staging stores; a symbolic link by its target; and a
-submodule by the commit its staged gitlink names.
+submodule by the commit its staged gitlink names. The Igor's `git status` SHALL run no filter
+driver either.
 
 #### Scenario: A symbolic link the tree holds
 
@@ -122,6 +123,12 @@ way the `graceful-handoff` capability specifies.
 - **THEN** nothing is published, and no removal of the submodule is recorded
 - **AND** the item is handed off
 
+#### Scenario: An unmerged submodule whose directory the worker deleted
+
+- **WHEN** a merge leaves a submodule unmerged and the worker deletes its directory
+- **THEN** the artifact carries the removal of the submodule, whether or not the run holds its claim
+- **AND** the submodule does not stop the run
+
 ### Requirement: A lost claim offers no partial merge and no empty draft
 
 A run that lost its claim SHALL publish nothing, and SHALL leave a message on the item, in two
@@ -177,3 +184,23 @@ handoff or message shows the path.
 - **WHEN** a handoff or a lost claim's message names a nested repository whose path holds a
   backtick or other markdown
 - **THEN** nothing in the path renders as markup
+
+### Requirement: A path git add refuses is never silently omitted
+
+Where `git add` refuses a changed path, a run that holds its claim SHALL publish nothing and hand
+the item off, and its handoff SHALL name the path. A run that lost its claim SHALL leave the path
+out of what it publishes, or publish nothing where it changed nothing else, and SHALL leave a
+message on the item that names the path.
+
+#### Scenario: A file git cannot convert stops a run holding its claim
+
+- **WHEN** a run that holds its claim changed a file that git's attributes say is UTF-16, and
+  `git add` refuses the file because it has no byte order mark
+- **THEN** nothing is published
+- **AND** the item is handed off, and the handoff names the file
+
+#### Scenario: A lost claim leaves out a file git cannot convert
+
+- **WHEN** a run that lost its claim changed two files, and `git add` refuses one of them
+- **THEN** the run publishes the file that `git add` accepts
+- **AND** its message on the item names the refused file

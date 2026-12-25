@@ -20,6 +20,13 @@
   could make the Igor's git run a program of the worker's choosing.
   A submodule is read from the index because the Igor's clone never checks one out: the
   submodule's path is an empty directory, and only its gitlink says which commit it names.
+  A published gitlink can name a commit that only the run's clone holds, which nobody else can
+  fetch, and this is accepted. That happens only where the worker commits inside a submodule it
+  checked out, or itself runs `git add` on a nested repository, so that `git status` no longer
+  reports the repository as untracked. To do either, the worker needs git commands that its role
+  allows, or a script that an allowed command runs. The Igor does not check for it: to learn whether a commit can be
+  fetched, it would have to ask the submodule's own repository, which it may have no access to.
+  GitHub does not check either.
   A symbolic link and a submodule can each be published as what they are, because GitHub's
   tree API takes an entry at mode `120000` and an entry at mode `160000`.
   Evidence: Igor refused to publish each resolution that brought in a base change to a submodule, or to a symbolic link that cannot be read as a file, https://github.com/adamstallard/igor/issues/134
@@ -30,6 +37,7 @@
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none and staged the working tree's bytes, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0: after an edit that left a file's size unchanged, `git status --porcelain -z -uall --no-renames` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0: after a commit made inside a checked-out submodule, `git status` reported the submodule as modified and `git add` of its path staged a gitlink to that commit, which the repository the submodule was cloned from did not hold; and after `git add` of a nested repository with a commit, `git status` reported it as `A`, with its gitlink in the index, https://github.com/adamstallard/igor/pull/137
   Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree
   Evidence: measured 2026-12-23 on this repository at GitHub: `POST /repos/{owner}/{repo}/git/trees` answered `201 Created` to a tree holding an entry at mode `120000`, whether the entry gave a blob's id or the link's target as content; to a tree holding an entry at mode `160000` that named a commit of another repository, which this one does not hold; and to a tree whose mode `160000` entry named an id made up for the measurement, as measurement (g) records in https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-23 on this repository at GitHub, the requests the Igor sends after the tree request when it publishes, each sent for two trees: one holding an entry at mode `120000`, and one holding an entry at mode `160000` that named a commit this repository does not hold. For each of the two trees, `POST /repos/{owner}/{repo}/git/commits` answered `201 Created` to a commit on it, `POST /repos/{owner}/{repo}/git/refs` answered `201 Created` to a branch at that commit, and `PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}` answered `200 OK` to moving the branch to a second commit on the same tree. After the move, the tree of the branch's commit held the entry with the mode and the id that were sent, as measurement (h) records in https://github.com/adamstallard/igor/pull/137
@@ -66,10 +74,10 @@
   Without this requirement, a run that lost its claim would publish the merge with an unmerged
   submodule left out. Work that has no pull request yet goes out after a lost claim as a new
   draft, but a resolution does not: the Igor commits it onto the branch of a pull request that is
-  already open, and which may be ready for review. The commit
-  has both sides of the merge as parents and keeps the branch's side of the submodule, so GitHub would no
-  longer report the submodule's conflict. The message that names the submodule goes on the item,
-  so nothing on the pull request would say that its conflict was never resolved.
+  already open, and which may be ready for review. The commit has both sides of the merge as
+  parents and keeps the branch's side of the submodule, so GitHub would no longer report the
+  submodule's conflict. The message that names the submodule goes on the item, so nothing on the
+  pull request would say that its conflict was never resolved.
   Publishing the resolution and naming the submodule in a comment on the pull request was turned
   down, because the pull request could then be merged with only that comment as a warning.
   A run that lost its claim and changed a nested repository still publishes whatever else it
@@ -80,3 +88,8 @@
   Evidence: the resolution is published before the check for a lost claim, onto the pull request's own branch and with the parents `[merge.head, merge.broughtIn]`, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L1941-L1973
   Evidence: `commitOnBranch` builds the commit's tree from the first parent's tree, so a path it is not given stays as the branch has it, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github.ts#L149-L185
   Evidence: a lost claim's message is posted on the item, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L492-L502, as a comment on the issue, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github-adapter.ts#L572-L581
+
+- **Rationale: A path git add refuses is never silently omitted.**
+  `git add` can refuse a file that is readable. Without this requirement, nothing would say what
+  a run does then, and an artifact without the file would look complete.
+  Evidence: measured 2026-12-24 with git 2.56.0: `git add` of a file with attribute `working-tree-encoding=UTF-16` and no byte order mark exited 128 with `BOM is required`, and staged nothing, https://github.com/adamstallard/igor/pull/137
