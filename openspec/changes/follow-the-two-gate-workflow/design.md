@@ -35,7 +35,8 @@ to publish signed text, #153 has to provide these:
   worker says what each text must cover, for the reply and for the description, as #153
   has a revision's worker write them;
 - lists of the texts the loop writes without signing, saying whether each sits inside or
-  outside the signed part of the body, that include the text of task 14.9, a read's findings, the three
+  outside the signed part of the body. The lists include the text of task 14.9, what a late finish
+  writes (tasks 14.23 to 14.26), a read's findings, the three
   other texts *Text a run wrote is shown in a body as text* names (a worker's reason for
   leaving a change open, an unfiled follow-up entry's title, and a discarded archive's task
   text), #140's replies telling a mention that its answer waits on one of #140's two shares

@@ -79,10 +79,12 @@ Questions* lists two facts that nobody has measured yet, each with a fallback.
   archive step included. A run that ends without publishing pushes nothing, releases its claim in
   silence save for the handoff the table gives, and any Igor serving the role may take the item for a new run. No later cycle resumes a run's steps from before its push. Just before its push every
   run, one that lost its claim included, checks that its pull request is still open and logs a run
-  record in the execution log, which lists each write it owes with its text; where the check or the
-  record fails, it pushes nothing. After the push, one table says which of those writes are
+  record in the execution log, which names each write it owes and holds no text; where the check or the
+  record fails, it pushes nothing. It also pushes nothing where it cannot read the log just before the
+  push, or finds there that a stuck condition stops the role. After the push, one table says which of those writes are
   still made, by the state of the pull request. The run makes them, and where it has ended a later
-  cycle does, which is called a late finish. A late finish first looks on the code host whether the
+  cycle does, which is called a late finish. A late finish writes fixed words that point at the
+  commit, since the run's own words ended with its process. It first looks on the code host whether the
   write was already made. No run starts on an item while a record of
   it is open. A later cycle otherwise only runs a consistency read made due on an open artifact by a
   change such as a base merge. A pull request is past phase one once it has held the commit that a phase two's

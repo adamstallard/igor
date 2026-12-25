@@ -15,7 +15,8 @@ Code is cited by file and name; line numbers drift.
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
       issue #24 ← PR #25); `openspec/specs/two-phase-workflow/decisions.md` holds both
 - [ ] 1.4 Before 13.25, the task that tells whether a run's commit reached its pull request, is
-      built, measure two things on a scratch repository, ten tries each, and record them in
+      built, measure two things on a scratch repository (`adamstallard/igor-throwaway-tests`
+      served for the facts already measured), ten tries each, and record them in
       `design.md`, *Measured*. First, that a commit pushed right after a merge leaves the pull
       request's `headRefOid` at the merged head. Second, how long after a push to an open pull
       request `headRefOid` still gives the old head.
@@ -308,13 +309,15 @@ Code is cited by file and name; line numbers drift.
       once* and *Each follow-up issue a run record lists is filed exactly once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
       each issue's body with the non-closing reference to the item (6.4). Just
-      before filing, the loop logs a row of 13.25's record kind, naming the record's commit, the title
-      and a random identifier, puts that identifier in the issue's body as #257's code does, and just
+      before filing, the loop logs a row of 13.25's record kind, naming the record's commit, the task's
+      number and a random identifier, puts that identifier in the issue's body as #257's code does, and just
       after logs a row with the issue's URL; where that first row cannot be written, it files nothing.
       Where a late finish finds the first row and not the second, it calls the function #257's filing run uses.
       That function waits until an issue filed at that moment would be listed, then lists the issues
       the App opened. The late finish logs the URL of the one that carries the identifier, or files
-      the issue where none does.
+      the issue where none does, as *A late finish files a follow-up issue from the pushed tasks* has
+      it: titled by the `(issue: <title>)` of the task whose number the record gives, read from the archived
+      `tasks.md` at the record's commit, with 14.25's body.
       The link commit follows the last filing. Where `createIssue` fails, the run makes its other
       writes but requests no review, and a later cycle's late finish (13.25) files the issue,
       pushes the link commit and requests review
@@ -439,9 +442,8 @@ Code is cited by file and name; line numbers drift.
       two-phase run takes every step up to its push in the process that started it and keeps
       what it holds back in that process's memory. Add the run records on the state branch as the one
       exception to §5.0.2. Two facts make the run records an exception: read with the commits the pull request has held, they give
-      each artifact's phase; and the run logs 13.25's record, holding the texts it will publish,
-      before its push, so that a
-      later cycle can make from that record each write a run killed after its push left (a late
+      each artifact's phase; and the run logs 13.25's record, naming each write it will make and holding no text,
+      before its push, so that a later cycle can make, in fixed words, each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late finish and a read-due
       resume are acts of their own that take up no run
 ## 13. Hand-over, lost claims and review requests
@@ -581,7 +583,7 @@ Code is cited by file and name; line numbers drift.
       claim on its item, and its item is not deferred. The resume asks the gate before it takes
       its claim, and where the gate refuses it claims nothing and posts no handoff. Otherwise it
       does not run any worker's work again: it runs the read, and the fix round where the read
-      reports findings, on whichever of the role's seats the gate admits, records the read
+      reports findings and the change is not archived, on whichever of the role's seats the gate admits, records the read
       (13.10), pushes, and requests review as 13.35 has it
 
 - [ ] 13.16 *The worker's work is pushed after its read*, *A run's pull request opens after its
@@ -635,7 +637,7 @@ Code is cited by file and name; line numbers drift.
       the worker, before it tests the four conditions
       under which 9.3 keeps an archive. Where the check stops the run, the loop discards the
       archive step's changes, commits no archive, files no issue, and posts a handoff on the
-      item naming the file and the run's branch. *A follow-up file's handoff ends the run as its
+      item, before the run's push and in no 13.25 record, naming the file and the run's branch. *A follow-up file's handoff ends the run as its
       pull request allows*: with no pull request open, the run pushes its commits but the
       archive step's, opens no pull request, requests no review and releases its claim; with one
       open, it goes on as after a discarded archive, and the deferral the handoff writes
@@ -654,7 +656,9 @@ Code is cited by file and name; line numbers drift.
       claim's message says when nothing was published*, *A run record's
       commit has landed once its pull request held it*, *What is still written depends on the pull
       request*, *No run starts on an item whose run record is open*, *Each write a run record lists is
-      made once*, *The review request is a record's last write*, *A review request asks each person not
+      made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
+      finds*, *A left claim waits for its item's late finish*, *The read of the log before the push can
+      end the run*, *The review request is a record's last write*, *A review request asks each person not
       yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
       on no two-phase item* and *An artifact is at phase one until phase two has published on it*.
       Every run that pushes takes one path through this task, whatever its kind and whether or not it
@@ -668,8 +672,12 @@ Code is cited by file and name; line numbers drift.
       an error in the change (13.11) it posts no handoff about the error.
       **The record.** Next the run writes a run record to the execution log, with a row kind of its
       own that code counting runs skips. It names the commit about to be pushed, its branch, the pull
-      request's number where one is open, whether the run is a phase two, the review ids it answers,
-      the people to ask, and each write the run will make, whatever its kind, with their texts from the held store (13.63). 9.4's record names the head the run
+      request's number where one is open, whether the run is a phase two, the ids of the reviews or
+      mention it answers, the people to ask, and each write the run will make, by its kind: `title`,
+      `body`, `reply`, `message` (a lost claim's), `line` (14.21's opening line), `handoff` (an error in the change), `issue` with its task's number,
+      `link` and `request`. It holds no text that the run wrote or read, so #220's *Nothing
+      from a private repository is written to a public state branch* takes nothing out of it. The run
+      makes its own writes from the texts in its held store (13.63). 9.4's record names the head the run
       started on and no push. The people to ask are the role's `reviewers` after a first run or
       phase two, and the answered reviews' authors after a revision; after every run that requests
       review, also each person whose review the run's push leaves no longer current (13.38); after a mention's run, only the people whose review its push ended;
@@ -677,10 +685,12 @@ Code is cited by file and name; line numbers drift.
       Where the write fails after the tries *A state-branch write that lost a race is made again*
       allows, a refusal included, the run pushes nothing, ends without publishing (13.59) and counts
       as failed in the cycle's report; where #173's code is on `main` and the last try got no answer,
-      it also counts toward #173's *Two runs in a row that the surface failed stop a cycle*. Where the
-      run's texts draw on a source more private than the state branch's readers, as #216's code marks
-      such a run (before that code is on `main`, no run counts as one), the record holds none of
-      them and lists as withheld, by its kind, each write that needs one.
+      it also counts toward #173's *Two runs in a row that the surface failed stop a cycle*.
+      **The read of the log.** Between the record and the push the run makes the read #228's code makes
+      before a write that publishes. Where that read fails or shows a stop, the run pushes nothing and
+      ends as 13.37's function has a condition's stop end it, with #228's handoff, or, after a lost
+      claim, with its message saying that nothing was published. Its record's commit never lands, so a
+      later cycle closes the record.
       **Landed.** One function answers whether a record's commit has landed. It reads the pull
       request's `headRefOid` and the `beforeCommit` of each `HEAD_REF_FORCE_PUSHED_EVENT` on its
       timeline, and asks the code host's comparison whether one of them is the commit or descends
@@ -700,8 +710,9 @@ Code is cited by file and name; line numbers drift.
       rows (9.10); then the link commit, logged before it is pushed; then the review request. A message
       counts as answered by the test 10.6 applies to an answer to a deferral. Each write is followed by
       its row, and the last by a row closing the record.
-      Each comment the loop posts from a record ends with the line below, which GitHub does not show.
-      `<commit>` is the record's commit and `<write>` is `message`, `reply` or `handoff`. The loop strips such
+      Each comment the loop posts for a record's write, and each body it writes for one, ends with the
+      line below, which GitHub does not show, and a body carries only the newest such line.
+      `<commit>` is the record's commit and `<write>` is `message`, `reply`, `handoff` or `body`. The loop strips such
       a line from every text a worker wrote, and it may not be reworded once a comment carries it:
 
       ```
@@ -713,13 +724,19 @@ Code is cited by file and name; line numbers drift.
       run, read or late finish and posts nothing on a two-phase item. Then, before `planCycle` starts
       any run, it takes each record that is not closed. It skips the record of a run its own process
       still has going, and, on an open pull request only, an item that is claimed or that the stop or
-      deferral gate holds. Before it makes a write that has no row it looks for that write on the code
-      host: the line above in a comment by the Igor's App, the title or body as the record holds it,
-      9.10's list for an issue, the link commit on the branch, or the request on the timeline. Where
-      it finds the write it logs the row alone. `planCycle` starts no run on an item of which the role
+      deferral gate holds. A claim that this process found left when it took over (#242's left claim) is
+      no claim here, and #242's code adopts it or gives it back only after its item's record is closed,
+      or gives it back at once where a gate holds the item. Before the late finish makes a write that has no row it looks for that write on the code
+      host: the line above in a comment by the Igor's App or in the body, 14.21's line in the body, a title with no
+      specification marker, for an issue, the list of issues the App opened, as 9.10 searches it, the link commit on the branch, or the request on the timeline. Where
+      it finds the write it logs the row alone. `planCycle` starts no run, a catch-up that needs a worker included, on an item of which the role
       has a record not closed.
-      **What cannot be written.** Where a write fails, log a row of the failure. Where the record
-      withholds a write's text, or a write is still unmade 24 hours after its first such row, make the
+      **Its words.** It calls no model. The title loses its specification marker after a phase two and
+      otherwise stays. The body keeps its text and gains 14.23's, with `linkage` after a phase two.
+      The reply is 14.24's, an error's handoff 14.26's, and an issue's body 14.25's. The lost claim's message and the opening line
+      are the same whether the run or a late finish writes them, since they hold nothing but fixed words, names and links.
+      **What cannot be written.** Where a write fails, log a row of the failure. Where a write
+      is still unmade 24 hours after its first such row, make the
       other writes that can be made, post 14.18's handoff on the artifact, log its row and close the
       record. Where that handoff is still unmade 24 hours after the first row of its own failure, name the
       writes left in the cycle's report and close the record.
@@ -756,7 +773,7 @@ Code is cited by file and name; line numbers drift.
       pass the item's gates* and *A resume for a read and a late finish need no lane and no triage*:
       the read-due resume of 13.15 and 13.25's late finish on an open pull request go through the stop
       gate and the deferral gate, start only where nobody holds a claim on the item, this
-      Igor included, and go through no lane predicate, no triage call and no watermark
+      Igor included (13.25 says how a left claim is the late finish's exception), and go through no lane predicate, no triage call and no watermark
       hold. *Each worker's commit under
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
@@ -776,7 +793,9 @@ Code is cited by file and name; line numbers drift.
       as 13.10 does (for a record, the section *A record read on its own* of the skill's
       `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
       records the read with a commit of its own. It starts no fix round after this read;
-      `prBody` lists its findings (13.14, 13.21). Tests for both scenarios, and for the
+      `prBody` lists its findings (13.14, 13.21). *A script error after the archive discards the archive*: where the script reports an error when asked, after the archive step's
+      commit, what is due, or when recording a read then due, the loop resets the tree to the commit before the archive step's, goes on as 9.3 does after a
+      discarded archive, and `prBody` names the error. Tests for that requirement's scenario, for both scenarios of the first, and for the
       scenario *After the archive, review is requested at once where the script names
       nothing*
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
@@ -898,7 +917,7 @@ Code is cited by file and name; line numbers drift.
       (13.70). Where
       #217 is on `main`, every comparison this change makes of a value read back from the state
       branch or from a text the Igor posted (13.25's records and refusal rows found by commit,
-      refused logins against the timeline's, an earlier reply) compares it with the value it
+      refused logins against the timeline's) compares it with the value it
       holds in memory, after redacting that value, as #217's *A value read back is compared in
       its redacted form* has it.
       **Retries.** The retry rule below covers every write to the state branch that this task,
@@ -1086,8 +1105,8 @@ Code is cited by file and name; line numbers drift.
       each item it holds. Tests for each scenario of the five requirements
 - [ ] 13.60 *A two-phase run ends in the process that started it*: no path of `planCycle`
       resumes a run, or takes up its steps, that an earlier cycle or another process started. No act
-      between runs takes up an earlier run's steps: 13.15's read-due resume is a run of its own,
-      with a fix round but no worker, started only where nobody holds the item's claim; 13.25's
+      between runs takes up an earlier run's steps: 13.15's read-due resume is a run of its own, started only where nobody
+      holds the item's claim. It has no worker, and it has a fix round only while the change is not archived; 13.25's
       late finish, 13.33's claimless reply to an approval of a specification holding other paths, and the claimless acts `work-claiming`
       lists take up no run either. Tests for each of its scenarios
 - [ ] 13.61 *An item whose first run ended without publishing holds its watermark back*: where
@@ -1268,10 +1287,9 @@ when phase two starts.
       @<login> reviewed this pull request before my commit <commit> landed, so that review no longer counts. I have asked for it again.
       ```
 - [ ] 14.18 The handoff a late finish posts on a pull request for the writes it cannot make (13.25,
-      *What cannot be written is handed off*), whether a text was not kept or a write failed for a day.
+      *What cannot be written is handed off*), a write having failed for a day.
       `<writes>` lists the writes left by kind, such as `the title and body`, joined by `and`. The wording
-      is a first version for the repository's owner to review, and may be reworded, but it never says why
-      a write is left, since that would reveal that a run read a private source:
+      is a first version for the repository's owner to review, and may be reworded:
       ```text
       My run ended before it had finished updating this pull request, and I cannot make the remaining updates. Left for a person to do: <writes>.
       ```
@@ -1280,7 +1298,8 @@ when phase two starts.
       (13.72). `<n>` is the count. `<what>` names each kind among the
       counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
       could not be written to the state branch`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`. The second block follows only where
-      the Igor's own pull request for the item is open. The wording is a first version for the repository's owner to review, and may be
+      the Igor's own pull request for the item is open at phase one, and the third only where it is open past
+      phase one, where an approval starts nothing. The wording is a first version for the repository's owner to review, and may be
       reworded:
       ```text
       I tried this item <n> times and published nothing. What went wrong: <what>. I have stopped trying. A reply here, or an edit to this item, by a person with write access starts another run.
@@ -1288,6 +1307,10 @@ when phase two starts.
 
       ```text
       So does a new review of #<number> that approves or requests changes.
+      ```
+
+      ```text
+      So does a new review of #<number> that requests changes.
       ```
 
 - [ ] 14.21 The line that opens a pull request's body after a phase two pushed work it asked no
@@ -1304,6 +1327,52 @@ when phase two starts.
 
       ```text
       The Claude seat this run was using was removed before the run finished, and no other seat was free for it, so nothing was published. I will try this item again.
+      ```
+
+- [ ] 14.23 What a late finish adds to a body (13.25, *A late finish keeps the title and body it
+      finds*). After a phase two, the first block takes the place of the first text of 14.2, or opens
+      the body where that text is gone, and the second follows it. After any other run, the second
+      alone goes beneath the body's opening line. `<commit>` is the short id of the record's commit.
+      Both may be reworded so long as the first says that the pull request holds code and the second
+      that the run ended before it could describe its work:
+
+      ```text
+      This pull request holds an OpenSpec change and the code written for it.
+      ```
+
+      ```text
+      My run ended after it pushed commit <commit> and before it could describe that work here. Read the commits for what it did. The rest of this description was written before them. If the change is still under `openspec/changes/` and not in its `archive/` directory, it is not finished.
+      ```
+
+- [ ] 14.24 The reply a late finish posts (13.25). `<answered>` links each review or mention the
+      record names, joined by `and`. The second block takes the first's place for a phase two that
+      implemented nothing (9.4). Both may be reworded so long as each links what it answers and says that
+      the run ended early:
+
+      ```text
+      In answer to <answered>, I pushed commit <commit>. My run ended before it could say here what it changed, so read that commit for it, and ask me here about anything it leaves open.
+      ```
+
+      ```text
+      In answer to <answered>, my run implemented nothing, so I pushed nothing. It ended before it could list the files it had edited. A new approving review starts another try.
+      ```
+
+- [ ] 14.25 The body of a follow-up issue a late finish files (9.10). `<task>` is the task's text from
+      the archived `tasks.md`, without its `(issue: <title>)`, and `<change>` the change's name. The
+      adapter's non-closing reference to the item follows. It may be reworded so long as it holds the
+      task's text and links the pull request:
+
+      ```text
+      Pull request #<number> archived the change `<change>` with this task left to do:
+
+      <task>
+      ```
+
+- [ ] 14.26 The handoff on the item that a late finish posts for an error in the change (13.11). It may
+      be reworded so long as it says that no consistency read was recorded and how to see the error:
+
+      ```text
+      I pushed commit <commit> to pull request #<number>, but spec-check's script found an error in its OpenSpec change, so no consistency read is recorded and I have asked nobody to review it. My run ended before it could name the error here. To see it, run `spec_check.py check` on that commit. A review that requests changes starts a run that fixes it.
       ```
 
 ## 15. What the loop's own checks run

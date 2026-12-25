@@ -73,6 +73,13 @@
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
   Evidence: the same run on 2026-12-24 as in the entry above: after a recorded read and then `openspec archive`, the script's value named the two decision records the branch edited at the time as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A script error after the archive discards the archive.**
+  By then the build is finished and its read recorded, and only the archive's own commits are new. So
+  dropping them keeps the finished build, and the change is published open with the reason, as after
+  any archive that fails a check.
+  Rejected: handing the item off as for an error found before the archive, which would leave a finished
+  build unreviewed for a fault in moving files.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on the version of the change after commit 944f960c found no rule for an error reported at that point.
 - **Rationale: A two-phase run holds back its texts until its last model step.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
   archive step. Under #216, any of them can flag the run, and a flagged run's texts are then
@@ -163,7 +170,7 @@
   Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a says that a run whose second start of the worker (its "second run") cannot finish is to "publish the first run's changes as read before the second run".
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
-  it publishes only the specification. The stops of #175 and #137 on a changed path are kept: a
+  it publishes only the specification. The stops of #175, #120 and #137 on a changed path are kept: a
   path beneath a link or with more than one hard link, a file the Igor cannot read, and a
   path #137 counts as unreadable because git cannot store it in the form the tree has it. The
   link and hard-link stops are security stops, which keep the Igor from reading through what the
@@ -171,7 +178,7 @@
   stops wherever any other run stops on a path the worker left, whether or not it holds its claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
-  Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
+  Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/a11203f820fd716fd4d6254088ba972dbbdd5bbf/openspec/changes/worker-user/specs/task-execution/spec.md) at commit a11203f8 says "A changed path beneath a link, or a changed file with more than one hard link, SHALL stop the run"
   Evidence: [#137's *A path git cannot store as the tree holds it is unreadable*](https://github.com/adamstallard/igor/blob/f91ebd245cf6d2f14ea446943c5e0153c1290783/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md) at commit f91ebd24 says such a path "SHALL count as one execution cannot read", and names a nested repository, a file git refuses to stage and a conflict left alone
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/27ac45afb9be94e439b6213380ebcecffaacbf0d/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md) at commit 27ac45af says that a run with such a path "SHALL publish nothing, whether it holds its claim or lost it"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
@@ -235,7 +242,7 @@
   with the change unarchived where the archive step is refused, since the refusal says nothing
   about the change.
   Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 6f89acfc found the archive step's rule and the other steps' rules contradicting each other on such a cause, and no rule for a condition's stop reaching a run between two steps.
-  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
+  Evidence: [#171's seat-budget spec at commit e592a195](https://github.com/adamstallard/igor/blob/e592a195e1fbabe7cc78f2512986b6972924fddb/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat, and its *A removed seat need not end a run whose worker is done* lets a run whose worker has finished go on with another of the role's seats.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
   that kept generating contradictions. A run that a later cycle could finish needed a record
@@ -297,8 +304,8 @@
   the pull request shows whether it ever held that commit. So a phase two killed right after its
   push is past phase one at once, and a rebase or squash before the next cycle does not undo
   that, because the code host keeps the head a force push replaced.
-  The record also lists every write the run is to make after its push, so a later cycle can
-  make those a killed run left. The cost is that nothing is pushed while the execution log, which
+  The record also names every write the run is to make after its push, so a later cycle can
+  make those a killed run left, in fixed words. The cost is that nothing is pushed while the execution log, which
   holds the record, cannot be written.
   Rejected: a line the loop writes in its own commit's message, which arrives with the push and
   needs no log. But the line does not list those writes, the new title and body among them. So the pull
@@ -326,7 +333,7 @@
   then looks for the issue before it files, by the identifier the row names and the issue's body
   carries. It does not look by title, since the adapter changes a title that holds an `@`. A build opens its pull request before it files, so no
   issue exists for a build that leaves no pull request. A `createIssue`
-  that keeps failing stops after a day with a handoff (*What cannot be written is handed off*); issue #204 also asks #173's
+  that keeps failing stops after a day with a handoff (*What cannot be written is handed off*); issue #155 also asks #173's
   breaker, which sets an item down after repeated failures, to count them.
   Rejected: filing before the push. A run killed between the filing and the push left issues no
   branch linked. Also rejected: filing after the push with no commit after it, which leaves the
@@ -412,19 +419,49 @@
   Rejected: finishing only the newest record, which leaves the older one open for good; and finishing
   several, where an older title or body could replace a newer one.
   Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a record that never closes with `OneRecord` switched off.
+- **Rationale: A late finish writes in fixed words.**
+  A run record names the writes a run owes and holds none of their texts, so it is the same on a
+  public state branch and a private one, whatever the run read. The words a killed run meant to post
+  die with its process. What a reader needs from them is kept: the pull request stops calling itself a
+  specification, links its item, and says which commit to read; each review is answered; each reviewer
+  is asked; and a follow-up issue takes its title and task from the archived `tasks.md`, which the push
+  carried. What is given up is the run's own account of its work, where the run is killed in the seconds between
+  its push and its last write, or where the code host refuses a write for as long as the run lasts.
+  A text in the record would have to pass every rule on what the state branch may hold. #220 has a
+  record written without its content where the store is public and the repository is not, or where a
+  visibility read goes unanswered, and #216 adds answers more private than either. Each such run would
+  need its writes marked as withheld and left to a person, a second way for a late finish to end.
+  Rejected: a record that holds the texts, since it needs that second way to end; and a model call that writes them anew from the
+  pull request, which needs a seat, a claim and a triage exception, and can itself be killed or refused.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 944f960c found that the record as it then was would write a private repository's text to a public state branch until #216 archives, against #220's [*Nothing from a private repository is written to a public state branch*](https://github.com/adamstallard/igor/blob/80e8d72907fb5d245a1e155953509d15ff44d620/openspec/changes/visibility-guard/specs/visibility-guard/spec.md), whose *What a run's content is* says that structured fields are not content.
+- **Rationale: A left claim waits for its item's late finish.**
+  A run killed after its push leaves its claim standing. #242 gives such a claim back once the process
+  that takes over has brought the item's pull request up to date, and a pull request that no longer
+  merges needs a run for that, while no run starts beside an open record. So a late finish that waited
+  for the claim would wait for the catch-up, which waits for the late finish. Only a claim found at
+  takeover is passed over: a claim that appears later is a live run's, `igor run`'s included.
+  Where a gate holds the late finish back, the claim is given back at once, since waiting for the gate
+  would keep the item claimed for as long as nobody lifts the stop.
+  Rejected: making a late finish under a claim, the left one included. A late finish starts no worker, and
+  some of its writes fall due while another party holds the item, as the message a lost claim leaves does.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 944f960c found the claim, the catch-up and the late finish each waiting for another; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a record that never closes with `PassesLeftClaim` switched off.
+- **Rationale: The read of the log before the push can end the run.**
+  #228 has a run read the log before each write that publishes, and hand off without publishing where
+  the read fails. Before the push nothing is on the code host, so the run ends as a condition's stop
+  ends it. After the push the record already names what is left, so the same handoff is posted and a late
+  finish does the rest.
+  Rejected: counting a failed read as an unfinished end, since #228 has such a run count neither as a
+  failure nor as a success.
+  Evidence: #228's [*A failed read before a publishing write ends the run*](https://github.com/adamstallard/igor/blob/e63487b6167d43e4a4e543f4b8e4bfb77c454caf/openspec/changes/probe-claim/specs/stuck-conditions/spec.md) at commit e63487b6.
 - **Rationale: What cannot be written is handed off.**
   A late finish comes before any run on its artifact, so a write that fails every cycle would
   stop work there with no bound. After a day a person is told in fixed words which writes are left, and
   where those words cannot be posted either, as on a locked pull request, the cycle's report names
   them after one day more.
-  #173's breaker counting the failures, which issue #204 asks for, is a further bound that this change
-  does not rely on. A write whose text is too private for the state branch cannot be made
-  by a later cycle at all, so it is handed off with no day's wait: its record
-  still names the commit and whether the run is a phase two, but no later cycle has the text, and the item cannot start over,
-  since the push ended the review the run answered.
-  Rejected: retrying without a limit until #173 archives; and such a run writing no record, which
-  would leave the phase unknown after its push.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it, and #216's private-answer runs writing records without their content; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `HandsOff` switched off.
+  #173's breaker counting the failures, which issue #155 asks for, is a further bound that this change
+  does not rely on.
+  Rejected: retrying without a limit until #173 archives.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `HandsOff` switched off.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as the step ends with its own seat and time, lets spend be
@@ -446,9 +483,9 @@
   with the run before it may spend into the reserve* says. Its worker is asked only to write the follow-up file and archive
   the change. A path it changes outside `openspec/` is one that phase two's worker did not
   write, so the step's result is refused.
-  Rejected: publishing with the change unarchived, which asks a reviewer to approve a
-  build whose specification is still open, and leaves the archive undone on a pull request a
-  person may merge.
+    Rejected: publishing with the change unarchived where the gate refuses the step, since the refusal
+  says nothing about the change. A step that ran and whose result fails its checks does leave the
+  change published open, with the reason in the body, since that reason is about the change.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found no rule for an archive step that the gate refuses, and the read at 971a78a7 found a reserve refusing the archive step after the fix round had spent into it.
 - **Rationale: A step the gate still refuses costs the run and not the item.**
   Where a seat still refuses a step's call after the run's wait for a cause that needs no

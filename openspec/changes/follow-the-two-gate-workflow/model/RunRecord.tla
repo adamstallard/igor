@@ -23,7 +23,11 @@
 (* At most one process serves the role (#242), so a run and a cycle's work *)
 (* on a record are both one process's, and a kill ends both. The cycle can *)
 (* still overlap a run of its own process that lost its claim, since that  *)
-(* run holds nothing the cycle would see.                                  *)
+(* run holds nothing the cycle would see. A run killed while it held its   *)
+(* claim leaves the claim standing. The process that takes over gives it   *)
+(* back only after bringing the pull request up to date, which may need a  *)
+(* run. No run starts while a record is open, so here the claim is given   *)
+(* back only while none is.                                                *)
 (*                                                                         *)
 (* Left out: the consistency read, budget and seats (RunLifecycle.tla); a  *)
 (* failed write of the record, which ends the run before its push; a       *)
@@ -31,8 +35,10 @@
 (* that pushes after an error in its change, whose handoff takes the place *)
 (* of the lost claim's message here; a phase two that implemented nothing, *)
 (* which owes only a reply; the message a lost claim's run posts itself    *)
-(* where nothing was published; and a spec merged with no approval, which  *)
-(* waits for a person.                                                     *)
+(* where nothing was published; a read of the log that fails or shows a    *)
+(* stop, which leaves the record as a kill at the same step does; the stop *)
+(* and deferral gates; and a spec merged with no approval, which waits for *)
+(* a person.                                                               *)
 (*                                                                         *)
 (* Each rule is a constant, TRUE in the change as specified. Each file in  *)
 (* negative/record/ sets one FALSE, and TLC must then find a violation.    *)
@@ -50,7 +56,8 @@ CONSTANTS
     OneRecord,      \* no run starts on an item whose record is open
     SkipsLiveRun,   \* a cycle leaves the record of a run still going alone
     HoldsForAnswer, \* a lost claim's follow-up issues wait for an answer
-    HandsOff        \* what cannot be written is handed off to a person
+    HandsOff,       \* what cannot be written is handed off to a person
+    PassesLeftClaim \* a claim a killed run left holds no late finish back
 
 Runs == 1..MaxRuns
 PRs == 0..MaxRuns          \* a pull request is named by the run opening it
@@ -59,7 +66,7 @@ Writes == {"issue", "link", "text", "reply", "line", "message", "request",
 NoRun == [pc |-> "idle", id |-> 0, kind |-> "none", ap |-> 0, on |-> 0,
           own |-> FALSE, lost |-> FALSE, mid |-> "none", gone |-> FALSE]
 NoRec == [st |-> "none", kind |-> "none", ap |-> 0, on |-> 0, lost |-> FALSE,
-          owes |-> {}, rows |-> {}, priv |-> FALSE, tired |-> FALSE]
+          owes |-> {}, rows |-> {}, tired |-> FALSE]
 
 VARIABLES
     pr,        \* per pull request: its state, and the commits it has held
@@ -73,12 +80,13 @@ VARIABLES
     appr, cr,  \* the current approval's number, or 0; a change request
     msg,       \* the lost claim's message: none, waiting or answered
     broken,    \* the kind of write that no longer works
+    stale,     \* a killed run's claim still stands on the item
     runs, kills, losses, reviews, approvals, rebases,
     badClose, badWrite, badPush, earlyIssue
 
 vars == <<pr, cur, head, onBr, run, rec, hist, late, host, appr, cr, msg,
-          broken, runs, kills, losses, reviews, approvals, rebases, badClose,
-          badWrite, badPush, earlyIssue>>
+          broken, stale, runs, kills, losses, reviews, approvals, rebases,
+          badClose, badWrite, badPush, earlyIssue>>
 counts == <<hist, runs, kills, losses, reviews, approvals, rebases>>
 
 NoPR == MaxRuns + 1
@@ -92,7 +100,7 @@ Init ==
     /\ rec = [r \in Runs |-> NoRec] /\ hist = [r \in Runs |-> NoRun]
     /\ host = [r \in Runs |-> [w \in Writes |-> 0]]
     /\ appr = 0 /\ cr = FALSE /\ msg = "none" /\ broken = "none"
-    /\ runs = 0 /\ kills = 0 /\ losses = 0 /\ reviews = 0 /\ approvals = 0
+    /\ stale = FALSE /\ runs = 0 /\ kills = 0 /\ losses = 0 /\ reviews = 0 /\ approvals = 0
     /\ rebases = 0
     /\ badClose = FALSE /\ badWrite = FALSE /\ badPush = FALSE
     /\ earlyIssue = FALSE
@@ -110,12 +118,9 @@ TwoLanded == \E r \in Runs : rec[r].st # "none" /\ rec[r].kind = "two"
 
 (* ------------------------------- the table ----------------------------- *)
 Unmade(r) == rec[r].owes \ rec[r].rows
-(* A write a cycle cannot make: its text was kept off the record, or it    *)
-(* has failed for a day. A run still going holds its texts.                *)
-Private == {"issue", "text", "reply"}
-CannotMake(r, live) ==
-    {w \in Unmade(r) : ~live /\ rec[r].priv /\ w \in Private}
-    \cup (IF rec[r].tired THEN Unmade(r) ELSE {})
+(* Once one write has failed for a day, a cycle counts each write still    *)
+(* unmade as one it cannot make.                                           *)
+CannotMake(r) == IF rec[r].tired THEN Unmade(r) ELSE {}
 Answered == msg = "answered"
 (* This record's review request is dropped where the head has moved, or    *)
 (* where a review is there that a run will act on: the next run asks.      *)
@@ -144,18 +149,18 @@ NoWords(r) == broken = "handoff" /\ rec[r].tired
 (* request last; then one handoff for what cannot be made.                 *)
 Makes(r, live) ==
     LET g == Gives(r)
-        can == (g \ CannotMake(r, live))
+        can == (g \ CannotMake(r))
                \ (IF live /\ broken \in g THEN {broken, "request"} ELSE {})
         a == IF "issue" \in g THEN can \ {"link"} ELSE can
         b == IF a \ {"request"} # {} THEN a \ {"request"} ELSE a
     IN IF b # {} THEN b
-       ELSE IF HandsOff /\ ~live /\ g \cap CannotMake(r, live) # {}
+       ELSE IF HandsOff /\ ~live /\ g \cap CannotMake(r) # {}
                /\ "handoff" \notin rec[r].rows /\ ~NoWords(r)
             THEN {"handoff"} ELSE {}
 
 (* ---------------------------------- a run ------------------------------ *)
 NoOpenRecord == \A r \in Runs : rec[r].st # "open"
-Free == /\ run.pc = "idle" /\ late = NoWrite /\ msg # "waiting"
+Free == /\ run.pc = "idle" /\ late = NoWrite /\ msg # "waiting" /\ ~stale
         /\ OneRecord => NoOpenRecord
 
 Begin(kind, ap, on, own) ==
@@ -164,7 +169,7 @@ Begin(kind, ap, on, own) ==
                             !.ap = ap, !.on = on, !.own = own]
     /\ hist' = [hist EXCEPT ![runs + 1] = run']
     /\ UNCHANGED <<pr, cur, head, onBr, rec, late, host, appr, cr, msg,
-                   broken, kills, losses, reviews, approvals, rebases,
+                   broken, stale, kills, losses, reviews, approvals, rebases,
                    badClose, badWrite, badPush, earlyIssue>>
 
 Start ==
@@ -180,10 +185,10 @@ LoseClaim ==
     /\ run.pc = "check" /\ ~run.lost /\ losses < MaxLosses
     /\ losses' = losses + 1 /\ run' = [run EXCEPT !.lost = TRUE]
     /\ UNCHANGED <<hist, pr, cur, head, onBr, rec, late, host, appr, cr, msg,
-                   broken, runs, kills, reviews, approvals, rebases, badClose,
-                   badWrite, badPush, earlyIssue>>
+                   broken, stale, runs, kills, reviews, approvals, rebases,
+                   badClose, badWrite, badPush, earlyIssue>>
 
-Rest == UNCHANGED <<hist, late, broken, runs, kills, losses, reviews,
+Rest == UNCHANGED <<hist, late, broken, stale, runs, kills, losses, reviews,
                     approvals, rebases>>
 
 Check ==
@@ -203,18 +208,16 @@ Owes(r, arch) ==
          \cup (IF arch THEN {"issue", "link"} ELSE {})
 
 (* A phase two, or a revision past phase one, may have archived the        *)
-(* change, which leaves issues to file. A run's texts may be too private   *)
-(* for the record.                                                         *)
+(* change, which leaves issues to file.                                    *)
 Record ==
     /\ run.pc = "record"
     /\ \E arch \in {FALSE, run.kind = "two"
-                             \/ (run.kind = "rev" /\ TwoLanded)},
-          priv \in (IF run.kind = "first" THEN {FALSE} ELSE BOOLEAN) :
+                             \/ (run.kind = "rev" /\ TwoLanded)} :
          rec' = IF RecordFirst /\ (LostRecord \/ ~run.lost)
                 THEN [rec EXCEPT ![run.id] =
                        [NoRec EXCEPT !.st = "open", !.kind = run.kind,
                           !.ap = run.ap, !.on = run.on, !.lost = run.lost,
-                          !.owes = Owes(run, arch), !.priv = priv]]
+                          !.owes = Owes(run, arch)]]
                 ELSE rec
     /\ msg' = IF run.lost THEN "none" ELSE msg
     /\ run' = [run EXCEPT !.pc = "push"]
@@ -306,6 +309,7 @@ Late ==
             /\ UNCHANGED <<host, badWrite, earlyIssue, msg, badClose>>
        ELSE \E r \in Runs :
             /\ Newest(r) /\ ~Waits(r)
+            /\ PassesLeftClaim \/ ~stale \/ pr[rec[r].on].st # "open"
             /\ IF LooksFirst /\ Settled(r) # {}
                THEN /\ \E w \in Settled(r) : Row(r, w)
                     /\ UNCHANGED <<host, badWrite, earlyIssue, msg, badClose,
@@ -316,8 +320,17 @@ Late ==
                     /\ UNCHANGED <<rec, badClose>>
                ELSE /\ Close(r)
                     /\ UNCHANGED <<host, badWrite, earlyIssue, msg, late>>
-    /\ UNCHANGED <<pr, cur, head, onBr, run, appr, cr, broken, badPush,
+    /\ UNCHANGED <<pr, cur, head, onBr, run, appr, cr, broken, stale, badPush,
                    counts>>
+
+(* The process that takes over gives a left claim back. The catch-up it    *)
+(* makes first is not modelled: since that may need a run, which an open   *)
+(* record forbids, the claim stands while a record is open.                *)
+GiveBack ==
+    /\ stale /\ run.pc = "idle" /\ late = NoWrite /\ NoOpenRecord
+    /\ stale' = FALSE
+    /\ UNCHANGED <<pr, cur, head, onBr, run, rec, late, host, appr, cr, msg,
+                   broken, counts, badClose, badWrite, badPush, earlyIssue>>
 
 (* A write that has failed for a day.                                      *)
 Tire(r) ==
@@ -325,15 +338,16 @@ Tire(r) ==
     /\ broken \in Makes(r, FALSE)
     /\ rec' = [rec EXCEPT ![r].tired = TRUE]
     /\ UNCHANGED <<pr, cur, head, onBr, run, late, host, appr, cr, msg, broken,
-                   counts, badClose, badWrite, badPush, earlyIssue>>
+                   stale, counts, badClose, badWrite, badPush, earlyIssue>>
 
 (* --------------------------- the world outside ------------------------- *)
-Same == UNCHANGED <<hist, run, rec, late, host, badClose, badWrite, badPush,
-                    earlyIssue>>
+Same == UNCHANGED <<hist, run, rec, late, host, stale, badClose, badWrite,
+                    badPush, earlyIssue>>
 Kill ==
     /\ run.pc # "idle" \/ late # NoWrite
     /\ kills < MaxKills /\ kills' = kills + 1
     /\ run' = NoRun /\ late' = NoWrite
+    /\ stale' = (stale \/ (run.pc # "idle" /\ ~run.lost))
     /\ UNCHANGED <<hist, pr, cur, head, onBr, rec, host, appr, cr, msg,
                    broken, runs,
                    losses, reviews, approvals, rebases, badClose, badWrite,
@@ -369,11 +383,13 @@ Rebase ==
 
 RunStep == Start \/ Check \/ Record \/ Push \/ Open \/ RunWrites
            \/ RunWithoutRecord
-Next == \/ RunStep \/ LoseClaim \/ Late \/ (\E r \in Runs : Tire(r))
+Next == \/ RunStep \/ LoseClaim \/ Late \/ GiveBack
+        \/ (\E r \in Runs : Tire(r))
         \/ Kill \/ Break \/ Approve \/ RequestChanges \/ Answer
         \/ End("merged") \/ End("closed") \/ Rebase
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(RunStep) /\ WF_vars(Late)
+        /\ WF_vars(GiveBack)
         /\ WF_vars(\E r \in Runs : Tire(r))
 
 (* ------------------------------ what must hold --------------------------*)

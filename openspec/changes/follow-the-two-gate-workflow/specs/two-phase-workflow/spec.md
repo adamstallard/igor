@@ -177,9 +177,9 @@ due is recorded, and the loop SHALL request no review from the role's reviewers 
 
 While a run that a mention started has not replied, a handoff on the mention's item SHALL link
 the mention's comment only where `work-triage` defers the item until a person answers. The linked
-handoff is then the reply to the mention, and the run posts no second reply. This is an exception
-to `directed-interaction`'s *A mention whose work is under way or done counts as answered*, which
-has such a run's handoff link the mention whether or not the item is deferred.
+handoff is then the reply to the mention, and the run posts no second reply. This is an exception to
+`mention-work`'s *A mention whose work is under way or done counts as answered*, which goes by how
+the run ended and not by whether the item is deferred.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
@@ -679,6 +679,22 @@ task whose pointer fails that test.
 - **THEN** the step's changes are discarded, and the change is published open
 - **AND** the pull request's body names both tasks
 
+### Requirement: A script error after the archive discards the archive
+
+After the archive step's commit, the loop asks spec-check's script what is due a read, and has it record
+each such read. Where the script reports an error at either point, the loop SHALL drop that commit and
+any after it, and publish the change
+open as after any discarded archive, the body naming the error by its check, file and line. *Work whose
+read found an error in the change waits for a person, unreviewed* SHALL NOT apply.
+
+#### Scenario: A build is not lost to its archive
+
+- **WHEN** phase two's read was recorded, its archive step's commit was made, and spec-check's script
+  then reports an error
+- **THEN** the run pushes the worker's commits and the recorded read without the archive, files no
+  follow-up issue and requests review
+- **AND** the pull request's body says that the change is open and names the error
+
 ### Requirement: The archive step is budgeted and confined to `openspec/`
 
 The loop SHALL put the archive step to the budget gate, and *The cause table decides how a run
@@ -854,15 +870,15 @@ After the handoff of *The follow-up file is a file read from the worker*, a run 
 request open SHALL push its commits except the archive step's, open no pull request, request no
 review, and release its claim; the item is deferred as after any handoff. A run whose pull
 request is open SHALL go on with the change unarchived, as after a discarded archive. Both are
-exceptions to #175's stop for a refused file, and the handoff's deferral SHALL hold back none of
-its remaining steps.
+exceptions to #175's stop for a refused file.  The handoff's deferral
+SHALL hold back none of the run's remaining steps.
 
 #### Scenario: A build whose pull request is open still asks for review
 
 - **WHEN** phase two runs on its specification's open pull request, and its archive step leaves
   `follow-up-issues.md` with a hard-link count of 2
-- **THEN** the Igor hands off naming the file, and the run pushes and requests review with the
-  change unarchived
+- **THEN** before the run's push the Igor posts a handoff naming the file, which no run record lists,
+  and the run pushes and requests review with the change unarchived
 
 #### Scenario: A follow-up file that stops a build with no pull request ends the run
 
@@ -898,7 +914,7 @@ nothing* has a dropped path shown.
 ### Requirement: Phase two asks the role's reviewers for review
 
 Once phase two's last due read is recorded, its title and body are in place, and each follow-up
-issue its run record lists and does not withhold is filed and linked, the Igor SHALL request review once, as *Review is
+issue its run record lists is filed and linked, the Igor SHALL request review once, as *Review is
 requested only from those whose review counts* says. Where a filing fails, the run SHALL request none and leave that to a late finish, since the link commit, pushed
 after the filing, would end a review given before it. Either way it SHALL then release the claim.
 
@@ -995,10 +1011,11 @@ A run record SHALL name:
 
 - the commit the run will push, its branch, its pull request where one is open, and whether the
   run is a phase two;
-- each review the run answers, and whom to ask for review;
-- each write the run owes (*A run owes each write a requirement gives it*), with its text. Where a
-  text draws on a source that some readers of the state branch may not see, the record SHALL leave the
-  text out and list the write as withheld.
+- each review or mention the run answers, and whom to ask for review;
+- each write the run owes (*A run owes each write a requirement gives it*), by its kind: a
+  follow-up issue by its task's number.
+
+It SHALL hold no text that the run wrote or read.
 
 #### Scenario: A phase two's record lists its writes
 
@@ -1006,16 +1023,18 @@ A run record SHALL name:
 - **THEN** its run record names the commit, that pull request, the approval, the people to ask,
   and as its writes the title, the body and the review request
 
-#### Scenario: A private text is withheld from the record
+#### Scenario: A record on a public state branch shows nothing of a private repository's text
 
-- **WHEN** a phase two's title and body draw on a source that some readers of the state branch may
-  not see
-- **THEN** its run record holds neither text, and lists both writes as withheld
+- **WHEN** a phase two on a private repository archived its change with one task handed to a
+  follow-up issue, and is about to push while its state branch is public
+- **THEN** its run record names the title, the body, that task's number, the link commit and the
+  review request
+- **AND** it holds no words of the title, the body or the task
 
 ### Requirement: A run owes each write a requirement gives it
 
 A run SHALL owe each write this capability or `task-execution` has it make after its push: the
-title, the body, a reply, a handoff, each follow-up issue, the *link commit*, which links those
+title, the body, a reply, a handoff about an error in the change, each follow-up issue, the *link commit*, which links those
 issues in the archived tasks, and a review request. A run that lost its claim SHALL owe only its
 message, its follow-up issues with their link commit and, after a phase two on an open pull
 request, a new opening line in the body.
@@ -1090,7 +1109,7 @@ which settles it. A record that names no push has nothing to wait for and counts
 - **WHEN** a phase two is killed right after its push, and a person rebases the branch before the
   next cycle
 - **THEN** the commit has landed, since a head the force push replaced was that commit
-- **AND** the next cycle writes the title and body from the record, and no phase two starts again
+- **AND** the next cycle makes the writes of the title and body, and no phase two starts again
 
 ### Requirement: What is still written depends on the pull request
 
@@ -1110,21 +1129,22 @@ with no row, and the record's state after:
 
 - **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
   body
-- **THEN** a later cycle writes the title, body and linkage the run's record holds
+- **THEN** a later cycle drops the title's specification marker, says in the body that the run ended before
+  it could describe its commit, and adds the item's linkage
 - **AND** no phase two starts again on the approval
 
 #### Scenario: A revision killed after its push gets its reply and its review request
 
 - **WHEN** a revision's run pushed, and its process was killed before it replied
-- **THEN** a later cycle posts the reply the run's record holds, naming the change requests the
-  revision answered, and then requests review from the people the record names
+- **THEN** a later cycle posts a reply that names the commit and the change requests the revision
+  answered, and then requests review from the people the record names
 - **AND** no revision starts again for those change requests
 
 #### Scenario: A person's commit on top does not stop the finish
 
 - **WHEN** phase two's run pushed and was killed, and a person then pushed a commit onto the
   branch
-- **THEN** a later cycle writes the title, body and linkage from the run's record, and requests no
+- **THEN** a later cycle still makes the writes of the title and body, and requests no
   review, since the head is no longer the record's commit
 
 #### Scenario: A lost claim's message is posted before any issue is filed
@@ -1158,6 +1178,59 @@ with no row, and the record's state after:
 - **WHEN** a revision logged its run record and was killed before its push
 - **THEN** a later cycle makes none of the record's writes and closes the record
 - **AND** the change request starts a new revision
+
+### Requirement: A late finish writes in fixed words
+
+A late finish SHALL call no model and hold none of the run's own words. Its reply, handoff and
+addition to the body SHALL be fixed words that name the record's commit and say that the run ended
+before it could write its own: an exception to every requirement that says what one of those texts
+holds, or that a step of another change must pass it before it is published. A reply SHALL name each review or mention it answers.
+
+#### Scenario: A late reply sends the reviewer to the commit
+
+- **WHEN** a revision answered one change request, pushed, and was killed before it replied
+- **THEN** the late finish's reply names the change request and the commit, and says that the run
+  ended before it could say what it changed
+
+#### Scenario: A late handoff about an error quotes no check
+
+- **WHEN** a revision whose change holds an error pushed its commit, and was killed before it posted
+  its handoff
+- **THEN** the late finish posts on the item a handoff saying that spec-check's script reported an
+  error in that commit, and how to have the script name it
+
+### Requirement: A late finish keeps the title and body it finds
+
+For a title its record lists, a late finish SHALL drop the specification marker after a phase two,
+and otherwise leave the title. For a body, it SHALL keep what is there and add its fixed words:
+after a phase two, in place of the opening line that says the pull request is a specification, with
+the tracker adapter's linkage for the item; after any other run, beneath the opening line.
+
+#### Scenario: A late body stops saying specification only
+
+- **WHEN** a phase two pushed and was killed before it wrote the title and body
+- **THEN** after the late finish the title has no specification marker, and the body opens by saying
+  that the pull request holds code for the change
+- **AND** the rest of the specification's body is still there, its open questions included
+
+#### Scenario: A late body at phase one still opens as a specification
+
+- **WHEN** a phase-one revision pushed and was killed before it rewrote the body
+- **THEN** after the late finish the body still opens by saying it is specification only, with the
+  fixed words beneath that line, and closes nothing
+
+### Requirement: A late finish files a follow-up issue from the pushed tasks
+
+A late finish SHALL take a follow-up issue's title from the `(issue: <title>)` that its task carries
+in the archived `tasks.md` of the record's commit, and SHALL write as its body, in fixed words
+around the task's own text, which change left the task and on which pull request.
+
+#### Scenario: A task's issue is filed after its run was killed
+
+- **WHEN** a phase two pushed its archive, whose task 4.2 ends in `(issue: Measure the delay)`, and
+  was killed before it filed the issue
+- **THEN** a later cycle files an issue titled `Measure the delay` whose body holds the text of task
+  4.2 and links the pull request
 
 ### Requirement: No run starts on an item whose run record is open
 
@@ -1199,7 +1272,7 @@ make no write of a closed record, so a person's edit of the title or body after 
 
 ### Requirement: The review request is a record's last write
 
-The loop SHALL request review only once the record's other writes are made or withheld, and only
+The loop SHALL request review only once the record's other writes are made, and only
 while no read is due, no review is actionable, and the artifact's head is the record's commit or the
 link commit made on it. Otherwise, as where a base merge moved the head, the request SHALL lapse: the
 next run on the artifact asks for the head it pushes.
@@ -1253,23 +1326,17 @@ permission cannot be read, the request SHALL count as not yet made.
 
 ### Requirement: What cannot be written is handed off
 
-Where a late finish cannot make a write *What is still written depends on the pull request* gives,
-because the record withholds its text or because the write has failed for 24 hours, it SHALL make the writes it can and then post one handoff on the artifact, in fixed
-words, naming each kind of write left, and close the record. The item SHALL NOT start over for those writes. Where the handoff too has
+Where a write that *What is still written depends on the pull request* gives a late finish has
+failed for 24 hours, the late finish SHALL make the writes it can and then post one handoff on the artifact,
+naming each kind of write left, and close the record. The item SHALL NOT start over for those writes. Where the handoff too has
 failed for 24 hours, the cycle's report SHALL name the writes left, and the record closes.
 
-#### Scenario: The writes a killed run's record withheld are left to a person
 
-- **WHEN** a phase two's record withholds its title and body, and its process is killed after its
-  push and before it writes them
-- **THEN** a later cycle requests review, posts the fixed-words handoff naming the title and body,
-  and closes the record
-- **AND** no phase two starts again on the artifact
 
 #### Scenario: A filing that fails for a day stops
 
 - **WHEN** a late finish's `createIssue` call has failed on every cycle for 24 hours
-- **THEN** the loop posts its fixed-words handoff on the pull request, naming the issue, the link
+- **THEN** the loop posts one handoff on the pull request, naming the issue, the link
   commit and the review request, closes the record, and tries no more
 
 #### Scenario: A locked pull request does not hold its item for good
@@ -1348,7 +1415,7 @@ not act on that review again.
   first approval with its reply naming that path, a later approval starts phase two, and its
   worker changes nothing outside `openspec/changes/`
 - **THEN** the phase two hands off as implementing nothing, and its run record names the head
-  it started on, no push and nobody to ask, and holds the reply, so a late finish can post it
+  it started on, no push and nobody to ask, and lists the reply, so a late finish can post one
 - **AND** the artifact is still at phase one
 
 #### Scenario: A phase two that implements nothing and cannot log its record posts nothing
@@ -2074,7 +2141,7 @@ Igor's own silence or length limit is not cut off from outside.
 ### Requirement: A cycle that cannot read the run records acts on no two-phase item
 
 Each cycle SHALL read the execution log's run records before it acts on a two-phase item, since
-the records, read with what each branch holds, give each artifact's phase. Where
+the records, read with what each pull request has held, give each artifact's phase. Where
 that read fails, the cycle SHALL start no run, read or late finish on any
 two-phase item, and post nothing on one.
 
@@ -2408,18 +2475,41 @@ again, and that read MAY have a fix round of its own.
   edited one file
 - **THEN** that edit and the read are discarded, and the run's tree holds only what the worker committed
 
+### Requirement: The read of the log before the push can end the run
+
+After it logs its run record and just before its push, a two-phase run SHALL read the log as #228's
+*A run rechecks the stop just before each write that publishes its work* has it. Where the read shows
+a stop or fails, the run SHALL push nothing and end as a condition's stop ends it in *The cause table
+decides how a run goes on*. A run that lost its claim
+SHALL instead post its message, saying that nothing was published.
+
+#### Scenario: A log that cannot be read stops the push
+
+- **WHEN** a revision has logged its run record, and the read of the log just before its push fails
+- **THEN** the run pushes nothing, releases its claim, and posts #228's handoff, which says that it
+  could not read the log
+- **AND** a later cycle that reads the log closes the record, and the change request starts a new
+  revision
+
+#### Scenario: A lost claim's work is not pushed while the role is stopped
+
+- **WHEN** a first run lost its claim, and the read of the log just before its push shows a condition
+  stopping its role
+- **THEN** no branch is pushed and no draft opens, and the run's message on the item says that nothing
+  was published
+
 ### Requirement: After the push, a condition's stop waits for a late finish
 
-Where #228's stop reaches a two-phase run after its push, the run SHALL post #228's handoff and make
-no other write. A late finish SHALL make the writes its run record still lists once the condition
-has cleared, and none before.
+Where #228's stop reaches a two-phase run after its push, or the run cannot read the log when #228 has
+it do so before a later write, the run SHALL post #228's handoff and make no other write. A late finish SHALL make the writes its run record still lists once the condition
+has cleared and the log can be read, and none before.
 
 #### Scenario: A role stopped after a phase two's push gets its title later
 
 - **WHEN** a condition that clears by a probe stops the role after a phase two pushed and before it
   rewrote the title and body
 - **THEN** the run posts a handoff and ends, and the first cycle after the condition clears
-  rewrites the title and body from the run's record
+  makes the writes of the title and body
 
 ### Requirement: A waiting run ends when its process is asked to stop
 
@@ -2769,8 +2859,8 @@ is passed before the push and stored*, or, for a role with no such step, the wor
 
 The loop SHALL resume an artifact for its read, or make a late finish on an open pull request,
 only where the item passes the stop gate and the deferral gate and nobody holds a claim on it,
-this Igor included. A label a person added naming this Igor's role is no claim here
-(`work-claiming`'s *A label a person added is not a competing claim*). On a pull request that is
+this Igor included. A label a person added naming this Igor's role is no claim here, and *A left
+claim waits for its item's late finish* states an exception. On a pull request that is
 merged, closed or was never opened, no gate and no claim SHALL hold a late finish back.
 
 #### Scenario: A killed first run's own claim does not keep its record open
@@ -2802,6 +2892,28 @@ merged, closed or was never opened, no gate and no claim SHALL hold a late finis
   item's artifact
 - **THEN** no late finish files its follow-up issues, and no cycle requests review of it, until the
   deferral is lifted
+
+### Requirement: A left claim waits for its item's late finish
+
+Where a process takes over and finds a *left claim*, as #242 defines it, on an item whose run record
+is open, that claim SHALL hold no late finish back. The process SHALL neither adopt the claim nor
+give it back until the record is closed. But where the stop gate or the deferral gate holds the late finish
+back, the process SHALL give the claim back at once. Both are exceptions to #242's *A process that takes over adopts or gives back
+every claim of its role*.
+
+#### Scenario: A pull request that no longer merges does not block its own late finish
+
+- **WHEN** a phase two was killed after its push with its claim standing, and a change on the base
+  then leaves its pull request unable to merge
+- **THEN** the process that takes over first makes the writes the run's record lists and closes it
+- **AND** it then brings the pull request up to date and gives the claim back
+
+#### Scenario: A stop said after the kill gives the claim back
+
+- **WHEN** a phase two was killed after its push with its claim standing, and a person then says stop
+  on the item
+- **THEN** the process that takes over gives the claim back and makes none of the record's writes
+  until the stop gate lets the item through
 
 ### Requirement: A resume for a read and a late finish need no lane and no triage
 
@@ -3167,7 +3279,7 @@ seat's or the role's, refuses such a call.
 A seat SHALL still refuse the calls of *A call admitted with the run before it may spend into
 the reserve* where:
 
-- the seat is at 100% of a window;
+- the seat is at 100% of a window, or a stuck condition on it is open;
 - it is passed over for want of a usage reading, as #143's *A seat with no reading is drawn on
   only where its line is the whole window* has it;
 - a person removed its file (#171), or its file no longer lists the role;
