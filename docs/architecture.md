@@ -1586,11 +1586,13 @@ the role's own reserve where that is higher), then the role's ceiling against it
 seat's reading, then the next seat it may use. Exhausting every one is
 a graceful handoff (§5.5), never a hard stop.
 
-**Where legibility comes from.** Config states the *policy* — which seats a role may use and
-what its ceiling is. The record states the *fact* — every invocation stores role, seat, cost
-and time, so "which Igor spent whose allowance" is answerable historically even though the
-seat is chosen dynamically. `igor budget` reports both: per seat its windows, what each has
-used, its reserve and headroom; per role its ceiling, spend and which seats it drew on.
+**Where legibility comes from.** Config states the *policy* — which seats a role may use and what
+its ceiling is. The record states the *fact* — every invocation stores role, seat, cost and time, so
+"which Igor spent whose allowance" is answerable historically even though the seat is chosen
+dynamically. The one exception is a seat probe, the minimal call Igor makes to read a seat's usage:
+its record names no role, since the reading serves every role that may use the seat. `igor budget`
+reports both: per seat its windows, what each has used, its reserve and headroom; per role its
+ceiling, spend and which seats it drew on.
 
 A role may still name a single seat, for an Igor that must never use a person's capacity.
 

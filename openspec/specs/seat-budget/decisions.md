@@ -41,8 +41,10 @@
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never
   be used. A probe reads such a seat, and nobody has to configure a capacity for it. This works
   because a seat reports the event at low fullness, well below the 75% of the week at which the
-  provider warns. A minimal call on the seat's token alone also gets the
-  event, for less than $0.001 on the cheapest model.
+  provider warns. A minimal call on the seat's token alone also gets the event, for less than $0.001
+  on the cheapest model. That cost is no role's spend. The probe's reading serves every role that
+  may draw on the seat, so counting the cost for the role whose Igor made the probe would bring that
+  role nearer its `budget_share` ceiling for no work of its own.
   Evidence: the provider's warning, in an event captured from a `claude -p` run on a seat with 86% of its week's limit used, named 75% as the threshold passed, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 2% of its week, and another at 0% of its session and 1% of its week, each got an event, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-call-that-started-the-session.jsonl`, in the change's `captures/`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a haiku call with the arguments a probe passes, `--tools ""`, `--setting-sources user` and `--strict-mcp-config` among them, from an empty directory with an empty `HOME`, got one event with both windows, and so did the same call with `--plugin-dir` and a plugin of one skill; each sent 3,767 input tokens, and they cost $0.00072 and $0.00011, the second less because it read its prompt from the cache, measured on Claude Code 2.1.358 on 2026-12-25 on a Pro seat, [#143](https://github.com/adamstallard/igor/pull/143)

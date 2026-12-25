@@ -280,14 +280,20 @@
       measured on 2026-10-18, a call without `--setting-sources user` run under a home holding
       `.claude` loads that home's skills. Where #174 is not built, pass `--setting-sources user` and
       `--strict-mcp-config` directly. Reuse 2.1–2.3's parsing
-- [ ] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every probe,
-      an error exit included, on a spend row
-      of `executions.ndjson` with a `kind` of its own, `seat-probe`, against the seat, with its cost (0 where none was reported) and its answer:
-      a readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's hourly limit and five-hour back-off read these rows. Code that
-      counts runs skips a row with a `kind` (`runsOf` in `src/budget.ts`), so have the code that totals
-      a seat's spend and derives its capacity take `seat-probe` rows as well. `observes` in `src/conditions.ts` needs no change: it
-      already ignores a row of any kind but `check`. Test that such a row neither opens nor
-      clears any condition, and changes no count. Where 6.7 has a probe write a `check` row too, that is a second row, with no cost. Record no observation when no event arrived
+- [ ] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every
+      probe, an error exit included, on a spend row of `executions.ndjson` with a `kind` of its own,
+      `seat-probe`, against the seat, with its cost (0 where none was reported) and its answer: a
+      readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's
+      hourly limit and five-hour back-off read these rows. Code that counts runs skips a row with a
+      `kind` (`runsOf` in `src/budget.ts`), so have the code that totals a seat's spend for
+      reporting and derives its capacity take `seat-probe` rows as well. `roleSharePercent` goes on
+      taking only the rows `runsOf` returns, which leaves `seat-probe` rows out, so a probe's cost
+      is in neither the role's cost nor the total it is divided by. Test that a `seat-probe` row
+      changes no role's share. `observes` in `src/conditions.ts` needs no change: it already ignores
+      a row of any kind but `check`. Test that a `seat-probe` row neither opens nor clears any
+      condition, and changes no count. Where 6.7 has a probe write a `check` row too, that is a
+      second row, with no cost. Where no event arrived, record no observation, save a usage-limit
+      refusal, which is recorded as a worker run's is
 - [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe that a limit held off is
       made as soon as no limit holds it off; the probe runs with an empty `HOME`, the cheapest
       model, the trivial prompt and no tools; a seat with an unexpired reading of both windows is

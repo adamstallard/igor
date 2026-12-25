@@ -477,14 +477,26 @@ credential.
 Every seat probe SHALL be recorded on a spend row, an execution-log row that carries a cost, against
 the probed seat. The row SHALL be marked as a seat probe, and SHALL hold its cost (0 if none was
 reported) and its answer, one of those that *A seat probe records what its answer shows* lists.
-Capacity and reporting SHALL count that row, and spend attribution between roles SHALL NOT.
+Capacity and reporting SHALL count that cost.
 
 #### Scenario: A probe's cost is recorded
 
 - **WHEN** a seat probe completes
 - **THEN** its reported cost is recorded against the seat it read, as a seat probe
 - **AND** capacity and reporting count it
-- **AND** no role's share of the seat's spend counts it
+- **AND** it counts as no role's spend, so it raises no role's share of the seat's cost, which the
+  role's `budget_share` ceiling is measured with
+
+### Requirement: A seat probe's cost is no role's spend
+
+Whichever role's Igor makes a seat probe, its cost SHALL be no role's spend and SHALL count toward
+no `budget_share` ceiling, because the probe's reading serves every role that may draw on the seat.
+
+#### Scenario: A probe leaves every role's share as it was
+
+- **WHEN** two roles each account for half of the recorded cost of the runs on a seat, and one role's
+  Igor then makes a seat probe of it
+- **THEN** each role's share of the seat, as its ceiling measures it, is still half
 
 ### Requirement: The probe limits are computed from the recorded probes
 
@@ -967,7 +979,7 @@ decide whether the seat has anything left: that is decided by the seat's reading
 
 #### Scenario: No recorded spend attributes nothing
 
-- **WHEN** a seat has no recorded spend
+- **WHEN** a seat has no recorded spend, or only the spend of seat probes
 - **THEN** no role is held to have consumed any of it
 
 #### Scenario: The record does not decide exhaustion
@@ -1145,10 +1157,12 @@ handoff states for the window's return SHALL be that expiry, marked approximate.
 
 ### Requirement: A role's use of a seat is measured against its reading
 
-For its `budget_share` ceiling, what a role has consumed of a seat's window SHALL be the fraction
-of that window that the seat's newest unreset reading reports used, multiplied by the role's share
-of the seat's recorded cost, which *A role's ceiling counts only the current window's cost* limits
-to the current window. No capacity figure SHALL enter the measure.
+For its `budget_share` ceiling, what a role has consumed of a seat's window SHALL be the fraction of
+that window that the seat's newest unreset reading reports used, multiplied by the role's share of
+Igor's recorded cost on the seat. That share SHALL be the role's cost on the seat divided by all the
+cost recorded on the seat, with seat probes left out of both. *A role's ceiling counts only the
+current window's cost* limits both to the current window. No capacity figure SHALL enter the
+measure.
 
 #### Scenario: A share is measured against the reading
 
