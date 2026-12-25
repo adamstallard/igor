@@ -287,7 +287,10 @@
       wrote and deleted; check it fails on `main`, then make it pass
 - [x] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
       `work-claiming`, with its `@scenario` tag. A scenario that already has a tagged test on `main`
-      needs no second one
+      needs no second one. The five scenarios of *A condition that recurs stops the affected scope from
+      taking new work* get none either. They are on `main` already, and this change alters nothing they
+      check. `openspec/spec-trace-baseline.txt` lists the scenarios that CI lets go without a test, and
+      they are among them
 - [x] 3.3 Build the test of *A probe item a person stops settles nothing* from the one in the body
       of [#282](https://github.com/adamstallard/igor/issues/282). That test has two cases, and the
       one where a person stops the probe item fails on `main`. Adapt it to this change: a clock the test controls, since a bid

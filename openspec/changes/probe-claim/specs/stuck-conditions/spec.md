@@ -2,11 +2,12 @@
 
 ### Requirement: The rows that record a probe
 
-A *condition*, a fault that has recurred often enough, stops its *scope*, a role or a seat, for a
-wait, its *cooldown*, which starts at the row recording the recurrence, the *occurrence row*. An
-Igor, an agent process working for a role, then runs one ordinary work item as a *probe*, to see
-whether the fault is gone. Where nothing goes wrong, the log SHALL then hold a *probe row*, by which
-the Igor asks to run the item; the item's *run row*; and a *judgement row*, the verdict.
+A *condition*, a fault that has recurred often enough, stops new work in its *scope*. On a role, or
+on a seat (a Claude subscription), the stop lasts a *cooldown*, a wait from the row recording the
+recurrence, the *occurrence row*. An Igor, an agent process working for a role, runs one item
+as a *probe*, to see whether the fault is gone. Where nothing goes wrong, the log SHALL then hold a
+*probe row*, by which the Igor asks to run it; the item's *run row*; and a *judgement row*, the
+verdict.
 
 #### Scenario: A probe that finds the fault gone leaves its rows in order
 
@@ -45,11 +46,10 @@ row naming it.
 ### Requirement: What becomes of a probe row
 
 A probe row SHALL stand until it *ends*: when the item's run row lands, when a void row naming the
-probe row lands, or otherwise as *What ends a probe row* says. While it stands, deciding or not, it
-*holds* its condition's scope: only the row's Igor may take a new item or bid for a probe there, and
-only for the row's item. That Igor appends *keepalive rows* to show it still runs. A probe row
-*lapses* where an Igor finds it stale, too long without a keepalive row, and ends it with a void
-row.
+probe row lands, or as *What ends a probe row* says. While it stands, deciding or not, it *holds*
+its condition's scope: only an Igor whose row decides may take an item or bid for a probe there, only for the item in that row. The row's Igor appends *keepalive rows* while it is alive. A row
+*lapses* where an Igor not working its item finds it stale, too long without a keepalive row, and
+voids it.
 
 #### Scenario: A probe row stands until the run row of its item
 
@@ -196,8 +196,8 @@ again or probe again* decides what happens to the condition next.
 A run whose worker ended before the model answered it once SHALL count as nothing toward a condition
 that did not recur in the run: it neither adds to the condition's count, nor sets the count back to
 zero, nor clears the condition. This SHALL hold whether or not the run was the condition's probe, and
-however its worker ended. Where the condition did recur in the run, as where the provider refused the
-worker's credential, the run SHALL still count as meeting it.
+however its worker ended. A run in which the condition did recur, as where the provider refused the
+worker's credential, SHALL count as it would had the model answered.
 
 #### Scenario: A run the model never answered keeps the count of refusals
 
@@ -396,8 +396,9 @@ run row or a void row ends a probe row, whichever is first*.
 
 While a probe row holds its key's scope for an Igor, that Igor SHALL NOT take a new item there, in
 the sense of *A condition that recurs stops the affected scope from taking new work*, nor bid there
-for a probe, save that the Igor whose bid wrote the row may bid for its item's further keys and take
-that item. The hold SHALL stop nothing else; what else goes on is for the open condition's rules.
+for a probe, save that an Igor whose own row decides may bid for the other conditions its item would
+probe and, once its row for each decides, take the item. The hold SHALL stop nothing else; the open
+condition's own rules decide what else may go on.
 
 #### Scenario: A held scope stops claims and bids, nothing else
 
@@ -576,8 +577,8 @@ otherwise it SHALL NOT.
 
 While the probe row of an Igor that took a probe item is unended, no other Igor SHALL take a probe
 item for that condition; once that row has ended, the probe can be due again. Should a second item
-ever be taken beside the item of that unended row, which no known path allows, the two SHALL be
-judged together under *A condition's probe items are judged together*.
+be taken beside the first all the same, by a path these rules missed, the two SHALL be judged together
+under *A condition's probe items are judged together*.
 
 #### Scenario: A probe item under way keeps other Igors from taking one
 
@@ -723,8 +724,8 @@ that void row is its end. The 20 minutes, the probe lapse bound, SHALL be fixed 
 
 #### Scenario: A role's intervals leave the probe lapse bound unchanged
 
-- **WHEN** a role sets every interval it may set, its claim settle interval and a condition's
-  cooldown among them
+- **WHEN** a role sets every interval it may set, among them its claim settle interval and the
+  wait before it takes an item again that a person stopped
 - **THEN** its Igor voids another Igor's probe row only where the row's newest stamp is more than
   20 minutes old, the same bound a role that sets no interval gets
 
@@ -748,14 +749,15 @@ Once the cooldown of a condition that clears by a probe item has passed, while s
 scope keeps running, has an item it would take and has a clock within 2.5 minutes of GitHub's, one
 Igor SHALL eventually take a probe item. This holds wherever appends eventually stop failing, stop
 passing their deadline and stop landing ahead at midnight, claims stop being lost to somebody else,
-and reads stop missing rows that had landed.
+and reads of the log stop failing and stop missing rows that had landed.
 
 #### Scenario: A due probe is taken
 
 - **WHEN** the cooldown of a condition that clears by a probe item has passed, and some Igor in the
   scope keeps running, has an item it would take and has a clock within 2.5 minutes of GitHub's
-- **THEN** one Igor takes a probe item, once appends no longer fail, pass their deadline or land
-  ahead at midnight, claims are no longer lost, and reads no longer miss rows that had landed
+- **THEN** one Igor takes a probe item, once four things hold: every append lands within its deadline;
+  none lands, at midnight, in the earlier day's partition ahead of rows already read; claims are no
+  longer lost; and reads of the log no longer fail or miss rows that had landed
 
 ### Requirement: Every bid for a probe is decided on its own
 
@@ -790,8 +792,8 @@ probe again* gives the verdict.
 
 #### Scenario: A probe item still running is judged with the others
 
-- **WHEN** two Igors, A and B, have each taken a probe item of one cooldown, which no known path
-  allows, and B's run row, counting as clearing, lands while A's item still runs
+- **WHEN** two Igors, A and B, have each taken a probe item of one cooldown, and B's run row, counting
+  as clearing, lands while A's item still runs and A's probe row has not ended
 - **THEN** the condition is not judged until two things hold: a probe settle interval has passed
   since the judging Igor first read B's run row, and A's probe row has ended
 - **AND** A's probe item is then judged with B's
@@ -853,11 +855,10 @@ made in either way is a *clear without a probe*: no judgement of probe runs made
 
 #### Scenario: A token check inside a stop clears at once or counts as nothing
 
-- **WHEN** a seat's credential condition stops the seat, and a row lands that another change
-  (#143) writes to record a check of the seat's token, a check that takes no item
+- **WHEN** a seat's credential condition stops the seat, and a row lands that records a check of the
+  seat's token, a check that takes no item
 - **THEN** the row clears the condition at once, a clear without a probe that ends the condition's
-  probe rows, where it records that the check got a `rate_limit_event`, the stream event
-  reporting the seat's usage, and that change's requirement has such a row clear the condition
+  probe rows, where another requirement says that the result the row records clears the condition
 - **AND** in every other case, as where the token was refused or the check failed, the row
   counts as nothing: it neither counts as a recurrence nor enters any judgement
 
@@ -1175,7 +1176,7 @@ do none of those four, an exception to every requirement that has an Igor do one
 
 - **WHEN** an Igor's clock is 3 minutes ahead of the `Date` header of its latest response from
   GitHub, and a cooldown's probe items look ready to judge
-- **THEN** it appends no judgement row: its clock is outside the skew these requirements allow
+- **THEN** it appends no judgement row: its clock is more than 2.5 minutes from GitHub's
 - **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock steps back during a probe run stops its keepalives
@@ -1212,6 +1213,43 @@ output, not to the execution log.
 
 ## MODIFIED Requirements
 
+### Requirement: A condition that recurs stops the affected scope from taking new work
+
+Where handoffs repeatedly record one *cure key*, naming what would cure the fault, the scope that
+key names SHALL stop taking new items until the condition clears. Its Igors SHALL say which key
+stopped it and its cure.
+
+A first occurrence opens no condition, with two exceptions. A refused GitHub App credential opens
+the Igor-scoped condition, as the Igor can do no work. One probe run that shows the fault can open a
+condition, as *A probe row a run or void row ended keeps that end* says.
+
+#### Scenario: A recurring condition stops the scope
+
+- **WHEN** one cure key has been recorded as the cause of a handoff enough times
+- **THEN** the scope that key names takes no new items
+
+#### Scenario: A first occurrence is not a condition
+
+- **WHEN** a cure key is recorded for the first time, and neither exception holds
+- **THEN** the scope goes on taking items
+
+#### Scenario: A refused App credential stops at once
+
+- **WHEN** GitHub refuses the Igor's App credential once
+- **THEN** the Igor-scoped condition opens, and the Igor takes no new item
+
+#### Scenario: The stop names its cure
+
+- **WHEN** a scope stops on a condition
+- **THEN** its Igor's report gives the cure key and what a person would have to change, and does not
+  say only that the scope is unavailable
+
+#### Scenario: The record says which kind of idle this is
+
+- **WHEN** a cycle takes no work because a condition is open
+- **THEN** the decision record names the condition and its key, distinctly from an exhausted
+  budget, from pacing, and from an empty queue
+
 ### Requirement: A condition is rebuilt from the execution log alone
 
 A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
@@ -1240,13 +1278,13 @@ it.
 
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
-A condition SHALL clear by being observed not to recur, with no outside signal of the cure. After a
-cooldown an Igor of the scope SHALL take the condition's probe, the next item the scope would take.
-The judgement of that cooldown's probe items SHALL clear the condition or keep the scope stopped for
-a longer cooldown.
+A condition SHALL clear by being observed not to recur, and SHALL need no outside signal of the
+cure. After a cooldown an Igor of the scope SHALL take the condition's probe: the next item the
+scope would take, not the item in work when the condition opened. A verdict on that cooldown's probe
+items SHALL clear the condition or stop the scope for longer.
 
-A condition SHALL also clear the moment its scope yields a discriminator, such as the hash of a
-seat's credential, other than the one the condition was observed against.
+A condition SHALL also clear at once when what its fault was seen on, its *discriminator*, is
+replaced, as a seat's token can be.
 
 #### Scenario: A cured condition clears itself
 
