@@ -262,8 +262,8 @@ So denying tools does not hide the skill list, and the check denies them (decisi
    listing sent to the model is an assumption, inferred from the names, which task 0.6 measures.
    `docs/deployment.md` tells the operator to keep the service user and the worker user (#175)
    free of hooks, a `CLAUDE.md` and home skills, and why (task 5.3).
-7. **One plugin directory for every role.** *Rejected:* a plugin directory per role, which is one
-   directory per distinct `skills` list among the roles (#153), each to install, pin and check.
+7. **One plugin directory for every role.** *Rejected:* a plugin directory per role, each to
+   install, pin and check.
 8. **Every call excludes the worked repository's own settings, with `--setting-sources user` and
    `--strict-mcp-config`.** The decision record's Rationale for *No call loads the worked
    repository's settings* gives the reason and the measurement. The `role-config` spec keeps the
@@ -292,7 +292,7 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     same reason.
 13. **With a worker user, Igor runs #175's kill before every reset.** #175's *A kill reaches the
     worker's whole process tree* ends every process the worker user owns, after a `sudo` check,
-    and fails the run where that check is refused; #175's decision record gives why the kill is by
+    and *A kill by worker user follows a check that sudo allows it* fails the run where that check is refused; #175's decision record gives why the kill is by
     user rather than by process group. This change states no kill of its own, only when #175's
     kill runs. Killing before every reset, not only at a
     task's end, also covers the gap between the worker and #153's later steps (decision 14).
@@ -364,19 +364,20 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     `igor run` the spec-trace script #190 runs is one the worker could have changed, and its
     result is only as trustworthy as the worker.
     *Rejected:* refusing under `igor run` too, which would stop every development run on a
-    machine without `/opt/igor/skills`; loading no skills under `igor run`, under which #153
-    refuses every role whose `skills` lists `prose`; copying the skills into the run's
+    machine without `/opt/igor/skills`; loading no skills under `igor run`, under which Igor's own
+    code could not run spec-trace; copying the skills into the run's
     `~/.claude/skills` (the decision record's Rationale for *Without the server's directory, igor
     run loads the person's skills*); writing a `plugin.json` into the
     person's install; and passing `--plugin-dir` to a directory that does not exist, whose
     handling by `claude -p` is unmeasured.
 21. **Some citations come into force after this change archives.** This change cites #171's *A
     spend with no seat behind it is not made*, #82's *A process that refuses to start exits with
-    status 78*, #153's `skills` list, prose pass and bug hunt, and #216's (`lore-search`) state
-    directory (decision 32). Issue [#204](https://github.com/adamstallard/igor/issues/204)
-    archives all four after this one and records that these citations are accepted, so each comes
-    into force when its change archives. #204 archives #217 before this change, so decision 29's
-    citation of #217 is in force by the time this change archives.
+    status 78*, and #153's prose pass and bug hunt. Issue
+    [#204](https://github.com/adamstallard/igor/issues/204)
+    records the order in which the changes archive. It puts #171, #82 and #153 after this change and accepts
+    these citations, so each comes into force when its change archives. It puts #143 and #217
+    before this change, so the citations of #143 (decision 32) and #217 (decision 29) are in force
+    by the time this change archives.
 22. **In same-user mode the worker is not isolated from the person Igor runs as.** This is a
     Constraint in the decision record (`openspec/specs/pinned-skills/decisions.md`): the worker
     can write the template and `skills_dir`, and it can read the person's stored login by absolute
@@ -415,15 +416,15 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     startup check spends a seat it may probe, or else the gate's*.
     Where no seat may be probed at start, the check does not wait for one; it spends the seat the
     budget gate chooses. That happens in two cases: every seat has an unexpired reading, or every
-    seat due a probe is held off, by #143's hourly limit for up to an hour or by its back-off for
-    up to five hours after a probe that received no `rate_limit_event`. The gate may have no seat
+    seat due a probe is held off, such as by #143's hourly limit for up to an hour, by its
+    back-off for up to five hours after a probe that received no `rate_limit_event`, or because the seat's
+    five-hour or weekly usage window is spent until it resets. The gate may have no seat
     to spend either. An example is a deployment with a single seat that keeps a reserve, is held
     off, and holds no reading. Then Igor still starts, runs its cycles without a model call, and runs the check before its first model
     call; if that check fails, the running process exits with status 78 then. Under `igor run`,
     which makes no probe (#171), the check spends the run's implicit local seat, the one seat
     `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. This change states how
-    the check is charged. #171's *A spend with no seat behind it is not made* should cite it, and
-    does not yet (*Open Questions*).
+    the check is charged, and #171's *A spend with no seat behind it is not made* cites it.
 29. **Igor redacts the session log's copy as it copies it**, with `redact`,
     the function #217 (`redact-state-branch`) builds for its *Credential redaction replaces
     every credential the Igor knows*. Why the copy is redacted is the decision record's Rationale
@@ -445,27 +446,23 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     session log's copy of decision 26, is chosen over a per-run `CLAUDE_CONFIG_DIR` in one shared
     home, for the reason in the decision record's Rationale for *The worker's home is its user's,
     or its run's*.
-32. **`lore-search` (#216) owns the definition of Igor's state directory**: `$STATE_DIRECTORY`,
-    else `$XDG_STATE_HOME/igor`. This change names no path itself. It cites #216's `graceful-handoff` requirement *A handoff
-    states what was done, what remains, and who could continue*, where the specs define the state
-    directory. #204 archives #216 after this change,
-    so until then this change's spec cites a requirement not yet in force, which decision 21
-    accepts.
-33. **Every step's session log is copied before the next reset** (#216's decision 98): the
+32. **Igor's state directory is the one #143's *The state directory is found from the environment*
+    defines.** This change names no path itself, and uses the code #143 builds to find it. #143 is
+    built and archived before this change (#204).
+33. **Every step's session log is copied before the next reset**: the
     worker's, those of #153's later model steps, and that of the further worker run #189 starts on
-    the same item, each redacted with #217's `redact` as decision 29 has it. #216 keeps every
-    step's log of a flagged execution, and an execution is known to be flagged only once it ends,
-    so every step's log is copied, not the worker's alone. That a step's session is one file is an
+    the same item, each redacted with #217's `redact` as decision 29 has it. Every
+    step's log is copied, not the worker's alone, because the reset before the next step deletes
+    each one, and which of them a person will need is known only once the execution ends. That a
+    step's session is one file is an
     assumption task 0.8 measures.
-34. **The execution record names each log copy by its path relative to the state directory, and
-    may name one that #216 could not move** (#216's decision 102). The record is on a state branch
-    that may be public, and under `igor run` the state directory lies in a person's home, so an
-    absolute path would put a home directory and a user name on that branch. The record names each
-    copy where Igor wrote it. #216 moves a flagged execution's copies into
-    `flagged-questions`, and a copy whose move it refused stays at the path the record names. The
-    record is on the state branch, the git branch in the lore repository where Igor keeps its
-    records, not in the state directory on Igor's host where the copies are written, so #216's
-    move of a copy on the host does not rewrite the record.
+34. **The execution record names each log copy by its path relative to the state directory, where
+    Igor wrote it.** The record is on a state branch that may be public, and under `igor run` the
+    state directory lies in a person's home, so an absolute path would put a home directory and a
+    user name on that branch. The copies are in the state directory on Igor's host,
+    and the record is not: it is on the state branch, the git branch in the lore repository where
+    Igor keeps its records. The record may therefore name a copy Igor has since deleted
+    (decision 38).
 35. **A run removes the run directories a crashed run left.** This concerns `igor run`
     alone: a worker user's home lasts across runs, and `/opt/igor/skills` is never removed. Each
     `igor run` picks a run id and, while it runs, holds an exclusive lock on its own file,
@@ -481,8 +478,11 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     the decision record's Rationale for *An igor run removes what a crashed run of its role left*.
 36. Merged into decision 28.
 37. **Where `skills_dir` does not exist, `igor run` links only the skills the role lists and
-    those Igor's own code runs.** Its plugin directory holds a link for each of the person's
-    installed skills that the role's `skills` list (#153) names, or that is on the list of skills
+    those Igor's own code runs.** This change builds only the links for the skills Igor's own
+    code runs. #153 adds a role's `skills` list, and with it the links for the skills on that list,
+    so nothing in this change reads the list.
+    The assembled plugin directory holds a link for each of the person's
+    installed skills that is on the list of skills
     whose scripts Igor's own code runs, whatever the role. Igor's code holds that list, which
     today names only spec-trace, whose checker #190 runs; a change that runs another skill's
     script for every role adds that skill to it. It links none of the rest, so a skill that acts
@@ -492,39 +492,29 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     `skills_dir`, and every rule naming `skills_dir` applies to it unchanged: none requires a
     skill to be at a particular commit (decision 4's pin is on the server's clone), so an
     unpinned directory needs no exception from any of them.
-38. **An unflagged execution's session log copies last until the item's next execution ends.**
+38. **An execution's session log copies last until the item's next execution ends.**
     A session log copy is the copy of a model step's Claude Code session log that decision 33
-    makes before the worker's home is reset. An execution is flagged, in this decision's sense,
-    where #216 puts a flagged hold on its item, and its copies go only when #216's `work-triage`
-    deletes that execution's files, on any release of the hold: the command `igor release`, or an
-    edit to the item by someone with write access. When any execution of an item ends, flagged or
-    not, Igor deletes in its own state directory the copies of every earlier execution of the item
-    that meets all three of these: it started before the one that just ended; it has ended, or its
-    process has stopped; and it left no flagged hold. The second condition matters because #216
-    lets two executions of one item run at once, and an earlier one still running may yet be
-    flagged. So an item keeps the copies of its latest execution, of any execution still running,
-    and of any flagged one. Each host deletes only its own copies, and where the item never runs
-    on that host again, they stay. #216 also calls flagged some executions that stop without
-    asking a question; those put no flagged hold on their item, so in this decision's sense they
-    are unflagged. #216 keeps such an execution's transcript "as for any run", the same rule as any
-    unflagged execution's, which this matches.
+    makes before the worker's home is reset. An execution is one Igor process's whole work on the
+    item, so the end of one of its model steps deletes nothing. When any execution of an item ends, Igor deletes in
+    its own state directory the copies of every earlier execution of the item that meets both of
+    these: it started before the one that just ended; and it has ended, or its process has
+    stopped. The second condition keeps the copies of an earlier execution that is still running when a
+    later one ends, since the earlier one's work is not over. Each host deletes only its own copies, and where the item never
+    runs on that host again, they stay. #216
+    (`lore-search`) adds holds: Igor sets an execution aside until a person has looked at it. #216
+    also adds the exception that keeps a held execution's copies. Without #216 no execution is held,
+    so this rule deletes no copy a hold covers.
 39. **The `igor run` check's two directories, its working directory and its `HOME`, go under
     Igor's state directory, and are removed after the call.** Why not the system's temporary
     directory is in the decision record's Rationale for *The startup check spends a seat it may
     probe, or else the gate's*. A crashed run's are removed with its other run directories
     (decision 35).
-40. **A flagged execution's hold is in place before the execution counts as ended** (settled by
-    the TLA+ model in `model/`). Decision 38 spares an execution that left a flagged hold, so
-    Igor must see the hold at the moment another execution's end looks for it. If an execution
-    could count as ended before #216 had put its hold, an end in between would delete the copies
-    of an execution about to be flagged. The model finds exactly that with this rule off
-    (`model/negative/NoHoldAtEnd.cfg`), and with it on, finds no deletion of a flagged
-    execution's copies.
+40. Moved to #216: Igor keeps the log copies of an execution held for a person, an exception to
+    decision 38.
 41. **A startup check whose probe #143 refuses fails the start, in place of #143's retry.**
     Where the startup check is a seat's first probe and #143's *Every directory above a seat probe
-    is checked before it is spawned* refuses one of the probe's two directories, its working
-    directory and its `HOME` (its owner, its write bits, or a `.claude` or `CLAUDE.md` in it, or it
-    cannot be created), Igor refuses to start, naming the directory and what is wrong with it, and
+    is checked before it is spawned* refuses a directory at or above the probe's working directory, or one of the probe's own two
+    directories cannot be created, Igor refuses to start, naming the directory and what is wrong with it, and
     exits with status 78. For that probe this replaces #143's rule, which records a refused probe
     as one that errored and retries it after the hourly limit and back-off; the spec states the
     exception in *A refused startup probe stops the start*. A refused probe is refused again until a person fixes the
@@ -573,8 +563,8 @@ So denying tools does not hide the skill list, and the check denies them (decisi
 ### `skills_dir` is `/opt/igor/skills`, overridden only by the server's environment
 
 Two of decision 19's choices govern `skills_dir`: `IGOR_SKILLS_DIR` must be absolute, so it never
-depends on the directory Igor starts in, and the skills Igor expects are every entry under
-`<skills_dir>/skills/`.
+depends on the directory Igor starts in, and the skills Igor expects are every entry holding a
+`SKILL.md` under `<skills_dir>/skills/`.
 
 **Where `skills_dir` does not exist, `igor run` assembles one from the skills the person
 installed** (decision 20). The shared-skills manager (`manage-skills`) installs each skill in the
@@ -589,29 +579,26 @@ manager's own skill, `manage-skills`, is a copied directory instead. A skill is 
    beside the run's home and named by the run's id, such as `<state directory>/plugin/<role>-<run>`.
    It holds `.claude-plugin/plugin.json`, as
    `{"name": "igor", "version": "0.0.0", "description": "the person's installed skills"}`, and
-   under `skills/` one link for each installed skill that the role's `skills` list names or that
+   under `skills/` one link for each installed skill that
    Igor's own code runs (decision 37; today only spec-trace). Each link goes to the entry's
    resolved path, so it points straight at a directory, never through a chain of links as the
    manager's own links do.
 3. For the run, that directory is `skills_dir`: every call that carries `--plugin-dir` names it,
    each skill loads as `igor:<name>`, the startup check runs against it, including its refusal of
-   a directory holding anything but `.claude-plugin/plugin.json` and `skills/`, and #153's check
-   of a role's skill names reads it.
+   a directory holding anything but `.claude-plugin/plugin.json` and `skills/`.
 4. The run removes the directory when it ends, with its home.
 
 As the run starts, before the startup check, it prints a line saying it loaded the person's
 skills, naming `~/.claude/skills`. The check reports each skill's commit as it does on a server.
 The person's clone is owned by the user Igor runs as, so Igor reads its commit without the
 `-c safe.directory` option it passes for a root-owned clone, though with the file-system monitor
-off, as on every commit read (decision 19). A linked skill whose
-entry is a copied directory in no clone, as `manage-skills` is, has its commit reported as not
-checked; `manage-skills` is linked only where a role lists it.
+off, as on every commit read (decision 19). Where the person's
+`~/.claude/skills` entry for a skill is a copied directory, in no clone, Igor reports that skill's
+commit as not checked.
 
-**Where `~/.claude/skills` is missing or holds no skill the role lists or Igor's own code runs,**
+**Where `~/.claude/skills` is missing or holds no skill Igor's own code runs,**
 no directory is built and the run loads no skills: no call carries `--plugin-dir`, no startup
-check is made, and the run says so as it starts, naming `skills_dir` and `~/.claude/skills`. #153
-refuses a role that lists a skill not installed, in every command that runs a model step, a dry
-run included, so such a run starts only for a role whose `skills` list is empty. A dry run,
+check is made, and the run says so as it starts, naming `skills_dir` and `~/.claude/skills`. A dry run,
 `igor run --plan`, assembles and removes its own directory as any run does. Decision 35's rule
 that `--plan` removes nothing covers only what earlier runs left.
 
@@ -622,12 +609,9 @@ limits.
 ### One plugin directory for every role
 
 Decision 7. On a server every call carries the one plugin directory, so every pinned skill loads for every
-role. A role's `skills` list (#153) decides which skills' steps Igor runs and which checks Igor's
-code makes on what it publishes, not what loads; under `igor run`'s fallback it also decides what is linked
-(decision 37). A plugin directory per role would mean one directory per distinct list to install,
-pin and check at start, and would protect little: a loaded skill the role does not list is
-neither directed nor run by Igor's code, which #153 does per listed skill. The worker can still
-invoke such a skill through the Skill tool, but that only runs the pinned, root-owned skill's own
+role. A plugin directory per role would mean one more directory for each role to install, pin and
+check at start, and would protect little: a skill the role has no use for does nothing by being loaded.
+Igor's code does not run it, and nothing directs the worker to. The worker can still invoke such a skill through the Skill tool, but that only runs the pinned, root-owned skill's own
 instructions, which no item can change, and Igor verifies nothing from it.
 
 ### What normal mode loads besides the plugin
@@ -773,29 +757,27 @@ skills are (task 4.1).
 
 ### Session log copies when executions overlap: the TLA+ model
 
-Under decision 38 an execution's end deletes earlier executions' copies, and #216 lets two
-executions of one item run at once, so whether an end can delete a copy Igor must keep depends on
-how the executions interleave. `model/LogCopies.tla` checks it with TLC, the TLA+ model checker,
+Under decision 38 an execution's end deletes earlier executions' copies. Where two executions of
+one item run at once, whether an end can delete a copy Igor must keep depends on
+how they interleave. `model/LogCopies.tla` checks it with TLC, the TLA+ model checker,
 and CI runs it (`.github/workflows/tla-pinned-skills.yml`).
 
 The model holds one item's executions, numbered in the order they start. Each runs on one host,
-makes its copies while it runs, and then ends, flagged or not, or stops because its Igor process
-stopped. #216 may release a flagged hold at any time, which deletes that execution's files. When
-an execution ends, Igor deletes on its host the copies decision 38 names. The model checks four
+makes its copies while it runs, and then ends, or stops because its Igor process
+stopped. When
+an execution ends, Igor deletes on its host the copies decision 38 names. The model checks three
 invariants. Each proves scenarios of *Igor deletes an item's earlier session log copies when an
 execution of it ends*, named in the model above the invariant and below in parentheses:
 
 - `NoCopyDeletedWhileRunning`: no execution's copies are deleted while it runs (*A running
   execution's log copies stay*).
-- `FlaggedCopiesWaitForRelease`: only #216's release deletes a flagged execution's copies (*Igor
-  deletes no flagged execution's log copies*).
 - `LatestCopiesKept`: Igor never deletes the copies of the latest execution to start on a host
-  (*An unflagged execution's log copies last until the item's next execution ends*).
-- `NoStaleCopies`: an unflagged execution that ended or stopped keeps no copies once a
+  (*An execution's log copies last until the item's next execution ends*).
+- `NoStaleCopies`: an execution that ended or stopped keeps no copies once a
   later-started execution on its host has ended after it (the same scenario, and *A crashed
   execution's log copies go when the next execution ends*).
 
-Each rule decisions 38 and 40 rely on is a boolean constant in the model, TRUE as specified.
+Each rule decision 38 relies on is a boolean constant in the model, TRUE as specified.
 Each file in `model/negative/` sets one to FALSE, and TLC must find the violation it names:
 
 | Rule turned off | File | Violation |
@@ -803,22 +785,17 @@ Each file in `model/negative/` sets one to FALSE, and TLC must find the violatio
 | an end deletes only executions that started before it | `NoStartedBefore.cfg` | `LatestCopiesKept` |
 | an end deletes only executions that ended or stopped | `NoFinishedOnly.cfg` | `NoCopyDeletedWhileRunning` |
 | a stopped process's execution counts as finished | `NoStoppedCounts.cfg` | `NoStaleCopies` |
-| an end deletes no execution that left a flagged hold | `NoFlagCheck.cfg` | `FlaggedCopiesWaitForRelease` |
-| a flagged hold is in place when its execution ends | `NoHoldAtEnd.cfg` | `FlaggedCopiesWaitForRelease` |
 
-The last rule is decision 40, which the model showed the spec needed.
-
-Results with `tla2tools.jar` v1.7.4, on 4 workers of a 10-core Mac, 2026-10-31:
+Results with `tla2tools.jar` v1.7.4, on 4 workers of a 10-core Mac, 2026-12-24:
 
 | Configuration | Executions | Hosts | Distinct states | Depth | Time |
 | --- | --- | --- | --- | --- | --- |
-| `LogCopies.cfg` | 4 | 2 | 1,249,323 | 17 | 4 s |
-| `LogCopiesOneHost.cfg` | 5 | 1 | 2,763,390 | 21 | 9 s |
+| `LogCopies.cfg` | 4 | 2 | 167,325 | 13 | 1 s |
+| `LogCopiesOneHost.cfg` | 5 | 1 | 213,411 | 16 | 1 s |
 
-Both pass. Each negative file finds its violation within a second on one worker. The model
-leaves out what each host's deletion cannot see: another host's copies, which a host never
-deletes, and #216's move of a flagged execution's copies, which changes where they are, not
-whether they exist.
+Both pass. Each negative file finds its violation within a second on one worker. No
+invariant checks that a host leaves another host's copies alone: the model's deletion only ever
+selects copies on the host where the execution ended.
 
 ## Open Questions
 
@@ -843,37 +820,17 @@ Each item names its owner. "This change" means this change's authors.
   decision 17 forbids. #171's code is built first (decision 30), and under this change no call
   runs without a seat, since the startup check spends a seat it probes or one the gate names
   (decision 28) and every other call comes after it.
-- **#153's `role-config` delta and #190's `task-execution` delta** (#153, #190). #153's delta says a role's `skills` list
-  does not decide what loads, and its scenario has `igor run` load every installed skill, where
-  decision 37 has the list decide what `igor run` links; #190's `task-execution` delta states the
-  same rule. Both should cite this change's *Every model call names the plugin directory*, which
-  states that under `igor serve` every installed skill loads for every role, rather than restate
-  it. #153 should drop its note that this change assumes a role's `skills` list directs the worker;
-  this change does not say so. Under #153, the step that writes a post where no worker ran first, such
-  as a reply to a mention, has a resumed call; which home it runs in is #153's to say, and this
-  change's reset applies wherever that is the worker's home.
-- **What the execution log names for a moved log copy** (#216). #216's proposal says the record
-  names a flagged copy's moved path, where decision 34 keeps the path where Igor wrote the copy.
-- **Two rules that delete a stopped run's files** (#216). A run whose process stopped before #216 put a hold on its item left
-  no hold, so it counts as unflagged: decision 38 deletes its copies at the item's next execution
-  end, and #216's own rule deletes its files at the next cycle. (Decision 40 concerns an execution
-  whose Igor is still running and ends flagged.) Two rules then delete the same run's files, and
-  #216 and this change are to decide which cites the other.
-- **The execution log's file path and name** (#216, #217). #216 and #217 put the log at `executions/<yyyy-mm-dd>.ndjson`, where the code on `main` writes `executions.ndjson`;
+- **Which home a reply's step runs in** (#153). Under #153, the step that writes a post where no
+  worker ran first, such as a reply to a mention, has a resumed call; which home it runs in is
+  #153's to say, and this change's reset applies wherever that is the worker's home.
+- **Which file path and name the execution log ends up with** (#216, which has not merged). #216 puts the log at `executions/<yyyy-mm-dd>.ndjson` and calls it
+  the execution ledger, where the code on `main` writes `executions.ndjson`;
   this change uses the in-force name, the execution log on the state branch (`seat-budget`), and
-  no path. #216 and #217 call it the execution ledger.
-- **#171's citation of how the startup check is charged** (#171). This change states it, in *The
-  startup check spends a seat it may probe, or else the gate's*; #171's *A spend with no seat
-  behind it is not made* cites *Igor confirms its skills load before its first model call* for the
-  probe case, and should cite *The startup check spends a seat it may probe, or else the gate's*
-  instead.
+  no path.
 - **#143's citation of the startup probe's exception** (#143). Where the startup check is a seat's
   first probe and #143 refuses one of its directories, this change's *A refused startup probe
   stops the start* applies in place of #143's recording and retry; #143's *Every directory above a
   seat probe is checked before it is spawned* should cite it.
-- **Whether a kill by the worker user's systemd slice reaches a process `sudo` started** (#175,
-  task 6.15). It is unmeasured. This change requires the kill by user, which reaches every process
-  the user owns whatever its control group, so its rule does not wait on the answer.
 - **Whether #153's Read grant on `skills_dir` reaches the files behind a link** (#153). A skill's
   entry is a link into a clone outside `skills_dir`; #153 measures it.
 - **Issue #152's body** (this change's authors, an edit to the issue, not to this text). It states
@@ -883,11 +840,9 @@ Each item names its owner. "This change" means this change's authors.
 
 ### With #153 (`signed-publishing`, branch `spec-signed-replies`)
 
-- **#153 works per skill in a role's `skills` list.** A name in the list must be installed
-  under `skills_dir`, or #153 refuses to start any command that runs a model step for the role,
-  a dry run included; `igor role explain` checks no name. This change states no second refusal.
-  Under `igor run`'s fallback, the installed skills are those of the directory the run
-  assembled from the person's install.
+- **#153 adds a role's `skills` list, and every rule that reads it.** Nothing in this change reads
+  the list. #153 has the fallback of `igor run` link the listed skills too (decision 37), and
+  refuses a role that lists a skill the command does not load.
 - **`<skills>` in #153's design is `<skills_dir>/skills`.** Igor's code runs prose's calls from
   `<skills>/prose/scripts`, and for a role that lists `bug-hunter` it runs `git add` and the
   script that mints bug-hunter's commit trailer. The worker is granted none of these scripts,
@@ -904,9 +859,11 @@ Each item names its owner. "This change" means this change's authors.
   `<skills_dir>`, so whether that grant reaches the files behind the link is #153's to measure.
 - **Each step invokes its skills through the Skill tool**, as `igor:prose` or `igor:bug-hunter`,
   since no call passes `--bare`.
-- **Hooks.** The install wires none, and the startup check refuses a plugin that could declare
-  one, so prose's hook that blocks a session's first file write until prose's first call has run
-  never runs in a worker.
+- **Hooks.** The install wires none, and the startup check refuses a plugin that declares one in its
+  manifest or a `hooks/` directory. Prose has a hook that blocks a
+  session's first file write until prose's first call is made. It never fires in a worker, since
+  it is wired by none of these. Whether a `SKILL.md` can declare a hook too is task 0.6's to
+  measure.
 - **Prose's first call is Igor's own**: Igor runs it as the service user and gives the rules and
   the pass token to the step in its prompt, so the reset needs no exception for it (decision 14).
 - **The pinned commit must carry what #153 calls.** #153 needs prose's `sign` to take

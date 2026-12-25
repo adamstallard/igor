@@ -18,14 +18,13 @@ replaces it with `--plugin-dir`. Decisions are numbered in `design.md`'s *Decisi
   manager. Igor adds no installer. Where it does not exist, `igor serve` refuses, and `igor run`
   builds a plugin directory for the run from the skills the person installed (decision 20).
 - **Every `claude -p` Igor spawns carries `--plugin-dir <skills_dir>`**: the worker, triage, and
-  every later step, never with `--bare`. The one exception is an `igor run` that finds no skill
-  the role lists or Igor's own code runs (decision 20).
+  every later step, never with `--bare`. The one call without `--plugin-dir` is under an `igor run` that finds
+  installed none of the skills whose scripts Igor's own code runs (decision 20).
   Each skill loads as `igor:<name>`, and the worker invokes it through the Skill tool. A skill
   named the same in the home directory loads under its own name beside it; one in the worked
   repository does not load (decision 8). Every skill installed under `skills_dir` loads for
-  every role; a role's `skills` list (#153) decides which skills' steps Igor runs and which
-  checks Igor's code makes on what it publishes, and, under `igor run` without `skills_dir`, which of the
-  person's installed skills are linked, beside the skills Igor's own code runs (decision 37).
+  every role. Under `igor run` without `skills_dir`, the run links those of the person's installed
+  skills that Igor's own code runs, and #153 adds those a role lists (decision 37).
 - **No call loads the worked repository's settings** (decision 8), **and every model step in
   the worker's home starts from a reset `~/.claude` and `~/.claude.json`** (decisions 9 and
   31). With a
@@ -62,10 +61,9 @@ every call, so they live in one place, `pinned-skills`.
   and `src/wiring.ts` for `skills_dir` and the startup check.
 - **#153** depends on this change. #153's design writes the skills directory as `<skills>`, which
   is `<skills_dir>/skills`: Igor's code runs prose's and bug-hunter's scripts from there, and the
-  worker is granted none of them (#153). Its role-config requirement refuses a role that lists a
-  skill not installed under `skills_dir`, in every command that runs a model step; this change
-  refuses nothing on that account. Under `igor run`'s fallback (decision 20), the installed skills
-  that check reads are the person's. #153 runs no `prose start`, the call that opened prose's
+  worker is granted none of them (#153). #153 adds the role's `skills` list, which nothing in this change
+  reads, and every rule that reads it: which steps Igor runs, which listed skills `igor run`'s
+  fallback links (decision 37), and the refusal of a listed skill that is not loaded. #153 runs no `prose start`, the call that opened prose's
   editing hook in a worker's session, and needs prose's `sign` to take `--goals-file`, as `check`
   already does. Shared-skills #27 added that option to `sign` and merged on 2026-10-21, so the
   pinned commit must be at or after that merge (task 0.2).

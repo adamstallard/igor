@@ -87,11 +87,10 @@
       run in its state directory, such as `<state directory>/plugin/<role>-<run>`: a
       `.claude-plugin/plugin.json` of
       `{"name": "igor", "version": "0.0.0", "description": "the person's installed skills"}`,
-      and under `skills/` one symbolic link, to its resolved path, per entry the role's `skills`
-      list (#153) names or that Igor's own code runs, and none for any other entry (proposal,
-      decision 37). The skills Igor's own code runs are a list in Igor's code, holding only
-      spec-trace. Test: with `spec-trace` installed and not
-      listed, it is linked; with `slack-post` installed and not listed, it is not. That directory is the
+      and under `skills/` one symbolic link, to its resolved path, per entry that Igor's
+      own code runs, and none for any other entry (design.md, decision 37). The skills Igor's own
+      code runs are a list in Igor's code, holding only spec-trace. Test: with `spec-trace` and
+      `slack-post` installed, the first is linked and the second is not. That directory is the
       run's `skills_dir` for every rule here, and the run removes it when it ends, on an error
       too. It prints this as it starts, where `<configured path>` is `/opt/igor/skills` or the
       path `IGOR_SKILLS_DIR` names, not the assembled directory (may be reworded):
@@ -105,12 +104,12 @@
       reworded, keeping what it says):
 
       ```
-      ! neither <configured path> nor ~/.claude/skills holds a skill this role uses, so this run loads no skills
+      ! neither <configured path> nor ~/.claude/skills holds a skill this run uses, so this run loads no skills
       ```
 
       Tests: `serve` refuses with that path named and exits 78; `run` with a person's
-      `~/.claude/skills` holding two linked skills the role lists assembles a directory whose `skills/` links
-      to their resolved paths, every call carries `--plugin-dir` naming it,
+      `~/.claude/skills` holding `spec-trace` as a link assembles a directory whose `skills/` links
+      to its resolved path, every call carries `--plugin-dir` naming it,
       the startup check runs against it, and it is gone once the run ends; `run` with neither
       prints the second fenced line above, and no call's arguments carry `--plugin-dir`
 
@@ -119,13 +118,14 @@
 - [ ] 2.1 One function that builds the arguments Igor's `claude -p` calls share: for every
       call `--setting-sources user`, `--strict-mcp-config` and `--plugin-dir <skills_dir>`. Use
       it in `claudeWorker` (`src/execute.ts`), `runClaude` (`src/triage.ts`) and the startup
-      check (3.1). #143's seat probe and #153's steps, built in those changes, call it as well.
+      check (3.1). #143's seat probe, built before this change,
+      passes the first two flags itself; change it to use this function. #153's steps, built in that change, call it as well.
       Under `igor run` where `skills_dir` does not exist, it names the run's assembled directory,
       and where neither exists it gives no call `--plugin-dir` (1.3)
 - [ ] 2.2 Tests: the worker's and triage's arguments carry `--plugin-dir <skills_dir>`; every
       call's arguments, the startup check's included, carry `--setting-sources user` and
-      `--strict-mcp-config`; no call's arguments include `--bare`; under `igor serve`, a worker of
-      a role whose `skills` list names one of three installed skills gets all three listed in its
+      `--strict-mcp-config`; no call's arguments include `--bare`; under `igor serve`, with
+      three skills installed, a worker of each of two roles gets all three listed in its
       `system/init` event
 - [ ] 2.3 The worker's home: with #175's worker user, that user's own home; without one, a
       home for the `igor run`, under Igor's state directory, named by the run's id, such as
@@ -136,10 +136,12 @@
       in Igor's state directory. At its start, before its first cycle, it removes the run
       directories (the home, the plugin directory task 1.3 assembled, and the startup check's and
       task 2.10's triage directories) of each earlier run of its role whose lock it can take, and
-      the lock file with them; it leaves those of a run whose lock it cannot take. `igor run
-      --plan` removes nothing. Tests: of two earlier runs' run directories, triage directories
+      the lock file with them; it leaves those of a run whose lock it cannot take. After taking
+      its own lock, and before it makes any run directory, a run checks that the lock file's path
+      still names the file it locked; where it does not, the run picks another id and starts again.
+      `igor run --plan` removes nothing an earlier run left. Tests: of two earlier runs' run directories, triage directories
       included, the ones whose lock is free are removed and the others kept; `--plan` removes
-      none
+      none; a run whose lock file is removed before it takes the lock picks another id
 - [ ] 2.4 The template, shipped in Igor's installation, holding exactly these two files (not to
       be reworded), and no skills and no `CLAUDE.md`. Task 0.3's measurements of a home just reset from the template ran on them:
 
@@ -172,43 +174,37 @@
       under `~/.cache` survive; with a worker user the reset runs as that user; in same-user mode
       `HOME` is the run's home under the state directory, two runs of one role get different
       homes, and a run's home is gone once it ends; the kill names the worker user and runs before
-      every reset, including the one before #153's first step after the worker; a step's
+      every reset, including the one before a second model step in the same task, which the test
+      starts itself; a step's
       `claude -p --resume` runs with no reset before it and finds the step's session
 - [ ] 2.8 When each model step in the worker's home exits (the worker, #153's later steps, and
       a second worker run on the same item), copy its session log, the file under `~/.claude/projects/` for
       its session id, into Igor's state directory before the next reset of that home (decision
-      33), mode `0600`. The state directory is the one #216's `graceful-handoff` requirement
-      *A handoff states what was done, what remains, and who could continue* defines (decision
-      32). With a worker
-      user, read it as that user through #175's spawn: `lstat` it first, open it with `O_NOFOLLOW`
+      33), mode `0600`. The state directory is the one #143's *The state directory is found
+      from the environment* defines, found by the code #143 builds (decision 32). With a worker
+      user, read it as that user through #175's spawn. In both modes `lstat` it first, open it with `O_NOFOLLOW`
       and `O_NONBLOCK`, and copy only where `fstat` on the open file shows a regular file whose
       hard-link count is 1. The run's record in the execution log names each copy by its path
       relative to the state directory, where Igor wrote it, beside its step's session id, or says
-      the log was not copied. Where #216 later fails to move a copy, the record's path is still right
-      (decision 34). Redact the
+      the log was not copied (decision 34). Redact the
       log as it is copied, with `redact` from #217's `src/redact.ts` (design.md, decision 29).
-      Tests: each of the worker's, the bug hunt's and the prose pass's logs is copied and named in
-      the record; a seat token the worker printed reads `[redacted]` in the copy; after
+      Tests: the logs of the worker and of two further model steps, which the test starts in the
+      same home, are each copied and named in the record; a seat token the worker printed reads `[redacted]` in the copy; after
       the worker exits and a later call resets the home, the record names a file that still
       exists and holds the log, and the record's path holds no home directory or user name; a log
       replaced by a symbolic or hard link to another file the worker user can read is not
       copied, and the record says so; a log replaced by a named pipe is not copied, the copy does
       not wait on it, and the record says so
-- [ ] 2.9 When any execution of a work item ends, flagged or not, delete in this host's state
-      directory the session log copies of every execution of the item that started before it,
-      has ended or whose process has stopped, and left no #216 flagged hold, so never one still
-      running; leave a flagged execution's copies to #216's deletion of that execution's files
+- [ ] 2.9 When any execution of a work item ends, and not when one of its model steps does, delete in this host's state
+      directory the session log copies of every execution of the item that started before it and
+      has ended or whose process has stopped, so never one still running
       (design.md, decision 38). Find the copies by listing this host's state directory, never
       from the execution record, and delete each without following a link and only where it is a
-      regular file (decision 43). Record an execution as ended only after #216 has put any flagged
-      hold it leaves (decision 40), a rule the TLA+ model in `model/` shows is needed.
-      Tests: after an unflagged execution and then a flagged one of the same item, the first's
-      copies are gone and the second's remain; after a flagged execution and then an unflagged
-      one, the flagged one's copies remain; after an execution whose process was killed and then
-      an unflagged one, the killed one's copies are gone; with an earlier execution still
-      running when a later one ends, the earlier one's copies remain; with a later execution
-      ending after a flagged one stops working and before its hold is recorded, which the test
-      arranges by holding back #216's hold write, the flagged one's copies remain; a link put in
+      regular file (decision 43).
+      Tests: after two executions of the same item, the first's
+      copies are gone and the second's remain; after an execution whose process was killed and then
+      one that ends, the killed one's copies are gone; with an earlier execution still
+      running when a later one ends, the earlier one's copies remain; a link put in
       place of an earlier execution's copy is not followed.
       How a host knows which executions of an item left copies in its state directory, their
       start order, and whether each ended or its process stopped is this task's to choose: keep,
@@ -248,7 +244,7 @@ check exits 78 wherever it runs.
       directory, and one seat's token. Under `igor serve`, make it the first seat probe after
       the start, through #143's probe code, in the two directories #143 places under
       `/var/lib/igor/probes`, recording its `rate_limit_event` as that seat's reading (design.md, decision 42: like #143's probe,
-      it denies every tool). Where #143 refuses to start that probe because one of its directories
+      it denies every tool). Where #143 does not spawn that probe because a directory
       fails #143's check or cannot be created, refuse to start, exiting 78, naming the directory
       and what is wrong with it (design.md, decision 41). Under `igor run`, remove the check's two
       directories once its call ends, and have the next `igor run` remove those of a run whose
@@ -259,7 +255,7 @@ check exits 78 wherever it runs.
       ```
 
       Where no
-      seat may be probed, because none is due or #143's hourly limit or back-off holds off every
+      seat may be probed, because none is due or #143's rules hold off every
       seat that is due, spend the seat the budget gate chose (design.md, decision 28). Under `igor run`, spend the
       implicit local seat, with the token in `IGOR_RUN_TOKEN`, from two new directories under
       Igor's state directory (design.md, decisions 28 and 39). Let the call run to its `result` event and record its
@@ -269,10 +265,12 @@ check exits 78 wherever it runs.
       the `system/init` event's `skills`. Refuse to start when
       `igor:<name>` is missing for a skill under `<skills_dir>/skills/`, or when no init event
       arrives though the model provider answered. Each refusal exits with status 78. Where no
-      init event arrives and the provider did not answer, that is, the stream holds no
-      `rate_limit_event`, no model reply and no error the provider returned, and the call ended on
-      a connection failure, exit with status 1 instead. Both follow #82's *A process that refuses
-      to start exits with status 78*. Messages (may be reworded):
+      init event arrives and the provider did not answer, that is, the stream holds no model reply and the call
+      ended on a connection failure, a server error (a 5xx) or a rate limit, exit with status 1
+      instead, whether or not the stream holds a `rate_limit_event`.
+      These follow #82's *A process that refuses
+      to start exits with status 78* and *A start failed by an outage or a refused credential exits
+      1*. Messages (may be reworded):
 
       ```
       skill <name> is installed in <skills_dir>/skills, but claude -p --plugin-dir <skills_dir> does not load it as igor:<name>

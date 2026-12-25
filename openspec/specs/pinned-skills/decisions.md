@@ -6,7 +6,7 @@
   Evidence: the skill names `system/init` listed under `--plugin-dir` with a same-named skill in `HOME` (Claude Code 2.1.296, 2026-10-11), recorded in the pinned-skills change's design.md, #174
   Holds while: Igor runs on a server dedicated to it, not one shared with other users of Claude Code, and no skill is found to replace `igor:<name>` in the skill listing sent to the model.
   Paths: src/wiring.ts, docs/deployment.md
-- **Constraint: In same-user mode the worker is not isolated from the person Igor runs as: it can write the template and `skills_dir`, and it can read the person's stored Claude login by its absolute path.**
+- **Constraint: In same-user mode the worker is not isolated from the person Igor runs as: it can write the template and `skills_dir`, and it can read the person's stored Claude login by its absolute path and the session log copies Igor keeps, those of an execution still under way included.**
   Because: in same-user mode the worker runs as the person, so it can read and write whatever the person can, and setting `HOME` only stops Claude Code from using the person's files on its own.
   Evidence: same-user mode, in which no worker user exists and the worker runs as the user Igor runs as, #175
   Holds while: only `igor run`, a developer at their own terminal, uses same-user mode.
@@ -98,12 +98,12 @@
 - **Rationale: The worker's home is its user's, or its run's.**
   One home per role is turned down: two runs of the role at once would share it, and one run's
   reset would replace `~/.claude` under the other's running step, deleting that step's session log
-  under `~/.claude/projects/`. A Claude Code configuration directory of its own for each run
+  under `~/.claude/projects/`. Each run could also read the other's session logs. A Claude Code configuration directory of its own for each run
   (`CLAUDE_CONFIG_DIR`) in one shared home is turned down: runs would still share everything in
   that home outside the configuration directory, such as `~/.gitconfig`, `~/.npmrc` and the
   caches tests write.
   Evidence: the session log's place under `~/.claude/projects/`, recorded in the pinned-skills change's design.md, #174
-  Evidence: lore-search's decision 91, which chooses a home per run over a per-run `CLAUDE_CONFIG_DIR`, and its decision 87, which found that runs sharing one home could read each other's session logs, #216
+  Evidence: the finding that runs sharing one home could read each other's session logs, decision 87 in [lore-search's proposal.md](https://github.com/adamstallard/igor/blob/8600ffe42ce25e28c81e8aa26f86f025d24deb31/openspec/changes/lore-search/proposal.md)
 - **Rationale: An igor run removes what a crashed run of its role left.**
   Removing a home or plugin directory by age, as abandoned trees are removed, is turned down: one
   run can work several items in a row, so it can outlast the trees' threshold while its home is in
@@ -126,7 +126,7 @@
   Igor finds the copies by listing its state directory, not from the execution log, because the
   log lives on the state branch, which anyone who can push to it can edit, so paths taken from it
   would let them choose which files Igor deletes.
-  Evidence: GitHub's access permissions, under which anyone with write access to a repository can push to its branches, https://docs.github.com/en/get-started/learning-about-github/access-permissions-on-github
+  Evidence: GitHub's access permissions, under which anyone with write access to a repository can push to its branches, https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization
 - **Rationale: Under igor run, triage runs in an empty home of its own.**
   An empty directory needs nothing reset and leaves nothing behind: a call in a home with no
   `~/.claude.json` ran, authenticating with the seat's token in its environment.
