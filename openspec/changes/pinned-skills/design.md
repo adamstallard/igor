@@ -202,9 +202,9 @@ server's version.
   `CLAUDE_CODE_OAUTH_TOKEN`, `/usage` printed only the session's local cost summary, with no
   `Current session … % used` or `Current week … % used` line, so `parseUsage` in
   `src/budget.ts` on `main` would throw `no usage figures in output`. Every call carries a token
-  (decision 17), so that read would always throw. #143's decision 37 decides to remove it, #175's
-  task 1.10 removes it, and #175 is built
-  before this change, so this change's code meets no usage read.
+  (decision 17), so that read would always throw. #175's task 1.10
+  removes the `/usage` read and `parseUsage`, and #175 is built before this change, so this
+  change's code meets neither.
 
 **Not measured:** the real Keychain item, a real second account's stored login, the Claude Code
 version the server runs, and what `claude -p` does with a plugin directory that does not exist,
@@ -406,25 +406,34 @@ So denying tools does not hide the skill list, and the check denies them (decisi
     row by running `<skills_dir>/skills/spec-trace/scripts/spec_trace.py`; without it that row
     would read `not checked` on every pull request.
 28. **Under `igor serve`, the startup check's call is a seat's first probe.** Where a seat is due a
-    probe when Igor starts, that is, no unexpired reading covers it, as #143's *A seat nothing has
-    read is probed on the Igor server with its own token* says, the check's call is the first seat
-    probe Igor makes. Like any probe it spends the seat it reads, so the gate makes no decision
-    for it, and its `rate_limit_event` is recorded as that seat's first reading. A probe's limits
-    and exclusions, such as the hourly limit and the skip of a refused seat, apply to it, and it
-    runs where #143's *A seat probe runs where only the Igor can write* places a probe. Why the
+    probe when Igor starts, under #143's *A seat nothing has read is probed on the Igor server with
+    its own token*, the check's call is a probe of that seat, and the first probe of any seat Igor
+    makes after it starts. A seat is due one, for example, where Igor has no unexpired reading of
+    its usage, or where its newest reading is at 100%, so the budget gate gives it no work. A probe
+    reads one given seat by spending on it, so the gate has no seat to choose for the check. The
+    `rate_limit_event` the call receives is recorded as a reading of that seat. A probe's limits
+    and exclusions, such as the hourly limit and the skip of a seat spending extra usage, the paid
+    usage past its plan's limits, apply to it. Its working directory and `HOME` are the two
+    directories #143's *A seat probe runs where only the Igor can write* gives a probe. Why the
     check is a probe rather than always a gated call is the decision record's Rationale for *The
     startup check spends a seat it may probe, or else the gate's*.
+
     Where no seat may be probed at start, the check does not wait for one; it spends the seat the
-    budget gate chooses. That happens in two cases: every seat has an unexpired reading, or every
-    seat due a probe is held off, such as by #143's hourly limit for up to an hour, by its
-    back-off for up to five hours after a probe that received no `rate_limit_event`, or because the seat's
-    five-hour or weekly usage window is spent until it resets. The gate may have no seat
-    to spend either. An example is a deployment with a single seat that keeps a reserve, is held
-    off, and holds no reading. Then Igor still starts, runs its cycles without a model call, and runs the check before its first model
-    call; if that check fails, the running process exits with status 78 then. Under `igor run`,
-    which makes no probe (#171), the check spends the run's implicit local seat, the one seat
-    `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. This change states how
-    the check is charged, and #171's *A spend with no seat behind it is not made* cites it.
+    budget gate chooses. No seat may be probed in two cases: no seat is due a probe, or a rule of
+    #143 keeps every seat that is due one from being probed yet. Such a rule is the hourly limit,
+    for up to an hour; the back-off, for up to five hours after a probe that received no
+    `rate_limit_event`; or the skip of a seat spending extra usage.
+
+    The gate may have no seat to spend either. An example is a deployment whose single seat keeps a
+    reserve, has no reading, and may not be probed yet: the gate draws on a seat that keeps a
+    reserve only once it has a reading. Whenever the gate has no seat, Igor still starts, runs its
+    cycles without a model call, and runs the check before its first model call, once a probe or
+    the gate allows one. If that check fails, the running process exits with status 78 then.
+
+    Under `igor run`, which makes no probe (#171), the check spends the run's implicit local seat,
+    the one seat `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. This change
+    states how the check is charged, and #171's *A spend with no seat behind it is not made* cites
+    it.
 29. **Igor redacts the session log's copy as it copies it**, with `redact`,
     the function #217 (`redact-state-branch`) builds for its *Credential redaction replaces
     every credential the Igor knows*. Why the copy is redacted is the decision record's Rationale

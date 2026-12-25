@@ -32,7 +32,8 @@ replaces it with `--plugin-dir`. Decisions are numbered in `design.md`'s *Decisi
 - **Before its first model call, Igor confirms each installed skill loads.** It reads the skill
   list from the `system/init` event of a `claude -p --model haiku` call made with an empty
   `HOME` and one seat's token. Under `igor serve`, where a seat is due a probe at start, that
-  call is the seat's first probe, and its reading is the seat's first (decisions 18 and 28).
+  call is a probe of the seat, and the usage it reports is recorded as the seat's reading
+  (decisions 18 and 28).
 - **The pinned shared-skills commit is at or after `075a73a`** (shared-skills #19), where every
   skill finds its scripts from its base directory, `<skills_dir>/skills/<name>`, and after
   shared-skills #27's merge (decision 4).

@@ -579,19 +579,20 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
 - **WHEN** the startup check's call under `igor serve` is a seat's probe
 - **THEN** Igor records its `rate_limit_event` as that seat's reading
 - **AND** every limit and exclusion of a probe applies to it, such as #143's hourly limit and its
-  skip of a refused seat
+  skip of a seat spending extra usage, the paid usage past its plan's limits
 - **AND** its working directory and `HOME` are the two directories #143's *A seat probe runs where
   only the Igor can write* places and checks
 
 #### Scenario: Under igor serve, a seat with a reading is spent through the gate
 
-- **WHEN** `igor serve` starts, and every seat has an unexpired reading
+- **WHEN** `igor serve` starts, and no seat is due a probe under #143, as when every seat has an
+  unexpired reading below the level at which the budget gate stops drawing on it
 - **THEN** the check spends the seat the gate chooses for it
 
 #### Scenario: Under igor serve, a seat held off from probing is not waited for
 
 - **WHEN** `igor serve` starts, one seat is due a probe but #143's hourly limit holds it off, and
-  another seat has an unexpired reading
+  another seat has an unexpired reading below the level at which the budget gate stops drawing on it
 - **THEN** the check spends the seat the gate chooses, and does not wait for the held-off seat's
   probe
 
@@ -599,6 +600,7 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
 
 - **WHEN** `igor serve` starts, one seat is in #143's back-off of up to five hours after a probe
   that received no `rate_limit_event`, and another seat has an unexpired reading
+  below the level at which the budget gate stops drawing on it
 - **THEN** the check spends the seat the gate chooses, without waiting out the back-off
 
 #### Scenario: A single held-off seat with no reading waits
@@ -611,8 +613,9 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
 
 #### Scenario: No seat to spend, no check yet
 
-- **WHEN** Igor starts, and no seat can be probed and the gate names none, as when every seat
-  is refused by the provider
+- **WHEN** Igor starts, and no seat can be probed and the gate names none, as when the
+  provider refused every seat for a usage limit, and each was probed within the hour, so #143's
+  hourly limit allows no other probe yet
 - **THEN** Igor starts, makes no model call, as #171's *A spend with no seat behind it is not
   made* requires, and runs the check before its first model call once a probe or the gate allows
   one

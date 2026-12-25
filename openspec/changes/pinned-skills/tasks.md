@@ -338,11 +338,12 @@ check exits 78 wherever it runs.
       environment holds one seat's token and no other seat's, and no `ANTHROPIC_API_KEY`
       even when the process has one; its `HOME` is not the service user's; its spend is recorded
       against that seat; under `igor serve` with one reserved seat and no reading, the check is
-      that seat's probe and its reading is recorded; with every seat read, it spends the seat
-      the gate chose; with a seat due a probe but held off by the hourly limit or back-off,
-      and another seat read, it spends the seat the gate chose; under `igor run` its working
-      directory and `HOME` lie under the state directory; and with no seat to probe or spend it
-      is not made
+      that seat's probe and the reading the probe returns is recorded; with no seat due a probe, it
+      spends the seat the gate chose; with a seat due a probe but held off by the hourly limit or back-off,
+      and another seat's reading below the level at which the gate stops
+      drawing on it, the check spends the seat the gate chose; under `igor run` its working
+      directory and `HOME` lie under the state directory; and where no seat may be probed and the gate names none, Igor starts, and makes the check only
+      before its first model call
 
 ## 4. The pinned shared-skills commit
 
