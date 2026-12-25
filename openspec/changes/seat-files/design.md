@@ -600,7 +600,6 @@ rules, or because it is cheap to reverse.
   allows, the proxy URL's user info. A title names a
   requirement and its body states the rule. Renaming one would change #216's task 5.1 and other
   changes' citations for no gain in correctness, and a later rename costs no more.
-- **Decision 80 and choices 47 to 56 no longer wait for Adam's approval.** The proposal listed them as awaiting it. Decision 80 follows from decision 79, as the proposal says. Each of 47 to 56 is a detail inside rules already decided, none narrows another decision, and each can change at gate two, the review of the implementation, without touching another change.
 - **Decision records are left to spec-check's archive pass**, as #143 leaves its own. A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. `design.md` does not give the reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope*: the `stuck-conditions` decision record is where it belongs.
 
 ## Reasoning the requirements do not carry
@@ -652,6 +651,13 @@ is spread across the window rather than spent as work comes. A seat's reserve is
 names one, because spending early is not waste when the work is there. At 1 the whole window is
 held back just after its reset and released evenly across its length, so the window is spent
 evenly.
+
+**The texts a lender reads say that some runs may use part of the reserve**, namely a run whose main
+work is done, to fix problems a check finds in that work and to check the fix. Those texts are the
+prompt for the reserve, the comment in the seat file and the notice comment (tasks 7.1b, 7.3 and
+10.1). #150's *A call admitted with the run before it may spend into the reserve* allows that use,
+and #150 is built after this change. The texts say it from the first lent seat, because nothing asks
+a lender again once #150 is built.
 
 **`budget_share` is a ceiling, not a reservation.** The reading counts the owner's use too, so on a
 shared seat a role reaches its ceiling sooner than its own spend alone would carry it, which errs

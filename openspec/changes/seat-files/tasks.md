@@ -1,7 +1,9 @@
 Build after the changes issue #204 builds before this one, among them:
 - `condition-backoff` (#101) and `probe-claim` (#228);
 - `read-seat-windows-from-the-stream` (#143);
-- `triage-refusal-calibrates` (#75), `rename-arrives-whole` (#120) and `carry-what-a-tree-holds` (#137), which #204 places earlier though this change needs nothing from them;
+- `triage-refusal-calibrates` (#75), some of whose text task 13.2 removes at archive;
+- `rename-arrives-whole` (#120) and `carry-what-a-tree-holds` (#137), which this change does
+  not need; they are built first only because #204's order puts them earlier;
 - `redact-state-branch` (#217), whose `rememberSecret` tasks 3.3a and 3.3b call;
 - `check-a-lore-repository` (#113), which adds `igor doctor`.
 
@@ -412,9 +414,10 @@ contradicts it, and then `design.md` records the measurement.
       ```
       seats/<id>.yaml names token_env: its token is set on the Igor server by the operator, so `igor seat add` does not rotate it.
       ```
-- [ ] 7.5 Commit on branch `seat/<id>`, in the lore repository where `gh api` says the holder
-      may push, and otherwise in their fork, creating it with `gh repo fork` where it does not
-      exist. Inside a clone, commit locally and push the branch. Outside a clone, create the
+- [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
+      free number. Commit in the lore repository if `gh api` says the holder may push there.
+      Otherwise commit in their fork, creating it with `gh repo fork` if it does not exist. Inside
+      a clone, commit locally and push the branch. Outside a clone, create the
       branch and commit the file through the GitHub API with `gh api`, cloning nothing. Open the
       pull request through `gh`. Its body:
 
@@ -535,8 +538,12 @@ leaks.
       # file, and Igor decrypts it with the key igor.config.yaml names as seatKey.
       ```
 
-- [ ] 9.3 `docs/deployment.md`, the operator guide, replacing *Adding a seat somebody has given
-      you* and *Keeping the token out of your shells* with sections covering:
+- [ ] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
+      a file under `seats/`, and points at the new sections for adding one. *When a seat token
+      expires* says that the holder of a lent seat rotates it with `igor seat add <id>`, which takes
+      effect once the server's lore checkout has the merged file, and that the operator rotates a
+      `token_env` seat by putting the new token in `/etc/igor/env` and restarting Igor. New sections replace *Adding a seat
+      somebody has given you* and *Keeping the token out of your shells*, covering:
   - **The server keypair, first and prominently, since it is the whole protection:**
     `age-keygen -o /etc/igor/seat-key.txt` as the service user, `0600`, owned by the service
     user; commit `age-keygen -y` of it as `seats/recipient.txt`; name its path as `seatKey`; back
@@ -942,6 +949,21 @@ its requirements and adds requirements that except four others. Build each again
       to #101's and #143's in-force text and its `setup-check` delta finds #113's requirements
       (proposal, decision 32). Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action
+- [ ] 13.2 Just before archiving, search `openspec/specs/` for each rule or scenario that rests on a
+      case this change makes impossible: an organization that declares no seats, a seat that names no
+      token, and a model call on a stored login. For each one still there, add to this change's delta
+      the edit that removes it: a `MODIFIED` block where only a requirement's text changes, or
+      `REMOVED` and a re-added copy under a new title where a scenario goes, because
+      `openspec archive` refuses a `MODIFIED` block that drops a scenario. In the changes that
+      archive before this one, the known cases are:
+      - #75: *A refusal with no seat behind it records nothing*, *A refusal with no seat stops the
+        stage too*, and "whether or not a seat was named for it" in *One refusal is one observation,
+        however many calls met it*;
+      - #113: the reason "since such a role spends through a stored login" in *A role with no seat*,
+        which #110 asks #113 to cut;
+      - #143: *A seat naming no token is not held at its crossing* and *A seat that cannot be probed
+        reports its cooldown*, in both of which the seat names no token;
+      - #217: *A credential handed to a worker is redacted*, whose seat names no token
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios

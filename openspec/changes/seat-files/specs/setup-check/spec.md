@@ -4,10 +4,9 @@
 
 Where `igor.config.yaml` declares `seatKey`, `igor doctor` SHALL report whether the public key
 derived from that private key equals `seats/recipient.txt`, and a finding naming the remedy where
-they differ or that file is absent. Where the person running it cannot read the key file, the
-match is unchecked. A seat file carrying `encrypted_token` where no `seatKey` is
-declared is the configuration validation's finding, which `doctor` reports by invoking that
-validation and SHALL NOT check again.
+they differ or that file is absent. Where the person running it cannot read the key file, it SHALL
+report the match as unchecked. Where no `seatKey` is declared, `seat-budget`'s *Ciphertext with no
+`seatKey` is a validation finding, not a failure* applies instead.
 
 #### Scenario: A rotated key not committed
 
@@ -27,12 +26,6 @@ validation and SHALL NOT check again.
 
 - **WHEN** `seatKey` is declared and `seats/recipient.txt` is absent
 - **THEN** it is reported as a finding, naming the same remedy
-
-#### Scenario: Ciphertext with no key to read it
-
-- **WHEN** `seats/bob.yaml` carries `encrypted_token` and `igor.config.yaml` declares no `seatKey`
-- **THEN** `igor doctor` reports the configuration validation's finding, naming `seats/bob.yaml`
-  and the validation as its source
 
 #### Scenario: A matching key
 

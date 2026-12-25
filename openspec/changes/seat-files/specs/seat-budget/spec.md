@@ -117,8 +117,9 @@ id.
 A seat file's `encrypted_token` SHALL be an age ciphertext, encrypted to the public key committed as
 `seats/recipient.txt` and base64-encoded on one line. Its plaintext SHALL be `<id>:<token>`: Igor
 SHALL split it at the first colon and use the rest as the seat's token. A plaintext with no colon,
-or whose part before the first colon is not its file's own seat id, SHALL fail decryption. A seat's
-credential, wherever a rule compares or hashes it, SHALL be that token, never the ciphertext.
+with an empty token, or whose id is not its file's seat id SHALL count as a failed decryption.
+Wherever a rule compares or hashes such a seat's credential, it SHALL use that token, never the
+ciphertext.
 
 #### Scenario: Ciphertext is decrypted
 
@@ -140,6 +141,11 @@ credential, wherever a rule compares or hashes it, SHALL be that token, never th
 - **WHEN** a seat file's `encrypted_token` decrypts to a token with no `<id>:` before it
 - **THEN** the seat is under the condition `seat:<id>:decrypt`, and no part of the plaintext is
   used as a token
+
+#### Scenario: A plaintext with an empty token is refused
+
+- **WHEN** `seats/bob.yaml`'s `encrypted_token` decrypts to `bob:` with nothing after the colon
+- **THEN** the seat is under the condition `seat:bob:decrypt`, and is never chosen
 
 #### Scenario: Re-encrypting a token is the same credential
 
@@ -355,6 +361,14 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
   `seats/bob.yaml` exists on the default branch
 - **THEN** the command asks for neither, and the pull request changes only `encrypted_token`
 
+#### Scenario: A branch left from an earlier pull request does not stop a rotation
+
+- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
+  command would push
+- **THEN** the command pushes to a new branch, `seat/bob-2` or the next number that is free, and
+  opens the pull request from it
+- **AND** the branch `seat/bob` is unchanged
+
 #### Scenario: A holder without write access lends from a fork
 
 - **WHEN** `gh` is signed in and the holder cannot push to the lore repository
@@ -423,11 +437,6 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
 - **THEN** it first prints the steps for creating one: run `claude setup-token` in another
   terminal, signed in to the subscription being lent, and paste the token it prints
 - **AND** only then reads the token, without echoing it
-
-#### Scenario: Running it again rotates the token
-
-- **WHEN** a holder runs `igor seat add bob` and `seats/bob.yaml` exists on the default branch
-- **THEN** the pull request changes only that file's `encrypted_token`
 
 #### Scenario: The key comes from the default branch
 
@@ -514,12 +523,6 @@ is unset or empty, `igor run` SHALL refuse to start.
 - **AND** no seat file's seat is drawn on
 - **AND** Igor says, when the run starts, that it spends the token in `IGOR_RUN_TOKEN`
 
-#### Scenario: A run needs no seat file
-
-- **WHEN** no seat file lists `docs`, and a developer runs `igor run docs` with `IGOR_RUN_TOKEN`
-  set
-- **THEN** the role is not refused for want of a seat, and the run spends `IGOR_RUN_TOKEN`
-
 #### Scenario: Without the variable, the run refuses
 
 - **WHEN** a developer runs `igor run generalist` with `IGOR_RUN_TOKEN` unset or empty
@@ -552,11 +555,11 @@ hash, made as *A seat's refused credential is a condition on that seat* makes on
 
 ### Requirement: A spend with no seat behind it is not made
 
-Every model call Igor makes on its own behalf, under `igor serve` and `igor run`, SHALL be made
+Every model call Igor makes, a worker's included, under `igor serve` and `igor run`, SHALL be made
 with the token of the seat the gate chose for the role, and charged to it; where the gate names no
-seat, the call SHALL NOT be made. A seat probe and #143's live `/usage` read are instead made with,
-and charged to, the seat they read. Igor SHALL NOT make a model call on a stored Claude login or any
-other credential no seat names, in place of a seat or beside one.
+seat, the call SHALL NOT be made. A seat probe is instead made with, and charged to, the seat it
+reads. Igor SHALL NOT make a model call on a stored Claude login or any other credential no seat
+names, whether instead of a seat's token or as well as one.
 
 #### Scenario: No seat, no spend
 
@@ -588,25 +591,6 @@ other credential no seat names, in place of a seat or beside one.
   preference to the token Igor passed
 - **THEN** the call runs on the developer's own login and quota, and Igor neither works around it
   nor refuses it
-
-#### Scenario: The startup skills check goes through the gate
-
-- **WHEN** Igor makes #174's startup skills check, and the check is no seat's probe, as under
-  `igor run`
-- **THEN** the call is charged to the seat the gate chose and made with that seat's token
-
-#### Scenario: A startup skills check that is a seat's first probe is charged as one
-
-- **WHEN** under `igor serve` a seat is due a probe at start, as #174's *The startup check spends a
-  seat it may probe, or else the gate's* has it
-- **THEN** #174's startup skills check is that seat's first probe, made with that seat's own token
-  and charged to it, without the gate choosing
-
-#### Scenario: A live `/usage` read is made only where the endpoint reports windows
-
-- **WHEN** a seat's credential is one the `/usage` endpoint reports no windows for, such as a
-  `setup-token`
-- **THEN** Igor makes no live `/usage` read for that seat
 
 #### Scenario: A call that runs names the seat that paid
 
@@ -977,11 +961,10 @@ the fault is on its own host.
 ### Requirement: A seat Igor cannot decrypt is unreadable and passed over
 
 Decryption fails where no `seatKey` is declared, the key file cannot be read, the key does not
-match, the ciphertext does not decrypt, or the plaintext does not name the file's own seat id. The
-seat SHALL then be reported unreadable, with the reason, in its condition and in `igor budget`, and
-no other credential SHALL be used in its place. It SHALL be ineligible
-whatever usage was recorded for it, an exception to *A seat whose token is missing is reported
-unreadable*.
+match, the ciphertext does not decrypt, or the plaintext fails *A seat's token travels as ciphertext
+in its file*. The seat SHALL then be reported unreadable, with the reason, in its condition and in
+`igor budget`, and no other credential SHALL be used in its place. It SHALL be ineligible, though *A
+seat whose token is missing is reported unreadable* lets recorded usage decide.
 
 #### Scenario: Ciphertext with no key is unreadable, not substituted
 
@@ -1131,13 +1114,6 @@ those is read-cleared; otherwise the Igor SHALL hand off any item it holds, and 
 - **THEN** the role draws on the other seat
 - **AND** the role does not stop for the first seat's condition
 
-#### Scenario: Seats under a condition and seats at their lines are a handoff
-
-- **WHEN** a role is served by two seats, one with an open condition because its token cannot be
-  decrypted and the other at its line
-- **THEN** the Igor hands off, and does not stop
-- **AND** the handoff names the first seat's condition
-
 #### Scenario: Exhausting every seat that serves a role is a handoff
 
 - **WHEN** no seat that serves a role is eligible, and not every one is under an open condition
@@ -1200,6 +1176,12 @@ On a pull request that changes a seat file, its owner SHALL be mentioned at ever
 marking ready for review and change of base branch, and at every push that changes the file,
 unless *A pull request that changes a seat file mentions that seat's owner* excepts the event. An
 edit that leaves the base branch unchanged SHALL mention nobody.
+
+#### Scenario: Reopening mentions the owner again
+
+- **WHEN** a pull request that changes `seats/bob.yaml`, whose `owner` is `bob`, was opened by
+  someone else, and is closed and then reopened
+- **THEN** `@bob` is mentioned again
 
 #### Scenario: Marking a draft ready mentions the owner again
 
@@ -1293,7 +1275,8 @@ token SHALL be limited to reading contents and writing pull requests.
 
 ### Requirement: Igor's own seat-file notice comes only after the change lands
 
-Igor SHALL NOT comment on an open lore pull request about a seat file; its own notice comes only after a seat-file change lands and Igor pulls it (`lore-pull`, #208).
+Igor SHALL NOT comment on an open lore pull request about a seat file; its own notice comes only
+after a seat-file change lands and Igor has fetched it.
 
 #### Scenario: Igor itself does not comment on an open seat-file pull request
 
@@ -1303,8 +1286,9 @@ Igor SHALL NOT comment on an open lore pull request about a seat file; its own n
 ### Requirement: A seat file added back also tells the owner it last named
 
 Where a commit adds a seat file under an id whose file an earlier commit on the default branch
-removed, Igor's notice of that change (`lore-pull`, #208) SHALL mention two people: the `owner` in
-the added file, and the `owner` the removed file last named, each where it has a GitHub login's form.
+removed, Igor's notice of the commit adding it SHALL mention the `owner` in the added file and the
+`owner` the removed file last named, once if they are the same, and each only where it has a GitHub
+login's form.
 
 #### Scenario: A re-added seat file names a new owner
 

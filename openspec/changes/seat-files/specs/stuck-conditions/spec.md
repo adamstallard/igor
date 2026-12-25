@@ -2,11 +2,11 @@
 
 ### Requirement: A read-cleared condition opens on a failing read and clears on a passing one
 
-A read-cleared condition SHALL be a condition on something Igor reads, such as a file. It SHALL
-open on the number of failing reads in a row that the rule using it sets, or on the first where
-that rule sets none, and SHALL stop nothing by itself. As an exception to *A condition clears by
-not recurring, and a probe is what observes that*, it SHALL clear only when a later read passes,
-never by a probe item or after a cooldown.
+A read-cleared condition SHALL be one on something Igor reads, such as a file. The rule using it may
+set how many failing reads in a row open it; otherwise the first SHALL. It SHALL stop nothing by
+itself. The log row that opens it SHALL start no cooldown, though other conditions' do (*A row that
+starts a cooldown is its occurrence row*). It SHALL clear only when a later read passes, an
+exception to *A condition clears by not recurring, and a probe is what observes that*.
 
 #### Scenario: A failing read opens the condition at once
 

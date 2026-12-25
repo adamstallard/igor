@@ -1,9 +1,10 @@
+Builds on: probe-claim (adamstallard/igor#228)
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
 Builds on: worker-user (adamstallard/igor#175)
 
-The lines above give the order the specs archive in. The code of #175 is built after this change's
-(decision 11).
+The specs of the changes named above archive before this one's, as do those of other changes issue
+#204 lists; it holds the full order. The code of #175 is built after this change's (decision 11).
 
 ## Decisions
 
@@ -151,11 +152,10 @@ The lines above give the order the specs archive in. The code of #175 is built a
     from #143's probe, which never reach a seat that is never picked or probed.
 
 32. **This change amends `stuck-conditions` through its own delta**, archiving in the order issue
-    #204 holds, the one place the archive order across the open changes is stated. Its `MODIFIED`
-    block on *A condition that recurs stops the affected scope from taking new work* adds
-    decision 31's condition as a second exception to recurrence, beside a refused GitHub App
-    credential. Where another open change also modifies a requirement, this
-    change leaves it alone, and states its exception in a new requirement that names it.
+    #204 holds, the one place the archive order across the open changes is stated. Where it modifies
+    a requirement that an earlier change also modifies, such as *A condition that recurs stops the
+    affected scope from taking new work* (#228), its copy carries that change's text. Otherwise it
+    states an exception to another change's rule in a new requirement that names the rule.
 33. **`igor serve` never exits at runtime because of a condition**, whether it
     is on a seat, on the role (such as a command the role's `commands` refused, under #101), or
     on the Igor's GitHub App credential. #82 (`stopped-scope-visible`) specifies this. A role
@@ -240,9 +240,10 @@ The lines above give the order the specs archive in. The code of #175 is built a
     serve`, where a seat is due a probe when Igor starts, the check's call is that first probe:
     it is charged to the seat it reads, as every probe is, and its `rate_limit_event` is that
     seat's first reading. Where no seat is due a probe, and always under `igor run`, which makes
-    no probe, the check goes through the gate like any other call. So the only calls the gate
-    does not choose a seat for stay the seat probe and #143's live `/usage` read, each charged
-    to the seat it reads; the `/usage` read is removed in the first change built after this one's code (decision 64). *A spend with no seat behind it is not made*; task 3.10. *Rejected:* letting
+    no probe, the check goes through the gate like any other call. So the gate chooses the seat
+    for every call but two: the seat probe, charged to the seat it reads, and, until #175 is built,
+    #143's live `/usage` read (decision 64). #174's rule for the check is *The startup check spends a
+    seat it may probe, or else the gate's*; task 3.10. *Rejected:* letting
     the check skip the gate even when it is no probe, an exception of its own.
 43. **`igor doctor` invokes the configuration's validation, which reads no secret, and reports
     its findings, each named with its source**. Among them is a seat file
@@ -272,7 +273,7 @@ The lines above give the order the specs archive in. The code of #175 is built a
     *The lender hears about a change to their seat file*). *Rejected:* keeping the filter and
     documenting the gap.
 
-Smaller choices, which no longer wait for Adam's approval (`design.md`, *Settled by the agents*, says why):
+Smaller choices:
 
 47. **A seat's headroom is the smallest over the windows it has**, so a seat with no session
     window is ranked on its week alone. Where a seat may be drawn on with no reading, because its
@@ -334,8 +335,10 @@ Answers to the questions this change left open:
     off rather than stops. A condition handoff is not a budget handoff, so graceful-handoff's *A
     budget handoff states when capacity returns* needs no `MODIFIED` block. *A handoff with every seat under a condition is a condition
     handoff*.
-64. **#143's live `/usage` read is removed in the first change built after this one's code**. That change is #175, whose task 1.10 removes the read. Until #175's code lands, this change's spend requirement keeps listing the read,
-    beside the probe, as the second call the gate does not choose a seat for.
+64. **#143's live `/usage` read is removed in the first change built after this one's code**. That change is #175, whose
+    task 1.10 removes the read. Specs archive in a different order from the code:
+    #175's archive before this change's. By then the read is out of the specs in force, so no
+    requirement of this change names it.
 65. **`igor run` refuses to start where it can read the file `seatKey` names**, since its worker
     runs as the same user and could read every lent token without Igor. *A lent seat is decrypted
     only where the worker has a user of its own*; task 3.8a.
@@ -425,10 +428,10 @@ Further answers:
     probe to the seat's token alone, which would break every probe on such a host.
 
 81. **This change may cite `lore-pull` (#208) ahead**: its *lore read*, at start and at each
-    cycle start, which says when seat tokens are decrypted; and its pull and the notice Igor
-    posts once a seat-file change lands, which say when a removed seat file takes effect and who
-    is told. #208 archives after this change; issue #204's
-    citing-ahead list records the leave.
+    cycle start, which says when seat tokens are decrypted; and its pull, which says when a
+    removed seat file takes effect. Igor also posts a notice once a seat-file change has
+    landed; the specs describe it in their own words and cite nothing of #208's for it. #208
+    archives after this change; issue #204's citing-ahead list records that Adam allows this.
 82. **#143 and this change archive one by one, in issue #204's order**, each in its own commit;
     issue #148's note of 2026-10-18 withdrew the plan to archive the two in one. Between #143's
     archive and this change's, in-force text that only this change replaces contradicts #143,
@@ -472,7 +475,7 @@ Further answers:
     removed seat file stops its seat when the server's lore checkout next updates. A lender can also
     revoke their token; how soon Anthropic then refuses it is not measured yet (task 1.3).
 
-**Still open.** `design.md`'s *Settled by the agents* records what the agents settled after the consistency reads, among them choices 47 to 56, decision 80 and the requirement titles. What remains open is listed below:
+**Still open.** What remains open is listed below:
 
 - **Findings of a further consistency read on 2026-10-21, new and not fixed here,** for whoever
   next edits this change. A read-cleared condition that opens only after several failing reads
@@ -481,36 +484,14 @@ Further answers:
   the log. Until #175's code lands, the operator and lender guides
   invite lending a seat that serves nothing. `igor budget` under #82 (`stopped-scope-visible`)
   shows a malformed-file seat as stopped, though its condition stops nothing. When the last seat
-  file serving a role is removed, the role hands its item back to the tracker with no handoff
-  reason the spec defines. A role whose `seat:` names a malformed file's seat is exempt from
-  decision 5, which refuses a role its named seat's file does not list, even where that file's
-  `roles` can be read; decision 72 exempts only a file whose `roles` cannot be read. Some terms in the proposal are used before they are defined. The lender guide's claim
-  that a `setup-token` only makes model requests is unmeasured. The rule that Igor holds no
-  holder's GitHub credentials has no scenario.
-- **Findings of the consistency read of 2026-10-21's last round, for whoever next edits this
-  change.** None is decided, and each says what is wrong, not which way to fix it. The worker-environment requirement this change removes is
-  still cited by name by #175 and #189, and its re-added copy drops two things #216 adds: the rule that each worker run's Claude state is private to it, and the `IGOR_RUN` variable. #75's scenario on a triage call with no seat can no longer occur, since triage makes no call without a seat to pay for it. #188's
-  `token_file` item is stale. `docs/deployment.md` step 2 and *When a seat token expires*,
-  README's `seat: pool:engineering` example, and `docs/architecture.md`'s npm passages are left
-  out of tasks 9.3, 9.9 and 9.10.
+  file serving a role is removed, the role hands its item back to the tracker, and no spec
+  defines the reason that handoff gives.
 - **Findings of a consistency read on 2026-10-21, for whoever next edits this change.** None is
   decided, and none blocks approving the rules above, except where an item says so:
   - **Decision 42 and #143's probe.** #143's probe is minimal: it runs with no tools and loads
     nothing. The skills check loads the skills it checks. #174 asks Adam whether the check may
     differ from #143's probe in that way; decision 42 holds as written either way.
-  - **Against #228 (`probe-claim`),** whose *A due probe is eventually taken* covers every
-    condition: a read-cleared condition takes no probe item, so #228's requirement should except
-    it (reported to #228).
-  - **Against #143.** #143's scenario *A configured capacity is refused* refuses the whole
-    configuration for a `capacity_estimate` key. In a seat file, this change refuses only that file
-    (*A malformed seat file takes only its own seat out*), and no requirement here names the exception.
-  - **Against #216.** The worker-environment requirement this change re-adds drops the
-    `IGOR_RUN` variable #216 adds to it.
-
-
 - **Findings of a consistency read after decision 77, still open.** None is fixed here, and none blocks approving the rules above.
-  - No scenario covers `igor budget` showing a malformed file's refusal, or `igor budget`
-    showing a lent seat as "not checked" (decision 51) while `seat:<id>:decrypt` is open on it.
   - Rationale and rejected alternatives sit inside `seat-budget` requirement text, such as why
     the variable name is fixed; they belong in `design.md`.
   - On a push, the notice workflow compares the pull request's head before the push with its
@@ -518,15 +499,10 @@ Further answers:
     pull request from a fork. If it never can, every push to such a pull request compares
     against the base, and *A push that leaves the seat files alone mentions nobody* fails for
     forks. It needs a measurement task.
-  - Smaller points: `igor doctor` and `igor budget` print a seat file's `owner` value even where
-    it lacks a GitHub login's form, against decision 48; a `seats/` holding only malformed files is both "no
-    seats declared" and "a malformed file present";
-    #174's startup skills check and the stored-login preference are stated both here and in #174,
-    so the two copies can drift apart; requirement and
-    deliverable text states as fact that a revoked token is refused, which task 1.3 has yet to
-    measure; several SHALLs lack a
-    scenario; and some requirement text carries rejected alternatives. #188's scenario on
-    `token_file` tests a key this change removes, for #188 to fix.
+  - Smaller points: the stored-login preference is stated both in this change's specs and in
+    #174's, so the two copies can drift apart; requirements, and texts tasks quote for lenders,
+    state as fact that a revoked token is refused, which task 1.3 has yet to measure; several
+    SHALLs lack a scenario; and some requirement text carries rejected alternatives.
 
 Pulling the lore checkout is specified by the open change `lore-pull` (#208, for #176), which
 archives after this one. It defines a *lore read*: a process loading its configuration, role
