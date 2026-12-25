@@ -118,9 +118,9 @@ questions, suggestions and notices other requirements here call for.
 ### Requirement: On Discord a message addresses the scribe by mention or reply
 
 On Discord, a message SHALL address the scribe only when it mentions the scribe's bot account or is
-made with Discord's reply feature to a message the scribe posted. Such a reply SHALL count as a
-mention under every rule but *Anyone in the discussion can stop the scribe*, which has a rule of its
-own for a reply.
+made with Discord's reply feature to a message the scribe posted. Where a rule asks whether a
+message mentions the scribe, such a reply SHALL count, except under *Anyone in the discussion can
+stop the scribe*, which has a rule of its own for a reply.
 
 #### Scenario: The scribe's name with no mention
 
@@ -181,8 +181,7 @@ content may be missing, and SHALL NOT say that every message was read.
 ### Requirement: A discussion's record lives in a repository, never only in chat
 
 Everything the scribe records SHALL be written to files in a repository. A summary the scribe
-posts in the discussion SHALL link the index it updated. A summary that exists only as a chat
-message is not a record.
+posts in the discussion SHALL link the index it updated. 
 
 #### Scenario: A summary updates the record
 
@@ -325,10 +324,10 @@ approves it, and SHALL record everyone with that authority who approves it.
 ### Requirement: An approval counts only for the MADR as it was when asked about
 
 An approval SHALL count only while the MADR is as it was when the scribe asked about it, so that a
-person approves the text they were shown. A change that only links filed work or adds an
-approver SHALL leave earlier approvals and the
-open question standing. Where someone approves a `proposed` MADR that
-has changed since, the scribe SHALL ask again about the changed text.
+person approves the text they were shown. As an exception, a change the scribe itself makes to the
+MADR's status, approvers or links SHALL void no approval and no open question. Where someone
+approves a `proposed` MADR that has changed since, the scribe SHALL ask again about the changed
+text.
 
 #### Scenario: A MADR changed after its question
 
@@ -340,7 +339,8 @@ has changed since, the scribe SHALL ask again about the changed text.
 
 The scribe SHALL open a pull request for each MADR it drafts, in the repository that holds the
 MADR. It SHALL make a later change to the MADR on that pull request while it is open. Once that
-pull request has merged or been closed, the scribe SHALL open a new one for the change. 
+pull request has merged or been closed, the scribe SHALL open a new one for the change. Where a
+pull request was closed without merging, the MADR's line in the discussion's index SHALL say that.
 
 #### Scenario: A drafted MADR gets a pull request
 
@@ -379,9 +379,10 @@ approval, because it only delivers the file.
 ### Requirement: On Discord the scribe asks for approval as a numbered question
 
 On Discord, the scribe SHALL post a numbered question with lettered options whenever it needs a
-person to approve a MADR or to confirm that suggested work may be filed. It SHALL record the
-question and its options when it posts them, and SHALL never use a question's number again in the
-same discussion.
+person to approve a MADR or to confirm that suggested work may be filed. A
+question about a MADR SHALL link the commit that holds the text it asks about. The scribe SHALL
+record the question and its options when it posts them. It SHALL never use a question's number again
+in the same discussion; if its record is lost, it SHALL read the used numbers from its own posts.
 
 #### Scenario: A drafted decision is put to the discussion
 
@@ -396,12 +397,12 @@ same discussion.
   or not
 - **THEN** the new question has a number other than 2
 
-### Requirement: A question too long for one Discord message is posted in parts
+### Requirement: A post too long for one Discord message is posted in parts
 
-Where a question, with the full text of any work it asks to file, exceeds Discord's limit for one
-message, the scribe SHALL post it as several messages, the options in the last. No option SHALL
-count until every part is posted. Where a part cannot be posted, the scribe SHALL say that the
-question is void, and ask it again under a new number.
+Where a post exceeds Discord's limit for one message, the scribe SHALL post it as several messages.
+A question SHALL include the full text of any work it asks to file, and offer its options in the
+last part. No option SHALL count until every part is posted. Where a part of a question cannot be
+posted, the scribe SHALL say that the question is void, and ask it again under a new number.
 
 #### Scenario: A long issue is shown in full
 
@@ -415,57 +416,18 @@ question is void, and ask it again under a new number.
 - **THEN** nothing is accepted and nothing is filed
 - **AND** the scribe says that question 4 is void, and asks it again as question 5
 
-### Requirement: A reply on Discord is handled as an answer to an Igor's question
+#### Scenario: A long summary
 
-The scribe SHALL handle a reply on Discord to a question it posted there as `directed-interaction`
-has an Igor handle a reply to a question on its own artifact, under *An answer to a question the
-Igor asked may be acted on* and *An option a mention chose is acted on at most once*. Under the
-first of those, only a reply that mentions the Igor is acted on. *On Discord a message addresses
-the scribe by mention or reply* says which replies do.
-
-#### Scenario: Two people name the same option
-
-- **WHEN** two people with authority each reply `2b`, which files a suggested issue
-- **THEN** the scribe files the issue once, and answers the later reply with the issue's link
-
-#### Scenario: A message that is no reply to the scribe
-
-- **WHEN** a person with authority posts `2b` in the channel, neither replying to the scribe's
-  message nor mentioning the scribe
-- **THEN** nothing is accepted and nothing is filed
-
-### Requirement: A reply on Discord can have the scribe file work
-
-Where a reply on Discord confirms suggested work by naming an option the scribe recorded, the
-scribe SHALL treat it as a mention that may start work, although it was made in a chat. This is an
-exception to `directed-interaction`'s *A mention narrows what an Igor may do*, under which only a
-mention on an issue or on the Igor's own artifact may. 
-
-#### Scenario: A confirmation in a channel files work
-
-- **WHEN** a person with authority replies on Discord naming the option that files a suggested
-  issue
-- **THEN** the scribe files the issue, though the reply is on no issue or pull request
-
-### Requirement: Triage does not decide on work a person confirmed
-
-For a reply that confirms suggested work, two limits of `directed-interaction`'s *A mention
-narrows what an Igor may do* SHALL NOT apply: that the mention is on an open item nobody else
-holds, and that triage gives it work. The reply is on no item, and the person confirmed the exact
-work. The limits on who asks, on the role's `allow` and on its claiming tracker still apply.
-
-#### Scenario: Confirmed work is filed without triage
-
-- **WHEN** a person with authority names the option that files a suggested issue
-- **THEN** the scribe files it without asking triage whether to
+- **WHEN** a summary is longer than one Discord message can hold
+- **THEN** the scribe posts all of it, across several messages
 
 ### Requirement: On Discord a person approves by a reply naming an option
 
-On Discord, a person SHALL approve a MADR or confirm suggested work only by a message addressed to
-the scribe that names the option that does so, such as `2b`. The scribe SHALL match that message
-against the options it recorded, and never against the question's text on Discord, which can be
-edited. A reply SHALL count only when its author has the authority that the approval or the
-confirmation takes.
+On Discord, a person SHALL approve a MADR or confirm suggested work only by a *choice*: a message
+addressed to the scribe that names an option of one of its questions, such as `2b`. The scribe SHALL
+match it against the options it recorded, and never against the question's text on Discord, which
+can be edited. A choice SHALL count only when its author is no bot and has the authority that the
+approval or the confirmation takes.
 
 #### Scenario: A reply names the approving option
 
@@ -484,6 +446,97 @@ confirmation takes.
   Discord shows it
 - **THEN** nothing is accepted and nothing is filed
 
+#### Scenario: A message that is not addressed to the scribe
+
+- **WHEN** a person with authority posts `2b` in the channel, neither replying to the scribe's
+  message nor mentioning the scribe
+- **THEN** nothing is accepted and nothing is filed
+
+### Requirement: A choice is not a mention
+
+A choice SHALL NOT be a mention under `directed-interaction`, whose requirements on mentions, on
+triage and on `conversation_share` SHALL NOT apply to it. So the scribe acts on it without triage,
+because the person has already approved the exact text, and even where `conversation_share` is 0 or
+spent, because matching a choice calls no model. Whatever else the message says SHALL still be read
+as a mention.
+
+#### Scenario: A confirmation in a channel files work
+
+- **WHEN** a person with authority chooses the option that files a suggested issue
+- **THEN** the scribe files the issue without asking triage
+
+#### Scenario: Approving where answers are turned off
+
+- **WHEN** the scribe's role has a `conversation_share` of 0, and a person with authority chooses
+  the option that accepts a MADR
+- **THEN** the MADR's status becomes `accepted`
+
+#### Scenario: A choice with a question beside it
+
+- **WHEN** a person with authority replies "2b, and why did we drop Redis?"
+- **THEN** the scribe carries out option b of question 2
+- **AND** it handles the question about Redis as a mention
+
+### Requirement: Each choice is recorded, and each option carried out once
+
+The scribe SHALL record each choice in the execution log before acting on it. Where it cannot act at
+once, it SHALL act later: after a crash, once a stop lifts, or once a failed read of the author's
+access succeeds. It SHALL carry out an option once, however many people choose it, and answer a
+later choice of it with what was done. A message that names options of several questions SHALL be a
+choice of each. One that names two options of the same question SHALL choose neither.
+
+#### Scenario: One message confirms two issues
+
+- **WHEN** a person with authority replies `2b, 3a`, and each option files a suggested issue
+- **THEN** the scribe files both issues
+
+#### Scenario: Two people choose the same option
+
+- **WHEN** two people with authority each reply `2b`, which files a suggested issue
+- **THEN** the scribe files the issue once, and answers the later reply with the issue's link
+
+#### Scenario: A crash after an approval
+
+- **WHEN** the scribe records a choice that accepts a MADR, and its process stops before the MADR's
+  status changes
+- **THEN** the next run changes the status to `accepted`
+
+#### Scenario: Two options of one question
+
+- **WHEN** a person with authority replies `2a, 2b`
+- **THEN** the scribe carries out neither, and asks which one the person means
+
+#### Scenario: A choice in a message that is also a stop
+
+- **WHEN** a person with authority posts "@scribe 2b, and stop asking about Redis"
+- **THEN** the scribe stops, and carries out option b of question 2 once the stop lifts
+
+#### Scenario: The author's access cannot be read
+
+- **WHEN** a person chooses an option, and the read of that person's access fails
+- **THEN** nothing is accepted or filed, and the scribe reads the access again on a later cycle
+
+### Requirement: Filed work is matched to its choice, not to its message
+
+Before it files work for a choice, the scribe SHALL record its intent as `directed-interaction`'s
+*A filing run records its intent before it files* has it, with an identifier in the body of the
+issue or pull request, so that a crash files nothing twice. This is an exception to
+`work-claiming`'s *Before making an issue from chat, an Igor looks for one that links the message*,
+which would mistake the first issue a message confirmed for the second.
+
+#### Scenario: A crash between two issues one message confirmed
+
+- **WHEN** a person replies `2b, 3a`, each filing an issue, and the scribe's process stops after it
+  files the first
+- **THEN** the next run files the second, and no second copy of the first
+
+#### Scenario: A crash after opening an OpenSpec change
+
+- **WHEN** the scribe opens the pull request of a confirmed OpenSpec change, and its process stops
+  before it records the pull request's URL
+- **THEN** the next run finds that pull request by the intent's identifier in its body, and opens no
+  second one
+
 ### Requirement: Off Discord nothing is accepted or filed
 
 In a discussion on any surface but Discord, the scribe SHALL mark no MADR `accepted` and file no
@@ -495,6 +548,11 @@ is accepted only on approval*.
 
 - **WHEN** a person with authority writes in a Slack discussion that they approve a `proposed` MADR
 - **THEN** the MADR stays `proposed`
+
+#### Scenario: A confirmation in a Slack channel
+
+- **WHEN** a person with authority writes in a Slack discussion that a suggested issue may be filed
+- **THEN** nothing is filed
 
 ### Requirement: A reversal takes effect only once accepted
 
@@ -565,7 +623,7 @@ where another repository's readers may differ* sets the exception.
 
 ### Requirement: A MADR stays home where another repository's readers may differ
 
-The scribe SHALL write a MADR outside the discussion's home repository only in two cases: the
+The scribe SHALL put a new MADR outside the discussion's home repository only in two cases: the
 discussion is public and so is the other repository, or the discussion is not public and the other
 repository is the team's lore repository. In every other case, and where it
 cannot read that repository's visibility or cannot write to it, it SHALL write the MADR in the home
@@ -659,47 +717,32 @@ Public is more visible than internal, and internal than private.
   visibility fails
 - **THEN** the scribe reads nothing from the discussion, and its cycle report says why
 
-### Requirement: Work filed in a more visible repository holds only confirmed text
+### Requirement: Filed work holds text a person confirmed, and links
 
-An issue or OpenSpec change the scribe files in a repository more visible than the discussion's
-home repository SHALL link the discussion, and SHALL otherwise hold only text that was shown in the
-question the person confirmed and lines Igor's code adds, such as a signature. Neither the
-question's text for that work nor the work SHALL quote the discussion. It SHALL NOT link or name a
-record held in a repository less visible than the one the work is filed in.
+Every issue the scribe files SHALL hold only the text the question showed, a link to the message
+that confirmed it, links to records in the repository it is filed in or in a public one, and lines
+Igor's code adds, such as a signature. So SHALL an OpenSpec change filed outside the discussion's
+home repository. For work filed outside it, the question's text SHALL NOT quote the discussion,
+because the other repository's readers may not be the discussion's.
 
 #### Scenario: Work filed in a public repository from a private discussion
 
 - **WHEN** a confirmed issue from a discussion not declared public lands in a public repository
-- **THEN** the issue links the discussion and quotes nothing from it
+- **THEN** the issue links the confirming message and quotes nothing from the discussion
 - **AND** its title and body are the ones the scribe's question showed
 
-#### Scenario: An OpenSpec change in public for a decision recorded in private
+#### Scenario: An OpenSpec change in another private repository
 
-- **WHEN** the scribe opens a confirmed OpenSpec change in a public repository, for a decision
-  whose MADR is in a private one
-- **THEN** the change links the discussion, and neither links nor names the MADR
-
-### Requirement: An issue the scribe files holds the text a person confirmed
-
-An issue the scribe files SHALL hold the title and body its question showed, a link to the message
-that confirmed it, and any line Igor's code adds. This is an exception to two
-`directed-interaction` rules: *A filed issue holds the request and only links to what it concerns*,
-and *An issue filed for a mention from a more private repository says only that a mention asked for
-it*.
-
-#### Scenario: A confirmed issue keeps its title
-
-- **WHEN** a person confirms a suggested issue that lands in a repository more visible than the
-  discussion's home repository
-- **THEN** the issue links the confirming message
-- **AND** it has the title and body the question showed, not the fixed title that
-  `directed-interaction` gives such an issue
+- **WHEN** the scribe opens a confirmed OpenSpec change in a private repository that is not the
+  discussion's home, for a decision whose MADR is in the private home repository
+- **THEN** the change holds the text the question showed and links the confirming message
+- **AND** it neither quotes the discussion nor links or names the MADR
 
 ### Requirement: A public discussion never gets a private record
 
 In a discussion declared public, the only records the scribe SHALL draw on, for an answer or a
-summary, are those in public repositories, and entries of a public lore store whose
-provenance cites only public repositories.
+summary, are those in public repositories. *A scribe's run gets only lore its discussion may read*
+sets the limit for lore.
 
 #### Scenario: A public discussion asks about a private record
 
@@ -710,10 +753,9 @@ provenance cites only public repositories.
 ### Requirement: A private discussion learns only that other private records exist
 
 In a discussion that is not public, the scribe SHALL quote, paraphrase, link or name a record only
-when the record is of that discussion, is in its home repository, or is in a public repository. It
-SHALL do so with a lore entry only when every repository its provenance cites is the home
-repository or public. Asked about any other, it SHALL say only that a record exists that it may not
-show in this discussion, because even a link holds the record's title.
+when the record is of that discussion, or is in the discussion's home repository or a public one.
+Asked about any other, it SHALL say only that a record exists that it may not show in this
+discussion, because even a link holds the record's title.
 
 #### Scenario: Asked about a decision held in another private repository
 
@@ -728,10 +770,30 @@ show in this discussion, because even a link holds the record's title.
   provenance cites a private repository that is not this discussion's home
 - **THEN** the scribe's answer neither links the entry nor says what it holds
 
+### Requirement: A scribe's run gets only lore its discussion may read
+
+A run for a discussion SHALL be given a lore entry only where each source its provenance names is
+the discussion's home repository or public. For a public discussion the lore repository SHALL count
+as a source too. `directed-interaction`'s *An answer-only run gets lore only from its item's
+repository or a public one* says what is public. This is an exception to `lore-firing`'s *The whole
+in-scope store is injected while it fits*.
+
+#### Scenario: A summary in a public discussion
+
+- **WHEN** the scribe summarises a public discussion, and the lore store holds an entry whose source
+  is a private repository
+- **THEN** the run that writes the summary is not given that entry
+
+#### Scenario: A public discussion with a private lore store
+
+- **WHEN** the scribe summarises a public discussion, and its role's lore repository is private
+- **THEN** the run is given no lore, because the store's entries are not public
+
 ### Requirement: Text from the discussion is written as data
 
 Text the scribe quotes or paraphrases from the discussion SHALL be written so it renders as text,
-wherever the scribe writes it: in the discussion, a record, or work it files. Markup in it SHALL
+wherever the scribe writes it: in the discussion, a record, work it files, or a pull request or
+commit message. Markup in it SHALL
 NOT render as links, images or HTML. It SHALL NOT notify anyone it names. `surface-adapter`'s *A
 reply or issue a tracker adapter posts notifies nobody* already sets that rule for an issue.
 
@@ -792,7 +854,8 @@ written*.
 
 Credential redaction SHALL run over the whole of a text the scribe posts or commits before the text
 is shortened, split into messages, or given the `prose` footer that a role listing that skill needs.
-Part of a secret is not recognised, and a change after signing would break the footer.
+Part of a secret is not recognised, and a change after signing would break the footer. Each
+message of a split text SHALL be signed on its own.
 
 #### Scenario: A token where a long question is split
 
@@ -806,14 +869,7 @@ Part of a secret is not recognised, and a change after signing would break the f
 The scribe SHALL suggest each issue or OpenSpec change in the discussion, and SHALL file it only
 after a person with authority, under `directed-interaction`'s rule, confirms it. A
 confirmation SHALL NOT let the scribe file what its role's `allow` list does not permit, under
-`directed-interaction`'s *Filing an issue for a mention needs the `issue` action* and
 `task-execution`'s *Only reversible artifacts are produced*.
-
-#### Scenario: A confirmed issue is filed
-
-- **WHEN** the scribe suggests an issue and a person with the authority that confirming it takes
-  confirms it
-- **THEN** the scribe files the issue
 
 #### Scenario: Unconfirmed work is not filed
 
@@ -867,9 +923,8 @@ tracker is GitHub, and that limit holds for the scribe.
 
 The scribe SHALL NOT claim an issue it files, and SHALL take no claim to write a record or to file
 an issue or OpenSpec change, because it files work for others and works on no item itself. This is
-an exception to `directed-interaction`'s *Work a mention gets is claimed first*, and to
-`work-claiming`'s *An Igor claims before it starts* and *An organization's Igors claim on one
-tracker*.
+an exception to `work-claiming`'s *An Igor claims before it starts* and *An organization's Igors
+claim on one tracker*.
 
 #### Scenario: A filed issue is not claimed
 
@@ -883,8 +938,8 @@ tracker*.
 
 ### Requirement: Filed work is added to the index and its MADR
 
-Once the scribe files an issue or OpenSpec change, it SHALL link what it filed from the index, and
-from the MADR of the decision that called for the work.
+Once the scribe files an issue or OpenSpec change, it SHALL post a link to it in the discussion,
+and link it from the index and from the MADR of the decision that called for the work.
 
 #### Scenario: A filed issue is linked from the record
 
@@ -894,16 +949,15 @@ from the MADR of the decision that called for the work.
 #### Scenario: A filed OpenSpec change is linked from the record
 
 - **WHEN** the scribe opens a confirmed OpenSpec change
-- **THEN** the index and the MADR link the change
+- **THEN** the index and the MADR link the change, and the scribe posts its link in the discussion
 
 ### Requirement: A decision that changes required behaviour is dispatched as an OpenSpec change citing its MADR
 
 Where an accepted decision changes what a system is required to do, the scribe SHALL suggest an
 OpenSpec change for it. The description of the pull request that opens the change SHALL link the
-MADR, and so SHALL each entry the change adds to a capability's
-`decisions.md`, or whatever file the repository keeps that record in, unless
-*Work filed in a more visible repository holds only confirmed text* forbids the link. Nothing in
-the change SHALL restate the MADR's reasoning.
+MADR, and so SHALL each entry the change adds to a capability's `decisions.md`, or the file the
+repository keeps in its place, unless *Filed work holds text a person confirmed, and links* forbids
+the link. Nothing in the change SHALL restate the MADR's reasoning.
 
 #### Scenario: A confirmed change points at the decision
 
@@ -955,9 +1009,9 @@ treated as the person's own.
 
 #### Scenario: A bot's unmarked post cannot approve
 
-- **WHEN** a bot account replies with the option that approves a MADR, its post has no marking, and
-  no configuration maps the account to a GitHub login
-- **THEN** the MADR stays `proposed`, because an account with no mapping has no authority
+- **WHEN** a bot account replies with the option that approves a MADR, and its post has no marking
+- **THEN** the MADR stays `proposed`, even where configuration maps the account to a GitHub login
+  with write access
 
 #### Scenario: An unmarked post counts as the person's
 

@@ -71,10 +71,11 @@ is checked against the repository holding it. Confirming work is
 checked against each repository the work concerns and the one it is filed in, because filing writes
 to one repository and asks for work in the others.
 
-**On Discord, an approval is a reply that names the approving option.** `directed-interaction`, as
-pull request #257 extends it, already says how an Igor handles a reply to a numbered question on its
-own artifact: it matches the reply against its record of the options, and acts on an option once.
-The scribe handles a reply on Discord the same way, so the spec states only what differs. How a
+**On Discord, an approval is a reply that names the approving option.** The scribe matches the
+reply against its record of the options and carries out an option once. The spec calls
+such a reply a choice, and does not handle it as a mention. Triage, or a spent `conversation_share`,
+can leave a mention with no work done, and a mention in a chat gets no work at all, because it is on
+no issue or pull request. Under any of these an approval would be lost. How a
 person approves on Slack or Linear is open.
 
 ### A personal agent's post is told apart only by its marking
@@ -86,13 +87,14 @@ text says so, and the account the post comes from marks nothing. The spec treats
 as the person's own, because the scribe has no way to tell that an agent wrote it. Letting a marked
 post approve would put one person's agent in the place of the person.
 
-### Filing reuses `directed-interaction` and `work-claiming`
+### Filing follows a choice
 
-The scribe files an issue under the rules pull request #257 adds for an Igor asked to file one:
-the scribe opens the issue and does not claim it, so the issue reaches other roles through
-discovery. Where the work came from chat,
-`work-claiming`'s *An issue created from chat points back to the chat* applies: the issue links
-the message, and the scribe looks for an issue that already links it before filing.
+The scribe files an issue and does not claim it, so the issue reaches other roles through
+discovery. The issue links the message that confirmed it, as `work-claiming`'s *An issue created
+from chat points back to the chat* asks. But the scribe does not use that link to find an issue it
+already filed, because one message can confirm two issues. It records an intent for each choice, as
+pull request #257 does for a mention, and finds the issue by the identifier the intent and the
+issue's body both carry.
 
 ### A private discussion stays among its own readers
 

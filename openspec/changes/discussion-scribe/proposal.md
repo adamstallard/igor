@@ -84,12 +84,13 @@ questions under *Still open* need answers before phase two builds anything.
     home repository, whose index its readers could not open, is refused. So is a private one whose
     lore repository is more visible than its home repository, because the lore repository receives
     the transcripts of the scribe's runs. An internal lore repository counts as more visible than a
-    private home, since a whole enterprise can read it. Work filed somewhere more visible links the
-    discussion, and holds only text shown in the question the person confirmed. A public discussion
-    is answered only from public records, and a private one gets nothing of a record from another
-    private repository but that it exists, because a link holds the record's title. *Rejected:*
-    relying on `lore-review`'s guard, which checks only repositories cited, so a private chat
-    reaches a public repository through a MADR before any lore is proposed.
+    private home, since a whole enterprise can read it. Every filed issue holds only links and the
+    text shown in the question the person confirmed. So does an OpenSpec change filed outside the
+    home repository, since even another private repository may have different readers. A public
+    discussion is answered only from public records, and a private discussion learns only that a
+    record in another private repository exists. It gets no link, because a link holds the record's
+    title. *Rejected:* relying on `lore-review`'s guard, which checks only repositories cited, so a
+    private chat reaches a public repository through a MADR before any lore is proposed.
 
     The scribe writes a MADR in the home repository, except in two cases:
     - A public discussion's MADR goes in the public repository it concerns. One that concerns a
@@ -150,9 +151,15 @@ questions under *Still open* need answers before phase two builds anything.
     was read.
 23. **Approving a MADR takes authority over the repository holding it,** not over the
     discussion's home repository, because the MADR is a file in that repository.
-24. **On Discord, a person approves by a reply that names the approving option.** The scribe
-    asks for an approval with a numbered question whose options are lettered. It records the
-    question and its options, and matches a reply such as `2b` against that record.
+24. **On Discord, a person approves by a reply that names the approving option.** The scribe asks
+    for an approval with a numbered question whose options are lettered. It records the question and
+    its options, and matches a reply such as `2b` against that record. Such a choice is not a
+    mention, so a role that answers nobody, or has spent its share for answers, still acts on
+    approvals. Each option is carried out once, matched to the choice and not to the message, so one
+    reply can confirm two issues. The scribe delays a choice only while it is stopped, or until a
+    failed read of the author's access succeeds. *Rejected:* handling a choice as a
+    `directed-interaction` mention with exceptions, since each mention rule not excepted could lose
+    something a person approved.
 25. **Summaries draw on the role's `budget_share`,** the ceiling on what the role may spend of
     its seats. Answers to people stay under `conversation_share`, a fraction of what
     `budget_share` allows.
@@ -217,11 +224,6 @@ questions under *Still open* need answers before phase two builds anything.
   four is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
-- **What an OpenSpec change may hold when it is filed in another private repository.** A filed issue
-  holds only text the person confirmed. A filed OpenSpec change has that
-  limit only where it lands in a repository more visible than the discussion's home repository. In
-  another private repository it could quote the private discussion to readers
-  outside it.
 - **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
   Content intent gets empty `content` in messages that neither mention it nor were sent to it
   directly, over HTTP as well as the gateway ([Discord's
@@ -267,9 +269,8 @@ what was decided, and someone to file the follow-up work.
   through which a person asks the scribe something on GitHub, and `conversation_share`. That
   source works as `surface-adapter`'s *A mention is found by reading the repositories, not by
   search* says.
-- **`mention-work`** (pull request #257) supplies four rules: what work a mention may start, how an
-  Igor files an issue it does not claim, the `issue` action, and how a reply is matched against an
-  option the Igor recorded.
+- **`mention-work`** (pull request #257) supplies two things: the `issue` action, and the filing
+  intent an Igor records so that a crash files nothing twice.
 - **`lore-from-corrections`** (open change) adds `propose-lore`, the role action that lets an
   Igor submit a lore candidate for review. There it covers corrections, and this change uses it for
   accepted decisions.

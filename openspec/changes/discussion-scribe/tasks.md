@@ -20,12 +20,14 @@
       repository, per `docs/architecture.md` §6.7 (decision 5)
 - [x] 0.9a Name the `allow` actions a scribe writes with: `record`, `post`, `pin` and
       `propose-lore` (decision 32)
-- [ ] 0.9b Decide what keeps two MADRs in one repository from sharing a number, and a crash from
-      posting one scheduled summary twice, and check it with a TLA+ model beside this spec. Two
-      processes of one role need no rule here, since pull request #242 lets only one serve
-- [ ] 0.10 Decide how a role names the discussion it watches, its home repository, whether it
-      is public, and which Discord account belongs to which GitHub login, and how each merges with a
-      base's value. A `sources` entry cannot name the discussion, because it names a tracker
+- [ ] 0.9b Decide what keeps two MADRs in one repository from sharing a number, and what the scribe
+      does after a crash that would post one scheduled summary twice or leave a post in parts half
+      posted, and check it with a TLA+ model beside this spec. Two processes of one role need no
+      rule here, since pull request #242 lets only one serve
+- [ ] 0.10 Decide how a role names the discussion it watches, its home repository, whether it is
+      public, and how each merges with a base's value. The mapping of a Discord account to a GitHub
+      login is decided in #160, a config entry keyed by the Discord user id, so decide only how it
+      merges. A `sources` entry cannot name the discussion, because it names a tracker
 - [ ] 0.11 Measure two things on Discord. First, with a bot that has the Message Content intent:
       whether messages that do not mention the bot arrive with their content. If they do not, stop:
       the scribe cannot summarise on Discord. Second, with a bot that lacks the intent: whether it
@@ -33,9 +35,8 @@
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
 - [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
-- [ ] 0.13a Decide whether the scribe's role may have a seat paid by API credits, and what an
-      OpenSpec change may hold when it is filed in another private repository. The proposal's *Still
-      open* describes both
+- [ ] 0.13a Decide whether the scribe's role may have a seat paid by API credits. The proposal's
+      *Still open* describes it
 - [ ] 0.14 Write each answer into the spec as a requirement, or, where no test can check the answer
       and evidence supports it, into `openspec/specs/discussion-scribe/decisions.md`
 
@@ -84,8 +85,11 @@
       records, summaries, filed issues and pull request bodies
 - [ ] 3.6a In a public discussion, answer and summarise only from public records and a public lore
       store; in a private one, say of another private repository's record only that
-      it exists. File work
-      into a more visible repository with a link to the discussion and only the confirmed text
+      it exists. File an issue anywhere, and
+      an OpenSpec change outside the home repository, with only the confirmed text, a link to the
+      message that confirmed it, and links to records that readers of the repository it
+      is filed in can open
+- [ ] 3.6aa Give a scribe's run only the lore its discussion may read
 - [ ] 3.6b Leave out anything that looks like a password, key or access token, with "credential left
       out" in its place
 - [ ] 3.6c Call `redact()` (`src/redact.ts`, pull request #217) on the whole text of each post
@@ -94,6 +98,10 @@
       too on each file's contents before the scribe commits it, since `createBranchWithFiles` and
       `commitOnBranch` send contents as given, and on a title before a file or branch is named from
       it. Test each of these calls
+- [ ] 3.6d Update `openspec/specs/task-execution/decisions.md`, which #217 adds. The entry "File
+      contents, names, chat posts and the process log are left as written", and the constraint on
+      chat posts, both rest on the Igor's only chat post being `Tracked in <issue link>`. Say that
+      the scribe's posts are redacted under this change, and link the code that does it
 - [ ] 3.7 Accept `record`, `post`, `pin` and `propose-lore` in `allow`, and write records, post and
       pin only where the role lists the action for it
 - [ ] 3.7a Open a pull request for each MADR in the repository that holds it, change the MADR on
@@ -109,9 +117,11 @@
 - [ ] 4.1 Suggest each issue or OpenSpec change in the discussion before filing it
 - [ ] 4.2 File only after a person with authority over each repository the work concerns, and over
       the one it is filed in, confirms, and only with an action the role grants
-- [ ] 4.3 File an issue without claiming it, linking the message that confirmed it. Before
-      filing, record the filing intent that #257's *A filing run records its intent before it files*
-      defines, and look for an issue that already links that message
+- [ ] 4.3 File an issue without claiming it, linking the message that confirmed it
+- [ ] 4.3a Record each choice before acting on it, carry out each option once, and finish after a
+      crash what was recorded and not finished. Act without triage, whatever is left of
+      `conversation_share`. Before filing, record the intent that #257's *A filing run records its
+      intent before it files* defines, one for each choice
 - [ ] 4.4 Open a confirmed OpenSpec change whose pull request description, and whose entries in
       `decisions.md`, link the MADR where the spec allows the link; suggest an issue where the
       repository has no `openspec/`
