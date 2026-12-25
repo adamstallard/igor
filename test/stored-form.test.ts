@@ -4,6 +4,7 @@ import {
   chooseSeat, credentialFingerprint, renderBudget, renderCredentials, roleSharePercent, spendByRole,
   type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
+import { issueFromChat } from '../src/chat.js'
 import { capacityFor, spendInInstance, spentFor, type Observation } from '../src/capacity.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, roleConditions } from '../src/conditions.js'
 import { GitHubTracker } from '../src/github-adapter.js'
@@ -76,7 +77,7 @@ describe('a seat whose id was redacted on the state branch', () => {
 
 describe('an issue made from a chat message whose link was redacted', () => {
   // @scenario task-execution: An issue made from a chat message is found again where its link was redacted
-  it('is found again by the link as written', async () => {
+  it('is found again by the link as written, and no second one is made', async () => {
     const url = `https://discord.com/channels/${SEAT}/2/3`
     const issue = 'https://github.com/o/r/issues/12'
     const tracker = new GitHubTracker({ role: 'triage', account: { login: 'acme-triage[bot]', id: 99 } })
@@ -87,6 +88,11 @@ describe('an issue made from a chat message whose link was redacted', () => {
     })
     expect(await tracker.findLinking('o/r', url)).toBe(issue)
     expect(queries[0]).not.toContain(SEAT)
+    const create = vi.spyOn(tracker, 'createIssue').mockResolvedValue('https://github.com/o/r/issues/13')
+    const chat = { hasReply: async () => true, reply: async () => {} }
+    const read = await issueFromChat(tracker, chat, { url, author: 'adam', text: 'fix it' }, { repo: 'o/r', title: 'Fix it', body: 'Fix it.' })
+    expect(read.issue).toBe(issue)
+    expect(create).not.toHaveBeenCalled()
   })
 })
 

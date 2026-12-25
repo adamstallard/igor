@@ -133,12 +133,14 @@
       writes to the state branch or posts. That is an accepted limit. The Rationale entry of
       *Credential redaction replaces every credential the Igor knows*, in
       `openspec/specs/task-execution/decisions.md`, states it with its evidence.
-- [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
-      scenario it checks, so that when this change is archived none of its scenarios is untagged.
-      Write the two tests that are missing. One is for *A percent-encoded proxy password is
-      redacted where text holds it decoded*. The other is for the `npm_config__authToken` half of
-      *A variable with no credential word in capitals is not matched*; the other half has a test.
-      The code already meets both scenarios.
+- [x] 3.11 Tag each test that checks a scenario of this change with
+      `@scenario task-execution: <Scenario name>`, so that none of its scenarios is untagged when
+      it is archived. Write a test for each scenario that has none: *A percent-encoded proxy
+      password is redacted where text holds it decoded*, *A removed seat's token is still
+      redacted* and *A proxy URL in a git error is redacted before any worker runs*. Where a
+      test checks only part of its scenario, extend it. For example, the test for *A variable with
+      no credential word in capitals is not matched* must also set `npm_config__authToken`, whose
+      name holds a credential word that is not in capitals.
 - [x] 3.12 `test/stored-form.test.ts`: each of these is found where the stored value was
       redacted, and each test fails without task 2.6: a seat's spend; its capacity observation
       and its refusal; a condition on it, as `chooseSeat`, `renderBudget` and

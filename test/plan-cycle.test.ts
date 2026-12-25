@@ -164,6 +164,8 @@ describe('one comment fetch per candidate', () => {
     expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
   })
 
+  // @scenario task-execution: A deferral is found for an item whose id was redacted
+  // The item keeps its own id. Only the id its deferral is stored under is redacted.
   it('reads such an item once where its id holds a registered value', async () => {
     // The deferral is kept under the id as redacted, and the one read of the item's comments
     // must reach back to the time the deferral was stored.

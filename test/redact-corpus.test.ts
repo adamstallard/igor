@@ -47,6 +47,7 @@ function corpus(): [string, string][] {
 }
 
 describe('credential redaction of text that holds no secret', () => {
+  // @scenario task-execution: Text holding no secret is unchanged
   it('changes nothing in commit messages, docs, specs and state-branch records', () => {
     const texts = corpus()
     expect(texts.length).toBeGreaterThan(100)

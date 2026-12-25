@@ -17,6 +17,8 @@ const PEM = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
 const bodyLine = PEM.split('\n')[3]!
 
 describe('the Igor registers each secret as it obtains it', () => {
+  // @scenario task-execution: A line of the App's private key is redacted
+  // @scenario task-execution: The App's whole private key is redacted
   it("the App's private key, read from GITHUB_APP_PRIVATE_KEY_FILE, whole and by the line", () => {
     const file = join(tempDir('igor-redact-key-'), 'k.pem')
     writeFileSync(file, PEM)
@@ -41,13 +43,18 @@ describe('the Igor registers each secret as it obtains it', () => {
     expect(redact(`git said ${minted}`, {})).toBe('git said [redacted]')
   })
 
+  // @scenario task-execution: A credential handed to a worker is redacted
   it("an ambient login workerEnv puts in a worker's environment", async () => {
-    const login = 'ambient-login-0123456789'
-    const env = await workerEnv({}, { PATH: '/bin', CLAUDE_CODE_OAUTH_TOKEN: login })
-    expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe(login)
-    expect(redact(`worker env: ${login}`, {})).toBe('worker env: [redacted]')
+    for (const name of ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY']) {
+      const login = `ambient-login-${name}`
+      const env = await workerEnv({}, { PATH: '/bin', [name]: login })
+      expect(env[name]).toBe(login)
+      expect(redact(`worker env: ${login}`, {})).toBe('worker env: [redacted]')
+    }
   })
 
+  // @scenario task-execution: A proxy's password is redacted
+  // @scenario task-execution: A proxy's whole URL and user info are redacted
   it("a forwarded proxy URL's credentials: the userinfo, the password and the whole URL", async () => {
     // Each variable gets its own password. A registered value stays registered, so with a shared
     // password the test would pass even if `workerEnv` registered only the first variable's URL.

@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { generateKeyPairSync } from 'node:crypto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
+import { GitHubApp, type Fetch } from '../src/app.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -64,7 +66,10 @@ function expectClean(): void {
   expect(all).not.toContain(GITHUB)
   expect(all).not.toContain(ANTHROPIC)
   expect(all).not.toContain(MINTED)
-  expect(all).toContain('[redacted]')
+  // `failure` as it should be stored: each secret replaced where it stood.
+  expect(all).toContain(
+    'git push failed: remote https://x-access-token:[redacted]@github.com/o/r.git rejected [redacted]; provider said [redacted]',
+  )
 }
 
 const candidate = {
@@ -100,16 +105,32 @@ beforeEach(() => {
 })
 
 describe('no state-branch write carries a credential from an error message', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  // @scenario task-execution: A token in a run's failure does not reach the branch
   it("a run row's reason", async () => {
     await recordExecution('acme/lore', candidate, role, result({ reason: failure }))
     expectClean()
   })
 
+  // @scenario task-execution: A proxy URL in a git error is redacted before any worker runs
+  // Building a worker's environment registers the proxy URL too, so no test in this file builds one.
+  it("a proxy URL a failed merge's git error quotes, with no worker's environment built in this file", async () => {
+    const proxy = 'http://user:merge-proxy-pass@proxy-merge.corp:3128'
+    vi.stubEnv('HTTPS_PROXY', proxy)
+    const reason = (url: string) => `fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed via ${url}`
+    await recordExecution('acme/lore', candidate, role, result({ reason: reason(proxy) }))
+    expect(sentToStateBranch()).toContain(reason('[redacted]'))
+    expect(sentToStateBranch()).not.toContain('merge-proxy-pass')
+  })
+
+  // @scenario task-execution: A run's transcript is redacted
   it('the transcript', async () => {
     await recordExecution('acme/lore', candidate, role, result({ transcript: `The push failed: ${failure}` }))
     expectClean()
   })
 
+  // @scenario task-execution: A refusal envelope is redacted
   it('the refusal envelope', async () => {
     await recordExecution(
       'acme/lore',
@@ -124,9 +145,19 @@ describe('no state-branch write carries a credential from an error message', () 
     expectClean()
   })
 
+  // @scenario task-execution: A registered secret in a deferral's reason does not reach the branch
   it("deferred.json's reason", async () => {
     await saveDeferrals('acme/lore', defer(NO_DEFERRALS, candidate, failure))
     expectClean()
+
+    const token = 'app-minted-0123456789'
+    const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
+    const fetch: Fetch = async () =>
+      Response.json({ token, expires_at: new Date(Date.now() + 3600_000).toISOString(), permissions: {} }, { status: 201 })
+    await new GitHubApp({ identity: 'reviewer', appId: '1', key }, { fetch }).mint(7)
+    const reason = (secret: string) => `cannot push to https://x-access-token:${secret}@github.com/o/r.git`
+    await saveDeferrals('acme/lore', defer(NO_DEFERRALS, candidate, reason(token)))
+    expect(files.get('deferred.json')).toContain(reason('[redacted]'))
   })
 
   it("a triage decision's failures", async () => {
@@ -153,9 +184,17 @@ describe('no state-branch write carries a credential from an error message', () 
     expectClean()
   })
 
+  // @scenario task-execution: A token in a record's object key does not reach the branch
+  it("a record's object key", async () => {
+    await writeState('acme/lore', 'any.json', { [`run ${GITHUB}`]: 'kept' }, 'Update')
+    expect(JSON.parse(files.get('any.json') ?? '{}')).toEqual({ 'run [redacted]': 'kept' })
+  })
+
+  // @scenario task-execution: A commit message is redacted
   it('a document written by any caller of writeState, and its commit message', async () => {
     await writeState('acme/lore', 'any.json', { nested: [{ text: failure }] }, `Update after ${GITHUB}`)
     expectClean()
+    expect(sent[0]).toContain('Update after [redacted]')
   })
 
   it('a record appended by any caller of appendRecord, and its commit message', async () => {
@@ -172,6 +211,8 @@ describe('state the Igor reads back keeps its keys', () => {
     expect(stillDeferred(loaded.items[item.id], item, [], 'igor')).toBe(true)
   })
 
+  // @scenario task-execution: A deferral is found for an item whose id was redacted
+  // The item keeps its own id. Only the id its deferral is stored under is redacted.
   it('a deferral for an item whose id holds a registered value is still found', async () => {
     // The id holds a registered value, as it does where a credential-named variable holds an
     // owner's name. Its deferral must still be found.
@@ -186,6 +227,8 @@ describe('state the Igor reads back keeps its keys', () => {
     expect(report.skippedDeferred).toBe(1)
   })
 
+  // @scenario task-execution: A watermark is found for a source whose repository name was redacted
+  // The source keeps its own name. Only the name its watermark is stored under is redacted.
   it('a watermark for a source whose repository name holds a registered value is still found', async () => {
     // The registered value stands in for a credential-named variable that holds an owner's name.
     rememberSecret('acme-quiet-org')

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { redact, rememberUrlCredentials } from '../src/redact.js'
 
 describe("a proxy URL's user name with no password is registered with its host", () => {
+  // @scenario task-execution: A proxy's user name is redacted with its host
   it('a token used as the user name is redacted where it is quoted with its host', () => {
-    rememberUrlCredentials('http://x7Kp2mQ9vL@proxy-a.corp:3128')
-    expect(redact('auth for x7Kp2mQ9vL@proxy-a.corp failed', {})).toBe('auth for [redacted] failed')
-    expect(redact('CONNECT via x7Kp2mQ9vL@proxy-a.corp:3128', {})).toBe('CONNECT via [redacted]:3128')
-    expect(redact('via http://x7Kp2mQ9vL@proxy-a.corp:3128/', {})).toBe('via [redacted]/')
+    const env = { HTTPS_PROXY: 'http://x7Kp2mQ9vL@proxy-a.corp:3128' }
+    expect(redact('auth for x7Kp2mQ9vL@proxy-a.corp failed', env)).toBe('auth for [redacted] failed')
+    expect(redact('CONNECT via x7Kp2mQ9vL@proxy-a.corp:3128', env)).toBe('CONNECT via [redacted]:3128')
+    expect(redact('via http://x7Kp2mQ9vL@proxy-a.corp:3128/', env)).toBe('via [redacted]/')
   })
 
   it('the bare user name is not redacted, however much it looks like a token', () => {
@@ -14,19 +15,21 @@ describe("a proxy URL's user name with no password is registered with its host",
     expect(redact('x eIdzgfAshpjKnBZECmsq y', {})).toBe('x eIdzgfAshpjKnBZECmsq y')
   })
 
+  // @scenario task-execution: A proxy's user name is not redacted on its own
   it("a login is never redacted from an item id, whatever its shape", () => {
-    rememberUrlCredentials('http://JaneDoeContractor2024@proxy-c.corp:3128')
-    rememberUrlCredentials('http://team-infra-k8s-runners@proxy-c.corp:3128')
-    expect(redact('github:JaneDoeContractor2024/igor#3', {})).toBe('github:JaneDoeContractor2024/igor#3')
-    expect(redact('github:team-infra-k8s-runners/igor#3', {})).toBe('github:team-infra-k8s-runners/igor#3')
+    for (const login of ['JaneDoeContractor2024', 'team-infra-k8s-runners']) {
+      const id = `github:${login}/igor#3`
+      expect(redact(id, { HTTPS_PROXY: `http://${login}@proxy-c.corp:3128` })).toBe(id)
+    }
   })
 
+  // @scenario task-execution: A proxy's user name is redacted in each spelling
   it('the user name is matched as written, percent-decoded and percent-encoded', () => {
-    rememberUrlCredentials('http://CORP%5Cjane.doe@proxy-d.corp:3128')
-    expect(redact('as CORP%5Cjane.doe@proxy-d.corp', {})).toBe('as [redacted]')
-    expect(redact('as CORP\\jane.doe@proxy-d.corp', {})).toBe('as [redacted]')
-    rememberUrlCredentials('http://CORP\\svc.build@proxy-d.corp:3128')
-    expect(redact('as CORP%5Csvc.build@proxy-d.corp', {})).toBe('as [redacted]')
+    const env = { HTTPS_PROXY: 'http://CORP%5Cjane.doe@proxy-d.corp:3128' }
+    expect(redact('as CORP%5Cjane.doe@proxy-d.corp', env)).toBe('as [redacted]')
+    expect(redact('as CORP\\jane.doe@proxy-d.corp', env)).toBe('as [redacted]')
+    const raw = { HTTPS_PROXY: 'http://CORP\\svc.build@proxy-d.corp:3128' }
+    expect(redact('as CORP%5Csvc.build@proxy-d.corp', raw)).toBe('as [redacted]')
   })
 
   it('an IPv6 host is taken whole, with its brackets', () => {
@@ -41,18 +44,22 @@ describe("a proxy URL's user name with no password is registered with its host",
 })
 
 describe("a proxy URL's password shorter than 8 characters", () => {
+  // @scenario task-execution: A proxy password shorter than 8 characters is not matched alone
   it('is not matched apart from its user name', () => {
-    rememberUrlCredentials('http://proxyuser:abc1234@proxy-f.corp:3128')
-    expect(redact('password abc1234 rejected', {})).toBe('password abc1234 rejected')
-    expect(redact('auth proxyuser:abc1234 rejected', {})).toBe('auth [redacted] rejected')
+    const env = { HTTPS_PROXY: 'http://proxyuser:abc1234@proxy-f.corp:3128' }
+    expect(redact('password abc1234 rejected', env)).toBe('password abc1234 rejected')
+    expect(redact('auth proxyuser:abc1234 rejected', env)).toBe('auth [redacted] rejected')
   })
 })
 
 describe("a proxy URL's user name with an empty password", () => {
+  // @scenario task-execution: A proxy's user name with an empty password is redacted with its host
+  // @scenario task-execution: A proxy's user name with an empty password is redacted with its colon
+  // `name@host` and `name:@host` are redacted. `name:` with no host after it is not.
   it('is registered with its host, as a user name with no password is', () => {
-    rememberUrlCredentials('http://eIdzgfAshpjKnBZECmtr:@proxy-e.corp:3128')
-    expect(redact('as eIdzgfAshpjKnBZECmtr@proxy-e.corp', {})).toBe('as [redacted]')
-    expect(redact('as eIdzgfAshpjKnBZECmtr:@proxy-e.corp', {})).toBe('as [redacted]')
-    expect(redact('@eIdzgfAshpjKnBZECmtr: approved', {})).toBe('@eIdzgfAshpjKnBZECmtr: approved')
+    const env = { HTTPS_PROXY: 'http://eIdzgfAshpjKnBZECmtr:@proxy-e.corp:3128' }
+    expect(redact('as eIdzgfAshpjKnBZECmtr@proxy-e.corp', env)).toBe('as [redacted]')
+    expect(redact('as eIdzgfAshpjKnBZECmtr:@proxy-e.corp', env)).toBe('as [redacted]')
+    expect(redact('@eIdzgfAshpjKnBZECmtr: approved', env)).toBe('@eIdzgfAshpjKnBZECmtr: approved')
   })
 })
