@@ -3,7 +3,7 @@
 ## Constraints
 - **Constraint: Igor makes no startup check of the service user's hooks, `CLAUDE.md` or home skills, and no guard against a same-named skill.**
   Because: on a dedicated server the operator keeps the service user free of all three, and a same-named home skill loads under its own name beside `igor:<name>`.
-  Evidence: the skill names `system/init` listed under `--plugin-dir` with a same-named skill in `HOME` (Claude Code 2.1.296, 2026-10-11), recorded in the pinned-skills change's design.md, #174
+  Evidence: the skill names `system/init` listed under `--plugin-dir` with a same-named skill in `HOME` (Claude Code 2.1.296, 2026-10-11), and the skill listing sent to the model, which held each skill's own description under its own name (2.1.358, 2026-12-25), both recorded in the pinned-skills change's design.md, #174
   Holds while: Igor runs on a server dedicated to it, not one shared with other users of Claude Code, and no skill is found to replace `igor:<name>` in the skill listing sent to the model.
   Paths: src/wiring.ts, docs/deployment.md
 - **Constraint: In same-user mode the worker is not isolated from the person Igor runs as: it can write the template and `skills_dir`, and it can read the person's stored Claude login by its absolute path and the session log copies Igor keeps, those of an execution still under way included.**
@@ -11,7 +11,7 @@
   Evidence: same-user mode, in which no worker user exists and the worker runs as the user Igor runs as, #175
   Holds while: only `igor run`, a developer at their own terminal, uses same-user mode.
   Paths: src/execute.ts, src/wiring.ts
-- **Constraint: What a task leaves in the worker's home outside `~/.claude` and `~/.claude.json`, such as `~/.npmrc`, stays for later tasks in that home.**
+- **Constraint: What a task leaves in the worker's home outside `~/.claude` and `~/.claude.json`, such as a cache a repository's tests keep under `~/.cache`, stays for later tasks in that home.**
   Because: each worker user's home serves one role, so such a file reaches no other role, and a same-user run's home is removed when the run ends.
   Evidence: one worker user, with a home of its own, for each role, #175
   Holds while: each worker user serves one role; #242's one worker user per slot keeps it, and a change that shares a worker user between roles ends it.
@@ -40,14 +40,14 @@
   Evidence: measurements on Claude Code 2.1.296 (2026-10-11) and 2.1.303 (2026-10-18), recorded in the pinned-skills change's design.md, #174
 - **Rationale: No call loads the worked repository's settings.**
   A worker can edit the repository it works in, so that repository's settings, MCP servers,
-  skills and `CLAUDE.md` are text an item can steer. Without `--setting-sources user` and
+  skills, `CLAUDE.md` and `AGENTS.md` are text an item can steer. Without `--setting-sources user` and
   `--strict-mcp-config`, a repository's hooks, its `.mcp.json` server (with
   `enableAllProjectMcpServers` in the user's settings), its skills, commands, agents,
   `CLAUDE.md`, `CLAUDE.local.md`, nested `CLAUDE.md` files and local settings all loaded or ran;
   with both flags, with or without `--add-dir <tree>`, none did. An empty `HOME` does not keep out
   skills above the working directory, since Claude Code loads an ancestor's `.claude/skills` as
   project skills; `--setting-sources user` keeps them out.
-  Evidence: measurements on Claude Code 2.1.303 (2026-10-18), recorded in the pinned-skills change's design.md, #174
+  Evidence: measurements on Claude Code 2.1.303 (2026-10-18), and for `CLAUDE.md` and `AGENTS.md` on 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: Every model step in the worker's home starts from Igor's template.**
   `--setting-sources user` still loads the user's settings, skills and `CLAUDE.md` from
   `~/.claude`, and the worker writes its home, so without a reset a worker steered by an item
@@ -120,8 +120,10 @@
 - **Rationale: Igor refuses a skills directory that is empty or holds more than skills.**
   A plugin's hooks, MCP servers, commands and agents load into every call that names the plugin,
   triage included, as the service user with a seat's token in its environment, so a plugin
-  directory holding more than skills could run code in every call.
+  directory holding more than skills could run code in every call. A skill's own `SKILL.md` can declare
+  hooks too. Igor does not refuse those, because they run only in a session that has used that skill, and using it already lets it run its own scripts.
   Evidence: Claude Code's plugins reference, https://code.claude.com/docs/en/plugins-reference
+  Evidence: a measurement of when a `SKILL.md`'s hooks run, on Claude Code 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: Igor deletes an item's earlier session log copies when an execution of it ends.**
   Igor finds the copies by listing its state directory, not from the execution log, because the
   log lives on the state branch, which anyone who can push to it can edit, so paths taken from it

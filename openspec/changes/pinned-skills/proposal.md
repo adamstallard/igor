@@ -47,11 +47,11 @@ replaces it with `--plugin-dir`. Decisions are numbered in `design.md`'s *Decisi
 
 ### Modified Capabilities
 
-- `task-execution`: the requirement *Execution obtains a disposable working tree through one
-  seam* and its scenario *No state carries between tasks* name the three kinds of file a worker
-  writes that can reach a later task: what the reset leaves in its home, what the user it runs as
-  writes outside the home, and, in same-user mode, what a process it started that is still
-  running writes in the home after a reset (decision 15).
+- `task-execution`: the requirement *Execution obtains a disposable working tree through one seam*
+  and its scenario *No state carries between tasks* name the three kinds of file a worker writes
+  that can reach a later task: what the reset leaves in its home, what the user it runs as writes
+  outside the home, and, in same-user mode, what a process it left running writes in the home after
+  a reset (decision 15). The rule covers the worker's host, not what a worker publishes.
 
 The flags are added to calls owned by `task-execution` and `work-triage`, but the rules cover
 every call, so they live in one place, `pinned-skills`.
@@ -73,7 +73,7 @@ every call, so they live in one place, `pinned-skills`.
 - **#143** withdraws `scheduled-observation`, whose `igor observe` reads usage under a stored
   login, which decision 17 forbids. This change assumes #143 has archived. With a token in its
   environment, the usage read printed no window percentages on 2026-10-18 (`design.md`), and
-  #143's decision 37 removes it in the first change built after #171's code lands, which is #175,
+  #175's task 1.10 removes it, before this change is built,
   so this change's code meets no usage read.
 - **#175** (`worker-user`) archives before this change (#204): the startup check's prompt goes on
   stdin, as #175's *A prompt reaches claude on stdin, never in its arguments* requires.

@@ -3,11 +3,11 @@
 ### Requirement: Execution obtains a disposable working tree through one seam
 
 Execution SHALL obtain its working tree through a single provisioning seam, SHALL treat it as
-disposable, assuming no checkout persists between tasks or is shared with another task, and
-SHALL release it when the task ends, whatever its outcome. Nothing a worker writes SHALL reach a
-later task, except what the reset leaves in its home, what the user it runs as writes outside the
-home, and, in same-user mode, what a process it started that is still running writes in the home
-after a reset.
+disposable, assuming no checkout persists between tasks or is shared with another task, and SHALL
+release it when the task ends, whatever its outcome. Nothing a worker writes on its host SHALL reach
+a later task, except what `pinned-skills`' reset leaves in its home, what the user it runs as writes
+outside the home, and, in same-user mode, what a process it left running writes in the home after a
+reset.
 
 #### Scenario: Working tree provisioned for a task that needs one
 
@@ -19,7 +19,8 @@ after a reset.
 #### Scenario: No state carries between tasks
 
 - **WHEN** a task begins in a working tree
-- **THEN** nothing a worker wrote in an earlier task reaches it, except three kinds of file: files
+- **THEN** nothing a worker wrote on the host in an earlier task reaches it, except three kinds of
+  file: files
   in the worker's home that the reset of `pinned-skills`' *Every model step in the worker's home
   starts from Igor's template* leaves alone; files the user the worker runs as (the worker user,
   or in same-user mode the user Igor runs as) writes outside the worker's home, wherever it can

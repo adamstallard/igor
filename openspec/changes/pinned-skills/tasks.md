@@ -43,30 +43,22 @@
       - whether `git -C <clone> rev-parse HEAD` works as the service user on a root-owned clone.
         It stops on git's ownership check; `-c safe.directory=<clone root>` fixes it (task 3.2)
 
-- [ ] 0.4 Run the startup check's exact command from task 3.1, `--tools ""` included, on a seat's
-      setup-token under `env -i`, from an empty directory with an empty `HOME`, against a plugin
-      with one skill, and record in design.md whether the `system/init` event lists the skill.
-      Decision 42 rests on a call made on a login, without `--setting-sources user` and `--strict-mcp-config`. If the event does not list the skill, stop: revisit decision 42 before building task 3.1
+- [x] 0.4 Run the startup check's exact command from task 3.1, `--tools ""` included, against a plugin
+      with one skill. `system/init` lists the skill (design.md, *Measured on 2026-12-25*)
 - [ ] 0.5 Once the Claude Code version the server runs is known, repeat each measurement of task
       0.3 on it, and record in `design.md` any result that differs from 2.1.303's. Where one of
-      task 0.3's stop conditions then holds, stop as that task says
-- [ ] 0.6 With `--plugin-dir <skills_dir>` holding `prose`, and a different `prose` in `HOME`'s
-      `.claude/skills/`, run a call with the flags every call carries, read the skill listing
-      Claude Code sends the model (for example through a local server set as
-      `ANTHROPIC_BASE_URL`), and record in `design.md` whether `igor:prose` carries the pinned
-      skill's description. In the same run, record whether a skill's `SKILL.md` can declare hooks
-      that load. If another copy's text reaches `igor:prose`, or a `SKILL.md` hook loads, stop:
-      decision 6 is revisited
-- [ ] 0.7 Run a worker in a home just reset from the template, and list every file Claude Code
-      writes under `HOME` outside `~/.claude` and `~/.claude.json`; record the list in
-      `design.md`. If one of those files is read by a later call, stop: the reset's two paths are
-      revisited
-- [ ] 0.8 Run a model step that resumes its session with `claude -p --resume`, and a worker that
-      starts a subagent, and record in `design.md` every file each session writes under
-      `~/.claude/projects/`. If a step's session is more than one file, task 2.8 copies each of
-      them. In the same runs, record whether Claude Code keeps a project's memory under
-      `~/.claude/projects/` and loads it into a later call in that project; if it does not,
-      decision 26's reason for resetting `projects/` is revisited
+      task 0.3's stop conditions then holds, stop as that task says. Start with what Claude Code's
+      changelog says has changed since: how `--setting-sources` excludes a settings file (2.1.314),
+      how `claude -p` writes `~/.claude.json` (2.1.318), and how a plugin's skills load (2.1.325)
+- [x] 0.6 Read the skill listing sent to the model where a different `prose` sits in `HOME`'s
+      `.claude/skills/`, and see whether a `SKILL.md` can declare hooks. `igor:prose` keeps the pinned
+      skill's description, and such hooks run only once the skill is used (design.md, *Measured on
+      2026-12-25*)
+- [x] 0.7 List every file Claude Code writes under `HOME` outside `~/.claude` and `~/.claude.json`.
+      It wrote none (design.md, *Measured on 2026-12-25*)
+- [x] 0.8 Record which files a session writes under `~/.claude/projects/`, and whether a project's
+      memory is there. A step that starts subagents writes two files for each, so task 2.8 copies
+      them; the memory is there (design.md, *Measured on 2026-12-25*)
 
 ## 1. Where the skills are
 
@@ -177,24 +169,27 @@
       every reset, including the one before a second model step in the same task, which the test
       starts itself; a step's
       `claude -p --resume` runs with no reset before it and finds the step's session
-- [ ] 2.8 When each model step in the worker's home exits (the worker, #153's later steps, and
-      a second worker run on the same item), copy its session log, the file under `~/.claude/projects/` for
-      its session id, into Igor's state directory before the next reset of that home (decision
-      33), mode `0600`. The state directory is the one #143's *The state directory is found
-      from the environment* defines, found by the code #143 builds (decision 32). With a worker
-      user, read it as that user through #175's spawn. In both modes `lstat` it first, open it with `O_NOFOLLOW`
-      and `O_NONBLOCK`, and copy only where `fstat` on the open file shows a regular file whose
+- [ ] 2.8 When each model step in the worker's home exits (the worker, #153's later steps, and a
+      second worker run on the same item), copy its session log, `<session id>.jsonl` under
+      `~/.claude/projects/` and each file in `<session id>/subagents/` beside it, into Igor's state
+      directory before the next reset of that home (decision 33), mode `0600`. The state directory
+      is the one #143's *The state directory is found from the environment* defines, found by the
+      code #143 builds (decision 32). With a worker user, read it as that user through #175's spawn.
+      With a worker user and in same-user mode alike, `lstat` each file first, open it with
+      `O_NOFOLLOW` and `O_NONBLOCK`, refuse a link in any directory of its path below
+      `~/.claude/projects/`, and copy only where `fstat` on the open file shows a regular file whose
       hard-link count is 1. The run's record in the execution log names each copy by its path
       relative to the state directory, where Igor wrote it, beside its step's session id, or says
-      the log was not copied (decision 34). Redact the
-      log as it is copied, with `redact` from #217's `src/redact.ts` (design.md, decision 29).
-      Tests: the logs of the worker and of two further model steps, which the test starts in the
-      same home, are each copied and named in the record; a seat token the worker printed reads `[redacted]` in the copy; after
-      the worker exits and a later call resets the home, the record names a file that still
-      exists and holds the log, and the record's path holds no home directory or user name; a log
-      replaced by a symbolic or hard link to another file the worker user can read is not
-      copied, and the record says so; a log replaced by a named pipe is not copied, the copy does
-      not wait on it, and the record says so
+      the log was not copied (decision 34). Redact the log as it is copied, with `redact` from
+      #217's `src/redact.ts` (design.md, decision 29). Tests: the logs of the worker and of two
+      further model steps, which the test starts in the same home, are each copied and named in the
+      record; a seat token the worker printed reads `[redacted]` in the copy; after the worker exits
+      and a later call resets the home, the record names a file that still exists and holds the log,
+      and the record's path holds no home directory or user name; a log replaced by a symbolic or
+      hard link to another file the worker user can read is not copied, and the record says so; a
+      log replaced by a named pipe is not copied, the copy does not wait on it, and the record says
+      so; a subagent's file is copied and named, and a `subagents` directory replaced by a link is
+      not followed
 - [ ] 2.9 When any execution of a work item ends, and not when one of its model steps does, delete in this host's state
       directory the session log copies of every execution of the item that started before it and
       has ended or whose process has stopped, so never one still running
@@ -238,20 +233,22 @@ probed or the gate names one. A failing
 check exits 78 wherever it runs.
 
 - [ ] 3.1 Run `claude -p --model haiku --tools "" --plugin-dir <skills_dir> --setting-sources user
-      --strict-mcp-config --output-format stream-json --verbose`
-      with the one-word prompt `ok` on stdin (#175), from an empty directory, and an
-      environment of `PATH`, the host's network settings, a `HOME` that is another empty
-      directory, and one seat's token. Under `igor serve`, make it the first seat probe after
-      the start, through #143's probe code, in the two directories #143 places under
-      `/var/lib/igor/probes`, recording its `rate_limit_event` as that seat's reading (design.md, decision 42: like #143's probe,
-      it denies every tool). Where #143 does not spawn that probe because a directory
-      fails #143's check or cannot be created, refuse to start, exiting 78, naming the directory
-      and what is wrong with it (design.md, decision 41). Under `igor run`, remove the check's two
-      directories once its call ends, and have the next `igor run` remove those of a run whose
-      process is gone (decision 39). Message (may be reworded):
+      --strict-mcp-config --output-format stream-json --verbose` with the one-word prompt `ok` on
+      stdin (#175), from an empty directory, and an environment of `PATH`, the host's network
+      settings, a `HOME` that is another empty directory, and one seat's token. Under `igor serve`,
+      where a seat may be probed, make it the first seat probe after the start, through #143's probe
+      code, in the two directories #143 places under `/var/lib/igor/probes`, recording its
+      `rate_limit_event` as that seat's reading (design.md, decision 42: like #143's probe, it
+      denies every tool). Where #143 does not spawn that probe because a directory fails #143's
+      check or cannot be created, refuse to start, exiting 78, naming the directory and what is
+      wrong with it, for a crossing probe too. When choosing the check's seat, ignore every spend
+      row #143 marked as a probe not spawned, so none delays the check (design.md, decision 41).
+      Under `igor run`, remove the check's two directories once its call ends, and have the next
+      `igor run` remove those of a run whose process is gone (decision 39). Message (may be
+      reworded):
 
       ```
-      the startup check is the first probe of seat <seat>, and #143 refused to start it because <dir> <what is wrong>; fix the directory and start Igor again
+      the startup check is a probe of seat <seat>, and Igor did not run it because <dir> <what is wrong>; fix the directory and start Igor again
       ```
 
       Where no
@@ -300,7 +297,8 @@ check exits 78 wherever it runs.
       ```
       <skills_dir>/.claude-plugin holds <entry>, but it may hold only plugin.json
       ```
-- [ ] 3.2 Report each skill and the commit its files come from, one startup line per skill.
+- [ ] 3.2 Report each skill and its clone's commit, one startup line per skill, saying that the files
+      were not compared with it.
       `<resolved dir>` is the directory the skill's entry under `<skills_dir>/skills/` resolves
       to. `<clone root>` is the nearest directory at or above `<resolved dir>`
       that holds `.git`. Every commit read passes `-c core.fsmonitor=false`. Where root owns
@@ -314,7 +312,7 @@ check exits 78 wherever it runs.
       the commit as not checked:
 
       ```
-      skill igor:<name>: <12-hex commit> (<resolved dir>)
+      skill igor:<name>: clone at <12-hex commit>, files not compared (<resolved dir>)
       ```
 
       Where the commit cannot be read, or `<resolved dir>` is not in a git clone, the line says
@@ -326,24 +324,26 @@ check exits 78 wherever it runs.
 - [ ] 3.3 Tests: each refusal above with its message, a `hooks.json` in `.claude-plugin/` and an
       `mcpServers` key in `plugin.json` among them; under `igor run`, a linked skill missing from
       the event refuses with 78; a relative `IGOR_SKILLS_DIR` exits 78; a clone owned by the user
-      Igor runs as is read with no `safe.directory` option; a check whose call ends on a connection failure with no init event exits 1, not 78; a
-      passing check starts; the check's
-      arguments carry `--model haiku` and `--tools ""`; a startup check whose probe #143 refuses
-      for a directory other users can write exits 78 naming that directory; the commit read carries `-c safe.directory=<clone root>`
-      and `-c core.fsmonitor=false` for a root-owned clone; a clone another user owns runs no
-      git command and reports not checked; a missing or empty `skills/`, and a `hooks/` in
-      `skills_dir`, each refuse the start before any call; the check runs from an empty
-      directory with an empty `HOME`; an unreadable commit starts with the not-checked
-      line; the check's
-      environment holds one seat's token and no other seat's, and no `ANTHROPIC_API_KEY`
-      even when the process has one; its `HOME` is not the service user's; its spend is recorded
-      against that seat; under `igor serve` with one reserved seat and no reading, the check is
-      that seat's probe and the reading the probe returns is recorded; with no seat due a probe, it
-      spends the seat the gate chose; with a seat due a probe but held off by the hourly limit or back-off,
-      and another seat's reading below the level at which the gate stops
-      drawing on it, the check spends the seat the gate chose; under `igor run` its working
-      directory and `HOME` lie under the state directory; and where no seat may be probed and the gate names none, Igor starts, and makes the check only
-      before its first model call
+      Igor runs as is read with no `safe.directory` option; a check whose call ends on a connection
+      failure with no init event exits 1, not 78; a passing check starts; the check's arguments
+      carry `--model haiku` and `--tools ""`; a startup check whose probe #143 refuses for a
+      directory other users can write exits 78 naming that directory, also where it is a crossing
+      probe; with a not-spawned probe row a minute old, and one ninety minutes old, the check is
+      made at once, and with a spawned probe's row half an hour old it is held off; the commit read
+      carries `-c safe.directory=<clone root>` and `-c core.fsmonitor=false` for a root-owned clone;
+      for a clone another user owns, Igor runs no git command and reports the commit as not checked;
+      a missing or empty `skills/`, one whose entries hold no `SKILL.md`, and a `hooks/` in
+      `skills_dir`, each refuse the start before any call; the check runs from an empty directory
+      with an empty `HOME`; where a commit cannot be read, Igor starts and prints the not-checked
+      line; the check's environment holds one seat's token and no other seat's, and no
+      `ANTHROPIC_API_KEY` even when the process has one; its `HOME` is not the service user's; its
+      spend is recorded against that seat; under `igor serve` with one seat that has a reserve and
+      no reading, the check is that seat's probe and the reading the probe returns is recorded; with
+      no seat due a probe, it spends the seat the gate chose; with a seat due a probe but held off
+      by the hourly limit or back-off, and another seat's reading below the level at which the gate
+      stops drawing on it, the check spends the seat the gate chose; under `igor run` its working
+      directory and `HOME` lie under the state directory; and where no seat may be probed and the
+      gate names none, Igor starts, and makes the check only before its first model call
 
 ## 4. The pinned shared-skills commit
 

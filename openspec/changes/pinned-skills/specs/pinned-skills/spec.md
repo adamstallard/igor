@@ -5,13 +5,15 @@ worker's home starts each model step from Igor's template, how Igor keeps the wo
 logs, and how Igor confirms its skills load before it works.
 
 A *model step* is one part of Igor's work done by a model: one `claude -p`, alone or with the
-`claude -p --resume` calls that continue its session, such as the worker, #153's later steps,
-triage or the startup check. Every model step Igor makes to do an item's work runs in the worker's
-home; triage and the startup check do not. An *execution* of an item is one Igor process's work on
-that item, from its first model step after triage to its last, however many it makes. Igor's *state directory* is where Igor keeps its own files on its host, as #143's
-*The state directory is found from the environment* defines it. The *service user* is the Unix user `igor serve` runs as. In *same-user mode*, which only `igor run` uses, there
-is no worker user (#175), and the worker runs as the user Igor runs as. A *local host* is a machine
-on which Igor runs its workers as its own child processes: the machine `igor serve` runs on, as
+`claude -p --resume` calls that continue its session, such as the worker, #153's later steps, triage
+or the startup check. An *execution* of an item is one Igor process's work on that item from when it
+takes the item up until it finishes or stops, starting at the first model step after triage. A
+process that takes the item up again later starts another execution. Igor's *state directory* is
+where Igor keeps its own files on its host, as #143's *The state directory is found from the
+environment* defines it. The *service user* is the Unix user `igor serve` runs as. In *same-user
+mode*, which only `igor run` uses, there is no worker user (#175), and the worker runs as the user
+Igor runs as. A *local host* is a machine on which Igor runs its workers as its own child processes:
+the machine `igor serve` runs on, as
 #175 uses the term, and the machine of a person running `igor run`. A *skill* is an entry under a
 `skills/` directory, a directory or a link to one, whose top level holds a `SKILL.md`; any other
 entry there is not a skill and is ignored. A run's *run directories* are its home, the plugin
@@ -129,10 +131,9 @@ skill under `skills_dir` SHALL load for every role.
 
 ### Requirement: No call loads the worked repository's settings
 
-No `claude -p` process Igor spawns, the startup check included, SHALL load
-the worked repository's `.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/` or
-`CLAUDE.md`. Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config`
-to keep them out.
+No `claude -p` process Igor spawns, the startup check included, SHALL load the worked repository's
+`.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/`, `CLAUDE.md` or `AGENTS.md`.
+Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config` to keep them out.
 
 #### Scenario: A call names only the user's settings
 
@@ -142,17 +143,17 @@ to keep them out.
 #### Scenario: A repository's own settings do not reach the worker
 
 - **WHEN** the worked repository holds a `.claude/settings.json` with a hook, a `.mcp.json`, a
-  skill under `.claude/skills/` and a `CLAUDE.md`
+  skill under `.claude/skills/`, a `CLAUDE.md` and an `AGENTS.md`
 - **THEN** the worker's `system/init` event lists neither that skill nor that MCP server
 - **AND** that hook does not run
-- **AND** the worker is not given that `CLAUDE.md`
+- **AND** the worker is given neither that `CLAUDE.md` nor that `AGENTS.md`
 
 ### Requirement: The worker's home is its user's, or its run's
 
-Each worker SHALL have a home of its own, which neither Igor's own process, nor a worker of another role, nor
-another worker running at the same time uses, and Igor SHALL set the worker's `HOME` to it for
-every call it starts in that home. Triage and the startup check SHALL NOT run in it. A local host
-meets this as *A local worker's home is its worker user's, or its run's* states.
+Each worker SHALL have a home of its own. Igor's own process, a worker of another role, and another
+worker the same process runs at the same time SHALL NOT use it. Igor SHALL set the worker's `HOME`
+to it for every call it starts in that home. Triage and the startup check SHALL NOT run in it. A
+local host meets this as *A local worker's home is its worker user's, or its run's* states.
 
 #### Scenario: A worker user's home is its own
 
@@ -199,8 +200,8 @@ home when the run ends.
 Each `igor run` SHALL pick a run id and, while it runs, hold an exclusive lock on its own file,
 `<role>-<run id>.lock`, in Igor's state directory, which the system frees when its process ends.
 Before its first cycle, an `igor run` SHALL remove the run directories of each earlier run of its
-role whose lock it can take, and nothing of a run whose lock it cannot take. `igor run --plan` SHALL
-remove nothing an earlier run left.
+role whose lock it can take, and then that lock's file, and nothing of a run whose lock it cannot
+take. `igor run --plan` SHALL remove nothing an earlier run left.
 
 #### Scenario: A crashed run's home and plugin directory are removed
 
@@ -220,19 +221,25 @@ remove nothing an earlier run left.
   running
 - **THEN** it cannot take the other run's lock, and removes nothing of that run's
 
-#### Scenario: A run whose lock file was removed picks another id
-
-- **WHEN** an `igor run` creates its lock file, and before it locks the file, another `igor run` of
-  the role, cleaning up after crashed runs, takes that free lock and removes the file
-- **THEN** the first run picks another run id and locks a new file, before it makes any run
-  directory
-
 #### Scenario: A plan removes nothing an earlier run left
 
 - **WHEN** a person runs `igor run generalist --plan`, and Igor's state directory holds the home
   and the plugin directory, both of which a run keeps there, of an earlier run of `generalist`
   that crashed
 - **THEN** the plan removes neither
+
+### Requirement: A run whose lock file was removed picks another id
+
+After it locks its file and before it makes any run directory, an `igor run` SHALL check that the
+file it locked is still the one at the lock file's path. Where it is not, the run SHALL pick another
+run id and lock a new file.
+
+#### Scenario: A lock file removed before it was locked is not used
+
+- **WHEN** an `igor run` creates its lock file, and before it locks the file, another `igor run` of
+  the role, cleaning up after crashed runs, takes that free lock and removes the file
+- **THEN** the first run picks another run id and locks a new file, before it makes any run
+  directory
 
 ### Requirement: Under igor run, triage runs in an empty home of its own
 
@@ -279,10 +286,10 @@ SHALL follow no link in doing so.
 ### Requirement: Every model step in the worker's home starts from Igor's template
 
 Before every model step in the worker's home, Igor SHALL replace `~/.claude` and `~/.claude.json`
-with a fresh copy of a template in Igor's installation, which a worker user cannot write, keeping
-nothing, a stored login included. Igor SHALL reset nothing else in the home, and nothing between
-one step's calls. The template SHALL hold a `settings.json` of `{}`, no skills or `CLAUDE.md`, and a
-`~/.claude.json` of `{"hasCompletedOnboarding": true}`.
+with a fresh copy of a template in Igor's installation, keeping nothing, a stored login included.
+Igor SHALL reset nothing else in the home, and nothing between one step's calls. The template SHALL
+hold a `~/.claude/settings.json` of `{}`, no skills or `CLAUDE.md`, and a `~/.claude.json` of
+`{"hasCompletedOnboarding": true}`.
 
 #### Scenario: A later call does not load what an earlier one wrote
 
@@ -307,7 +314,7 @@ one step's calls. The template SHALL hold a `settings.json` of `{}`, no skills o
 - **THEN** that file is gone
 - **AND** the next call in that home authenticates with its seat's token, from its environment
 
-#### Scenario: Under igor run, a stored login outside the home is neither hidden nor refused
+#### Scenario: Under igor run, the reset leaves alone a login stored outside the home
 
 - **WHEN** `igor run` starts a call, such as one in the worker's home with `IGOR_RUN_TOKEN` in its
   environment, and the developer's own login is stored where setting `HOME` does not move it,
@@ -334,12 +341,6 @@ one step's calls. The template SHALL hold a `settings.json` of `{}`, no skills o
   `claude -p --resume` for that step's session in the same home
 - **THEN** Igor does not reset the home between the two calls
 - **AND** the resumed call continues the first call's session
-
-#### Scenario: The worker cannot change the template
-
-- **WHEN** a worker running as a worker user tries to write into the template Igor resets the
-  home from
-- **THEN** the write is refused, as #175's start check confirms
 
 ### Requirement: Nothing a step left running survives into the next reset
 
@@ -379,12 +380,10 @@ follows.
 
 ### Requirement: The worker's session log outlives the reset
 
-When a model step in the worker's home exits, Igor SHALL copy its session log from
-`~/.claude/projects/` to the state directory before the next reset, redacted, readable only by
-Igor's user. Igor SHALL read the original as the user the worker runs as, `lstat` it, open it
-without following a link or blocking, and copy only a regular file with one hard link. The
-execution log SHALL name each copy by its path relative to the state directory, with the step's
-session id, or say it was not copied.
+When a model step in the worker's home exits, Igor SHALL copy its session log to the state directory
+before the next reset, redacted, readable only by Igor's user. A step's *session log* is every file
+Claude Code wrote for its session under `~/.claude/projects/`: the session's own file, and those of
+each subagent it started.
 
 #### Scenario: The record points at a log the reset did not delete
 
@@ -395,6 +394,11 @@ session id, or say it was not copied.
   state directory, so it names no home directory or user name, and the reset left the copy in place
 - **AND** that record is in the execution log on the state branch, the git branch in the lore
   repository where Igor keeps its records, not in the state directory on Igor's host
+
+#### Scenario: A subagent's log is copied with its step's
+
+- **WHEN** a worker starts a subagent, and exits
+- **THEN** the state directory holds a copy of the worker's own session file and of the subagent's
 
 #### Scenario: A resumed call continues its step
 
@@ -422,6 +426,12 @@ session id, or say it was not copied.
   since Igor redacts each copy with credential redaction, as #217 defines it in *Credential
   redaction replaces every credential the Igor knows*, where *the Igor* is a running Igor process
 
+### Requirement: A session log is read without trusting what the worker left there
+
+Igor SHALL read each file of a session log as the user the worker runs as, following no link in its
+path below `~/.claude/projects/`. It SHALL NOT wait on a file that blocks, such as a named pipe, and
+SHALL copy only a regular file with one hard link.
+
 #### Scenario: A session log the worker replaced with a link is not copied
 
 - **WHEN** a worker running as a worker user replaces its session log with a symbolic link, or a
@@ -440,6 +450,17 @@ session id, or say it was not copied.
   pipe and exits
 - **THEN** Igor's copy does not wait on the pipe, and copies nothing
 - **AND** the run's record says the log was not copied
+
+### Requirement: The execution log names each session log copy
+
+The execution log SHALL name each session log copy by its path relative to the state directory, with
+its step's session id. Where a file of a session log was not copied, it SHALL say so.
+
+#### Scenario: A file that was not copied is said to be missing
+
+- **WHEN** Igor copies a worker's own session file, and does not copy a subagent's because the worker
+  replaced it with a link
+- **THEN** the run's record names the first copy, and says that the subagent's file was not copied
 
 ### Requirement: Igor deletes an item's earlier session log copies when an execution of it ends
 
@@ -498,7 +519,7 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
 - **WHEN** the `system/init` event lists `igor:<name>` for every skill installed under
   `skills_dir`
 - **THEN** Igor starts
-- **AND** it reports each skill with the commit its files come from, or as not checked where
+- **AND** it reports each skill with the commit of the clone it is in, or as not checked where
   *Igor reports the commit each skill loads from* says so
 
 #### Scenario: A skill that does not load stops the start
@@ -552,7 +573,6 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
 - **AND** it runs from an empty directory, with `HOME` set to another empty directory
 - **AND** the call's environment holds only `PATH`, the network settings the host is configured
   with, that `HOME` and one seat's token, so no other seat's token and no API key
-- **AND** its `HOME` holds no stored login
 - **AND** its prompt is one word, such as `ok`, on stdin, as #175's *A prompt reaches claude on
   stdin, never in its arguments* requires
 - **AND** the call runs to its end
@@ -560,11 +580,9 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
 
 ### Requirement: The startup check spends a seat it may probe, or else the gate's
 
-Under `igor serve` the startup check's call SHALL be the first probe of a seat due one under #143's
-*A seat nothing has read is probed on the Igor server with its own token*, where no rule of #143
-holds that probe off, or else spend the seat the budget gate chooses. Under `igor run` it SHALL
-spend the run's local seat, with a new working directory and a new `HOME`, both removed after
-the call. With no seat to spend, Igor SHALL start, and check once a probe or the gate allows.
+Under `igor serve` the startup check's call SHALL be a probe of a seat due one under #143's *A seat
+nothing has read is probed on the Igor server with its own token*, where no rule of #143 holds that
+probe off. Otherwise it SHALL spend the seat the budget gate chooses.
 
 #### Scenario: Under igor serve, the check is a reserved seat's first probe
 
@@ -603,6 +621,12 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
   below the level at which the budget gate stops drawing on it
 - **THEN** the check spends the seat the gate chooses, without waiting out the back-off
 
+### Requirement: With no seat to spend, Igor starts before its check
+
+Where no seat may be probed and the budget gate names none, Igor SHALL start without its startup
+check, and SHALL make the check as soon as a seat may be probed or the gate names one, before any
+other model call.
+
 #### Scenario: A single held-off seat with no reading waits
 
 - **WHEN** `igor serve` starts with one seat, and that seat keeps a reserve, has no reading, and
@@ -621,7 +645,13 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
   one
 - **AND** if that check fails, the process exits with status 78 then
 
-#### Scenario: Under igor run, the check spends the run's local seat
+### Requirement: Under igor run, the check spends the run's local seat
+
+Under `igor run` the startup check SHALL spend the run's local seat, through the budget gate. It
+SHALL run with a new working directory and a new `HOME` in Igor's state directory, and Igor SHALL
+remove both after the call.
+
+#### Scenario: The check's seat is the one igor run makes
 
 - **WHEN** `igor run`, which makes no seat probe (#171), makes its startup check
 - **THEN** the check spends, through the gate, the run's implicit local seat, the one seat
@@ -646,19 +676,49 @@ the call. With no seat to spend, Igor SHALL start, and check once a probe or the
 
 ### Requirement: A refused startup probe stops the start
 
-Under `igor serve`, where the startup check is a seat's first probe and a directory keeps #143 from
-spawning it, Igor SHALL refuse to start, naming the directory and what is wrong with it, and exit
-78, as an exception to #143's *A seat probe not spawned is recorded as one that errored*. Igor
-refuses rather than wait for the next probe because a person has to fix the directory first.
+Under `igor serve`, where the startup check is a seat's probe and #143 does not spawn it because of
+a directory, Igor SHALL refuse to start, naming the directory and what is wrong with it, and exit
+78. This also covers a probe of a seat that has a reading, as an exception to #143's *A crossing
+probe that reads nothing leaves the old reading*, because a person has to fix the directory.
 
 #### Scenario: A probe #143 does not spawn stops the start
 
-- **WHEN** the startup check is a seat's first seat probe under `igor serve`, and #143 does not
-  spawn it, because a directory fails #143's *Every directory above a seat probe is checked before
-  it is spawned* or one of the probe's own two directories cannot be created
+- **WHEN** the startup check is a seat's probe under `igor serve`, and #143 does not spawn it,
+  because a directory fails #143's *Every directory above a seat probe is checked before it is
+  spawned* or one of the probe's own two directories cannot be created
 - **THEN** Igor refuses to start, naming that directory and what is wrong with it, rather than
   wait for a later seat probe
 - **AND** the process exits with status 78
+
+#### Scenario: A crossing probe that is not spawned stops the start
+
+- **WHEN** the startup check is the probe #143 makes of a seat before Igor draws on it again, once
+  the share of the seat it may use has risen past the seat's last reading, and #143 does not spawn
+  it because of a directory
+- **THEN** Igor refuses to start, and does not start on the reading the seat already had
+
+### Requirement: A probe never spawned does not delay a startup check
+
+A probe that #143's *A seat probe not spawned is recorded as one that errored* marks as not spawned
+SHALL NOT delay a startup check, as an exception to #143's *The hourly limit and the five-hour
+back-off hold a seat probe off*. No call was made, so there is nothing to limit.
+
+#### Scenario: A person who fixes the directory gets the check at once
+
+- **WHEN** Igor refused to start because a directory kept it from spawning the startup check's probe
+  of a seat with no reading, and a person fixes the directory and starts Igor again a minute later
+- **THEN** Igor makes the startup check at once, as a probe of that seat
+
+#### Scenario: A probe a running Igor could not spawn does not delay the next check
+
+- **WHEN** a running Igor recorded a probe as not spawned an hour and a half ago, and a person fixes
+  the directory and restarts Igor
+- **THEN** the startup check is made at once, with no wait for the five-hour back-off
+
+#### Scenario: A probe that was made still delays the check's probe
+
+- **WHEN** Igor starts, and a probe of its only seat was spawned half an hour ago
+- **THEN** #143's hourly limit holds the startup check's probe of that seat off, as it holds any
 
 ### Requirement: Igor refuses a skills directory that is empty or holds more than skills
 
@@ -670,7 +730,7 @@ anything besides `plugin.json`, or when `plugin.json` holds any key besides `nam
 
 #### Scenario: An empty skills directory stops the start
 
-- **WHEN** `<skills_dir>/skills/` is missing or holds no entry
+- **WHEN** `<skills_dir>/skills/` is missing, is empty, or holds only entries with no `SKILL.md`
 - **THEN** Igor refuses to start, naming that path, and makes no call
 - **AND** the process exits with status 78
 
@@ -706,7 +766,8 @@ and the check passes on the list alone.
 
 - **WHEN** every installed skill loads, and each skill's entry resolves into a git clone Igor
   trusts
-- **THEN** Igor reports each skill with the commit its files come from
+- **THEN** Igor reports each skill with its clone's commit
+- **AND** where Igor writes the commit, it says that the skill's files were not compared with it
 
 #### Scenario: A root-owned clone's commit is read
 
