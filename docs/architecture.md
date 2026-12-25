@@ -1458,9 +1458,11 @@ the refusal, from the run's envelope as #39 built, as a 100% observation of the 
 until that window resets or a newer reading shows room. The gate checks it against the line as it
 checks any reading. Unlike a stream reading, it needs no `rate_limit_event`.
 
-**A seat that a reading holds is probed once an hour.** The provider sometimes returns a seat's usage
-to 0 before the window's reset. Nothing else runs on a refused seat, or on one at its line, so only
-a probe can notice. A seat spending extra usage is not probed, because the probe could cost money.
+**A seat that a reading holds is probed once an hour.** The provider sometimes returns a seat's
+usage to 0 before the window's reset. Igor starts no work on a refused seat, or on one at the line
+of every role that may use it, so only a probe can notice. A seat whose reading puts a role at its
+`budget_share` ceiling is probed too, since a lower reading lets the role start work on it again. A
+seat spending extra usage is not probed, because the probe could cost money.
 
 **A probe counts toward and clears the seat's credential condition.** That condition,
 `seat:<id>:credential`, is rebuilt from the execution log, and a run the provider refuses for its

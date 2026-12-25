@@ -71,9 +71,11 @@
       Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner
       any result that differs.
-      - The probe as specified, last measured on 2.1.358 (task 6.0a). If #174 (`pinned-skills`), which
-        adds arguments to every call Igor makes, is built by then and its final arguments differ from
-        the ones measured, measure with its final arguments.
+      - The probe as specified, last measured on 2.1.358 (task 6.0a), and the `apiKeySource` its
+        `init` line reports, last measured on 2.1.303. It was `none` although the token worked,
+        which is why only a `rate_limit_event` shows that a token answered. If #174
+        (`pinned-skills`), which adds arguments to every call Igor makes, is built by then and its
+        final arguments differ from the ones measured, measure with its final arguments.
       - What a call loads from the directories above the one it runs in, last measured on 2.1.303.
       - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
         an Ultra seat (2026-12-25), so the seat probe is needed. If Igor will run a later release,
@@ -255,16 +257,17 @@
       got an event, was refused for a usage limit or was answered with an authentication failure. A
       probe is due for any one of these reasons: a window the seat has (4.1a) has no unexpired
       `usage` or `stream` observation; the gate holds the seat for this process's role on a reading
-      at 100%, or at or past the line (*A seat held by a reading is probed once an hour*); or task
-      6.7 asks for one, for an open credential condition. Where a probe is due but something in the
-      list before those reasons holds it off, make the probe once nothing does (*A seat probe that
-      was held off is made once nothing holds it off*). Build the overage exclusion on the flag
-      without waiting for 1.4: if the flag means something else, the cost is a seat not probed until
-      a window resets, where probing a seat that is spending extra usage could cost money. Skip a
-      seat whose token is not available. Until #171's code lands, also skip a seat that names no
-      token. #171's code refuses such a seat, so this second skip never fires after that and does no
-      harm. #171 leaves it in place, and #175's task 1.10 removes it along with the live `/usage`
-      read; task 16.4 checks that it does
+      at 100%, at or past the line, or that puts the role at its `budget_share` ceiling (*A seat
+      held by a reading is probed once an hour*); or task 6.7 asks for one, for an open credential
+      condition. Where a probe is due but the overage flag, the hourly limit, a running probe or the
+      five-hour back-off holds it off, make the probe once none does (*A seat probe that was held
+      off is made once nothing holds it off*). Build the overage exclusion on the flag without
+      waiting for 1.4: if the flag means something else, the cost is a seat not probed until a
+      window resets, where probing a seat that is spending extra usage could cost money. Skip a seat
+      whose token is not available. Until #171's code lands, also skip a seat that names no token.
+      #171's code refuses such a seat, so this second skip never fires after that and does no harm.
+      #171 leaves it in place, and #175's task 1.10 removes it along with the live `/usage` read;
+      this change's task 16.4 checks that #175's task does so
 - [ ] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
       worker's (§6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
       worker user resets `HOME` to that user's home, which would undo the empty `HOME` below,
@@ -285,18 +288,19 @@
       a seat's spend and derives its capacity take `seat-probe` rows as well. `observes` in `src/conditions.ts` needs no change: it
       already ignores a row of any kind but `check`. Test that such a row neither opens nor
       clears any condition, and changes no count. Where 6.7 has a probe write a `check` row too, that is a second row, with no cost. Record no observation when no event arrived
-- [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe
-      that a limit held off is made as soon as no limit holds it off; the probe runs with an empty `HOME`, the
-      cheapest model, the trivial prompt and no tools; a seat with both windows unexpired
-      is not probed to read it; a probe this process started and is still running is not doubled; an overage seat is not probed until the reset; a refused seat, and one whose reading is past
-      its line, are each probed once an hour, and a lower reading from that probe lets work start;
-      a refused seat whose probe is refused again stays shut and is probed again an hour later, with no five-hour back-off;
-      the hourly bound and the
-      five-hour back-off hold; a probe's cost is recorded as a probe; a probe with no event
-      records nothing and is not retried in a loop; another Igor's probe within the hour holds
-      this one off; the probe's cost appears in `igor budget`'s spend; the probe runs from an
-      empty directory, and refuses one with a `.claude` directory above it (6.9 tests the rest of
-      the directory check)
+- [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe that a limit held off is
+      made as soon as no limit holds it off; the probe runs with an empty `HOME`, the cheapest
+      model, the trivial prompt and no tools; a seat with an unexpired reading of both windows is
+      not probed for want of a reading; a probe this process started and is still running is not
+      doubled; an overage seat is not probed until the reset; a refused seat, one whose reading is
+      past its line, and one whose role is at its `budget_share` ceiling are each probed once an
+      hour, and a lower reading from that probe lets work start; a refused seat whose probe is
+      refused again stays shut and is probed again an hour later, with no five-hour back-off; the
+      hourly bound and the five-hour back-off hold; a probe's cost is recorded as a probe; a probe
+      with no event records no reading and is not retried in a loop; another Igor's probe within the
+      hour holds this one off; the probe's cost appears in `igor budget`'s spend; the probe runs
+      from an empty directory, and refuses one with a `.claude` directory above it (6.9 tests the
+      rest of the directory check)
 - [ ] 6.5 `igor budget` marks a figure that came from a probe as such, says that a seat was probed and
       returned nothing, or says that its probe was not spawned and that the log names the cause, so
       an operator can tell these from a seat nothing has read. **May be

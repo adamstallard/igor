@@ -62,7 +62,8 @@ window's reset, only where the run that carried it ended in error.
 
 #### Scenario: A rejection the run finished around is not a refusal
 
-- **WHEN** a run's last event has status `rejected` and the run's terminal envelope reports success
+- **WHEN** a run's last event has status `rejected` and the run's terminal envelope, the
+  JSON result it prints as it exits, reports success
 - **THEN** its observations are recorded at the figures the event gives, not as a refusal
 
 ### Requirement: Every model session of an item's work yields a reading
@@ -274,8 +275,8 @@ probe a seat whose token it holds when any of these is true:
 
 - a window has no unexpired `usage` or `stream` reading, save as *A seat with no session window
   is judged on its week alone* says;
-- the gate starts no work on it because of a reading, under *A seat held by a reading is probed once an
-  hour*;
+- a reading of it keeps the gate from starting a role's work on it, under *A seat held by a reading
+  is probed once an hour*;
 - its credential condition is open: then once an hour.
 
 #### Scenario: A reserved seat with no reading is probed
@@ -293,8 +294,8 @@ probe a seat whose token it holds when any of these is true:
 
 #### Scenario: A seat with an unexpired reading of every window is not probed
 
-- **WHEN** a seat has an unexpired reading of both its windows, each is below its line, and the seat
-  has no open credential condition
+- **WHEN** a seat has an unexpired reading of both its windows, each is below its line and puts no
+  role at its `budget_share` ceiling, and the seat has no open credential condition
 - **THEN** no probe is made on it
 
 #### Scenario: A probe never runs on a person's machine
@@ -381,13 +382,20 @@ holds until the session's reset.
 ### Requirement: The log records that an event showed no session window
 
 A week observation recorded from an event SHALL record whether that event showed no session window
-or reported one, so that an Igor that restarts knows from the log which windows the seat has. An
-observation that records nothing about it SHALL NOT count as showing that a seat has none.
+or reported one, so that an Igor that restarts knows from the log which windows the seat has. That
+record SHALL count until a newer event of the seat shows otherwise, even after the observation's own
+reset has passed, when its figure no longer counts. An observation without that record SHALL NOT
+count as showing that a seat has no session window.
 
 #### Scenario: A restarted Igor still judges the seat on its week
 
 - **WHEN** a seat's newest event showed no session window, and the Igor restarts
 - **THEN** the Igor judges the seat on its week alone, with no probe made to learn it again
+
+#### Scenario: The record outlives the week's reset
+
+- **WHEN** a seat's newest event showed no session window, and the week it reported has since reset
+- **THEN** a probe is due for want of a week reading, and none for want of a session reading
 
 #### Scenario: An observation without the record shows nothing
 
@@ -396,10 +404,10 @@ observation that records nothing about it SHALL NOT count as showing that a seat
 
 ### Requirement: A seat held by a reading is probed once an hour
 
-While a reading of a window keeps the gate from starting a role's work on a seat, because it is at
-100% or at or past the line the gate checks for the role, the seat SHALL be due a probe once an
-hour. The provider sometimes returns a seat's usage to 0 before its window resets, and only a new
-reading shows it.
+While a reading of a window keeps the gate from starting a role's work on a seat, the seat SHALL be
+due a probe once an hour. A reading does so where it is at 100%, where it is at or past the line the
+gate checks for the role, or where it puts the role at its `budget_share` ceiling. The provider
+sometimes returns a seat's usage to 0 before its window resets, and only a new reading shows it.
 
 #### Scenario: A refused seat is probed hourly
 
@@ -412,6 +420,14 @@ reading shows it.
 - **WHEN** a seat's week reading is past the week's line, and the seat was last probed an hour ago
 - **THEN** the seat is probed
 - **AND** where the probe reads the week below its line, work may start on the seat
+
+#### Scenario: A seat whose role is at its ceiling is probed hourly
+
+- **WHEN** a seat's readings are below their lines, a role's `budget_share` ceiling for the week,
+  measured against the seat's week reading, is reached, and the seat was last probed an hour ago
+- **THEN** that role's `igor serve` process probes the seat
+- **AND** where the probe reads the week at 0%, the role is below its ceiling and may start work on
+  the seat
 
 #### Scenario: A refused probe leaves the window shut
 
@@ -1034,6 +1050,11 @@ reserve 0, and any seat MAY declare one, a seat that nobody works on included.
 
 - **WHEN** a seat declares a reserve of 1
 - **THEN** configuration is valid
+
+#### Scenario: A seat reserve out of range is refused
+
+- **WHEN** a seat declares a reserve of 1.2 or of -0.1
+- **THEN** validation fails, naming the seat and the value
 
 ### Requirement: A window's reserve line is 1 − r × remaining
 

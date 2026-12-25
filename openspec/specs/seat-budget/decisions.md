@@ -48,16 +48,19 @@
   Evidence: a haiku call with the arguments a probe passes, `--tools ""`, `--setting-sources user` and `--strict-mcp-config` among them, from an empty directory with an empty `HOME`, got one event with both windows, and so did the same call with `--plugin-dir` and a plugin of one skill; each sent 3,767 input tokens, and they cost $0.00072 and $0.00011, the second less because it read its prompt from the cache, measured on Claude Code 2.1.358 on 2026-12-25 on a Pro seat, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat held by a reading is probed once an hour.**
   The provider sometimes returns a seat's five-hour or seven-day usage to 0 while the window keeps
-  its reset time. Nothing runs on a seat that a reading holds, so without a probe that seat would
-  sit idle until the reset, up to a week, with room on it. The probe is hourly even where the
-  provider refuses it for a usage limit, because a refusal shows that the window is still full. A
-  probe that fails in any other way without an event shows nothing about the window, so the
-  five-hour back-off still follows it, and usage returned to 0 can then go unseen for that long.
-  What a refused probe costs has not been measured. When the line rises past the reading that held a
-  seat, the gate decides on that reading and makes no further probe. The hourly probe normally keeps
-  that reading recent. The cost comes after the Igor server was down, or after a probe that read
-  nothing: each Igor process can start one item on an older reading, from before the seat's owner
-  used more of it. That item's run then brings a new reading.
+  its reset time. While a reading keeps a role off a seat, that role makes no run there that would
+  read the seat again. Without a probe it could wait until the reset, up to a week, with room on the
+  seat. This holds for a role at its `budget_share` ceiling too: the ceiling is measured against the
+  seat's reading, so a lower reading lifts it. Where other roles still run on that seat, their runs
+  read it as well, and the hourly probe is one more reading, for less than $0.001. The probe is
+  hourly even where the provider refuses it for a usage limit, because a refusal shows that the
+  window is still full. A probe that fails in any other way without an event shows nothing about the
+  window, so no further probe is made for five hours, and usage returned to 0 can then go unseen for
+  that long. What a refused probe costs has not been measured. When the line rises past the reading
+  that held a seat, the gate decides on that reading and makes no further probe. The hourly probe
+  normally keeps that reading recent. That has a drawback after the Igor server was down, or after a
+  probe that read nothing: each Igor process can start one item on an older reading, from before the
+  seat's owner used more of it. That item's run then brings a new reading.
   Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
   report any, can spend a probe's cost as extra usage. That probe's reading then reports extra
   usage, and no further probe is made until the window resets. The reported capacity is the spend
@@ -67,6 +70,7 @@
   limits: the only separate limit seen is for a model Igor doesn't run. If Igor ever runs a model
   with a limit of its own, seat probes have to use that model.
   Evidence: the repository's owner reports that after an early reset the usage drops and the window keeps its reset time; no reading has been captured across one, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: Anthropic's help centre says of the limit reset it offered until 2026-12-24 that it clears a plan's five-hour and weekly usage and that "your usual reset times don't change", read on 2026-12-25, [Holiday 2026 usage promotion](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion)
 - **Rationale: A seat with no session window is judged on its week alone.**
   Some accounts have no five-hour limit. Without this rule, a reserved seat on such an account would
   never be drawn on, because its session would never be read. A missing five-hour window means that
