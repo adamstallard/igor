@@ -323,9 +323,8 @@ seat that does not list it is refused at load, naming the seat file to change. O
 the one with the most headroom:
 
 1. **Eligible** means every other rule lets this role spend on the seat now. Those rules belong
-   to #143 (the line; the probe made when the line rises past a seat's last reading, so a seat held at its
-   line is read again before it is drawn on; extra usage;
-   a missing reading), to
+   to #143 (the line, set by *A window's reserve line is 1 − r × remaining*; extra usage, by *A
+   seat spending extra usage has no headroom*; a missing reading), to
    `budget_share`, and to #101 (an open condition on the seat, such as a refused credential or a
    token that cannot be decrypted). Seat-budget's *A role with no eligible seat stops only on conditions no read clears*
    cites #143's *A role has a seat it can spend when the gate would choose one now* for those rules and restates none. A seat under
@@ -600,7 +599,7 @@ rules, or because it is cheap to reverse.
   allows, the proxy URL's user info. A title names a
   requirement and its body states the rule. Renaming one would change #216's task 5.1 and other
   changes' citations for no gain in correctness, and a later rename costs no more.
-- **Decision records are left to spec-check's archive pass**, as #143 leaves its own. A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. `design.md` does not give the reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope*: the `stuck-conditions` decision record is where it belongs.
+- **Decision records are left to spec-check's archive pass.** A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. The reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope* is not in `design.md`, so whoever archives this change checks that the `stuck-conditions` decision record holds it.
 
 ## Reasoning the requirements do not carry
 

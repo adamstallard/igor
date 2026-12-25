@@ -71,10 +71,11 @@ contradicts it, and then `design.md` records the measurement.
       A file under seats/ has a name that is not a seat id, so it declares no seat. `igor doctor` names it.
       ```
 
-      A malformed file whose `roles` reads as a list of known roles serves them, ineligibly; while
-      a malformed file whose `roles` cannot be read is present, a role no other seat file lists is
-      not refused at load and hands off naming the open conditions. A role whose `seat:` names a
-      malformed file's seat is not refused. Tests: the scenarios of the requirement
+      A malformed file whose `roles` reads as a list of known roles serves them, ineligibly. A
+      file whose `roles` cannot be read, or whose name is not a seat id, may be meant for any role.
+      So as long as one is present, a role that no seat file is known to list is not refused at
+      load, and hands off naming the open conditions. A role whose `seat:` names a malformed file's
+      seat is not refused. Tests: the scenarios of the requirement
 - [ ] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
       lore checkout is refused at load, worded so:
@@ -959,10 +960,10 @@ its requirements and adds requirements that except four others. Build each again
       - #75: *A refusal with no seat behind it records nothing*, *A refusal with no seat stops the
         stage too*, and "whether or not a seat was named for it" in *One refusal is one observation,
         however many calls met it*;
-      - #113: the reason "since such a role spends through a stored login" in *A role with no seat*,
-        which #110 asks #113 to cut;
-      - #143: *A seat naming no token is not held at its crossing* and *A seat that cannot be probed
-        reports its cooldown*, in both of which the seat names no token;
+      - #113: in *A role with no seat*, the line saying that the finding holds "even where
+        `seat-budget` lets the deployment run with no seats, since such a role spends through a
+        stored login";
+      - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
       - #217: *A credential handed to a worker is redacted*, whose seat names no token
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
