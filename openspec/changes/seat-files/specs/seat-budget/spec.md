@@ -100,6 +100,9 @@ id.
   remaining window* does not allow, and `seats/adam.yaml` is well formed
 - **THEN** the configuration loads, `bob` is never chosen or probed, and `seat:bob:file` opens
 - **AND** `igor doctor` shows the refusal naming `seats/bob.yaml`, `reserve` and `50`
+- **AND** only this file's validation fails, not the configuration's, an exception to *A seat
+  reserve out of range is refused*, a scenario of *A seat's reserve is a fraction of its remaining
+  window*
 
 #### Scenario: A fixed seat file clears its condition
 
@@ -344,8 +347,10 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
 
 - **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
   `seats/bob.yaml` does not exist
-- **THEN** before reading the token, the command asks for the reserve, saying it is the share of
-  each usage window Igors leave for the holder, from 0 to 1, and asks again until it gets one
+- **THEN** before reading the token, the command asks for the reserve, saying it is how
+  much of each usage window Igors try to leave for the holder, from 0 to 1, that it shrinks as the
+  window's time runs out, and that runs already under way can go past it
+- **AND** it asks again until it gets a number from 0 to 1
 - **AND** it asks for the roles, listing those the default branch defines and saying the seat
   serves only the roles named
 - **AND** the seat file it writes carries the answers

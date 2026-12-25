@@ -651,12 +651,14 @@ names one, because spending early is not waste when the work is there. At 1 the 
 held back just after its reset and released evenly across its length, so the window is spent
 evenly.
 
-**The texts a lender reads say that some runs may use part of the reserve**, namely a run whose main
-work is done, to fix problems a check finds in that work and to check the fix. Those texts are the
-prompt for the reserve, the comment in the seat file and the notice comment (tasks 7.1b, 7.3 and
-10.1). #150's *A call admitted with the run before it may spend into the reserve* allows that use,
-and #150 is built after this change. The texts say it from the first lent seat, because nothing asks
-a lender again once #150 is built.
+**The texts a lender reads say that runs under way can go past the reserve, and not which runs.**
+Those texts are the prompt for the reserve, the comment in the seat file and the notice comment
+(tasks 7.1b, 7.3 and 10.1). Under #143 a worker already running when the seat reaches its line
+finishes its run. #150, built after this change, also lets a run make some model calls past the
+reserve once its worker has finished, such as a fix round (*A call admitted with the run before it
+may spend into the reserve*). The three texts stay true either way, which matters because a lender
+agrees to these texts when lending, and nothing asks for that agreement again once #150 is built.
+`docs/seats.md` gives the details, so a change to them edits one page.
 
 **`budget_share` is a ceiling, not a reservation.** The reading counts the owner's use too, so on a
 shared seat a role reaches its ceiling sooner than its own spend alone would carry it, which errs

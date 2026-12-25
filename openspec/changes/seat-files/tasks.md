@@ -50,7 +50,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       seats/<file>: the filename is the seat's id, so a seat file does not declare `id`
       seats/<file>: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit
-      seats/<id>.yaml: `reserve` is <given>. It must be a number from 0 to 1, the share of each window that Igors leave for you
+      seats/<id>.yaml: `reserve` is <given>. It must be a number from 0 to 1: how much of each usage window Igors try to leave for the seat's holder
       seats/<id>.yaml: `roles` is required: the list of roles this seat serves, which may be empty
       seats/<id>.yaml lists role "<role>", which has no file under roles/. The roles that have one: <names>
       seats/<id>.yaml lists "<role>", the org base, which is not a role a seat serves. Roles: <names>
@@ -355,7 +355,7 @@ contradicts it, and then `design.md` records the measurement.
       may reword it:
 
       ```
-      Reserve: the share of each usage window Igors leave for you, from 0 to 1. 0 lets Igors use the whole window; 0.5 keeps half of it for you. The one exception: a run that has done its work may use some of your share to fix problems a check finds in that work, and to check the fix.
+      Reserve: how much of each usage window Igors try to leave for you, from 0 to 1. It shrinks steadily as the window's time runs out: 0.5 keeps half the window for you at its start, a quarter halfway through, and nothing by its end. 0 keeps nothing. Runs already under way can go past it. docs/seats.md has the details.
       Reserve:
       ```
 
@@ -399,8 +399,8 @@ contradicts it, and then `design.md` records the measurement.
       # To withdraw, or to stop any use you did not agree to, revoke the token at Anthropic,
       # which stops the seat. See docs/seats.md.
       owner: <login>
-      # The share of each window Igors leave for you, from 0 to 1. A run that has done its work
-      # may use some of it to fix problems a check finds in that work, and to check the fix.
+      # How much of each usage window Igors try to leave for you, from 0 to 1. It shrinks steadily
+      # as the window's time runs out, and runs already under way can go past it.
       reserve: <r>
       # The roles that may draw on this seat.
       roles: [<roles>]
@@ -632,6 +632,17 @@ leaks.
       ```
 - [ ] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
       line (#143) and choice by headroom, with no pool and no listed order
+- [ ] 9.8a `docs/seats.md` gives the details of the reserve that `igor seat add`'s prompt points to
+      (7.1b). Keep what #143's version of the page says of them:
+      - how much of a window Igors leave at each moment, with its table;
+      - that the same holds for the five-hour window and the week, or for the week alone where the
+        account has no five-hour limit;
+      - that a run already under way finishes even when the seat reaches its *line*, the point at
+        which Igors start no new work on it, so each worker using the seat can go past the line by about one run.
+
+      Leave out the model calls #150 lets an item's run make past the reserve once its worker has
+      finished, such as a fix round. #150 is built later, and #150's own task 12.4 adds them to
+      the page
 - [ ] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
       environment, with the shell wrapper `docs/deployment.md` keeps (9.3); `token_command` and
       `token_file` go. *Budgets* loses `pools:` and `pool:engineering`, and its sample `igor budget`
@@ -807,7 +818,7 @@ leaks.
                 done < "$RUNNER_TEMP/paths"
                 [[ ${#lines[@]} -eq 0 ]] && exit "$failed"
                 body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
-                body+="Your seat serves the roles and keeps the reserve its file states, except that a run that has done its work may use some of the reserve to fix problems a check finds in that work, and to check the fix. "
+                body+="Your seat serves the roles its file on the default branch states, and Igors try to leave you the reserve stated there, though runs already under way can go past it. "
                 body+="If you don't agree to this change, say so here. "
                 body+="To stop your seat being used at all, revoke its token at Anthropic, whatever this change does."
                 gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
@@ -823,7 +834,7 @@ leaks.
       `uses:` step and no `actions/checkout`; and no expression in it reads
       `github.event.pull_request.head`
 - [ ] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
-      for GitHub's: each scenario of three groups of requirements: *A pull request that
+      for GitHub's: each scenario of these requirements: *A pull request that
       changes a seat file mentions that seat's owner*; *A push changes a seat file only where the
       pull request does*; and every one whose title begins *The seat-notice workflow* or *A
       seat-file notice*. Test too a path such as `seats/$(touch x).yaml` or one containing a space,
@@ -962,9 +973,22 @@ its requirements and adds requirements that except four others. Build each again
         however many calls met it*;
       - #113: in *A role with no seat*, the line saying that the finding holds "even where
         `seat-budget` lets the deployment run with no seats, since such a role spends through a
-        stored login";
+        stored login"; and in *A base is not checked as a role*, the words "and a role would have
+        to name one", since no role has to name a seat;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
       - #217: *A credential handed to a worker is redacted*, whose seat names no token
+- [ ] 13.2a In the archive commit, correct the entry *Rationale: A proxy URL in the Igor's environment
+      is registered each time credential redaction runs* in
+      `openspec/specs/task-execution/decisions.md`, which #217 adds. Two things in it
+      become wrong. It cites the worker-environment requirement by the title this change
+      removes, and it says that requirement counts no network setting as a credential, where this
+      change's text counts a proxy URL's user info as one. Replace the first two sentences of its
+      second paragraph, from "Under the requirement" to "can then hold too.", with this text, which may be
+      reworded:
+
+      ```text
+      Under the requirement *The worker is given an explicit environment holding no credential but its seat's token*, the Igor forwards the network settings of the machine it runs on to a worker. One of them, a proxy URL, can hold a password. That requirement allows the password in the worker's environment as a credential besides the token, and a worker's output can then hold it too.
+      ```
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios
