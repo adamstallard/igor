@@ -10,6 +10,12 @@
 - **Unmeasured: the cost of review data in discovery** (task 3.4). Task 3.4 records the
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
+- **Unmeasured: how a pull request's head behaves just after a merge and just after a push**
+  (task 1.4). *A run record's commit has landed once its pull request held it* assumes two things: a
+  commit pushed after a merge does not move the pull request's head, and a push to an open pull
+  request shows as its head within minutes. If either is wrong, the loop misjudges whether a run's
+  push arrived. Task 1.4 says which results are bad and what to do then.
+
 
 ## What a change that adds a publishing step has to provide
 

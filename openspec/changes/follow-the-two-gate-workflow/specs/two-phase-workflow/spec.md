@@ -1217,6 +1217,13 @@ next run on the artifact asks for the head it pushes.
 - **THEN** no later cycle requests review for the run's commit, and the record closes
 - **AND** the next run on the artifact requests review for the head it pushes
 
+#### Scenario: A change request given after the push replaces the review request
+
+- **WHEN** a revision's run is killed after its push and before its review request, and a person
+  whose review counts then requests changes on the pushed head
+- **THEN** no later cycle requests review for the run's commit, and the record closes
+- **AND** the change request starts a revision, which requests review for the head it pushes
+
 ### Requirement: A review request asks each person not yet asked
 
 Of the people with authority that the run record names, the loop SHALL ask each one, except a person
@@ -1992,11 +1999,11 @@ failed.
 ### Requirement: A review that a run's own commit ended is requested again
 
 Where a person whose review counts reviewed during a run, after the review the run answers, and
-the
-run's push or a late finish's link commit ended that review, whoever makes the review request SHALL ask them
-too, and the body SHALL say commits landed after their
-review. A mention's run SHALL make this request after its reply. A catch-up whose worker resolved a
-conflict is such a run too, and SHALL ask each person whose current review its merge ended.
+the run's push or a late finish's link commit ended that review, the review
+request SHALL go to them too. Where the push ended it, the pull request's body SHALL say commits
+landed after their review. A mention's run SHALL ask after its reply. A catch-up whose worker
+resolved a conflict is such a run too, and SHALL ask each person whose current review its merge
+ended.
 
 #### Scenario: A change request overtaken by the archive is not lost
 
@@ -2019,6 +2026,13 @@ conflict is such a run too, and SHALL ask each person whose current review its m
   a review while a revision's read runs
 - **THEN** the run's review request goes to that person as well, and the body says that the
   run's commits landed after their review
+
+#### Scenario: A review that a link commit ended leaves the body as it is
+
+- **WHEN** a person whose review counts reviews the head a phase two pushed, before a late finish
+  pushes the commit linking the follow-up issues
+- **THEN** the late finish asks that person to review again
+- **AND** the body says nothing of it, since the run settled the body's text before its push
 
 #### Scenario: A mention's run asks only the reviewer whose review it ended
 
