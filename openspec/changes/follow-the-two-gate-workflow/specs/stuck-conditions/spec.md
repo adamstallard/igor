@@ -128,9 +128,9 @@ does only as its probe, after any held mention *A held mention probes the condit
 ### Requirement: No answer-only or filing mention is held for the spec-check condition
 
 While the spec-check condition stops an instance, each mention that may get work
-(`directed-interaction`'s *A mention narrows what an Igor may do*) SHALL go to triage, as under
-*Under a refused-command condition a mention is held only once triage gives it work*. Each
-given more than an answer or an issue to file SHALL be held, with the pause reply, and no other: an exception to
+(`directed-interaction`'s *A mention narrows what an Igor may do*) SHALL go to triage. Only one given more
+than an answer or an issue to file SHALL be held, with a pause reply where *Under a refused-command
+condition a mention is held only once triage gives it work* gives one: an exception to
 *A held mention is held for the highest-ranked of its causes*, which holds every mention.
 
 #### Scenario: A question asked on a host without spec-check is answered

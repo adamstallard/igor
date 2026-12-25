@@ -884,8 +884,8 @@ SHALL hold back none of the run's remaining steps.
 
 - **WHEN** phase two runs on a fresh `-build` branch with no pull request open, and its
   archive step leaves `follow-up-issues.md` as a symbolic link
-- **THEN** the run pushes its branch without the archive commit, the Igor hands off on the item naming
-  the file and the branch, and no pull request is opened
+- **THEN** the Igor first hands off on the item, naming the file and the branch the run is about to push
+- **AND** the run then pushes that branch without the archive commit, and opens no pull request
 
 ### Requirement: Text a run wrote is shown in a body as text
 
@@ -1301,7 +1301,8 @@ next run on the artifact asks for the head it pushes.
 
 Of the people with authority that the run record names, the loop SHALL ask each one, except a person
 who since the run's push was asked, has reviewed or was logged as refused by the code host. It SHALL
-also ask each person whom *A review that a run's own commit ended is requested again* adds. Where a person's
+also ask each person whom *A review that a run's own commit ended is requested again* or *A catch-up
+that resolved a conflict asks again* adds. Where a person's
 permission cannot be read, the request SHALL count as not yet made.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
@@ -2063,14 +2064,28 @@ failed.
   fails
 - **THEN** the read's run is given no file for it, and the pull request's body names the issue
 
+### Requirement: A catch-up that resolved a conflict asks again
+
+Where a catch-up's worker resolved a conflict, the run SHALL make any read that is then due, and only
+then push, and SHALL request review from each person whose current review its merge ended. The pull request's body
+SHALL say that the merge ended their review.
+
+#### Scenario: An approver is asked again after a resolved conflict
+
+- **WHEN** an approved phase-one artifact cannot merge, and a catch-up's worker resolves the
+  conflict
+- **THEN** the catch-up requests review from the approver, and the body says that the merge ended
+  their approval
+- **AND** where the resolved merge makes a read due, the catch-up records that read before it pushes and
+  asks
+
 ### Requirement: A review that a run's own commit ended is requested again
 
 Where a person whose review counts reviewed during a run, after the review the run answers, and
 the run's push or a late finish's link commit ended that review, the review
 request SHALL go to them too. Where the push ended it, the pull request's body SHALL say commits
-landed after their review. A mention's run SHALL ask after its reply. A catch-up whose worker
-resolved a conflict is such a run too, and SHALL ask each person whose current review its merge
-ended.
+landed after their review. A mention's run SHALL make that request after it
+posts its reply.
 
 #### Scenario: A change request overtaken by the archive is not lost
 
@@ -2079,13 +2094,6 @@ ended.
 - **THEN** that person is asked to review again and the body says why
 - **AND** the change request, being no longer current, starts no revision; a new review of
   theirs is acted on as any review is
-
-#### Scenario: An approver is asked again after a resolved conflict
-
-- **WHEN** an approved phase-one artifact cannot merge, a catch-up's worker resolves the conflict, and
-  no read falls due
-- **THEN** the catch-up requests review from the approver, and the body says that the merge ended
-  their approval
 
 #### Scenario: A review submitted during a revision is not lost
 
@@ -2553,6 +2561,20 @@ archive step, and each model step another change in force adds before a push.
 - **WHEN** a run's fix round runs on a seat, and that seat's file is removed
 - **THEN** #171 ends the fix round as it ends a worker on that seat, and the run goes on as the cause
   table's row for a removed seat file has it
+
+### Requirement: The rules name each end without publishing
+
+A two-phase run *ends without publishing* only where a requirement of this capability says so in
+those words, or where *The cause table decides how a run goes on* gives its end as *unpublished*. Any other
+run that publishes nothing, such as one with nothing to publish or one stopped under *Phase one keeps
+worker-user's stops on a path it drops*, SHALL end as its own rule says, with the handoff that
+rule requires.
+
+#### Scenario: A run that a path stops still hands off
+
+- **WHEN** a phase-one run holds its claim, and its worker leaves a path that execution cannot read
+- **THEN** nothing is published, and the item is handed off as #120 requires, since no rule calls that an
+  end without publishing
 
 ### Requirement: A run that ends without publishing is started over
 
@@ -3185,8 +3207,8 @@ what #175 has the Igor place there itself, such as the worker's index copy under
 
 ### Requirement: Findings get one fix round, and what remains is reported
 
-Where a run's first read reports findings, the loop SHALL start one new worker run, the fix round, and
-give it the findings as untrusted data. The fix round may change the tree only as a worker's run
+Where the first read a run makes before any archive reports findings, the loop SHALL start one new worker run, the
+fix round, and give it the findings as untrusted data. The fix round may change the tree only as a worker's run
 in that phase may: at phase one, only the paths phase one publishes. The loop SHALL then start
 the read again, SHALL list every finding of that second read in the pull request's body, and
 SHALL start no second fix round.

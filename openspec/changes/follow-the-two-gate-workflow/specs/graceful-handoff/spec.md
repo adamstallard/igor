@@ -19,7 +19,9 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 
 When a two-phase run ends without publishing, the Igor SHALL post only the handoff that
 `two-phase-workflow`'s *The cause table decides how a run goes on* or *Repeated unfinished ends hand the item off*
-gives, where one does: an exception to *An Igor never goes silent on a claimed item*.
+gives, where one does. Where neither does, it SHALL post none, although
+*An Igor never goes silent on a claimed item* asks for a handoff, and so does `seat-budget` where a
+role has no seat left to spend.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 

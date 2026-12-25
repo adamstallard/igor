@@ -14,22 +14,12 @@ Code is cited by file and name; line numbers drift.
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
       issue #24 ← PR #25); `openspec/specs/two-phase-workflow/decisions.md` holds both
-- [ ] 1.4 Before 13.25, the task that tells whether a run's commit reached its pull request, is
-      built, measure two things on a scratch repository (`adamstallard/igor-throwaway-tests`
-      served for the facts already measured), ten tries each, and record them in
-      `design.md`, *Measured*. First, that a commit pushed right after a merge leaves the pull
-      request's `headRefOid` at the merged head. Second, how long after a push to an open pull
-      request `headRefOid` still gives the old head.
-      The first is bad if in any try `headRefOid` moves to the commit pushed after the merge. The
-      second is bad if in any try it still gives the old head after five minutes: a run rereads
-      `headRefOid` after its push for longer than the delay measured here, and a longer wait would
-      keep its item claimed too long. On a bad result, don't build 13.25, or any task that uses
-      its test of whether an artifact is past phase one. Look for another way for the loop to tell that a run's commit
-      reached the pull request, and put it into the requirement *A run record's commit has landed once its
-      pull request held it* and into `model/RunRecord.tla`. If no such way exists, ask the owner to choose
-      again where the loop reads the phase from, the run record or a line in its own commit message
-      (`openspec/specs/two-phase-workflow/decisions.md`, *An artifact is at phase one until phase
-      two has published on it*)
+- [x] 1.4 Measure how a pull request's head behaves around a push, which 13.25 relies on to tell whether a
+      run's commit reached its pull request. Measured on 2026-12-25 in the private repository
+      `adamstallard/igor-throwaway-tests`, pull requests #58 to #77. In ten tries, a commit pushed just
+      after a merge, or while GitHub was merging, left `headRefOid` at the merged head. In ten more, `headRefOid`
+      showed the new commit within 1.6 seconds of a push to an open pull request. `design.md`, *Measured*,
+      gives each result
 
 ## 2. The role setting
 
@@ -566,8 +556,8 @@ Code is cited by file and name; line numbers drift.
       change beneath it*: where the base branch of the change's pull request is the head
       branch of a pull request saved so, the loop also saves every file under `openspec/` on
       that branch
-- [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the first read's
-      report holds a finding, the loop starts one new worker run on the same tree, with a
+- [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the report of the first read made
+      before any archive holds a finding, the loop starts one new worker run on the same tree, with a
       fresh prompt that holds the report as untrusted data and asks the worker to amend the
       change. The loop keeps of its edits only what the phase's path rule publishes. It then
       starts the read again (13.10) and puts every finding of that second report in the pull
@@ -637,7 +627,8 @@ Code is cited by file and name; line numbers drift.
       the worker, before it tests the four conditions
       under which 9.3 keeps an archive. Where the check stops the run, the loop discards the
       archive step's changes, commits no archive, files no issue, and posts a handoff on the
-      item, before the run's push and in no 13.25 record, naming the file and the run's branch. *A follow-up file's handoff ends the run as its
+      item, before the run's push, naming the file and the branch the run is about to push; the run's 13.25
+      record does not list that handoff. *A follow-up file's handoff ends the run as its
       pull request allows*: with no pull request open, the run pushes its commits but the
       archive step's, opens no pull request, requests no review and releases its claim; with one
       open, it goes on as after a discarded archive, and the deferral the handoff writes
@@ -697,8 +688,9 @@ Code is cited by file and name; line numbers drift.
       from it. It never reads the branch, which can move on after a merge. A pull request the record
       does not number is the first one opened from the record's branch after the record was logged.
       Right after a push that the code host accepted, an open
-      pull request may still give its old head, so the run reads again, for longer than the delay 1.4
-      measured, before it takes the answer as no. Once the answer is yes, the caller logs a row, and the function reads that row first from then
+      pull request may still give its old head, so the run reads again for up to a minute before it takes
+      the answer as no. In task 1.4's tries the new head took under two
+      seconds. Once the answer is yes, the caller logs a row, and the function reads that row first from then
       on. `design.md`, *Measured*, holds what GitHub answers.
       **The phase test.** An own artifact is past phase one where a phase two's record names a commit
       that has landed on it, and otherwise at phase one.
@@ -993,8 +985,10 @@ Code is cited by file and name; line numbers drift.
       whose review counts (4.0 to 4.3) and who submitted a review on the artifact while the run
       was under way, after the review it answers, which the run's push ended. A mention's run,
       which makes no other request, requests review from those people alone, after its reply.
-      A catch-up whose worker resolved a conflict asks each person whose current review its merge ended,
-      and goes through 13.25 as any run that pushes does; a catch-up that needed no worker does neither.
+      *A catch-up that resolved a conflict asks again*: a catch-up whose worker resolved a conflict makes any read that
+      is then due and only then pushes (13.16), asks each person whose current review its merge ended, and goes through 13.25 as any
+      run that pushes does; a catch-up that needed no worker does none of the three: it
+      makes no read, asks nobody and logs no run record. Tests for its scenario.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
       where the body opens with it, and otherwise before every other line but HTML comments.
@@ -1078,8 +1072,7 @@ Code is cited by file and name; line numbers drift.
       under the spec-check key as one occurrence and starts no cooldown from it,
       though #228's code makes the row that opens a condition start a cooldown; a test for its
       scenario. Build this after #228's code is on `main`
-- [ ] 13.59 *A run waits for a seat in its process for up to an hour* and *A run that ends
-      without publishing is started over*: where 13.37's table gives a wait, `runItem` keeps its claim and tree and asks the gate again at
+- [ ] 13.59 *A run waits for a seat in its process for up to an hour*, *The rules name each end without publishing* and *A run that ends without publishing is started over*: where 13.37's table gives a wait, `runItem` keeps its claim and tree and asks the gate again at
       each reset a refusing seat names and at least every five minutes, checking at each ask for a stop and for its claim as
       13.2 does, for at most 60 minutes
       in all from the run's first refusal, however many of its steps are refused; it ends at once where no seat the role draws on can come back within those 60 minutes without a

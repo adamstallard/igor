@@ -10,12 +10,6 @@
 - **Unmeasured: the cost of review data in discovery** (task 3.4). Task 3.4 records the
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
-- **Unmeasured: how a pull request's head behaves just after a merge and just after a push**
-  (task 1.4). *A run record's commit has landed once its pull request held it* assumes two things: a
-  commit pushed after a merge does not move the pull request's head, and a push to an open pull
-  request shows as its head within minutes. If either is wrong, the loop misjudges whether a run's
-  push arrived. Task 1.4 says which results are bad and what to do then.
-
 
 ## What a change that adds a publishing step has to provide
 
@@ -85,15 +79,36 @@ the function.
 ## Measured
 
 - **GitHub shows whether a pull request ever held a commit, and does not count what its branch gets
-  after a merge** (task 13.25). Measured on 2026-12-24, by reading public pull requests. A force push
+  after a merge** (task 13.25). Read from public pull requests on 2026-12-24: a force push
   leaves a `HeadRefForcePushedEvent` whose `beforeCommit` is the head it replaced
   ([cli/cli#15337](https://github.com/cli/cli/pull/15337) has three). So whether a replaced head holds a commit can still be asked: GitHub's comparison of that
   head with its parent answers `ahead` by 1, though the head is on no branch
   ([850c8d1c...df86c3ef](https://github.com/cli/cli/compare/850c8d1c6f400eb0a37e24e90ab64100b6cb12e7...df86c3ef0770cf34d3fb11753589ab024025945b)).
   After [ninetails-io/gnucash-mcp#169](https://github.com/ninetails-io/gnucash-mcp/pull/169) merged,
   its branch `develop` went on 399 commits, and the pull request's own head stayed the commit
-  that was merged. Not measured: a push in the seconds after a merge, and how long GitHub takes to show a new head.
-  Task 1.4 measures both.
+  that was merged.
+- **A commit that reaches the branch after the merge does not move the merged pull request's head, and an open pull
+  request shows a new head within two seconds** (task 1.4). Measured on 2026-12-25 with 20 pull requests in the private
+  repository `adamstallard/igor-throwaway-tests` (#58 to #77), by reading `headRefOid`, the commit list
+  and the force-push events through GraphQL. Twelve of the 20 were merged. The other eight, and the two used
+  for the pushes sent during a merge, first served for the ten pushes and ten force pushes while open.
+  - *A push after a merge, ten tries.* In six, the push began once the merge was answered, and ended 1.1
+    to 1.3 seconds later: two each of a merge commit, a squash and a rebase. In two, a push that had
+    already connected to GitHub waited for the merge and then sent its commit. In two, the push sent
+    its commit while GitHub was still working on the merge, and one of these pushes ended before the
+    merge was answered. GitHub accepted every push and moved the branch. The pull request's head and
+    commit list stayed at the merged commit in all 20 reads of each try, from the
+    first, taken as soon as both the merge and the push had ended, to the last, five minutes later.
+  - *A push that lands before the merge, two tries.* The push and the merge request were sent at nearly the
+    same time, and the push won. GitHub refused the merge with a 409, `Head branch is out of date`, and a second merge
+    request merged the pushed commit, which the pull request then gave as its head.
+  - *A push to an open pull request, ten tries.* The new head and commit showed within 1.6 seconds of the
+    end of `git push`.
+  - *A force push to an open pull request, ten tries.* The new head showed within 1.7 seconds. The
+    `HeadRefForcePushedEvent` naming the replaced commit was there by the first read made after that, at
+    most 2.1 seconds after the push. In five of the tries the replaced commit had been pushed only a moment earlier, so GitHub
+    had perhaps not yet shown it as the head; the event named it all the same. GitHub's comparison still knew each replaced commit.
+  - *Deleting the branch* of each of the 20, afterwards, changed no head, commit list or event.
 
 - **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured
   on 2026-12-05 on [igor-throwaway-tests#34](https://github.com/adamstallard/igor-throwaway-tests/pull/34).
