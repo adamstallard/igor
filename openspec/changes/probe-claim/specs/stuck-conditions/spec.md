@@ -629,7 +629,7 @@ so that the row stops holding the scope before its lapse.
 
 #### Scenario: A probe item whose worker cannot start voids its row
 
-- **WHEN** an Igor's probe row decided and it took the item, and the item's worker cannot start
+- **WHEN** an Igor has taken a probe item whose worker cannot start, and no run row is appended
 - **THEN** it appends a void row naming its probe row, and the row no longer holds the scope
 
 ### Requirement: An Igor keeps its probe row alive until the row ends
@@ -880,10 +880,11 @@ run SHALL publish no more of its work and SHALL be handed off, as is any run tha
   kept is given back, out loud* requires
 - **AND** the run's row records its cost and outcome as any run row does, is marked as ended by
   a stop, and neither meets nor clears any condition
-- **AND** once the role takes items again, the item is a candidate without anyone having replied
-  to the handoff: `work-triage`'s *An item handed back is not re-worked until something answers*
-  suppresses no item handed back for a cause that lies with the Igor, as an unset seat token
-  does, and a condition stopping the Igor's role or seat is such a cause
+- **AND** once the role takes items again, the handoff does not keep the item from being a
+  candidate, even with no reply to the handoff. `work-triage`'s *An item handed back is not
+  re-worked until something answers* does not hold back an item whose handoff has a cause that lies
+  with the Igor, such as an unset seat token. A condition stopping the Igor's role or seat is
+  another such cause, since that stop would have ended a run of any item
 
 #### Scenario: An item whose worker has not started has no run under way
 
@@ -1280,8 +1281,8 @@ it.
 
 A condition SHALL clear by being observed not to recur, and SHALL need no outside signal of the
 cure. After a cooldown an Igor of the scope SHALL take the condition's probe: the next item it
-would take. Only where it could take no other SHALL that be the item in work when the condition
-opened. A verdict on that cooldown's probe items SHALL clear the condition or stop the scope for
+would take. An item whose run opened this or any other condition now due a probe SHALL come last.
+One verdict on every probe item the cooldown had SHALL clear the condition or stop the scope for
 longer.
 
 A condition SHALL also clear at once when what its fault was seen on, its *discriminator*, is
@@ -1349,5 +1350,5 @@ replaced.
 
 - **WHEN** the probes of two conditions are due, and an Igor could take only two items, each the one
   in work when one of the conditions opened
-- **THEN** it bids for both probes with the first of them, since any item it could take would have
-  opened one of the two conditions
+- **THEN** it takes the first of the two items as it would any probe item, and bids with it for the
+  probe of every due condition, the one its own run opened included
