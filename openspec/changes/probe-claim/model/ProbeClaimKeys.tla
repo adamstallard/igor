@@ -13,8 +13,9 @@
 (* key's condition while another's stays open, so it abstracts the rest: *)
 (* an append lands at once, a re-read sees the whole log, and nothing is *)
 (* lost or crashes. The log holds only probe rows that have not ended,   *)
-(* in storage order: a void row, a run row or a clear another way ends a *)
-(* row by removing it, since an ended row never decides anything again.  *)
+(* in storage order: a void row, a run row or a clear without a probe    *)
+(* ends a row by removing it, since an ended row never decides anything  *)
+(* again.                                                                *)
 (*                                                                       *)
 (* A key's probe is due while no row for it is in the log. An Igor reads *)
 (* that every key its item probes is due, and later appends. With        *)
@@ -24,33 +25,32 @@
 (* in any order, and then checks them all. A row decides when it is the  *)
 (* first row for its key in the log.                                     *)
 (*                                                                       *)
-(* Key 1's condition may also clear another way than by a probe's run    *)
-(* (ClearOther, at most MaxOtherClears times), as by a new               *)
-(* discriminator, writing no row, while key 2's condition stays open.    *)
-(* The model has no reopen step: it takes key 1's condition as reopened  *)
-(* the moment it clears, the earliest a reopen can come, so key 1's      *)
-(* probe is at once due again. As the change specifies in "A clear       *)
-(* another way ends only its condition's probe rows", with PerCondition  *)
-(* TRUE the clear ends the probe rows for key 1 alone. A running item    *)
-(* that probes both keys keeps its row for key 2, and its run row ends   *)
-(* that row when Finish removes every row of its Igor still in the log.  *)
-(* That the run row also counts in key 2's cooldown is not checked here, *)
-(* since this model has no cooldowns. By the rule in "Every row of a     *)
-(* probe item's run names its probe rows" a run row names each probe row *)
-(* of its item, and by "A run row settles only as its probe              *)
-(* row's end" it counts in the cooldown of each of those it is the end   *)
-(* of. The                                                               *)
+(* Key 1's condition may also clear without a probe (ClearOther, at most *)
+(* MaxOtherClears times), as by a new discriminator, writing no row,     *)
+(* while key 2's condition stays open. The model has no reopen step: it  *)
+(* takes key 1's condition as reopened the moment it clears, the         *)
+(* earliest a reopen can come, so key 1's probe is at once due again. As *)
+(* the change specifies in "A clear without a probe ends only its        *)
+(* condition's probe rows", with PerCondition TRUE the clear ends the    *)
+(* probe rows for key 1 alone. A running item that probes both keys      *)
+(* keeps its row for key 2, and its run row ends that row when Finish    *)
+(* removes every row of its Igor still in the log. That the run row also *)
+(* counts in key 2's cooldown is not checked here, since this model has  *)
+(* no cooldowns. By the rule in "Every row of a probe item's run names   *)
+(* its probe rows" a run row names every probe row of its item. By "A    *)
+(* run row settles only as its probe row's end" the run row counts in a  *)
+(* probe row's cooldown only where it is that probe row's end. The       *)
 (* item's row for key 1 stays ended: an Igor appends rows only before it *)
-(* takes its item, so nothing brings it back. Its run may then go on     *)
-(* beside an item of the reopened key 1: the decision record,            *)
-(* openspec/specs/stuck-conditions/decisions.md, allows that overlap. So *)
-(* OnePerKey, which allows at most one running item per key, leaves out, *)
-(* for key 1 only, a running item whose key-1 row the clear ended; only  *)
-(* key 1 ever clears another way here. With PerCondition FALSE, as in    *)
-(* NoPerConditionKeys.cfg, the clear ends every row of each Igor that    *)
-(* holds a row for key 1 at the clear, key 2's included, so key 2's      *)
-(* probe falls due while that item still probes it, and TLC finds a      *)
-(* trace where another Igor takes key 2 beside it.                       *)
+(* takes its item, so nothing brings it back. The item's run may then go *)
+(* on beside another item that probes the reopened key 1: the decision   *)
+(* record, openspec/specs/stuck-conditions/decisions.md, allows that     *)
+(* overlap. So OnePerKey, which allows at most one running item per key, *)
+(* leaves out, for key 1 only, a running item whose key-1 row the clear  *)
+(* ended; only key 1 ever clears without a probe here. With PerCondition *)
+(* FALSE, as in NoPerConditionKeys.cfg, the clear ends every row of each *)
+(* Igor that holds a row for key 1 at the clear, key 2's included, so    *)
+(* key 2's probe falls due while that item still probes it, and TLC      *)
+(* finds a trace where another Igor takes key 2 beside it.               *)
 (*                                                                       *)
 (* ClearOther happens only while some Igor's item runs with a row for    *)
 (* key 1, the case the rule is about, and while no Igor is between       *)
@@ -71,7 +71,7 @@ CONSTANTS
     Both, Only1, Only2,  \* Igors by the keys their items probe, as model values
     MaxNothing,          \* probes whose run may observe nothing
     Ordered,             \* bid for keys one at a time, in key order
-    MaxOtherClears,      \* the most clears of key 1's condition another way
+    MaxOtherClears,      \* the most clears of key 1's condition without a probe
     PerCondition         \* such a clear ends key 1's probe rows alone
 
 Igors == Both \cup Only1 \cup Only2
@@ -83,7 +83,7 @@ VARIABLES
     pc,        \* "idle", "ready", "bidding", "ahead", "losing", "won" or "running"
     nothings,  \* runs so far that observed nothing
     cleared,   \* a probe's run cleared the conditions
-    others,    \* clears of key 1's condition another way so far
+    others,    \* clears of key 1's condition without a probe so far
     clearEnded \* running Igors whose key-1 row such a clear ended
 
 vars == <<log, pc, nothings, cleared, others, clearEnded>>
@@ -154,8 +154,8 @@ Take(i) ==
     /\ UNCHANGED <<log, nothings, cleared, others, clearEnded>>
 
 \* Its run ends, and its run row ends its rows. The run clears the
-\* conditions, or observes nothing and leaves them open; a run whose key-1 row
-\* a clear another way ended settles nothing.
+\* conditions, or observes nothing and leaves them open; a run settles
+\* nothing where its key-1 row had been ended by a clear without a probe.
 Finish(i) ==
     /\ pc[i] = "running"
     /\ log' = Without(i)
@@ -166,7 +166,7 @@ Finish(i) ==
        ELSE \/ cleared' = TRUE /\ UNCHANGED nothings
             \/ nothings < MaxNothing /\ nothings' = nothings + 1 /\ UNCHANGED cleared
 
-\* Key 1's condition clears another way, writing no row, while some Igor's
+\* Key 1's condition clears without a probe, writing no row, while some Igor's
 \* running item has a row for key 1 and no Igor is between reading the probe
 \* as due and taking its item. With PerCondition it ends key 1's rows; without
 \* it, every row of an Igor that has a row for key 1.
@@ -206,18 +206,18 @@ Spec == Init /\ [][Next]_vars /\ \A i \in Igors : WF_vars(Step(i))
 \*   - Exactly one Igor takes a due probe, decided by the log after it writes
 \*   - One Igor at a time takes a condition's probe item
 \*   - An item that would probe several conditions bids for them one at a time
-\*   - A clear another way ends only its condition's probe rows
+\*   - A clear without a probe ends only its condition's probe rows
 \* For each key, at most one Igor is running an item that probes it, leaving
-\* out for key 1 an item whose key-1 row a clear another way ended.
+\* out for key 1 an item whose key-1 row a clear without a probe ended.
 OnePerKey ==
     \A k \in {1, 2} :
         Cardinality({i \in Igors : pc[i] = "running" /\ k \in KeysOf(i)
                                    /\ ~(k = 1 /\ i \in clearEnded)}) <= 1
 
-\* Requirement: A clear another way ends only its condition's probe rows. A
-\* running item that probes key 2 still holds its row for key 2, for its run row
-\* to end, and its row for key 1, once a clear another way has ended it, stays
-\* ended. Neither the run row's ending of the key-2 row nor its counting in key
+\* Requirement: A clear without a probe ends only its condition's probe rows. A
+\* running item that probes key 2 still holds its row for key 2, which its run
+\* row will end. Its row for key 1 stays ended once a clear without a probe has
+\* ended it. Neither the run row's ending of the key-2 row nor its counting in key
 \* 2's cooldown is checked here.
 PerConditionClear ==
     \A i \in Igors : pc[i] = "running" =>

@@ -2,30 +2,30 @@
 
 - [ ] 1.1 Give every probe row an identifier unique to it, and have a void row name the probe
       row it ends
-- [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
-      holds the condition's scope. That row's hold stops new claims in the scope, save its own
-      probe item, and new bids there, and nothing else, until the row ends (test: *A held scope stops claims and bids, nothing else*). That row
-      is the first unended probe row, in storage order, of an earlier cooldown, where such an
-      unended row exists (task 1.4a); otherwise it is found among the probe rows of the current
-      cooldown, those whose named occurrence row (task 2.13) is the current cooldown's
-      occurrence row or the other meeting run row counted as the same recurrence (task 2.14): the
-      first of them, in storage order, that has not ended by any of the ends *What ends a probe
-      row* lists, among them its lapse and its condition clearing other than by a probe run, as
-      by a new discriminator. A probe row naming an occurrence row that a later clear another
-      way cleared has ended, whenever it landed. It stays ended though the condition reopens once a
-      row in the log records the clear. Before that, `conditionOf` on `main` finds a clear
-      by comparing the discriminator the scope yields now, its `current` argument, with the one the
-      condition was observed against, so if the old
-      discriminator returns, read the row as if there had been no clear, and write no row for it.
-      Read storage order as each partition's line order, earlier days first, and accept that it
-      can differ from the order the store accepted the rows at midnight, where a row stamped
-      before midnight can be accepted after a row already in the next day's file. This replaces
-      the walk that answers from the newest probe row. Tests: *A probe row holds nothing once its
-      condition clears another way*, *A probe row that lands after a clear another way holds
-      nothing*, *A probe row ended by a clear stays ended when its condition reopens*,
-      *An old credential returns before any row carries the new one*, *An old credential returns once
-      a row carries the new one* and
-      *Storage order, not stamps, picks the deciding row*
+- [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that holds
+      the condition's scope. That row's hold stops new claims in the scope, save its own probe item,
+      and new bids there, and nothing else, until the row ends (test: *A held scope stops claims and
+      bids, nothing else*). That row is the first unended probe row, in storage order, of an earlier
+      cooldown, where such an unended row exists (task 1.4a); otherwise it is found among the probe
+      rows of the current cooldown, those whose named occurrence row (task 2.13) is the current
+      cooldown's occurrence row or the other meeting run row counted as the same recurrence (task
+      2.14): the first of them, in storage order, that has not ended by any of the ends *What ends a
+      probe row* lists, among them its lapse and its condition clearing other than by a probe run,
+      as by a new discriminator. After a clear without a probe, read as ended every probe row naming
+      an occurrence row from before the clear, whenever it landed. Once a row in the log records the
+      clear, such a probe row stays ended even if the condition reopens. Before that, `conditionOf`
+      on `main` finds a clear by comparing the discriminator the scope yields now, its `current`
+      argument, with the one the condition was observed against, so if the old discriminator
+      returns, read the row as if there had been no clear, and write no row for it. Read storage
+      order as each partition's line order, earlier days first, and accept that it can differ from
+      the order the store accepted the rows at midnight, where a row stamped before midnight can be
+      accepted after a row already in the next day's file. This replaces the walk that answers from
+      the newest probe row. Tests, the first two for a clear without a probe that ends a row before
+      and after it lands: *A probe row holds nothing once its condition clears without a probe*, *A
+      probe row that lands after a clear without a probe holds nothing*, *A probe row ended by a
+      clear stays ended when its condition reopens*, *An old credential returns before any row
+      carries the new one*, *An old credential returns once a row carries the new one* and *Storage
+      order, not stamps, picks the deciding row*
 - [ ] 1.2a The lapse 1.2 uses. `probeRunning` reports an unended probe row as stale where its
       newest stamp, the row's own or that of a keepalive row naming it, is more than
       `PROBE_LAPSE_MS` old by the reader's clock; the constant is new, 20 minutes, in
@@ -68,17 +68,17 @@
       condition as nothing, whether or not the condition has cleared since. Tests: *A probe run's
       later meeting row starts no cooldown* and *A probe run's later row filed after a clearing
       judgement counts as nothing*
-- [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
-      probe row and a void row naming it, whichever Igor appended that void row. Keep
-      no record of what an earlier read showed: another end that *What ends a probe row* lists
-      counts only while the log holds neither row, except a clear another way, by task 1.2.
-      A run row settles for that probe row, meeting or clearing its condition and counting in its
-      cooldown, only where it is that end. No stamp is read to find the end. Tests: *A run row
-      after a void row naming its probe row settles nothing*, *A run row that is its probe row's
-      end settles*, *A run row after a lapse settles nothing*, *A run row filed late ahead of
-      the void row is its probe row's end*, *A run row that lands after another end was read is the
-      end* and *A run row that lands before any void row
-      settles*
+- [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row
+      filed after the probe row and a void row naming it, whichever Igor appended that void row.
+      Keep no record of what an earlier read showed: another end that *What ends a probe row* lists
+      counts only while the log holds neither row. One end is excepted: a clear without a probe can
+      be the end whether or not the log holds either row, as task 1.2 says. A run row settles for
+      that probe row, meeting or clearing its condition and counting in its cooldown, only where it
+      is that end. No stamp is read to find the end. Tests: *A run row after a void row naming its
+      probe row settles nothing*, *A run row that is its probe row's end settles*, *A run row after
+      a lapse settles nothing*, *A run row filed late ahead of the void row is its probe row's end*,
+      *A run row that lands after another end was read is the end* and *A run row that lands before
+      any void row settles*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
@@ -104,10 +104,10 @@
       again, and goes on only where its own row decides: the row holding the scope, of the current
       cooldown, with no earlier cooldown's probe row unended. Where its row belongs to an earlier
       cooldown, because a later occurrence row landed before its reread, it voids it and takes no
-      item. Where, by the time of its reread, its row's cooldown has cleared another way, it voids
-      its row and takes no item, whether or not the condition has reopened since. Test: *A probe row that lands after a clear another way
-      holds nothing*. An item that would probe
-      several keys bids for them one at a time, in key order, appending the next key's row only
+      item. Where, by the time of its reread, the condition has cleared without a probe since the
+      occurrence row its own probe row names, it voids its row and takes no item, whether or not the condition has reopened
+      since. Test: *A probe row that lands after a clear without a probe holds nothing*. An item that
+      would probe several keys bids for them one at a time, in key order, appending the next key's row only
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once
 - [ ] 2.2 Give a probe row's append and a keepalive's append, and no other append, a deadline of 30 seconds, task 4.1's
@@ -192,7 +192,7 @@
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
       only a probe item's run row that is its probe row's end. Two kinds of row clear it at once,
-      as a clear another way, ending the condition's probe rows: a row carrying a new
+      as a clear without a probe, ending the condition's probe rows: a row carrying a new
       discriminator, and a row that another requirement says clears it at once. No requirement of
       this change names a row of the second kind. #143 names one: the row recording that its
       check of a seat's token got a `rate_limit_event`, the stream event reporting the seat's

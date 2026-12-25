@@ -141,7 +141,7 @@ Every row a probe item's run writes SHALL name each probe row by which its Igor 
 first of them to follow such a probe row in storage order SHALL be its run row. The rest SHALL count
 toward the condition as nothing, even one that storage order, which puts an earlier day's file
 first, places ahead of the probe row. Where a clear not made by a probe run ended the probe row, *A
-clear another way makes the run no probe of its condition* says how all the run's rows count.
+clear without a probe makes the run no probe of its condition* says how all the run's rows count.
 
 #### Scenario: A probe item's run row names each of its probe rows
 
@@ -241,7 +241,7 @@ one occurrence row* makes the next cooldown's occurrence row.
 A probe row SHALL end only as these requirements say: *A run row or a void row ends a probe row,
 whichever is first*; *A probe row that the judgement row leaves out has ended*; *A probe row whose
 occurrence row counts in no cooldown ends*; and, where its condition clears other than by a probe
-run, *A clear another way ends only its condition's probe rows*. A lapse is an end by a void row.
+run, *A clear without a probe ends only its condition's probe rows*. A lapse is an end by a void row.
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -283,8 +283,8 @@ that Igor's read shows the row's end, one of the ends *What ends a probe row* li
 
 A probe row SHALL have one end. Where the log holds its run row or a void row naming it, that end
 SHALL be the first of them in storage order, even where an earlier read showed another end. A clear
-another way is an exception: *A clear another way ends only its condition's probe rows* says when it
-is the end. A run row that does not name the probe row SHALL NOT end it.
+without a probe may be the end even then, as *A clear without a probe ends only its condition's
+probe rows* says. A run row that does not name the probe row SHALL NOT end it.
 
 #### Scenario: A run row that lands after another end was read is the end
 
@@ -369,15 +369,15 @@ that item. The hold SHALL stop nothing else; what else goes on is for the open c
 - **THEN** that Igor, as the row's own bidder, still bids for the further key and, once its rows
   decide, takes the item
 
-### Requirement: A clear another way ends only its condition's probe rows
+### Requirement: A clear without a probe ends only its condition's probe rows
 
-Where a condition clears other than by a probe run, each of its probe rows naming an occurrence row
-from before the clear SHALL end, even one landing after the clear. It SHALL stay ended for good once
-a row in the log records the clear, even if the condition reopens. The clear SHALL NOT end a probe row that the same item has for another key whose
-condition is open; the item's run row SHALL still end that row, settling for it as for any probe
-row.
+Where a condition clears without a probe, that is, other than by a probe run, each of its probe rows
+naming an occurrence row from before the clear SHALL end, even one landing after the clear. Once a
+log row records the clear, those probe rows SHALL stay ended, even if the condition reopens. Where
+the row's item also has a probe row for another key, whose condition is open, the clear SHALL NOT
+end that other row. The item's run row SHALL still end it, and settle that key's condition.
 
-#### Scenario: A probe row holds nothing once its condition clears another way
+#### Scenario: A probe row holds nothing once its condition clears without a probe
 
 - **WHEN** a condition has a discriminator, a value that identifies what its fault was seen on, such
   as a credential's hash
@@ -388,9 +388,9 @@ row.
 - **AND** where the item probes other keys too, whose conditions have not cleared, its run row still
   ends their probe rows and counts in their cooldowns
 
-#### Scenario: A probe row that lands after a clear another way holds nothing
+#### Scenario: A probe row that lands after a clear without a probe holds nothing
 
-- **WHEN** an Igor's probe-row append is under way as its condition clears another way, and the
+- **WHEN** an Igor's probe-row append is under way as its condition clears without a probe, and the
   row, naming the occurrence row from before the clear, lands after the clear
 - **THEN** the row holds nothing, even where the condition reopens before its void row lands, and
   its Igor, finding at its reread that the condition cleared during its row's cooldown, takes no item and voids the
@@ -398,8 +398,8 @@ row.
 
 #### Scenario: A probe row ended by a clear stays ended when its condition reopens
 
-- **WHEN** a condition clears another way while a probe item runs, and then opens again before
-  that item's run row lands
+- **WHEN** a condition's probe item is running, the condition clears without a probe, as by a new
+  discriminator, and it opens again before that item's run row lands
 - **THEN** the earlier probe row holds nothing and is no unended row of an earlier cooldown, so
   the reopened condition's probe falls due as its own cooldown allows, while the earlier run, a run
   under way in a scope the reopened condition stops, ends once its Igor reads that stop, as *A stop ends the runs under way in its scope as handoffs* has it
@@ -426,15 +426,15 @@ a clear.
   run row carrying the new credential's hash lands, and the old credential is then put back
 - **THEN** the condition stays cleared, and the probe row stays ended
 
-### Requirement: A clear another way makes the run no probe of its condition
+### Requirement: A clear without a probe makes the run no probe of its condition
 
 Where a clear other than by a probe run ended a condition's probe row, every row of that probe row's
-item's run SHALL count, for that condition alone, as a row of a run that is no probe of it.
+item's run SHALL count, for that condition alone, as a row of a run that never probed it.
 
 #### Scenario: The run of a probe row a clear ended counts as any run's
 
-- **WHEN** a condition clears another way while its probe item runs, and the item's run then writes
-  its rows
+- **WHEN** something other than its probe clears a condition while its probe item runs, and the
+  item's run then writes its rows
 - **THEN** for that condition every one of those rows, the run row that names the probe row
   included, counts as it would had the run never been a probe of that condition
 
@@ -806,13 +806,13 @@ row may clear a stopped condition at once* has it clear the condition.
 While a condition that clears by a probe item stops its scope, a row not marked as ended by a stop
 SHALL clear it at once where its discriminator differs from the one the condition was observed
 against, or where any other requirement names it as clearing the condition at once. A clear
-made in either way is a *clear another way*, that is, one not made by a probe run.
+made in either way is a *clear without a probe*: no judgement of probe runs made it.
 
 #### Scenario: A token check inside a stop clears at once or counts as nothing
 
 - **WHEN** a seat's credential condition stops the seat, and a row lands that another change
   (#143) writes to record a check of the seat's token, a check that takes no item
-- **THEN** the row clears the condition at once, a clear another way that ends the condition's
+- **THEN** the row clears the condition at once, a clear without a probe that ends the condition's
   probe rows, where it records that the check got a `rate_limit_event`, the stream event
   reporting the seat's usage, and that change's requirement has such a row clear the condition
 - **AND** in every other case, as where the token was refused or the check failed, the row

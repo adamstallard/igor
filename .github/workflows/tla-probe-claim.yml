@@ -2,10 +2,15 @@
 # ProbeClaim.tla, the race for one condition's probe; ProbeClaimKeys.tla, an
 # item bidding for several conditions' keys; ProbeClaimMember.tla, which
 # cooldown a probe row belongs to; ProbeClaimJudge.tla, how the probe items
-# taken in one cooldown are judged once no bid is still in flight, and how that
-# judgement is recorded in a row of the log; and ProbeClaimStamp.tla, what ends
-# a probe row whose keepalives have stopped, where a row can land long after
-# the time stamped in it.
+# taken in one cooldown are judged once every bid's row has landed or failed,
+# and how that judgement is recorded in a row of the log; and
+# ProbeClaimStamp.tla, what ends a probe row whose keepalives have stopped,
+# where a row can land long after the time stamped in it.
+#
+# A cooldown is the wait after a condition, a recurring fault, stops work. The
+# recurrence that starts it is its occurrence. Then one item, the probe item,
+# is run to see whether the fault is gone. An Igor bids to run it by appending
+# a probe row to the log.
 #
 # The models allow for two probe items of one cooldown running at once in
 # three ways:
@@ -17,7 +22,8 @@
 #   it.
 # - A probe row whose keepalives all fail lapses while its item still runs,
 #   once another Igor voids it as stale.
-# - An Igor may void its probe row and then run its item anyway.
+# - An Igor may void its probe row and then run its item anyway, a fault the
+#   change forbids.
 #
 # ProbeClaimMember and ProbeClaimJudge let a probe row land late in every
 # configuration. Of their configurations that must pass, four let a row lapse
@@ -30,20 +36,22 @@
 # void its row and then run. Among those of ProbeClaimJudge, only
 # ProbeClaimJudgeLateRun.cfg lets a run row land ahead of rows already in the
 # log. Only in ProbeClaimJudgeResidue.cfg can a probe run write a row after
-# its run row, and only there can a residue row land: the row a run wrote
-# before its Igor read that the condition had stopped its scope.
+# its run row. Only there, too, can a run that is not the condition's probe
+# land a row it wrote before its Igor read that the condition had stopped its
+# scope.
 #
 # Items of two cooldowns can also run at once, in two ways besides a lapse:
-# - The condition clears another way than by a probe's run and then reopens.
-#   One such clear is a change in what the condition's runs observe, a new
-#   discriminator. The configurations of ProbeClaimMember named *Clear* check
+# - The condition clears without a probe and then reopens.
+#   One such clear comes from a new discriminator: the value the fault was seen
+#   on, such as a credential's hash, has changed. The configurations of ProbeClaimMember named *Clear* check
 #   that case, and ProbeClaimKeysClear.cfg checks that such a clear of one
 #   condition leaves an item's probe row for another condition holding. Once
 #   the condition reopens, the earlier item's run is a run under way in a
 #   stopped scope, so its Igor ends it at its next reread of the log, within a
 #   keepalive interval; no model checks that bound.
-# - A row filed late leaves a probe row's occurrence counting in no cooldown,
-#   so the probe row ends while its item runs. ProbeClaimMemberUndo.cfg checks
+# - A row filed late, ahead of the row that recorded an occurrence, can mean
+#   that no cooldown starts there after all. A probe row that names the
+#   occurrence then ends while its item runs. ProbeClaimMemberUndo.cfg checks
 #   that case.
 # ProbeClaimMemberRestore.cfg checks that no such overlap comes from a clear
 # that is undone, where the old discriminator comes back before a row carries
@@ -51,7 +59,7 @@
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
 #   failure is a regression in the spec or the model. Most have every rule on.
-#   Two kinds do not. ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg
+#   Two kinds turn one off. ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg
 #   each turn off one of two rules: the wait before a cooldown is judged, and
 #   the take rule, by which a bid takes no item once a run row has settled the
 #   cooldown. Each shows that the property JudgedTogether, which says a

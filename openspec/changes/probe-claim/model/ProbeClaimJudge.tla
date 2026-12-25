@@ -245,9 +245,10 @@ JudgedYet(lg) == JudgeRow /\ Idx(lg, "judge") # {}
 \* check succeeded. With CheckInVerdict FALSE, as the requirement
 \* "In a stopped scope, only probe runs settle its condition" specifies, no
 \* check row counts, so a refused one counts as nothing. In the spec a
-\* successful one clears the condition at once, a clear another way; this
+\* successful one clears the condition at once, a clear without a probe; this
 \* model leaves that clear out, so here a successful row counts as nothing
-\* too. ProbeClaimMember.tla models a clear another way, though without a row.
+\* too. ProbeClaimMember.tla models a clear without a probe, but not the row that
+\* makes it.
 \* With CheckInVerdict TRUE a check row counts with the weight of a probe run
 \* row while no judgement row has landed, and after that where the first
 \* judgement row lists it. TLC then finds two judgement rows disagreeing, in
