@@ -63,8 +63,8 @@
       comes from the envelope* and task 3.3 against the event, and record which window it names
 - [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be
       before the line distrusts it, with this change's reasoning. A reading needs no age limit. A
-      reading that is too low, because the seat was used since, can let one item start for each Igor
-      process, and that item's run brings a new reading. A reading that is too high, because the
+      reading that is too low, because the seat was used since, can let one item start for each worker,
+      and that item's run brings a new reading. A reading that is too high, because the
       provider returned the usage to 0 early, holds the seat back, and a held seat is probed every
       hour (*A seat held by a reading is probed once an hour*). Remove the *Still open* line naming
       #69 from `docs/architecture.md` §6.3.4

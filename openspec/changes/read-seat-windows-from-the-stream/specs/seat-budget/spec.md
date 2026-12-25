@@ -1518,7 +1518,7 @@ week alone* for a seat that has no session.
 
 - **WHEN** two Igors spend from the same seat
 - **THEN** each compares the same whole-seat reading, which counts both
-- **AND** each may carry the seat past the line by its own overshoot
+- **AND** each worker of each Igor may carry the seat past the line by its own overshoot
 
 ### Requirement: Capacity is recorded spend divided by the fraction it consumed
 

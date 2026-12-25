@@ -464,7 +464,7 @@ spread across the window, since the reserve is a share of the time still to come
 the Igor takes too much, or who uses the seat late in the window, raises the reserve. The readings
 come from the provider in each run's output: one with the run's first call and, as far as one
 measured run shows, another each time the seat's usage rises by a whole percent. An item already
-running when the seat reaches the line finishes, so an Igor can pass the line by about one run. A
+running when the seat reaches the line finishes, so each worker can pass the line by about one run. A
 seat with a reserve that nothing has read is not drawn on until the server reads it, and `igor
 budget` says that is why it is idle. No figure in dollars decides anything, a role's `budget_share`
 included.

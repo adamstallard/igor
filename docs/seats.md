@@ -89,8 +89,8 @@ credential you hand over. The line above is checked against that reading. So:
   helps you: the window resets, and your allowance is fresh again, sooner after you start work.
 - A run's readings arrive with its first call and, it seems, each time your usage rises by a whole
   percent. A piece of work already running
-  when your seat reaches the line finishes, so each Igor using
-  your seat can pass the line by about one run's worth.
+  when your seat reaches the line finishes, so each worker that
+  an Igor runs on your seat can pass the line by about one run's worth.
 - If the provider ever stops sending that reading, a seat with a reserve goes idle rather than
   being spent blind.
 - A seat with **no** reserve, used by roles that declare none either, is spent from with no

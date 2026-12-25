@@ -1446,11 +1446,11 @@ may raise the reserve it inherits, never lower it.
   windows, the week included, all the way to the reset.
 
 **Accepted cost: overshoot by about one run.** When the gate admits an item, nothing stops that
-item's run at the line, so each Igor process can overshoot the line by about the one run. The
+item's run at the line, so each worker can overshoot the line by about its own run. The
 reading the gate sees already holds nearly all of the previous run's spend: if an event comes
 whenever a figure moves by a whole percent, as §6.3.3 infers, the previous run's last event leaves
-less than about one percent of a window unseen. Igors sharing a seat do not coordinate, so N
-processes on one seat can overshoot by about N runs; a way for them to coordinate is to be designed
+less than about one percent of a window unseen. Nothing coordinates the workers that
+share a seat, so N of them can overshoot by about N runs; a way to coordinate them is to be designed
 once several really share a reserved seat.
 
 **A refusal counts as a reading.** When the provider refuses a run for a usage limit, Igor records

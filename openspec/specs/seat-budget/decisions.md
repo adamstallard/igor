@@ -24,8 +24,8 @@
   requirement keeps it untouchable in one sense: no work starts on a seat whose reading is at or
   past its reserve line. The line is the fullness past which the gate, which decides before each
   work item whether a seat may take it, starts no new work. The requirement's scenario *Human
-  capacity preserved* still allows each worker an overshoot, and this explains its size. Each
-  process serving a role is an Igor, and it does not see its own spend between readings. In the
+  capacity preserved* still allows each worker an overshoot, whose size this entry explains.
+  Igor does not see a worker's spend between readings. In the
   longest run measured, an event arrived after the first API call, and again after each of the two
   calls at which the session's figure rose by a whole percent. The inference, from that one run, is
   that an event comes with the first call and then whenever a window's figure moves by a whole
@@ -61,7 +61,7 @@
   that long. What a refused probe costs has not been measured. When the line rises past the reading
   that held a seat, the gate decides on that reading and makes no further probe. The hourly probe
   normally keeps that reading recent. That has a drawback after the Igor server was down, or after a
-  probe that read nothing: each Igor process can start one item on an older reading, from before the
+  probe that read nothing: one item can start for each worker on an older reading, from before the
   seat's owner used more of it. That item's run then brings a new reading.
   Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
   report any, can spend a probe's cost as extra usage. That probe's reading then reports extra
