@@ -37,11 +37,12 @@
       beside a live process of the role. Before the first model call: #174's
       check that the pinned skills load. A check that fails because GitHub or the model
       provider did not answer, or GitHub refused the App's credential, exits 1 instead. A rate
-      limit or a 5xx counts as no answer, as `unanswered` in `src/claiming.ts` has it. A
+      limit, a 408 or a 5xx counts as no answer, as `unanswered` in `src/claiming.ts` has it. A
       check that fails on a later reread, not at the start, is not a refusal. Nothing but a refusal exits with 78.
-      Under `IGOR_REFUSAL_WAIT=1`, a refusal, or a start check that exits 1, logs its reason,
-      then waits 30 seconds, then exits with its status. A stop signal ends the wait, and the
-      process then exits with the status a running `igor serve` ends with on the same signal
+      Under `IGOR_REFUSAL_WAIT=1`, a failed start, as *Under the shipped compose file, a failed
+      start waits before it exits* defines it, logs its reason, then waits 30 seconds, then exits
+      with its status. A stop signal ends the wait, and the process, `igor run` included, then
+      exits with the status that signal gives a running `igor serve`
 - [ ] 1.4 Tests, one for each scenario of the requirements that section 1 builds:
       - an open condition on the Igor's own credential, on the role this process serves, or on
         every seat that serves the role leaves the loop running, which are the three scopes the
@@ -54,10 +55,11 @@
         failed by an outage or a refused credential exits 1* requires;
       - a process that an uncaught error ends exits with a status that is not 78, which is all
         the scenario *A crash is restarted* asserts, and does not wait;
-      - with `IGOR_REFUSAL_WAIT=1` set, a refusal and a start check that exits 1 each wait 30
-        seconds before they exit, and a stop signal ends the wait at once, after which the
-        process exits with the status a serving process gives that signal, not with the failed
-        start's status;
+      - with `IGOR_REFUSAL_WAIT=1` set, a process that refuses to start, and one that exits 1
+        because an outage or a refused credential failed a start check, each wait 30 seconds before
+        they exit;
+      - a stop signal during that wait ends it at once, and the process exits with the status a
+        serving process gives that signal, not with the failed start's status;
       - with `IGOR_REFUSAL_WAIT` unset, a refusal exits as soon as it has logged its reason
 - [ ] 1.5 In `deploy/igor.service`, `Restart=always` becomes `Restart=on-failure`,
       `RestartSec=30` becomes `RestartSec=30s`, and the unit gains `RestartPreventExitStatus=78`,
@@ -208,9 +210,9 @@
 ## 5. Closing out
 
 - [ ] 5.1 File an issue for `on_condition_command`, which this change leaves unbuilt: a setting
-      that holds a command the operator names, as a seat's `token_command` does, and that Igor
-      would run when a condition opens. The issue says what evidence would justify building it:
-      an Igor found stopped on a condition long after the fact, where the conditions listing and
-      the budget line existed and nobody read either. File an issue too for each measurement
+      that holds a command the operator names, such as a script that posts to a team's chat, and
+      that Igor would run when a condition opens. The issue says what evidence would justify
+      building it: an Igor found stopped on a condition long after the condition opened, where the
+      conditions listing and the budget line existed and nobody read either. File an issue too for each measurement
       of task 1.10 that has not been made when this change is archived. Write the issues'
       links into this task's text

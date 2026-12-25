@@ -13,8 +13,10 @@ nothing from the seat's line that another requirement puts there.
 - **WHEN** an operator inspects the budget and a seat's `seat:<id>:credential`, its
   refused-credential condition, is open
 - **THEN** the seat's line names `seat:<id>:credential` and says that it stops the seat
-- **AND** it says that three things clear the condition: a different credential for the seat, a
-  probe item that the provider does not refuse, and a seat probe that gets an event. *A condition
+- **AND** it says that three things clear the condition: a different credential for the seat;
+  a work item, let through as a probe, that the model answers without the provider refusing the
+  credential; and a seat probe, a call Igor makes only to learn the seat's usage, that gets a
+  `rate_limit_event`, which shows that the provider accepted the credential. *A condition
   clears by not recurring, and a probe is what observes that* defines the first two. *A seat probe
   counts toward its seat's credential condition, and clears it when it gets an event*, from #143's
   change `read-seat-windows-from-the-stream`, defines the third

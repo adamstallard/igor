@@ -127,8 +127,9 @@ means only a start's exit with status 78.
 
 #### Scenario: A rate limit or a server error at a start check exits 1
 
-- **WHEN** GitHub or the model provider answers a start check with a server error (a 5xx) or with
-  a rate limit. GitHub sends a rate limit as a 429, or as a 403 whose message says "rate limit"
+- **WHEN** GitHub or the model provider answers a start check with a server error (a 5xx), a
+  request timeout (a 408) or a rate limit (a 429, or from GitHub also a 403 whose message says
+  "rate limit")
 - **THEN** the process exits with status 1, not 78, because an answer of that kind counts as no
   answer
 
@@ -160,10 +161,10 @@ the unit inactive.
 ### Requirement: Under the shipped compose file, a failed start waits before it exits
 
 The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
-Igor's service. A *failed start* is a refusal, or an exit to which *A start failed by an outage
-or a refused credential exits 1* gives status 1. Only with `IGOR_REFUSAL_WAIT` set to `1`
-SHALL a failed start wait: the process SHALL log its reason, wait 30 seconds, then exit with its
-status. A crash SHALL NOT wait.
+Igor's service. A *failed start* is a refusal, an exit with status 1 under *A start failed by
+an outage or a refused credential exits 1*, or an exit with status 1 that another requirement
+says counts as a failed start, as #208 does. Having logged its reason, a failed start SHALL wait
+30 seconds before it exits with its status, and SHALL wait only where `IGOR_REFUSAL_WAIT` is `1`.
 
 #### Scenario: Compose retries a refusal slowly
 
@@ -180,13 +181,6 @@ status. A crash SHALL NOT wait.
   because GitHub refuses the App's credential
 - **THEN** each attempt waits 30 seconds before it exits with status 1
 
-#### Scenario: A crash during a start check's window does not wait
-
-- **WHEN** a process under the shipped compose file ends on an uncaught error in its first cycle,
-  before the one start check that runs after that cycle has begun: #174's check, made before the
-  first model call, that the pinned skills load
-- **THEN** it exits without waiting
-
 #### Scenario: Under the shipped unit a refusal exits without waiting
 
 - **WHEN** `igor serve`, run by the shipped unit, which does not set `IGOR_REFUSAL_WAIT`, refuses
@@ -197,6 +191,18 @@ status. A crash SHALL NOT wait.
 
 - **WHEN** a process under the shipped compose file exits with status 1 at start because the
   serving record it watched disappeared
+- **THEN** it exits without waiting
+
+### Requirement: A crash does not wait before it exits
+
+A process that an uncaught error ends SHALL exit without the wait of a failed start, whether or not
+`IGOR_REFUSAL_WAIT` is set.
+
+#### Scenario: A crash before the last start check does not wait
+
+- **WHEN** a process under the shipped compose file has begun its first cycle, and an uncaught error
+  ends it before the first model call, and so before #174's check that the pinned skills load, the
+  one start check made after a cycle has begun
 - **THEN** it exits without waiting
 
 ### Requirement: A stop signal ends a failed start's wait
@@ -278,6 +284,13 @@ defines the condition's kind says.
 - **THEN** the listing shows the cure key, which names the seat, says the condition stops
   nothing, shows no probe time, and says a passing read clears it
 
+#### Scenario: A condition that a probe item clears says so
+
+- **WHEN** the condition `role:dev:commands`, which stops the role `dev`, is open because the
+  role handed 3 items in a row back to a person over the same failing command
+- **THEN** the listing shows a count of 3, and says that an item let through as a probe clears the
+  condition if that command does not fail for the item
+
 #### Scenario: A refused App credential says a minted token clears it
 
 - **WHEN** a condition on the Igor's refused GitHub App credential is open
@@ -311,6 +324,5 @@ forward.
 #### Scenario: A seat's refused credential shows what budget reporting shows
 
 - **WHEN** a seat's refused-credential condition is open
-- **THEN** the listing shows the same count of refused runs and the same probe time that budget
-  reporting prints for it under *Reporting tells a refused credential from an unreadable one,
-  and clears nothing*
+- **THEN** the listing shows the same count of refusals and the same probe time that budget
+  reporting prints for it
