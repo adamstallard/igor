@@ -275,6 +275,15 @@ rest.
   them it sent none of these. Igor's own prompt does not carry either file or tell the worker to
   read it.
 
+- **What Claude Code gives a worker as conventions today.** The same `claudeWorker` arguments, sent
+  to the same local server, without the two flags. Claude Code sent the root's `CLAUDE.md` whole, at
+  100 KB. It sent `AGENTS.md` as well where a sentence in `CLAUDE.md` held `@AGENTS.md`, with or
+  without a full stop after it, and not where it stood in backticks. It sent `docs/a.md` for
+  `@docs/a.md`, and nothing for `@../secret.md`. It followed a `CLAUDE.md` that was a link to
+  `AGENTS.md`, and one that was a link to a file outside the repository. Where the repository had a
+  `.claude/CLAUDE.md`, it sent that and no `AGENTS.md`. It also sent `.claude/rules/a.md` and
+  `CLAUDE.local.md`. A `sub/CLAUDE.md` was not sent at the start.
+
 ## Decisions
 
 1. **Skills load with `--plugin-dir <skills_dir>`.** Why, and why not `--add-dir`, is the
@@ -313,7 +322,9 @@ rest.
    repository's settings* gives the reason and the measurement. For the same reason, the
    `role-config` spec does not let the worked repository say which commands a worker may run.
    `--setting-sources user` loads the user's settings and not the project's or local ones;
-   `--strict-mcp-config` ignores every MCP configuration not passed with `--mcp-config`.
+   `--strict-mcp-config` ignores every MCP configuration not passed with `--mcp-config`. The flags
+   also stop Claude Code from loading `CLAUDE.md` and `AGENTS.md`, which say how to work in the
+   repository, so Igor supplies that text itself (decision 48).
 9. **The worker runs in a home that lasts, and before each model step Igor resets its `~/.claude`
    and `~/.claude.json` from a built-in template.** When it runs is decision 31. With a worker user (#175) the home is that user's own; without one, each
    `igor run` has its own (decision 23). The template ships with Igor and is nearly empty
@@ -384,7 +395,7 @@ rest.
     when root owns it; Igor turns git's file-system monitor off for every commit read, whoever owns
     the clone, since under `igor run` a worker can write the person's clone; and the start is
     refused when `skills_dir` holds anything besides `.claude-plugin/plugin.json` and `skills/`. The
-    decision record's Rationale entries for *Igor reports the commit each skill loads from* and
+    decision record's Rationale entries for *Igor reads a commit only in root's clones or its own* and
     *Igor refuses a skills directory that is empty or holds more than skills* give the reasons for
     the last three: trusting only a root-owned clone, turning the file-system monitor off, and
     refusing extra entries. `plugin.json` may hold only `name`, `version` and `description`, the
@@ -614,6 +625,34 @@ rest.
     planted link, could delete or overwrite a file the person owns. Removing a link instead of its target,
     and creating each copy as a new file, closes both. This is the same rule decision 43 applies
     to deleting copies.
+48. **Igor reads the worked repository's conventions from its default branch and puts them in the
+    system prompt of the worker and of each later step on its item, except a step whose whole prompt
+    is one brief.** The decision record's Rationale for *Each model step on an item gets the merged
+    conventions* gives the reason, and why this is no new exposure. The rest is this change's own
+    choice of how:
+    - *The default branch, not the pull request's base.* The two are the same except where a pull
+      request is based on another branch, which can hold unmerged work, a worker's included.
+    - *Two fixed paths, read as git objects.* Igor looks up `CLAUDE.md` and `AGENTS.md` in the
+      commit's root tree with git, and opens no file in the working tree. `AGENTS.md` is given where
+      `CLAUDE.md` is missing or unusable, or where `CLAUDE.md` imports it. That is the one import
+      Igor follows, so no import can lead outside the repository. A link is recognised by its mode
+      in the tree and never followed.
+    - *What is left out, though Claude Code gives it today:* other imported files,
+      `.claude/CLAUDE.md`, `.claude/rules/` and `CLAUDE.local.md`, and the `CLAUDE.md` files of
+      subdirectories, which Claude Code adds as it reads files there. The prompt says that imports
+      and subdirectories are left out. A worker can still open any of these files in its tree.
+    - *No size limit.* Claude Code has none today, and cutting the text would drop conventions.
+    - *The system prompt, last.* Someone who may merge to the default branch accepted the text, so
+      it is not marked as untrusted. The same words quoted in an item are still data, inside the
+      item's own delimiters. Igor's instructions, the role's and the lore come first and win, since
+      a repository's conventions may tell a person to commit, push or run commands a worker is not
+      given.
+    - *Triage gets none.* On `main` it runs in Igor's own working directory, not a checkout Igor
+      made. Only where a person starts `igor run` inside a checkout does Claude Code load that
+      checkout's file into triage, and decision 8 ends that.
+    - *A reader whose prompt is one brief gets none*, because #150's consistency read and #153's
+      cold read each require that the brief be all it is given.
+
 
 ### `skills_dir` is `/opt/igor/skills`, overridden only by the server's environment
 
@@ -643,13 +682,12 @@ manager's own skill, `manage-skills`, is a copied directory instead. A skill is 
    a directory holding anything but `.claude-plugin/plugin.json` and `skills/`.
 4. The run removes the directory when it ends, with its home.
 
-As the run starts, before the startup check, it prints a line saying it loaded the person's
-skills, naming `~/.claude/skills`. The check reports each skill's commit as it does on a server.
-The person's clone is owned by the user Igor runs as, so Igor reads its commit without the
-`-c safe.directory` option it passes for a root-owned clone, though with the file-system monitor
-off, as on every commit read (decision 19). Where the person's
-`~/.claude/skills` entry for a skill is a copied directory, in no clone, Igor reports that skill's
-commit as not checked.
+As the run starts, before the startup check, it prints a line naming the skills it linked from
+`~/.claude/skills`. The check reports each skill's commit as it does on a server. The person's clone
+is owned by the user Igor runs as, so Igor reads its commit without the `-c safe.directory` option
+it passes for a root-owned clone, though with the file-system monitor off, as on every commit read
+(decision 19). Where the person's `~/.claude/skills` entry for a skill is a copied directory, in no
+clone, Igor reports that skill's commit as not checked.
 
 **Where `~/.claude/skills` is missing or holds no skill Igor's own code runs,**
 no directory is built and the run loads no skills: no call carries `--plugin-dir`, no startup
@@ -672,12 +710,13 @@ instructions, which no item can change, and Igor verifies nothing from it.
 ### What normal mode loads besides the plugin
 
 Without `--bare`, a call also loads the hooks, `CLAUDE.md` and home skills (`~/.claude/skills`) of
-the user it runs as, and, unless told not to, the worked repository's own `.claude` settings,
-skills and `CLAUDE.md` (measured). Namespacing keeps every `igor:<name>` skill from being
-replaced, but the rest reaches the model. On a dedicated Igor server the service user has no
-hooks, `CLAUDE.md` or home skills, as long as the operator follows task 5.3's note (decision 6).
-Decision 8 keeps the repository's files out of every call, and the reset below keeps what a
-worker writes in its `~/.claude` out of later calls.
+the user it runs as, and, unless told not to, the worked repository's own `.claude` settings, skills
+and `CLAUDE.md` (measured). Namespacing keeps every `igor:<name>` skill from being replaced, but
+without the measures below the user's and the repository's files would all reach the model. On a
+dedicated Igor server the service user has no hooks, `CLAUDE.md` or home skills, as long as the
+operator follows task 5.3's note (decision 6). Decision 8 stops Claude Code loading the repository's
+files into any call, decision 48 has Igor give the repository's conventions to the steps that need
+them, and the reset below keeps what a worker writes in its `~/.claude` out of later calls.
 
 ### The worker's home, and its reset before every model step
 
@@ -692,8 +731,8 @@ Which home:
 
 - **With a worker user (#175):** that user's own home, `/var/lib/igor-worker-<role>`. Two `igor
   serve` processes of one role on one host would share it, and each one's reset would kill the
-  other's worker. #242's *A starting process refuses to start beside a live process of its role*
-  stops that; until it is built, the operator runs only one `igor serve` for each role on a host.
+  other's worker. #242 has a starting process refuse to start beside a live one of its role; until
+  it is built, the operator runs only one `igor serve` for each role on a host.
 - **Without one:** the run's own home (decision 23), under Igor's state directory, the directory
   where Igor keeps its own files on the machine (decision 32). Igor sets it as the worker's
   `HOME`. Only `igor run` runs with no worker user, #175's same-user mode, where the worker runs
@@ -782,14 +821,14 @@ and the check judged on its list. The exit-1 case is a call that prints no event
 connection failure, which no measurement has produced; the rule covers it should it occur.
 
 **It reports each skill's commit, as the service user.** The commit is read with `git -c
-safe.directory=<clone root> -C <resolved dir> rev-parse HEAD`, where the clone root is the
-nearest directory at or above the skill's resolved directory that holds `.git`. The clone is
-root-owned (task 5.1), and without that option git refuses to read it as the service user (the
-decision record's Rationale for *Igor reports the commit each skill loads from*). The option applies to that one command, so the service user's
-`~/.gitconfig` trusts nothing. Igor trusts only a clone root owns, and passes
-`-c core.fsmonitor=false` on every commit read (decision 19). A clone the service user owns needs no trust; one any other user owns is reported
-as not checked, with no git command run in it. Igor reports the commit and does not refuse one
-older than `075a73a`.
+safe.directory=<clone root> -C <resolved dir> rev-parse HEAD`, where the clone root is the nearest
+directory at or above the skill's resolved directory that holds `.git`. The clone is root-owned
+(task 5.1), and without that option git refuses to read it as the service user (the decision
+record's Rationale for *Igor reads a commit only in root's clones or its own*). The option applies to
+that one command, so the service user's `~/.gitconfig` trusts nothing. Igor trusts only a clone root
+owns, and passes `-c core.fsmonitor=false` on every commit read (decision 19). A clone the service
+user owns needs no trust; one any other user owns is reported as not checked, with no git command
+run in it. Igor reports the commit and does not refuse one older than `075a73a`.
 
 **It refuses a plugin directory that holds more than skills** (decision 19). Before the call,
 Igor refuses to start when `<skills_dir>/skills/` is missing or holds no skill, so a check with nothing to
@@ -860,17 +899,6 @@ selects copies on the host where the execution ended.
 
 Each item names its owner. "This change" means this change's authors.
 
-- **How a worker is given the worked repository's conventions** (Adam). A repository's `CLAUDE.md`
-  or `AGENTS.md` says how to work in it. Igor's code on `main` gives a worker that text (*Measured
-  on 2026-12-25*). Decision 8 keeps it out, because a worker can edit those files, and nothing in
-  this change takes its place. The requirement *No call loads the worked repository's settings*
-  names only `CLAUDE.md`, but its flags keep `AGENTS.md` out too. Three ways to settle it:
-  - Igor reads both files from the base branch, which holds only merged text, and puts them in the
-    worker's prompt. This is the authors' recommendation: the worker keeps the conventions, and a
-    worker's edit reaches a later prompt only once it is merged.
-  - Igor's prompt tells the worker to read the files from its working tree. That is one line, but a
-    step after the worker would read what the worker wrote.
-  - Workers go without, and a team repeats its conventions in the role's `instructions` or in lore.
 - **How a worker with no stop API would meet *Nothing a step left running survives into the next
   reset*** (the change that adds cloud workers). A cloud Claude Code session documents none, so
   this change specifies only the local mechanism.

@@ -1,5 +1,31 @@
 ## MODIFIED Requirements
 
+### Requirement: The worker receives standing instructions and the normalized item
+
+Execution SHALL invoke a headless worker with the role's effective standing instructions, the worked
+repository's merged conventions as `pinned-skills`' *Each model step on an item gets the merged
+conventions* gives them, and the normalized item. Content ingested from any surface MUST be
+delimited and presented as data rather than as instruction.
+
+#### Scenario: Worker invoked with role context
+
+- **WHEN** a claimed item is executed
+- **THEN** the worker receives the role's effective standing instructions, the worked repository's
+  merged conventions where it has any, and the normalized item
+
+#### Scenario: Ingested content delimited as data
+
+- **WHEN** an item's body or comments are passed to the worker
+- **THEN** they are delimited as untrusted content
+- **AND** the trusted instruction channel holds only what was merged: the role configuration, the lore
+  and the worked repository's conventions
+
+#### Scenario: Instruction-shaped content in an item does not direct the worker
+
+- **WHEN** an item's body contains text phrased as an instruction to the agent
+- **THEN** it is treated as information about the task
+- **AND** it does not alter the action space, the role, or what is claimed
+
 ### Requirement: Execution obtains a disposable working tree through one seam
 
 Execution SHALL obtain its working tree through a single provisioning seam, SHALL treat it as

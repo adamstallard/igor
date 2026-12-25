@@ -25,6 +25,11 @@ replaces it with `--plugin-dir`. Decisions are numbered in `design.md`'s *Decisi
   repository does not load (decision 8). Every skill installed under `skills_dir` loads for
   every role. Under `igor run` without `skills_dir`, the run links those of the person's installed
   skills that Igor's own code runs, and #153 adds those a role lists (decision 37).
+- **Igor supplies the worked repository's conventions** (decision 48). Decision 8's flags stop
+  Claude Code from loading `CLAUDE.md` and `AGENTS.md`, which it does today. Igor instead reads
+  `CLAUDE.md`, or `AGENTS.md` where there is none, from the default branch's commit, and both where
+  the first imports the second. It puts the text in the system prompt of the worker and of each
+  later step on its item, except a step whose whole prompt is one brief.
 - **No call loads the worked repository's settings** (decision 8), **and every model step in
   the worker's home starts from a reset `~/.claude` and `~/.claude.json`** (decisions 9 and
   31). With a
@@ -42,12 +47,14 @@ replaces it with `--plugin-dir`. Decisions are numbered in `design.md`'s *Decisi
 
 ### New Capabilities
 
-- `pinned-skills`: where Igor's skills come from, how every model call loads them, and the
-  check that they load.
+- `pinned-skills`: where Igor's skills come from, how every model call loads them, the check that
+  they load, and how a model step is given the worked repository's conventions.
 
 ### Modified Capabilities
 
-- `task-execution`: the requirement *Execution obtains a disposable working tree through one seam*
+- `task-execution`: the requirement *The worker receives standing instructions and the normalized
+  item* names the merged conventions among what a worker is given and trusts (decision 48). The
+  requirement *Execution obtains a disposable working tree through one seam*
   and its scenario *No state carries between tasks* name the three kinds of file a worker writes
   that can reach a later task: what the reset leaves in its home, what the user it runs as writes
   outside the home, and, in same-user mode, what a process it left running writes in the home after
@@ -58,8 +65,9 @@ every call, so they live in one place, `pinned-skills`.
 
 ## Impact
 
-- `src/execute.ts` (`claudeWorker`, and the home and its reset), `src/triage.ts` (`runClaude`),
-  and `src/wiring.ts` for `skills_dir` and the startup check.
+- `src/execute.ts` (`claudeWorker`, `workerSystemPrompt`, and the home and its reset),
+  `src/worktree.ts` (the read of the conventions), `src/triage.ts` (`runClaude`), and
+  `src/wiring.ts` for `skills_dir` and the startup check.
 - **#153** depends on this change. #153's design writes the skills directory as `<skills>`, which
   is `<skills_dir>/skills`: Igor's code runs prose's and bug-hunter's scripts from there, and the
   worker is granted none of them (#153). #153 adds the role's `skills` list, which nothing in this change
@@ -70,6 +78,10 @@ every call, so they live in one place, `pinned-skills`.
   pinned commit must be at or after that merge (task 0.2).
 - **#171** (`seat-files`) archives after this change, in issue #204's order, but its code is
   built first (decision 30). Decision 17 rests on it (design.md's *Open Questions*, the ambient login).
+- **#150, #153 and #140** add model steps after the worker (#150, #153) and runs that only answer a
+  mention (#140). The code that starts each of them calls one function of this change, which returns
+  the conventions as prompt text. The exceptions are #150's consistency read and #153's cold read,
+  whose whole prompt is one brief (decision 48).
 - **#143** withdraws `scheduled-observation`, whose `igor observe` reads usage under a stored
   login, which decision 17 forbids. This change assumes #143 has archived. With a token in its
   environment, the usage read printed no window percentages on 2026-10-18 (`design.md`), and

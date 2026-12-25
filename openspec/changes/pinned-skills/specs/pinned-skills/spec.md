@@ -1,8 +1,9 @@
 ## Purpose
 
-Where Igor's model steps load their skills from, how model calls name that directory, how the
-worker's home starts each model step from Igor's template, how Igor keeps the worker's session
-logs, and how Igor confirms its skills load before it works.
+Where Igor's model steps load their skills from, how model calls name the plugin directory that
+holds them, how a model step is given the worked repository's own conventions, how the worker's home
+starts each model step from Igor's template, how Igor keeps the worker's session logs, and how Igor
+confirms its skills load before it works.
 
 A *model step* is one part of Igor's work done by a model: one `claude -p`, alone or with the
 `claude -p --resume` calls that continue its session, such as the worker, #153's later steps, triage
@@ -16,8 +17,11 @@ Igor runs as. A *local host* is a machine on which Igor runs its workers as its 
 the machine `igor serve` runs on, as
 #175 uses the term, and the machine of a person running `igor run`. A *skill* is an entry under a
 `skills/` directory, a directory or a link to one, whose top level holds a `SKILL.md`; any other
-entry there is not a skill and is ignored. A run's *run directories* are its home, the plugin
-directory it assembled, and the startup check's and triage's directories.
+entry there is not a skill and is ignored. The worked repository's *conventions* are the
+instructions for whoever works in it that have been merged to its default branch, in the files *The
+conventions are the root CLAUDE.md, or AGENTS.md* names. A run's *record* is its line in the
+execution log on the state branch. A run's *run directories* are its home, the plugin directory it
+assembled, and the startup check's and triage's directories.
 
 ## ADDED Requirements
 
@@ -145,8 +149,10 @@ skill under `skills_dir` SHALL load for every role.
 ### Requirement: No call loads the worked repository's settings
 
 No `claude -p` process Igor spawns, the startup check included, SHALL load the worked repository's
-`.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/` or `CLAUDE.md`.
+`.claude/settings.json`, `.mcp.json`, skills under `.claude/skills/`, `CLAUDE.md` or `AGENTS.md`.
 Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config` to keep them out.
+Igor itself supplies the text of the last two of those files, as *Each model step on an item gets
+the merged conventions* requires.
 
 #### Scenario: A call names only the user's settings
 
@@ -159,7 +165,179 @@ Every such process SHALL pass `--setting-sources user` and `--strict-mcp-config`
   skill under `.claude/skills/` and a `CLAUDE.md`
 - **THEN** the worker's `system/init` event lists neither that skill nor that MCP server
 - **AND** that hook does not run
-- **AND** the worker is not given that `CLAUDE.md`
+- **AND** Claude Code does not load the `CLAUDE.md` in the worker's working tree
+
+### Requirement: Each model step on an item gets the merged conventions
+
+Igor SHALL put the worked repository's conventions in the system prompt of each call of every model
+step that writes or judges code or text for an item: the worker, whether it does the item's work or
+only answers a mention, and every later step. A step whose whole prompt is a single brief SHALL get
+none, and neither SHALL any other call.
+
+#### Scenario: The worker is given the merged text
+
+- **WHEN** the worked repository's default branch holds a `CLAUDE.md`, and Igor starts a worker on an
+  item
+- **THEN** the worker's system prompt holds that file's text
+
+#### Scenario: A resumed call is given the conventions again
+
+- **WHEN** Igor continues a later step's session with `claude -p --resume`
+- **THEN** the resumed call's system prompt holds the same conventions as the step's first call
+
+#### Scenario: A step given one brief gets no conventions
+
+- **WHEN** the worked repository's default branch holds a `CLAUDE.md`, and Igor starts a step whose
+  whole prompt is one brief, such as #153's cold read
+- **THEN** the step is given the brief, and none of that file's text
+
+#### Scenario: Triage and the startup check get no conventions
+
+- **WHEN** the worked repository's default branch holds a `CLAUDE.md`, and Igor makes its startup
+  check and then triages an item
+- **THEN** neither call's prompt or system prompt holds that file's text
+
+### Requirement: Conventions are read once, from the default branch
+
+For each execution of an item, and each run that only answers a mention, Igor SHALL read the
+conventions once, before its worker or any later step starts, from the commit the repository's
+default branch then points at. Every step given conventions SHALL get that text. Igor SHALL NOT read
+them from a working tree or from another branch.
+
+#### Scenario: A worker's edit does not reach a later step's conventions
+
+- **WHEN** a worker edits `CLAUDE.md` in its working tree, and a later model step of the execution
+  writes the pull request's description
+- **THEN** that step's system prompt holds the text the default branch held before the worker started
+
+#### Scenario: A pull request based on another branch does not supply them
+
+- **WHEN** Igor works on a pull request whose base is another open pull request's branch, and that
+  branch changes `CLAUDE.md`
+- **THEN** the worker's system prompt holds the default branch's `CLAUDE.md`
+
+### Requirement: The conventions are the root CLAUDE.md, or AGENTS.md
+
+A *usable* file is a regular file of valid UTF-8. Where the repository's root holds a usable
+`CLAUDE.md`, the conventions SHALL be its text; otherwise they SHALL be the text of the root's
+`AGENTS.md`, if that is usable. Igor SHALL give the whole
+text, follow no link, and include no other file, except as *An imported AGENTS.md is given beside
+CLAUDE.md* says.
+
+#### Scenario: CLAUDE.md is used where both files exist
+
+- **WHEN** the root holds a `CLAUDE.md` and an `AGENTS.md`, and `CLAUDE.md` does not import the other
+- **THEN** the worker is given the text of `CLAUDE.md` and not that of `AGENTS.md`
+
+#### Scenario: AGENTS.md is used where there is no CLAUDE.md
+
+- **WHEN** the root holds an `AGENTS.md` and no `CLAUDE.md`
+- **THEN** the worker is given the text of `AGENTS.md`
+
+#### Scenario: A CLAUDE.md that links to AGENTS.md gives AGENTS.md
+
+- **WHEN** the root's `CLAUDE.md` is a symbolic link to `AGENTS.md`, a regular file
+- **THEN** the worker is given the text of `AGENTS.md`, once
+
+#### Scenario: A subdirectory's file is not given
+
+- **WHEN** the repository holds a `CLAUDE.md` at its root and another at `web/CLAUDE.md`
+- **THEN** the worker's system prompt holds the first file's text and not the second's
+
+### Requirement: An imported AGENTS.md is given beside CLAUDE.md
+
+Where the `CLAUDE.md` Igor uses holds `@AGENTS.md` or `@./AGENTS.md` at the start of a line or after
+a space, Igor SHALL give the text of the root's `AGENTS.md` after it, if that is usable. Igor SHALL
+follow no other import.
+
+#### Scenario: An imported AGENTS.md is given too
+
+- **WHEN** the root's `CLAUDE.md` holds the line `@AGENTS.md`, and the root holds an `AGENTS.md`
+- **THEN** the worker is given the text of both files
+
+#### Scenario: An import inside a sentence counts
+
+- **WHEN** the root's `CLAUDE.md` holds "Follow @./AGENTS.md in every change", and the root holds an
+  `AGENTS.md`
+- **THEN** the worker is given the text of both files
+
+#### Scenario: A name in backticks is no import
+
+- **WHEN** the root's `CLAUDE.md` names `@AGENTS.md` only in backticks, and the root holds an
+  `AGENTS.md`
+- **THEN** the worker is given the text of `CLAUDE.md` and not that of `AGENTS.md`
+
+#### Scenario: Another import is not followed
+
+- **WHEN** the root's `CLAUDE.md` holds the lines `@docs/style.md` and `@../secrets.md`
+- **THEN** the worker is given both lines as they stand, and the text of neither file
+
+### Requirement: The prompt says where the conventions come from
+
+Igor SHALL put the conventions after its own instructions, the role's and the lore. It SHALL name
+each file and the commit it was read at, SHALL say that the instructions before it win where they
+differ, and SHALL say that other imported files and files in subdirectories are not included. Where
+the root holds neither file, the prompt SHALL say nothing about conventions.
+
+#### Scenario: The source is named
+
+- **WHEN** a worker is given the text of `AGENTS.md`, read at commit `1a2b3c4`
+- **THEN** its system prompt names `AGENTS.md` and `1a2b3c4` just before that text
+- **AND** it says there that the instructions above win where they differ, and that other imported
+  files and files in subdirectories are not included
+
+#### Scenario: The conventions come last
+
+- **WHEN** a worker's role has standing instructions, lore applies to the item, and the repository
+  has a `CLAUDE.md`
+- **THEN** the system prompt holds the standing instructions, then the lore, then that file's text
+
+#### Scenario: A repository with neither file adds nothing
+
+- **WHEN** the root holds neither `CLAUDE.md` nor `AGENTS.md`
+- **THEN** the worker's system prompt does not mention conventions or either file
+
+### Requirement: A conventions file Igor cannot use is named and not followed
+
+Where the root holds a `CLAUDE.md`, or an `AGENTS.md` Igor would otherwise give, that is not usable,
+Igor SHALL go on without it, and SHALL give its name and the reason in the system prompt and in the
+run's record. It SHALL NOT report a link from one of the two files to the other where it gives the
+other's text.
+
+#### Scenario: A link out of the repository is not followed
+
+- **WHEN** the root's `CLAUDE.md` is a symbolic link to `/etc/passwd`, and there is no `AGENTS.md`
+- **THEN** the worker is given no text from `/etc/passwd`
+- **AND** its system prompt and the run's record say that `CLAUDE.md` is a symbolic link Igor did not
+  follow
+
+#### Scenario: A link between the two files is not reported
+
+- **WHEN** the root's `CLAUDE.md` is a symbolic link to `AGENTS.md`, whose text Igor gives
+- **THEN** neither the system prompt nor the run's record says that `CLAUDE.md` could not be used
+
+#### Scenario: An unusable CLAUDE.md gives way to AGENTS.md
+
+- **WHEN** the root's `CLAUDE.md` is not valid UTF-8, and its `AGENTS.md` is
+- **THEN** the worker is given the text of `AGENTS.md`
+- **AND** its system prompt and the run's record say that `CLAUDE.md` is not valid UTF-8
+
+#### Scenario: A directory named AGENTS.md is reported
+
+- **WHEN** the root holds a directory named `AGENTS.md` and no `CLAUDE.md`
+- **THEN** the worker starts with no conventions
+- **AND** its system prompt and the run's record say that `AGENTS.md` is not a file
+
+### Requirement: A failed read of the conventions stops the worker
+
+Where git cannot read the default branch's commit, or either file at it, Igor SHALL NOT start the
+worker, and the run SHALL fail with a reason that names the read, as a run fails whose working tree
+cannot be made.
+
+#### Scenario: A commit git cannot read fails the run
+
+- **WHEN** git fails to read `CLAUDE.md` at the default branch's commit, though the commit lists it
+- **THEN** no worker starts, and the run fails with a reason that names the failed read
 
 ### Requirement: The worker's home is its user's, or its run's
 
@@ -681,12 +859,6 @@ remove both after the call.
 - **WHEN** an `igor run` startup check's call ends
 - **THEN** its working directory and its `HOME` under Igor's state directory are gone
 
-#### Scenario: A crashed run's check directories are removed
-
-- **WHEN** an `igor run` finds the startup check's two directories, named with the run id of an
-  earlier run of its role whose process is gone
-- **THEN** it removes them with that run's home and plugin directory
-
 ### Requirement: A refused startup probe stops the start
 
 Under `igor serve`, where the startup check is a seat's probe and #143 does not spawn it because of
@@ -767,13 +939,10 @@ anything besides `plugin.json`, or when `plugin.json` holds any key besides `nam
 
 ### Requirement: Igor reports the commit each skill loads from
 
-Igor SHALL report, for each skill, the commit of the git clone its entry resolves to, with git's
-file-system monitor off for every command reading it. For a clone root owns, Igor SHALL trust that
-clone (`safe.directory`) for that one command, without changing the service user's git
-configuration. Igor SHALL run no git command in a clone owned
-by a user other than root or itself. Where these rules
-leave a commit unread, Igor SHALL report it as not checked,
-and the check passes on the list alone.
+Igor SHALL report, for each skill, the commit of the git clone its entry resolves to, and SHALL say
+that it did not compare the skill's files with that commit. Where *Igor reads a commit only in
+root's clones or its own* leaves a commit unread, Igor SHALL report it as not checked, and the
+startup check still passes where every skill is listed.
 
 #### Scenario: Each skill is reported with its commit
 
@@ -781,6 +950,13 @@ and the check passes on the list alone.
   trusts
 - **THEN** Igor reports each skill with its clone's commit
 - **AND** where Igor writes the commit, it says that the skill's files were not compared with it
+
+### Requirement: Igor reads a commit only in root's clones or its own
+
+Igor SHALL turn git's file-system monitor off for every command that reads a skill's commit. For a
+clone root owns, Igor SHALL trust that clone (`safe.directory`) for that one command, without
+changing the service user's git configuration. Igor SHALL run no git command in a clone owned by a
+user other than root or the user it runs as.
 
 #### Scenario: A root-owned clone's commit is read
 

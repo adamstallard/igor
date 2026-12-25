@@ -41,8 +41,24 @@
   `CLAUDE.md`, `CLAUDE.local.md`, nested `CLAUDE.md` files and local settings all loaded or ran;
   with both flags, with or without `--add-dir <tree>`, none did. An empty `HOME` does not keep out
   skills above the working directory, since Claude Code loads an ancestor's `.claude/skills` as
-  project skills; `--setting-sources user` keeps them out.
+  project skills; `--setting-sources user` keeps them out. The same flags stop Claude Code from giving a worker the
+  repository's `CLAUDE.md` or `AGENTS.md`, which it needs to work by the repository's conventions, so
+  Igor supplies their merged text itself.
   Evidence: measurements on Claude Code 2.1.303 (2026-10-18), and on 2.1.358 (2026-12-25), with `--add-dir <tree>`, for everything here except nested `CLAUDE.md` files and an ancestor's `.claude/skills`, recorded in the pinned-skills change's design.md, #174
+- **Rationale: Each model step on an item gets the merged conventions.**
+  A repository's `CLAUDE.md` or `AGENTS.md` holds the conventions a worker is expected to follow, and
+  Claude Code gives a worker that text where `--setting-sources user` and `--strict-mcp-config` are not passed. This is no new exposure:
+  whoever can merge to the default branch can already steer every worker through these files. Reading
+  the merged text rather than the working tree's keeps out what a worker or an unmerged pull request
+  wrote. Telling the worker to read the files from its working tree is turned down, because a step
+  after the worker would then read what the worker wrote. Leaving workers without them is turned
+  down, because each team would have to repeat its conventions in the role's `instructions` or in
+  lore.
+  Evidence: a measurement of what Claude Code 2.1.358 sends a worker, with and without the flags (2026-12-25), recorded in the pinned-skills change's design.md, #174
+- **Rationale: The conventions are the root CLAUDE.md, or AGENTS.md.**
+  Claude Code follows a `CLAUDE.md` that is a symbolic link out of the repository, and imports files
+  by path, so an Igor that followed links and imports as Claude Code does would have to check where each path leads. Reading two fixed names needs no such check.
+  Evidence: a measurement of which files Claude Code 2.1.358 sends (2026-12-25), recorded in the pinned-skills change's design.md, #174
 - **Rationale: Every model step in the worker's home starts from Igor's template.**
   `--setting-sources user` still loads the user's settings, skills and `CLAUDE.md` from
   `~/.claude`, and the worker writes its home, so without a reset a worker steered by an item
@@ -76,7 +92,7 @@
   `system/init` at no cost, but where a stored login exists, as in the macOS Keychain under
   `igor run`, Claude Code used that login and rewrote it.
   Evidence: measurements on Claude Code 2.1.303 (2026-10-18) and 2.1.316 (2026-10-31), and of the check's exact command on 2.1.358 (2026-12-25), recorded in the pinned-skills change's design.md, #174
-- **Rationale: Igor reports the commit each skill loads from.**
+- **Rationale: Igor reads a commit only in root's clones or its own.**
   As the service user, `git rev-parse HEAD` on a root-owned clone exited 128 with `detected
   dubious ownership`, and printed the commit with `-c safe.directory=<clone root>` on the command
   line, so without that option every start on a server would report each commit as not checked.
