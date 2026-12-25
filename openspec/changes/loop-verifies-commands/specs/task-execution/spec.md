@@ -5,8 +5,9 @@
 Where the worker's run ends with a result, having exited on its own or reported its result before a
 kill, and changed the tree, execution SHALL run a round (`role-config`). It SHALL run after
 execution has read the changed paths, their contents and the claim, and applied every refusal
-reading only those changes, among them `allow`, path names, conflict markers, undeclared reverts and
-gate one's drop. A run so refused runs no check, but gate one's drop removes changes without refusing the run.
+reading only those changes, among them `allow`, path names, conflict
+markers and undeclared reverts, and after gate one's drop. Where a refusal applies, no check runs. The drop alone keeps no check from
+running.
 
 #### Scenario: A run that changed nothing runs no checks
 
@@ -27,8 +28,8 @@ gate one's drop. A run so refused runs no check, but gate one's drop removes cha
 
 ### Requirement: Gate one's dropped paths are restored before the checks
 
-Gate one's drop, under `two-gate-workflow` (#150), drops every change outside the specification gate
-one proposes. Each path it drops SHALL be restored to its content in the base's tree before the
+Gate one's drop, under `two-phase-workflow` (#150), drops every change outside the one
+specification that gate one proposes. Each path it drops SHALL be restored to its content in the base's tree before the
 round that *The loop runs the repository's checks in the worker's tree* requires. Under `igor serve`
 the worker user SHALL make that restore; under `igor run` Igor's own account makes it.
 
@@ -324,9 +325,10 @@ check's process group, as *A kill reaches the worker's whole process tree* has i
 ### Requirement: A stop or termination during the checks kills the running check
 
 While checks run, execution SHALL re-read the claim on a timer, once per checkpoint interval
-(`surface-adapter`). A stop found then, the serving process stopping its workers under
-`one-process-per-role` (#242)'s *A serving process that cannot rewrite its record stops its
-workers*, or a termination during the checks SHALL kill the running check.
+(`surface-adapter`). Each of these SHALL kill the running check: a stop found then; a termination
+during the checks; and the serving process stopping its workers under `one-process-per-role`
+(#242)'s *A serving process that cannot rewrite its record stops its workers* or *A serving
+process another has replaced stops at once*.
 
 #### Scenario: A stop during the checks publishes nothing
 
@@ -404,30 +406,6 @@ role's reviewers, unless the claim was lost.
 - **THEN** the pull request is not a draft because of the `ci_only` line, and opens without
   waiting for any CI result
 
-### Requirement: Where the code host refuses a draft, the role's allow decides
-
-Where the code host refuses to create a draft because it offers none on that repository: if the
-role's `allow` lists `pr`, execution SHALL create the pull request again, ready, its Tests row
-saying Igor could not open it as a draft; if it lists `draft-pr` and not `pr`, execution SHALL
-publish nothing and hand the item off, giving the claim back with a comment on the item
-(`graceful-handoff`) saying a check failed, the code host refused a draft, and the role may not open
-a ready pull request.
-
-#### Scenario: A draft-only role publishes nothing where the host refuses a draft
-
-- **WHEN** a role allows `draft-pr` and not `pr`, a check fails in both rounds, and the code
-  host refuses to create a draft
-- **THEN** no pull request is opened
-- **AND** the item is handed off with a comment on the item saying the host refused a draft and
-  the role may not open a ready pull request
-
-#### Scenario: A refused draft opens the pull request ready
-
-- **WHEN** a role allows `pr`, a check fails in both rounds, and the code host refuses to open
-  a draft
-- **THEN** the pull request is opened ready, and its Tests row says Igor could not open it as a
-  draft
-
 ### Requirement: The pull request body gives the last round's result
 
 In the pull request body, the last round's result SHALL appear only in the evidence section
@@ -481,10 +459,11 @@ none. A push whose checks still fail is published.
 ### Requirement: Igor comments on a later push's checks
 
 Once a later push is published, execution SHALL comment on the pull request, unless the repository
-declares no checks: a fixed heading, the one task 3.3 gives, saying the results are Igor's own,
-not the worker's report, then the Tests row's value, as #190 words it, then the output of each
-check that failed or timed out. Where a check failed, #190's wording of that value says the pull
-request is a draft because of it.
+declares no checks: a fixed heading, the one task 3.3 gives, saying the results are Igor's and
+not the worker's, then the Tests row's value, as #190 words it, then the output of each check that
+failed or timed out. Where a check failed, that value says that the pull request is a draft
+because of the failed check. Where the code host refused the return to draft, the comment SHALL
+leave that out.
 
 #### Scenario: A later push whose checks pass is reported
 

@@ -68,9 +68,7 @@ The proposal's *Still open* holds the earlier ones.
   `openspec/changes/**`, where this change keeps only the specification change and restores the
   rest to the base. At gate two #150 publishes nothing where only specification edits remain,
   a case this change's test for a tree equal to the pull request's head misses.
-- **A fix folded into a merge.** Without #153, a check fix joins the merge commit. #150 counts a
-  review as current while only merges of the base land, so an approval would stay current
-  over a fix nobody reviewed.
+
 - **A push made when Igor acts on the option a person chose from those it offered (#140)** is not
   among the later pushes that run the checks.
 - **The budget gate and #143.** The second run passes the budget gate as any run does, so the
@@ -80,12 +78,29 @@ The proposal's *Still open* holds the earlier ones.
   and #188 gives each run's action log its own path and three labels; where the second run's
   transcript and log entries go, and how they are labelled, is defined nowhere.
 - **What a check inherits.** Under `igor run` a check can inherit `IGOR_RUN_TOKEN` (#174, #171);
-  a check runs with the worker's home before #174 copies the session log out, so it can read a
-  token the worker printed there; and #217 registers no secret shorter than 8 characters, so a
-  short proxy password is not redacted from check output.
+  a check runs with the worker's home before #174 copies the session log out, so it can read a token that the worker
+  printed and that log holds.
 - **The proxy rule stated twice.** The rule that a check keeps the worker's proxy variables, and
   its scenario, are also in #175.
 - **Wording carried by task only.** The comment heading and the CI-only wording live in tasks
   3.3 and 3.2, which the archived requirements point at; the prompt block a second run gets has
   no verbatim wording; and task 0.4 gives wording for the comment only, where the spec also
   changes the body's Tests row.
+- **The second run and #150's text step.** Under #150, a role can require a model step, such as
+  #153's `prose` step, to pass each text that a run publishes. #150 lets the worker start again
+  only once that step has passed the texts of the worker's first work, and not at all where the
+  step refused one of them. This change starts the second run as soon as the tree is restored to
+  the first run's changes, whether or not the step has run.
+- **Where a run's cost goes.** #150 records each model step's cost in a row of its own, and
+  puts no cost in the execution row that gives a run's outcome. Task 3.4 puts each worker run's
+  cost in that execution row.
+- **A lost claim on a later push.** *A later push that fails a check returns the pull request to
+  draft* has no condition on the claim, so a run that lost its claim would change the draft
+  state. #150 has a run that lost its claim leave the draft state alone.
+- **Whom to ask for review.** This change requests all of the role's reviewers, where #150 asks
+  only those with write access. #150 also asks nobody while an issue the run had to open, for
+  tasks the change left undone, is not yet open.
+- **#216's variable in a check.** #216 sets `IGOR_RUN=worker` for a worker, and a check inherits
+  the worker's environment, so the repository's tests would run marked as a worker.
+- **A process a finished check leaves running under `igor run`.** Nothing kills it before the
+  second run, so what it writes to the restored tree is read as the worker's change.

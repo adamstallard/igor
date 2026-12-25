@@ -211,22 +211,32 @@ which the *Approved* list after decision 29 approves; they keep their numbers he
     The one row holds both worker runs, each with its cost and transcript, and records whether
     Igor opened or returned the pull request to draft for a failed check, which decision 12
     reads.
-29. **Where the code host refuses a draft, the pull request is opened ready,** and its Tests row says
-    Igor could not open it as a draft (task 0.5). *Rejected:* publishing nothing, which loses
-    the work for a host setting. Decision 31 limits this to a role whose `allow` lists `pr`.
+29. **No rule here covers a code host that refuses to create a draft.** Such a refusal is handled
+    as any other failure of the call that creates a pull request, by the in-force rules for a
+    failed run. GitHub's
+    [changelog of 2025-05-01](https://github.blog/changelog/2025-05-01-draft-pull-requests-are-now-available-in-all-repositories/)
+    says: "You can now create draft pull requests in any repository, public or private, completely
+    free of charge". On 2026-12-24 `gh pr create --draft` was accepted in a private repository of a
+    personal account on GitHub Free, and the pull request read back with `isDraft: true`. No
+    organization on GitHub Free, legacy per-repository plan or GitHub Enterprise Server was tried,
+    and GitHub's [REST documentation](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request),
+    read on 2026-12-24, still offers drafts in private repositories only "with GitHub Team and
+    GitHub Enterprise Cloud". *Rejected:* opening the pull request ready where the role's `allow`
+    lists `pr`, and publishing nothing where it lists only `draft-pr`: rules for a refusal that
+    nobody has seen.
 
 **Approved:** decisions 21 (a second run that cannot finish keeps the first
 run's work) and 22 (a second run after a conflict resolution is a second commit) are approved,
-and so are decisions 30 to 33, below.
+and so are decisions 30, 32 and 33, below. There is no decision 31.
 
 30. **Under `igor serve`, the worker user restores gate one's dropped paths to the base before
     the first round,** from the base's tree. Decision 14 has the worker user restore the tree
     before the second run for the same reason: a dropped path can be a new file the worker made
     in a new directory, and Igor's own account cannot remove a file the worker user made inside
     a directory the worker user made. Under `igor run`, Igor's own account restores them.
-31. **A role whose `allow` lists `draft-pr` but not `pr` publishes nothing where the code host
-    refuses a draft after its checks fail,** and hands the item off, saying why. Decision 29's
-    ready pull request is outside that role's `allow`.
+
+<!-- Without this comment, Markdown would join the two lists and show decision 32 as 31. -->
+
 32. **Igor's checks get no credentials but the worker's proxy settings.** A check runs on the code the
     worker has just written, so a credential given to a check is given to model-written code.
     A check that needs a secret is marked CI-only in its repository's entry, under `ci_only`.
@@ -264,10 +274,6 @@ and so are decisions 30 to 33, below.
   - Decision 12 marks a pull request ready when a later push's checks all pass. A role whose
     `allow` lists both `pr` and `draft-pr` opens a draft whatever the checks say, so decision
     12 would mark ready a pull request the role keeps a draft.
-  - On a code host that offers no drafts, a role allowing only `draft-pr` posts a comment
-    saying a check failed even when every check passed. And where the claim on the item was
-    lost, so that by the in-force rule the work is published as a draft, decision 29 publishes
-    it ready instead.
   - Rules stated twice, which can drift: the second run's second commit, here and in #153; the
     outbox (the directory beside the worker's tree where the worker leaves files for
     Igor) and the copy of the git index kept in the outbox, here, in #175 and in #171; and the rule that Igor runs no `ci_only`
@@ -303,32 +309,26 @@ and so are decisions 30 to 33, below.
     check that fails there fails on the base's own code. Every gate one on a repository whose
     base fails a check would then spend a second run, whose code fix gate one drops again, and
     open a draft.
-  - **What decision 29 does until task 0.5 is measured.** Until then a refused draft cannot be
-    told from any other failure of the create call, as the item on task 0.5 below says, so
-    either every failed create is retried as a ready pull request or none is.
 - **For whoever next edits this change,** from that same read. None is decided, and none is
   fixed in this text:
   - **A claim lost during the first run's #153 steps.** #153 then publishes the work as an
     unsigned draft, and no signed commit exists for the first round to run on. Whether the
     round runs before that draft is published is unsaid.
-  - **Wording owned twice.** Decision 8 leaves the Tests row's wording to #190, yet tasks 0.4,
-    0.5 and 3.2 each give a Tests-row clause of this change's own, to use until #190 words it.
+  - **Wording owned twice.** Decision 8 leaves the Tests row's wording to #190, yet tasks 0.4 and
+    3.2 each give a Tests-row clause of this change's own, to use until #190 words it.
     The second-commit rule restates #153's, and the outbox's second-run contents restate
     #175's.
   - **Unmeasured:** whether the worker user can restore a tree when the tree's git directory is
     read-only to it. It has no task.
-  - **Against in-force specs:** the draft-only handoff in task 0.5 names neither the remaining
-    steps nor who could continue, which *graceful-handoff* requires; and where the budget gate
-    refuses the second run, whether *seat-budget*'s handoff is also posted is unsaid.
+  - **Against in-force specs:** where the budget gate refuses the second run,
+    this change publishes the first run's work as a draft. Whether the handoff that *seat-budget*
+    requires for a refused run is posted as well is unsaid.
   - **Hazards.** A check line may hold a carriage return or a Unicode format character that
     displays as something other than what runs. And model-written text, such as a summary,
     could carry the comment's fixed heading and pass itself off as Igor's report of the checks.
   - **Gaps.** Whether a second run that changed nothing new still gets a round is unclear; the
     tree the restore returns to after a conflict resolution under #153, where no signed first
     commit exists, is undefined; and several SHALLs lack a scenario.
-- **Whether the code host opens a draft on every repository Igor works, and how a refusal
-  shows**, is not measured (task 0.5). Until it is, decision 29 cannot tell a refused draft from
-  any other failure of the create call.
 - **Whether GitHub's timeline names who converted a pull request to draft** is not measured
   (task 0.7). Decision 12 relies on it to tell Igor's draft from a person's. Where it does not,
   a later push leaves every draft a draft.
@@ -345,7 +345,6 @@ and so are decisions 30 to 33, below.
 - **How #175's wrapper, the command that starts a check as the worker user, reports a check
   whose program is missing under `igor serve`** is not measured (task 0.6). Until it is, a check
   whose program is missing is recorded as failed with whatever exit code the wrapper gives.
-  Neither change defines the wrapper yet.
 - **Whether the GitHub App may call `convertPullRequestToDraft` and
   `markPullRequestReadyForReview`** is not measured (task 0.4). Where the App may not return a
   pull request to draft (decision 7), the comment Igor posts after the push says it could not,
@@ -357,16 +356,16 @@ and so are decisions 30 to 33, below.
 - **#190 (`review-evidence`):** its Tests row names the commit its checks ran on (decision 13),
   and names each CI-only check as not run by Igor, in task 3.2's wording, which #190 adopts
   (decisions 32 and 33). *Impact* lists three more places #190 needs amending.
-- **#175 (`worker-user`):** this change starts a check through a
-  wrapper that runs it as the worker user and reports a program it cannot find; neither #175
-  nor this change defines that wrapper.
+- **#175 (`worker-user`):** this change starts a check through `runAsWorker`, the
+  wrapper #175's tasks define, which runs it as the worker user and reports a program it cannot
+  find.
 - **#188 (`keep-action-log`):** it says this change writes only into #190's table, while
   decision 7 adds a comment after a later push.
 
 ## Why
 
 The loop runs no test or lint command (#186). The worker's system prompt lists the role's
-commands and leaves testing to the worker (`src/execute.ts:169-182`). The pull request body is
+commands and leaves testing to the worker (`src/execute.ts:184-194`). The pull request body is
 the worker's own summary (`prBody`, `src/execute.ts:1178-1193`). So the only evidence that a
 change passes is the worker saying so. Igor also never runs `git commit`, so a repository's
 pre-commit hooks never run on its changes (#154). This change runs no hooks: a repository gets
@@ -413,8 +412,8 @@ None.
   (`not checked: the role declares no checks`, the role's `check_minutes`, the order the role
   declares them), where under decision 1 they are the repository's. It says this change writes
   only into its table, while decision 7 adds a comment after a later push. And its failed Tests
-  row says the pull request is a draft, which is false where GitHub refuses the conversion
-  (task 0.4) or the draft (task 0.5); it needs a wording for that case.
+  row says the pull request is a draft, which is false where GitHub refuses to convert the
+  pull request to a draft (task 0.4), so #190 needs a wording for a refused conversion.
 - **Overlaps `redact-state-branch` (#217)**, which defines *credential redaction* and
   implements its function, `redact` in `src/redact.ts`. Decision 9 puts this change after it.
 - Code: `src/role.ts`, `src/execute.ts`, and the GitHub adapter (returning a pull request to

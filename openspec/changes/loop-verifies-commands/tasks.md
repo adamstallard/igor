@@ -28,24 +28,6 @@
       Igor could not mark this pull request ready for review.
       ```
 
-- [ ] 0.5 Measure whether the code host opens a draft pull request on each kind of repository
-      Igor works, including a private repository on a plan that offers no drafts, and how a
-      refusal shows. Where the code host refuses and the role's `allow` lists `pr`, open the
-      pull request ready, with this clause in the Tests row in place of #190's draft clause,
-      `the pull request is a draft because of it`, verbatim:
-
-      ```
-      Igor could not open this pull request as a draft.
-      ```
-
-      Where the role's `allow` lists `draft-pr` and not `pr`, open nothing and hand the item
-      off with this comment, which may be reworded so long as it says all three things
-      (proposal, decision 31):
-
-      ```
-      A check failed, so Igor would have opened this work as a draft pull request, but the code host refused a draft here, and this role may not open a pull request that is ready for review. Nothing was published.
-      ```
-
 - [ ] 0.6 Measure what a check naming a missing program reports under `serve`, started through
       #175's `sudo` and `env` wrapper, and whether it can be told from a program that runs and
       exits with the same code. Record the result in this change's proposal, replacing its
