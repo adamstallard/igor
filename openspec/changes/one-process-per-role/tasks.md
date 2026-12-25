@@ -88,12 +88,20 @@ Every task here is built and pushed on this branch once the specification is app
 
 ## 5. Adoption
 
-- [ ] 5.1 After taking over and before new claims, list every open item carrying the role's
-  label that the Igor's own bot account added, whatever the watermark.
+- [ ] 5.1 After taking over and before new claims, list every open item carrying the role's label,
+  whatever the watermark. Keep each whose label the Igor's own bot account added. Keep one whose
+  label a person added only where a comment by the Igor with `CLAIM_MARKER` (a catch-up's claim
+  message carries `CATCH_UP_MARKER` instead) came after the label, no later comment by the Igor
+  gives that claim up (a handoff, a stop receipt, a withdrawal, or a message that it lost the
+  claim or could not release it), and `verifyClaim` does not find the claim lost. Add a hidden
+  marker to every message that gives a claim up, so that this check needs no reading of prose.
 - [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, and no
-  later go-ahead lifts it, remove the label and post a stop receipt. Where the item has the Igor's
-  open pull request, bring it up to date and give the claim back. Triage any other item again,
-  then work it under a fresh claim message or give the claim back with a comment saying why.
+  later go-ahead lifts it (none does on an item a person labelled), remove the label and post a
+  stop receipt. Where the item has the Igor's open pull request, bring it up to date and give the
+  claim back. Triage any other item again, then work it under a fresh claim message or give the
+  claim back with a comment saying why. Every give-back leaves a person's label on and, where
+  there is one, posts a comment saying that removing the label and adding it again hands the item
+  over again.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its outbox
   and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
   whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
@@ -111,8 +119,8 @@ Every task here is built and pushed on this branch once the specification is app
   running worker of the process holds.
 - [ ] 6.4 Count surface failures in the order runs end, each toward the cycle running when it
   ends, or the next; two in a row stop that cycle, as `work-claiming` has it.
-- [ ] 6.5 On SIGINT or SIGTERM, claim nothing more, leave every running worker to complete or hand
-  off, and exit after the last ends.
+- [ ] 6.5 On SIGINT or SIGTERM, claim nothing more, start no adopted item that still waits, leave
+  every running worker to complete or hand off, and exit after the last ends.
 - [ ] 6.6 Name trees `igor-tree-<role>-<slot>-<lock directory id>-<random>`, and `igor run`'s
   with no lock directory id; leave every tree not named for this
   process's role and lock directory to the age sweep.

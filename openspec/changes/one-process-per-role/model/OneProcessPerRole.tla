@@ -120,7 +120,7 @@ VARIABLES
     late,       \* the writes this process no longer waits for that can still land, each given by
                 \* the start id in it and its `creates`; LateNow says when one leaves this set
     workers,    \* items this process's workers are working
-    labelled,   \* items carrying the role's `igor:<role>` label
+    labelled,   \* items the role has claimed and not yet finished or given back
     adopt,      \* items this process took over and has not yet adopted or given back
     cycleIn     \* ticks until this process's next cycle may claim
 
@@ -574,8 +574,8 @@ OneProcessWorks ==
     \A p, q \in Procs : p # q => ~(Working(p) /\ Working(q))
 
 (* Proves role-process, "A process that takes over adopts or gives back every claim
-   of its role": every item carrying the role's `igor:<role>` label is one the serving
-   process works or has still to adopt or give back. *)
+   of its role": every item the role has claimed and not yet finished or given back is one
+   the serving process works or has still to adopt or give back. *)
 EveryClaimAccountedFor ==
     \A p \in Procs : CanAct(p) => labelled \subseteq workers[p] \cup adopt[p]
 

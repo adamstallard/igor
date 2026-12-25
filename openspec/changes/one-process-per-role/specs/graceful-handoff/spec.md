@@ -11,7 +11,6 @@ record or, where none did, the next to take over, which can be the stopped one.
 #### Scenario: Workers stopped for an unwritten record leave their claims
 
 - **WHEN** a serving process stops its workers because it cannot rewrite its serving record, with
-  three items claimed, each of which the Igor labelled itself (where a person added the label, the
-  item is a hand-over, and is not adopted)
+  three items claimed
 - **THEN** it posts nothing on them, and the process that next takes over the role works each
   again or gives it back out loud

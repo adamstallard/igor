@@ -18,7 +18,8 @@ single cycle invoked by hand is the unit that process repeats, not a substitute 
 #### Scenario: Shutdown finishes the item in hand
 
 - **WHEN** the process is asked to stop while its workers work items
-- **THEN** it completes or hands off each of them before exiting
+- **THEN** it completes or hands off each of them before exiting, unless `role-process`'s *A
+  process asked to stop exits when it cannot write* applies
 - **AND** it begins no further item
 
 #### Scenario: Budget is re-checked between items

@@ -65,8 +65,8 @@ Each is restated here for one process per role; the number is #179's decision.
 7. **A stop said while the holder cannot answer is answered by whoever next holds the item**
    (from #179's decision 75, Adam's). Here that is the process taking over, at adoption.
 8. **Where a claim is left on an item with the Igor's open pull request, the pull request is
-   brought up to date and the claim released** (from #179's decision 15, Adam's). Adoption covers
-   only labels the Igor's own bot account added, so adoption never gives back a person's label.
+   brought up to date and the claim released** (from #179's decision 15, Adam's). Which claims
+   count as left is in *A left claim is told by its label and claim message*.
 9. **A retried state write discards nothing** (from #179's decision 21, Adam's). Roles still
    share the state branch, and a write conflicts on the branch's ref whichever path it writes,
    so a refused write re-applies its own change to what the branch now holds.
@@ -315,6 +315,21 @@ behind it.
       error. A refused credential also opens its condition, as `stuck-conditions` has it.
 
     *Proof:* TLC, `OneProcessPerRoleServesAgain.cfg` and `negative/UncheckedRetake.cfg`.
+
+31. **A takeover also recovers an item a person labelled, once the Igor had claimed it.**
+    Otherwise a crash leaves the item labelled, with nobody working it and nothing said, which
+    `graceful-handoff`'s *An Igor never goes silent on a claimed item* forbids. The label's author
+    alone cannot tell such an item from a hand-over nobody has taken up, so the process also reads
+    the Igor's claim message.
+    - A finished run needs no check of its own: its release takes the label off, and a label added
+      later is newer than the claim message.
+    - A claim message for a catch-up does not count. It answers no hand-over. A pull request left
+      half caught up is not lost either, since any cycle finds one that no longer merges, whatever
+      the item's label.
+    - The model's steps and properties need no change. Its `labelled` is the set of items the role
+      has claimed and not yet finished or given back, however a process recognises them. Giving a
+      claim back takes the item out of that set even where a person's label stays on. A process
+      that ends with adopted items waiting leaves them in it for the next one.
 
 ## What the model proves
 

@@ -413,12 +413,11 @@ SHALL exit at once.
 
 ### Requirement: A process that takes over adopts or gives back every claim of its role
 
-After taking over, before new claims, the process SHALL treat every open item whose holder entry
-(`igor:<role>`) the Igor itself set as a claim left by the role's last serving process, whatever
-the discovery watermark. Where the item has the Igor's open pull request, it SHALL bring that up
-to date and give the claim back. It SHALL triage any other again, then work it under a fresh claim
-message or give the claim back with a comment. An entry a person set is a hand-over, and is not
-adopted.
+After taking over, before new claims, the process SHALL adopt or give back every *left claim* of
+its role (*A left claim is told by its label and claim message*), whatever the discovery
+watermark. Where the item has the Igor's open pull request, it SHALL bring that up to date and
+give the claim back. It SHALL triage any other item with a left claim again, then work it under a
+fresh claim message or give the claim back with a comment.
 
 #### Scenario: A claimed item with no pull request is worked again
 
@@ -439,11 +438,7 @@ adopted.
   `igor:backend`
 - **THEN** the process gives the claim back with a comment saying why
 
-#### Scenario: A person's hand-over is not adopted
 
-- **WHEN** a process takes over and a person added `igor:backend` to an issue that another
-  party's open pull request references
-- **THEN** the label stays, and the issue waits for that pull request as any hand-over does
 
 #### Scenario: A claim below the watermark is still found
 
@@ -451,13 +446,76 @@ adopted.
   watermark
 - **THEN** the process taking over still finds and adopts it
 
+### Requirement: A left claim is told by its label and claim message
+
+Where the Igor itself set an open item's holder entry (`igor:<role>`), the item SHALL count as a
+left claim. Where a person set the entry, the item SHALL count as a left claim only if the Igor
+has claimed it since and has not given that claim up, as *A claim on a handed-over item is read
+from the Igor's messages* tells it. A process that takes over SHALL adopt no other item.
+
+#### Scenario: A handed-over item left by a crash is adopted
+
+- **WHEN** a person adds `igor:backend` to an issue, the Igor posts its claim message and starts
+  work, its process crashes, and another process takes over
+- **THEN** that process works the issue again or gives it back with a comment
+
+#### Scenario: A hand-over no Igor has claimed is not adopted
+
+- **WHEN** a process takes over and a person added `igor:backend` to an issue on which the Igor
+  has posted no claim message since
+- **THEN** the process does not adopt the issue, and handles it as any hand-over
+
+### Requirement: A claim on a handed-over item is read from the Igor's messages
+
+The Igor SHALL count as having claimed an item a person handed over where it posted a claim
+message after the person set the holder entry. A claim message for a catch-up of its own pull
+request SHALL NOT count, because it answers no hand-over. The claim SHALL count as given up where
+a later message of the Igor's gives it up, even if removing the holder entry then failed, or where
+the claim is lost as `work-claiming` defines it.
+
+#### Scenario: A lost claim on a handed-over item is not adopted
+
+- **WHEN** the Igor posts its claim message on an issue a person labelled `igor:backend`, the
+  claim is lost to another party, the process crashes before it gives the claim up, and another
+  process takes over while that party still holds the issue
+- **THEN** the process does not adopt the issue, and the person's label stays
+
+#### Scenario: A claim that was given up is not adopted again
+
+- **WHEN** a person labels an issue, the Igor posts its claim message and later a handoff there,
+  and a process then takes over
+- **THEN** the process does not adopt the issue
+
+#### Scenario: A catch-up is not a claim of the hand-over
+
+- **WHEN** a person labels an issue that has the Igor's open pull request, the process crashes
+  while it brings that pull request up to date, and another process takes over
+- **THEN** the process does not adopt the issue, and the hand-over still waits for the pull
+  request to close, as `work-claiming`'s *An item handed to an Igor waits for work already in
+  flight* has it
+
+### Requirement: Giving back a left claim keeps a person's label
+
+As an exception to `work-claiming`'s *A claim that cannot be kept is given back, out loud*, a
+process that gives a left claim back at takeover SHALL leave a holder entry a person set in place.
+Its comment SHALL say that removing the label and adding it again hands the item over again. The
+hand-over SHALL count as answered, because the Igor's claim message answered it, so the label
+alone does not direct the Igor to the item again.
+
+#### Scenario: Triage refuses a handed-over item at takeover
+
+- **WHEN** a process takes over, and triage skips an issue that a person labelled `igor:backend`
+  and the Igor had claimed
+- **THEN** the process comments why it gives the issue back and how to hand it over again
+- **AND** the label stays, and no later cycle takes it for a new hand-over
+
 ### Requirement: A stop said while no process served the role is answered at adoption
 
 Where a stop directed at the Igor was said on an adopted item after the latest claim message the
 Igor posted there, and no go-ahead said after the stop lifts it, the process SHALL NOT work the
 item. It SHALL remove its holder entry and post a stop receipt. Which comments are a stop, and
-which go-aheads lift one, SHALL be as `work-claiming` has them for an item the Igor's own search
-found.
+which go-aheads lift one, SHALL be as `work-claiming` has them. On an item a person handed over no
+go-ahead lifts one, because there a stop cancels the hand-over.
 
 #### Scenario: A stop said while the role was down
 
@@ -470,6 +528,13 @@ found.
 - **WHEN** a person says stop on an issue carrying the Igor's own `igor:backend` while no process
   serves `backend`, and a go-ahead said after it lifts the stop, before a process takes over
 - **THEN** the process adopts the issue as it does one with no stop
+
+#### Scenario: A go-ahead does not lift a stop on a handed-over item
+
+- **WHEN** the Igor has claimed an issue a person labelled `igor:backend`, a person says stop
+  there while no process serves `backend`, another person says go ahead, and a process then takes
+  over
+- **THEN** the process does not work the issue, removes the label and posts a stop receipt
 
 ### Requirement: A role's workers run at once, each in a slot of its own
 
@@ -501,6 +566,20 @@ one SHALL stay claimed and be worked before any new item as slots and seats free
 
 - **WHEN** a role does not set `workers`
 - **THEN** its process runs one worker at a time
+
+### Requirement: Shutdown leaves waiting adopted items to the next process
+
+A process asked to stop SHALL start no adopted item that still waits for a slot or a seat. As an
+exception to `graceful-handoff`'s *An Igor never goes silent on a claimed item*, it SHALL leave
+the item's claim in place and post nothing there, because the next process to take over finds a
+left claim and adopts it or gives it back.
+
+#### Scenario: An adopted item still waits at shutdown
+
+- **WHEN** `igor serve` is sent SIGTERM while an adopted item waits for a slot
+- **THEN** the process does not start it when a slot frees, and its label stays with nothing
+  posted
+- **AND** the next process to take over the role adopts it or gives it back
 
 ### Requirement: An item a worker holds is passed over, and a stop on it reaches that worker
 
