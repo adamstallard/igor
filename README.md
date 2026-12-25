@@ -430,9 +430,10 @@ pool engineering: fleet-1 has 83% of the session left below its line
 - **headroom** — the gap between the reading and the line. A seat is usable only when **both**
   windows have some: the session limit bites first, the weekly one bites longest. A seat on an
   account with no five-hour limit has no session window, and only its week counts.
-- **wk:** rows — per-model weekly limits, shown for a seat read live. Below 100% they are
-  for information only: they show a fleet that runs mostly on one model how close it is to that
-  model's limit. At 100% an Igor starts no new work on the seat.
+- **wk:** rows — extra rows, one for each model that has a weekly limit of its own, shown for a seat
+  read live. They are for
+  information only, and Igor does not enforce them: they show a fleet that runs mostly on one model
+  how close it is to that model's limit.
 - **the tail of each row** — what state that window is in, and what the reading rests on. A
   credential that cannot be read wants its token fixed. A window nothing has read wants a reading,
   which the next worker run or the server's probe takes. A window the provider refused wants its

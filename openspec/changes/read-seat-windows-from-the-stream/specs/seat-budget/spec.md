@@ -23,12 +23,7 @@ Where a worker run's stream carries a `rate_limit_event`, the run's last one SHA
 - **WHEN** the event reports a window other than the five-hour and seven-day ones, such as
   `seven_day_overage_included`
 - **THEN** that window is not recorded as the session or the weekly window
-- **AND** it is not recorded at all, unless it is a weekly window that names one model
-
-#### Scenario: A per-model weekly window keeps its model
-
-- **WHEN** the event reports a weekly window that names one model
-- **THEN** it is recorded as a week observation carrying that model
+- **AND** it is not recorded at all
 
 ### Requirement: A reading keeps its event's status, threshold and overage
 
@@ -126,9 +121,9 @@ as at least that full. A reading SHALL NOT describe a later instance of the wind
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is lower,
 and even where the older one is at 100%, a refusal or not. A window that a reading at 100% shut
-therefore reopens on a newer reading below 100%, subject to its line. The exceptions are *A full
-model's week shuts the week over newer readings of the whole week* and *A seat spending extra usage
-has no headroom*.
+therefore reopens on a newer reading below 100%, subject to its line. A reading that reports extra
+usage is not replaced: it shuts its window until the reset, under *A seat spending extra usage has
+no headroom*.
 
 #### Scenario: A newer, lower reading governs
 
@@ -216,8 +211,8 @@ refusal SHALL be recorded, from the stream.
 ### Requirement: A refusal no stream row records comes from the envelope
 
 Wherever no stream observation of a run's refusal is recorded, as where only the envelope reports
-it, or the stream's `rejected` event cannot be read or names a window other than the session, the
-week and one model's week, the refusal SHALL be recorded from the envelope.
+it, or the stream's `rejected` event cannot be read or names a window other than the session and the
+week, the refusal SHALL be recorded from the envelope.
 
 #### Scenario: An unreadable rejected event leaves the envelope to record the refusal
 
@@ -227,8 +222,8 @@ week and one model's week, the refusal SHALL be recorded from the envelope.
 
 #### Scenario: A refusal of a window the stream does not record is recorded from the envelope
 
-- **WHEN** a run's stream carries a `rejected` event naming a window other than the session, the
-  week and one model's week, and its envelope reports a usage limit
+- **WHEN** a run's stream carries a `rejected` event naming a window other than the session and
+  the week, and its envelope reports a usage limit
 - **THEN** the refusal is recorded from the envelope, so the seat is held as for any refusal
 
 #### Scenario: No event, the envelope still records
@@ -365,10 +360,10 @@ cannot be read. Any other event SHALL change nothing about which windows the sea
 ### Requirement: Older session readings lapse once an event shows no session
 
 Where an event shows that a seat has no session window, every session observation of the seat taken
-before that event SHALL stop bearing on it, a refusal included. One taken after that event SHALL
-bear on the seat as any observation does, until a newer event shows no session window. The exception
-is a reading that reports extra usage, which shuts its window until the reset, under *A seat
-spending extra usage has no headroom*.
+before that event, a refusal included, SHALL count as one whose window has reset. A session
+observation taken after it SHALL bear on the seat as any observation does. A reading that reports
+extra usage SHALL NOT lapse, whenever it was taken: it shuts its window until the reset, under *A
+seat spending extra usage has no headroom*.
 
 #### Scenario: An older session refusal no longer holds the seat
 
@@ -635,8 +630,8 @@ recorded an observation.
 By the answer a seat probe gets, it SHALL record:
 
 - for a readable `rate_limit_event`: a `stream` reading of the seat, exactly as a worker run's is;
-- for a usage-limit refusal with no readable event: the refusal, as a worker run's is, under *A
-  refusal no stream row records comes from the envelope*;
+- for a usage-limit refusal that no `stream` reading records: that refusal, as *A refusal no stream
+  row records comes from the envelope* says;
 - for an authentication failure: a check of the seat's credential, under *A seat probe checks the
   seat's credential too*, and no observation;
 - for any other answer: no observation.
@@ -900,6 +895,11 @@ expires, one window length after it was taken.
 - **THEN** reporting says the seat is holding back
 - **AND** it names the instant at which 20% of the week remains, when the line reaches 94%
 
+#### Scenario: Reporting says when a reading with no resolved reset expires
+
+- **WHEN** a seat is holding back on a session reading whose reset cannot be resolved
+- **THEN** reporting names the instant five hours after the reading was taken
+
 ### Requirement: A handoff for a window the line shut states its crossing, marked approximate
 
 Where a window is shut because its reading is at or above the reserve line the gate checks, the
@@ -1130,24 +1130,6 @@ instance replaces an older one* names an exception.
 - **THEN** the session's reading is 100%, and no work starts on the seat
 - **AND** once the reset passes, that row no longer bears on the session
 
-### Requirement: A full model's week shuts the week over newer readings of the whole week
-
-A reading at 100% of one model's week, a refusal or not, SHALL count as 100% of the seat's week,
-even where a newer reading of the whole week is lower, until that model's week resets or a newer
-reading of it is below 100%. A reading of the whole week says nothing about one model's.
-
-#### Scenario: A refusal of one model's week holds the seat
-
-- **WHEN** a seat has an unreset refusal of one model's weekly window, and a newer seat probe reads
-  the week at 40% and names no model
-- **THEN** the week's reading is 100%, and no work starts on the seat
-
-#### Scenario: A newer reading of the model's week lifts its refusal
-
-- **WHEN** a seat has an unreset refusal of one model's weekly window, a newer reading of that
-  model's week is 5%, and the seat's newest reading that names no model is 40% of the week
-- **THEN** the week's reading is 40%
-
 ### Requirement: A reading with no resolved reset holds the whole reserve
 
 A reading whose reset cannot be resolved SHALL take `remaining` as 1 in the line of *A window's
@@ -1292,19 +1274,6 @@ capacity, and says the record opens and shuts nothing.
 - TO: `### Requirement: A seat with no reading is drawn on only where its line is the whole window`
 
 ## MODIFIED Requirements
-
-### Requirement: Limits the provider reports but the loop does not enforce are still shown
-
-Where the provider reports a limit the loop does not act on, such as one model's weekly reading
-below 100%, alongside the overall one, that figure SHALL appear in budget reporting.
-
-A fleet concentrated on one model can exhaust a limit the headline figures never show, and
-omitting it would make that failure unexplainable.
-
-#### Scenario: Per-model limit surfaced
-
-- **WHEN** the provider reports a limit scoped to one model
-- **THEN** budget reporting includes it
 
 ### Requirement: A seat shut in both windows returns on the later of the two
 
@@ -1560,8 +1529,7 @@ seat has no session window, reporting SHALL say so instead of calling the sessio
 
 An observation implying a capacity lower than the seat's current estimate SHALL lower that
 estimate. A limit error usually does: it says the window was full when the estimate said there was
-room. The estimate is reported, not a gate input; a refusal acts on the gate directly, as a reading
-at 100%.
+room.
 
 #### Scenario: The estimate falls after a refusal
 

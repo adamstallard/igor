@@ -20,8 +20,6 @@ credential condition at once, with no cooldown or item to test it.
 - **WHEN** a seat's credential condition stops the seat, and a seat probe of the seat is answered
   with an authentication failure
 - **THEN** the probe's row is no recurrence and enters no judgement of the condition's cooldown
-- **AND** that is the rule of *In a stopped scope, only probe runs settle its condition*, since a
-  seat probe takes no item and so is not a probe run
 
 #### Scenario: A seat probe that gets an event clears the condition
 

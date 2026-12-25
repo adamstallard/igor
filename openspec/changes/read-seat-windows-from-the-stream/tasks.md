@@ -39,13 +39,12 @@
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
       pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
-      `seat-budget`, *A newer reading of an instance replaces an older one*, *Older session readings lapse once an event shows no session* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a
-      seat probe off* stays in this change
+      `seat-budget`, *A newer reading of an instance replaces an older one*, *The line is checked
+      against the newest unreset reading, a refusal included*, *Older session readings lapse once an
+      event shows no session* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a seat probe off* stays in this change, because task 6.1 builds it
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
-      comes from the envelope* and 3.3 against it, including which window a per-model refusal names.
-      No capture holds a weekly window that names a model. Record whether the refusal's event holds one. seat-budget's decision record says what the captures of 2026-12-25 show
-      instead, under *A worker run's rate-limit event is recorded as a reading of the seat that paid*
+      comes from the envelope* and task 3.3 against the event, and record which window it names
 - [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be before
       the line distrusts it, with this change's reasoning. A reading needs no age limit. The provider
       sometimes returns a seat's usage to 0 before the window's reset. Until it does, the window is
@@ -61,8 +60,12 @@
 - [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
       Igor will then run. The decision records of `seat-budget` and `stuck-conditions` hold them
       as measured on 2.1.296 and 2.1.303: `/usage` under a `setup-token`, the probe as specified,
-      and what a call loads from the directories above it. Task 1.1b's runs repeat the count of
-      events in a run. Update each Evidence line to the new release, and report to the owner any
+      and what a call loads from the directories above it. Take
+      `claude -p /usage` first: the changelog of Claude Code 2.1.323 says that
+      `/usage` now keeps the session and weekly bars under a `setup-token`, and does not say whether
+      `claude -p /usage` does. If `claude -p /usage` reports a seat's windows, tell the owner before
+      building the seat probe, which is needed only because it did not. The count of events in a run
+      is not repeated here: task 1.1b takes it. Update each Evidence line to the new release, and report to the owner any
       result that differs
 - [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
       whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
@@ -77,8 +80,8 @@
       runner without changing `final`, the terminal `result` the runner returns now
 - [ ] 2.2 `readingFrom(event, arrivedAt)` — pure, non-throwing, in the style of `asIso`: per window,
       `utilization` × 100 and `resetsAt` from epoch seconds via `fromEpoch`; `five_hour` →
-      `session`, `seven_day` → `week`, a weekly window that names a model → `week` with its `model` (no
-      capture holds one, task 1.5), any other window name dropped; which window
+      `session`, `seven_day` → `week`, any other window
+      name dropped; which window
       `rateLimitType` names; `status`,
       `surpassedThreshold`, `isUsingOverage` kept where they are the right type and dropped where
       not
@@ -127,8 +130,9 @@
 
 - [ ] 4.1 `capacityFor`, `resetAnchor` and `spentFor` read stream rows through their existing
       newest-wins paths. Change `spentFor`, which today holds a row at 100% until its reset whatever
-      came later: a row at 100% holds only while no row of the same window and model scope has a
-      later `at`, and of two rows with one `at` the higher figure counts as the later (*The newer of
+      came later: a row at 100% holds only while no row of the same window has a
+      later `at`. Of two rows with the same `at`, the higher figure counts as the later. Rows that name
+      a model are ignored, as today (*The newer of
       two readings is the one taken later*). Never order rows by their place in the log. Test that a
       stream row newer than a `/usage` row supersedes it, that a lower row newer than a refusal
       lifts it, that a lower row taken before the refusal and recorded after it does not, and that the
@@ -151,12 +155,11 @@
 - [ ] 4.3 Reporting presents an unexpired reading with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [ ] 4.4 Hand the gate, per seat and window, the newest unreset all-models observation of any
-      source, with its `resetsAt`, or the older one that shuts the window over it (*A full model's
-      week shuts the week over newer readings of the whole week* and *A seat spending extra usage has
-      no headroom*), as a new field on
+      source, with its `resetsAt`, or an older one that reports extra usage, which shuts the window
+      whatever a newer one says (*A seat spending extra usage has no headroom*), as a new field on
       `SeatBound` (`src/capacity.ts:419-442`) or a new type beside it. A refusal row counts as
-      100%; one that carries a model does so until its reset or a newer, lower row of that model. Refusal rows are a refused worker run's row, which #39
-      added, and #75's row for a refused triage call. That is the gate's only input for the line;
+      100%, whatever recorded it: a worker run's stream or envelope, a seat probe, or a refused triage
+      call (#75). That is the gate's only input for the line;
       the capacity half stays for the report. Test that a seat whose runs carry no events keeps
       its older unreset readings until they reset, and has none after
 - [ ] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:

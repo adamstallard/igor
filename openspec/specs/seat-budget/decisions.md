@@ -50,12 +50,12 @@
   What a refused probe costs has not been measured.
   Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
   report any, can spend a probe's cost as extra usage. That probe's reading then reports extra
-  usage, and no further probe is made until the window resets. Igor reads no model from a refusal
-  in a run's envelope. If the refusal was of one model's limit, the hourly probe, on another
-  model, can read room in the whole week and reopen the seat. A run is then refused again, at most
-  about once an hour, and each refused run hands its item back with a comment. After
-  the provider returns usage to 0, the reported capacity is too high until the window resets, since
-  it counts the spend from before that; no gate reads that figure.
+  usage, and no further probe is made until the window resets. The reported
+  capacity is the spend divided by the fraction used, so after the provider returns usage to 0 it is too high until the window resets: it
+  still counts the spend from before. No gate reads that figure.
+  A probe on the cheapest model shows whether runs on another model have room, because both draw on
+  the same limits: the only separate limit seen is for a model Igor doesn't run. If Igor
+  ever runs a model with a limit of its own, seat probes have to use that model.
   Evidence: the repository's owner checked that Claude reports the lower usage after a free reset, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat with no session window is judged on its week alone.**
   Some accounts have no five-hour limit. Without this rule, a reserved seat on such an account would

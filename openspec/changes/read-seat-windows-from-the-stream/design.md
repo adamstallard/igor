@@ -29,15 +29,6 @@ says.
 - **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
   them, and at what cost (task 6.0a). If it gets none, a reserved seat that no run reads stays
   unread and is not drawn on, and `igor budget` says that its probe returned nothing.
-- **Whether the stream ever reports one model's weekly window** (task 1.5). No capture holds one
-  that names a model. The event of a Fable call shows its separate limit in another form, under
-  `usageScopes`, which Igor does not read: seat-budget's decision record says why.
-  This change builds the per-model scenarios of *A worker run's rate-limit event is recorded as a
-  reading of the seat that paid*, and they fire only once the stream reports such a window. A
-  refusal of one model's weekly window stops all work on the seat until that week resets or a newer
-  reading of it shows room, as *A full model's week shuts the week over newer readings of the
-  whole week* says. A probe on the cheapest model may never report that week, so such a seat may
-  stay shut until the reset even after the provider returned its usage to 0.
 - **Whether triage's `--output-format json` envelope carries the reading as `rate_limit_info`**
   (task 11.1). Until it is known, a triage call yields no reading. Its only observation from
   triage is the row that #75's code records for a refused triage call.
