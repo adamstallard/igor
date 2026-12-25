@@ -83,11 +83,11 @@ path execution cannot read is never silently omitted*), named with the reason, i
 - a *conflict left alone*, a path left unmerged without markers that either has both sides'
   versions and is as the merge left it, or has a name git made up.
 
-#### Scenario: A nested repository stops a run that holds its claim
+#### Scenario: A nested repository stops the run
 
-- **WHEN** a run that holds its claim comes to publish, and `git status` reports as one path an
-  untracked directory that holds a repository, with or without a commit
-- **THEN** nothing is published, and the item is handed off
+- **WHEN** a run comes to publish, and `git status` reports as one path an untracked directory
+  that holds a repository, with or without a commit
+- **THEN** nothing is published
 - **AND** the handoff and the recorded outcome name the path, and the handoff says that it is a
   nested repository
 
@@ -100,20 +100,20 @@ path execution cannot read is never silently omitted*), named with the reason, i
 #### Scenario: A file written into a submodule that is not checked out
 
 - **WHEN** a worker writes a file into a submodule's directory, which the Igor's clone leaves
-  empty, does not check the submodule out, and the run holds its claim
+  empty, and does not check the submodule out
 - **THEN** nothing is published, and the handoff names the submodule and says that files were
   written into it
 
 #### Scenario: A file git refuses to stage
 
-- **WHEN** a run that holds its claim changed a file that git's attributes say is UTF-16, and
-  `git add` refuses the file because it has no byte order mark
+- **WHEN** a run changed a file that git's attributes say is UTF-16, and `git add` refuses the
+  file because it has no byte order mark
 - **THEN** nothing is published, and the handoff names the file and says that git refused it
 
 #### Scenario: A conflict without markers that the worker left alone
 
-- **WHEN** a merge leaves a submodule, a symbolic link or a binary file unmerged, the worker
-  leaves it as it is, and the run holds its claim
+- **WHEN** a merge leaves unmerged a submodule, a symbolic link or a binary file that both
+  sides have a version of, and the worker leaves it as it is
 - **THEN** nothing is published, and no removal of the path is recorded
 - **AND** the handoff names the path and says that its conflict was not resolved
 
@@ -122,7 +122,7 @@ path execution cannot read is never silently omitted*), named with the reason, i
 - **WHEN** one side of a merge replaces a file with a symbolic link or a directory and the
   other side edits the file, so that git puts the edited file under a name it makes up, such as
   `a~HEAD`
-- **AND** the file under that name is still on disk, edited or not, and the run holds its claim
+- **AND** the file under that name is still on disk, whether or not the worker edited it
 - **THEN** nothing is published, and the handoff names the original path and the made-up one,
   and says that the conflict was not resolved
 - **AND** where the worker deletes the file under the made-up name, the conflict counts as
@@ -165,14 +165,14 @@ worker received it.
 #### Scenario: A worker writes a file that a filter covers
 
 - **WHEN** `.gitattributes` names a filter for a file, such as one that encrypts or Git LFS's,
-  the worker creates that file or changes its bytes, and the run holds its claim
+  and the worker creates that file or changes its bytes
 - **THEN** nothing is published, and the handoff names the file and the filter
 - **AND** nothing in the filter's name renders as markup
 
 #### Scenario: A worker takes the filter off a file
 
 - **WHEN** the worker removes the line of `.gitattributes` that names a file's filter, or adds
-  a line that turns it off, and changes the file, and the run holds its claim
+  a line that turns it off, and changes the file
 - **THEN** nothing is published, and the handoff names the file and the filter
 
 #### Scenario: A filtered file the worker left alone
@@ -182,48 +182,3 @@ worker received it.
   it back
 - **THEN** the file does not stop the run, and the artifact holds the blob the index held for
   it when the worker started, whether or not a merge brought it in
-
-### Requirement: A lost claim offers no partial merge and no empty draft
-
-Where the working tree of a run that lost its claim holds a path execution cannot read, the run
-SHALL publish no entry or removal for the path and no file under it. It SHALL publish nothing
-at all, and leave a message on the item, where it merged the base branch or where nothing else
-is left to publish. Both sentences are exceptions to *Work finished before a claim is lost is
-offered, not discarded* and *The artifact carries every change the worker made, including
-removals*.
-
-#### Scenario: A lost claim leaves the conflict on the pull request
-
-- **WHEN** a run that lost its claim comes to publish a merge of the base branch into its pull
-  request's branch, and a submodule, a symbolic link or a binary file is still in conflict and
-  as the merge left it
-- **THEN** no commit is added to the pull request's branch, and no removal of the path is recorded
-- **AND** the message on the item names the path and says that its conflict was not resolved
-
-#### Scenario: A lost claim leaves out a file git refuses to stage
-
-- **WHEN** a run that lost its claim, and made no merge, changed two files, and git refuses to stage
-  one of them
-- **THEN** the run publishes the other file, and its message on the item names the refused one
-
-#### Scenario: A lost claim leaves a nested repository out
-
-- **WHEN** a run that lost its claim, and made no merge, created or changed a nested repository
-  and another path that can be published
-- **THEN** the run publishes the other path
-- **AND** what it publishes holds no gitlink for the nested repository, and no file under it
-- **AND** the message on the item names the nested repository
-
-#### Scenario: A lost claim after a merge publishes nothing beside an unreadable path
-
-- **WHEN** a run that lost its claim merged the base branch, and its worker created a nested
-  repository at a path the merge did not touch
-- **THEN** no commit is added to the pull request's branch
-- **AND** the message on the item names the nested repository
-
-#### Scenario: A nested repository is the run's only change
-
-- **WHEN** a run that lost its claim comes to publish, and the only path it changed is a nested
-  repository
-- **THEN** no branch, commit or pull request is published
-- **AND** the message on the item names the nested repository

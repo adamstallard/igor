@@ -105,22 +105,3 @@
   Evidence: measured 2026-12-24 with git 2.56.0, in a clone whose configuration did not define the filter that `.gitattributes` named for a file: `git add` of a new file of that kind exited 0 and stored the working tree's bytes, with `* -filter` in the clone's `info/attributes` and without it, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after `.gitattributes` was emptied in the working tree, `git check-attr --cached`, given a temporary index made with `git read-tree HEAD`, still named the filter; and a line in the clone's `info/attributes` that turned the filter off overrode that answer, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with the same two versions of git, in a clone whose global configuration defined the filter: once `* -filter` was in `info/attributes`, status reported ` M` for a file nobody edited after its modification time changed, and `git add` stored its decrypted content, https://github.com/adamstallard/igor/pull/137
-
-- **Rationale: A lost claim offers no partial merge and no empty draft.**
-  Work that has no pull request yet goes out after a lost claim as a new draft, but a resolution
-  does not: the Igor commits it onto the branch of a pull request that is already open, and which
-  may be ready for review. The commit has both sides of the merge as parents. For a path left out, that commit keeps the
-  branch's side, so GitHub would no longer report that path's conflict. The message
-  that names the path goes on the item, so nothing on the pull request would say that its conflict
-  was never resolved.
-  Publishing the resolution and naming the path in a comment on the pull request was turned down,
-  because the pull request could then be merged with only that comment as a warning.
-  Leaving out a path that the merge changed without a conflict does the same harm: the commit
-  keeps the branch's version while its parents say that the base's change is in. Leaving out a
-  removal does it too, and under #120 a run that lost its claim leaves out every removal when a
-  path is unreadable. So after a merge the run publishes nothing, whichever path is unreadable.
-  Where the run made no merge, the rest of the work is still published. Where nothing else is left, a draft would hold no change.
-  Evidence: the Igor brings up to date any open pull request of its own that conflicts with its base, and does not look at whether it is a draft, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/predicate.ts#L39-L44
-  Evidence: the resolution is published before the check for a lost claim, onto the pull request's own branch and with the parents `[merge.head, merge.broughtIn]`, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L1941-L1973
-  Evidence: `commitOnBranch` builds the commit's tree from the first parent's tree, so a path it is not given stays as the branch has it, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github.ts#L149-L185
-  Evidence: a lost claim's message is posted on the item, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L492-L502, as a comment on the issue, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github-adapter.ts#L572-L581

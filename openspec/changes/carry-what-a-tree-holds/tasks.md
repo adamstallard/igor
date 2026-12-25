@@ -1,9 +1,8 @@
 ## 1. The requirements
 
-- [x] 1.1 The delta spec adds four `task-execution` requirements: *An artifact carries a
+- [x] 1.1 The delta spec adds three `task-execution` requirements: *An artifact carries a
       changed path as the tree holds it*, *A path git cannot store as the tree holds it is
-      unreadable*, *A changed file that names a filter is unreadable* and
-      *A lost claim offers no partial merge and no empty draft*
+      unreadable* and *A changed file that names a filter is unreadable*
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of them
 
 ## 2. Choose the shape, against the consumers
@@ -89,13 +88,6 @@
       submodule needs no comparison. If its directory is as the merge left it, which is empty,
       `git update-index` refuses it, and the handoff gives the unresolved conflict as the
       reason. If the worker checked it out, the commit it is at is the worker's resolution
-- [ ] 3.5b In a run that lost its claim, look for an unreadable path before the call to
-      `codeHost.resolve`, which comes before the point where a run that lost its claim returns.
-      Publish nothing where there is one and the run merged the base branch, or where the
-      unreadable paths are all there is. Otherwise publish the rest without them, and without
-      any removal, since a removal may be half of a rename to the unreadable path (#120's task
-      2.2a). The loop's lost-claim branch posts a message only where there is an artifact to
-      link, so make it also post one where a run that lost its claim publishes nothing
 - [ ] 3.5c `conflictPrompt` tells the worker about a conflict without markers (3.5a), after its
       sentence on a file one side deleted. The text may be reworded so long as it says which
       paths stop the run if left alone, and how to resolve a file under a name git made up:
@@ -148,14 +140,13 @@
       and one the worker checked out and moved, carried at the commit the worker moved it to,
       on a first staging and a second, with a filter defined in the submodule's own
       configuration that does not run
-- [ ] 6.4 A real merge that leaves each of these in conflict, and a worker that leaves it
-      alone: a submodule, a symbolic link, a binary file and a text file with the attribute
-      `-merge`. Each is a run of its own. Holding its claim, the run publishes nothing, its
-      handoff names the path and says that the conflict was not resolved, and its recorded
-      outcome holds no removal of the path. Having lost its claim, it calls neither
-      `codeHost.resolve` nor `codeHost.produce`, and its message names the path
+- [ ] 6.4 Four runs, each with a real merge that leaves one path in conflict and a worker that
+      leaves that path alone. The path is a submodule, a symbolic link, a binary file, or a
+      text file with the attribute `-merge`. Each run publishes nothing, its handoff names the
+      path and says that the conflict was not resolved, and its recorded outcome holds no
+      removal of the path
 - [ ] 6.4a A submodule that a merge left unmerged and whose directory the worker deleted: its
-      removal is published, with the claim held and with it lost
+      removal is published
 - [ ] 6.4b A symbolic link and a binary file that a merge left in conflict and the worker
       replaced: what the worker wrote is published. A submodule in conflict that the worker
       checked out: it is carried at that commit. A file that the artifact's branch deleted and
@@ -165,31 +156,25 @@
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
 - [ ] 6.5a A changed file at mode `100755` carried at that mode, on a new artifact and on a
       resolution
-- [ ] 6.6 A run that holds its claim and changed a nested repository, one with a commit and one
-      without, publishes nothing, and its handoff and recorded outcome name the path. The
-      Igor's index gains no gitlink for it
+- [ ] 6.6 A run that created or changed a nested repository, one with a commit and one without,
+      publishes nothing, and its handoff and recorded outcome name the path. The Igor's index
+      gains no gitlink for it
 - [ ] 6.6a A worker runs `git init` in a directory that holds a tracked file and adds a file
       there: the artifact carries the added file, and nothing is reported as a nested
       repository
-- [ ] 6.7 A run that lost its claim, made no merge, and changed a nested repository and a
-      regular file publishes a draft that holds the regular file, no gitlink for the nested
-      repository and no file under it, and its message names the path. Four cases: a nested
-      repository with no commit; one whose every file is as its commit holds it; one with an
-      untracked file; and one with a file changed since its commit
-- [ ] 6.7a A run that lost its claim and changed only a nested repository calls neither
-      `codeHost.produce` nor `codeHost.resolve`, and its message names the path. A second test:
-      the same holds for a run that lost its claim, whose worker changed only a nested
-      repository and whose merge of the base branch brought in a file
+- [ ] 6.7 A run that created or changed a nested repository, and changed a regular file, calls
+      neither `codeHost.produce` nor `codeHost.resolve`. Four cases: a nested repository with
+      no commit; one whose every file is as its commit holds it; one with an untracked file;
+      and one with a file changed since its commit
 - [ ] 6.7b A submodule the worker checked out and edited without committing: the submodule is
       not among the run's changes, a run that changed another file publishes that file, and no
       git command ran inside the submodule
 - [ ] 6.7c A file with attribute `working-tree-encoding=UTF-16` and no byte order mark, which
-      `git add` refuses: a run holding its claim publishes nothing, and its handoff names the
-      file; a run that lost its claim publishes its other file, and its message names the
-      refused one. With `core.safecrlf` set to `true` in the clone's `.git/config`, a file with
-      CRLF line endings under `* text` is staged and published
-- [ ] 6.7d A worker writes a file into the empty directory of a submodule: a run holding its
-      claim publishes nothing, and its handoff names the submodule
+      `git add` refuses: the run publishes nothing, and its handoff names the file. With
+      `core.safecrlf` set to `true` in the clone's `.git/config`, a file with CRLF line endings
+      under `* text` is staged and published
+- [ ] 6.7d A worker writes a file into the empty directory of a submodule: the run publishes
+      nothing, and its handoff names the submodule
 - [ ] 6.7e Two real merges, one where a side replaced a file with a link and one where it
       replaced the file with a directory, while the other side edited the file. The worker
       leaves the file under the name git made up, and in a second case edits it there: nothing
@@ -210,11 +195,11 @@
 - [ ] 6.11 A file whose attributes name a filter driver that the `.git/config` of the Igor's
       clone defines, edited so that its size does not change: the driver's program does not
       run, in the status read or in staging
-- [ ] 6.11a Each of these stops a run that holds its claim, and the handoff names the file and
-      the filter, with the driver defined in no configuration: a new file whose attributes name
-      a filter; a changed one; a changed one whose line in `.gitattributes` the worker removed;
-      and a changed one whose filter is turned off by a `.git/info/attributes` that the worker
-      wrote. Where the filter's name holds a backtick, nothing in it renders as markup
+- [ ] 6.11a With the driver defined in no configuration, each of these stops the run, and the
+      handoff names the file and the filter: a new file whose attributes name a filter; a
+      changed one; a changed one whose line in `.gitattributes` the worker removed; and a
+      changed one whose filter is turned off by a `.git/info/attributes` that the worker wrote.
+      Where the filter's name holds a backtick, nothing in it renders as markup
 - [ ] 6.11b With the driver defined in the global configuration, so that the checkout holds
       what the filter produced: a file the worker left alone, whose modification time the test
       sets, does not stop the run, and the artifact holds its stored blob. The same for one
@@ -248,6 +233,4 @@
       message, and adds the reason to the entry, so that the handoff and the message give it.
       On `main` a dangling link cannot be read, so #120 alone would refuse it, and this change
       carries it (6.2). #120's tests use a file without read permission, which `git add`
-      refuses too, so they still pass. One needs checking: the test of a run that lost its
-      claim and publishes a draft, which is task 3.8 of `rename-arrives-whole`, needs another
-      changed file beside the unreadable one
+      refuses too, so they still pass
