@@ -61,15 +61,18 @@
 - [ ] 4.1 This section builds no code, and each test names the scenario it checks. The code on
       main already behaves as tests 4.2 to 4.4 assert. Test 4.5, of a symbolic link whose target
       is missing, needs the code of the change `carry-what-a-tree-holds`, since the code on
-      main publishes such a link as a removal
+      main cannot read such a link and leaves it out of the artifact
 - [ ] 4.2 A test of a resolution, which is a run whose worker resolves a conflicted merge of the
       base branch into an artifact's branch. The base changed a file the worker did not edit:
       the artifact's entry for the file holds the content the merge gave the file
 - [ ] 4.3 A test that a run with no merge, whose worker changes nothing, publishes no artifact
 - [ ] 4.4 The existing tests of a worker's edits, additions and removals stay green
-- [ ] 4.5 A test of a resolution in which each side pointed a symbolic link at a different
-      missing target and the worker leaves the link alone: the artifact does not remove the
-      link's path
+- [ ] 4.5 A test of a resolution in which a file conflicts, and the merge also brings in, from the
+      base branch, a symbolic link whose target is missing. The link itself is not in conflict,
+      and the worker leaves it alone: the artifact carries the link and does not remove its path.
+      A link that is itself in conflict and that the worker leaves alone is not tested here,
+      because `carry-what-a-tree-holds` stops that run before it publishes. Task 6.4 of that
+      change tests it
 
 ## 5. A file untouched on disk
 
