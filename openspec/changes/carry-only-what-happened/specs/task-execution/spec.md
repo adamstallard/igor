@@ -81,10 +81,9 @@ whether a character such as `é` is stored composed or decomposed.
 
 The artifact SHALL hold an *untouched* file as the blob the starting index held for it. A file
 is untouched where the starting index held it with no conflict, and it is still a regular file
-whose bytes and executable bit on disk are as they were when that index was taken. It is an
-exception to *An artifact carries a changed path as the tree holds it*, *A path git cannot
-store as the tree holds it is unreadable* and *A lost claim offers no partial merge and no
-empty draft*.
+whose bytes and executable bit on disk are as they were when that index was taken. This
+requirement is an exception to #137's *An artifact carries a changed path as the tree holds it*
+and *A path git cannot store as the tree holds it is unreadable*.
 
 #### Scenario: A merge brings in an attribute that normalises line endings
 
@@ -115,9 +114,8 @@ empty draft*.
   one that git's attributes say is UTF-16 and that has no byte order mark, and the worker leaves
   the file alone
 - **THEN** the artifact's entry for the file holds the base branch's blob
-- **AND** the refusal does not stop a run that holds its claim on the item, and does not keep a
-  run that lost its claim from publishing the merge. Without this exception, *A lost claim
-  offers no partial merge and no empty draft* would have that run publish nothing
+- **AND** the run is not stopped for the file, though git would refuse to stage it, and this
+  holds whether the run still holds its claim on its work item or lost it
 
 #### Scenario: The worker writes an attribute that normalises line endings
 

@@ -15,5 +15,6 @@ Igor's code nor the code host refuses either artifact.
   index held after any merge and before the worker started; (3) a file that the worker left
   alone keeps the blob git's index held for it after any merge and before the worker started,
   even where git would store it with other line endings, as after a new `.gitattributes` line,
-  or refuse to store it. The third is an exception to three requirements that another OpenSpec
-  change, `carry-what-a-tree-holds` (pull request #137), adds.
+  or refuse to store it. The third is an exception to two requirements that another OpenSpec
+  change, `carry-what-a-tree-holds` (pull request #137), adds: *An artifact carries a changed
+  path as the tree holds it* and *A path git cannot store as the tree holds it is unreadable*.

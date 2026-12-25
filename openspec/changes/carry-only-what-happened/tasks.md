@@ -95,9 +95,9 @@
 - [ ] 5.1 Build sections 2, 5 and 6 on the code of the change `carry-what-a-tree-holds`, which
       the open pull request [#137](https://github.com/adamstallard/igor/pull/137) carries and
       in which `changes()` stages each changed path. Build 5.2 before section 2, which reads
-      its record. Archive `carry-only-what-happened` after `carry-what-a-tree-holds`, since its
-      third requirement is an exception to three requirements that `carry-what-a-tree-holds`
-      adds
+      its record. Archive `carry-only-what-happened` after `carry-what-a-tree-holds`, since the
+      third requirement of `carry-only-what-happened` is an exception to two requirements that
+      `carry-what-a-tree-holds` adds
 - [ ] 5.2 Neither `main` nor `carry-what-a-tree-holds` keeps anything that says what a file
       held on disk before the worker started, so add a record. In `src/execute.ts`, in every
       run that reads `changes()`, make it once: after `merge()` where the run merges, and
@@ -150,11 +150,9 @@
       holds the base branch's blob
 - [ ] 6.6a A test of a resolution whose merge brings in, without a conflict, a file with
       attribute `working-tree-encoding=UTF-16` and no byte order mark, and whose worker leaves
-      the file alone: the artifact's entry for it holds the base branch's blob, with the claim
-      held and with it lost. Also change task 6.7c's test in `carry-what-a-tree-holds`. In it a
-      run that lost its claim publishes nothing because the merge brought such a file in. Under
-      this change the run publishes nothing only where the worker also edited the file, so make
-      that test's worker edit it
+      the file alone: the artifact's entry for it holds the base branch's blob, in one run that
+      holds its claim on the item and in another that lost it, since each publishes by its own
+      path in the code
 - [ ] 6.7 A test of a run whose worker only makes a file executable: the artifact carries the
       file as executable. Another whose worker replaces a file with a symbolic link to a file
       of the same bytes: the artifact carries the link
@@ -169,7 +167,3 @@
       that the artifact gets no entry for a file that neither the worker nor execution's merge
       changed, and how the read recognises a tracked file's name that git reports in its other
       Unicode normalisation form
-- [ ] 7.2 README and `docs/deployment.md` say that in a Git LFS repository a file nobody edited
-      can be published as its real content. Remove that statement from both. The index holds
-      the LFS pointer for such a file, so under *An untouched file keeps the blob the index
-      held* the artifact keeps the pointer. Keep what they say of a file the worker changed
