@@ -374,8 +374,12 @@ holds until the session's reset.
 
 #### Scenario: A later refusal still holds the seat
 
-- **WHEN** a seat's newest event shows no session window, and a later refusal is recorded from an
-  envelope that names no window, so that Igor takes it for one of the session
+- **WHEN** a seat's newest event shows no session window, and a later refusal is recorded from a
+  run's envelope, the JSON result the run prints as it ends
+- **AND** the envelope gives no reset time that Igor can read, or gives a reset no more than five
+  hours after the refusal is recorded
+- **AND** Igor, which reads no window's name from an envelope and counts a refusal as one of the
+  week only where the reset is more than five hours away, counts this refusal as one of the session
 - **THEN** no work starts on the seat, and it is probed once an hour
 - **AND** a probe whose event shows no session window lifts the refusal
 
