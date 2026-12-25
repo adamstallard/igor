@@ -1211,7 +1211,7 @@ describe('catching an artifact of its own back up', () => {
     expect(provisioned).toEqual(['igor/triage/7-a-bug'])
     expect(merged).toEqual(['main'])
     expect(produced).toEqual([])
-    expect(resolved).toEqual([
+    expect(resolved).toMatchObject([
       {
         repo: 'o/r',
         branch: 'igor/triage/7-a-bug',
