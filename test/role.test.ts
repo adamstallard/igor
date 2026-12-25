@@ -120,9 +120,11 @@ describe('override — the most specific level wins', () => {
     expect(s[0]!.repo).toBe('org/b')
   })
 
-  it('falls back to defaults for unset intervals', () => {
-    const dir = store({ org: ORG })
-    expect(resolveRole(dir, 'org').role.settleSeconds).toBe(DEFAULTS.settleSeconds)
+  // @scenario role-config: Default applied when unset
+  it('falls back to defaults for unset intervals, and says so', () => {
+    const resolved = resolveRole(store({ org: ORG }), 'org')
+    expect(resolved.role.settleSeconds).toBe(DEFAULTS.settleSeconds)
+    expect(explainRole(resolved)).toMatch(new RegExp(`settle: +${DEFAULTS.settleSeconds}s`))
   })
 })
 

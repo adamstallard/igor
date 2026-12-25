@@ -149,6 +149,8 @@ export interface Condition {
   probeAt?: string
   /** What the log says of its probes. Absent while counting, and where a check clears it instead. */
   probe?: ProbeState
+  /** Why this Igor does not probe it now, though it is due. `src/wiring.ts` sets it: no row records it. */
+  barred?: string
 }
 
 /** The probes of an open condition, as one read of the log shows them. */
@@ -188,7 +190,8 @@ export interface Unjudged {
 export type Verdict = 'clear' | 'stop'
 
 /** Whether the condition keeps its scope from taking a new item. */
-export const stops = (c: Condition): boolean => c.state !== 'counting' && c.state !== 'due'
+export const stops = (c: Condition): boolean =>
+  c.state !== 'counting' && (c.state !== 'due' || c.barred !== undefined)
 
 /** Whether this probe row has won its bid, so that its Igor may take the item. */
 export const decides = (c: Condition | undefined, id: string): boolean =>
@@ -279,12 +282,22 @@ export function conditionOf(
   current?: string,
   clears: ClearsAtOnce = clearsAtOnce,
 ): Condition | undefined {
+  const found = recorded(rows, key, settings, now, clears)
+  return carriesDiscriminator(key) && found?.discriminator !== current ? undefined : found
+}
+
+function recorded(
+  rows: readonly SpendRecord[],
+  key: string,
+  settings: ConditionSettings,
+  now: number,
+  clears: ClearsAtOnce = clearsAtOnce,
+): Condition | undefined {
   const scope = scopeOf(key)
   if (scope === undefined) return undefined
   const threshold = thresholdFor(key, settings)
   const { count, first, last, discriminator, cooldowns } = walk(rows, key, scope, threshold, clears)
   if (count === 0) return undefined
-  if (carriesDiscriminator(key) && current !== discriminator) return undefined
 
   const base = { key, scope, ...(discriminator === undefined ? {} : { discriminator }), count, first, last }
   if (count < threshold) return { ...base, state: 'counting' }
@@ -564,6 +577,20 @@ export function conditionsFrom(
   now: number,
   current: (key: string) => string | undefined = () => undefined,
 ): Condition[] {
+  return recordedConditions(rows, settings, now).filter(
+    (c) => c.discriminator === undefined || c.discriminator === current(c.key),
+  )
+}
+
+/**
+ * Every condition the log holds, those on a credential its seat has since replaced included. For a
+ * caller that resolves a seat's credential only after it finds a condition open on that seat.
+ */
+export function recordedConditions(
+  rows: readonly SpendRecord[],
+  settings: ConditionSettings,
+  now: number,
+): Condition[] {
   const keys = new Set<string>()
   for (const row of rows) {
     if (row.kind === 'check' && row.key !== undefined) keys.add(row.key)
@@ -571,7 +598,7 @@ export function conditionsFrom(
   }
   const out: Condition[] = []
   for (const key of keys) {
-    const condition = conditionOf(rows, key, settings, now, current(key))
+    const condition = recorded(rows, key, settings, now)
     if (condition !== undefined) out.push(condition)
   }
   return out
@@ -609,7 +636,8 @@ export function cureFor(key: string): string {
 export function describeCondition(c: Condition): string {
   const met = `\`${c.key}\` met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`
   const next =
-    c.state === 'probing'
+    c.barred ??
+    (c.state === 'probing'
       ? 'a probe item is running to find out whether it still holds'
       : c.state === 'judging'
       ? 'a probe item ran without meeting it, and the log is read again before it is cleared'
@@ -617,6 +645,6 @@ export function describeCondition(c: Condition): string {
         ? 'the next item it takes is the probe'
         : c.probeAt === undefined
           ? 'it is checked again each cycle without spending an item'
-          : `one item is let through at ${c.probeAt} to find out whether it still holds`
+          : `one item is let through at ${c.probeAt} to find out whether it still holds`)
   return `${met}; ${next}. Cured by ${cureFor(c.key)}`
 }

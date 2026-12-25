@@ -1,19 +1,21 @@
-import { randomUUID } from 'node:crypto'
 import type { Candidate } from './adapter.js'
 import type { Config } from './config.js'
 import type { Role } from './role.js'
 import type { Gate } from './budget.js'
 import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
-import { budgetGate, EXECUTIONS_PATH, fingerprintToken, loadLog, readAllSeats, runsOf } from './budget.js'
 import {
-  appCredentialKey, conditionOf, conditionsFrom, describeCondition, roleConditions, scopeOf, stops,
+  budgetGate, EXECUTIONS_PATH, fingerprintToken, loadLog, poolFor, readAllSeats, runsOf, seatCredential,
+} from './budget.js'
+import {
+  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, describeCondition, roleConditions, scopeOf, stops,
   type Condition,
 } from './conditions.js'
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
-import { appendRecord, readLog } from './state.js'
+import { NO_PROBE, prober, SYSTEM_CLOCK, type Clock, type Taken } from './probe.js'
+import { appendRecord, clockOffset, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
 
@@ -33,21 +35,25 @@ import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
 export interface Wiring {
   /**
    * The seat this role spends next, or why none. Where a condition stops the role, `exhausted()`
-   * is true and `condition` names it; where the item it admits is a condition's probe, `probes`
-   * says which.
+   * is true and `condition` names it. Where the item would be a probe, `probes` holds the keys of
+   * the conditions it would test. Asked with an item, it also declines one that was in work when a condition now due
+   * opened, and marks that answer `notThisItem`.
    */
-  gate: () => Promise<Gate>
+  gate: (item?: string) => Promise<Gate>
   /**
    * The condition that stops this role from taking any item, read from the execution log alone.
    * Asked once per cycle before triage, so a stopped role spends no model call.
    */
   stopped: () => Promise<Condition | undefined>
   /**
-   * Appends the row saying `item` is being taken as the probe for these keys, or, with `void`,
-   * that the probe ended with no run so the next item may probe. The run row of `item` ends the
-   * probe, whatever it observed.
+   * Takes `item` as the probe for these conditions, which takes minutes. Undefined where the bid is
+   * not won, whatever the cause. With no keys it takes the item at once.
    */
-  probe: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
+  take: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  /** Judges the probes that ended, and voids the probe rows of Igors that died. */
+  tend: () => Promise<void>
+  /** Judges the probes that ended, first waiting until no other probe row can still land beside them. */
+  settleProbes: () => Promise<void>
   /**
    * `serve`'s check of the App credential. The answer of the mint attempt decides the stop; the
    * check also records it in the execution log as the Igor-scoped condition
@@ -76,6 +82,7 @@ export async function wire(
   destination: string,
   out: Reporter = QUIET,
   sweep: SweepOptions = {},
+  clock: Clock = SYSTEM_CLOCK,
 ): Promise<Wiring> {
   /**
    * Housekeeping never stops a cycle, so each of these is caught. Not stopping and saying
@@ -103,20 +110,51 @@ export async function wire(
     await Promise.allSettled([...pending])
   }
   const read = (path: string) => readLog(destination, path)
+  /**
+   * This process's writes to the state branch, one after another: GitHub refuses one of two that
+   * overlap. A write that hangs holds up the next only for as long as an append may take.
+   */
+  let last: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(write: () => Promise<T>): Promise<T> => {
+    const mine = last.then(write)
+    const over = new AbortController()
+    void mine.catch(() => undefined).then(() => over.abort())
+    last = last.then(() => clock.sleep(APPEND_DEADLINE_MS, over.signal))
+    return mine
+  }
   const append = (row: Record<string, unknown>, message: string) =>
-    appendRecord(destination, EXECUTIONS_PATH, row, message)
+    inTurn(() => appendRecord(destination, EXECUTIONS_PATH, row, message))
   /** A hash of the App's private key, once `appCredential` has been given it. */
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
     scopeOf(key)?.kind === 'igor' && key === appCredentialKey(role.name) ? appKey : undefined
-  /** Each condition key's occurrence row, as the gate last read it. */
-  const occurrences = new Map<string, string | undefined>()
-  /** For each item taken as a probe, its probe row for each condition key. */
-  const taken = new Map<string, Map<string, string>>()
+  const pool = role.seat === undefined ? config.budget.pools[0] : poolFor(config.budget, role.seat)
+  const probes = prober({
+    log: { read: () => loadLog(read), append, clockOffset: () => clockOffset(destination) },
+    settings,
+    role: role.name,
+    seats: pool?.seats ?? [],
+    credentialOf: async (id) => {
+      const seat = config.budget.seats.find((s) => s.id === id)
+      return seat === undefined ? undefined : seatCredential(seat)
+    },
+    out,
+    clock,
+  })
+  /** The probe rows each item was taken by, until its run is recorded or they are ended. */
+  const takenBy = new Map<string, readonly string[]>()
   /** The first condition on the role that keeps it from taking an item, and every one now due. */
   const ownStop = (conditions: readonly Condition[]) => {
     const own = roleConditions(conditions, role.name)
     return { stop: own.find(stops), due: own.filter((c) => c.state === 'due').map((c) => c.key) }
+  }
+  /** Bars every probe due in this Igor's scopes while its clock is too far off GitHub's to bid. */
+  const byTheClock = async (conditions: Condition[]): Promise<Condition[]> => {
+    const mine = (c: Condition): boolean =>
+      c.state === 'due' &&
+      (c.scope.kind === 'role' ? c.scope.name === role.name : pool?.seats.includes(c.scope.name) === true)
+    if (!conditions.some(mine) || (await probes.clockIsRight('takes no probe item'))) return conditions
+    return conditions.map((c) => (mine(c) ? { ...c, barred: "this machine's clock is too far off to take its probe" } : c))
   }
 
   return {
@@ -124,7 +162,7 @@ export async function wire(
     // nothing, which is the side to be wrong on.
     store: { destination, isPublic: config.publicStore === true },
 
-    gate: async () => {
+    gate: async (item) => {
       await settled()
       // Seats are read, and their credentials resolved and hashed, before any condition is
       // judged: a seat stopped on one credential and given another clears at once, and only a
@@ -140,60 +178,56 @@ export async function wire(
       for (const r of readings) {
         if (r.error !== undefined) out.warn(`seat "${r.seat.id}": ${r.error}`)
       }
-      const now = Date.now()
-      const conditions = conditionsFrom(rows, settings, now, (key) => {
-        const scope = scopeOf(key)
-        if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
-        return appKeyFor(key)
-      })
-      for (const c of conditions) occurrences.set(c.key, c.probe?.occurrence)
-      const { stop, due } = ownStop(conditions)
-      if (stop !== undefined) {
-        return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
-      }
-      const spend = runsOf(rows)
-      const gate = budgetGate(
-        config.budget,
-        role,
-        readings,
-        spend,
-        boundsForSeats(observations, spend, config.budget.seats),
-        new Date(now).toISOString(),
-        conditions,
+      const now = clock.now()
+      const conditions = await byTheClock(
+        conditionsFrom(rows, settings, now, (key) => {
+          const scope = scopeOf(key)
+          if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
+          return appKeyFor(key)
+        }),
       )
-      const probes = [...due, ...(gate.probes ?? [])]
-      return probes.length === 0 ? gate : { ...gate, probes }
+      probes.note(conditions)
+      const spend = runsOf(rows)
+      const bounds = boundsForSeats(observations, spend, config.budget.seats)
+      const answer = (all: readonly Condition[]): Gate => {
+        const { stop, due } = ownStop(all)
+        if (stop !== undefined) {
+          return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
+        }
+        const gate = budgetGate(config.budget, role, readings, spend, bounds, new Date(now).toISOString(), all)
+        const keys = [...due, ...(gate.probes ?? [])]
+        // With no budget left the item isn't worked, so there is nothing to bid for.
+        return keys.length === 0 || gate.exhausted() ? gate : { ...gate, probes: keys }
+      }
+      const inWork = (c: Condition): boolean => c.state === 'due' && item !== undefined && c.probe?.item === item
+      if (!conditions.some(inWork)) return answer(conditions)
+      const barred = 'its probe is another item, since this one was in work when it opened'
+      const gate = answer(conditions.map((c) => (inWork(c) ? { ...c, barred } : c)))
+      return gate.exhausted() && !answer(conditions).exhausted() ? { ...gate, notThisItem: true } : gate
     },
 
     stopped: async () => {
       await settled()
       const rows = await loadLog(read)
-      return ownStop(conditionsFrom(rows, settings, Date.now(), appKeyFor)).stop
+      return ownStop(await byTheClock(conditionsFrom(rows, settings, clock.now(), appKeyFor))).stop
     },
 
-    probe: async (keys, outcome, item) => {
-      for (const key of keys) {
-        const scope = scopeOf(key)
-        const rows = taken.get(item) ?? new Map<string, string>()
-        taken.set(item, rows)
-        const id = outcome === 'void' ? undefined : randomUUID()
-        const ended = id === undefined ? rows.get(key) : undefined
-        if (id !== undefined) rows.set(key, id)
-        else rows.delete(key)
-        await append(
-          {
-            kind: 'probe',
-            ...(id === undefined ? { probe: ended } : { id, occurrence: occurrences.get(key) }),
-            key,
-            item,
-            role: role.name,
-            ...(scope?.kind === 'seat' ? { seat: scope.name } : {}),
-            ...(outcome === 'void' ? { void: true } : {}),
-          },
-          outcome === 'void' ? `Probe for ${key} ended with no outcome` : `Probe for ${key}`,
-        ).catch(warnOnly(`could not record the probe for ${key}`))
+    take: async (keys, item) => {
+      if (keys.length === 0) return NO_PROBE
+      const taken = await probes.bid(keys, item)
+      if (taken === undefined) return undefined
+      takenBy.set(item, taken.probes)
+      return {
+        ...taken,
+        release: async () => {
+          takenBy.delete(item)
+          await taken.release()
+        },
       }
     },
+
+    tend: probes.tend,
+    settleProbes: probes.settle,
 
     appCredential: (key, check) => {
       const discriminator = fingerprintToken(key)
@@ -205,7 +239,7 @@ export async function wire(
         // The stop holds whether or not the row lands. A refused App frequently cannot write to
         // the state branch at all, since that write goes through the App's own token.
         try {
-          const open = conditionOf(await loadLog(read), name, settings, Date.now(), discriminator)
+          const open = conditionOf(await loadLog(read), name, settings, clock.now(), discriminator)
           const met = answer !== true
           const stopped = open !== undefined && open.state !== 'counting'
           // If the current check doesn't match what's already in the log, append it.
@@ -234,7 +268,7 @@ export async function wire(
       else if (result.fired.length > 0) {
         out.say(`lore: ${result.fired.length} entries, ~${result.estimatedTokens} tokens`)
       }
-      void recordFiring(destination, item.id, role, result, appendRecord).catch(
+      void inTurn(() => recordFiring(destination, item.id, role, result, appendRecord)).catch(
         warnOnly(`could not record the lore fired on ${item.id}`),
       )
       return renderLore(result.fired)
@@ -254,19 +288,22 @@ export async function wire(
       // Said out loud rather than swallowed: the refusal envelope is what three deferred
       // decisions are waiting on, and a capture that failed in silence leaves someone waiting
       // on evidence that is not coming until the next exhausted window.
-      const probes = [...(taken.get(item.id)?.values() ?? [])]
-      taken.delete(item.id)
-      const written = recordExecution(
-        destination,
-        item,
-        role,
-        { ...execution, probes },
-        seat,
-        warnOnly(`could not capture the refusal envelope from ${item.id}`),
+      const rows = takenBy.get(item.id) ?? []
+      takenBy.delete(item.id)
+      const written = inTurn(() =>
+        recordExecution(
+          destination,
+          item,
+          role,
+          { ...execution, probes: rows },
+          seat,
+          warnOnly(`could not capture the refusal envelope from ${item.id}`),
+        ),
       ).catch(warnOnly(`could not record the run of ${item.id}`))
       pending.add(written)
       await written
       pending.delete(written)
+      probes.finish(rows)
     },
   }
 }

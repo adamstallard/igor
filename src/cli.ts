@@ -22,7 +22,8 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport, type ItemRun } from './loop.js'
+import { working } from './probe.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -435,28 +436,34 @@ program
     }
     const { identity, deps } = await actAsApp(role, destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, probe } = await wire(config, role, destination, out)
+    const { gate: gateFor, loreFor, record, store, stopped, take, tend, settleProbes } = await wire(
+      config, role, destination, out,
+    )
 
-    const work = async (item: Candidate, directed = false, since?: string) => {
-      const gate = await gateFor()
+    /** Works one item. `passed over` where another item may still be worked, `stopped` where none may. */
+    const work = async (item: Candidate, directed = false, since?: string): Promise<ItemRun | 'passed over' | 'stopped'> => {
+      const gate = await gateFor(item.id)
+      if (gate.notThisItem === true) {
+        process.stdout.write(`\nnot working ${item.id}: ${gate.reason}\n`)
+        return 'passed over'
+      }
       // A condition stops the role before any claim: claimed and then handed back, the item
       // would carry a notification about something only an operator can fix.
       if (gate.condition !== undefined) {
         process.stdout.write(`\nnot working ${item.id}: ${gate.reason}\n`)
-        return undefined
+        return 'stopped'
       }
-      // Read before the probe row goes in. Reading the lore throws on a malformed entry, and a
-      // throw after the probe row would leave a probe that never runs, holding the role for hours.
+      // Read before the bid: a malformed lore entry throws here, and a bid holds the role for minutes.
       const lore = loreFor(item)
-      const probes = gate.probes ?? []
-      if (probes.length > 0) await probe(probes, 'taken', item.id)
+      const probe = await take(gate.probes ?? [], item.id)
+      if (probe === undefined) return 'passed over'
       process.stdout.write(`\nworking ${item.id}  "${item.title}"\n  seat: ${gate.seat ?? '(unenforced)'}\n`)
       // A terminal redraws one line; a log gets a line every few minutes, because the gap this
       // closes is telling a wedged Igor from a working one in `journalctl`, and \r there writes
       // a new record per redraw rather than overwriting anything.
       const live = process.stdout.isTTY === true
       let drawn = false
-      const run = await runItem(deps, item, role, identity, {
+      const run = await working(probe, () => runItem(deps, item, role, identity, {
         claim: { ...(directed ? { directed: true } : {}), ...(since === undefined ? {} : { since }) },
         budget: gate,
         lore,
@@ -474,9 +481,8 @@ program
           drawn = false
           process.stdout.write(`  ${step}…\n`)
         },
-      })
+      }))
       if (drawn && live) process.stdout.write('\n')
-      if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
       process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
         await noteHandoff(destination, item, run.reason).catch(() => undefined)
@@ -509,22 +515,23 @@ program
         distinctFromAssignee: tracker.holderField.distinctFromAssignee,
       })
       if (universal) throw new RoleError(`refusing ${item.id}: ${universal.reason}`)
+      await tend()
 
       // An item whose own artifact stopped merging passes the universal skips and is not new
       // work: opening a second pull request for it is the duplication that rule exists to
       // prevent, and the branch is there already, so producing one would simply fail.
       if (staleOwnArtifact(item, identity) !== undefined) {
-        const gate = await gateFor()
-        if (gate.condition !== undefined) {
+        const gate = await gateFor(item.id)
+        if (gate.condition !== undefined || gate.notThisItem === true) {
           process.stdout.write(`  not catching up ${item.id}: ${gate.reason}\n`)
           return
         }
-        const probes = gate.probes ?? []
-        if (probes.length > 0) await probe(probes, 'taken', item.id)
-        const run = await catchUpItem(deps, item, role, identity, { budget: gate, store })
-        if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
+        const probe = await take(gate.probes ?? [], item.id)
+        if (probe === undefined) return
+        const run = await working(probe, () => catchUpItem(deps, item, role, identity, { budget: gate, store }))
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
         if (run.execution) await record(item, run.execution, gate.seat)
+        await settleProbes()
         return
       }
 
@@ -533,9 +540,12 @@ program
         process.stdout.write(`note: outside this role's lane (${lane.reason}) — working it anyway\n`)
       }
       await work(item)
+      await settleProbes()
       return
     }
 
+    // A preview writes nothing, and looking after the probes appends rows.
+    if (opts.plan !== true) await tend()
     const report = await planCycle(deps, role, {
       identity,
       limit: Number(opts.limit),
@@ -567,15 +577,17 @@ program
     }
 
     for (const c of report.toCatchUp) {
-      const gate = await gateFor()
-      if (gate.condition !== undefined) {
+      const gate = await gateFor(c.candidate.id)
+      if (gate.condition !== undefined || gate.notThisItem === true) {
         process.stdout.write(`  not catching up ${c.candidate.id}: ${gate.reason}\n`)
+        if (gate.notThisItem === true) continue
         break
       }
-      const probes = gate.probes ?? []
-      if (probes.length > 0) await probe(probes, 'taken', c.candidate.id)
-      const run = await catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, claim: { since: report.readAt } })
-      if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', c.candidate.id)
+      const probe = await take(gate.probes ?? [], c.candidate.id)
+      if (probe === undefined) continue
+      const run = await working(probe, () =>
+        catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, claim: { since: report.readAt } }),
+      )
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
         await noteHandoff(destination, c.candidate, run.reason).catch(() => undefined)
@@ -601,13 +613,19 @@ program
       )
     if (report.toClaim.length === 0) {
       await settle()
+      await settleProbes()
       process.stdout.write('\nnothing to claim\n')
       return
     }
-    const cap = opts.maxItems === undefined ? report.toClaim.length : Number(opts.maxItems)
-    for (const c of report.toClaim.slice(0, cap)) {
+    // Where `--max-items` isn't a number, no item is worked, rather than every item.
+    const cap = opts.maxItems === undefined ? report.toClaim.length : Math.trunc(Number(opts.maxItems)) || 0
+    let worked = 0
+    for (const c of report.toClaim) {
+      if (worked >= cap) break
       const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt)
-      if (run === undefined) break
+      if (run === 'stopped') break
+      if (run === 'passed over') continue
+      worked++
       if (passesMark(run)) taken.add(c.candidate.id)
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the
       // handoff kind rather than the prose, which is written for whoever reads the item.
@@ -617,6 +635,7 @@ program
       }
     }
     await settle()
+    await settleProbes()
   })
 
 program
@@ -634,7 +653,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, probe, appCredential } = await wire(config, role, destination, {
+    const { gate, loreFor, record, store, stopped, take, tend, appCredential } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
@@ -646,7 +665,8 @@ program
       credential: appCredential(session.app.credentials.key, () => canMint(session.tokens)),
       gate,
       stopped,
-      probe,
+      take,
+      tend,
       loreFor,
       store,
       onEvent: (e) => {

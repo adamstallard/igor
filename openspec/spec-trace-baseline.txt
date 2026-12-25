@@ -119,7 +119,6 @@ role-config: An unreadable key on a role is named
 role-config: Credentials come only from the environment
 role-config: Declarative constraints evaluated
 role-config: Declared commands bound what the worker may run
-role-config: Default applied when unset
 role-config: Dry run reports decisions without acting
 role-config: Dry run surfaces a mis-scoped lane
 role-config: Effective config reported with provenance
@@ -231,10 +230,7 @@ stuck-conditions: A seat's own reading does not overrule the condition
 stuck-conditions: A seat-scoped condition stops every role on that seat
 stuck-conditions: A stopped seat reads as stopped on its credential
 stuck-conditions: Defaults are marked as unfitted
-stuck-conditions: One item, not a resumption
 stuck-conditions: The condition can be inspected without being cleared
-stuck-conditions: The count survives the process
-stuck-conditions: The probe is not the item that tripped it
 stuck-conditions: The published record discloses no credential
 stuck-conditions: The record says which kind of idle this is
 stuck-conditions: The stop names its cure
@@ -387,8 +383,6 @@ work-claiming: Another holder in a list
 work-claiming: Another surface directs without claiming
 work-claiming: Anyone can stop an Igor
 work-claiming: App claims by label and comment
-work-claiming: Claim confirmed
-work-claiming: Claim lost to an earlier writer
 work-claiming: Claim precedes work
 work-claiming: Claim visible in the native field
 work-claiming: Claims on one tracker
@@ -410,8 +404,6 @@ work-claiming: Item handed to this Igor, on Linear
 work-claiming: Item labelled for another Igor, on GitHub
 work-claiming: Labelled by a person
 work-claiming: Later write holds a single-valued field
-work-claiming: Losing Igor leaves a single-valued field alone
-work-claiming: Losing Igor removes itself from a list
 work-claiming: Lost record of handled messages
 work-claiming: No dependence on conditional writes
 work-claiming: No second verb exists
@@ -420,7 +412,6 @@ work-claiming: One run ending that way does not stop the cycle
 work-claiming: Person labels a second Igor
 work-claiming: Person removes the holding Igor's label
 work-claiming: Rule not overridable
-work-claiming: Settle interval configurable
 work-claiming: Stop cannot be disabled
 work-claiming: Stop is recorded
 work-claiming: The Igor's own removal is its release

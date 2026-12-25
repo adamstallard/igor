@@ -42,7 +42,7 @@
       until a void row lands*, *Two Igors void one stale row*, *A row whose keepalives all fail
       lapses while its run goes on*, *A reader's clock within the skew does not lapse a live
       row* and *A role's intervals leave the probe lapse bound unchanged*
-- [ ] 1.2c Keep a probe row alive: from the append of a probe row in `probe` in `src/wiring.ts`
+- [x] 1.2c Keep a probe row alive: from the append of a probe row in a bid
       until a run row or a void row naming it lands, or its Igor gives up on appending that run or void row, append a keepalive row naming it every `KEEPALIVE_MS`, 5 minutes, a constant beside
       `PROBE_LAPSE_MS`, each within the append deadline, on every path that appends a probe row or
       runs its item: both loops in `src/serve.ts`, the claim, catch-up and cycle paths in `src/cli.ts`, and the
@@ -100,7 +100,7 @@
 
 ## 2. Taking the probe
 
-- [ ] 2.1 After appending its probe row, the caller waits the probe settle interval, reads the log
+- [x] 2.1 After appending its probe row, the bidding Igor waits the probe settle interval, reads the log
       again, and goes on only where its own row decides: the row holding the scope, of the current
       cooldown, with no earlier cooldown's probe row unended. Where its row belongs to an earlier
       cooldown, because a later occurrence row landed before its reread, it voids it and takes no
@@ -110,22 +110,22 @@
       would probe several keys bids for them one at a time, in key order, appending the next key's row only
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once
-- [ ] 2.2 Give a probe row's append and a keepalive's append, and no other append, a deadline of 30 seconds, task 4.1's
+- [x] 2.2 Give a probe row's append and a keepalive's append, and no other append, a deadline of 30 seconds, task 4.1's
       figure, that bounds the whole append, and retry no probe row's append, and set the probe settle
       interval to the longer of twice that deadline and the deadline plus 5 minutes, which is 5
       minutes 30 seconds. Test: *The probe settle interval is 5 minutes 30 seconds*
-- [ ] 2.3 The read in 2.1 fails as a whole, and the caller voids its rows, where the list of
-      partitions or any partition's read fails, rather than return a shorter log that looks
+- [x] 2.3 Where the list of partitions or any partition's read fails, fail the whole read in 2.1,
+      so that the bidding Igor voids its rows. Never return a shorter log that looks
       whole. Task 1.5 makes `readLog` read every partition from yesterday on fresh, so this
       task adds only the failure
-- [ ] 2.4 Every path that appended a probe row and takes no item appends a void row naming it: a
+- [x] 2.4 Every path that appended a probe row and takes no item appends a void row naming it: a
       row that does not decide, a row that decides for one key and not another, a read that
       fails, and a lost claim. The code already voids on a lost claim
-- [ ] 2.5 A probe-row append that throws or passes its deadline takes no item, and appends a void
+- [x] 2.5 A probe-row append that throws or passes its deadline takes no item, and appends a void
       row naming the row it tried to write
-- [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
+- [x] 2.6 Apply 2.1 to 2.5 on every path that takes an item as a probe: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
-- [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
+- [x] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
       clock reading when it arrived, and compare the two before each bid in `probe` in
       `src/wiring.ts`, before each keepalive append that task 1.2c adds, before each void row task
       1.2a appends for another Igor's probe row, and before each judging read in task 2.9's
@@ -136,28 +136,28 @@
       other Igor's row*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
-- [ ] 2.8a A run row that lands after its cooldown's judgement row changes no verdict and starts no
+- [x] 2.8a A run row that lands after its cooldown's judgement row changes no verdict and starts no
       cooldown, even where it becomes its probe row's end; where two judgement rows differ, take the
       first in storage order. Tests: *A run row filed late after the judgement changes no verdict* and
       *Two judgement rows that disagree*
-- [ ] 2.8b When the cooldown passes, choose as the probe the next item the scope would take other than
+- [x] 2.8b When the cooldown passes, choose as the probe the next item the scope would take other than
       the item in work when the condition opened, which the occurrence row's `item` names. Test: *The
       probe skips the item in work when the condition opened*
 - [ ] 2.8c An item whose worker has not started when its Igor reads a stop of its scope starts no
       worker and writes no run row; hand it off, give the claim back and void its probe row if it has
       one. Test: *An item whose worker has not started has no run under way*
-- [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
+- [x] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
       and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for the next cooldown, longer than the judged one up to the cooldown ceiling, where one meets it. A meeting run's row that lands
       first is a new occurrence, and must not make the other probe items read as runs already under
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
-- [ ] 2.10 Once an Igor has read a probe run row of the cooldown that met the condition or
-      counted as clearing, have it bid for that condition's probe no more, and judge the cooldown's probe items no sooner than task
+- [x] 2.10 Once an Igor has read a probe run row of a cooldown that met the condition or
+      counted as clearing, have it bid for no further probe in that cooldown, and judge the cooldown's probe items no sooner than task
       2.12 allows. Never reopen a judgement: a probe row given up before
       the judgement takes no item, even where that row lands after the judgement. Tests: *A probe item still running is judged with the others*, *No bid follows a settling run row* and *A probe row given up before judging leaves the judgement*
-- [ ] 2.11 The Igor that judges appends a judgement row of a new kind, naming the condition key,
+- [x] 2.11 The Igor that judges appends a judgement row of a new kind, naming the condition key,
       the occurrence row that started the cooldown, the verdict and every probe row of the cooldown its read showed. `conditionOf` takes the
       verdict from the first judgement row of the cooldown in storage order, and treats a probe
       row of the cooldown that row does not list as ended. An Igor that finds no judgement row,
@@ -165,7 +165,7 @@
       at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row that lands after the
       judgement row is given up*, *A judgement row that fails to land is written again* and *Two judgement rows for one cooldown
       agree*
-- [ ] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
+- [x] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
       settle interval, by the judging Igor's clock, after its first read that showed a probe run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
       settle interval judges nothing* and *A judging read that fails judges nothing*
@@ -277,8 +277,8 @@
 
 ## 3. Tests
 
-- [ ] 3.1 Write the test #226 describes under candidate 4, two Igors racing for one probe, which
-      bug-hunter wrote and deleted; check it fails on `main`, then make it pass
+- [x] 3.1 Write a test of two Igors racing for one probe, which #226 describes as one bug-hunter
+      wrote and deleted; check it fails on `main`, then make it pass
 - [ ] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
       `work-claiming`, with its `@scenario` tag. A scenario that already has a tagged test on `main`
       needs no second one

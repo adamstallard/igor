@@ -4,6 +4,7 @@ import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './l
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
+import { NO_PROBE, working, type Taken } from './probe.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -22,7 +23,6 @@ export interface ServeOptions extends CycleOptions {
   pollMinutes?: number
   /** Stop after this many cycles. Absent means run until told to stop. */
   maxCycles?: number
-  gate: () => Promise<Gate>
   /**
    * Rendered lore for the item about to be worked. Supplied per item rather than per cycle:
    * the store is a repository someone may have merged to while the loop was sleeping.
@@ -44,12 +44,15 @@ export interface ServeOptions extends CycleOptions {
    * until it is accepted again.
    */
   credential?: () => Promise<true | string>
+  /** The seat the next item spends, and the conditions it would probe. Asked of each item. */
+  gate: (item?: string) => Promise<Gate>
   /**
-   * Appends the row saying the next item is a condition's probe, before it is claimed, so no
-   * other Igor takes one too; and, with `void`, the row saying it ended with no run, so the
-   * next item may probe. Asked only where the gate says the item is a probe.
+   * Takes an item as the probe for these conditions. Undefined where the bid is not won, whatever
+   * the cause. Asked only where the gate says the item is a probe, and before the item is claimed.
    */
-  probe?: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
+  take?: (keys: readonly string[], item: string) => Promise<Taken | undefined>
+  /** Judges probes that ended and voids the rows of dead Igors, before each cycle's plan. */
+  tend?: () => Promise<void>
 }
 
 export type ServeEvent =
@@ -89,6 +92,16 @@ export async function serve(
   void options.until?.then(() => {
     winding = true
   })
+
+  /** Takes an item, as a probe where the gate says so. Undefined where the cycle passes it over. */
+  const take = async (gate: Gate, item: Candidate): Promise<Taken | undefined> => {
+    if ((gate.probes ?? []).length === 0 || options.take === undefined) return NO_PROBE
+    const taken = await options.take(gate.probes ?? [], item.id)
+    // A bid takes minutes, and a shutdown asked for meanwhile should not begin an item.
+    if (taken === undefined || !winding) return taken
+    await taken.release()
+    return undefined
+  }
 
   for (let cycle = 1; options.maxCycles === undefined || cycle <= options.maxCycles; cycle++) {
     if (winding) break
@@ -141,6 +154,8 @@ export async function serve(
     }
 
     if (!(await refused())) try {
+      // Before the plan, so that a probe judged now lets the scope's items into this cycle.
+      await options.tend?.()
       // Identity comes from the argument, never from the options: if the two disagreed, the
       // loop would screen holders as one Igor and claim as another.
       //
@@ -167,20 +182,22 @@ export async function serve(
         // Catching up counts against the gate like any other work. The quiet path spends
         // nothing, but the conflicting one spends a worker, and it is the same gate that
         // decides whether there is a worker to spend.
-        const gate = await options.gate()
+        const gate = await options.gate(candidate.id)
+        if (gate.notThisItem === true) continue
         if (gate.exhausted()) {
           emit({ kind: 'stopping', reason: gate.reason })
           break
         }
+        const probe = await take(gate, candidate)
+        if (probe === undefined) continue
         emit({ kind: 'working', item: candidate, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
-        const probes = gate.probes ?? []
-        if (probes.length > 0) await options.probe?.(probes, 'taken', candidate.id)
-        const run = await catchUpItem(deps, candidate, role, identity, {
-          ...options,
-          budget: gate,
-          claim: { ...options.claim, since: report.readAt },
-        })
-        if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
+        const run = await working(probe, () =>
+          catchUpItem(deps, candidate, role, identity, {
+            ...options,
+            budget: gate,
+            claim: { ...options.claim, since: report.readAt },
+          }),
+        )
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
@@ -214,35 +231,34 @@ export async function serve(
           break
         }
         if (await refused()) break
-        const gate = await options.gate()
+        const gate = await options.gate(candidate.id)
+        if (gate.notThisItem === true) continue
         if (gate.exhausted()) {
           emit({ kind: 'stopping', reason: gate.reason })
           break
         }
-        emit({ kind: 'working', item: candidate, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
-        // Read before the probe row goes in. Reading the lore throws on a malformed entry, and a
-        // throw after the probe row would leave a probe that never runs, holding the role for hours.
+        // Read before the bid: a malformed lore entry throws here, and a bid holds the role for minutes.
         const lore = await options.loreFor(candidate)
-        // A condition whose cooldown has passed lets exactly one item through: this one. The row
-        // goes in before the claim, so the next gate, here or in another Igor, sees a probe running.
-        const probes = gate.probes ?? []
-        if (probes.length > 0) await options.probe?.(probes, 'taken', candidate.id)
-        const run = await runItem(deps, candidate, role, identity, {
-          ...options,
-          budget: gate,
-          lore,
-          // A claim scans for stops from when the cycle read the item, or for a handed-over item
-          // from the hand-over, so a stop said while the cycle worked other items stops it.
-          claim:
-            directed === true
-              ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
-              : { ...options.claim, since: report.readAt },
-        })
+        // A condition whose cooldown has passed lets exactly one item through: this one, where this
+        // Igor wins the bid. The bid comes before the claim, so that only one item is claimed as the probe.
+        const probe = await take(gate, candidate)
+        if (probe === undefined) continue
+        emit({ kind: 'working', item: candidate, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
+        const run = await working(probe, () =>
+          runItem(deps, candidate, role, identity, {
+            ...options,
+            budget: gate,
+            lore,
+            // A claim scans for stops from when the cycle read the item, or for a handed-over item
+            // from the hand-over, so a stop said while the cycle worked other items stops it.
+            claim:
+              directed === true
+                ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
+                : { ...options.claim, since: report.readAt },
+          }),
+        )
         summary.worked += 1
         if (passesMark(run)) taken.add(candidate.id)
-        // A probe that produced no outcome observed nothing, so the condition stays open and the
-        // next item may probe instead.
-        if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
         // A run whose cost never arrived adds nothing here, so this total is a floor. The
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0

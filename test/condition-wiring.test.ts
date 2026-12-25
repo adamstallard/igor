@@ -17,6 +17,7 @@ vi.mock('../src/state.js', async (actual) => ({
     if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), id: `row-${log.rows.length}`, ...record })
   },
   writeState: async () => true,
+  clockOffset: async () => 0,
   readLog: async (_destination: string, path: string) =>
     path === 'executions.ndjson' ? log.rows.map((r) => JSON.stringify(r)).join('\n') : '',
 }))
@@ -94,21 +95,6 @@ describe("a role's own condition", () => {
     expect(gate.exhausted()).toBe(true)
     expect(gate.condition?.key).toBe('role:web:commands')
     expect(gate.reason).toContain('`role:web:commands`')
-  })
-
-  it('admits one item as the probe once the cooldown passes, and no second while it runs', async () => {
-    log.rows.push(...commandsRefused([60, 50, 40]))
-    const w = await wiring()
-    const first = await w.gate()
-    expect(first.probes).toEqual(['role:web:commands'])
-
-    await w.probe(first.probes!, 'taken', 'github:o/r#1')
-    const second = await w.gate()
-    expect(second.exhausted()).toBe(true)
-    expect(second.condition?.state).toBe('probing')
-
-    await w.probe(first.probes!, 'void', 'github:o/r#1')
-    expect((await w.gate()).probes).toEqual(['role:web:commands'])
   })
 
   it('reads the outcome of a run still being recorded before deciding the next item', async () => {

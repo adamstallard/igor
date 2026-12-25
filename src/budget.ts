@@ -462,6 +462,16 @@ export interface SeatUsage {
   fingerprint?: string
 }
 
+/** A hash of the credential a worker on this seat would get now, or undefined where none resolves. */
+export async function seatCredential(seat: Seat, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+  try {
+    const token = await resolveToken(seat, env)
+    return credentialFingerprint(token === undefined ? env : { CLAUDE_CODE_OAUTH_TOKEN: token })
+  } catch {
+    return undefined
+  }
+}
+
 /** Tolerates individual failures, so one bad token does not blind the whole report. */
 export async function readAllSeats(
   seats: readonly Seat[],
@@ -1027,10 +1037,15 @@ export interface Gate {
   passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
   /**
    * The keys of the conditions this item is the probe for: their cooldown has passed, so the
-   * item goes through with them still open. Whoever takes it appends a probe row first, so no
-   * other Igor takes one too.
+   * item goes through with them still open. Whoever takes it bids for them first, so that
+   * only one Igor probes them.
    */
   probes?: readonly string[]
+  /**
+   * Set where `exhausted()` holds for this item alone: it was in work when a condition opened, so
+   * the probe is another item, and the caller may go on to the cycle's next item.
+   */
+  notThisItem?: true
   /**
    * The condition that stops this role, where one does. `exhausted()` is then true although no
    * budget ran out, and `reason` names the condition: a role stopped on its own configuration is
@@ -1169,11 +1184,12 @@ function describeStop(c: Condition): string {
     ? `the provider refused this credential on the last ${c.count} runs, the most recent at ${c.last}`
     : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
   const next =
-    c.state === 'probing'
+    c.barred ??
+    (c.state === 'probing'
       ? 'one item is running to find out whether it still holds'
       : c.state === 'judging'
       ? 'one item ran without meeting it, and the log is read again before it is cleared'
-      : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`
+      : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`)
   const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
   return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
 }
