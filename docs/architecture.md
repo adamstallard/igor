@@ -822,12 +822,16 @@ Nothing reads a flat, unpartitioned log. Partitioning landed before anyone ran a
 is dry-run debris rather than history, and supporting it would cost a request on every read
 forever.
 
-That trades bytes for requests, so a past day is read once per process and held. The budget
-gate reads the whole spend log and `serve` gates once per item, so an uncached read costs a
+Splitting a log by day trades bytes for requests, so a day older than yesterday is read once per
+process and held.
+The budget gate reads the whole spend log and `serve` gates once per item, so an uncached read costs a
 request per day of history on every item — sixty gates an hour against a 5,000/hour REST
 budget reaches the limit in roughly eighty days, and sooner where several processes share one
-App installation, since that limit is per installation. Today's partition and the directory
-listing are always re-read: both are constant, and it was the per-day term that grew.
+App installation, since that limit is per installation. Yesterday's partition, every later one and
+the list of partitions are read afresh each time: a row stamped just before midnight can land after
+it, and Igors act on one another's rows. Reading those afresh costs the same however long the
+history is. Where any partition or the list cannot be read, the whole read fails, because a log
+missing a day looks like a log on which nothing happened.
 
 **Stops are not kept there, and the principle holds without an exception.** Whether an item
 carries a stop is asked of the tracker before every claim, over the cooldown window: the stop

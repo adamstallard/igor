@@ -619,6 +619,20 @@ describe('a surface credential refused while serving', () => {
     expect(s.worked).toBe(1)
     expect(events.filter((e) => e.kind === 'credential-refused')).toHaveLength(1)
   })
+
+  it('does not come back to an item it passed over once the credential is refused', async () => {
+    // Both items were in work when a condition opened. The gate declines each until the end of the
+    // cycle, when it is asked again about the first as the only item.
+    const gate = async (_?: string, only = false): Promise<Gate> => (only ? open : { ...shut, notThisItem: true })
+    const worked = async (...answers: (true | string)[]) => {
+      const { events, onEvent } = collect()
+      const credential = async () => answers.shift() ?? true
+      await serve(deps([rotting(7), rotting(8)]).d, role(), 'igor-bot', { ...base, maxCycles: 1, onEvent, credential, gate })
+      return events.filter((e) => e.kind === 'working').length
+    }
+    expect(await worked(true, true, 'refused')).toBe(0)
+    expect(await worked()).toBe(1)
+  })
 })
 
 describe('items a person hands to this Igor by label', () => {
@@ -825,8 +839,9 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
       ...base,
       maxCycles: 1,
       gate: async () => probing,
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
       worker: async () => {
         said.push('worked')
@@ -843,11 +858,12 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
       ...base,
       maxCycles: 1,
       gate: async () => probing,
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
     })
-    expect(said).toEqual(['taken role:triage:commands', 'void role:triage:commands'])
+    expect(said).toEqual(['taken role:triage:commands', 'released'])
   })
 
   it('takes no further item once a condition stops the role mid-cycle, and says which', async () => {
@@ -865,6 +881,44 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
 })
 
 describe('iteration 3: a probe that never reached its run', () => {
+  it('passes over an item another Igor won the probe from, and goes on to the next', async () => {
+    const { d } = deps([issue(1), issue(2)])
+    const { events, onEvent } = collect()
+    let bids = 0
+    await serve(d, role(), 'igor-bot', {
+      ...base,
+      maxCycles: 1,
+      onEvent,
+      gate: async () => ({ ...open, probes: ['role:triage:commands'] }),
+      take: async () => (++bids === 1 ? undefined : { probes: ['p'], release: async () => {} }),
+      worker: async () => ({ result: 'no change needed', total_cost_usd: 0 }),
+    })
+    expect(events.flatMap((e) => (e.kind === 'working' ? [e.item.id] : []))).toEqual(['github:o/r#2'])
+  })
+
+  it('begins no item where a shutdown was asked for while it bid, and ends its probe row', async () => {
+    const said: string[] = []
+    const { d } = deps([issue(1)])
+    let stop = () => {}
+    const until = new Promise<void>((resolve) => {
+      stop = resolve
+    })
+    const { events, onEvent } = collect()
+    await serve(d, role(), 'igor-bot', {
+      ...base,
+      until,
+      onEvent,
+      gate: async () => ({ ...open, probes: ['role:triage:commands'] }),
+      take: async () => {
+        stop()
+        await until
+        return { probes: ['p'], release: async () => void said.push('released') }
+      },
+    })
+    expect(said).toEqual(['released'])
+    expect(events.filter((e) => e.kind === 'working')).toEqual([])
+  })
+
   it('leaves no probe row standing where the lore could not be read', async () => {
     const said: string[] = []
     const { d } = deps([issue(1)])
@@ -875,10 +929,11 @@ describe('iteration 3: a probe that never reached its run', () => {
       loreFor: () => {
         throw new Error('malformed entry')
       },
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
     })
-    expect(said).not.toEqual(['taken role:triage:commands'])
+    expect(said).toEqual([])
   })
 })

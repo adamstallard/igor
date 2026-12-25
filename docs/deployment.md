@@ -278,18 +278,24 @@ nothing else is what stands in for the isolation there.
 A `claude setup-token` credential lasts **one year**, and the lifetime cannot be configured.
 Nothing warns beforehand.
 
-What you get instead is a clear failure. The provider refuses each run on the seat, and after
-three refusals of one credential in a row the seat stops on `seat:<id>:credential`: no role
-draws on it, and `igor budget` says so on the seat's own line, distinctly from a credential
-this machine could not read. While it is stopped, one item is let through after a cooldown to
-test whether the provider still refuses that credential, and `igor budget --credentials` prints
-which credential resolves and when that item is due.
+What you get instead is a clear failure. The provider refuses each run on the seat. After three
+refusals of one credential in a row, Igor stops the seat on `seat:<id>:credential`: it starts no
+work on the seat, and ends each run under way there, whose item goes back to the queue with a
+handoff. `igor budget` gives a stopped seat a line that says the provider refused its credential.
+A token this machine could not read gets a different line, which says the seat is unreadable.
 
-That item is not the only test. While the seat is stopped, `igor serve` also tests the credential
-once an hour, with one minimal call on the seat. A reading of the seat's usage in the answer is
-the sign that the provider accepted the credential: the stop then clears at once, without
-waiting for the item. Any other answer leaves the seat stopped. When the call is due sooner than
-the item, `igor budget --credentials` prints the call's time instead.
+An expired token is refused until you rotate it, as below, and the seat stays stopped until the
+provider accepts its credential. While `igor serve` runs, it tests for that in two ways:
+
+- **One item.** After a cooldown, which starts at 15 minutes and doubles up to 6 hours, Igor
+  lets one item run on the seat. If the provider refuses that run too, the next cooldown starts.
+- **One call an hour.** `igor serve` makes one minimal model call with the seat's token. If the
+  answer holds the seat's usage figures, the provider accepted the credential, and the stop
+  clears at once, without waiting for the item. Any other answer leaves the seat stopped.
+
+`igor budget --credentials` prints a fingerprint of the credential each seat's token source
+gives now, and when a stopped seat is next tested: the time the item is due, or the time of the
+hourly call when that is sooner.
 
 To rotate, the seat's owner runs `claude setup-token` again, signed in as that seat, and you
 store the new token as in step 2 of *Before it can run*. You do not wait for the test item: the

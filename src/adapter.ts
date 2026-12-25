@@ -232,7 +232,22 @@ export interface ReleaseHow {
   stop?: boolean
 }
 
+/** What a host calls as it publishes, so that the run can end between two of the host's writes. */
+export interface Publishing {
+  /** Called just before each write that others see. Where it throws, the write is not made. */
+  before: () => Promise<void>
+  /**
+   * Reads the claim again. The host calls it where it had to wait to learn whether another process
+   * is publishing the same item. It throws if a person stopped the work during the wait. If it
+   * returns true, the claim was lost, and the host must open a draft and request no reviewers.
+   */
+  waited: () => Promise<boolean>
+  /** Called once a write has left something a reader can open, whether or not a later write fails. */
+  made: (artifact: Artifact) => void
+}
+
 export interface ArtifactRequest {
+  publishing?: Publishing
   repo: string
   branch: string
   base?: string
@@ -255,7 +270,8 @@ export interface ArtifactRequest {
 }
 
 export interface Artifact {
-  kind: 'pull-request'
+  /** `branch` where the run ended after it pushed its branch and before it opened a pull request. */
+  kind: 'pull-request' | 'branch'
   ref: string
   url: string
 }
@@ -281,6 +297,7 @@ export interface CatchUpRequest {
  * artifact goes on reporting that it cannot merge — a resolution that resolves nothing.
  */
 export interface ResolutionRequest {
+  publishing?: Publishing
   repo: string
   branch: string
   /** The artifact's head, then the base it takes in. Order is the commit's parent order. */
