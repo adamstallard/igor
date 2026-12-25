@@ -28,12 +28,10 @@ stop cancels a hand-over*).
 ### Requirement: A hand-over during an open two-phase artifact is told what a close does
 
 Where a person hands an item to an Igor while the Igor's own two-phase artifact for it is open,
-the Igor SHALL post one comment on the item that names that artifact. The comment SHALL carry
-the sentence that #141's `work-claiming` requirement *A hand-over waiting on the Igor's own pull request says a
-close is asked about* adds:
-that if the artifact is closed without merging,
-the Igor asks what the close meant rather than starting again. The Igor SHALL post no other
-comment about the hand-over.
+the Igor SHALL post one comment on the item, and no other about the hand-over. It SHALL name the
+artifact and say that if the artifact is closed without merging, the Igor asks what the close
+meant rather than starting again. #141's `work-claiming` requirement *A hand-over waiting on the
+Igor's own pull request says a close is asked about* gives that statement.
 
 #### Scenario: A hand-over during phase one is told about a close
 
@@ -41,6 +39,9 @@ comment about the hand-over.
   pull request for it awaits review
 - **THEN** the Igor posts one comment naming that pull request and saying that if it is closed
   without merging, the Igor asks what the close meant rather than starting again
+- **AND** the comment leaves out what #141 also has a wait comment say, that the Igor takes the
+  issue up once the pull request is merged, because a hand-over made before that merge starts
+  nothing
 
 ### Requirement: A run that ends without publishing releases without a message
 

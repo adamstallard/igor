@@ -2,9 +2,10 @@
 
 ### Requirement: A spec-check script that cannot run is an occurrence without a handoff
 
-`two-phase-workflow` names a cure key for a spec-check script that could not run. The loop posts
-no handoff for it and, save under `igor run`, appends under it a condition row of kind `check`
-with `met: true`, which records that the fault was seen. How such a row counts is in *A check row of the spec-check condition counts but starts no cooldown*. The key's scope SHALL be the role's
+`two-phase-workflow` names a cure key for a spec-check script that could not run. Under
+`igor serve`, when the script could not run, the loop SHALL post no handoff, and SHALL append
+under that key a condition row of kind `check` with `met: true`, which records that the fault was
+seen. How such a row counts is in *A check row of the spec-check condition counts but starts no cooldown*. The key's scope SHALL be the role's
 instance, its processes on the host where the script could not run.
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted

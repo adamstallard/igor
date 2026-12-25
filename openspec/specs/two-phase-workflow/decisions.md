@@ -163,18 +163,22 @@
   Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a says that a run whose second start of the worker (its "second run") cannot finish is to "publish the first run's changes as read before the second run".
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
-  it publishes only the specification. #175's stops on a changed path are kept: a path beneath
-  a link or with more than one hard link, a nested repository with working content, and a file
-  the Igor cannot read. Three of them, the link, hard-link and nested-repository stops, are
-  security stops, which keep the Igor from reading through, or running, what the worker
-  controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
-  wherever any other run stops on a path the worker left: #175 applies all four to every
-  changed path, and a phase-one run that holds its claim is stopped by the four wherever a run of any other kind that holds its claim is. A phase-one run never commits a
-  path phase one drops. After a lost claim a nested repository stops no run, as #175 has it, and neither does an unreadable file: under #120's rules for a lost claim, the run leaves it out and names it in the message it posts on finding its claim lost, because #120 refuses an unreadable path only for a run that holds its claim; leaving the file out is an exception to #175's scenario *A file the worker made unreadable is not dropped*, which has no artifact published without the file and assumes a held claim.
+  it publishes only the specification. The stops of #175 and #137 on a changed path are kept: a
+  path beneath a link or with more than one hard link, a file the Igor cannot read, and a path
+  #137 never publishes, which is a nested repository or a submodule a merge left unmerged. The
+  link and hard-link stops are security stops, which keep the Igor from reading through what the
+  worker controls. The others are kept with them so that a phase-one run that holds its claim
+  stops wherever any other run that holds its claim stops on a path the worker left. After a
+  lost claim, #137 lets a run publish the rest of its work without a nested repository it
+  changed; a run that changed nothing else publishes nothing. Nor does an unreadable file stop a
+  run that lost its claim: under #120's rules for a lost claim, the run leaves the file out and names it in the
+  message it posts on finding its claim lost, because #120 refuses an unreadable path only for a
+  run that holds its claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
-  Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/a190efb903c4515f4b149c99df757b794720a488/openspec/changes/worker-user/specs/task-execution/spec.md#L159) at commit a190efb9 says "A changed nested repository with working content SHALL stop a run that holds its claim"
+  Evidence: [#137's *A path the Igor must not stage stops a run holding its claim*](https://github.com/adamstallard/igor/blob/b2c0257d83ca7635be0121368ea0316a033460e8/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L105-L109) at commit b2c0257d says a run that changed a nested repository or an unmerged submodule "SHALL publish nothing and hand the item off"
+  Evidence: [#137's *A lost claim offers no partial merge and no empty draft*](https://github.com/adamstallard/igor/blob/b2c0257d83ca7635be0121368ea0316a033460e8/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L125-L131) at commit b2c0257d says a run that lost its claim publishes nothing "where every path it changed is a nested repository"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
   A branch a run pushed without opening its pull request, because the code

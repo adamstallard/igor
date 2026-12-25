@@ -144,9 +144,9 @@ Code is cited by file and name; line numbers drift.
       only the specification*: in `src/execute.ts`, filter the result of `carried(changed)`
       (`src/worktree.ts`) to the specification path, as a second filter after the carry rule;
       each dropped path becomes a `Refusal`, named where *Phase one names each change it does
-      not carry* (`task-execution`) says. #175's path checks run on every changed path before
-      this filter. Entries `changes()` marks unreadable pass through the filter to #120's
-      `publishing` step, save on a commit made after a lost claim (13.2's, or a phase-one run's), where #120's lost-claim rules handle them. Test
+      not carry* (`task-execution`) says. #175's and #137's path checks run on every changed path
+      before this filter. An unreadable file is not theirs to stop: #120's `publishing` step does
+      that, so the filter keeps every entry that `changes()` marks unreadable and passes it on, save on a commit made after a lost claim (13.2's, or a phase-one run's), where #120's lost-claim rules handle them. Test
       each scenario of those requirements, of *Phase one names each change it does not carry*,
       and of the scenario *Catching up a spec carries the base's own changes*
 - [ ] 6.3 Nothing left after the filter is a handoff naming what was dropped, and not
@@ -448,7 +448,9 @@ Code is cited by file and name; line numbers drift.
       on the item naming what exists, and leave the title, body and draft state alone, save the
       body's opening line after a phase two. *Unreviewed phase-two work stops the body promising a build*: a phase two that lost its claim puts 14.21's line in place of the first text of 14.2, or
       first in the body where that text is gone, before it posts its message. Entries
-      `changes()` marks unreadable follow #120's lost-claim rules. *The message a lost claim
+      `changes()` marks unreadable follow #120's lost-claim rules. *A lost claim pushes nothing
+      where #137 publishes nothing*: in the cases where #137 has a run that lost its claim publish
+      nothing, the run makes no commit, logs no run record (13.25), and leaves only #137's message. *The message a lost claim
       leaves on a two-phase item defers it*: the message gets the deferral record of 10.6. Where
       phase two runs on a fresh `-build` branch with no pull request open, this task gives way
       to `task-execution`'s *Work finished before a claim is lost is offered, not discarded*.
@@ -1283,7 +1285,7 @@ when phase two starts.
       early, and that an approval starts no further work:
 
       ```text
-      This pull request holds an OpenSpec change and code for it. The run that wrote the code stopped before the work was ready for review, so the code may be incomplete. An approving review starts no further work. I left a message on the issue this pull request answers, and I do nothing more until someone replies to it. To ask for more work, reply there, and then request changes here.
+      This pull request holds an OpenSpec change and code for it. The run that wrote the code stopped before the work was ready for review, so the code may be incomplete. An approving review starts no further work. I left a message on the issue this pull request answers. To ask for more work, request changes here.
       ```
 
 - [ ] 14.22 The handoff on the item where a removed seat file ended a step after the worker and the

@@ -54,14 +54,14 @@ body.
 
 ### Requirement: Phase one keeps worker-user's stops on a path it drops
 
-Each path on which #175 (`worker-user`) stops a run SHALL stop a phase-one run too, even one
-that phase one would drop:
+Each path on which #175 or #137 stops a run SHALL stop a phase-one run too, even where the
+path is one that phase one would drop:
 
 - a path beneath a link, or a file with two or more hard links (*The Igor reads no file on the
   worker's behalf through a link*);
 - while the run holds its claim, a file the worker made unreadable (*A file the worker made
-  unreadable is not dropped*), or a nested git repository whose files
-  differ from its commit (*Nothing the worker writes is executed by the Igor*).
+  unreadable is not dropped*), or a nested git repository or unmerged
+  submodule (*A path the Igor must not stage stops a run holding its claim*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -85,8 +85,7 @@ that phase one would drop:
 
 #### Scenario: A nested repository outside the specification path stops a phase-one run
 
-- **WHEN** a phase-one worker leaves a nested repository with working content under `src/`, and the run
-  holds its claim
+- **WHEN** a phase-one worker leaves a nested repository under `src/`, and the run holds its claim
 - **THEN** the run stops, naming the nested repository, and nothing is published
 
 ### Requirement: A phase-one run that lost its claim commits only the specification
@@ -1996,10 +1995,9 @@ row SHALL name its own seat.
 
 Where a two-phase run is a stuck condition's probe, a resume included, the Igor SHALL first write
 a probe row for its item, as #228 has it for any probe. Each condition row the run writes, and
-its outcome row, SHALL name every
-probe row so written (one for each condition probed). A step's cost row SHALL name none, or #228 would
-take it as the probe's result: an exception to #228's *Every row of a probe item's run names its
-probe rows*.
+its outcome row, SHALL name every probe row so written (one for each condition probed). No other
+row the run writes SHALL name one, because #228 would take that row as the probe's result. This
+is an exception to #228's *Every row of a probe item's run names its probe rows*.
 
 #### Scenario: A probe whose read meets the condition has met it
 
@@ -2007,7 +2005,8 @@ probe rows*.
   B's credential
 - **THEN** the run's condition row carries B's key, is the probe's result (what #228
   calls the probe row's run row), and meets the condition, which stays open
-- **AND** the worker's cost row, written earlier, does not count as the probe's result
+- **AND** neither the worker's cost row nor any other row the run wrote before its condition
+  row counts as the probe's result
 
 #### Scenario: A resume that meets its condition twice counts once
 
@@ -2026,7 +2025,8 @@ row says how it ended* has it.
 
 #### Scenario: A mention's run counts its read toward the requester's bound
 
-- **WHEN** a first run answering a mention runs its worker and then its read
+- **WHEN** a run answering a mention on the Igor's own open artifact runs its worker and then its
+  read
 - **THEN** both step rows carry the answering mark and the requester, and the requester's spend
   counts both
 
@@ -3121,7 +3121,8 @@ Where the script fails, the loop SHALL record that in the execution log under th
 
 #### Scenario: A missing spec-check holds no item back
 
-- **WHEN** a revision's worker has committed, and spec-check is not installed with the Igor
+- **WHEN** under `igor serve`, a revision's worker has committed, and spec-check is not installed
+  with the Igor
 - **THEN** nothing is pushed, no review is requested, and nothing is posted on the item or on
   the pull request
 - **AND** the failure is recorded under the cure key that names the Igor's spec-check

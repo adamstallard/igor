@@ -30,6 +30,7 @@ gives, where one does: an exception to *An Igor never goes silent on a claimed i
 
 #### Scenario: A run whose script cannot run ends without a handoff
 
-- **WHEN** a two-phase run's worker has committed, and spec-check's script cannot run
+- **WHEN** under `igor serve`, a two-phase run's worker has committed, and spec-check's script
+  cannot run
 - **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request,
   and the spec-check condition of `stuck-conditions` reports the missing script instead

@@ -83,6 +83,21 @@ the item SHALL name the commit.
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
   claim is lost is offered, not discarded* has it
 
+### Requirement: A lost claim pushes nothing where #137 publishes nothing
+
+Where a revision or phase two lost its claim, and #137's *A lost claim offers no partial merge and
+no empty draft* says that such a run publishes nothing, the Igor SHALL push none of the worker's
+work and log no run record: an exception to *A claim lost during a revision or phase two commits onto the open
+artifact*.
+
+#### Scenario: A phase two that lost its claim leaves an unmerged submodule's conflict in place
+
+- **WHEN** phase two merged the base branch into its artifact's branch, the merge left a submodule
+  unmerged, the submodule's directory is still in the working tree (deleting it would count as
+  removing the submodule), and phase two's claim is lost after its worker finished
+- **THEN** no commit is added to the artifact's branch, and no run record is logged
+- **AND** the message on the item names the submodule, as #137 requires
+
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 
 Wherever a requirement has the loop leave a message on the item because a two-phase run lost
