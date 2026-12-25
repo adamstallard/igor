@@ -55,6 +55,8 @@ function deps(opts: {
    * no, as distinct from the surface not answering at all.
    */
   releaseLeavesHolder?: boolean
+  /** How many holders the tracker's holder field takes. A list where unset, as on GitHub. */
+  holds?: 'single' | 'list'
   /** A tracker that rejects the posts this picks, after recording nothing for them. */
   rejects?: (message: string) => boolean
   /** A tracker that records the posts this picks and answers `undefined`: landed, not confirmed. */
@@ -68,7 +70,7 @@ function deps(opts: {
   const tracker: Tracker = {
     name: 'fake',
     nativeHolderField: true,
-    holderField: { holds: 'list', distinctFromAssignee: true },
+    holderField: { holds: opts.holds ?? 'list', distinctFromAssignee: true },
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
@@ -672,8 +674,8 @@ describe('a run reports what landed on the item, not what it tried to say', () =
 
   it('reports a refused run whose retry handoff did not land as silent', async () => {
     // A run that fails before its worker is refused and posts a handoff saying it will retry. The
-    // claim message is on the item either way, so where the handoff did not land, the claim
-    // message is the only post on the item.
+    // claim message landed earlier, so where the handoff did not land, the claim message is the
+    // only post on the item.
     const { d, posts } = deps({ provisionThrows: true, rejects: afterClaim })
     const r = await runItem(d, candidate(), role(), 'igor-bot', noWait)
 
@@ -713,8 +715,7 @@ describe('a run reports what landed on the item, not what it tried to say', () =
   })
 
   it('reports a loss found at the settle check as spoken where its hand-back landed', async () => {
-    const { d, posts } = deps({ verdicts: [{ status: 'lost', by: 'alice' }] })
-    d.tracker.holderField = { holds: 'single', distinctFromAssignee: true }
+    const { d, posts } = deps({ verdicts: [{ status: 'lost', by: 'alice' }], holds: 'single' })
     const r = await runItem(d, candidate(), role(), 'igor-bot', noWait)
 
     expect(r.outcome).toBe('lost')
@@ -735,8 +736,7 @@ describe('a run reports what landed on the item, not what it tried to say', () =
   })
 
   it('reports a loss at the settle check as silent where its hand-back did not land', async () => {
-    const { d, posts } = deps({ verdicts: [{ status: 'lost', by: 'alice' }], rejects: afterClaim })
-    d.tracker.holderField = { holds: 'single', distinctFromAssignee: true }
+    const { d, posts } = deps({ verdicts: [{ status: 'lost', by: 'alice' }], holds: 'single', rejects: afterClaim })
     const r = await runItem(d, candidate(), role(), 'igor-bot', noWait)
 
     expect(r.outcome).toBe('lost')
@@ -759,7 +759,7 @@ describe('a run reports what landed on the item, not what it tried to say', () =
   })
 
   it('warns that a claim message may be on the item where its own post threw and its withdrawal failed', async () => {
-    // Nobody knows whether the claim message landed, so the warning cannot call it a bug.
+    // Nobody knows whether the claim message landed, so the warning cannot call the silence a bug.
     const { d, posts } = deps({ rejects: () => true })
     const r = await runItem(d, candidate(), role(), 'igor-bot', noWait)
 
@@ -822,7 +822,7 @@ describe('a run reports what landed on the item, not what it tried to say', () =
 
   it('says no later message reached the item where an unconfirmed claim message was followed by posts that all failed', async () => {
     // The claim held, so the run went on past the claim window to provisioning, which throws.
-    // Its answer is a handoff, not a withdrawal.
+    // The run answers its claim message with a handoff, not a withdrawal.
     const { d } = deps({ provisionThrows: true, unconfirms: (m) => m.includes('<!-- igor:claim -->'), rejects: afterClaim })
     const r = await runItem(d, candidate(), role(), 'igor-bot', noWait)
 
@@ -2361,5 +2361,42 @@ describe('the failure handler keeps what a paid worker reported about denied com
     // A cure cannot clear the failed publish, so the item waits for an answer rather than
     // spending the worker again on the same failure.
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+})
+
+describe('a role a condition stops claims nothing, whichever path the item came by', () => {
+  it('posts nothing on the item, rather than a claim and then a handoff blaming the budget', async () => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }] })
+    const stopped: import('../src/budget.js').Gate = {
+      exhausted: () => true,
+      condition: {
+        key: 'role:triage:commands', scope: { kind: 'role', name: 'triage' }, count: 3,
+        first: '2030-01-01T00:00:00.000Z', last: '2030-01-01T00:10:00.000Z', state: 'open',
+      },
+      reason: 'role "triage" is stopped',
+    }
+    await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, budget: stopped })
+    await runItem(d, candidate(), role(), 'igor-bot', { ...noWait, budget: stopped })
+
+    expect(posts).toEqual([])
+  })
+})
+
+describe('iteration 3: a run that threw after its worker met a condition', () => {
+  it('still counts toward the condition its worker met', async () => {
+    const { conditionOf, CONDITION_DEFAULTS } = await import('../src/conditions.js')
+    const { d } = deps({ changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }], produceThrows: true })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async () => ({
+        result: 'Fixed it.', total_cost_usd: 0.02,
+        permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'npm ci' } }],
+      }),
+    })
+    const now = Date.now()
+    const at = (minutes: number) => new Date(now - minutes * 60_000).toISOString()
+    const met = (minutes: number) => ({ at: at(minutes), role: 'triage', cures: ['role:triage:commands'] })
+    const rows = [met(60), met(50), met(40), { at: at(1), role: 'triage', ...r.execution }] as never
+    expect(conditionOf(rows, 'role:triage:commands', CONDITION_DEFAULTS, now)).toBeDefined()
   })
 })
