@@ -5,7 +5,7 @@
   GitHub accepts an approving review on a draft pull request, so a phase-one pull request can be approved while it is a draft. Every pull request of a role that
   may open only drafts is one, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
   draft half of the requirement only.
-  Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and when the App then read the pull request, REST gave it one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, in a private repository, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
+  Evidence: on 2026-10-04, in a private repository, a GitHub App opened a draft pull request; a person's `POST /pulls/<n>/reviews` with `event=APPROVE` returned `state: APPROVED`, and when the App then read the pull request, REST gave it one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`. The trial was made for [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A phase-one artifact says it is a specification and closes nothing.**
   A non-closing mention of an issue in an open pull request's body creates the
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
@@ -20,8 +20,8 @@
   and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
   Evidence: GitHub's documentation says that merging a linked pull request into the default branch closes its linked issue, [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-  Evidence: on 2026-12-05, merging pull request #25, whose body holds the line `Answers #24`, left issue #24 open: a person closed it 77 seconds later, and
-  its closed event names no closer, though the closed event of an issue that a merge closes names the pull request as closer; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, in a private repository, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
+  Evidence: on 2026-12-05, in a private repository, a pull request whose body held the line `Answers #<n>` was merged, and the merge did not close the issue it named. A person closed that issue 77 seconds later, and
+  its closed event names no closer, though the closed event of an issue that a merge closes names the pull request as closer; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`. The trial was made for [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.
@@ -97,6 +97,13 @@
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
   run's first transcript on the state branch.
   Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists, under its decisions for a person, that a two-phase run flagged in its fix round has already written its first worker's transcript, the left-out paths and the read's report, and opened its pull request with a body.
+- **Rationale: A catch-up that lost its claim pushes nothing.**
+  A merge that resolves a conflict ends the approval on the pull request, and a run that lost its claim asks
+  nobody for review. A push would therefore leave the approver believing that the specification is
+  approved while nothing starts phase two. Without the push the approval stands, and a later catch-up resolves
+  the conflict again, at the cost of one worker run.
+  Rejected: pushing the resolution, as `main` does for any role, to help whoever took the item.
+  Evidence: a read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at fb0478a0 found that `main`'s push after a lost claim ends the approval with nobody asked.
 - **Rationale: A review that a run's own commit ended is requested again.**
   A run's push carries its read's commit and, at phase two, the archive's. Any commit but a
   clean merge of the base makes a review submitted before it no longer current, so a review a
@@ -263,7 +270,7 @@
   worker slot and the run's tree. A session window is five hours, so a seat refused at an
   unknown point of its window comes back within five hours; an hour waits out the resets in the
   first fifth of that, while keeping the slot's idle time well under the six hours a worker may
-  run. Where every seat the role draws on names a reset past the hour, as a weekly limit does,
+  run. Where no seat the role draws on can come back within the hour, as when each has spent its weekly window and that window resets days later,
   the run ends at once, and its start-over costs one worker run.
   The waiting run holds no seat: each time it retries during the wait it asks the gate, and the gate chooses a seat
   under the same admission rules as at the first ask. A seat that frees goes to a waiting run's
@@ -446,8 +453,9 @@
   takeover is passed over: a claim that appears later is a live run's, `igor run`'s included.
   Where a gate holds the late finish back, the claim is given back at once, since waiting for the gate
   would keep the item claimed for as long as nobody lifts the stop.
-  Rejected: making a late finish under a claim, the left one included. A late finish starts no worker, and
-  some of its writes fall due while another party holds the item, as the message a lost claim leaves does.
+  Rejected: making a late finish hold a claim, whether a new one or the one the dead process left. A late finish starts
+  no worker, and some of its writes fall due while another party holds the item: a run that lost its claim can
+  still owe its follow-up issues after its pull request merged.
   Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 944f960c found the claim, the catch-up and the late finish each waiting for another; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a record that never closes with `PassesLeftClaim` switched off.
 - **Rationale: The read of the log before the push can end the run.**
   #228 has a run read the log before each write that publishes, and hand off without publishing where

@@ -177,9 +177,8 @@ due is recorded, and the loop SHALL request no review from the role's reviewers 
 
 While a run that a mention started has not replied, a handoff on the mention's item SHALL link
 the mention's comment only where `work-triage` defers the item until a person answers. The linked
-handoff is then the reply to the mention, and the run posts no second reply. This is an exception to
-`mention-work`'s *A mention whose work is under way or done counts as answered*, which goes by how
-the run ended and not by whether the item is deferred.
+handoff is then the reply to the mention, and the run posts no second reply. This is an exception to #257's *A mention whose work is under way or done counts as answered* and *A
+failed work run says so*, which have a handoff answer the mention even where it defers nothing.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
@@ -866,12 +865,11 @@ pull request allows* has it.
 
 ### Requirement: A follow-up file's handoff ends the run as its pull request allows
 
-After the handoff of *The follow-up file is a file read from the worker*, a run with no pull
-request open SHALL push its commits except the archive step's, open no pull request, request no
-review, and release its claim; the item is deferred as after any handoff. A run whose pull
-request is open SHALL go on with the change unarchived, as after a discarded archive. Both are
-exceptions to #175's stop for a refused file.  The handoff's deferral
-SHALL hold back none of the run's remaining steps.
+Where *The follow-up file is a file read from the worker* has the Igor hand off, a run with no pull
+request open SHALL push the commits it made before the archive step, then post that handoff, open no pull
+request, request no review, and release its claim. A run whose pull request is open SHALL post the handoff
+first, then push and go on with the change unarchived. That the handoff defers the item SHALL stop none of
+these steps. #175 would have the run end unpushed; this is an exception.
 
 #### Scenario: A build whose pull request is open still asks for review
 
@@ -884,8 +882,10 @@ SHALL hold back none of the run's remaining steps.
 
 - **WHEN** phase two runs on a fresh `-build` branch with no pull request open, and its
   archive step leaves `follow-up-issues.md` as a symbolic link
-- **THEN** the Igor first hands off on the item, naming the file and the branch the run is about to push
-- **AND** the run then pushes that branch without the archive commit, and opens no pull request
+- **THEN** the run pushes that branch without the archive commit, and opens no pull request
+- **AND** the Igor then hands off on the item, naming the file and the branch
+- **AND** where the run ends before its push, as when its run record cannot be written, it posts no such
+  handoff, since there is no branch to name and a later run starts the work over
 
 ### Requirement: Text a run wrote is shown in a body as text
 
@@ -1301,8 +1301,7 @@ next run on the artifact asks for the head it pushes.
 
 Of the people with authority that the run record names, the loop SHALL ask each one, except a person
 who since the run's push was asked, has reviewed or was logged as refused by the code host. It SHALL
-also ask each person whom *A review that a run's own commit ended is requested again* or *A catch-up
-that resolved a conflict asks again* adds. Where a person's
+also ask each person whom *A review that a run's own commit ended is requested again* adds. Where a person's
 permission cannot be read, the request SHALL count as not yet made.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
@@ -1401,7 +1400,7 @@ phase two started on, so a person's pushed files count for nothing, the Igor SHA
 commit, leave the title and body as they are, and before its reply log a run record naming that
 head, no push and nobody to ask. It SHALL reply on the artifact naming the review it answers,
 saying nothing was implemented and naming each path the worker edited, release its claim, and
-not act on that review again.
+not act on that review again. 
 
 #### Scenario: An implementation confined to the spec path is not published
 
@@ -1419,12 +1418,17 @@ not act on that review again.
   it started on, no push and nobody to ask, and lists the reply, so a late finish can post one
 - **AND** the artifact is still at phase one
 
+### Requirement: A phase two that implements nothing replies only once its record is logged
+
+*A phase two that implements nothing hands off* requires a run record before the reply. Where that
+record cannot be written, the run SHALL post no reply and end without publishing.
+
 #### Scenario: A phase two that implements nothing and cannot log its record posts nothing
 
 - **WHEN** a phase two's worker changes nothing outside `openspec/changes/`, and the write of
   its run record fails on its last try
-- **THEN** no reply is posted on the artifact, the claim is released, and the cycle's report counts
-  the run as failed
+- **THEN** the run ends without publishing: no reply is posted on the artifact, the claim is released, and
+  the cycle's report counts the run as failed
 - **AND** the end is one of those *Repeated unfinished ends hand the item off* counts
 
 ### Requirement: Unreviewed phase-two work stops the body promising a build
@@ -1580,8 +1584,8 @@ its item, and asks why* SHALL apply to it unchanged.
 A build's pull request is the phase-two artifact on a `-build` branch that follows a merged
 specification. One closed without merging SHALL NOT be resumed,
 and `work-triage`'s *A pull request closed without merging defers its item, and asks why* SHALL
-apply to it unchanged. Once that requirement lets the item be worked again, the next run SHALL
-be phase two again, on a new branch.
+apply to it unchanged. A person's answer SHALL send the item through triage, as that requirement has it: the
+answer may be that nothing should be built. The next run SHALL be phase two again, on a new branch.
 
 #### Scenario: A closed build is not started again unanswered
 
@@ -2066,18 +2070,44 @@ failed.
 
 ### Requirement: A catch-up that resolved a conflict asks again
 
-Where a catch-up's worker resolved a conflict, the run SHALL make any read that is then due, and only
-then push, and SHALL request review from each person whose current review its merge ended. The pull request's body
-SHALL say that the merge ended their review.
+Where a catch-up of an Igor's own two-phase artifact had a worker resolve a conflict, the loop SHALL treat it as a
+two-phase run. It SHALL make any read that is then due, and only then push. After the push it SHALL request
+review from each person with authority whose approval or change request that resolution ended, and the pull request's body SHALL say that the merge ended their review. A catch-up that needed no
+worker is no two-phase run.
 
 #### Scenario: An approver is asked again after a resolved conflict
 
 - **WHEN** an approved phase-one artifact cannot merge, and a catch-up's worker resolves the
   conflict
-- **THEN** the catch-up requests review from the approver, and the body says that the merge ended
-  their approval
-- **AND** where the resolved merge makes a read due, the catch-up records that read before it pushes and
-  asks
+- **THEN** the catch-up pushes the merge and requests review from the approver, and the body says that
+  the merge ended their approval
+- **AND** phase two starts only on a new approval
+
+#### Scenario: A resolved merge that makes a read due is read first
+
+- **WHEN** a catch-up's worker resolves a conflict, and the merged tree makes a read due
+- **THEN** the catch-up records that read before it pushes and asks
+- **AND** where the budget still refuses the read after the hour the run waits, nothing is pushed, the approval
+  still stands, and a later cycle catches the artifact up again
+
+#### Scenario: A one-phase role's catch-up asks nobody
+
+- **WHEN** a role is `one-phase`, and a catch-up's worker resolves a conflict on its pull request
+- **THEN** the catch-up makes no read and requests no review, as for any role without `workflow`
+
+### Requirement: A catch-up that lost its claim pushes nothing
+
+Where a catch-up that is a two-phase run loses its claim, it SHALL push nothing. A push would end the
+approval on the artifact, and a run without its claim may ask nobody for a new one. Its message is that of *A lost claim's message says
+when nothing was published*. This is an exception to `task-execution`'s *Work finished before a claim is
+lost is offered, not discarded*.
+
+#### Scenario: An approval outlives a catch-up's lost claim
+
+- **WHEN** a catch-up's worker has resolved the conflict of an approved phase-one artifact, and the
+  run's claim is then found lost
+- **THEN** nothing is pushed, the message on the item says that nothing was published, and the approval
+  still stands
 
 ### Requirement: A review that a run's own commit ended is requested again
 
@@ -2406,16 +2436,17 @@ its seat, as on a refused credential.
 
 #### Scenario: A seat whose usage the Igor has yet to read keeps the wait silent
 
-- **WHEN** the gate refuses a read because a seat the role draws on is held back until the
-  Igor has read its usage again
+- **WHEN** the gate refuses a read because the one seat the role draws on has no
+  unexpired reading of its usage, so that #143 passes it over until the Igor has read
+  that usage again
 - **THEN** no handoff is posted, because the Igor's own next reading ends the wait
 
 ### Requirement: A run waits for a seat in its process for up to an hour
 
 Where *The cause table decides how a run goes on* gives a run an hour, the run SHALL keep its
 claim and tree and retry the gate for up to an hour from the run's first refusal. It SHALL end
-without publishing after that hour, or at once where no seat the role draws on can come back
-within it without a person.
+without publishing after that hour, or at once where, going by their stated resets
+and reserve lines, none of the role's seats can come back within that hour without a person.
 
 #### Scenario: A seat that resets within the hour runs the read
 

@@ -127,11 +127,9 @@ does only as its probe, after any held mention *A held mention probes the condit
 
 ### Requirement: No answer-only or filing mention is held for the spec-check condition
 
-While the spec-check condition stops an instance, each mention that may get work
-(`directed-interaction`'s *A mention narrows what an Igor may do*) SHALL go to triage. Only one given more
-than an answer or an issue to file SHALL be held, with a pause reply where *Under a refused-command
-condition a mention is held only once triage gives it work* gives one: an exception to
-*A held mention is held for the highest-ranked of its causes*, which holds every mention.
+Where only the spec-check condition, alone or beside conditions about a refused command, would hold a
+mention, the loop SHALL hold it only once triage gives it more than an answer or an issue to file. It SHALL hold no mention that #257 allows only an answer. This is an exception to *A held mention is held for the
+highest-ranked of its causes*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
@@ -139,10 +137,29 @@ condition a mention is held only once triage gives it work* gives one: an except
   access mentions the Igor, on an item that instance watches, asking a question
 - **THEN** triage gives it only an answer, and it is not held, gets no pause reply, and is answered
 
+#### Scenario: Another cause still holds a mention back
+
+- **WHEN** the spec-check condition stops an instance, every seat of the role has an unset token, and
+  someone asks the Igor a question
+- **THEN** the mention is held because no seat can be used, as it would be without the spec-check condition
+
+### Requirement: A mention held for the spec-check condition gets the pause reply
+
+A mention held only for the spec-check condition, or for it and conditions about a refused command,
+SHALL get the pause reply, unless `conversation_share` is 0 or the mention was already told, after the
+condition opened, that this share is spent.
+
+#### Scenario: Work asked for on a host without spec-check waits, and the person is told
+
+- **WHEN** the spec-check condition alone stops an instance, and triage gives a mention there work on an
+  issue
+- **THEN** the mention is held, and the person gets the pause reply
+
 ### Requirement: An answer-only or filing run under the spec-check condition settles nothing
 
 As an exception to *A condition that recurs stops the affected scope from taking new work* and
-*A run that claims nothing is held to every condition but a refused command's*, the run of a mention to which triage gives only an answer or a filing SHALL neither be stopped
+*A run that claims nothing is held to every condition but a refused command's*, the run of a mention that #257 allows only an answer, or to
+which triage gives only an answer or a filing, SHALL neither be stopped
 by the spec-check condition nor have its row counted under that key or clear it: the run needs
 no spec-check script.
 

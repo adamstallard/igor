@@ -110,8 +110,9 @@ the function.
     had perhaps not yet shown it as the head; the event named it all the same. GitHub's comparison still knew each replaced commit.
   - *Deleting the branch* of each of the 20, afterwards, changed no head, commit list or event.
 
-- **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured
-  on 2026-12-05 on [igor-throwaway-tests#34](https://github.com/adamstallard/igor-throwaway-tests/pull/34).
+- **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured on
+  2026-12-05 on a pull request in a private repository: the review's `commit { oid }` was the branch's head
+  when the review was submitted.
   The same test does not show that `latestOpinionatedReviews` leaves out a comment-only review:
   after a comment-only review by the pull request's author, the field's `totalCount` was 0, but
   `latestReviews` was empty as well, so the review may be missing because it is the author's

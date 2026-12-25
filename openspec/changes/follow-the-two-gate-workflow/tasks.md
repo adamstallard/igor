@@ -330,7 +330,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 9.7 Tests for each scenario of the requirements that 9.2, 9.4 and 9.5 build: *Phase two
       implements on the same branch*, *Phase two asks the role's
       reviewers for review*, *Phase two rewrites the artifact's title
-      and body* and *A phase two that implements nothing hands off*
+      and body*, *A phase two that implements nothing hands off* and *A phase two that implements
+      nothing replies only once its record is logged*
 - [ ] 9.8 *A change request after the archive is answered where the requirements now sit*: where
       the change's directory is under `openspec/changes/archive/` on the artifact's branch, the
       Igor's prompt for a revision tells the worker that the change's requirements now sit in
@@ -627,11 +628,12 @@ Code is cited by file and name; line numbers drift.
       the worker, before it tests the four conditions
       under which 9.3 keeps an archive. Where the check stops the run, the loop discards the
       archive step's changes, commits no archive, files no issue, and posts a handoff on the
-      item, before the run's push, naming the file and the branch the run is about to push; the run's 13.25
-      record does not list that handoff. *A follow-up file's handoff ends the run as its
+      item naming the file; the run's 13.25 record does not list that handoff, because the run posts it
+      itself and a killed run's item is started over or finished without it. *A follow-up file's handoff ends the run as its
       pull request allows*: with no pull request open, the run pushes its commits but the
-      archive step's, opens no pull request, requests no review and releases its claim; with one
-      open, it goes on as after a discarded archive, and the deferral the handoff writes
+      archive step's and only then posts the handoff, which also names the branch; it opens no pull request, requests no
+      review and releases its claim, and where it ends before the push it posts no such handoff. With one
+      open, it posts the handoff before its push and goes on as after a discarded archive, and the deferral the handoff writes
       holds back none of its remaining steps. Build this after #175's code is on `main`. Tests
       for every scenario of those two requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
@@ -770,13 +772,12 @@ Code is cited by file and name; line numbers drift.
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
-      implementation merged starts again only on a new hand-over* and *A closed build is not
-      started again unanswered*: `planCycle` starts no two-phase run on an item whose phase-two pull
+      implementation merged starts again only on a new hand-over* and *A closed build is not started again unanswered*: `planCycle` starts no two-phase run on an item whose phase-two pull
       request merged, unless the item's timeline dates a hand-over after that merge. Such a
       hand-over starts a first run, and the phase and review checks that tasks 3.5 and 5.1 build then ignore
       every pull request of the Igor's for the item that was opened before it. This rule on a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. `planCycle` starts no second build after a `-build` pull
       request closed unmerged. For that closed build, #141's code defers the item and asks, and the item is
-      worked again when #141's requirement says; the next run is then phase two. Tests
+      worked again when #141's requirement says, through triage as #141 has it; the next run is then phase two. Tests
       for each scenario of the requirements of `two-phase-workflow` this task names. Task 13.5 tests each requirement this
       change adds to `work-claiming`
 - [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
@@ -941,8 +942,10 @@ Code is cited by file and name; line numbers drift.
       or the role's where a change in force gives a role one) or for the role's
       `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts
       as refused for a reserve while #143 holds it back for this reason: the seat's last
-      reading has passed the usage line #143 checks it against for the role, and #143 waits to
-      read the seat again. #143 sets that line from the larger of the seat's and the role's reserve. `budgetGate` ties the archive step and the read after the archive the same way to the model run before them, admitting each on that run's seat. A
+      reading is at or past the usage line #143 checks it against for the role, and #143 starts no work on the
+      seat until the line rises past that reading or a newer reading shows room. The line rises as the window
+      nears its reset, from a start that the larger of the seat's and the role's reserve sets. `budgetGate` ties the archive step and the read after the archive the same way to the model run before them: where it chooses no seat, it
+      admits each on that run's seat. A
       seat that #143 passes over, because it has no unreset reading of some window, still
       refuses, since nothing then shows it is under 100% of that window. Neither
       `conversation_share` nor `requester_share` refuses the fix round or the read after it,
@@ -985,10 +988,16 @@ Code is cited by file and name; line numbers drift.
       whose review counts (4.0 to 4.3) and who submitted a review on the artifact while the run
       was under way, after the review it answers, which the run's push ended. A mention's run,
       which makes no other request, requests review from those people alone, after its reply.
-      *A catch-up that resolved a conflict asks again*: a catch-up whose worker resolved a conflict makes any read that
-      is then due and only then pushes (13.16), asks each person whose current review its merge ended, and goes through 13.25 as any
-      run that pushes does; a catch-up that needed no worker does none of the three: it
-      makes no read, asks nobody and logs no run record. Tests for its scenario.
+      *A catch-up that resolved a conflict asks again*: on an own two-phase artifact, a catch-up whose worker
+      resolved a conflict makes any read that is then due, and only then goes through 13.25 and pushes
+      (13.16). Its record names as the people to ask each person whom 4.0 to 4.3 accept and whose approval
+      or change request the resolution ended. After its push, `main` calls `catchUp` to check that the
+      conflict is gone, and reports a failed run where it is not. Make that check here by reading from the
+      host whether the pull request can be merged: `catchUp` would merge the base again, move the head and so
+      lapse the review request. A catch-up that needed no worker, or
+      one on a one-phase role's pull request, stays as on `main`: it makes no read, asks nobody and logs no
+      run record. *A catch-up that lost its claim pushes nothing*: in place of the push `main` makes, the run
+      posts its message (13.2). Tests for each scenario of the two requirements.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
       where the body opens with it, and otherwise before every other line but HTML comments.
@@ -1059,10 +1068,11 @@ Code is cited by file and name; line numbers drift.
       a cycle whose start passes 13.40's check clears it, and runs no check itself. Build this after #82's code is
       on `main`. Tests for the requirement's scenario and for *A role the spec-check
       condition stops leaves the service running*
-- [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition* and *An
-      answer-only or filing run under the spec-check condition settles nothing*: under that
-      condition, each mention on an item where work may start, as #257 defines such an item,
-      goes to triage, as #257's code sends it under `directed-interaction`'s *Under a
+- [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition*, *A mention held for the
+      spec-check condition gets the pause reply* and *An answer-only or filing run under the spec-check
+      condition settles nothing*: where nothing but that condition and conditions about a refused command would
+      hold a mention, one that #257 allows only an answer is answered, and one on an item where work may start,
+      as #257 defines such an item, goes to triage, as #257's code sends it under `directed-interaction`'s *Under a
       refused-command condition a mention is held only once triage gives it work*; only a
       mention to which triage gives work other than a filing is held, and the run of a mention
       to which triage gives only an answer or a filing starts, its row neither counted under the
@@ -1076,7 +1086,8 @@ Code is cited by file and name; line numbers drift.
       each reset a refusing seat names and at least every five minutes, checking at each ask for a stop and for its claim as
       13.2 does, for at most 60 minutes
       in all from the run's first refusal, however many of its steps are refused; it ends at once where no seat the role draws on can come back within those 60 minutes without a
-      person, as where every seat's reset is later than that. To end without publishing, `runItem` pushes nothing,
+      person. A seat at 100% of a window comes back at that window's reset. A seat that #143 holds at its line
+      comes back when that line rises past the seat's reading. To end without publishing, `runItem` pushes nothing,
       discards the tree, posts nothing but the handoff 13.37 or 13.72 gives,
       records no deferral but 13.72's, makes its held writes (13.16) and releases its claim with no message (13.19).
       The item is then a candidate for any process serving the role, through the gates its
