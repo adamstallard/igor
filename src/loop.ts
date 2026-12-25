@@ -7,7 +7,7 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  complete, execute, workerEnv, type ExecuteOptions, type ExecutionResult, type Worked,
 } from './execute.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
@@ -245,7 +245,7 @@ export async function runItem(
     return await runClaimedItem(deps, candidate, role, identity, claim, options, reached)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    const ran = reached.result ?? standIn(reached, role, detail)
+    const ran = reached.result ?? standIn(reached, detail)
     // **Every return below spreads this**, so no exit can drop what the run spent: the ledger
     // records a run only where `execution` is present, and an exit that leaves it off loses a
     // paid worker from the budget.
@@ -300,7 +300,7 @@ export async function runItem(
     // the setting to change and the item is not deferred.
     //
     // Decided before the handoff is composed, because the handoff says which way it went.
-    const spent = reached.output !== undefined
+    const spent = reached.worked !== undefined
     const published = reached.published !== undefined
     const retryIsDear = spent && !published && ran?.outcome !== 'refused'
     // A directed claim's handoff says how to hand the item over again instead, since the release
@@ -319,35 +319,32 @@ export async function runItem(
 }
 
 /**
- * What a run that threw before `execute` returned can still be shown to have done: the worker's
- * own report, what it left in the tree, and whatever the host accepted. Its outcome is always
- * `failed`, never `refused`, so the handler weighs the retry by whether the worker ran. It is
- * undefined where neither the worker nor the host was reached, so a run that never started
- * still says so.
+ * What a run that threw before `execute` returned can still be shown to have done: what `execute`
+ * learned from the worker, what the worker left in the tree, and whatever the host accepted. Its
+ * outcome is always `failed`, never `refused`, because the handler retries a refused run next
+ * cycle even where its worker was paid. It is undefined where no worker ran and the host accepted
+ * nothing, so a run that never started still says so.
  *
- * Carries the worker's denials for the record and its warning, and **no cures**: a cure cannot
+ * Carries the cure keys the run met as `conditions`, for its row, and **no cures**: a cure cannot
  * clear the failure that brought the run here, and a handoff carrying one is not deferred, so
  * the worker would be paid again every cycle to meet the same failure.
  */
-function standIn(reached: Reached, role: Role, detail: string): ExecutionResult | undefined {
-  const { output, published, publishing, changed } = reached
-  if (output === undefined && published === undefined) return undefined
-  const cost = output?.total_cost_usd
-  const denials = denialsFrom(output?.permission_denials, role.name)
+function standIn(reached: Reached, detail: string): ExecutionResult | undefined {
+  const { worked, published, publishing, changed } = reached
+  if (worked === undefined && published === undefined) return undefined
+  const { cures: conditions, ...learned } = worked ?? { transcript: '', costUsd: undefined }
   return {
     outcome: 'failed',
     changed: changed ?? [],
     refusals: [],
-    transcript: typeof output?.result === 'string' ? output.result : '',
-    costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
-    ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
-    ...(denials.length === 0 ? {} : { denials }),
+    ...learned,
+    ...(conditions === undefined ? {} : { conditions }),
     ...(published === undefined ? {} : { artifact: published.artifact, caughtUp: published.caughtUp }),
     ...(published === undefined && publishing !== undefined ? { publishing } : {}),
-    // No worker output here means that something was published without a worker, as after a clean
-    // merge. Unmarked, the run would count as a clean one, and could clear a stuck condition
-    // (src/conditions.ts) it never tested.
-    ...(output === undefined ? { workerless: true as const } : {}),
+    // Nothing learned from a worker here means that something was published without one, as after
+    // a clean merge. Unmarked, the run would count as one that met no stuck condition
+    // (src/conditions.ts), and could clear a condition it never tested.
+    ...(worked === undefined ? { workerless: true as const } : {}),
     reason: detail,
   }
 }
@@ -359,8 +356,8 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
  */
 interface Reached {
   result?: ExecutionResult
-  /** What the worker returned. Present means the worker was paid for. */
-  output?: WorkerOutput
+  /** What `execute` learned from the worker. Present means a worker ran. */
+  worked?: Worked
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
@@ -452,13 +449,11 @@ async function runClaimedItem(
       reached.verdict = await checkpoint(tracker, claim, identity)
       return reached.verdict.status
     },
-    // Recorded the moment the worker returns, not when `execute` does: a publish that throws —
-    // the 422 a branch left by a closed pull request produces — escapes `execute` with the
-    // spend already made and no result to show for it.
-    worker: async (input) => {
-      const out = await (options.worker ?? headlessClaude)(input)
-      reached.output = out
-      return out
+    // Recorded once the worker's run is read, not when `execute` returns, because a publish can
+    // throw out of `execute` with the spend already made and no result to show for it. A branch
+    // left by a closed pull request does this: the host answers the publish with a 422.
+    onWorked: (worked) => {
+      reached.worked = worked
     },
   })
   reached.result = execution

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stillHeld } from '../src/claiming.js'
 import type {
   Artifact,
@@ -18,11 +18,11 @@ import type { Role } from '../src/role.js'
 import { blobSha, type TreeProvider, type WorkingTree, type ChangedFile, type MergeState, type BaseChange } from '../src/worktree.js'
 import {
   catchUpItem, declineReason, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
-  type CommentSource, type CycleReport, type ItemDeps,
+  type CommentSource, type CycleReport, type ItemDeps, type ItemRun,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
 import { DECLARATION_FILE, ExecutionError } from '../src/execute.js'
-import { budgetGate } from '../src/budget.js'
+import { budgetGate, credentialFingerprint } from '../src/budget.js'
 import { tempDir } from './tmp.js'
 
 const candidate = (over: Partial<Candidate> = {}): Candidate =>
@@ -438,6 +438,9 @@ describe('a claim held through a failure that is not the item\'s', () => {
 
     expect(r.outcome).toBe('refused')
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(false)
+    // No execution, so no row is recorded for a run that never started.
+    expect(r.execution).toBeUndefined()
+    expect(r.costUsd).toBe(0)
   })
 
   it('does not defer a run that published before the failure', async () => {
@@ -2120,6 +2123,89 @@ describe('the failure handler keeps what a paid worker reported about denied com
     // A cure cannot clear the failed publish, so the item waits for an answer rather than
     // spending the worker again on the same failure.
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+})
+
+describe('the failure handler keeps everything the run learned from its worker', () => {
+  const fixed: ChangedFile[] = [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }]
+  const KEY = 'seat:fleet:credential'
+  const TOKEN = 'sk-ant-oat01-secret'
+  const refused = async () => ({
+    result: 'Invalid API key', is_error: true, api_error_status: 401, total_cost_usd: 0.02,
+  })
+  const onSeat = { ...noWait, worker: refused, budget: { exhausted: () => false, seat: 'fleet', token: { tokenEnv: 'SEAT_TOKEN' } } }
+  beforeEach(() => { vi.stubEnv('SEAT_TOKEN', TOKEN) })
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  /** Where `execute` threw after a worker's credential was refused: what the row must carry. */
+  const expectKept = (r: ItemRun) => {
+    expect(r.execution?.conditions).toEqual([KEY])
+    expect(r.execution?.tokenFingerprint).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(r.execution?.cures).toBeUndefined()
+    expect(r.cures).toEqual([])
+    expect(r.execution?.workerless).toBeUndefined()
+    expect(JSON.stringify(r)).not.toContain(TOKEN)
+  }
+
+  it('keeps a refused credential when the publish failed, and still defers the item', async () => {
+    const { d, posts } = deps({ changes: fixed, produceThrows: true })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', onSeat)
+    expectKept(r)
+    expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+    expect(posts.join('\n')).not.toContain(KEY)
+  })
+
+  it('keeps it when the tree could not be read after the worker ran', async () => {
+    const { d } = deps()
+    const provision = d.trees.provision.bind(d.trees)
+    d.trees.provision = async (...a) => ({
+      ...(await provision(...a)),
+      changes: async () => { throw new Error('git status failed') },
+    })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', onSeat)
+    expectKept(r)
+    expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+
+  it('keeps it when a resolution was published and the check after it failed', async () => {
+    const { d } = deps({
+      changes: fixed,
+      merge: { head: 'aaa', broughtIn: 'bbb', conflicts: ['src/a.ts'], baseChanges: [] },
+    })
+    let asked = 0
+    d.codeHost.catchUp = async () => {
+      if (++asked === 1) return { outcome: 'conflict' }
+      throw new Error('503 checking the merge')
+    }
+    const r = await catchUpItem(d, stale(), role(), 'igor-bot', onSeat)
+    expect(r.execution?.caughtUp).toBe(true)
+    expectKept(r)
+  })
+
+  it('says no worker ran when a clean merge was published and the check after it failed', async () => {
+    const { d } = deps({ changes: fixed, merge: { head: 'aaa', broughtIn: 'bbb', conflicts: [], baseChanges: [] } })
+    let asked = 0
+    d.codeHost.catchUp = async () => {
+      if (++asked === 1) return { outcome: 'conflict' }
+      throw new Error('503 checking the merge')
+    }
+    const r = await catchUpItem(d, stale(), role(), 'igor-bot', onSeat)
+    expect(r.execution?.caughtUp).toBe(true)
+    // Unmarked, the row would count as a clean run and clear a condition it never tested.
+    expect(r.execution?.workerless).toBe(true)
+    expect(r.execution?.conditions).toBeUndefined()
+  })
+
+  it('keeps the envelope of a limit the run met, and what each model cost', async () => {
+    const { d } = deps({ changes: fixed, produceThrows: true })
+    const envelope = {
+      result: 'Fixed it.', is_error: true, api_error_status: 429, stop_reason: 'end_turn', total_cost_usd: 0.02,
+      modelUsage: { 'claude-a': { inputTokens: 1, outputTokens: 2, costUSD: 0.02 } },
+    }
+    const r = await runItem(d, candidate(), role(), 'igor-bot', { ...noWait, worker: async () => envelope })
+    expect(r.execution?.limitEnvelope).toEqual(envelope)
+    expect(r.execution?.models).toMatchObject([{ model: 'claude-a', costUsd: 0.02 }])
+    expect(r.execution?.stopReason).toBe('end_turn')
   })
 })
 

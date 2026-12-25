@@ -113,14 +113,22 @@ export interface ExecutionResult {
    * a run can be refused an action *and* denied a command, and each is a separate thing to fix.
    */
   cures?: string[]
+  /**
+   * The keys that would be in `cures`, had `execute` not thrown, as it does when the pull request
+   * cannot be opened. The loop sets this on the result it builds in place of the missing one. It
+   * leaves `cures` unset because an item whose run has `cures` is never deferred, and this item
+   * should be: curing what the keys name would not stop the throw. The run's row carries the keys
+   * so that the run still counts towards the condition each one names.
+   */
+  conditions?: string[]
   /** The worker's own log under `~/.claude/projects/`, which outlives the disposable clone. */
   session?: string
   /** Only on a budget stop or a failure: what `usageLimit` classified the envelope on. */
   apiErrorStatus?: number | string
   /**
-   * Only where `cures` includes `seat:<id>:credential`: a full hash of the credential the provider
-   * refused. Unset on every other run: `recordExecution` writes it to the state branch, where only
-   * the condition on that credential reads it.
+   * Only where `cures` or `conditions` includes `seat:<id>:credential`: a full hash of the
+   * credential the provider refused. Unset on every other run, because `recordExecution` publishes
+   * it to the state branch, and only the condition on a refused credential needs it.
    */
   tokenFingerprint?: string
   /**
@@ -148,6 +156,13 @@ export interface ExecutionResult {
   limitEnvelope?: WorkerOutput
   reason: string
 }
+
+/** What a worker's run showed, as `execute` passes it to `onWorked`. */
+export type Worked = Pick<
+  ExecutionResult,
+  | 'transcript' | 'costUsd' | 'usage' | 'models' | 'stopReason' | 'denials' | 'session' | 'limitEnvelope'
+  | 'cures' | 'tokenFingerprint'
+>
 
 export function permits(role: Role, action: Action): boolean {
   return role.allow.includes(action)
@@ -1247,6 +1262,14 @@ export interface ExecuteOptions {
   checkpointMs?: number
   onPublish?: () => void
   /**
+   * Called with what the worker's run showed, before anything that can still throw. A later throw
+   * leaves `execute` with no result, so without this the caller's record of the run would lose,
+   * for example, that the provider refused the credential. Not called where no worker started.
+   * Not called either where the worker itself threw, unless a stop had ended it: `execute` then
+   * returns a result that already holds what the run showed.
+   */
+  onWorked?: (worked: Worked) => void
+  /**
    * Called with what the worker left in the tree as soon as it is read, before anything is
    * published. A publish that throws leaves `execute` with no result, so without this the
    * caller's record of the run would say it changed nothing.
@@ -1730,6 +1753,7 @@ export async function execute(
       // less, because a non-zero exit has already said the run did not finish.
       ...(worker.is_error !== false && structuralLimit(worker) ? { limitEnvelope: worker } : {}),
     }
+    if (asked) options.onWorked?.({ transcript, ...kept, ...cured() })
     // Every change in the tree belongs to the artifact, with nothing filtered out: the worker
     // writes its declarations to the outbox, a directory outside the tree, so none of Igor's own
     // files are among the changes.
@@ -2207,6 +2231,8 @@ export async function recordExecution(
       // Every key, not only the first: a run can be refused an action and denied a command, which
       // are two settings to fix. A record naming one leaves the item failing on the other.
       ...(result.cures === undefined ? {} : { cures: result.cures }),
+      // Set instead of `cures` where `execute` threw: see `ExecutionResult.conditions`.
+      ...(result.conditions === undefined ? {} : { conditions: result.conditions }),
       // The worker's own log outlives its disposable clone; this id names the file to open.
       ...(result.session === undefined ? {} : { session: result.session }),
       ...(result.apiErrorStatus === undefined ? {} : { apiErrorStatus: result.apiErrorStatus }),

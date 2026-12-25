@@ -229,7 +229,6 @@ stuck-conditions: A first occurrence is not a condition
 stuck-conditions: A probe is taken once
 stuck-conditions: A recurring condition stops the scope
 stuck-conditions: A refused App credential stops at once
-stuck-conditions: A refused credential is named where it is refused
 stuck-conditions: A role-scoped condition leaves other roles working
 stuck-conditions: A seat's own reading does not overrule the condition
 stuck-conditions: A seat-scoped condition stops every role on that seat
@@ -240,7 +239,6 @@ stuck-conditions: One item, not a resumption
 stuck-conditions: The condition can be inspected without being cleared
 stuck-conditions: The count survives the process
 stuck-conditions: The probe is not the item that tripped it
-stuck-conditions: The published record discloses no credential
 stuck-conditions: The record says which kind of idle this is
 stuck-conditions: The same credential still clears by probe
 stuck-conditions: The stop names its cure
