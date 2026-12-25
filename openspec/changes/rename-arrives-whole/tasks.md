@@ -16,9 +16,6 @@
 - [ ] 2.3 The unmerged branch of the catch around `readFile` in `changes()` emits a deletion only
       for a path gone from disk, which is how the worker removes it; an unmerged path the worker
       resolved and left present but unreadable gets the unreadable entry of 2.1.
-      [#125](https://github.com/adamstallard/igor/pull/125)'s task 5.2 rewrites the same branch,
-      so whichever of the two tasks is built second builds on the other's code. Under #125,
-      `changes()` returns no entry for an unmerged path the worker did not touch
 - [ ] 2.4 Nothing depends on pairing: a rename's `D` and `A` records are handled as two paths, and
       the refusal leaves nothing published whatever order they arrive in
 - [ ] 2.5 A run killed for a limit records the unreadable path among what changed, since
