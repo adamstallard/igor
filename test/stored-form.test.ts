@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Candidate, Source } from '../src/adapter.js'
+import type { Candidate, Comment, Source, Tracker } from '../src/adapter.js'
 import {
   chooseSeat, credentialFingerprint, renderBudget, renderCredentials, roleSharePercent, spendByRole,
   type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
 import { issueFromChat } from '../src/chat.js'
 import { capacityFor, spendInInstance, spentFor, type Observation } from '../src/capacity.js'
+import { claimMessage, stopReceipt } from '../src/claiming.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, roleConditions } from '../src/conditions.js'
 import { GitHubTracker } from '../src/github-adapter.js'
+import { dropStopped, findDirected } from '../src/loop.js'
 import { redact, stringifyRedacted } from '../src/redact.js'
+import type { Role } from '../src/role.js'
 
 /**
  * A value the state branch holds, or a text the Igor posted, was redacted when it was written. A
@@ -93,6 +96,60 @@ describe('an issue made from a chat message whose link was redacted', () => {
     const read = await issueFromChat(tracker, chat, { url, author: 'adam', text: 'fix it' }, { repo: 'o/r', title: 'Fix it', body: 'Fix it.' })
     expect(read.issue).toBe(issue)
     expect(create).not.toHaveBeenCalled()
+  })
+})
+
+describe("the Igor's own comment, whose marker was redacted when it was posted", () => {
+  const ME = 'igor-frontend[bot]'
+  const frontend = { name: 'frontend', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' }] } as unknown as Role
+  const holding = { holder: 'igor:frontend', distinctFromAssignee: true }
+  const handed = { self: false, by: 'adam', at: ago(30) }
+
+  /** What `findDirected` returns for one handed-over item with these holders and comments. */
+  const cycle = (holders: string[], comments: Comment[], over: Partial<Candidate> = {}) => {
+    const item = { id: 'github:o/r#1', tracker: 'github', repo: 'o/r', native: '1', state: 'open', holders, ...over } as unknown as Candidate
+    const tracker = { directed: async () => [item], holderSetBy: async () => handed, commentsSince: async () => comments }
+    return findDirected(tracker as unknown as Tracker, frontend, ME, holding, { failures: [] })
+  }
+  /** A comment by this Igor, redacted as `GitHubTracker.report` redacts it before posting. */
+  const posted = (body: string, minutes: number): Comment => ({ author: ME, at: ago(minutes), body: redact(body), accounts: {} })
+
+  it('is found on the next cycle, so a waiting notice is posted once', async () => {
+    const holders = ['igor:frontend', `igor:${SEAT}`]
+    const first = await cycle(holders, [])
+    expect(first.waiting).toHaveLength(1)
+    const second = await cycle(holders, [posted(first.waiting[0]!.notice!, 20)])
+    expect(second.waiting).toEqual([])
+  })
+
+  it('is found where it says work is already in flight, so that notice is posted once too', async () => {
+    process.env[VARIABLE] = 'igor:waiting'
+    const inFlight = { inFlight: { ref: '#9', url: 'https://github.com/o/r/pull/9' } } as unknown as Partial<Candidate>
+    const first = await cycle(['igor:frontend'], [], inFlight)
+    expect(first.waiting).toHaveLength(1)
+    const second = await cycle(['igor:frontend'], [posted(first.waiting[0]!.notice!, 20)], inFlight)
+    expect(second.waiting).toEqual([])
+  })
+
+  it('is found where it is a receipt for a removed label, so the cooldown runs from it', async () => {
+    process.env[VARIABLE] = 'igor:stopped'
+    const receipt = posted(stopReceipt(frontend, { status: 'stopped', by: 'adam', at: ago(10), fromHolder: true }), 10)
+    const report = { skipped: [], skippedStopped: 0, skippedUnreadable: 0 }
+    const item = { id: 'github:o/r#1', holders: [], assignees: [], labels: [] } as unknown as Candidate
+    expect(await dropStopped({ commentsSince: async () => [receipt] }, [item], 60, ME, report, NOW)).toEqual([])
+    expect(report.skippedStopped).toBe(1)
+  })
+
+  it('is found where it is a claim, so the hand-over counts as answered', async () => {
+    process.env[VARIABLE] = 'igor:claim'
+    expect((await cycle(['igor:frontend'], [posted(claimMessage(frontend, ME), 20)])).directed).toEqual([])
+  })
+
+  it('is found where it is a receipt, so the stop counts as answered', async () => {
+    process.env[VARIABLE] = 'igor:receipt'
+    const stop: Comment = { author: 'adam', at: ago(20), body: 'stop', accounts: {} }
+    const receipt = posted(stopReceipt(frontend, { status: 'stopped', by: 'adam', at: ago(20) }), 10)
+    expect((await cycle(['igor:frontend'], [stop, receipt])).stopped).toEqual([])
   })
 })
 
