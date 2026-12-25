@@ -10,7 +10,9 @@
       `igor budget` adds to #143's headroom for each window and to #171's unreadable and
       not-checked lines, and it names #171's read-cleared conditions. Build
       sections 1 and 2 only once the code they name is built: #171's read-cleared kind, #175's
-      instance condition and start checks, #242's startup refusals, and #174's skills check
+      instance condition and its check that refuses a start, #242's refusals at a start, #174's
+      skills check, #228's probe rows (the execution log's record of an Igor taking a probe), and
+      #143's hourly seat probe
 
 ## 1. Running on through every condition
 

@@ -28,7 +28,7 @@ nothing from the seat's line that another requirement puts there.
   `seat:<id>:decrypt`, a read-cleared condition under the requirement *A failed decryption
   opens `seat:<id>:decrypt` on the seat* of #171's change `seat-files`
 - **THEN** the seat's line names `seat:<id>:decrypt`, and says that it clears when a
-  running `igor serve` or `igor run`, not this command, reads the seat's file and decrypts it
+  running `igor serve`, not this command, reads the seat's file and decrypts it
 - **AND** it says that the condition stops nothing, as #171's *A read-cleared condition opens
   on a failing read and clears on a passing one* has every condition of that kind; the seat is
   out of use because Igor cannot read its token, not because a condition stops it

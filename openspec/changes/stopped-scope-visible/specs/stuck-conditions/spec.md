@@ -5,11 +5,14 @@
 `igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
 cycle's report, the summary it logs for the cycle, which scopes are stopped, the cure key of each
 open condition, and what would cure that condition. Staying up SHALL change nothing about how a
-condition clears: each clears as the requirement defining its kind says.
+condition clears: each clears as the requirement defining its kind says. Where a process
+has stopped its workers because it cannot rewrite its serving record (#242), each cycle's report
+SHALL be one line.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
 
-- **WHEN** a condition naming the Igor's own credential is open
+- **WHEN** a condition on the Igor's own GitHub App credential is open, and the process has not
+  stopped its workers over a serving record it cannot rewrite
 - **THEN** the service goes on polling
 - **AND** each cycle's report names the cure key and what would cure it, even where GitHub also
   refused the write that would have recorded the condition in the execution log
