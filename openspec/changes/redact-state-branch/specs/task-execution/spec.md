@@ -455,6 +455,13 @@ redaction has run over it, because the copy it reads was redacted when it was wr
   redacted
 - **THEN** reading the message again, the Igor finds that issue and makes no second one
 
+#### Scenario: A waiting notice is posted once where the role name in it was redacted
+
+- **WHEN** the Igor has posted a notice that another Igor holds an item, the notice's hidden
+  marker names that Igor's role, the role's name holds a value that credential redaction
+  matches, and on the next cycle the same Igors still hold the item
+- **THEN** the Igor finds its notice by the marker and posts no second one
+
 ### Requirement: File contents, names, chat posts and the process log are left as written
 
 The Igor SHALL send or write each of these as it is, unless another requirement says it is

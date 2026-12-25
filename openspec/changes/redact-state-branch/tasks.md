@@ -51,6 +51,9 @@
       `conditionOf` and `roleConditions` in `src/conditions.ts`, the callbacks that find a seat's
       reading by a condition's seat in `src/wiring.ts` and `src/cli.ts`, `appKeyFor` in
       `src/wiring.ts`, and `findLinking` in `src/github-adapter.ts` compare against it.
+      `saidWith` in `src/loop.ts`, which finds the Igor's own earlier comments on an issue by the
+      hidden marker in each, compares against the marker's `storedForm` too, and
+      `test/stored-form.test.ts` tests each of those searches.
 - [x] 2.7 Redact each text the Igor cuts before that text is written to the state branch or posted,
       and only then cut it. Add `redactedStart` to `src/redact.ts`, which redacts a text and returns
       the first characters of the result, and call `redact` on the whole text where code does not

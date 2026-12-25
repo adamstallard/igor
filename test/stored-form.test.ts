@@ -114,6 +114,8 @@ describe("the Igor's own comment, whose marker was redacted when it was posted",
   /** A comment by this Igor, redacted as `GitHubTracker.report` redacts it before posting. */
   const posted = (body: string, minutes: number): Comment => ({ author: ME, at: ago(minutes), body: redact(body), accounts: {} })
 
+  // @scenario task-execution: A waiting notice is posted once where the role name in it was redacted
+  // The notice's hidden marker names the other Igor's role, here `SEAT`, a value redaction matches.
   it('is found on the next cycle, so a waiting notice is posted once', async () => {
     const holders = ['igor:frontend', `igor:${SEAT}`]
     const first = await cycle(holders, [])
