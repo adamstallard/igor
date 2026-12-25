@@ -235,35 +235,37 @@
       own index in its git directory. Each staging starts by restoring that copy as the Igor's own
       index, so the index keeps nothing an earlier staging recorded. `changes()` then reads the
       tree's status and runs 3.3's checks. Next the Igor deletes from its own index, with `git
-      update-index --force-remove -z --stdin`, the entry of every path the status shows gone from
-      disk. That includes a path for which `changes()` lists no removal because the run's starting
-      commit never held it, such as a file that a merge brought in and the worker deleted. #137's
-      code never stages a removal, and the published tree is written from the index, so without this
-      a deleted file would stay in the published tree. And where the deleted file was one a merge
-      had left unmerged, its leftover conflict entries would make `git write-tree` fail. The one
-      exception is a removal that another change leaves unpublished, as #150 does in phase one for a
-      file outside `openspec/changes/`: that entry stays, so the published tree still holds the
-      file. After the deletions, never before them, the Igor adds each changed path the run
-      publishes. A file that a merge deleted and the worker wrote again shows as both deleted and
-      new, so a deletion made second would drop it. `git add` opens the files without repeating
-      3.3's checks. After the last model step and the last staging, the Igor writes the staged tree
-      from its own index, with `git write-tree`, into its own git directory, makes 2.5's trailers
-      against it, runs #189's checks where they exist, under `serve` kills every process the worker
-      user owns again, and publishes that tree object. Where #189 has the run add a second commit on
-      its first, the Igor uploads the difference between the first commit's tree and the tree it has
-      just written, not the list from `changes()`, which is measured from before the first commit. A
-      run that lost its claim leaves a file it cannot read out of the second commit (#120), and that
-      file stays as the first commit has it. Tests, each on the published tree. It lacks a file the
-      worker deleted, one it removed with `git rm`, and one that one staging added and a later model
-      step deleted. It holds with its original content a file that a model step edited or deleted
-      before one staging and a later model step restored before the next staging. After a merge, it
-      lacks a file the base branch added and the worker deleted, a conflicted file that the
-      artifact's branch had deleted and the worker also deletes, and the old name of a file that
-      each side renamed; and it holds a file the merge deleted and the worker wrote again. After a
-      second commit, it holds with its original content a file the first commit changed and the
-      second worker run restored, it lacks a file the first commit added and the second worker run
-      deleted, and, with the claim lost, it holds the first commit's version of a file that has
-      since become unreadable.
+      update-index --force-remove -z --stdin`, the entry of every path the status shows as deleted.
+      That includes a path for which `changes()` lists no removal because the run's starting commit
+      never held it, such as a file that a merge brought in and the worker deleted. #137's code
+      never stages a removal, and the published tree is written from the index, so without this a
+      deleted file would stay in the published tree. And where the deleted file was one a merge had
+      left unmerged, its leftover conflict entries would make `git write-tree` fail. The one
+      exception is a removal that the run must not publish because another OpenSpec change says so,
+      as #150 does for some removals in phase one of its two-phase workflow: that entry stays, so
+      the published tree still holds the file. After the deletions, never before them, the Igor adds
+      each changed path the run publishes to its own index, a submodule with `git update-index`
+      (3.1) and any other path with `git add`. A file that a merge deleted and the worker wrote
+      again is on disk, but the status shows it as both deleted and new, so a deletion made second
+      would drop it. `git add` opens each file again and does not repeat 3.3's checks, which the
+      staging requirement allows. After the last model step and the last staging, the Igor writes
+      the staged tree from its own index, with `git write-tree`, into its own git directory, makes
+      2.5's trailers against it, runs #189's checks where they exist, under `serve` kills every
+      process the worker user owns again, and publishes that tree object. Where #189 has the run add
+      a second commit on its first, the Igor uploads the difference between the first commit's tree
+      and the tree it has just written, not the list from `changes()`, which is measured from before
+      the first commit. A run that lost its claim leaves a file it cannot read out of the second
+      commit (#120), and that file stays as the first commit has it. Tests, each on the published
+      tree. It lacks a file the worker deleted, one it removed with `git rm`, and one that one
+      staging added and a later model step deleted. It holds with its original content a file that a
+      model step edited or deleted before one staging and a later model step restored before the
+      next staging. After a merge, it lacks a file the base branch added and the worker deleted, a
+      conflicted file that the artifact's branch had deleted and the worker also deletes, and the
+      old name of a file that each side renamed; and it holds a file the merge deleted and the
+      worker wrote again. After a second commit, it holds with its original content a file the first
+      commit changed and the second worker run restored, it lacks a file the first commit added and
+      the second worker run deleted, and, with the claim lost, it holds the first commit's version
+      of a file that has since become unreadable.
 - [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each component
       with `lstat`. A changed path that is itself a link is read with `readlink` and published as a
       link, on #137's code (0.4). `changes()` reads a changed file's link count with `lstat`.
