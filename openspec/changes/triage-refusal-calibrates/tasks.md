@@ -1,0 +1,118 @@
+## 1. The envelope boundary carries the limit fields
+
+- [ ] 1.1 `TriageResponse` (`src/triage.ts`) gains `api_error_status`, `terminal_reason`,
+      `stop_reason` and `rate_limit_info`, named as the envelope names them, and `is_error`
+      as the envelope held it, absent where it was absent, so a `TriageResponse` satisfies what
+      `usageLimit` asks of a `WorkerOutput`. The existing `isError` would not do: `parseEnvelope` sets
+      it to `false` where the envelope has no `is_error`, and `usageLimit` ignores every envelope
+      whose flag is `false`. A call the
+      provider reports as successful still never counts as a refusal
+- [ ] 1.2 `parseEnvelope` admits each under the discipline already stated there — the type it
+      claims or absent, never coerced — and its doc comment says the boundary now passes
+      classification inputs as well as the arithmetic it was written about
+- [ ] 1.3 Tests: an `api_error_status` that is a number or a string is admitted as it is, so a 429
+      held as text counts, and one of any other type is dropped; a call with a 429 status,
+      `is_error: false` and no verdict is not counted as a refusal; the existing `result` /
+      `costUsd` / `isError` behaviour is unchanged; a successful call carrying a limit in a
+      provider-filled field records nothing; a call with a 429 status, no `is_error` and no verdict
+      counts as refused
+
+## 2. One recogniser, reached from triage
+
+- [ ] 2.1 The refusal is recognised by `usageLimit` (`src/execute.ts`), called on a copy of the
+      `TriageResponse` without its `result`; no second pattern list is added. `usageLimit` reads
+      both a limit and a reset from `result`, so without it neither can come from text that quotes
+      the item. `limitWindow` then gives the window from that reset. Don't change what `usageLimit`
+      does for a run
+- [ ] 2.2 A comment where the copy is made says why `result` is left out: an item's text must not be
+      able to hold a seat
+- [ ] 2.3 Every path a refusal can arrive on is covered. `runClaude` attaches the envelope to
+      `TriageError` only where the child exited non-zero; `verdictOf` throws with **no** envelope
+      where the call exited zero with `is_error` set or with no `result`, and so does `parseVerdict`
+      where the result holds no readable verdict. A refusal arriving where the envelope is dropped
+      would be invisible to the recogniser
+- [ ] 2.4 Tests: each structural signal recognised; a limit named only in prose not counted as a
+      refusal; an errored envelope from a call that exited zero recognised as a refusal; an envelope
+      from such a call with a 429 status, no `is_error` and no readable verdict recognised as one
+      too
+- [ ] 2.5 One test for each scenario of *A triage refusal's reset comes only from `rate_limit_info`*
+      and of *A triage refusal's window is inferred only from its reset*. In *A date in the
+      refusal's text does not keep Igor off the seat*, the `result` holds `until` and an ISO instant
+      three months after the test's clock. Given the whole envelope, `usageLimit` reads that instant
+      as the reset, so the test fails if `result` is passed on
+
+## 3. The stage stops, and the batch reports one refusal
+
+- [ ] 3.1 `triageBatch` stops making calls once a refusal is recognised, rather than continuing as
+      it does for an ordinary failure, also where no seat was named
+- [ ] 3.2 `TriageBatch` carries the refusal — the window and reset concluded — once, not per
+      candidate, and names the candidates it did not reach
+- [ ] 3.3 Costs and verdicts already collected are returned unchanged; the refused call's own
+      envelope cost is counted as any other failing call's is
+- [ ] 3.4 Tests: nine candidates and a refusal on the second yields one refusal on the batch, one
+      verdict, and seven untouched; a non-limit failure still continues the batch
+
+## 4. The cycle writes the observation
+
+- [ ] 4.1 `planCycle` (`src/loop.ts`) calls `recordObservation` once after the batch returns, where
+      the batch reported a refusal, `gate?.seat` is defined and the cycle is not a preview, with
+      `percentUsed: 100`, the window from `limitWindow`, the reset where `usageLimit` worked one
+      out, and `source: 'limit'`
+- [ ] 4.2 Nothing reads `capacity.ndjson` to decide whether to write
+- [ ] 4.3 The write failing does not fail the cycle, and is reported the way the other
+      non-fatal cycle writes are
+- [ ] 4.4 The candidates the stage did not reach are recorded as untriaged, naming the refusal,
+      and hold the source's watermark back through `report.untriaged`, #70's path, under
+      work-triage's *A candidate left untriaged is not a candidate triage decided about*. The
+      refused candidate is recorded the same way, not left in `report.failures`, and if #99 is built
+      the refusal does not add it to the candidates #99 carries
+- [ ] 4.5 Tests: one refusal writes one row naming the gate's seat; a refusal with no seats declared
+      writes no observation; a cycle with no refusal writes no observation; a preview that meets a
+      refusal writes neither an observation nor a triage refusal record; an observation that cannot
+      be written leaves the cycle running and is named in its report; the refused candidate holds
+      the mark; if #99 is built, a candidate it already carries, meaning one whose earlier triage
+      call failed and whose id is kept, stays carried when its call is refused, and holds no mark
+- [ ] 4.6 If [#143](https://github.com/adamstallard/igor/pull/143)'s gate is built first, check that
+      it reads the row this change writes as a 100% reading until the window the row
+      names resets or a newer reading shows room, and that #143's hourly probe is made of a seat
+      held by the row
+- [ ] 4.7 Write the triage refusal record in `planCycle` (`src/loop.ts`), naming the file with
+      `refusalPath` and writing it with `writeState`. `recordExecution` (`src/execute.ts`) writes a
+      refused run's file that way. Build it from the fields that seat-budget's *A triage refusal
+      record keeps only listed fields* and *A triage refusal record keeps part of the limit's state*
+      list, never by copying the envelope and deleting from it, so that a field Claude Code adds
+      later is left out. `TriageResponse` gains `subtype`, and `TriageError` the exit code. The
+      existing `limitSignals` returns which fields showed the limit. Give the write its own `catch`,
+      as `recordExecution` does
+- [ ] 4.8 Build *A triage refusal record keeps no value that could be prose* in one function that
+  every value copied into the record passes through. It leaves out text that is not one word or a
+  date. `parseEnvelope` drops a value of the wrong type before that function sees it (task 1.2), so
+  have `parseEnvelope` also return the names of the fields it dropped, and name those in the record
+  too
+- [ ] 4.9 Make the reason recorded for the refused candidate a fixed text of Igor's own.
+      `recordDecisions` writes that reason to the state branch
+- [ ] 4.10 One test for each scenario of *No message of a refused triage call is published* and of
+      the five requirements about a triage refusal record. One of these tests puts a marker text in
+      the item's title, in the `result` and in stderr, and finds it in no file written for the
+      refusal
+- [ ] 4.11 `docs/deployment.md` describes every file in `refusals/` as a refused run's: the whole
+  envelope, with `outcome`, how the run ended, and `matched`, the fields that named the limit. Limit
+  that description to runs, and say what a refused triage call's file holds
+
+## 5. Moved to #57
+
+- [x] 5.3 Moved, which is why this is ticked: two facts can be learned only from a real refusal, so
+      finding them out is now part of [#57](https://github.com/adamstallard/igor/issues/57). One is
+      whether a refusal's envelope names the limit in any field the recogniser reads. Where no such
+      field names it, Igor treats the call as an ordinary failure, reports it as one, and goes on to
+      the next candidate. The other is whether a 429 can be a brief throttle rather than a used-up
+      window. Until that is known, every 429 counts as a used-up window
+
+## 6. At archive
+
+- [ ] 6.1 Archive this change after [#99](https://github.com/adamstallard/igor/pull/99), because
+  this change cites #99's requirement *A failed triage call leaves the candidate in the pool*. This
+  change, [#143](https://github.com/adamstallard/igor/pull/143) and
+  [#82](https://github.com/adamstallard/igor/pull/82) each create
+  `openspec/specs/seat-budget/decisions.md`. If #143 or #82 is on `main` first, keep its entries and
+  add this change's
