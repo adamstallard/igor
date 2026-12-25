@@ -799,9 +799,9 @@ observation or check row.
 
 A role SHALL have *a seat it can spend* exactly when the budget gate, deciding for that role now,
 would choose a seat: some seat serving the role is admitted by every rule the gate applies. Such a
-seat is not held by a reading at 100% or at or past the role's line, is not spending extra usage,
-and is not passed over for want of a reading. An unread seat can be such a seat, where no reserve
-applies.
+seat is not held by a reading, whether at 100% or past the role's line or at it, is not shut for
+extra usage, and is not passed over for want of a reading. An unread seat can be such a seat, where
+no reserve applies.
 
 #### Scenario: Seats at their lines leave none to spend
 
@@ -933,7 +933,7 @@ expires, one window length after it was taken.
 
 ### Requirement: A handoff for a window the line shut states its crossing, marked approximate
 
-Where a window is shut because its reading is at or above the reserve line the gate checks, the
+Where a window is shut only because its reading is at or above the reserve line the gate checks, the
 reading is below 100% and its reset time could be resolved, the hour a handoff states for that
 window SHALL be the instant the line rises past the reading, not the window's reset, and it SHALL be
 marked approximate.

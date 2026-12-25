@@ -44,7 +44,7 @@
   provider warns. A minimal call on the seat's token alone also gets the
   event, for about $0.0006 on the cheapest model.
   Evidence: the provider's warning, in an event captured from a `claude -p` run on a seat with 86% of its week's limit used, named 75% as the threshold passed, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
-  Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
+  Evidence: a seat at 2% of its week, and another at 0% of its session and 1% of its week, each got an event, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-call-that-started-the-session.jsonl`, in the change's `captures/`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a call from empty directories with only the seat's token and no tools, made without the `--setting-sources` and `--strict-mcp-config` arguments that a probe also passes, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
 - **Rationale: A seat held by a reading is probed once an hour.**
   The provider sometimes returns a seat's five-hour or seven-day usage to 0 while the window keeps
