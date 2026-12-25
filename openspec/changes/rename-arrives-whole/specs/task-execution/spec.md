@@ -2,12 +2,12 @@
 
 ### Requirement: A path execution cannot read is never silently omitted
 
-Where a run comes to publish with its claim held, and execution cannot read a path that the
-worker or a merge of the base branch added or modified and the working tree still holds,
-execution SHALL publish nothing for that run and SHALL hand the item off, as the
-`graceful-handoff` capability specifies, naming the path. A directory that execution cannot
-both list and enter SHALL count as such a path, changed or not, unless git ignores it and
-tracks nothing in it, since git may miss changes there.
+Where a run comes to publish, and execution cannot read a path that the worker or a merge of
+the base branch added or modified and the working tree still holds, the run SHALL publish
+nothing, whether it holds its claim or lost it. This is an exception to *Work finished before a
+claim is lost is offered, not discarded*. A directory that execution cannot list or cannot
+enter SHALL count as such a path, changed or not, unless git ignores it and tracks nothing in
+it.
 
 #### Scenario: A rename whose destination cannot be read
 
@@ -15,7 +15,14 @@ tracks nothing in it, since git may miss changes there.
 - **THEN** nothing is published, not even the removal of the file's old path, though this
   capability's requirements on renames and removals would publish it
 - **AND** the refusal names the path that could not be read
-- **AND** the item is handed off
+- **AND** the item is handed off, where the run holds its claim
+
+#### Scenario: A lost claim publishes nothing either
+
+- **WHEN** another party takes the claim during a run whose worker changed one file and added
+  another that cannot be read, whether or not the run merged the base branch
+- **THEN** nothing is published, not even the file that can be read
+- **AND** the run's message on the item names the path that could not be read
 
 #### Scenario: An addition that cannot be read
 
@@ -73,38 +80,18 @@ tracks nothing in it, since git may miss changes there.
 - **THEN** the run ends as *A killed worker's failure names the limit it breached* requires
 - **AND** no handoff is posted for the unreadable path
 
-### Requirement: A lost claim's message names a path execution cannot read
-
-Where the claim was lost during a run with a path execution cannot read, the requirements on a
-lost claim SHALL decide what the run publishes, except that a run that did not merge the base
-branch SHALL publish no removal. Leaving removals out is an exception to *The artifact carries
-every change the worker made, including removals* and *No removal is lost to a read that
-reports two changed paths as one*. The message the run leaves on the item SHALL name the path
-and each removal left out.
-
-#### Scenario: A lost claim leaves a removal out
-
-- **WHEN** the claim is lost during a run that made no merge, removed one file, changed
-  another, and left a path that cannot be read
-- **THEN** the run publishes the changed file and does not publish the removal
-- **AND** its message names the path it could not read and the removed file
-
 ### Requirement: An unreadable path is named in a form markup cannot alter
 
-A handoff, or the message a lost claim leaves, that names a path execution cannot read, or a
-removal left out because of such a path, SHALL give the name in a form that markup in the path
-cannot alter.
+A run that publishes nothing because of a path execution cannot read SHALL hand the item off,
+where the `graceful-handoff` capability requires a handoff, or, where it lost its claim to
+another party, leave a message on the item. The handoff or message SHALL name each such path,
+in a form that markup in the path cannot alter.
 
 #### Scenario: A path holding a backtick is not rendered as markup
 
 - **WHEN** the path that cannot be read holds a backtick or other markdown
-- **THEN** nothing in the path renders as markup in the handoff
-
-#### Scenario: A lost claim's message does not render the path as markup
-
-- **WHEN** the claim is lost during a run that changed a path that cannot be read, and the path
-  holds a backtick or other markdown
-- **THEN** nothing in the path renders as markup in the message the run leaves
+- **THEN** nothing in the path renders as markup, in the handoff or in the message left after a
+  lost claim
 
 ### Requirement: An unreadable path is recorded among what the run changed
 

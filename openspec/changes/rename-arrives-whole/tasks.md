@@ -1,8 +1,8 @@
 ## 1. The requirement
 
-- [x] 1.1 Four added `task-execution` requirements: the refusal for a path execution cannot read,
-      the rule for a run that lost its claim, the form the path is named in, and the record of the path
-      among what the run changed
+- [x] 1.1 Three added `task-execution` requirements: a run with a path execution cannot read
+      publishes nothing, the path is named in the handoff or message, and it is recorded among
+      what the run changed
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds the evidence for *A path execution
       cannot read is never silently omitted*, as its Rationale entry
 
@@ -14,12 +14,11 @@
       the item off, and names each such path in a form markup in it cannot alter. Two other
       refusals return earlier in that step, for a role that may not open a pull request and for
       a changed name that is not text: their handoffs name the unreadable paths too
-- [ ] 2.2a Where the claim was lost, any entry is unreadable and the run did not merge the base
-      branch, the run publishes no removal. The message it leaves on the item names the
-      unreadable path and each removal that was not published. A run that did merge it is
-      [#137](https://github.com/adamstallard/igor/pull/137)'s to settle: under *A lost claim
-      offers no partial merge and no empty draft*, which is built after this change, it
-      publishes nothing
+- [ ] 2.2a The refusal applies with the claim held or lost, and comes before `src/execute.ts`
+      calls `codeHost.resolve`. That call publishes a merge of the base branch, and it is made
+      before the point where a run that lost its claim returns. In `src/loop.ts`, the branch
+      for a lost claim posts a message only where there is an artifact to link. Make it also
+      post one, naming each unreadable path, where the run published nothing because of them
 - [ ] 2.3 The unmerged branch of the catch around `readFile` in `changes()` emits a deletion only
       for a path gone from disk, which is how the worker removes it; an unmerged path the worker
       resolved and left present but unreadable gets the unreadable entry of 2.1.
@@ -54,8 +53,7 @@
       relies on a file without read permission says in its output that it did not run, and why
 - [ ] 3.2 An addition that cannot be read refuses, with the path named
 - [ ] 3.3 The refusal names the unreadable path in both cases. Where the path holds a backtick,
-      nothing in it renders as markup, in the handoff or in the message a lost claim leaves.
-      The same for a removal that the message names
+      nothing in it renders as markup, in the handoff or in the message left after a lost claim
 - [ ] 3.4 A change whose every path reads is unchanged: the existing tests stay green
 - [ ] 3.5 A mutation check: restore the bare `continue` and confirm 3.1 goes red
 - [ ] 3.6 A worker deleting an unmerged `DU` path still publishes, with no removal of it, as
@@ -64,13 +62,13 @@
 - [ ] 3.7 A run killed for a limit after writing an unreadable file, and a run refused for one,
       each record that file among what changed. A run refused for a directory it cannot enter
       records the directory
-- [ ] 3.8 A run that lost its claim, made no merge, wrote an unreadable file, changed a second
-      file and removed a third publishes a draft holding only the second, and its message names
-      the first and the third
+- [ ] 3.8 A run that lost its claim, wrote an unreadable file and changed a second one calls
+      neither `codeHost.produce` nor `codeHost.resolve`, and its message names the unreadable
+      file. The same for a run that lost its claim and had merged the base branch
 - [ ] 3.9 A run stopped after writing an unreadable file posts no handoff, and a run killed for a
       limit after writing one posts the handoff that *A killed worker's failure names the limit it
       breached* requires and no other
-- [ ] 3.10 Each of these directories, with mode `000`, makes a run that holds its claim publish
+- [ ] 3.10 Each of these directories, with mode `000`, makes a run publish
       nothing, and the refusal names the directory: a new one that holds a file; one that holds
       a tracked file the worker changed; and a new one the worker moved a tracked file into. So
       do a new directory with mode `111`, which can be entered but not listed, and one with

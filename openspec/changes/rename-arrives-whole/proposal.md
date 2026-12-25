@@ -6,11 +6,10 @@ removal of its source alone.
 
 ## What Changes
 
-- `task-execution` gains four requirements for a run with a path that Igor cannot read, which
-  the worker or a merge of the base branch added or modified, or with a directory that Igor
-  cannot list or enter. If such a run holds its claim when it comes to publish, it publishes
-  nothing and hands the item off, naming the path. If it lost its claim on the item to another
-  party, it follows the lost-claim requirements, and the message it leaves on the item names
-  the path. Unless it merged the base branch, it also leaves out every removal, and the message
-  names each one. The handoff and that message each name a path so that markup characters in
-  it, such as backticks, show as written. The path is recorded among what the run changed.
+- `task-execution` gains three requirements for a run with an unreadable path: one that the
+  worker or a merge of the base branch added or modified and that Igor cannot read, or a
+  directory that Igor cannot list or cannot enter. (1) Such a run publishes nothing, whether it
+  holds its claim on the item or lost it to another party. (2) It names each such path, in the
+  handoff if it holds its claim and otherwise in a message on the item. Either gives the path
+  in a form that shows markup characters in it, such as backticks, as written. (3) The path is
+  recorded among what the run changed.
