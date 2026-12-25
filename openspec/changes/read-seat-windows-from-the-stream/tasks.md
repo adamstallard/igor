@@ -48,10 +48,16 @@
       If there is still no capture when the rest of phase two, this change's implementation, is
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
-      pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
-      `seat-budget`, *A newer reading of an instance replaces an older one*, *The line is checked
-      against the newest unreset reading, a refusal included*, *Older session readings lapse once an
-      event shows no session* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a seat probe off* stays in this change, because task 6.1 builds it
+      pointer to the issue. Move to that issue, too, all of task 5.3, and the parts about extra
+      usage in tasks 4.1a and 4.4 and in these `seat-budget` requirements:
+      - *A newer reading of an instance replaces an older one* (an instance is one period of a
+        window, from its start to its reset)
+      - *The line is checked against the newest unreset reading, a refusal included*
+      - *Older session readings lapse once an event shows no session*
+      - *A role has a seat it can spend when the gate would choose one now*
+
+      *Extra usage holds a seat probe off* stays in this change: task 6.1 builds it without waiting
+      for a capture.
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
       comes from the envelope* and task 3.3 against the event, and record which window it names
@@ -162,10 +168,12 @@
       window if one of those rows is a week row with `noSession: true`. The gate, the probe
       selection, the `budget_share` measure and the report then ignore session rows from before that
       `at`. A session row that reports extra usage is still read, until its reset passes
-      (*Older session readings lapse once an event shows no session*). With no
-      session row left, the gate judges the week alone and the session makes no probe due. A week row still shows that a seat has no
-      session window after the row's own reset has passed. Tests: each scenario of the requirements that name a
-      seat with no session window, a log read back from disk among them
+      (*Older session readings lapse once an event shows no session*). Once a seat found to have no
+      session window has no session row left to read, the gate judges the week alone and the session
+      makes no probe due. A week row that shows a seat has no session window still shows it after
+      the row's own reset has passed (*A record of no session window outlives the week's reset*).
+      Tests: each scenario about a seat with no session window, and one that reads the log back from
+      disk
 - [ ] 4.2 A row with `isUsingOverage: true` for the window its event's `rateLimitType` named is
       treated by `spentFor` as shutting that window until its reset, whatever a newer row says, with
       its own reason, once 1.4 has confirmed the flag. The same flag on the event's other row

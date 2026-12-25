@@ -382,25 +382,30 @@ holds until the session's reset.
 ### Requirement: The log records that an event showed no session window
 
 A week observation recorded from an event SHALL record whether that event showed no session window
-or reported one, so that an Igor that restarts knows from the log which windows the seat has. That
-record SHALL count until a newer event of the seat shows otherwise, even after the observation's own
-reset has passed, when its figure no longer counts. An observation without that record SHALL NOT
-count as showing that a seat has no session window.
+or reported one, so that an Igor that restarts knows from the log which windows the seat has. An
+observation without that record SHALL NOT count as showing that a seat has no session window.
 
 #### Scenario: A restarted Igor still judges the seat on its week
 
 - **WHEN** a seat's newest event showed no session window, and the Igor restarts
 - **THEN** the Igor judges the seat on its week alone, with no probe made to learn it again
 
-#### Scenario: The record outlives the week's reset
-
-- **WHEN** a seat's newest event showed no session window, and the week it reported has since reset
-- **THEN** a probe is due for want of a week reading, and none for want of a session reading
-
 #### Scenario: An observation without the record shows nothing
 
 - **WHEN** a seat's only observation is a refusal of its week read from a run's envelope
 - **THEN** the seat is still judged on both windows
+
+### Requirement: A record of no session window outlives the week's reset
+
+The record of whether an event showed a session window SHALL count until a newer event of the seat
+shows otherwise, even after the reset of the week observation that holds it, when that observation's
+usage figure no longer counts. This is an exception to *Observations are appended to their own log
+and never rewritten*, under which an observation stops bearing on the present at its reset.
+
+#### Scenario: The record outlives the week's reset
+
+- **WHEN** a seat's newest event showed no session window, and the week it reported has since reset
+- **THEN** a probe is due for want of a week reading, and none for want of a session reading
 
 ### Requirement: A seat held by a reading is probed once an hour
 
@@ -762,10 +767,10 @@ observation or check row.
 ### Requirement: A role has a seat it can spend when the gate would choose one now
 
 A role SHALL have *a seat it can spend* exactly when the budget gate, deciding for that role now,
-would choose a seat: some seat serving the role is admitted by every rule the gate applies. Such a
-seat is not held by a reading, whether at 100% or past the role's line or at it, is not shut for
-extra usage, and is not passed over for want of a reading. An unread seat can be such a seat, where
-no reserve applies.
+would choose a seat: some seat serving the role is admitted by every rule the gate applies. No
+reading keeps the gate from starting the role's work on such a seat: none is at 100%, none is at or
+past the role's line, and none puts the role at its `budget_share` ceiling. Nor is the seat shut for
+extra usage, or unread and passed over for that reason.
 
 #### Scenario: Seats at their lines leave none to spend
 
@@ -777,6 +782,12 @@ no reserve applies.
 - **WHEN** one seat serving a role is below the role's line in both windows, and nothing else
   passes it over
 - **THEN** the role has a seat it can spend
+
+#### Scenario: A role can spend an unread seat with no reserve
+
+- **WHEN** nothing has read the one seat serving a role, the reserve held back from the role on that
+  seat is 0, and nothing else passes the seat over
+- **THEN** the role has a seat it can spend, since there is no reserve for a reading to protect
 
 #### Scenario: A role can spend a seat with no session window
 
