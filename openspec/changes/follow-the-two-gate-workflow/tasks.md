@@ -286,9 +286,10 @@ Code is cited by file and name; line numbers drift.
       last case the body lists each entry's title. The word `issue` in `allow` is the action
       #257 adds; build this task after #257's code is on `main`. Where none of those cases
       holds, the loop lists in 13.25's record
-      one issue for each heading whose title a ticked task carries, where `tasks.md` held that task (matched by its task number) unticked both at the commit before
-      the earliest commit any phase two's 13.25 record names as its push on the branch, and when
-      the archive step began, and after the push
+      one issue for each heading whose title a ticked task carries, where `tasks.md` held that task (matched by its task number)
+      unticked at two commits: the one this run's archive step began on, and the one the artifact's first phase two
+      started on. That first phase two is the earliest whose record's commit has landed, and its record names its
+      starting commit; where no phase two has landed, it is this run. After the push the loop
       files each listed issue through the tracker adapter and replaces that task's `(issue:
       <title>)` in the archived `tasks.md` with the issue's link, in a commit of the loop's own,
       logged in a row of the record and then pushed. Where a task's pointer names a
@@ -611,8 +612,8 @@ Code is cited by file and name; line numbers drift.
       the release, and posts a handoff only where 13.37 or 13.72 gives one. Tests for each scenario of the two requirements
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true for an open pull request
-      authored by the Igor's own App on a branch 3.7 matches, where the execution log holds a
-      13.25 record naming that branch and logged before the pull request's `createdAt`, while the
+      authored by the Igor's own App on a branch 3.7 matches, where 13.25's *Landed* function answers that one of the item's records has landed
+      and gives this pull request as the one it landed on, while the
       `workflow` that `role-config` gives the role after inheritance is `two-phase`. The merged
       artifacts of 10.2 are found by 10.2's own walk, not by this predicate, and that walk makes
       the same test of the records. Tests for its scenarios
@@ -629,12 +630,13 @@ Code is cited by file and name; line numbers drift.
       under which 9.3 keeps an archive. Where the check stops the run, the loop discards the
       archive step's changes, commits no archive, files no issue, and posts a handoff on the
       item naming the file; the run's 13.25 record does not list that handoff, because the run posts it
-      itself and a killed run's item is started over or finished without it. *A follow-up file's handoff ends the run as its
+      itself; a run killed before it is started over, or finished without it. *A follow-up file's handoff ends the run as its
       pull request allows*: with no pull request open, the run pushes its commits but the
       archive step's and only then posts the handoff, which also names the branch; it opens no pull request, requests no
       review and releases its claim, and where it ends before the push it posts no such handoff. With one
-      open, it posts the handoff before its push and goes on as after a discarded archive, and the deferral the handoff writes
-      holds back none of its remaining steps. Build this after #175's code is on `main`. Tests
+      open, it goes on as after a discarded archive, its body naming the file, and posts the handoff as its last act, only where
+      its record is closed: the handoff defers the item, so posted sooner it would hold
+      back the record's late finish, or leave the item deferred after a run that ended without publishing. Build this after #175's code is on `main`. Tests
       for every scenario of those two requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Task 13.12 tests
@@ -650,11 +652,11 @@ Code is cited by file and name; line numbers drift.
       commit has landed once its pull request held it*, *What is still written depends on the pull
       request*, *No run starts on an item whose run record is open*, *Each write a run record lists is
       made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
-      finds*, *A left claim waits for its item's late finish*, *The read of the log before the push can
+      finds*, *A left claim waits for its item's late finish*, *A claim keeps open the record of a run with no pull request*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
       end the run*, *The review request is a record's last write*, *A review request asks each person not
       yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
       on no two-phase item* and *An artifact is at phase one until phase two has published on it*.
-      Every run that pushes takes one path through this task, whatever its kind and whether or not it
+      Every two-phase run that pushes takes one path through this task, whatever its kind and whether or not it
       holds its claim. A test for each scenario.
       **The check.** After its last check of the claim, a run that will push onto a pull request reads
       that pull request's state from the code host. Where it is merged or closed, or the read fails on
@@ -664,12 +666,13 @@ Code is cited by file and name; line numbers drift.
       the one its record lists. After
       an error in the change (13.11) it posts no handoff about the error.
       **The record.** Next the run writes a run record to the execution log, with a row kind of its
-      own that code counting runs skips. It names the commit about to be pushed, its branch, the pull
+      own that code counting runs skips. It names the item, the commit the run started on, the commit about to be pushed, the pull
       request's number where one is open, whether the run is a phase two, the ids of the reviews or
       mention it answers, the people to ask, and each write the run will make, by its kind: `title`,
       `body`, `reply`, `message` (a lost claim's), `line` (14.21's opening line), `handoff` (an error in the change), `issue` with its task's number,
-      `link` and `request`. It holds no text that the run wrote or read, so #220's *Nothing
-      from a private repository is written to a public state branch* takes nothing out of it. The run
+      `link` and `request`. It holds no text that the run wrote or read. It does not hold the
+      branch's name either, since `branchFor` builds that from the item's title. So #220's *Nothing from a private
+      repository is written to a public state branch* takes nothing out of the record. The run
       makes its own writes from the texts in its held store (13.63). 9.4's record names the head the run
       started on and no push. The people to ask are the role's `reviewers` after a first run or
       phase two, and the answered reviews' authors after a revision; after every run that requests
@@ -687,13 +690,18 @@ Code is cited by file and name; line numbers drift.
       **Landed.** One function answers whether a record's commit has landed. It reads the pull
       request's `headRefOid` and the `beforeCommit` of each `HEAD_REF_FORCE_PUSHED_EVENT` on its
       timeline, and asks the code host's comparison whether one of them is the commit or descends
-      from it. It never reads the branch, which can move on after a merge. A pull request the record
-      does not number is the first one opened from the record's branch after the record was logged.
+      from it. It never reads the branch, which can move on after a merge. Where the record
+      has no pull request number, the function asks this of each pull request, open, merged or closed, that the
+      Igor's App opened on a branch 3.7 matches to the record's item, and takes the lowest numbered one that holds the commit.
+      Where no pull request holds it, as after a kill between the push and the opening, the commit has not landed.
+      Do not narrow the search to pull requests opened after the record's time: the clock of the Igor's machine can
+      run ahead of GitHub's, and the right one would be missed.
       Right after a push that the code host accepted, an open
       pull request may still give its old head, so the run reads again for up to a minute before it takes
       the answer as no. In task 1.4's tries the new head took under two
-      seconds. Once the answer is yes, the caller logs a row, and the function reads that row first from then
-      on. `design.md`, *Measured*, holds what GitHub answers.
+      seconds. Once the answer is yes, the caller logs a row with the pull
+      request's number, and from then on the function
+      answers from that row and asks the code host nothing. `design.md`, *Measured*, holds what GitHub answers.
       **The phase test.** An own artifact is past phase one where a phase two's record names a commit
       that has landed on it, and otherwise at phase one.
       **The writes.** One function takes a record, its rows and the pull request's state and returns
@@ -718,7 +726,10 @@ Code is cited by file and name; line numbers drift.
       run, read or late finish and posts nothing on a two-phase item. Then, before `planCycle` starts
       any run, it takes each record that is not closed. It skips the record of a run its own process
       still has going, and, on an open pull request only, an item that is claimed or that the stop or
-      deferral gate holds. A claim that this process found left when it took over (#242's left claim) is
+      deferral gate holds. Where the record's pull request was never opened, a claim holds the
+      closing back and a gate does not, since an `igor run` beside this process may be about to open the pull request. The
+      late finish runs the same whether the role's `workflow` is now `one-phase` or `two-phase` (*A run record is finished whatever its role's
+      workflow becomes*). A claim that this process found left when it took over (#242's left claim) is
       no claim here, and #242's code adopts it or gives it back only after its item's record is closed,
       or gives it back at once where a gate holds the item. Before the late finish makes a write that has no row it looks for that write on the code
       host: the line above in a comment by the Igor's App or in the body, 14.21's line in the body, a title with no
@@ -996,8 +1007,11 @@ Code is cited by file and name; line numbers drift.
       host whether the pull request can be merged: `catchUp` would merge the base again, move the head and so
       lapse the review request. A catch-up that needed no worker, or
       one on a one-phase role's pull request, stays as on `main`: it makes no read, asks nobody and logs no
-      run record. *A catch-up that lost its claim pushes nothing*: in place of the push `main` makes, the run
-      posts its message (13.2). Tests for each scenario of the two requirements.
+      run record; any other run on a pull request that is not a two-phase
+      artifact logs none either (*What counts as a two-phase run*). *A catch-up does no more than bring its artifact up to date*: a catch-up starts no archive step (9.3), and its worker is not asked
+      whether every requirement is met (14.5). Where the script reports an error, the run goes on as 13.11 has it and requests no
+      review. At phase one its body lists the dropped paths beneath the sentence 14.2 gives for them. *A catch-up that lost its claim pushes nothing*: in place of the push `main` makes, the run
+      posts its message (13.2). Tests for each scenario of the four requirements this paragraph names in italics.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
       where the body opens with it, and otherwise before every other line but HTML comments.
@@ -1086,15 +1100,19 @@ Code is cited by file and name; line numbers drift.
       each reset a refusing seat names and at least every five minutes, checking at each ask for a stop and for its claim as
       13.2 does, for at most 60 minutes
       in all from the run's first refusal, however many of its steps are refused; it ends at once where no seat the role draws on can come back within those 60 minutes without a
-      person. A seat at 100% of a window comes back at that window's reset. A seat that #143 holds at its line
-      comes back when that line rises past the seat's reading. To end without publishing, `runItem` pushes nothing,
+      person. A seat at 100% of a window comes back at that window's reset. A seat that #143 holds at its
+      reserve line, which rises as the window nears its reset, comes back when the line passes the seat's last
+      reading, and one at the role's `budget_share` ceiling at
+      that window's reset. A probe of #143's is not counted on, since nothing says beforehand that it will show room. To end without publishing, `runItem` pushes nothing,
       discards the tree, posts nothing but the handoff 13.37 or 13.72 gives,
       records no deferral but 13.72's, makes its held writes (13.16) and releases its claim with no message (13.19).
       The item is then a candidate for any process serving the role, through the gates its
       kind of run passes (a new run's for a first run or build, *A resumed item passes the stop
       gate and the deferral gate* for a revision or phase two), on the artifact's head where its pull request is open
       and otherwise on a fresh branch (13.32's numbering). Under *A first run starts a fresh branch where a pushed branch has no
-      pull request*, the cycle report names the old branch and nothing deletes it; tests for that
+      pull request*, the cycle report names each old branch, which `planCycle` finds on the
+      code host as each branch from which no pull request was ever opened and whose name begins
+      `<prefix>/<role>/<n>-`, where `<role>` is this role's name and no other's, and nothing deletes it; tests for that
       requirement's two scenarios. A dead process's claim is left to #242's
       adoption, *A process that takes over adopts or gives back every claim of its role*, with 5.4's exception;
       this task adds nothing for it. The wait's clock is the monotonic one, so that a suspended host
@@ -1187,8 +1205,7 @@ Code is cited by file and name; line numbers drift.
       workers because another process replaced it or it could not rewrite its serving record, a two-phase run waiting for a seat or between its steps ends with them,
       and `runItem` pushes nothing, releases nothing and posts nothing for it. Build this after
       #242's code is on `main`. A test for its scenario
-- [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an
-      unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
+- [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
       without findings, or that 13.25 ends because its run record's write failed or its
       pull request's state could not be read, naming that cause. Under `igor run` alone, a script that cannot run marks

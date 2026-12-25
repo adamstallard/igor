@@ -102,6 +102,8 @@
   nobody for review. A push would therefore leave the approver believing that the specification is
   approved while nothing starts phase two. Without the push the approval stands, and a later catch-up resolves
   the conflict again, at the cost of one worker run.
+  A catch-up that keeps its claim but whose change holds an error does push. That ends the approval too, but the
+  approver is not left waiting: a handoff on the item says that the merge is there and what is wrong with it.
   Rejected: pushing the resolution, as `main` does for any role, to help whoever took the item.
   Evidence: a read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at fb0478a0 found that `main`'s push after a lost claim ends the approval with nobody asked.
 - **Rationale: A review that a run's own commit ended is requested again.**
@@ -212,8 +214,11 @@
   With no pull request open, the run pushes every commit except the archive's and hands off, so the
   work is on its branch for the person who answers. With one open, the run goes on as after a
   discarded archive: the push, the title, the body and the review request still follow.
+  The handoff comes last, because it defers the item: posted before the push, it would leave the item deferred
+  where the run then ended unpublished, and would hold back the late finish of a run killed after its push. Where
+  the run is killed before it posts the handoff, the body still says that the change is not archived.
   Rejected: ending the run with a pull request open, which leaves its title and body unwritten
-  and asks no reviewer to look.
+  and asks no reviewer to look; and posting the handoff before the push.
   Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff ended the run on an open pull request with no review requested.
 - **Rationale: Repeated unfinished ends hand the item off.**
   Such an end throws away a finished worker run, and the item shows nothing of it. *A run that ends without publishing is started over* sets no limit,
@@ -277,7 +282,8 @@
   step before any other item's run of the role (*A waiting run takes a seat ahead of new claims*), since
   where a role has more worker slots than seats a new claim could otherwise take every freed seat
   for up to six hours and leave the waiting run to end unpublished.
-  Rejected: waiting for any reset, which can hold a slot for days; and not waiting, which
+  Rejected: counting on one of #143's hourly probes to show room sooner, which holds a slot for an hour on a
+  chance; waiting for any reset, which can hold a slot for days; not waiting, which
   restarts a run whose seat returns minutes later; and reserving the refused seat for the waiting run, which under #242's worker
   slots holds a seat idle that another slot could spend.
   Evidence: `main`'s worker ceiling is six hours, [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636), and `seat-budget` says the session window runs five hours, [openspec/specs/seat-budget/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/seat-budget/spec.md#L394)
@@ -378,13 +384,15 @@
   truly, so it stays; a body describing the code would present unfinished work as finished.
   Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at b015abe8 found the body false after a lost claim, and the next read found it false after an error in the change too.
 - **Rationale: A two-phase artifact is the Igor's own pull request on a two-phase role's item.**
-  The pull request is recognised by the run record that names its branch, because every two-phase run that opens a pull request logs one
-  before its push, and a one-phase run logs none. The record must be older
-  than the pull request, since a later run can reuse the name of a deleted branch.
+  The pull request is recognised by holding a commit that a run record names. Every two-phase run that opens a pull
+  request logs its commit before its push, and a one-phase run logs none, so the commit tells the two apart. A run killed between its push and
+  its pull request leaves a commit that no pull request holds, so its record closes and the item starts
+  again on a fresh branch.
   Rejected: recognising it by its author and branch alone. After a role changes from `one-phase`
   to `two-phase`, an open pull request of a one-phase run, which holds a finished implementation, would be
   mistaken for a specification, and an approval would start a phase two on it. Also rejected: a mark in the body,
-  which a person can edit.
+  which a person can edit; and the branch's name in the record. That name holds words of the item's title, so a public state branch would
+  show words of a private repository's issue. A one-phase run can also reuse the name of a deleted branch.
   A known limit: if the state branch is deleted, and not just unreadable, its run records are gone. The Igor
   then takes none of its open specifications for a two-phase artifact, so a review on one starts nothing,
   and an item whose specification was merged can get a second first run. That is accepted. A deleted state
@@ -450,7 +458,11 @@
   that takes over has brought the item's pull request up to date, and a pull request that no longer
   merges needs a run for that, while no run starts beside an open record. So a late finish that waited
   for the claim would wait for the catch-up, which waits for the late finish. Only a claim found at
-  takeover is passed over: a claim that appears later is a live run's, `igor run`'s included.
+  takeover is passed over: a claim that appears later is a live run's, `igor run`'s included. A live run's claim also
+  keeps a cycle from closing the record of a run that has yet to open its pull request. A known limit: an
+  `igor run` that lost its claim has none to show, so for the seconds between its record and its pull request a cycle beside it can
+  close the record. The run still makes its writes. One is lost only where the run is
+  also killed before making it, or the code host refuses it.
   Where a gate holds the late finish back, the claim is given back at once, since waiting for the gate
   would keep the item claimed for as long as nobody lifts the stop.
   Rejected: making a late finish hold a claim, whether a new one or the one the dead process left. A late finish starts

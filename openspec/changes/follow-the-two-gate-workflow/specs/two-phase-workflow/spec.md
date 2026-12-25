@@ -579,8 +579,8 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 
 ### Requirement: Phase two's worker says whether the change is ready to archive
 
-The loop SHALL ask phase two's worker, and each later worker past phase one while the change is
-open, not to archive the change but to end by saying whether each of its requirements is met;
+While the change is open, the loop SHALL ask phase two's worker, and each later worker past phase one
+except a catch-up's, not to archive the change but to end by saying whether each of its requirements is met;
 ticked tasks are not the test, and the loop SHALL NOT judge. Where the worker names a
 requirement as unmet, or says neither, the loop SHALL NOT have the change archived, and the body SHALL say that the change is open,
 with the worker's reason.
@@ -846,9 +846,8 @@ where it finds none.
 
 The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every
 file read from the worker is a regular file with one link* SHALL apply to it. Where that requirement refuses the file, the loop SHALL discard the archive step's changes and file
-no issue, and the Igor SHALL post on the item a handoff that names the file and the run's
-branch, after which the run ends or goes on as *A follow-up file's handoff ends the run as its
-pull request allows* has it.
+no issue, and the Igor SHALL post on the item a handoff that names the file. *A follow-up file's handoff
+ends the run as its pull request allows* says when.
 
 #### Scenario: A symbolic link as the follow-up file is refused
 
@@ -866,17 +865,25 @@ pull request allows* has it.
 ### Requirement: A follow-up file's handoff ends the run as its pull request allows
 
 Where *The follow-up file is a file read from the worker* has the Igor hand off, a run with no pull
-request open SHALL push the commits it made before the archive step, then post that handoff, open no pull
-request, request no review, and release its claim. A run whose pull request is open SHALL post the handoff
-first, then push and go on with the change unarchived. That the handoff defers the item SHALL stop none of
-these steps. #175 would have the run end unpushed; this is an exception.
+request open SHALL push the commits it made before the archive step, post that handoff, naming the
+branch too, open no pull request, and release its claim. A run whose pull request is open SHALL push and
+go on with the change unarchived, name the file in the body, and post the handoff last, where its
+record is then closed: its deferral would hold back a late finish. Both are exceptions to #175.
 
 #### Scenario: A build whose pull request is open still asks for review
 
 - **WHEN** phase two runs on its specification's open pull request, and its archive step leaves
   `follow-up-issues.md` with a hard-link count of 2
-- **THEN** before the run's push the Igor posts a handoff naming the file, which no run record lists,
-  and the run pushes and requests review with the change unarchived
+- **THEN** the run pushes and requests review with the change unarchived, and the body names the file
+- **AND** once its record is closed, the Igor posts a handoff naming the file, which no run record lists
+
+#### Scenario: A build merged before its push posts no handoff about the file
+
+- **WHEN** phase two's archive step leaves `follow-up-issues.md` as a symbolic link, and a person merged
+  the specification's pull request before the run's push
+- **THEN** the run ends without publishing, and the item's next run is phase two on a fresh `-build`
+  branch
+- **AND** the run posts no handoff about the file, since that next run writes a new one
 
 #### Scenario: A follow-up file that stops a build with no pull request ends the run
 
@@ -1009,13 +1016,14 @@ requirement gives it*.
 
 A run record SHALL name:
 
-- the commit the run will push, its branch, its pull request where one is open, and whether the
-  run is a phase two;
+- the item, the commit the run started on, the commit it will push, its pull request where one is
+  open, and whether the run is a phase two;
 - each review or mention the run answers, and whom to ask for review;
 - each write the run owes (*A run owes each write a requirement gives it*), by its kind: a
   follow-up issue by its task's number.
 
-It SHALL hold no text that the run wrote or read.
+It SHALL hold no text that the run wrote or read, and not the branch's name, which holds words of the
+item's title.
 
 #### Scenario: A phase two's record lists its writes
 
@@ -1029,7 +1037,7 @@ It SHALL hold no text that the run wrote or read.
   follow-up issue, and is about to push while its state branch is public
 - **THEN** its run record names the title, the body, that task's number, the link commit and the
   review request
-- **AND** it holds no words of the title, the body or the task
+- **AND** it holds no words of the title, the body, the task or the item's title
 
 ### Requirement: A run owes each write a requirement gives it
 
@@ -1181,10 +1189,11 @@ with no row, and the record's state after:
 
 ### Requirement: A late finish writes in fixed words
 
-A late finish SHALL call no model and hold none of the run's own words. Its reply, handoff and
+A late finish SHALL call no model. Its reply, handoff and
 addition to the body SHALL be fixed words that name the record's commit and say that the run ended
-before it could write its own: an exception to every requirement that says what one of those texts
-holds, or that a step of another change must pass it before it is published. A reply SHALL name each review or mention it answers.
+before it could write its own, an exception to every requirement on what one of those texts
+holds. A check that another change makes on a text before it is published SHALL NOT apply to a late
+finish's texts, which are fixed words or, in a follow-up issue, words the push already published. A reply SHALL name each review or mention it answers.
 
 #### Scenario: A late reply sends the reviewer to the commit
 
@@ -1251,6 +1260,17 @@ lost its claim and is still writing.
 - **WHEN** a run that lost its claim is about to post its message, and a cycle of the same process
   finds its record open and the item unclaimed
 - **THEN** the cycle makes none of that record's writes
+
+### Requirement: A run record is finished whatever its role's workflow becomes
+
+Each cycle SHALL make the late finish of each open run record of its role, whatever the role's
+`workflow` then is.
+
+#### Scenario: A role turned one-phase still finishes a killed phase two
+
+- **WHEN** a phase two was killed after its push, and its role's `workflow` is then set to `one-phase`
+- **THEN** a later cycle makes the writes the record lists and closes it
+- **AND** a catch-up the pull request needs runs only after that
 
 ### Requirement: Each write a run record lists is made once
 
@@ -1584,8 +1604,9 @@ its item, and asks why* SHALL apply to it unchanged.
 A build's pull request is the phase-two artifact on a `-build` branch that follows a merged
 specification. One closed without merging SHALL NOT be resumed,
 and `work-triage`'s *A pull request closed without merging defers its item, and asks why* SHALL
-apply to it unchanged. A person's answer SHALL send the item through triage, as that requirement has it: the
-answer may be that nothing should be built. The next run SHALL be phase two again, on a new branch.
+apply to it unchanged. A person's answer SHALL send the item through triage, an exception to
+*A resumed item gets no triage call*, since the person may want nothing built. Where triage takes it, a
+new phase two SHALL run.
 
 #### Scenario: A closed build is not started again unanswered
 
@@ -1594,6 +1615,13 @@ answer may be that nothing should be built. The next run SHALL be phase two agai
 - **THEN** no later cycle starts phase two for the item until a writer answers the deferral
   after the close, as `work-triage`'s *A pull request closed without merging defers its item,
   and asks why* has it
+
+#### Scenario: The answer to a closed build is triaged
+
+- **WHEN** a writer answers the deferral of a closed build
+- **THEN** the item goes through triage, and where triage takes it, its next run is phase two on a new
+  branch
+- **AND** where triage declines it, nothing is built
 
 ### Requirement: A change request at phase two is answered on the same branch
 
@@ -1894,7 +1922,7 @@ is open or merged. An artifact closed without merging SHALL NOT count.
 
 ### Requirement: A first run starts a fresh branch where a pushed branch has no pull request
 
-Where a branch a run of the Igor pushed for an item has no pull request open, as where the
+Where a run of the Igor pushed a branch for an item and no pull request was ever opened from it, as where the
 code host refused to open one, or the run handed off for an error in the change or its follow-up
 file, or was killed before the opening, the item's next first run or build SHALL start a fresh branch from the item's base, named under *A branch name already taken gets a number*.
 The cycle report SHALL name the old branch, which the Igor SHALL NOT delete.
@@ -1903,8 +1931,10 @@ The cycle report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 - **WHEN** a first run pushed its branch and its process was killed before the pull request
   opened, and a later cycle takes the item
-- **THEN** the new first run works on a fresh branch from the base, the old branch is left as it
-  is, and that cycle's report names it
+- **THEN** the killed run's record closes, since no pull request holds its commit
+- **AND** the new first run works on a fresh branch from the base, the old branch is left as it
+  is, and that cycle's report names the old branch, which the loop finds on the code host by the item's
+  number in the branch's name
 
 #### Scenario: A refused pull request leaves its branch behind
 
@@ -1957,8 +1987,8 @@ SHALL report no finding about one that is not among them.
 ### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
 
 The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
-App authored on a branch whose name `surface-adapter` matches to an item, where a run record
-logged before the pull request opened names that branch, for as long as the `workflow` in effect
+App authored on a branch whose name `surface-adapter` matches to an item, where a run record's commit has landed on
+it (*A run record's commit has landed once its pull request held it*), for as long as the `workflow` in effect
 for the role the Igor holds is `two-phase`. To no other pull request SHALL it apply a requirement
 of this capability that speaks of a two-phase artifact.
 
@@ -1973,6 +2003,13 @@ of this capability that speaks of a two-phase artifact.
 - **WHEN** a one-phase run's pull request is open, its role's effective `workflow` changes to
   `two-phase`, and a person with authority approves the pull request
 - **THEN** no phase two starts on it, and its item is skipped as work in flight
+
+#### Scenario: A pull request whose run was killed after opening it is recognised by its commit
+
+- **WHEN** a first run logged its record, pushed and opened its pull request, and its process was
+  killed before any further write
+- **THEN** the next cycle finds that pull request among the Igor's own for the item, since it holds the
+  record's commit, and makes the writes the record lists
 
 ### Requirement: The phase rules bind only while the role's workflow is two-phase
 
@@ -2094,6 +2131,29 @@ worker is no two-phase run.
 
 - **WHEN** a role is `one-phase`, and a catch-up's worker resolves a conflict on its pull request
 - **THEN** the catch-up makes no read and requests no review, as for any role without `workflow`
+
+### Requirement: A catch-up does no more than bring its artifact up to date
+
+A catch-up that is a two-phase run SHALL start no archive step. Where the catch-up made a read and spec-check's script then reports an error in the change, *Work whose read found an error in the change waits for a person, unreviewed*
+SHALL apply in place of the review request. At phase one the body SHALL name each path the catch-up
+dropped: no review or mention asked for a catch-up, so it has no reply to name them in.
+
+#### Scenario: A catch-up whose change holds an error hands off
+
+- **WHEN** a catch-up's worker resolves a conflict, and spec-check's script then reports an error in the
+  change
+- **THEN** the merge is pushed, nobody is asked for review, and the Igor hands the item off, naming the
+  error
+
+#### Scenario: A catch-up archives nothing
+
+- **WHEN** a catch-up's worker resolves a conflict on an artifact past phase one whose change is open
+- **THEN** no archive step follows, and the change stays open
+
+#### Scenario: A phase-one catch-up names what it dropped
+
+- **WHEN** a phase-one catch-up's worker also changes a file under `src/`
+- **THEN** the push does not carry that change, and the body names the file as not carried
 
 ### Requirement: A catch-up that lost its claim pushes nothing
 
@@ -2446,7 +2506,8 @@ its seat, as on a refused credential.
 Where *The cause table decides how a run goes on* gives a run an hour, the run SHALL keep its
 claim and tree and retry the gate for up to an hour from the run's first refusal. It SHALL end
 without publishing after that hour, or at once where, going by their stated resets
-and reserve lines, none of the role's seats can come back within that hour without a person.
+and reserve lines, none of the role's seats can come back within that hour without a person. That a
+probe of #143's might show room sooner SHALL NOT count.
 
 #### Scenario: A seat that resets within the hour runs the read
 
@@ -2580,6 +2641,19 @@ free seat, keeping the watermark below it.
 
 - **WHEN** a waiting read holds back a new item, and the cycle ends with that item not started
 - **THEN** the item is unclaimed, and a later cycle considers it again
+
+### Requirement: What counts as a two-phase run
+
+A *two-phase run* is a run of a two-phase role that is a first run, a build, a revision or a phase
+two, a mention's run on a two-phase artifact, a run made only for a read, or a catch-up that *A
+catch-up that resolved a conflict asks again* names. A run on a pull request that is no two-phase artifact SHALL be no
+two-phase run and SHALL log no run record, whatever its role's `workflow` is.
+
+#### Scenario: A mention on an old one-phase pull request logs no record
+
+- **WHEN** a role's `workflow` changes to `two-phase` while a one-phase run's pull request is open, and a
+  mention there gets a run
+- **THEN** that run logs no run record, and the pull request stays a one-phase one
 
 ### Requirement: A model step is any model run the loop makes for a run
 
@@ -2914,13 +2988,7 @@ The loop SHALL resume an artifact for its read, or make a late finish on an open
 only where the item passes the stop gate and the deferral gate and nobody holds a claim on it,
 this Igor included. A label a person added naming this Igor's role is no claim here, and *A left
 claim waits for its item's late finish* states an exception. On a pull request that is
-merged, closed or was never opened, no gate and no claim SHALL hold a late finish back.
-
-#### Scenario: A killed first run's own claim does not keep its record open
-
-- **WHEN** a first run logged its record and was killed before it opened its pull request, and its
-  claim still stands
-- **THEN** the next cycle closes the record, and the item is worked again once the claim is free
+merged or closed, no gate and no claim SHALL hold a late finish back.
 
 #### Scenario: A person's label does not hold a late finish back
 
@@ -2945,6 +3013,25 @@ merged, closed or was never opened, no gate and no claim SHALL hold a late finis
   item's artifact
 - **THEN** no late finish files its follow-up issues, and no cycle requests review of it, until the
   deferral is lifted
+
+### Requirement: A claim keeps open the record of a run with no pull request
+
+Where the pull request a run record is for was never opened, a claim on the item SHALL keep a cycle from
+closing the record, unless it is a *left claim*, one #242 has a process find when it takes over: the run may
+still be going, as one under `igor run` beside the serving process. The stop gate and the deferral gate SHALL NOT
+keep the record open.
+
+#### Scenario: A killed first run's own claim does not keep its record open
+
+- **WHEN** a first run logged its record and was killed before it opened its pull request, and the
+  process that takes over finds its claim still standing
+- **THEN** that process's first cycle closes the record, and the item is worked again once the claim is free
+
+#### Scenario: A cycle leaves alone the record of an `igor run` still going
+
+- **WHEN** a first run under `igor run` has logged its record and not yet opened its pull request, and a
+  serving process of the same role begins a cycle
+- **THEN** that cycle leaves the record open, because the item is claimed
 
 ### Requirement: A left claim waits for its item's late finish
 

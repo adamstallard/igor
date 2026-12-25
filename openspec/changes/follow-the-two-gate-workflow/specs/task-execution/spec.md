@@ -19,7 +19,8 @@ stop the run as they stop any run.
 The Igor SHALL name each change a phase-one artifact does not carry. On a first run,
 `two-phase-workflow`'s *Phase one publishes a specification and nothing else* says where. On a revision that keeps its claim, the Igor SHALL name them
 in its own reply on the artifact, and on a revision that lost its claim, in its own message on
-the item instead.
+the item instead. A catch-up names them as `two-phase-workflow`'s *A catch-up does no more than bring its artifact
+up to date* says.
 
 #### Scenario: Phase one's exception is named, not silent
 

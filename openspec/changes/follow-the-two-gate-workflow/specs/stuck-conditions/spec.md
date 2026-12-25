@@ -128,7 +128,8 @@ does only as its probe, after any held mention *A held mention probes the condit
 ### Requirement: No answer-only or filing mention is held for the spec-check condition
 
 Where only the spec-check condition, alone or beside conditions about a refused command, would hold a
-mention, the loop SHALL hold it only once triage gives it more than an answer or an issue to file. It SHALL hold no mention that #257 allows only an answer. This is an exception to *A held mention is held for the
+mention, the loop SHALL send it to triage, and hold it only where triage gives it work beyond
+answering or filing an issue. A mention that #257 allows only an answer SHALL NOT be held for that condition or a refused command. This is an exception to *A held mention is held for the
 highest-ranked of its causes*.
 
 #### Scenario: A question asked on a host without spec-check is answered
@@ -154,6 +155,17 @@ condition opened, that this share is spent.
 - **WHEN** the spec-check condition alone stops an instance, and triage gives a mention there work on an
   issue
 - **THEN** the mention is held, and the person gets the pause reply
+
+#### Scenario: A person already told that the share is spent gets no pause reply
+
+- **WHEN** the spec-check condition holds a mention, and the Igor had already told the person who wrote it,
+  after the condition opened, that `conversation_share` is spent
+- **THEN** the mention is held with no pause reply
+
+#### Scenario: A role with no conversation share gives no pause reply
+
+- **WHEN** the role's `conversation_share` is 0, and the spec-check condition holds a mention
+- **THEN** the mention gets no pause reply
 
 ### Requirement: An answer-only or filing run under the spec-check condition settles nothing
 
