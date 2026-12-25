@@ -1,20 +1,20 @@
 ## What the row is for
 
-On `main`, *A seat at 100% is spent until its window resets*: an observation at 100% holds the seat
-out until the window it names resets, and a refused run writes such an observation, one row in
-`capacity.ndjson`. This change writes the same row for a refused triage call, so it holds the seat
-the same way.
+On `main`, a refused run writes an observation at 100%, one row in `capacity.ndjson`, and this change
+writes the same row for a refused triage call. The row keeps work off the seat. Under the open pull
+request [#143](https://github.com/adamstallard/igor/pull/143), it does so until the window it names
+resets or a newer reading shows room, as that change's requirement *A seat at 100% is spent until its
+window resets or a newer reading shows room* says.
 
 Triage is the first model call of a cycle, so an exhausted window is likelier to be discovered there
 than anywhere else, and the refusal proves the window was full at a known instant.
 
-[#143](https://github.com/adamstallard/igor/pull/143) specifies a gate that admits work on a seat only
+#143 also specifies a gate that admits work on a seat only
 while its latest reading is below a threshold that rises toward 100% as the window nears its reset
 (`docs/architecture.md` §6.3.4), in place of the dollar bound `(1 − reserve) × capacity` on `main`.
-It counts a refusal as a 100% reading until its reset. Under #143's gate the row matters more: a
-seat that keeps a reserve and has no reading is not admitted, so where no stream reading arrives, a
-recognised refusal is the only reading the gate gets. Task 4.6 checks
-the row against #143's gate if #143 is built first.
+That gate counts a refusal as a 100% reading until the refused window resets or a newer reading shows
+room. If #143 is built before this change, task 4.6 of this change checks that its gate reads this
+change's row that way.
 
 ## A seat's windows can be read from the worker's output stream
 
@@ -27,9 +27,8 @@ credential and nobody has to be signed in. Reading it is specified on #143
 
 So a refusal is not the only route to a reading of a fleet seat. **It is still the one route
 correctness can rest on.** The stream is undocumented, and §6.3 keeps anything read from it as an
-optimisation, never a correctness dependency. The event's `rejected` shape has not been captured
-(#57), and whether an event arrives on a seat below every threshold has not been checked, since
-the only capture was taken past 75% of the week.
+optimisation, never a correctness dependency. The event's `rejected` shape has not been captured;
+issue #57 waits for a capture.
 
 **Triage does not see the event today.** `runClaude` in `src/triage.ts` passes
 `--output-format json`, with no `stream-json` and no `--verbose`, so it gets one terminal envelope
@@ -112,8 +111,9 @@ allows.
   and a candidate the mark passes is never seen again unless it changes; these were stopped by the
   seat, not by anything about them, so nothing about them will change to bring them back. work-triage's *A candidate left
   untriaged is not a candidate triage decided about* already holds the mark for such candidates.
-  The refused candidate is one of them: on `main` it lands in `report.failures`, which nothing
-  reads, and the mark passes it.
+  On `main` the refused candidate does not get that protection. It lands in `report.failures`, and only
+  a candidate recorded as untriaged holds the mark, so the mark passes it. This change records it as
+  untriaged.
 - **A preview records nothing.** A preview decides nothing and leaves the watermark where it found
   it (work-discovery's *A preview leaves the mark where it found it*), and `planCycle` runs for
   previews too, so the write is skipped there.
@@ -124,8 +124,8 @@ allows.
 
 The reasoning above with evidence belongs in `seat-budget`'s decision record, as Rationale entries
 for the two requirements and a Constraint entry for §6.3's rule that the stream is never a
-correctness dependency. [#82](https://github.com/adamstallard/igor/pull/82) creates that record,
-so the move is task 6.1, at archive.
+correctness dependency. [#143](https://github.com/adamstallard/igor/pull/143) creates that
+record. Task 6.1 moves the reasoning there, at archive.
 
 ## Open Questions
 
@@ -140,8 +140,8 @@ so the move is task 6.1, at archive.
 - **Is every 429 an exhausted window?** `limitSignals` counts `api_error_status` 429 as a limit
   (`src/execute.ts`), and nobody has captured whether a 429 can also be a transient throttle (#57).
   On a transient 429 this change stops the batch and writes a 100% row that holds the seat until a
-  guessed reset. Whether that is acceptable until a capture settles it is open; task 5.3 measures
-  it.
+  guessed reset, or until a newer reading shows room. Whether that is acceptable is open
+  until task 5.3 captures whether a 429 can be a transient throttle.
 - **Who states the once-only rule between stream and envelope.** This change's *A refusal met during
   triage is recorded as a full reading of the seat that refused* and #143's *A refusal the stream
   reports is not recorded twice* both state it for a triage call. One should

@@ -57,7 +57,8 @@
       declared writes nothing; a cycle with no refusal writes nothing; a preview that meets a
       refusal writes nothing; the refused candidate holds the mark
 - [ ] 4.6 If [#143](https://github.com/adamstallard/igor/pull/143)'s gate is built first, check that
-      it reads the row this change writes as a 100% reading until its reset
+      it reads the row this change writes as a 100% reading until the window the row
+      names resets or a newer reading shows room
 
 ## 5. Left for a captured refusal
 
@@ -78,5 +79,5 @@
 
 - [ ] 6.1 Move design.md's *Decisions* into `openspec/specs/seat-budget/decisions.md`, as
       Rationale entries for the two requirements and a Constraint entry for §6.3's rule that the
-      stream is never a correctness dependency. [#82](https://github.com/adamstallard/igor/pull/82)
+      stream is never a correctness dependency. [#143](https://github.com/adamstallard/igor/pull/143)
       creates that record, so the move waits for it rather than creating a competing file

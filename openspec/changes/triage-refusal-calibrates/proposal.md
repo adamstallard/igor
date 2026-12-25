@@ -24,9 +24,9 @@ envelope, and nothing records an observation.
 has not yet decided to work. If a seat's window is exhausted, triage is where that is most likely
 to be discovered first — and it is the moment the observation is worth the most, because the
 refusal proves the window was full at a known instant, and a reading at 100% holds the seat out
-until that window resets. So the loop #39 built has a hole at its most probable entry point: the
-seat gets refused, and the one signal that would hold it out is dropped because the refusal arrived
-at the wrong call site.
+until that window resets or a newer reading shows room. #39 built that
+protection for runs, and it misses the call most likely to need it: when a triage call is refused,
+nothing records the refusal, so nothing it showed holds the seat out.
 
 This is not about enforcement. Triage spend never reaches `EXECUTIONS_PATH` and the budget ledger
 reads nothing else, so no ceiling is being evaded. An observation is a capacity signal, not a
@@ -92,10 +92,11 @@ the in-force text derives no bound against a per-model window. Whether a triage 
 the model where the refusal names one is open (design.md, *Open Questions*; task 5.1).
 
 What is left standing is a real cost, stated rather than hidden: a per-model refusal recorded
-unqualified holds the seat out until the reset and lowers its estimate on a row that cannot be
-taken back. It is a pre-existing gap that this change makes more reachable rather than one it
-creates, and closing it needs a captured live refusal to read the wording off — which is the thing
-nobody has yet.
+unqualified holds the seat out until the reset, or until a newer reading shows room, and lowers
+its estimate on a row that cannot be taken back. Recording
+a per-model refusal as the whole window is a gap that exists on `main`, which this change makes
+more reachable rather than creates. Closing it needs a captured live refusal to read
+the wording off — which is the thing nobody has yet.
 
 ## How this fits with #70
 
@@ -124,8 +125,8 @@ pass them: nothing about those items produced this outcome and nothing about the
 lift them, so a watermark allowed past them drops them for good. #70, now merged, holds the mark
 for such candidates under work-triage's *A candidate left untriaged is not a candidate triage
 decided about*, and this change's requirement leaves the refused candidate and those it did not reach untriaged
-under that rule. On `main` the refused candidate lands in `report.failures`, which nothing reads,
-so the mark passes it; leaving it untriaged here keeps it without waiting for
+under that rule. On `main` the refused candidate lands in `report.failures`, and
+only a candidate recorded as untriaged holds the mark, so the mark passes it; leaving it untriaged here keeps it without waiting for
 [#99](https://github.com/adamstallard/igor/pull/99)'s *A failed triage call leaves the candidate in
 the pool*.
 
