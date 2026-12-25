@@ -230,20 +230,57 @@
       gitlink appears in the status read; and a second staging of a moved
       submodule, whose own configuration defines a filter, does not run the filter.
 - [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started so
-      far to exit, and then, under `serve`, kills every process the worker user owns (4.1). It then
-      runs 3.3's checks. For a staging, it then adds the changed paths to its own index; `git add`
-      opens the files without repeating those checks. After the last model step and the last
-      staging, it writes the staged tree from its own index, with `git write-tree`, into its own git
-      directory, makes 2.5's trailers against it, runs #189's checks where they exist, under `serve`
-      kills every process the worker user owns again, and publishes that tree object.
-- [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each
-      component with `lstat`. A changed path that is itself a link is read with `readlink` and
-      published as a link, on #137's code (0.4). `changes()` opens files with `O_NOFOLLOW` and
-      checks the opened file's real path is inside the tree's real path. A file it cannot open is
-      reported rather than skipped. Execution stops before publishing on a path beneath a link, a
-      file it cannot open and a file with more than one hard link, with the reasons below
-      (verbatim; Adam may reword at review). A lost claim changes that only for a file the Igor
-      cannot open: #120 has the run offer the rest and name the file. A path beneath a link:
+      far to exit, and then, under `serve`, kills every process the worker user owns (4.1). Once per
+      run, after any merge and before the run's first worker session, the Igor saves a copy of its
+      own index in its git directory. Each staging starts by restoring that copy as the Igor's own
+      index, so the index keeps nothing an earlier staging recorded. `changes()` then reads the
+      tree's status and runs 3.3's checks. Next the Igor deletes from its own index, with `git
+      update-index --force-remove -z --stdin`, the entry of every path the status shows gone from
+      disk. That includes a path for which `changes()` lists no removal because the run's starting
+      commit never held it, such as a file that a merge brought in and the worker deleted. #137's
+      code never stages a removal, and the published tree is written from the index, so without this
+      a deleted file would stay in the published tree. And where the deleted file was one a merge
+      had left unmerged, its leftover conflict entries would make `git write-tree` fail. The one
+      exception is a removal that another change leaves unpublished, as #150 does in phase one for a
+      file outside `openspec/changes/`: that entry stays, so the published tree still holds the
+      file. After the deletions, never before them, the Igor adds each changed path the run
+      publishes. A file that a merge deleted and the worker wrote again shows as both deleted and
+      new, so a deletion made second would drop it. `git add` opens the files without repeating
+      3.3's checks. After the last model step and the last staging, the Igor writes the staged tree
+      from its own index, with `git write-tree`, into its own git directory, makes 2.5's trailers
+      against it, runs #189's checks where they exist, under `serve` kills every process the worker
+      user owns again, and publishes that tree object. Where #189 has the run add a second commit on
+      its first, the Igor uploads the difference between the first commit's tree and the tree it has
+      just written, not the list from `changes()`, which is measured from before the first commit. A
+      run that lost its claim leaves a file it cannot read out of the second commit (#120), and that
+      file stays as the first commit has it. Tests, each on the published tree. It lacks a file the
+      worker deleted, one it removed with `git rm`, and one that one staging added and a later model
+      step deleted. It holds with its original content a file that a model step edited or deleted
+      before one staging and a later model step restored before the next staging. After a merge, it
+      lacks a file the base branch added and the worker deleted, a conflicted file that the
+      artifact's branch had deleted and the worker also deletes, and the old name of a file that
+      each side renamed; and it holds a file the merge deleted and the worker wrote again. After a
+      second commit, it holds with its original content a file the first commit changed and the
+      second worker run restored, it lacks a file the first commit added and the second worker run
+      deleted, and, with the claim lost, it holds the first commit's version of a file that has
+      since become unreadable.
+- [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each component
+      with `lstat`. A changed path that is itself a link is read with `readlink` and published as a
+      link, on #137's code (0.4). `changes()` reads a changed file's link count with `lstat`.
+      `changes()` works in two parts, one before each staging and one after it. The checks above are
+      in the first part. `git add` then opens each changed file to stage it, and in its second part
+      `changes()` takes the content to publish from the index. So `changes()` itself opens a changed
+      file in two cases only, both in its first part. One is a file with a merge conflict: it
+      compares the file's bytes with those the merge wrote, to tell whether the worker resolved it
+      (#137's task 3.5a). The other is a file that git reports as changed and that is in #125's
+      record of what each file held when the worker started: it hashes the file, to tell whether the
+      worker really changed it (0.13). It opens that file with `O_NOFOLLOW` and checks the opened
+      file's real path is inside the tree's real path. A file that `changes()` or `git add` cannot
+      open is reported rather than skipped. Execution stops before publishing on a path beneath a
+      link, a file that cannot be opened and a file with more than one hard link, with the reasons
+      below (verbatim; Adam may reword at review). A run that lost its claim on the item to another
+      Igor stops for the same reasons except a file the Igor cannot open: #120 has it offer the rest
+      and name the file. A path beneath a link:
 
       ```
       `<path>` lies under a symbolic link, and Igor reads no file a worker changed through a link, so nothing was published

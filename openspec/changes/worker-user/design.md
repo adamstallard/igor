@@ -262,10 +262,12 @@ which edit the tree and write the commit message and the pull request text. Bug-
 
 The link checks below and the Igor's read of the tree wait until the worker and every model step
 started so far have exited and, under `igor serve`, the Igor has killed every process the worker
-user owns (*Kill, release and sweep*). The Igor then records the tree it read: it stages the changed
-paths in its own index and writes the index's tree object (`git write-tree`) into its own git
-directory, which the worker user cannot write. It makes #153's trailers, the commit-message lines
-`Prose:` and `Bug-hunter-Tree:` that bind a tree, against that tree (below) and publishes from it.
+user owns (*Kill, release and sweep*). The Igor may stage several times, between model steps (step 5
+of the next section), each time putting the changes, removals included, in its own index. After the
+last staging it records the tree: it writes the index's tree object (`git write-tree`) into its own
+git directory, which under `igor serve` the worker user cannot write. It publishes from that tree
+object, and makes #153's trailers against it (below): the commit-message lines `Prose:` and
+`Bug-hunter-Tree:`, each of which names a tree by its hash.
 
 #189 (`loop-verifies-commands`) then runs the worked repository's checks, such as its tests,
 declared for it in the `repos` map in `roles/org.yaml`, as the worker user. Because the Igor
@@ -329,10 +331,11 @@ each start checks*).
 
 ### The Igor reads changes without following links
 
-`changes()` reads each changed file with `readFile`, which follows symbolic links. A link the
-worker made to `/etc/igor/<role>.pem` would be read as the Igor and published as the file's
-content. With one user the worker could read the key itself; with two, this is the one remaining
-path to the key.
+A read by path, such as Node's `readFile`, follows symbolic links. If the Igor read a link the
+worker made to `/etc/igor/<role>.pem` that way, it would publish the key as the file's content. A
+worker that runs as the Igor's own Unix user could read the key itself. One that runs as a separate
+user cannot, so its one remaining way to the key through the Igor's reads is the Igor opening a
+symbolic or a hard link to it.
 
 So, once the waits and the kill above are done, and before anything is read:
 
@@ -340,10 +343,14 @@ So, once the waits and the kill above are done, and before anything is read:
   directory above it is a link, the run stops, naming the path: git does not track a path beyond
   a link, and reading one would follow the link. Where the path itself is a link, it is published
   as a link (below).
-- A file is opened with `O_NOFOLLOW`, and its real path must still sit inside the tree's real path.
-  Under `igor run`, where no kill by user is made, a process the worker started can still be running
+- `git add` opens each changed file to stage it. The Igor's own code opens a changed file in two
+  cases only (task 3.3): to tell whether the worker really changed it, and to tell whether the
+  worker resolved a merge conflict in it. That code opens the file with `O_NOFOLLOW`, and the file's
+  real path must still sit inside the tree's real path. Under `igor run`, where the Igor does not
+  kill every process of the worker's Unix user, a process the worker started can still be running
   and swap a file for a symbolic link. `O_NOFOLLOW` and the real-path check protect the Igor's own
-  read from that, but not `git add`'s later read of the same file (*Risks*).
+  read from that, but not the read `git add` makes, a risk accepted because the worker runs there as
+  the developer (*Risks*).
 - A file the Igor cannot open stops a run that still holds its claim on the item, naming it; a run
   that lost its claim to another Igor offers the rest and names the file (#120). Skipping it
   without a word would leave it out of the artifact, which is safe only while nobody chooses which

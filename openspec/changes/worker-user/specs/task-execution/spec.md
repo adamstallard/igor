@@ -329,6 +329,12 @@ publish the recorded tree.
 - **AND** the write to the git directory fails
 - **AND** the Igor publishes the tree object it recorded
 
+#### Scenario: A deleted file is not in the recorded tree
+
+- **WHEN** a worker deletes a tracked file, and a model step deletes a new file that an earlier
+  staging had put in the index
+- **THEN** the recorded tree holds neither file
+
 ### Requirement: No model step runs a prose or bug-hunter script
 
 Where a role runs #153's steps, no model step SHALL run a prose or bug-hunter script, `prose
@@ -344,11 +350,12 @@ user, from `skills_dir`, never from the tree.
 
 ### Requirement: The Igor stages only after its checks, and #153's trailers bind the last staging
 
-A *staging* is the Igor adding the changed paths to its own index. Before each, every model step so
-far SHALL have exited, under `igor serve` every process the worker user owns SHALL have been killed,
-and then the link and hard-link checks SHALL have passed. `git add` MAY then open the files without
-repeating these checks, an exception to other requirements on opening files and links. #153's
-trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name the last staging's tree, the one published.
+A *staging* records changes, removals too, in the Igor's own index. Before each, every model step
+started so far SHALL have exited, under `igor serve` every process the worker user owns SHALL have
+been killed, and then the link and hard-link checks SHALL have passed. `git add` MAY open the files
+without repeating these checks, an exception to the rules that a file is checked on opening and no
+link is followed. #153's trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name the last staging's
+tree.
 
 #### Scenario: Both trailers bind to the tree the Igor publishes
 
