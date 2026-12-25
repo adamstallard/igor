@@ -1,0 +1,126 @@
+# Runs TLC on the two TLA+ models of the OpenSpec change
+# follow-the-two-gate-workflow. RunLifecycle.tla: two-phase runs on one item,
+# each worked from its worker to its review request in the process that claimed
+# the item, with kills between any two steps, runs that stop waiting for a
+# refused read, and later runs by either of two processes. RunRecord.tla: the
+# writes a run owes after its push, made one by one by the run or, after it
+# ended, by a later pass of the Igor's loop, with kills between any two and a
+# person merging, closing or rebasing.
+#
+# - "TLC <configuration>": the change as specified. It must pass, so a
+#   failure is a regression in the spec or the model. A configuration runs the
+#   module its name begins with.
+# - "TLC negative configurations": each rule the change adopts is a TLA+
+#   CONSTANT of its model that switches it on or off, and each file in
+#   model/negative/lifecycle/ (RunLifecycle.tla) and model/negative/record/
+#   (RunRecord.tla), all of which the job runs by glob, switches one of those
+#   rules off. TLC must find a violation there; a file that passes means the
+#   model does not show that rule is needed, and fails the job.
+#
+# The models are in openspec/changes/follow-the-two-gate-workflow/model/ while the
+# change is open. `openspec archive` moves that directory to
+# openspec/changes/archive/<date>-follow-the-two-gate-workflow/model/, and both
+# jobs run TLC in whichever of those two directories exists. The change's task
+# 16.2 then moves the model to openspec/specs/two-phase-workflow/model/ and
+# changes this file to name that directory alone.
+#
+# To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
+# TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
+name: TLA+ two-phase lifecycle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/changes/follow-the-two-gate-workflow/**'
+      - 'openspec/changes/archive/*-follow-the-two-gate-workflow/**'
+      - '.github/workflows/tla-two-phase-lifecycle.yml'
+  pull_request:
+    paths:
+      - 'openspec/changes/follow-the-two-gate-workflow/**'
+      - 'openspec/changes/archive/*-follow-the-two-gate-workflow/**'
+      - '.github/workflows/tla-two-phase-lifecycle.yml'
+
+permissions:
+  contents: read
+
+env:
+  TLA_TOOLS_VERSION: v1.7.4
+  TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  tlc:
+    name: TLC ${{ matrix.config }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {config: RunLifecycle.cfg, module: RunLifecycle}
+          - {config: RunRecord.cfg, module: RunRecord}
+          - {config: RunRecordLive.cfg, module: RunRecord}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC
+        run: |
+          cd "$(ls -d openspec/changes/follow-the-two-gate-workflow/model openspec/changes/archive/*-follow-the-two-gate-workflow/model 2>/dev/null | head -n 1)"
+          java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
+            -workers auto -cleanup -metadir "$RUNNER_TEMP/states" \
+            -config "${{ matrix.config }}" "${{ matrix.module }}.tla"
+
+  negative:
+    name: TLC negative configurations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC on each negative configuration, expecting a violation
+        run: |
+          cd "$(ls -d openspec/changes/follow-the-two-gate-workflow/model openspec/changes/archive/*-follow-the-two-gate-workflow/model 2>/dev/null | head -n 1)"
+          # TLC exits 12 for a broken invariant and 13 for a broken temporal
+          # property. Any other code, including 0, fails this step. Each file
+          # finds its violation within about a hundred thousand states, so one
+          # worker is enough.
+          failed=""
+          for cfg in negative/lifecycle/No*.cfg negative/record/No*.cfg; do
+            case $cfg in
+              negative/record/*) module=RunRecord ;;
+              *) module=RunLifecycle ;;
+            esac
+            echo "::group::TLC $cfg"
+            set +e
+            java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
+              -workers 1 -cleanup -metadir "$RUNNER_TEMP/states-$(basename "$cfg")" \
+              -config "$cfg" "$module.tla"
+            code=$?
+            set -e
+            echo "::endgroup::"
+            case $code in
+              12|13) echo "$cfg: violation found, as required" ;;
+              *) echo "::error file=$PWD/$cfg::TLC exited $code; a violation was required"
+                 failed="$failed $cfg" ;;
+            esac
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
