@@ -170,7 +170,7 @@ with the higher figure SHALL count as the newer.
 
 A reading that reports extra usage being spent, billed past the subscription's cap, SHALL leave
 the seat no headroom in the window its `rateLimitType` names until that window resets,
-whatever a newer reading of the same instance or any capacity estimate says.
+whatever a newer reading of the same instance of the window says.
 No other window SHALL be shut on that ground. No configuration SHALL let a seat spend extra usage.
 
 #### Scenario: A newer reading that reports no extra usage does not reopen the window
