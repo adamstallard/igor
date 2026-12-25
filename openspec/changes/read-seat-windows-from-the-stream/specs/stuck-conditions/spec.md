@@ -48,6 +48,27 @@ authentication failure SHALL leave the count as it was.
   the refusal after that is recorded
 - **THEN** that is the third refusal in a row, so the condition opens
 
+### Requirement: The refusals reported for a credential include a seat probe's
+
+As an exception to *Reporting tells a refused credential from an unreadable one, and clears
+nothing*, which has Igor print how many runs the provider refused a credential on, Igor SHALL print
+how many refusals in a row count toward the seat's credential condition, whether a run or a seat
+probe met them, worded as "refused N times in a row" and not as a number of runs. Any time it prints
+for them SHALL be that of the last refusal counted.
+
+#### Scenario: Refusals of runs and seat probes are reported as one count
+
+- **WHEN** three refusals of a seat's credential in a row stop the seat, the provider refuses it on two
+  runs and then on a seat probe, and an operator asks for the credential state
+- **THEN** the report says that the credential was refused 3 times in a row, and does not say 3 runs
+
+#### Scenario: A refusal that does not count leaves the report as it was
+
+- **WHEN** a seat's credential condition opened at the third refusal in a row, and an hourly seat
+  probe made while the condition stops the seat is refused too
+- **THEN** the report still says 3 times in a row, and gives the time of the third refusal as the time
+  of the last one counted
+
 ### Requirement: An open credential condition's next test may be a seat probe
 
 While a seat's credential condition is open, a report of when it is next tested SHALL name the end

@@ -338,6 +338,28 @@
       the condition will next be tested names the end of its cooldown, or the seat's next hourly
       probe where that is sooner and the seat names a token. Tests: the three scenarios of
       `stuck-conditions`' *An open credential condition's next test may be a seat probe*
+- [ ] 6.7a Word the count of refusals for runs and seat probes alike (`stuck-conditions`' *The
+      refusals reported for a credential include a seat probe's*). `Condition.count` already holds
+      the figure once 6.7's `check` rows count, so only words change. Make the replacements below,
+      the new words **verbatim** except that `times` becomes `time` where the count is 1. Leave the
+      text around them as it is:
+      - `describeStop` in `src/budget.ts`, for a refused credential only: `on the last ${c.count}
+        runs, the most recent at ${c.last}` becomes `${c.count} times in a row, the last one counted
+        at ${c.last}`;
+      - the first line of `renderCredentials`: `on ${threshold} runs in a row` becomes `${threshold}
+        times in a row`;
+      - the line `renderCredentials` prints for a condition in the state `counting`, short of the
+        threshold: `refused on the last ${c.count} runs` becomes `refused ${c.count} times in
+        a row`;
+      - the help of `--credentials` in `src/cli.ts`: `how many runs the provider refused it on`
+        becomes `how many times in a row the provider refused it`.
+
+      The comments on `SeatUnmeasurableError` and in `chooseSeat` speak of the record of runs the
+      provider refused: change both to say runs and seat probes. Tests, in `test/conditions.test.ts`:
+      update 'prints the credential, the refusals and the next probe, and changes nothing by being
+      read' to expect the new words; add one test for each scenario of *The refusals reported for a
+      credential include a seat probe's*, and one in which a refused run and a refused seat probe,
+      short of the threshold, are reported as `refused 2 times in a row`
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
@@ -609,12 +631,13 @@ The requirements of #101 (`condition-backoff`) are in force as the capability `s
 in `openspec/specs/stuck-conditions/spec.md`.
 
 - [x] 15.1 State a seat probe's credential rules in a `stuck-conditions` delta, as added
-      requirements: *A seat probe counts toward its seat's credential condition, and clears it
-      when it gets an event*, *A seat probe that gets an event sets the count of refusals back to
-      zero*, *An open credential condition's next test may be a seat probe* and
-      *A seat probe writes no probe row*. The delta modifies no requirement in force, so #171's
-      block on *A seat's refused credential is a condition on that seat* need not carry these
-      rules
+      requirements: *A seat probe counts toward its seat's credential condition, and clears it when
+      it gets an event*, *A seat probe that gets an event sets the count of refusals back to zero*,
+      *The refusals reported for a credential include a seat probe's*, *An open credential
+      condition's next test may be a seat probe* and *A seat probe writes no probe row*. The delta
+      has no `MODIFIED` block: where a requirement in force differs, an added one states the
+      exception. So #171's `MODIFIED` copy of *A seat's refused credential is a condition on that
+      seat* need not carry these rules
 - [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
