@@ -11,14 +11,22 @@ than restating it.
 
 ## 0. What Igor is for
 
-**Think with your own agent; act through the team's.** A person still decides with their own
-AI. What Igor replaces is the sub-agents that act for them inside a session, whose work and
+**Decide together; act through the team's agents.** When each person's agent talks to the
+others' agents, every agent holds one person's partial view, and decisions end up in traffic
+nobody reads. Igor makes agents part of a shared process instead. People keep personal agents
+for private thinking, but they decide together in a shared channel or document, and what a
+personal agent produces is posted there as a proposal. The scribe, an Igor that watches the
+discussion, folds those proposals into one record of what was decided, which it keeps in the
+team's repositories. The scribe's rules are in
+[`openspec/changes/discussion-scribe/`](../openspec/changes/discussion-scribe/).
+
+Igor also replaces the sub-agents that act for a person inside a session, whose work and
 lessons stay in that session. Igors act in the team's shared space instead: whatever an Igor
 needs to continue a piece of work is on the tracker or in lore, never in a process (§1, §2).
 Igors are defined by roles and claim work where everyone can see it (§2.1, §5.2), and they use
 the seats team members have set aside for their roles (§6.3). One test follows for any feature:
 if it only works because something is remembered in a process, a session file, or one person's
-machine, it breaks the premise.
+machine, it breaks the premise that Igors work in the team's shared space.
 
 ---
 
@@ -63,6 +71,9 @@ from a chat message links that message. Before creating one, the Igor looks on t
 tracker for an issue that already links the message, and creates nothing if one exists; it
 then posts that issue's link in the chat only if the chat has no reply with it yet. A lost or
 stale marker therefore costs API calls, never a second issue, as §5.0.2 requires of all saved state.
+The scribe, the Igor that keeps a discussion's record, does not use the message's link to find an
+issue. It asks numbered questions, and one reply can choose the answer to several, each filing an
+issue. So it finds the issue by its own record, on the state branch, of which answer it filed.
 
 **Discord directs work and never holds a claim.** It has no holder field, so a claim there
 would be a bare message with nothing to verify. A request in chat becomes an issue on the
@@ -71,6 +82,10 @@ claiming tracker, and the issue's link is posted back in the chat.
 **Stop needs no push either.** A stop happens on the claiming tracker: a person replies stop,
 or removes the Igor's `igor:<role>` label or its Linear delegation. Igors already poll that
 tracker, so the stop is seen on the next poll.
+
+The scribe, the Igor that keeps a discussion's record, is stopped in the discussion it watches and
+not on the claiming tracker, because it holds no claim there. It polls that discussion too, so it
+sees the stop on its next poll.
 
 ---
 
