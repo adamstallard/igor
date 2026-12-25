@@ -297,21 +297,26 @@
   the pull request shows whether it ever held that commit. So a phase two killed right after its
   push is past phase one at once, and a rebase or squash before the next cycle does not undo
   that, because the code host keeps the head a force push replaced.
-  The alternative to the record is a line the loop writes in its own commit's message. It arrives with the
-  push and needs no log. But the line alone does not say what the killed run still had to write, so
-  the pull request keeps a title and body that call it a specification, and a squash can drop
-  the line. The record says both, at the cost of a write that must succeed before every push.
+  The record also lists every write the run is to make after its push, so a later cycle can
+  make those a killed run left. The cost is that nothing is pushed while the execution log, which
+  holds the record, cannot be written.
+  Rejected: a line the loop writes in its own commit's message, which arrives with the push and
+  needs no log. But the line does not list those writes, the new title and body among them. So the pull
+  request of a run killed after its push would go on calling itself a specification. A person who squashes
+  the branch can also drop the line.
   The title and the body do not give the phase, since a person can edit either. Nor do the answers
   phase two's workers give on whether every requirement is met: they speak of the requirements and
   not of what was published.
-  Rejected: a mark written after phase two's last write. A run killed between its push and that mark
-  left code at phase one, and living with it took four rules: a line marking phase two's commits
+  Also rejected: a mark saying that phase two has published, written after its last write. Under
+  that design a run killed between its push and the mark leaves a pull request that holds code and
+  still counts as a specification, so an approval could start a second build of the same work.
+  Preventing that took four rules: a line marking phase two's commits
   with the review they answer, an approval kept current through those commits, a phase two answering
   a change request on them, and an empty commit recording the answer of a phase two that added
   nothing. Also rejected: doing phase two on a side branch and fast-forwarding the pull request's
   branch at the end, which only moves the window to the fast-forward, and adds a sweep for
   abandoned branches.
-  Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to the window before a mark written after the push; the earlier reads, at 7ad5939c and 971a78a7, found a phase two built a second time after its first run lost its claim and, with the line in the commit, that a killed run's own push ends the approval a later run would need.
+  Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of those rounds' findings to the time between a push and a mark written after it, when a kill leaves the mark unwritten. The consistency reads at 7ad5939c and 971a78a7 found two more faults: a phase two built a second time after its first run lost its claim; and, in a version of this design that marked the commit with a line, a killed run's own push moving the head and so ending the approval a later run would need. The model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) never starts two builds from one approval when the phase is read from the record; it does not model the other designs. In a scratch repository on 2026-12-24, git 2.56.0 dropped a line from the commit message when the commits were squashed by a `fixup` rebase or by a soft reset and a new commit. It kept the line in a `squash` rebase whose offered message was left as it was, so a squash can drop the line but need not. Task 1.4 of the change `follow-the-two-gate-workflow` measures what *A run record's commit has landed once its pull request held it* relies on; a result that breaks that requirement, with no other test to replace it, reopens the choice of the record over a line in the commit message.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
   The run record lists the follow-up issues, and the loop files them only after the run's push, when #216
   (`lore-search`) can no longer flag the run and so withhold its texts. The loop logs a

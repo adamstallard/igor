@@ -14,11 +14,21 @@ Code is cited by file and name; line numbers drift.
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
       issue #24 ← PR #25); `openspec/specs/two-phase-workflow/decisions.md` holds both
-- [ ] 1.4 Before 13.25 is built, measure two things on a scratch repository and record them in
+- [ ] 1.4 Before 13.25, the task that tells whether a run's commit reached its pull request, is
+      built, measure two things on a scratch repository, ten tries each, and record them in
       `design.md`, *Measured*. First, that a commit pushed right after a merge leaves the pull
-      request's `headRefOid` at the merged head. If it does not, *A run record's commit has landed
-      once its pull request held it* needs another way to tell. Second, how long after a push to an open pull
-      request `headRefOid` still gives the old head
+      request's `headRefOid` at the merged head. Second, how long after a push to an open pull
+      request `headRefOid` still gives the old head.
+      The first is bad if in any try `headRefOid` moves to the commit pushed after the merge. The
+      second is bad if in any try it still gives the old head after five minutes: a run rereads
+      `headRefOid` after its push for longer than the delay measured here, and a longer wait would
+      keep its item claimed too long. On a bad result, don't build 13.25, or any task that uses
+      its test of whether an artifact is past phase one. Look for another way for the loop to tell that a run's commit
+      reached the pull request, and put it into the requirement *A run record's commit has landed once its
+      pull request held it* and into `model/RunRecord.tla`. If no such way exists, ask the owner to choose
+      again where the loop reads the phase from, the run record or a line in its own commit message
+      (`openspec/specs/two-phase-workflow/decisions.md`, *An artifact is at phase one until phase
+      two has published on it*)
 
 ## 2. The role setting
 
