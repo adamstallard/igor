@@ -11,7 +11,6 @@ import {
 } from '../src/conditions.js'
 import { ConfigError, resolveConfig } from '../src/config.js'
 import { resolveRole, RoleError } from '../src/role.js'
-import { SWEEP_AFTER_MS } from '../src/sweep.js'
 import { tempDir } from './tmp.js'
 
 /** Every time here is counted from this one, which is passed to everything that reads a clock. */
@@ -68,14 +67,6 @@ describe('a recurring condition stops its scope', () => {
     expect(c?.probeAt).toBe(new Date(NOW - 10 * MINUTE + 15 * MINUTE).toISOString())
   })
 
-  it('counts several Igors meeting one key as one condition, counted once', () => {
-    // Five Igors append to one log, so their rows interleave and are counted together.
-    const rows = [1, 2, 3, 4, 5].map((n) => commands(50 - n, 'web'))
-    const all = conditionsFrom(rows, settings, NOW)
-    expect(all).toHaveLength(1)
-    expect(all[0]).toMatchObject({ key: 'role:web:commands', count: 5 })
-  })
-
   it('reads the count back after a restart, since nothing but the log holds it', () => {
     const rows = [commands(30), commands(20), commands(10)]
     const before = conditionOf(rows, 'role:web:commands', settings, NOW)
@@ -125,58 +116,6 @@ describe('a condition carrying a discriminator counts per occurrence', () => {
     // A seat whose login lives in a `~/.claude` the environment does not carry has no hash.
     const rows = [1, 2, 3].map((n) => run(n, ['seat:fleet:credential']))
     expect(conditionOf(rows, 'seat:fleet:credential', settings, NOW, undefined)).toBeUndefined()
-  })
-})
-
-describe('a condition clears by not recurring, and a probe observes that', () => {
-  const opened = [commands(60), commands(50), commands(40)]
-
-  it('lets one item through once the cooldown has passed', () => {
-    expect(conditionOf(opened, 'role:web:commands', settings, NOW)?.state).toBe('due')
-  })
-
-  it('takes one probe, and stops again until its outcome is in the log', () => {
-    const c = conditionOf([...opened, probe(5, 'role:web:commands')], 'role:web:commands', settings, NOW)
-    expect(c?.state).toBe('probing')
-  })
-
-  it('closes on a probe that does not meet it', () => {
-    const rows = [...opened, probe(5, 'role:web:commands'), run(1)]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toBeUndefined()
-  })
-
-  it('stops again for longer where the probe meets it', () => {
-    const rows = [...opened, probe(5, 'role:web:commands'), commands(1)]
-    const c = conditionOf(rows, 'role:web:commands', settings, NOW)
-    expect(c).toMatchObject({ state: 'open', count: 4 })
-    expect(Date.parse(c!.probeAt!) - Date.parse(c!.last)).toBe(30 * MINUTE)
-  })
-
-  it('caps the cooldown, however long the condition lasts', () => {
-    const rows = Array.from({ length: 20 }, (_, i) => commands(20 - i))
-    const c = conditionOf(rows, 'role:web:commands', settings, NOW)
-    expect(Date.parse(c!.probeAt!) - Date.parse(c!.last)).toBe(settings.maxCooldownMs)
-  })
-
-  it('leaves the condition open where a probe produced no outcome, and lets the next item probe', () => {
-    const rows = [...opened, probe(5, 'role:web:commands'), probe(4, 'role:web:commands', { void: true })]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('due')
-  })
-
-  it('stops waiting on a probe whose process died', () => {
-    const lapsed = (SWEEP_AFTER_MS + MINUTE) / MINUTE
-    const rows = [commands(lapsed + 60), commands(lapsed + 50), commands(lapsed + 40), probe(lapsed, 'role:web:commands')]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('due')
-  })
-
-  it('closes a credential condition on a clean probe with the unchanged credential too', () => {
-    const rows = [refused(60), refused(50), refused(40), probe(5, 'seat:fleet:credential'), run(1)]
-    expect(conditionOf(rows, 'seat:fleet:credential', settings, NOW, A)).toBeUndefined()
-  })
-
-  it('reads a probe row as neither an occurrence nor an outcome', () => {
-    const rows = [commands(30), commands(20), probe(15, 'role:web:commands'), commands(10)]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.count).toBe(3)
   })
 })
 
@@ -344,25 +283,7 @@ describe('the threshold and cooldown are configurable, and nothing grades a cond
   })
 })
 
-describe('iteration 2: probes and the report', () => {
-  const opened = [commands(60), commands(50), commands(40)]
-
-  it('ends a probe whose run started no worker, so the next item may probe', () => {
-    const workerless = run(5, [], { workerless: true, item: 'github:o/r#9' })
-    // A row for another item, written after the probe row (its `at` is when it was written)
-    // though its run began earlier, says nothing about the probe.
-    const earlier = run(5.5, [], { workerless: true, item: 'github:o/r#8' })
-    const rows = [...opened, probe(6, 'role:web:commands', { item: 'github:o/r#9' }), earlier]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('probing')
-    rows.push(workerless)
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('due')
-  })
-
-  it('does not clear a role condition on a probe the provider refused before any command ran', () => {
-    const rows = [...opened, probe(6, 'role:web:commands'), refused(5)]
-    expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toBeDefined()
-  })
-
+describe('iteration 2: the report', () => {
   it('reports a seat whose probe is due as due, not as stopped', () => {
     const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A)
     const text = renderBudget([reading('fleet', A)], new Map(), [], due)

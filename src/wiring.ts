@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Candidate } from './adapter.js'
 import type { Config } from './config.js'
 import type { Role } from './role.js'
@@ -108,6 +109,10 @@ export async function wire(
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
     scopeOf(key)?.kind === 'igor' && key === appCredentialKey(role.name) ? appKey : undefined
+  /** Each condition key's occurrence row, as the gate last read it. */
+  const occurrences = new Map<string, string | undefined>()
+  /** For each item taken as a probe, its probe row for each condition key. */
+  const taken = new Map<string, Map<string, string>>()
   /** The first condition on the role that keeps it from taking an item, and every one now due. */
   const ownStop = (conditions: readonly Condition[]) => {
     const own = roleConditions(conditions, role.name)
@@ -141,6 +146,7 @@ export async function wire(
         if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
         return appKeyFor(key)
       })
+      for (const c of conditions) occurrences.set(c.key, c.probe?.occurrence)
       const { stop, due } = ownStop(conditions)
       if (stop !== undefined) {
         return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
@@ -168,9 +174,16 @@ export async function wire(
     probe: async (keys, outcome, item) => {
       for (const key of keys) {
         const scope = scopeOf(key)
+        const rows = taken.get(item) ?? new Map<string, string>()
+        taken.set(item, rows)
+        const id = outcome === 'void' ? undefined : randomUUID()
+        const ended = id === undefined ? rows.get(key) : undefined
+        if (id !== undefined) rows.set(key, id)
+        else rows.delete(key)
         await append(
           {
             kind: 'probe',
+            ...(id === undefined ? { probe: ended } : { id, occurrence: occurrences.get(key) }),
             key,
             item,
             role: role.name,
@@ -241,11 +254,13 @@ export async function wire(
       // Said out loud rather than swallowed: the refusal envelope is what three deferred
       // decisions are waiting on, and a capture that failed in silence leaves someone waiting
       // on evidence that is not coming until the next exhausted window.
+      const probes = [...(taken.get(item.id)?.values() ?? [])]
+      taken.delete(item.id)
       const written = recordExecution(
         destination,
         item,
         role,
-        execution,
+        { ...execution, probes },
         seat,
         warnOnly(`could not capture the refusal envelope from ${item.id}`),
       ).catch(warnOnly(`could not record the run of ${item.id}`))

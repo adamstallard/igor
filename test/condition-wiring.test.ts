@@ -14,7 +14,7 @@ vi.mock('../src/state.js', async (actual) => ({
   appendRecord: async (_repo: string, path: string, record: Record<string, unknown>) => {
     if (!log.writable) throw new Error('no state branch')
     if (log.delayMs > 0) await new Promise((r) => setTimeout(r, log.delayMs))
-    if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), ...record })
+    if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), id: `row-${log.rows.length}`, ...record })
   },
   writeState: async () => true,
   readLog: async (_destination: string, path: string) =>
@@ -52,6 +52,7 @@ const wiring = () => wire(config, role, 'o/state', quiet, { root: tempDir('igor-
 /** A row as old as `minutes`, stamped from the real clock, since the gate reads the real clock. */
 const row = (minutes: number, over: Partial<SpendRecord>): Record<string, unknown> => ({
   at: new Date(Date.now() - minutes * 60_000).toISOString(),
+  id: `fixture-${minutes}`,
   ...over,
 })
 const refusedOn = (fingerprint: string) => [3, 2, 1].map((m) =>

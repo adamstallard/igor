@@ -1,13 +1,12 @@
 import type { SpendRecord } from './budget.js'
-import { SWEEP_AFTER_MS } from './sweep.js'
 
 /**
  * Conditions: an Igor stuck on its own configuration, recorded against the key that would cure
  * it, and stopping exactly what that cure governs once it recurs.
  *
  * **Nothing here is stored.** Every condition is rebuilt from `executions.ndjson` each time it
- * is asked about: from the run rows that carry its cure key, and from the condition rows the
- * loop appends for what no run shows. A summary kept beside the log could disagree with it, and
+ * is asked about: from the run rows that carry its cure key, and from the other rows that name the
+ * key, such as probe rows. A summary kept beside the log could disagree with it, and
  * appends from several Igors cannot overwrite each other the way writes to one record can.
  *
  * **Counted, never graded.** A condition stops its scope on recurrence alone. No configuration
@@ -45,6 +44,36 @@ export const CONDITION_DEFAULTS: ConditionSettings = {
   cooldownMs: 15 * 60_000,
   maxCooldownMs: 6 * 60 * 60_000,
 }
+
+/**
+ * The timings of a probe. They are fixed here, not configured, because each Igor relies on the
+ * others keeping them: with different values, two Igors could take one probe both, or one could end
+ * the probe row of another that still works its item.
+ */
+
+/** How long an Igor waits for the append of a probe row or a keepalive before it counts as failed. */
+export const APPEND_DEADLINE_MS = 30_000
+
+/**
+ * The probe settle interval: how long after its probe row lands an Igor rereads the log to see
+ * whether the row won, and how long after it first sees a cooldown's outcome it may judge that
+ * cooldown. The longer of two bounds: twice the append deadline, and the deadline plus the 5 minutes
+ * by which two Igors' clocks may differ. The second is for midnight UTC, when an Igor on a slower
+ * clock still files its rows under the day before, ahead of rows already in the new day.
+ */
+export const PROBE_SETTLE_MS = Math.max(2 * APPEND_DEADLINE_MS, APPEND_DEADLINE_MS + 5 * 60_000)
+
+/** How often an Igor shows that it still holds its probe row, and how often a run rereads the log. */
+export const KEEPALIVE_MS = 5 * 60_000
+
+/** A probe row is stale once its newest stamp, its own or a keepalive's, is older than this. */
+export const PROBE_LAPSE_MS = 20 * 60_000
+
+/**
+ * How far an Igor's clock may be from GitHub's. Further off, it bids for no probe, shows no probe row
+ * of its own alive, ends no other Igor's and judges no cooldown.
+ */
+export const CLOCK_SKEW_MS = 2.5 * 60_000
 
 /**
  * Why no configuration may grade a condition, said wherever one tries. The refusal gives the
@@ -104,23 +133,69 @@ export interface Condition {
   scope: Scope
   /** What the open occurrence was observed against, where the key does not say. */
   discriminator?: string
-  /** How many consecutive rows, counted back from the newest, met the key. */
+  /** How many times in a row the key was met. While the scope is stopped, a cooldown adds one at most. */
   count: number
   first: string
   last: string
   /**
    * - `counting`: met, and short of the threshold, so work continues.
    * - `open`: the scope takes no new item until `probeAt`.
-   * - `due`: the cooldown has passed and no probe is running, so one item may be taken.
-   * - `probing`: an Igor has appended a row saying it took the probe, and its outcome is not in.
+   * - `due`: the cooldown has passed and no probe row holds the scope, so one item may be taken.
+   * - `probing`: a probe row holds the scope.
+   * - `judging`: a probe ran without meeting the condition, and no judgement row says so yet.
    */
-  state: 'counting' | 'open' | 'due' | 'probing'
-  /** When one item may be taken to find out. Absent for a condition a check clears instead. */
+  state: 'counting' | 'open' | 'due' | 'probing' | 'judging'
+  /** When one item may be taken to find out whether the condition holds. Absent where a check does that. */
   probeAt?: string
+  /** What the log says of its probes. Absent while counting, and where a check clears it instead. */
+  probe?: ProbeState
 }
 
+/** The probes of an open condition, as one read of the log shows them. */
+export interface ProbeState {
+  /** The identifier of the row that started the current cooldown, which a bid names. */
+  occurrence?: string
+  /** The item whose run wrote the row that started the current cooldown. The probe is another item. */
+  item?: string
+  /** Every probe row that has not ended, in storage order. */
+  standing: readonly StandingProbe[]
+  /** The one of them that holds the scope. */
+  holder?: StandingProbe
+  /** Whether a probe of the current cooldown has shown the condition gone, so none is bid for. */
+  settled: boolean
+  /** Cooldowns whose probes have an outcome that no judgement row records. */
+  unjudged: readonly Unjudged[]
+}
+
+export interface StandingProbe {
+  id: string
+  /** The newest stamp of the row and its keepalives, in milliseconds. */
+  newest: number
+  /** Whether it names the current cooldown's occurrence, rather than an earlier one's. */
+  current: boolean
+}
+
+export interface Unjudged {
+  occurrence: string
+  verdict: Verdict
+  /** Every probe row of the cooldown, to be named in the judgement. */
+  probes: readonly string[]
+  /** Whether all of them have ended. Until then the cooldown is not judged. */
+  ended: boolean
+}
+
+/** What a cooldown's probes showed: the fault is gone, or the scope stops for another cooldown. */
+export type Verdict = 'clear' | 'stop'
+
 /** Whether the condition keeps its scope from taking a new item. */
-export const stops = (c: Condition): boolean => c.state === 'open' || c.state === 'probing'
+export const stops = (c: Condition): boolean => c.state !== 'counting' && c.state !== 'due'
+
+/** Whether this probe row has won its bid, so that its Igor may take the item. */
+export const decides = (c: Condition | undefined, id: string): boolean =>
+  c?.probe?.holder?.id === id && c.probe.holder.current && !c.probe.settled
+
+/** Whether a probe item is what shows the condition gone, rather than a check. */
+const clearsByProbe = (scope: Scope): boolean => scope.kind !== 'igor'
 
 /** A run row carries no `kind`. Every other row says what it is. */
 const isRun = (row: SpendRecord): boolean => row.kind === undefined
@@ -128,13 +203,14 @@ const isRun = (row: SpendRecord): boolean => row.kind === undefined
 /**
  * Whether a row is an outcome this condition can read. A check speaks only to its own key. A run
  * speaks to every condition on its role and its seat, because a run that did not meet a condition
- * is the observation that clears it. A probe row is a marker, never an outcome.
+ * is the observation that clears it. No row of another kind is an outcome.
  *
- * A run that exercised nothing speaks only to a condition it meets: see `exercisedNothing`.
+ * A run that exercised nothing speaks only to a condition it meets: see `exercisedNothing`. A run
+ * that a stop ended speaks to none, whatever it had met.
  */
 function observes(row: SpendRecord, key: string, scope: Scope): boolean {
   if (row.kind === 'check') return row.key === key
-  if (!isRun(row)) return false
+  if (!isRun(row) || row.stopped === true) return false
   if (exercisedNothing(row) && !meets(row, key)) return false
   if (scope.kind === 'role') return row.role === scope.name
   if (scope.kind === 'seat') return row.seat === scope.name
@@ -152,6 +228,13 @@ const exercisedNothing = (row: SpendRecord): boolean =>
   row.workerless === true || keysOf(row).some(carriesDiscriminator)
 
 /**
+ * Whether a worker was killed, for its silence or for running too long, before the model answered
+ * it once. As a probe, such a run found nothing out. A run that is no probe counts as any other, so
+ * ask this only of a probe's.
+ */
+const neverAnswered = (row: SpendRecord): boolean => row.usage?.assistantTurns === 0 && keysOf(row).length === 0
+
+/**
  * Every key a run met: those in its `cures` and those its worker's denials name. Read from both,
  * because a run whose publish threw records its denials but no `cures` (a handoff carrying a cure
  * key is never deferred, and that item should be), and it met the key all the same.
@@ -167,18 +250,26 @@ const meets = (row: SpendRecord, key: string): boolean =>
 const discriminatorOf = (row: SpendRecord): string | undefined =>
   row.kind === 'check' ? row.discriminator : row.tokenFingerprint
 
+/** Whether a row, by itself, shows an open condition gone. */
+export type ClearsAtOnce = (row: SpendRecord, key: string) => boolean
+
+/**
+ * Whether a row clears an open condition at once, with no probe. No row does, save one that
+ * carries another discriminator, which the caller tests for itself. A change that adds such a row,
+ * as a check of a seat's token might be, says here how to tell it.
+ */
+export const clearsAtOnce: ClearsAtOnce = () => false
+
 /**
  * The condition one key names, as the log stands, or nothing where it is not met.
  *
- * Walks back from the newest row: consecutive outcomes meeting the key, observed against one
- * discriminator, are the open occurrence. An outcome of the scope that does not meet it ends the
- * occurrence, which is how a probe that ran clean closes it, and so does one observed against a
- * different discriminator, which starts a new count rather than adding to the old one.
+ * `rows` is the whole log in storage order. That order alone decides which row came first. Stamps
+ * only say how long a cooldown has run and how old a probe row is.
  *
- * `current` is the discriminator resolving now. A condition observed against another one is
- * closed by that alone, with no cooldown and no item. For a key that carries a discriminator, no
- * condition is returned where nothing resolves: a credential that cannot be named cannot be the
- * one refused.
+ * `current` is the discriminator the scope yields now, such as the hash of the token a seat is set
+ * up with. A condition observed against another one is closed by that alone, with no cooldown and no
+ * item. For a key that carries a discriminator, no condition is returned where the scope yields none:
+ * a credential that cannot be named cannot be the one refused.
  */
 export function conditionOf(
   rows: readonly SpendRecord[],
@@ -186,77 +277,280 @@ export function conditionOf(
   settings: ConditionSettings,
   now: number,
   current?: string,
+  clears: ClearsAtOnce = clearsAtOnce,
 ): Condition | undefined {
   const scope = scopeOf(key)
   if (scope === undefined) return undefined
-  const named = carriesDiscriminator(key)
-
-  let count = 0
-  let newest = -1
-  let first = ''
-  let last = ''
-  let discriminator: string | undefined
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const row = rows[i]!
-    if (!observes(row, key, scope)) continue
-    if (!meets(row, key)) break
-    const seen = named ? discriminatorOf(row) : undefined
-    // A refusal nothing can attribute to a credential neither counts nor clears: a seat whose
-    // login lives in a `~/.claude` the environment does not carry has no hash to hold against.
-    if (named && seen === undefined) continue
-    // A cooldown measured from a moment nothing can place never ends, so such a row ends the
-    // occurrence rather than extending it.
-    if (!Number.isFinite(Date.parse(row.at))) break
-    if (count === 0) {
-      discriminator = seen
-      last = row.at
-      newest = i
-    } else if (seen !== discriminator) {
-      break
-    }
-    count++
-    first = row.at
-  }
+  const threshold = thresholdFor(key, settings)
+  const { count, first, last, discriminator, cooldowns } = walk(rows, key, scope, threshold, clears)
   if (count === 0) return undefined
-  if (named && current !== discriminator) return undefined
+  if (carriesDiscriminator(key) && current !== discriminator) return undefined
 
   const base = { key, scope, ...(discriminator === undefined ? {} : { discriminator }), count, first, last }
-  const threshold = thresholdFor(key, settings)
   if (count < threshold) return { ...base, state: 'counting' }
-  // An Igor's own credential is checked by `serve`'s mint attempt, which spends no item, so it
-  // has no cooldown to wait out and no probe item to take.
-  if (scope.kind === 'igor') return { ...base, state: 'open' }
+  // A condition on an Igor's own credential: `serve`'s mint attempt checks it and spends no item, so
+  // the condition has no cooldown to wait out and no probe item to take.
+  if (cooldowns === undefined) return { ...base, state: 'open' }
 
+  const probe = probeState(rows, cooldowns)
   const cooldown = Math.min(settings.cooldownMs * 2 ** (count - threshold), settings.maxCooldownMs)
   const probeAt = Date.parse(last) + cooldown
-  const timed = { ...base, probeAt: new Date(probeAt).toISOString() }
+  const timed = { ...base, probeAt: new Date(probeAt).toISOString(), probe }
   if (now < probeAt) return { ...timed, state: 'open' }
-  return { ...timed, state: probeRunning(rows, key, newest, now) ? 'probing' : 'due' }
+  return { ...timed, state: probe.holder !== undefined ? 'probing' : probe.settled ? 'judging' : 'due' }
+}
+
+/** A probe row, with what became of it. */
+interface Probe {
+  id: string
+  /** The identifier of the row that started the cooldown it was bid for in. */
+  occurrence?: string
+  /** Where it lies in the log. */
+  at: number
+  /** The first row its item's run wrote after it. */
+  run?: { at: number; row: SpendRecord }
+  /** Where the row that ended it lies: that run row or a void row, whichever comes first. */
+  end?: number
+  /** Its cooldown was judged without it, which ends it. */
+  givenUp?: true
+  /** Its condition cleared, without a probe, before this row ended. Its run counts as any other's. */
+  cleared?: true
+}
+
+/** One wait of a stopped scope, and the probes bid for in it. */
+interface Cooldown {
+  /** The row that started it. */
+  occurrence: SpendRecord
+  /** The identifiers a probe row may name it by: that row's, and any later row's counted as the
+   *  same recurrence. */
+  ids: ReadonlySet<string>
+  probes: readonly Probe[]
+  /** What its probes' runs showed, in storage order. */
+  outcomes: readonly { verdict: Verdict; row: SpendRecord }[]
+  judgement?: { at: number; row: SpendRecord }
+}
+
+interface Walk {
+  count: number
+  first: string
+  last: string
+  discriminator?: string
+  /** Every cooldown since the condition opened, where it is open and clears by a probe. */
+  cooldowns?: readonly Cooldown[]
 }
 
 /**
- * Whether an Igor has taken the probe and its outcome is not yet in. Only a probe row newer than
- * the last occurrence counts.
+ * Reads the log forward for one key.
  *
- * A probe ends with the run row of the item it named. Where that row met the condition it is the
- * last occurrence, and where it cleared it there is no condition, so a probe still found here
- * ended on a run that observed nothing, and the next item may probe. A row for any other item ends
- * nothing: it was written after the probe row, but its run began earlier. A probe that ended with no run
- * at all says so with a `void` row. A probe row older than the longest a run can hold a tree
- * belongs to a process that died, and holding the scope for it would hold it for good.
+ * While the condition is closed, consecutive outcomes that meet the key, observed against one
+ * discriminator, are counted. One that does not meet it starts the count again, and so does one
+ * observed against another discriminator, counting itself first.
+ *
+ * Once the count reaches the threshold, only its own probes count, until the condition closes and
+ * counting begins again with the rows after the one that closed it.
  */
-function probeRunning(rows: readonly SpendRecord[], key: string, after: number, now: number): boolean {
-  const ran = new Set<string>()
-  for (let i = rows.length - 1; i > after; i--) {
+function walk(
+  rows: readonly SpendRecord[],
+  key: string,
+  scope: Scope,
+  threshold: number,
+  clears: ClearsAtOnce,
+): Walk {
+  const named = carriesDiscriminator(key)
+  const probes = probesOf(rows, key)
+  /** The occurrences whose cooldowns are over. */
+  const over = new Set<string>()
+  let count = 0
+  let first = ''
+  let last = ''
+  let discriminator: string | undefined
+
+  for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!
-    if (isRun(row) && row.item !== undefined) ran.add(row.item)
-    if (row.kind !== 'probe' || row.key !== key) continue
-    if (row.void === true) return false
-    if (row.item !== undefined && ran.has(row.item)) return false
-    const at = Date.parse(row.at)
-    return Number.isFinite(at) && now - at < SWEEP_AFTER_MS
+    if (!observes(row, key, scope)) continue
+    const met = meets(row, key)
+    const probe = (row.probes ?? []).map((id) => probes.get(id)).find((p) => p !== undefined)
+    let reopens = false
+    if (probe !== undefined && probe.cleared !== true) {
+      // A probe's run speaks to the cooldown it was bid for in and to nothing after it. Where a row
+      // filed late has undone that cooldown, a run that met the condition opens the condition, alone
+      // and whatever the threshold.
+      reopens = met && probe.end === i && !(probe.occurrence !== undefined && over.has(probe.occurrence))
+      if (!reopens) continue
+    }
+    const seen = named ? discriminatorOf(row) : undefined
+    // A refusal nothing can attribute to a credential neither counts nor clears: a seat whose
+    // login lives in a `~/.claude` the environment does not carry has no hash to hold against.
+    if (met && named && seen === undefined) continue
+    // A cooldown measured from a moment nothing can place never ends, so such a row ends the
+    // occurrence rather than extending it.
+    if (!met || !Number.isFinite(Date.parse(row.at))) {
+      count = 0
+      continue
+    }
+    if (count === 0 || seen !== discriminator) {
+      count = 0
+      first = row.at
+      discriminator = seen
+    }
+    count = reopens ? threshold : count + 1
+    last = row.at
+    if (count < threshold || !clearsByProbe(scope)) continue
+
+    const { cooldowns, closed } = stopped(rows, i, key, scope, discriminator, probes, over, clears)
+    if (closed === undefined) {
+      return {
+        count: count + cooldowns.length - 1, first, last: cooldowns.at(-1)!.occurrence.at, cooldowns,
+        ...(discriminator === undefined ? {} : { discriminator }),
+      }
+    }
+    for (const id of cooldowns.flatMap((c) => [...c.ids])) over.add(id)
+    count = 0
+    i = closed
   }
-  return false
+  return { count, first, last, ...(discriminator === undefined ? {} : { discriminator }) }
+}
+
+/** The key's probe rows by identifier, each with the row that ended it. */
+function probesOf(rows: readonly SpendRecord[], key: string): Map<string, Probe> {
+  const probes = new Map<string, Probe>()
+  rows.forEach((row, at) => {
+    if (row.kind !== 'probe' || row.key !== key || row.void === true || row.id === undefined) return
+    probes.set(row.id, { id: row.id, at, ...(row.occurrence === undefined ? {} : { occurrence: row.occurrence }) })
+  })
+  rows.forEach((row, at) => {
+    if (row.kind === 'probe' && row.void === true) {
+      // A void row counts though it lies ahead of the probe row it names: the store can accept a probe
+      // row after its Igor gave it up and voided it.
+      const probe = probes.get(row.probe ?? '')
+      if (probe !== undefined) probe.end ??= at
+    }
+    if (!isRun(row)) return
+    for (const id of row.probes ?? []) {
+      const probe = probes.get(id)
+      // A run row ahead of the probe row it names was not written by the run that row took: an Igor
+      // starts the run minutes after its probe row lands.
+      if (probe === undefined || probe.run !== undefined || at < probe.at) continue
+      probe.run = { at, row }
+      probe.end ??= at
+    }
+  })
+  return probes
+}
+
+/**
+ * The cooldowns from the row that opened a condition on. Where the condition has since closed,
+ * `closed` is the last row already dealt with: counting begins again with the row after it.
+ *
+ * A cooldown's probes are those that name its occurrence. The first whose run met the condition
+ * starts the next cooldown, unless this one was judged as clearing before that row landed. Every
+ * other row counts as nothing.
+ */
+function stopped(
+  rows: readonly SpendRecord[],
+  opened: number,
+  key: string,
+  scope: Scope,
+  discriminator: string | undefined,
+  probes: ReadonlyMap<string, Probe>,
+  /** The occurrences of cooldowns that were over before this condition opened. */
+  over: ReadonlySet<string>,
+  clears: ClearsAtOnce,
+): { cooldowns: Cooldown[]; closed?: number } {
+  const cleared = rows.findIndex((row, i) => i > opened && row.stopped !== true && (
+    clears(row, key) ||
+    (carriesDiscriminator(key) && observes(row, key, scope) && ![undefined, discriminator].includes(discriminatorOf(row)))
+  ))
+  const until = cleared === -1 ? rows.length : cleared
+  const started = new Set<SpendRecord>()
+
+  /** What a probe's run row shows of the condition, or nothing where it cannot say. */
+  const outcomeOf = (row: SpendRecord): { verdict: Verdict; row: SpendRecord }[] => {
+    if (!observes(row, key, scope) || neverAnswered(row)) return []
+    if (!meets(row, key)) return [{ verdict: 'clear', row }]
+    if (carriesDiscriminator(key) && discriminatorOf(row) === undefined) return []
+    return Number.isFinite(Date.parse(row.at)) ? [{ verdict: 'stop', row }] : []
+  }
+
+  const cooldownAt = (occurrence: SpendRecord, same: readonly SpendRecord[]): Cooldown => {
+    for (const row of [occurrence, ...same]) started.add(row)
+    const ids = new Set([occurrence, ...same].flatMap((row) => row.id ?? []))
+    const own = [...probes.values()].filter((p) => p.occurrence !== undefined && ids.has(p.occurrence))
+    const at = rows.findIndex((row, i) =>
+      i > opened && i < until && row.kind === 'judgement' && row.key === key && ids.has(row.occurrence ?? ''))
+    const judgement = at === -1 ? undefined : { at, row: rows[at]! }
+    if (judgement !== undefined) {
+      for (const p of own) if (!(judgement.row.probes ?? []).includes(p.id)) p.givenUp = true
+    }
+    const ran = own
+      .filter((p) => p.givenUp !== true && p.run !== undefined && p.run.at < until)
+      .sort((a, b) => a.run!.at - b.run!.at)
+    let outcomes = ran.filter((p) => p.end === p.run!.at).flatMap((p) => outcomeOf(p.run!.row))
+    if (judgement?.row.verdict === 'stop' && !outcomes.some((o) => o.verdict === 'stop')) {
+      // The judgement stands, though a void row filed late, ahead of the run it was made from, has
+      // since become the end of that probe row. Which run it was made from shows in a later probe row,
+      // if there is one, which names that run's row as its occurrence.
+      const met = ran.flatMap((p) => outcomeOf(p.run!.row)).filter((o) => o.verdict === 'stop')
+      const named = met.find((o) => [...probes.values()].some((p) => p.occurrence === o.row.id))
+      outcomes = [named ?? met[0]].flatMap((o) => o ?? [])
+    }
+    return { occurrence, ids, probes: own, outcomes, ...(judgement === undefined ? {} : { judgement }) }
+  }
+
+  const cooldowns = [cooldownAt(rows[opened]!, [])]
+  for (;;) {
+    const { judgement, outcomes } = cooldowns.at(-1)!
+    if (judgement?.row.verdict === 'clear') return { cooldowns, closed: judgement.at }
+    // `started` keeps a log whose rows name one another in a circle from being followed for ever.
+    const [next, ...same] = outcomes.filter((o) => o.verdict === 'stop' && !started.has(o.row)).map((o) => o.row)
+    if (next === undefined) break
+    cooldowns.push(cooldownAt(next, same))
+  }
+  if (cleared === -1) return { cooldowns }
+  // Every probe row that names a row from before the clear has ended, though it landed after it, or
+  // though a row filed late means the row it names starts no cooldown.
+  const before = new Set(rows.slice(0, cleared).map((row) => row.id))
+  for (const p of probes.values()) {
+    if (p.occurrence === undefined || !before.has(p.occurrence) || over.has(p.occurrence)) continue
+    if (p.givenUp !== true && (p.end === undefined || p.end >= cleared)) p.cleared = true
+  }
+  // The row that cleared it is read again: a refusal of a new credential is the first occurrence
+  // of the next condition.
+  return { cooldowns, closed: cleared - 1 }
+}
+
+function probeState(rows: readonly SpendRecord[], cooldowns: readonly Cooldown[]): ProbeState {
+  const { occurrence, outcomes, probes: own } = cooldowns.at(-1)!
+  const newest = new Map<string, number>()
+  for (const row of rows) {
+    const id = row.kind === 'keepalive' ? row.probe : row.kind === 'probe' && row.void !== true ? row.id : undefined
+    const at = Date.parse(row.at)
+    if (id !== undefined && Number.isFinite(at)) newest.set(id, Math.max(at, newest.get(id) ?? at))
+  }
+  const standing = cooldowns
+    .flatMap((c) => c.probes)
+    .filter((p) => p.end === undefined && p.givenUp !== true)
+    .sort((a, b) => a.at - b.at)
+    // A row with no stamp to read is as old as can be, so that it lapses rather than hold for good.
+    .map((p) => ({ id: p.id, newest: newest.get(p.id) ?? 0, current: own.includes(p) }))
+  const holder = standing.find((p) => !p.current) ?? standing[0]
+  return {
+    ...(occurrence.id === undefined ? {} : { occurrence: occurrence.id }),
+    ...(occurrence.item === undefined ? {} : { item: occurrence.item }),
+    standing,
+    ...(holder === undefined ? {} : { holder }),
+    settled: outcomes.length > 0,
+    unjudged: cooldowns.flatMap((c) =>
+      c.judgement !== undefined || c.outcomes.length === 0 || c.occurrence.id === undefined
+        ? []
+        : [{
+            occurrence: c.occurrence.id,
+            verdict: c.outcomes.some((o) => o.verdict === 'stop') ? ('stop' as const) : ('clear' as const),
+            probes: c.probes.map((p) => p.id),
+            ended: c.probes.every((p) => p.end !== undefined),
+          }],
+    ),
+  }
 }
 
 /**
@@ -317,6 +611,8 @@ export function describeCondition(c: Condition): string {
   const next =
     c.state === 'probing'
       ? 'a probe item is running to find out whether it still holds'
+      : c.state === 'judging'
+      ? 'a probe item ran without meeting it, and the log is read again before it is cleared'
       : c.state === 'due'
         ? 'the next item it takes is the probe'
         : c.probeAt === undefined

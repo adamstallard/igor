@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js'
-import type { Condition } from './conditions.js'
+import { stops, type Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
 
@@ -242,13 +242,17 @@ export interface Usage {
  */
 export interface SpendRecord {
   at: string
+  /** Unique to the row, and how another row names it. */
+  id?: string
   /**
-   * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
-   *   Igor takes one too. `void` marks a probe that ended with no outcome.
+   * - `probe`: an Igor asks to take the one item a condition's cooldown lets through. With `void`,
+   *   the row ends the probe row that `probe` names instead.
+   * - `keepalive`: the Igor that wrote the probe row `probe` names is still working its item.
+   * - `judgement`: what the probes of one cooldown showed, in `verdict`.
    * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
    *   attempt for its App. `met` says whether it met the condition.
    */
-  kind?: 'probe' | 'check'
+  kind?: 'probe' | 'keepalive' | 'judgement' | 'check'
   seat?: string
   role?: string
   costUsd?: number
@@ -272,8 +276,23 @@ export interface SpendRecord {
   met?: boolean
   /** On a check: what it was observed against, where the key does not say. */
   discriminator?: string
-  /** On a probe: it ended with no outcome. */
+  /** On a probe or a judgement: the row that started the cooldown it belongs to. */
+  occurrence?: string
+  /** On a probe: this row ends the one `probe` names. */
   void?: boolean
+  /** On a void row or a keepalive: the probe row it is about. */
+  probe?: string
+  /**
+   * On a run: the probe rows by which its Igor took the item. On a judgement: every probe row of
+   * the cooldown it judges.
+   */
+  probes?: readonly string[]
+  /** On a judgement: whether the condition clears, or stops its scope for another cooldown. */
+  verdict?: 'clear' | 'stop'
+  /** On a run that a stop ended, a condition's or a person's. It observes no condition. */
+  stopped?: boolean
+  /** On a run whose worker reported no cost, as a killed one never does: how often the model answered. */
+  usage?: { assistantTurns: number }
 }
 
 const LINE = /^Current (session|week)(?:\s*\(([^)]+)\))?:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/gim
@@ -750,7 +769,7 @@ export function chooseSeat(
     // same for either, so only the record of runs the provider refused shows a revoked
     // credential, and a seat chosen on its reading alone claims an item and burns it.
     const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id)
-    const stopping = own.find((c) => c.state === 'open' || c.state === 'probing')
+    const stopping = own.find(stops)
     if (stopping !== undefined) {
       considered.push({
         seat: id,
@@ -1152,6 +1171,8 @@ function describeStop(c: Condition): string {
   const next =
     c.state === 'probing'
       ? 'one item is running to find out whether it still holds'
+      : c.state === 'judging'
+      ? 'one item ran without meeting it, and the log is read again before it is cleared'
       : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`
   const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
   return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
@@ -1414,8 +1435,8 @@ export function renderBudget(
             : `${''.padEnd(WIDTH.seat)} !  \`${c.key}\` has served its cooldown, and its probe waits ` +
               "until the seat's usage can be read",
       )
-  const stops = (id: string): boolean =>
-    conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && (c.state === 'open' || c.state === 'probing'))
+  const stopped = (id: string): boolean =>
+    conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
 
   for (const r of readings) {
     if (r.usage === undefined) {
@@ -1431,7 +1452,7 @@ export function renderBudget(
         // its operator to the wrong fix. A condition only due a probe replaces nothing, since the
         // gate passes the seat over for its reading.
         const refusal = conditionLines(r.seat.id, false)
-        if (stops(r.seat.id) && r.fingerprint !== undefined) {
+        if (stopped(r.seat.id) && r.fingerprint !== undefined) {
           lines.push(`${r.seat.id.padEnd(WIDTH.seat)} —  no reading: ${r.error ?? 'unreadable'}`, ...refusal)
           continue
         }

@@ -1,12 +1,12 @@
 ## 1. Reading the log
 
-- [ ] 1.1 Give every probe row an identifier unique to it, and have a void row name the probe
+- [x] 1.1 Give every probe row an identifier unique to it, and have a void row name the probe
       row it ends
-- [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that holds
+- [x] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that holds
       the condition's scope. That row's hold stops new claims in the scope, save its own probe item,
       and new bids there, and nothing else, until the row ends (test: *A held scope stops claims and
-      bids, nothing else*). That row is the first unended probe row, in storage order, of an earlier
-      cooldown, where such an unended row exists (task 1.4a); otherwise it is found among the probe
+      bids, nothing else*). There are two cases. Where an earlier cooldown has an unended probe row,
+      the row is the first such in storage order (task 1.4a). Otherwise it is found among the probe
       rows of the current cooldown, those whose named occurrence row (task 2.13) is the current
       cooldown's occurrence row or the other meeting run row counted as the same recurrence (task
       2.14): the first of them, in storage order, that has not ended by any of the ends *What ends a
@@ -59,7 +59,7 @@
       answer marked `truncated` counts as unreadable, so the read fails whole, as `src/github.ts`
       already refuses a truncated tree. Test: *A log of more than 1,000 partitions is listed
       whole*
-- [ ] 1.3 A void row ends only the probe row it names, wherever the void row lands; a probe item's
+- [x] 1.3 A void row ends only the probe row it names, wherever the void row lands; a probe item's
       run row carries the identifier of each probe row by which the Igor running the item took it,
       and can end no other probe row. Every row the run writes, at any of its steps, carries those
       identifiers. For each probe row, `conditionOf` takes the first of the run's rows after it in
@@ -68,7 +68,7 @@
       condition as nothing, whether or not the condition has cleared since. Tests: *A probe run's
       later meeting row starts no cooldown* and *A probe run's later row filed after a clearing
       judgement counts as nothing*
-- [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row
+- [x] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row
       filed after the probe row and a void row naming it, whichever Igor appended that void row.
       Keep no record of what an earlier read showed: another end that *What ends a probe row* lists
       counts only while the log holds neither row. One end is excepted: a clear without a probe can
@@ -79,9 +79,9 @@
       a lapse settles nothing*, *A run row filed late ahead of the void row is its probe row's end*,
       *A run row that lands after another end was read is the end* and *A run row that lands before
       any void row settles*
-- [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
+- [x] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
-- [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
+- [x] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
       the row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown
       decides, so none of its probe items is taken or judged meanwhile. Tests: *A probe row of
       an earlier cooldown holds the scope after a later occurrence*. A probe is due only while
@@ -169,12 +169,12 @@
       settle interval, by the judging Igor's clock, after its first read that showed a probe run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
       settle interval judges nothing* and *A judging read that fails judges nothing*
-- [ ] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
+- [x] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
       occurrence's cooldown whatever its storage order. `conditionOf` takes each probe row's
       cooldown from the occurrence row it names, not from where it sits after the last
       occurrence, both to pick the deciding probe row and to judge and list probe rows.
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
-- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is
+- [x] 2.14 Give every run row and `check` row an identifier unique to the row when it is
       written, in the append path every writer shares. Rows other changes add carry one too: #175's
       further `check` rows, beside those `serve`'s App-credential check already writes, and #173's
       run rows; on `main` a `SpendRecord` (`src/budget.ts`)
@@ -190,7 +190,7 @@
       whatever row started the cooldown, including a `check` row or the run row that opened the
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
-- [ ] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
+- [x] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
       only a probe item's run row that is its probe row's end. Two kinds of row clear it at once,
       as a clear without a probe, ending the condition's probe rows: a row carrying a new
       discriminator, and a row that another requirement says clears it at once. No requirement of
@@ -238,9 +238,9 @@
       stop that lands before the push stops the push*, *A failed read before a write ends the
       run as a handoff*, *A write made before the stop is read stays made* and *The handoff of a
       run a stop ends waits on no read*
-- [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
-      log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
-      nor counts in one; a run or void row of such a probe row is its end, whether it landed before
+- [x] 2.19 In `probeRunning` and `conditionOf`, where the row a probe row names as its occurrence row
+      neither starts a cooldown nor counts in one, end the probe row, settling nothing, if the log
+      has no run or void row for it; a run or void row of such a probe row is its end, whether it landed before
       or after a read showed the occurrence row undone. Where that end is a run row that met the
       condition, it opens the condition at its own place in storage order and starts a new cooldown,
       unless the condition is already open there, where it counts as nothing. Where a meeting
@@ -249,7 +249,7 @@
       Tests: *A probe row ends when a row filed late undoes its occurrence row*, *A meeting probe run
       row that stands opens the condition again*, *A meeting probe run row that lands later opens the
       condition too*, *One such run row is enough* and *A second meeting run row counts as nothing*
-- [ ] 2.20 Leave the Igor-scoped App-credential condition out of every rule for conditions
+- [x] 2.20 Leave the Igor-scoped App-credential condition out of every rule for conditions
       that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
       writes still clears it. Test: *An accepted App credential
       clears its condition*
@@ -264,7 +264,7 @@
       wait `work-claiming` sets after a person's stop. Tests:
       *A probe item a person stops settles nothing* and *A run a person stops leaves a condition's
       count as it was*
-- [ ] 2.22 In `conditionOf`, count a probe item's run as one that observed nothing where the limit
+- [x] 2.22 In `conditionOf`, count a probe item's run as one that observed nothing where the limit
       on a worker's silence, or the limit on its whole run, killed the worker before the model
       answered it. Its run row ends its probe rows, and neither meets nor clears the conditions they
       name. Tell such a run by two things its row shows: `usage.assistantTurns` is 0, and the row

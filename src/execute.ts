@@ -127,6 +127,8 @@ export interface ExecutionResult {
    * run is an outcome only of a condition it meets, never evidence that one has cleared.
    */
   workerless?: true
+  /** The probe rows by which the Igor took the item, each of which the run's row ends. */
+  probes?: readonly string[]
   /** Only on a budget stop or a failure. */
   terminalReason?: string
   /**
@@ -2207,6 +2209,7 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.probes === undefined || result.probes.length === 0 ? {} : { probes: result.probes }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },
