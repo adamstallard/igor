@@ -42,13 +42,6 @@ never by a probe item or after a cooldown.
 - **AND** the condition records the fault, names its cure, and is reported like any other
   condition
 
-#### Scenario: A rule using the kind states only its own particulars
-
-- **WHEN** a rule opens a condition of this kind
-- **THEN** it cites this requirement and states only what is read, what counts as failing, how
-  many failing reads in a row open the condition, what the condition is on and, where it is not
-  every passing read, which later reads clear it
-
 ### Requirement: A rule may name the reads that clear its read-cleared condition
 
 As an exception to *A read-cleared condition opens on a failing read and clears on a passing one*,
@@ -64,9 +57,10 @@ pass.
 
 ### Requirement: A read-cleared condition's count is fixed by its rule
 
-As an exception to *Conditions are counted, not graded* and *No recurrence count or cooldown is
-fixed here*, the number of failing reads that opens a read-cleared condition SHALL be fixed by the
-rule that uses it, not configured, and the condition SHALL stop no scope however often it recurs.
+As an exception to *A condition that recurs stops the affected scope from taking new work*,
+*Conditions are counted, not graded* and *No recurrence count or cooldown is fixed here*, the number
+of failing reads that opens a read-cleared condition SHALL be fixed by the rule that uses it, not
+configured, and the condition SHALL stop no scope however often it recurs.
 
 #### Scenario: A configured threshold does not delay a read-cleared condition
 
@@ -126,11 +120,14 @@ refused credential alone.
 
 ### Requirement: A condition that recurs stops the affected scope from taking new work
 
-Where the same cure key is recorded as the cause of a handoff repeatedly, the scope that key names
-SHALL stop taking new items until the condition clears, and SHALL say which key stopped it and what
-would cure it. Recurrence is the trigger, with two exceptions. A refused GitHub App credential opens
-on its first occurrence and stops the Igor, as `app-identity` requires. A read-cleared condition
-opens on as many failing reads in a row as its rule sets, one where it sets none, and stops nothing.
+Where handoffs repeatedly record one *cure key*, which names what would cure the fault and so the
+scope it affects, that scope SHALL stop taking new items until the condition clears. Its Igors SHALL
+say which key stopped it and its cure.
+
+A first occurrence opens no condition, with three exceptions. A refused GitHub App credential opens
+the Igor-scoped condition, as the Igor can do no work. One probe run that shows the fault can open a
+condition, as *A probe row a run or void row ended keeps that end* says. A read-cleared condition
+follows its own rules.
 
 #### Scenario: A recurring condition stops the scope
 
@@ -139,9 +136,8 @@ opens on as many failing reads in a row as its rule sets, one where it sets none
 
 #### Scenario: A first occurrence is not a condition
 
-- **WHEN** a cure key is recorded for the first time, other than a refused App credential or a
-  read-cleared condition
-- **THEN** work continues, because one occurrence is what finds the cure
+- **WHEN** a cure key is recorded for the first time, and none of the three exceptions holds
+- **THEN** the scope goes on taking items
 
 #### Scenario: A refused App credential stops at once
 
@@ -151,8 +147,8 @@ opens on as many failing reads in a row as its rule sets, one where it sets none
 #### Scenario: The stop names its cure
 
 - **WHEN** a scope stops on a condition
-- **THEN** it states the cure key and what changing it would take, rather than reporting itself
-  unavailable
+- **THEN** its Igor's report gives the cure key and what a person would have to change, and does not
+  say only that the scope is unavailable
 
 #### Scenario: The record says which kind of idle this is
 

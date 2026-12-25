@@ -39,6 +39,16 @@ validation and SHALL NOT check again.
 - **WHEN** the two match
 - **THEN** no finding about the key is reported
 
+### Requirement: A seat file with the wrong extension is a finding
+
+`igor doctor` SHALL report a finding for each file in `seats/` whose name ends in `.yml`, saying
+that it declares no seat and that renaming it to end in `.yaml` is the remedy.
+
+#### Scenario: A `.yml` seat file is reported
+
+- **WHEN** the lore repository holds `seats/bob.yml`
+- **THEN** it is reported as a finding, naming `seats/bob.yml` and `seats/bob.yaml`
+
 ### Requirement: The check says whether seat owners are told of changes to their seat files
 
 Where the lore repository has a seat file, `igor doctor` SHALL report a finding where the default

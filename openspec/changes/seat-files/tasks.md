@@ -48,6 +48,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       seats/<file>: the filename is the seat's id, so a seat file does not declare `id`
       seats/<file>: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit
+      seats/<id>.yaml: `reserve` is <given>. It must be a number from 0 to 1, the share of each window that Igors leave for you
       seats/<id>.yaml: `roles` is required: the list of roles this seat serves, which may be empty
       seats/<id>.yaml lists role "<role>", which has no file under roles/. The roles that have one: <names>
       seats/<id>.yaml lists "<role>", the org base, which is not a role a seat serves. Roles: <names>
@@ -77,7 +78,7 @@ contradicts it, and then `design.md` records the measurement.
       lore checkout is refused at load, worded so:
 
       ```
-      seatKey <path> is inside the lore repository. The private key must live outside it: committed, it is public, and uncommitted, it is discarded when the checkout is reset.
+      seatKey <path> is inside the lore repository. The private key must live outside it: a file inside the repository can be committed, and everyone who can read the repository could then read the key.
       ```
 - [ ] 2.4 `Config.budget` is filled from the seat files at load, so callers of `config.budget` keep
       working
@@ -265,8 +266,8 @@ contradicts it, and then `design.md` records the measurement.
       runs `claude` as, and no seat serving the role, a cycle makes no model call; with a seat, every call carries
       that seat's token, #174's startup skills check included, which under `igor serve` is the
       first probe of a seat when one is due (proposal, decision 42). The reset
-      that removes a stored login from a worker's home is #174's and #175's. Under `igor serve`
-      no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code 2.1.303 does
+      that removes a stored login from a worker's home is #174's and #175's. Task 3.12 confirms that
+      under `igor serve` no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code 2.1.303 does
       not prefer a stored login over the token in the environment. Were a version to, a call would
       spend the developer's own login, which is accepted (proposal, decision 45), and nothing works
       around it
@@ -310,7 +311,10 @@ contradicts it, and then `design.md` records the measurement.
 
       ```
       <seat> has <n> points of headroom, the most of the seats serving <role> (next: <seat2>, <m>)
+      <seat> has <n> points of headroom, and is the only seat <role> can draw on now
       <seat> and <seat2> both have <n> points of headroom; <seat>'s week resets sooner
+      <seat> and <seat2> both have <n> points of headroom; only <seat>'s week has a known reset
+      <seat> and <seat2> both have <n> points of headroom, and neither's week is known to reset sooner; <seat> comes first by id
       ```
 
 - [ ] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat stops
@@ -451,6 +455,8 @@ first.
       with a test for each of its scenarios. A key file the person running the check cannot read
       is reported unchecked with the reason, the way `check-a-lore-repository` reports a check it
       cannot make
+- [ ] 8.1a The wrong extension, per *A seat file with the wrong extension is a finding*, with a test
+      for its scenario
 - [ ] 8.2 The notice workflow, per *The check says whether seat owners are told of changes to
       their seat files* and *A failed seat-notice run is reported while it can be re-run*,
       with a test for each scenario of both. Read the workflow file from the default branch,
@@ -545,6 +551,8 @@ leaks.
     `/etc/igor/env`; a secret store's output goes there too. Give the steps for creating the
     token, as 9.5 gives them: `claude setup-token`, signed in with the Claude account whose
     subscription the seat is
+  - **A token on your own machine:** the shell wrapper that reads a token from a keychain into the
+    environment of one `igor` process, moved here from *Keeping the token out of your shells*
   - **The first seat, for an organization with no lenders:** Igor never uses a stored Claude
     login, so nothing runs until a seat file lists each role. The operator creates a token from
     the organization's own subscription and declares it by hand, as above, or lends it with
@@ -617,7 +625,7 @@ leaks.
 - [ ] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
       line (#143) and choice by headroom, with no pool and no listed order
 - [ ] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
-      environment, with the shell wrapper `docs/deployment.md` already has; `token_command` and
+      environment, with the shell wrapper `docs/deployment.md` keeps (9.3); `token_command` and
       `token_file` go. *Budgets* loses `pools:` and `pool:engineering`, and its sample `igor budget`
       output loses the `pool engineering:` line, and its `dedicated: true` seat goes. The note
       "(#148 replaces `pools:` …)" goes, since it describes this change as future. The install
@@ -933,8 +941,7 @@ its requirements and adds requirements that except four others. Build each again
 - [ ] 13.1 Archive in the order issue #204 holds, so that this change's `MODIFIED` blocks apply
       to #101's and #143's in-force text and its `setup-check` delta finds #113's requirements
       (proposal, decision 32). Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
-      that contradicts #143 between the two archives, which #143's decision 16 lists, needs no
-      action
+      that contradicts #143 between the two archives needs no action
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios

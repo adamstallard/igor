@@ -77,11 +77,12 @@ all, and where a reset is known it SHALL state when capacity returns.
 
 ### Requirement: A candidate left untriaged is not a candidate triage decided about
 
-Each candidate that reaches the model stage with no model call made about it, for any reason,
-SHALL be recorded as untriaged, with the reason, and SHALL hold its source's watermark back so the
-next cycle with capacity considers it again. It MUST NOT be recorded as a skip, nor suppressed on
-any ground. Where the cycle's cap on model calls is the reason, those left SHALL be the newest.
-An untriaged candidate tied on `updatedAt` with one its own source triaged SHALL NOT hold the watermark back.
+Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
+untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as a
+skip, nor suppressed on any ground but one: an untriaged candidate sharing its `updatedAt` with one
+its own source triaged that cycle SHALL be dropped. The watermark then passes it, and it returns
+only if it changes. Where a cycle's cap on model calls is the cause, those left over SHALL be the
+newest.
 
 #### Scenario: Untriaged is not decided
 

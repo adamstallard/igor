@@ -189,8 +189,8 @@ digits and hyphens, so no two ids map to the same name.
 
 ### A malformed seat file takes only its own seat out
 
-A seat file with an unknown key, an `id` field, a role that has no file, no token, or YAML that
-does not parse takes only its own seat out. Its seat is under the read-cleared
+A seat file takes only its own seat out where it names no token, has an unknown key, an `id` field or
+a reserve outside 0 to 1, lists a role that has no file, or does not parse as YAML. Its seat is under the read-cleared
 condition `seat:<id>:file`, and the configuration loads, so roles with other seats keep working.
 Refusing the whole configuration instead would stop every role at start, and under `lore-pull`
 (#208) refuse the whole pull, for one file.

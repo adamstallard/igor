@@ -166,8 +166,8 @@ The lines above give the order the specs archive in. The code of #175 is built a
 
 34. **A removed seat file always takes effect**. When a lore pull removes a
     seat file, the removal applies even if the rest of the pull is refused for failing the
-    startup checks, a refusal #176's body records. Igor drops the
-    seat's decrypted token from memory, gives the seat to no new worker, and kills any worker
+    *startup checks*, the checks a starting process makes. #176's body records that refusal.
+    Igor drops the seat's decrypted token from memory, gives the seat to no new worker, and kills any worker
     using it, the `claude -p` child and every process its worker user owns, handing off each
     item. The Igor process keeps running. Igor cannot recall copies: a worker that held the
     token could have saved or sent it, and the encrypted file stays in git history. So the
@@ -300,8 +300,8 @@ Smaller choices, which no longer wait for Adam's approval (`design.md`, *Settled
 53. **`owner` is optional in a seat file.** A file without one is accepted; no change to it
     mentions anyone, and its condition report says the operator re-lends the seat or removes the
     file.
-54. **A `seatKey` inside the lore checkout is refused at load.** A key there is either committed,
-    and so public, or discarded when `lore-pull` (#208) resets the checkout to a commit.
+54. **A `seatKey` inside the lore checkout is refused at load.** A key there can be
+    committed, and everyone who can read the repository could then read it.
 55. **`igor seat add` prints the lore repository it will use before reading the token**, and
     which remote it came from where it inferred it, so a clone whose `upstream` points elsewhere
     does not receive the token unnoticed.
@@ -432,8 +432,8 @@ Further answers:
 82. **#143 and this change archive one by one, in issue #204's order**, each in its own commit;
     issue #148's note of 2026-10-18 withdrew the plan to archive the two in one. Between #143's
     archive and this change's, in-force text that only this change replaces contradicts #143,
-        such as the pool requirement naming `capacity_estimate`, which #143 removes (#143's decision
-    16 lists the passages). Igor's code does not read the specs, so that affects no running code.
+    such as the pool requirement naming `capacity_estimate`, a key #143 removes. Igor's code does
+    not read the specs, so that affects no running code.
     *Rejected:* one commit archiving both and the seven changes #204 places between them. A change
     archives only once its code is built, so #143's archive would wait for all eight.
 83. **`budget_share`, the role key giving the most of a window a role may spend, caps a role's
@@ -509,8 +509,6 @@ Further answers:
 
 
 - **Findings of a consistency read after decision 77, still open.** None is fixed here, and none blocks approving the rules above.
-  - *Startup checks* is defined here and in #208 with different scopes; one should cite the
-    other.
   - No scenario covers `igor budget` showing a malformed file's refusal, or `igor budget`
     showing a lent seat as "not checked" (decision 51) while `seat:<id>:decrypt` is open on it.
   - Rationale and rejected alternatives sit inside `seat-budget` requirement text, such as why
@@ -520,14 +518,13 @@ Further answers:
     pull request from a fork. If it never can, every push to such a pull request compares
     against the base, and *A push that leaves the seat files alone mentions nobody* fails for
     forks. It needs a measurement task.
-  - For the author: the reason given for refusing a `seatKey` inside the checkout names a
-    reset #208 never makes; `igor doctor` and `igor budget` print a seat file's `owner`
-    value, against decision 48; a `seats/` holding only malformed files is both "no
+  - Smaller points: `igor doctor` and `igor budget` print a seat file's `owner` value even where
+    it lacks a GitHub login's form, against decision 48; a `seats/` holding only malformed files is both "no
     seats declared" and "a malformed file present";
     #174's startup skills check and the stored-login preference are stated both here and in #174,
-    so the two copies can drift apart; task 9.9
-    points at a wrapper task 9.3 removes; the revocation and the absent stored login are stated as known in
-    requirement and deliverable text while tasks 1.3 and 3.12 are open; several SHALLs lack a
+    so the two copies can drift apart; requirement and
+    deliverable text states as fact that a revoked token is refused, which task 1.3 has yet to
+    measure; several SHALLs lack a
     scenario; and some requirement text carries rejected alternatives. #188's scenario on
     `token_file` tests a key this change removes, for #188 to fix.
 
