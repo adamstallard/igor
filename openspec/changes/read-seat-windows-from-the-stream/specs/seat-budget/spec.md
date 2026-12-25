@@ -935,11 +935,6 @@ figure, and neither a usage figure nor a capacity SHALL be configured.
 - **THEN** the reading is taken using that token
 - **AND** the figure therefore describes that seat and no other
 
-#### Scenario: A configured capacity is refused
-
-- **WHEN** a seat declares `capacity_estimate`
-- **THEN** the seat's configuration is refused, naming the key, as any key Igor does not read is
-
 ### Requirement: A seat whose token is missing is reported unreadable
 
 A seat whose named token is not available SHALL be reported unreadable, and no other credential
@@ -1258,10 +1253,6 @@ keep every other rule and scenario, and remove `capacity_estimate`, which is no 
 
 **Reason**: Under the moving line a reserved seat starts on a reading, which a seat probe
 supplies, so no declared capacity is needed, and `capacity_estimate` is no longer a seat key.
-
-**Migration**: A seat declaring `capacity_estimate` is refused, as any key nobody reads is (the
-scenario *A configured capacity is refused* of *A seat's fullness is read from the seat, not
-supplied by a person*).
 
 ### Requirement: Recorded spend attributes a seat between its roles
 
