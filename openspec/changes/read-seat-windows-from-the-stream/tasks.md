@@ -542,9 +542,10 @@ The docs on this branch already describe the behaviour once this change's implem
 the stream reading, the probe, the line, a role's reserve, and no dollar bound, `igor observe` or
 `capacity_estimate`. They carry no "not built" or "until it ships" wording, and none is added.
 
-- [ ] 10.1 Verify `README.md` Budgets, `docs/seats.md` and `docs/deployment.md` step 4 against
-      the implementation, and correct any statement it makes untrue, including what 1.1 decides
-      about the seat probe
+- [ ] 10.1 Check the docs below against the implementation, what they say about the seat probe
+      included, and correct any statement that does not match the implementation: `README.md`
+      *Budgets*; `docs/seats.md`; and, in `docs/deployment.md`, step 4 of *Adding a seat somebody
+      has given you* and *When a seat token expires*
 - [ ] 10.2 Verify `docs/architecture.md` §6.3, §6.3.1, §6.3.3 (*What Igor does with it*), §6.3.4
       and §6.5 the same way
 - [ ] 10.3 Replace the example `igor budget` output in `README.md` with output the implementation

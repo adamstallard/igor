@@ -285,6 +285,12 @@ this machine could not read. While it is stopped, one item is let through after 
 test whether the provider still refuses that credential, and `igor budget --credentials` prints
 which credential resolves and when that item is due.
 
+That item is not the only test. While the seat is stopped, `igor serve` also tests the credential
+once an hour, with one minimal call on the seat. A reading of the seat's usage in the answer is
+the sign that the provider accepted the credential: the stop then clears at once, without
+waiting for the item. Any other answer leaves the seat stopped. When the call is due sooner than
+the item, `igor budget --credentials` prints the call's time instead.
+
 To rotate, the seat's owner runs `claude setup-token` again, signed in as that seat, and you
 store the new token as in step 2 of *Before it can run*. You do not wait for the test item: the
 seat is chosen again on the next cycle, because Igor reads the new token, sees a credential the
