@@ -112,12 +112,11 @@ Terms used below:
     0.9); staging before the kill and the link checks, which runs `git add` over the worker's
     files before the checks see them; and the steps signing for themselves, as a user that cannot
     write the Igor's index.
-13. **A changed submodule pointer is published as a pointer**. A changed gitlink, mode `160000`,
-    is published as the commit it names, read as #137 reads it, from `git diff --raw` against the
-    Igor's index, and the Igor runs no git command in the submodule. Its git calls pass
-    `--ignore-submodules=dirty`, not `=all`, so the status read still reports a moved gitlink but
-    never reads a submodule's working tree. A nested repository with working content still stops
-    the run.
+13. **The Igor runs no git command in a submodule, and #137 (`carry-what-a-tree-holds`) decides the
+    rest**: how a changed submodule is published, and which nested repositories and submodules
+    stop a run. The Igor's git calls pass `--ignore-submodules=dirty`, which keeps git out
+    of a submodule's working tree. They don't pass `--ignore-submodules=all`, which
+    would also hide that the worker moved a submodule to another commit.
 14. **The worker user's home lasts across runs; only `~/.claude` and `~/.claude.json` are reset
     before each model step, never between one step's own calls, from a template built into Igor,
     keeping nothing of what was there** (the reset keeps no stored login, decision 21). #174
@@ -288,8 +287,9 @@ Terms used below:
     directory's, which under `igor serve` defines none and the worker cannot write. Under `igor
     run` the git directory sits inside the tree and the worker, as the same user, can write a
     filter into it, as it can anything the person can. The clone and checkout run the same way, so
-    an LFS file is checked out and published as its pointer, and #137's scenario *No filter driver
-    runs* requires staging to store that pointer.
+    an LFS file is checked out as its pointer and stays that pointer unless the worker changes it. No
+    filter from the service user's or the system's configuration runs on a file the worker changed.
+    Git's built-in conversions, such as `eol`, still apply.
 34. **The in-force ambient login stands until #171 archives**. In-force
     `seat-budget` still lets a seat name no token and lets an organization with no seats run on
     the ambient login; #171 removes both and archives after this change, in the order issue
@@ -615,8 +615,9 @@ that doesn't depend on Claude Code enforcing anything.
   write an index copy in the outbox, and the Igor reads changes against its own index.
 - **Nothing the worker writes is run or followed by the Igor.** The Igor runs git in a tree with
   hooks, fsmonitor and submodule recursion off, reads no system or global git configuration
-  (decision 33), and follows no symbolic link (decision 18). A nested repository, or a file the
-  Igor cannot read, stops a run that still holds its claim on the item, as #137 and #120 have it.
+  (decision 33), and follows no symbolic link (decision 18). #120 says
+  what a file the Igor cannot read does to a run, and #137 says when a nested repository or a
+  submodule stops one.
   A path beneath a link, or a changed file with more than one hard link, stops any run, even one
   that lost its claim. It publishes a changed link or gitlink as #137 does (decisions 9 and 13).
   These checks, and every read and staging, come only after every model step started before them

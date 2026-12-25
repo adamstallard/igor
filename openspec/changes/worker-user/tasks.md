@@ -27,8 +27,9 @@
       cycle's start* and of *A cycle-start check is logged only where it clears the condition*
       (proposal, decisions 31 and 53)
 - [ ] 0.4 #137 (`carry-what-a-tree-holds`) is built before this change (issue #204). Build 3.3's
-      publishing of a changed link as a link, and 3.1's publishing of a changed gitlink as a
-      pointer, on #137's code. If #137 has not merged when gate two starts, stop and ask Adam.
+      publishing of a changed link as a link, on #137's code, which also decides when a nested
+      repository or a submodule stops a run (3.1). If #137 has not merged when gate two
+      starts, stop and ask Adam.
 - [ ] 0.5 If #153 (`signed-publishing`) has merged, its model steps go through 1.4, and the Igor
       runs prose's first call and makes its trailers as 2.5 says. If not, file an issue asking
       #153 to run its steps through this change's spawn, to have them edit and run no signing
@@ -217,20 +218,16 @@
 - [ ] 3.1 Every git command the Igor runs in a tree passes `-c core.hooksPath=/dev/null -c
       core.fsmonitor=false -c submodule.recurse=false`, and `--ignore-submodules=dirty` where the
       command takes it, in both modes, so the status read still reports a moved gitlink while
-      never reading a submodule's working tree. A changed path that holds its own `.git` with
-      working content is left out of what a run that lost its claim offers, as #137 has it, and
-      stops a run that holds its claim before publishing, with this reason (verbatim; Adam may
-      reword):
-
-      ```
-      `<path>` is a nested repository, and Igor reads none a worker made, so nothing was published
-      ```
-
-      A changed path the Igor's index holds as a gitlink is a submodule, not a nested repository: it
-      never stops the run, whatever its directory holds. It is published as the commit it names,
-      read the way #137 reads it, from `git diff --raw` against the Igor's index, with no git
-      command run inside the submodule's directory, on #137's code (0.4). Test: a moved gitlink
-      appears in the status read and the artifact.
+      never reading a submodule's working tree. No git command runs inside a submodule's
+      directory. So the Igor stages a changed submodule with `git update-index -- <path>`, never
+      `git add`. The first staging of a moved submodule puts its new commit in the index. A second
+      `git add` of it, when the index already names that commit, runs `git status` inside the
+      submodule, and that ran a filter defined in the submodule's own configuration (measured with
+      git 2.56.0). `git update-index` staged the same commit and ran
+      nothing. #137's code (0.4) decides which nested repositories and submodules stop a run, what
+      the run then says, and how a changed submodule is published. Tests: a moved
+      gitlink appears in the status read; and a second staging of a moved
+      submodule, whose own configuration defines a filter, does not run the filter.
 - [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started so
       far to exit, and then kills every process the worker user owns (4.1). It then runs 3.3's
       checks and stages the changed paths in its own index. After the last model step and the last
@@ -265,7 +262,7 @@
       For more than one path, the paths are listed separated by commas, "is" becomes "are" and
       "lies" becomes "lie", as the existing stop for a path that is not text does
       (`src/execute.ts`). Every
-      `<path>` in these reasons, and in 3.1's, is escaped for a code span with `quoteName`'s
+      `<path>` in these reasons is escaped for a code span with `quoteName`'s
       escaping (`src/worktree.ts`): the worker chooses the names, and a backtick in one would
       otherwise end the span.
 - [ ] 3.4 Every file the Igor reads from the tree or the outbox, the declaration file
@@ -287,11 +284,10 @@
 
 - [ ] 3.5 Tests, in both modes: a hook and a `core.fsmonitor` setting in the tree do not run; a
       link to a file outside the tree is published as a link to that path, and that file's content
-      is in no `ChangedFile`, reason or record; a file under a linked directory stops the run; a
-      link a model step made after the worker is seen; a file with mode `000` stops the run; a
-      linked declaration file is not read; a nested repository whose configuration defines a filter
-      stops the run and its filter does not run; a moved gitlink is published as a pointer, with no
-      git command run inside the submodule; a check that rewrites a changed file and tries to write
+      is in no `ChangedFile`, reason or record; a file under a linked directory stops the run; the Igor's checks catch a link that a model step made after the worker exited; a file with mode `000` stops a run that holds its claim; a declaration
+      file that is a symbolic link is not read and stops the run; the filter that a nested
+      repository's configuration defines does not run; with a moved gitlink, no git command runs inside the
+      submodule; a check that rewrites a changed file and tries to write
       the git directory leaves the recorded tree object unchanged, and that tree is published; a
       file with a link count of 2 stops the run; a declaration file with a link count of 2 is not
       read and stops the run; a declaration file that is a FIFO is never opened and stops the run;
@@ -302,7 +298,8 @@
       `CloneProvider.provision` included, and every prose and bug-hunter script it runs (2.5),
       runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, so no filter a
       worker's `.gitattributes` names is defined for them (proposal, decision
-      33). A Git LFS file is then checked out, read and published as its pointer. A call that
+      33). A Git LFS file is then checked out and read as its pointer, and stays that pointer
+      unless the worker changes it. A call that
       needs a committer identity, such as `ClonedTree.merge()`'s `git merge`, passes the
       Igor's with `-c user.name=… -c user.email=…`, since neither the system nor the global
       configuration supplies one. The signing scripts work under both variables (`design.md`,

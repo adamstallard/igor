@@ -228,10 +228,10 @@ affects only the worker.
   configuration left is the Igor's own git directory's, which defines no driver and which the
   worker cannot write; under `igor run` the worker, as the same user, can write it. Leaving out
   the system and global configuration, in both modes, has two costs. A Git LFS repository is not
-  supported until a change defines filters the Igor trusts: an LFS file is checked out, read and
-  published as its pointer. And no other clean filter runs either: git applies only its built-in
-  conversions, such as `eol`, to a published file, as #137's scenario *No filter driver runs* has
-  it.
+  supported until a change defines filters the Igor trusts: an LFS file is checked out and read as
+  its pointer, and stays that pointer unless the worker changes it. And no other filter that the
+  system or global configuration defines runs on a published file either. Git's built-in
+  conversions, such as `eol`, still apply, as #137's scenario *No filter driver runs* has it.
 
   The checkout leaves out the global configuration for a reason of its own: a checkout with it,
   as `main` makes one, runs LFS's smudge filter and writes each file's real content, and a later
@@ -239,11 +239,12 @@ affects only the worker.
   without it leaves pointers, which every later read agrees with.
 - **A nested repository** is the exception: its own `.git/config` is the worker's, and git in
   the outer tree can recurse into it and run a filter that file defines. Hence the submodule
-  flags, and a changed path that holds its own `.git` with working content stops the run,
-  naming it.
-- **A changed submodule pointer is published as a pointer.** #137 publishes a gitlink, mode
-  `160000`, as the commit it names. The Igor never enters the submodule's directory or runs git
-  in it. #137 is built first (*The Igor reads changes without following links*).
+  flags. #137 (`carry-what-a-tree-holds`) says when a nested repository, one the
+  worker made in the tree, stops the run.
+- **The Igor never enters the directory of a submodule, a repository the tree tracks, or runs git in
+  it.** So it stages a changed submodule with `git update-index`, because `git add` can run `git
+  status` inside the submodule (task 3.1). How the staged submodule is then published is for #137,
+  which is built first.
 - The Igor does not run `npm`, `node` or any command in the tree. Only the worker user does.
 
 #153's model steps that have no tree, such as one writing a pull request description, run as the
@@ -369,7 +370,7 @@ key.
 On `main`, `createBranchWithFiles` and `commitOnBranch` in `src/github.ts`, the two functions
 that publish an artifact, send each path as a regular file, mode `100644` or `100755`. Issue #204
 orders #137 to be built and archived before this change (task 0.4), so every build of this
-change publishes links and gitlinks as #137 does, and the spec names no stop for either.
+change publishes links and gitlinks as #137 does.
 
 ### Kill, release and sweep act as the worker where they must
 
