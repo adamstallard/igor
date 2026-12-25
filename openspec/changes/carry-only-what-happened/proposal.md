@@ -7,12 +7,13 @@ Igor's code nor the code host refuses either artifact.
 
 ## What Changes
 
-- `task-execution` gains three requirements: (1) the commit published as an artifact writes a
-  file or removes a path only where the worker changed that path, or where a merge of the base
-  branch, made by execution, changed it; (2) a file that the read of the working tree reports
-  under two names that differ only in Unicode normalisation is written once in that commit,
-  under the name git's index holds; (3) a file that the worker left alone keeps the blob
-  git's index held for it when the worker started, even where git would now store it with other
-  line endings. The third is an exception to *An artifact carries a changed path as the tree
-  holds it*, a requirement that another OpenSpec change, `carry-what-a-tree-holds` (pull
-  request #137), adds.
+- `task-execution` gains three requirements: (1) the commit published as an artifact writes or
+  removes a path only where the worker changed that path, or where a merge of the base branch,
+  made by execution, changed it; (2) a file that the read of the working tree reports under a
+  name that differs only in Unicode normalisation from the one git's index held, whether or not
+  it reports the indexed name too, is written at most once in that commit, under the name the
+  index held after any merge and before the worker started; (3) a file that the worker left
+  alone keeps the blob git's index held for it after any merge and before the worker started,
+  even where git would store it with other line endings, as after a new `.gitattributes` line,
+  or refuse to store it. The third is an exception to three requirements that another OpenSpec
+  change, `carry-what-a-tree-holds` (pull request #137), adds.
