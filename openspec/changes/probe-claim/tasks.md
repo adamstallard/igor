@@ -252,6 +252,17 @@
       that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
       writes still clears it. Test: *An accepted App credential
       clears its condition*
+- [ ] 2.21 Set `stopped`, the field of task 2.16, also on the row of a run that a person's stop of
+      its item ended. Set it in one place in `src/loop.ts`, wherever `runItem` returns its existing
+      outcome `stopped` for a run that has a row to write. That covers a run whose worker was killed and whose
+      working tree then could not be read, for which `runItem` builds a result of its own. As in
+      task 2.16, the row carries the identifiers of the run's probe rows, so it ends them, and
+      `conditionOf` counts it as nothing. The handoff and the change to `shouldDefer` in task 2.16
+      are not for such a run: as on `main`, its Igor answers the person with a comment saying it
+      stopped, gives the claim back, and leaves the item alone for the
+      wait `work-claiming` sets after a person's stop. Tests:
+      *A probe item a person stops settles nothing* and *A run a person stops leaves a condition's
+      count as it was*
 
 ## 3. Tests
 
@@ -260,6 +271,11 @@
 - [ ] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
       `work-claiming`, with its `@scenario` tag. A scenario that already has a tagged test on `main`
       needs no second one
+- [ ] 3.3 Build the test of *A probe item a person stops settles nothing* from the one in the body
+      of [#282](https://github.com/adamstallard/igor/issues/282). That test has two cases, and the
+      one where a person stops the probe item fails on `main`. Adapt it to this change: a clock the test controls, since a bid
+      now waits 5 minutes 30 seconds; rows that carry their identifiers; and a check of each
+      result the scenario lists
 
 ## 4. Coordination and measurement
 

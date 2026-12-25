@@ -8,8 +8,8 @@
 (* is a row in the execution log", "A probe row that the judgement row    *)
 (* leaves out has ended", "A run row settles only as                      *)
 (* its probe row's end", "In a stopped scope, only probe runs settle its  *)
-(* condition" and "A stop ends the runs under way in its scope as        *)
-(* handoffs".                                                             *)
+(* condition" and "A run row marked as ended by a stop counts as          *)
+(* nothing".                                                              *)
 (*                                                                        *)
 (* Two probe items of one cooldown can run at once in three ways. At      *)
 (* midnight a probe row lands late, in the earlier day's partition, so    *)
@@ -66,8 +66,8 @@
 (* wrote before its Igor read that the condition had stopped the scope,   *)
 (* which "In a stopped scope, only probe runs settle its condition" has   *)
 (* count as nothing; or the run row it writes once the stop ends it,      *)
-(* which "A stop ends the runs under way in its scope as handoffs" has    *)
-(* count as nothing. With ResidueCounts FALSE, as both specify, such a    *)
+(* which counts as nothing by "A run row marked as ended by a stop counts *)
+(* as nothing". With ResidueCounts FALSE, as both specify, such a    *)
 (* row enters no verdict, settles nothing and starts no cooldown, so it   *)
 (* can never be what makes a property here fail. With ResidueCounts TRUE  *)
 (* a meeting one enters the verdict, counts as settling and can start the *)
@@ -76,8 +76,11 @@
 (* negative/NoResidueCountsJudge.cfg, which is evidence for both.         *)
 (*                                                                        *)
 (* StopEnd(p), at most MaxStopped times, ends a probe item's run by a     *)
-(* stop: another condition's, or this condition's once a void row or a    *)
-(* lapse row has ended the item's probe row. The run row it appends names *)
+(* stop. There are three such stops: a person's stop of the item, a stop  *)
+(* by a condition the item does not probe, and a stop by this condition   *)
+(* after a void row or a lapse row has ended the item's probe row. The    *)
+(* model takes one step for all three, since each leaves the same run     *)
+(* row, marked as ended by a stop. The run row it appends names           *)
 (* the probe row, so it is that row's end where no void row or lapse row  *)
 (* came first, and carries what the run observed before it ended. A lapse *)
 (* row, another Igor's void row appended from a read made before the run  *)
@@ -175,8 +178,9 @@ Outs == {"met", "clear", "nothing", "void"}
 \* before it ended, the condition met or the scope without it.
 StopOuts == {"stopmet", "stopclear"}
 \* What a run row's outcome counts as. With StoppedCounts FALSE, as specified
-\* ("A stop ends the runs under way in its scope as handoffs"), the run row of a run a stop ended counts as a run that observed
-\* nothing; with StoppedCounts TRUE it counts as what the run observed.
+\* ("A run row marked as ended by a stop counts as nothing"), where a stop
+\* ended a run, its run row counts as that of a run that observed nothing; with
+\* StoppedCounts TRUE it counts as what the run observed.
 Eff(r) == IF r.out \notin StopOuts THEN r.out
           ELSE IF ~StoppedCounts THEN "nothing"
           ELSE IF r.out = "stopmet" THEN "met" ELSE "clear"
@@ -370,8 +374,9 @@ RunAfterVoid(p) ==
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
-\* A stop ends a probe item's run: another condition's stop, or this
-\* condition's once a void row or a lapse row has ended the item's probe row.
+\* A stop ends a probe item's run. It is a person's stop of the item, a stop
+\* by a condition the item does not probe, or a stop by this condition after a void row or a
+\* lapse row has ended the item's probe row.
 \* The run's Igor appends its run row, which names the probe row and carries
 \* what the run observed before it ended.
 StopEnd(p) ==
@@ -571,8 +576,11 @@ OccurrenceRows(lg) == {x[1] : x \in {y \in Walk(lg) : y[3]}}
 OneOccurrencePerRun ==
     \A p \in Probes : Cardinality({k \in OccurrenceRows(log) : log[k].id = p}) <= 1
 \* Requirement "A run row marked as ended by a stop counts as nothing", with
-\* its scenario "Another condition's probe item ended by a stop settles
-\* nothing": the run row of a probe item's run that a stop ended, landing
+\* its scenarios "Another condition's probe item ended by a stop settles
+\* nothing", where the stop is by a condition the item does not probe, and
+\* "A probe item a person stops settles nothing". A stop by the item's own
+\* condition, after a void row or a lapse row, has no scenario but is checked
+\* too. The run row of a probe item's run that a stop ended, landing
 \* before or after a void row or a lapse row naming its probe row and in any
 \* order against other runs' rows, never settles, so it keeps no later bid
 \* from taking an item and readies no judgement; it starts no cooldown; and

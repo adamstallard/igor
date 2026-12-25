@@ -772,10 +772,10 @@ one other than by a probe run, which these requirements call a clear another way
 
 ### Requirement: A stop ends the runs under way in its scope as handoffs
 
-A stop is a condition stopping its scope, never a person's stop of an item, which `work-claiming`
-defines. Where a condition that clears by a probe item stops a scope, each run under way there SHALL
-end once its Igor reads the stop, save that condition's probe item whose probe row has not ended.
-The run SHALL publish no more of its work and SHALL be handed off, as is any run that cannot go on.
+In this requirement a stop is a condition's, never a person's stop of an item (`work-claiming`).
+Where a condition that clears by a probe item stops a scope, each run under way there SHALL end once
+its Igor reads the stop, save a run on that condition's probe item whose probe row has not ended. The
+run SHALL publish no more of its work and SHALL be handed off, as is any run that cannot go on.
 
 #### Scenario: A run under way when its role stops ends as a handoff
 
@@ -816,8 +816,10 @@ The run SHALL publish no more of its work and SHALL be handed off, as is any run
 
 ### Requirement: A run row marked as ended by a stop counts as nothing
 
-A run ended under *A stop ends the runs under way in its scope as handoffs* SHALL write its run row
-marked as ended by a stop, and that row SHALL count as nothing for every condition.
+The run row of a run that a stop ends SHALL be marked as ended by a stop, whether the stop is a
+condition's (*A stop ends the runs under way in its scope as handoffs*) or a person's stop of the
+run's item (`work-claiming`). A run row marked so SHALL count as nothing for every condition: it
+settles no condition and changes no count. It still ends the run's probe rows.
 
 #### Scenario: Another condition's probe item ended by a stop settles nothing
 
@@ -827,6 +829,23 @@ marked as ended by a stop, and that row SHALL count as nothing for every conditi
   row for the role's condition
 - **AND** whatever the run observed before it ended, that row settles nothing for the role's
   condition, so the role's probe can be taken again in the same cooldown
+
+#### Scenario: A probe item a person stops settles nothing
+
+- **WHEN** a condition on a seat's refused credential has stopped the seat, its cooldown has passed,
+  an Igor has taken one probe item, and a person stops that item while its worker runs
+- **THEN** the run's row is marked as ended by a stop and ends the item's probe row
+- **AND** whatever the run observed before it ended, the condition stays open: no judgement row is
+  written, and no new cooldown starts
+- **AND** since no probe row holds the seat now, the probe is due again, and an Igor of the scope
+  takes it with another item
+
+#### Scenario: A run a person stops leaves a condition's count as it was
+
+- **WHEN** a condition on a seat's refused credential opens at three refused runs in a row, two have
+  been refused, and a person stops the next run on the seat before the provider has answered it
+- **THEN** that run's row neither adds to the count nor sets it back to zero, so one more refused
+  run opens the condition
 
 ### Requirement: A run under way rereads the log once per keepalive interval
 
@@ -870,7 +889,8 @@ the Igor SHALL NOT make the write. A write made SHALL NOT be undone.
 
 #### Scenario: The handoff of a run a stop ends waits on no read
 
-- **WHEN** a stop ends a run, and the log cannot be read when its Igor comes to post the handoff
+- **WHEN** a condition's stop ends a run, and the log cannot be read when its Igor comes to post the
+  handoff
 - **THEN** the Igor posts the handoff and gives the claim back all the same: neither publishes
   the run's work
 
