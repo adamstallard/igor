@@ -37,6 +37,17 @@ Igor's code SHALL verify a role's published work by its `skills` list, one check
 - **THEN** the commit is made only with its `Bug-hunter:` trailer and a `Bug-hunter-Tree:`
   trailer bound to the staged tree
 
+### Requirement: A commit exempt from skill trailers is not checked for them
+
+Igor SHALL make neither the `prose` nor the `bug-hunter` check of *Igor verifies what each skill in
+a role's list requires* on a commit that `task-execution` says carries no skill
+trailer: one of Igor's own bookkeeping commits, such as a merge, or an offer left by a lost claim.
+
+#### Scenario: A merge commit is not refused for want of a trailer
+
+- **WHEN** a role's `skills` is `[prose, bug-hunter]` and Igor merges the base into its branch
+- **THEN** Igor publishes the merge commit, which carries none of the skills' trailers
+
 ### Requirement: A role is checked only for the skills it lists
 
 A role SHALL NOT be checked for a skill it does not list, and publishes, for that skill, as it
@@ -124,9 +135,7 @@ prose's two calls with `prose check` in place of `prose sign`, as `task-executio
 Where no worker run precedes a post, such as a reply to a mention, the step that writes the
 post SHALL write its goals file in a first turn, before the first call, into an outbox Igor
 gives it, and Igor SHALL resume that session (`claude -p --resume`) after the first call, with
-the same `HOME` as the first turn. #174's *Every model step in the worker's home starts from
-Igor's template* resets that home before each step, not between the first turn and the resumed
-call.
+the same `HOME` as the first turn, since the session is stored in that home.
 
 #### Scenario: The step writes with the rules Igor's first call printed
 
@@ -154,32 +163,33 @@ text.
 - **AND** Igor runs the second call again with the report and the answers, and only then has a
   signed reply
 
-### Requirement: The cold reader only reads, and a kept answer fails the check
+### Requirement: The cold reader only reads
 
-The cold reader SHALL run as the worker user, with no tool but Read on the tree and on the
-skills directory for a commit, and no tool but Read on the skills directory for a post. Every
-model step SHALL be granted Read on the directory its skills load from. Igor SHALL count as a
-failed check an answers file that keeps any finding or understood line, answering it with
-anything but `fixed` or `matches`, without passing it to prose, and SHALL count any refusal
-from prose the same way.
+The cold reader SHALL run as the user the worker runs as, with no tool but Read on the worker's working
+tree and on the skills directory for a commit, and no tool but Read on the skills directory for a post. Every
+model step SHALL be granted Read on the skills directory: `skills_dir`, or where it does
+not exist, the plugin directory `igor run` assembles (#174).
 
 #### Scenario: The cold reader can only read
 
 - **WHEN** Igor starts the cold reader for a commit
-- **THEN** it runs as the worker user, can read the tree and the skills directory, and can run
+- **THEN** it runs as the user the worker runs as, can read the tree and the skills directory, and can run
   no command and edit no file
+
+### Requirement: A kept answer to the cold read fails the check
+
+The answers file answers each finding of the cold read, and each *understood line*, in which the
+cold reader says what it took an item to mean. Where the file answers a finding with anything but `fixed`, or
+an understood line with anything but `matches` or `fixed`, Igor SHALL count a failed check and SHALL
+NOT pass the file to prose. Igor SHALL also count a failed check when prose's
+second call, run with the answers, refuses for any reason.
 
 #### Scenario: A kept finding is refused before prose sees it
 
 - **WHEN** the answers file answers finding 3 with `3. kept (asked): the wording is clear`, the
   form prose's dispositions file gives a finding a person chose to keep
 - **THEN** Igor counts a failed check and does not run the second call with it
-
-#### Scenario: A kept cold-read finding is a failed check
-
-- **WHEN** the step that wrote a reply answers a cold-read finding by keeping it
-- **THEN** Igor does not run the second call with those answers, and the reply goes back to the
-  step as a failed attempt
+- **AND** the text goes back to the step that wrote it
 
 ### Requirement: Text the code assembles is not signed
 
@@ -197,10 +207,9 @@ Someone's words that code-assembled text quotes are not signed either, and SHALL
 to prose's pass:
 
 - bug-hunter's open decisions, in the opening block the code assembles for a pull request body;
-- the worker's reason for declining, quoted in a handoff, also where `directed-interaction`
-  publishes that handoff as a question it asks a person;
+- the worker's reason for declining, quoted in a handoff;
 - a person's request, in an issue Igor opens for them from chat, or from a mention under
-  `directed-interaction` (#140).
+  `mention-work`, the change that lets a mention start work (#257).
 
 #### Scenario: A quoted reason for declining is not signed
 

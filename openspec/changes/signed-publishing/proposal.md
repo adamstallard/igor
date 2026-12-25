@@ -34,7 +34,9 @@ whole change before any hunt. The *state branch* is where Igor records each item
    pinned skills from #174's `igor` plugin. The list decides which steps Igor runs and checks.
    Where #174's `skills_dir`, the server's skills directory, exists, the list does not decide
    what loads, since #174 loads every skill in it for every role. Without it, `igor run` loads
-   only the listed skills and those Igor's code runs for every role. The org base may set it for
+   two groups of skills. This change links those the role
+   lists. #174 links those whose scripts Igor's code runs whether or not a role lists them, such as
+   spec-trace. The org base may set the `skills` list for
    every role and a role may add to it, never remove. An unknown name is refused by any command
    that runs a model step (decision 29). Igor's code checks per listed skill: for `prose`, a
    valid footer on every model-written post and a matching `Prose:` trailer on every commit; for
@@ -204,9 +206,11 @@ whole change before any hunt. The *state branch* is where Igor records each item
 29. **Skill names are checked by every command that runs a model step, against the skills that
     command loads.** A person's machine has skills: the shared-skills manager
     installs them in the person's home, such as `~/.claude/skills`. `/opt/igor/skills` is only
-    the server's path. Under `igor run`, where `/opt/igor/skills` is absent, Igor falls back to
-    the person's installed skills and passes them to each model step explicitly, since each run
-    has a new home; #174 (`pinned-skills`) specifies the fallback. A dry run is checked, since
+    the server's path. On a machine without `/opt/igor/skills`, `igor run` passes some of
+    the person's installed skills to each model step explicitly, since each run has a new home:
+    those Igor's code runs for every role, which #174 (`pinned-skills`) links, and those the role
+    lists, which this change links, since it adds the list. Igor links none of the person's other skills, so one that acts with the person's own credentials, such as one that posts to chat,
+    loads into a worker only where the role asks for it. A dry run's skill names are checked, since
     its triage makes a model call; `igor role explain`, which runs none, is not. *Rejected:* checking only against `/opt/igor/skills`, which
     would refuse, on a person's machine, every role that lists a skill.
 30. **Merge commits carry no skill trailers**, as bug-hunter's triage, which
@@ -308,15 +312,16 @@ whole change before any hunt. The *state branch* is where Igor records each item
     measured, by task 0.21.
     *Rejected:* a second step given the first turn's goals file, with no resume, the fallback
     this change had kept for a reset that deleted the session.
-49. **This change's MODIFIED texts of two `role-config` requirements carry #216's rule on `igor
-    lore-search`.** #216 (`lore-search`) modifies *A role declares its
-    sources, lane, behaviour, permissions, and reviewers* and *Merge semantics differ by field
-    kind*, and archives before this change in the order issue #204 sets. A MODIFIED text replaces
-    the whole requirement when it archives, so both texts here say that every worker may run
-    `igor lore-search` whatever its role's `commands` list, and that listing it does not widen
-    `commands`, with #216's scenario *Listing the search command is no widening*. Without them,
-    archiving this change would drop #216's rule, and `openspec archive` refuses a modified
-    requirement that drops a scenario.
+49. **`skills` is declared, with its merge kind, in a `role-config` requirement of its own.**
+    #140's (`directed-interaction`) *A role file accepts each key a capability declares* lets any
+    capability add a role-file key by declaring it, with its merge kind, in a requirement of its
+    own. #140 archives before this change (issue #204), so its rule is in force when this change
+    relies on it.
+    *Rejected:* restating *A role declares its sources, lane, behaviour, permissions, and
+    reviewers* and *Merge semantics differ by field kind* in this change's delta with `skills`
+    added. Such a copy replaces the whole requirement when this change archives,
+    so it would have to hold what every other change adds to that requirement, and it would list
+    every key a role file may set, a list #140 lets each capability add to on its own.
 
 **Reported to other changes**, not edited here:
 
@@ -329,8 +334,6 @@ whole change before any hunt. The *state branch* is where Igor records each item
 - **`lore-from-corrections`** and **#202** (`discussion-scribe`) are each to cite this change
   for the commits they push (decision 36). Their commits have no issue, so decision 6's subject
   rule, the issue title, needs a form for them (*Still open*).
-- **#174** (`pinned-skills`) is to fall back to the person's installed skills under `igor run`
-  (decision 29).
 - **#175** (`worker-user`) binds the trailers to the API's tree where the two trees differ,
   which decision 35 reverses, and cites a requirement of this change, *#153's trailers are
   created once, by the Igor, against the tree it staged*, that no longer exists by that name.
@@ -342,16 +345,6 @@ whole change before any hunt. The *state branch* is where Igor records each item
 - **#190** is to remove this change's *Until review-evidence is built, the opening block links
   the item* when it archives, since issue #204 archives this change first and #190's delta,
   which only adds, would otherwise leave two definitions of the opening block in force.
-- **#143** (`read-seat-windows-from-the-stream`) lists the five `allow` actions in its copy of
-  *Merge semantics differ by field kind*'s scenario *An action outside the vocabulary is
-  refused*, restating *A role's `allow` names only actions from a closed vocabulary*. This
-  change's copy names that requirement instead, so the list cannot drift when
-  `lore-from-corrections` adds `propose-lore`.
-- **#140** (`directed-interaction`) modifies *A role declares its sources, lane, behaviour,
-  permissions, and reviewers* and *Merge semantics differ by field kind* too. Whichever of #140
-  and this change archives second must rewrite its copies from the text then in force, as task
-  5.1 does here. Where #140 falls in issue #204's archive order is for Adam to decide, and #204
-  has not yet placed it.
 - **#150**'s reply after a revision is to carry what changed, where a model writes it, as signed
   text, and the code-assembled list of answered requests unsigned (decision 43). Where the signed text sits in the reply, so that
   `prose verify-post` runs on exactly that span, is #150's to say, as decision 9 says it for a
@@ -458,8 +451,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
     model step, and a post's cold reader having no tool but Read on the skills directory.
 
 - **Further findings of consistency reads,** for whoever next edits this change; none of these
-  is fixed here. The first of these reads found no fault in decision 49 itself; a later one,
-  below, found one in the text decision 49 carries:
+  is fixed here:
   - #137 archives first, so links and submodules are staged and published, and the "until #137
     is built" branches here describe a state that cannot exist at merge.
   - A `resolve` merge commit is written by a model step, against decision 30's reason for
@@ -474,16 +466,13 @@ whole change before any hunt. The *state branch* is where Igor records each item
   - A question posted after a pull request opens has no description rewrite to go into.
   - The rule for when #189's second worker run makes its second commit is stated here and in
     #189.
-  - The items reported to #174 and #175 below are out of date.
-  - This change's MODIFIED text of `role-config`'s *A role declares its sources, lane,
-    behaviour, permissions, and reviewers*, in its scenario *Every worker may run the search
-    command*, restates #216's rule that the Igor's process, not the worker, runs the search that
-    `igor lore-search` asks for, and leaves out the `questions` branch that #216's rule
-    searches; #216's own copy of the requirement cites #216's *An Igor runs its worker's lore
-    searches* instead of restating it.
+  - In *Reported to other changes*, above, the #175 item is out of date. #175 now has
+    both trailers name the last staging's tree, as decision 35 does, and no longer cites the
+    requirement title the item quotes. Whether it still restates this change's signing order has
+    not been checked.
   - Nothing requires prose's reads of the tree to follow no link.
-  - The closing-keyword definition does not say whether case is ignored, or cover `Fixes:`,
-    `owner/repo#9` or an issue URL.
+  - Whether GitHub closes an issue named by its URL after a closing keyword is unmeasured, and the
+    closing-keyword definition does not say whether a URL counts as naming the issue.
   - Where `prose sign` keeps its token, and whether a code span stops a mention on Discord and
     Linear, are unmeasured.
   - The token-store scenario omits "under `igor serve`", and no scenario says which tree a lost
@@ -492,6 +481,35 @@ whole change before any hunt. The *state branch* is where Igor records each item
   - *What Changes* says six to eight added model calls, and *Impact* six or seven.
   - "The two trees differ today only for a symbolic link or a submodule" overlooks binaries.
   - `design.md`'s Git LFS rule restates #175's.
+  - "Gate one" and "gate two" are what #150 now calls phase one and phase two.
+  - An open decision of bug-hunter's has a place in a pull request body only for a role under
+    #150; for any other role that lists `bug-hunter`, nothing says where it goes.
+  - #150's loop removes closing keywords from a gate-one text, where this change sends the text
+    back. Removing one after prose signs the text breaks the signature, and neither change says
+    which comes first.
+  - #150's code writes lines into a commit message, such as `Spec-check:`, the trailer spec-check's
+    signing call prints. Writing one after prose signs the message
+    breaks the signature, and neither change says which comes first.
+  - For a revision or gate two's implementation whose claim is lost, #150 pushes onto the open
+    pull request's branch and leaves its body alone, where this change opens a draft with a body
+    of its own.
+  - #150's loop makes three more commits: one that records a consistency read of the change, one
+    that fixes what the read found, and one that archives the change. Nothing says whether they go
+    through the signing steps.
+  - `design.md` and task 1.1 say #175 stops a changed link or submodule. #175 publishes a changed link and a
+    changed submodule. What it stops is a path beneath a link, a file with several hard links, and
+    a nested repository with working content.
+  - #190 leaves the description and opening block alone on gate two's push, where this change
+    rewrites both.
+  - For a role listing only `bug-hunter`, no requirement says when Igor stages.
+  - "Understood line" is defined only in `design.md`. "Failed check" and "failed attempt" both name
+    a try counted toward the limit of two, and no text says they are the same.
+  - A pass token could expire while a run waits up to an hour for a seat, and prose's refusal of
+    it would count as a failed attempt.
+  - No scenario covers a doc with no goals being refused, a post's cold reader, a post's goals
+    staying off the command line, or a goals file that is a symbolic or hard link.
+  - *Igor reads every goals file, and a commit message goes through prose check* holds two unrelated rules,
+    and should be split in two.
 
 **For Adam,** from the 2026-10-21 consistency read, none with a recommendation yet:
 

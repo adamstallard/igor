@@ -29,8 +29,10 @@
       the directory its skills load from (proposal, decision 33)
 - [ ] 0.7 `skills: [<name>, …]` on a role and the org base, merged by adding (never removing),
       with an unknown name refused by every command that runs a model step, a dry run included,
-      against the skills that command loads: those under `skills_dir`, or under `igor run`
-      without it, the person's installed skills (#174); and not by `igor role explain`
+      but not by `igor role explain`. A name is unknown when no skill of that name is
+      among those the command loads. It loads them from `skills_dir`; under `igor run` where
+      `skills_dir` does not exist, it loads them from the plugin directory that #174's task 1.3 and
+      task 0.22 build
       (proposal, decision 29). Tests for each `role-config`
       scenario (design, *Which roles*; Adam, 2026-10-11)
 - [ ] 0.8 Run each step, and each check, only for the skills the role lists: the bug-hunter step
@@ -88,6 +90,17 @@
       turn, given that #174 resets the step's `~/.claude` before each step and not between the
       step's first turn and its resumed call (proposal, decision 48). Record the result in design, *Measurements*; if it does
       not, the resume goes back to Adam before task 1.1 is built
+- [ ] 0.22 Where `skills_dir` does not exist, `igor run` assembles a plugin directory for the run
+      (#174's task 1.3) that links only the skills on the list in Igor's code, today spec-trace
+      alone. Extend it: under its `skills/`, also link each entry of `~/.claude/skills` that holds
+      a `SKILL.md` and that the role's `skills` list names, by symbolic link to the entry's
+      resolved path. Link no entry on neither list. Where the role lists an installed skill and spec-trace is
+      not installed, the run still assembles the directory.
+      Tests: `spec-trace`, installed and not listed, is linked, since it is on the list in Igor's
+      code; `slack-post`, installed and not listed, is not; where two skills the role lists are
+      installed as symbolic links, the assembled `skills/` links to their resolved paths; under
+      `igor serve`, a worker of a role whose `skills` list names one of three
+      installed skills gets all three listed in its `system/init` event
 
 ## 1. Verifying and publishing
 
@@ -211,20 +224,3 @@
 
 - [ ] 4.1 Record the cost of each new step per item, so an org can choose which skills to list
       for every role
-
-## 5. Archive
-
-- [ ] 5.1 Before archiving, rewrite this change's MODIFIED text of *A role declares its sources,
-      lane, behaviour, permissions, and reviewers* and *Merge semantics differ by field kind*
-      from the requirements as they are in force then, adding only `skills`.
-      `read-seat-windows-from-the-stream` (#143) modifies both, adding `reserve` and the refusal
-      of an `allow` action outside the closed set; it archives first in the archive order issue
-      #204 sets, and this change's copies already carry both. `lore-search` (#216) modifies both
-      too, adding the `igor lore-search` exception, and also archives first; this change's
-      copies carry its text as well (proposal, decision 49). `directed-interaction` (#140)
-      modifies both as well, and #204 has not yet placed it: if it has archived by then, the
-      rewrite keeps its text; if not, #140 rewrites its own copies when it archives.
-      `lore-from-corrections` adds `propose-lore` to *A role's `allow` names only actions from
-      a closed vocabulary*, which this change does not modify; this change's scenario *An action
-      outside the vocabulary is refused* names that requirement rather than listing the
-      actions, so it stays true either way.

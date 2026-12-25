@@ -261,8 +261,9 @@ worker uses. The org base may set the list for every role, and a role may add to
 adds and never removes, so a skill the org requires stays required. A name that is not among the
 skills a command loads is refused by every command that runs a model step, a dry run included,
 and by no other (proposal, decision 29). Under `igor serve` those skills are
-the ones under `skills_dir`, the server's skills directory, `/opt/igor/skills` (#174); under `igor run` where `skills_dir` does not exist, the ones the shared-skills
-manager installed in the person's home, as #174 specifies. A listed skill other than `prose` and
+the ones under `skills_dir`, the server's skills directory, `/opt/igor/skills` (#174); under `igor run`, those same
+skills where `skills_dir` exists. Where it does not, they are the installed skills Igor links from
+the person's `~/.claude/skills`: those the role lists (this change) and those #174 links for every role. A listed skill other than `prose` and
 `bug-hunter` gets no step and no check from this change.
 
 Igor's code runs the steps and checks per listed skill. `prose` means every model-written post

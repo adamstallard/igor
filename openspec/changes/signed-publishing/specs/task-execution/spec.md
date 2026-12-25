@@ -75,6 +75,11 @@ check.
 - **WHEN** the prose pass writes a gate-one commit body that says `Fixes #77`
 - **THEN** the message goes back to the prose pass, and nothing is committed until it holds no
   closing keyword
+#### Scenario: Capitals, a colon and a named repository do not hide a closing keyword
+
+- **WHEN** the prose pass writes a gate-one commit body that says `FIXES: acme/api#77`
+- **THEN** the message goes back to the prose pass, since GitHub ignores the keyword's case, allows a
+  colon after it and reads a reference that names a repository
 #### Scenario: A closing keyword for another issue goes back at any gate
 
 - **WHEN** the prose pass writes a gate-two commit for item #40 whose body ends with `Closes #40`
@@ -165,10 +170,10 @@ answers to the cold read make, and a diff it does not skip SHALL fail the attemp
 
 ### Requirement: Igor stages only after killing the worker's processes and checking for links
 
-Every time Igor stages, it SHALL first kill every process the worker user owns and check the
-changed paths for symbolic links, submodules and hard links, as #175's (`worker-user`) *The Igor
-stages only after its checks, and #153's trailers bind the last staging* requires, where "#153"
-is this change. Igor SHALL stage after every filter that drops paths from what it publishes,
+Every time Igor stages, it SHALL first check the changed paths and, under `igor serve`, kill the
+worker's processes, as #175's (`worker-user`) *The Igor stages only after its checks, and #153's
+trailers bind the last staging* says, where "#153" is this change. Igor SHALL stage only once
+every filter that drops paths from what it publishes has run,
 such as #150's gate-one confinement to `openspec/changes/`, so that the staged tree is the tree
 it uploads.
 
@@ -179,9 +184,9 @@ it uploads.
 - **THEN** Igor stages nothing, and the run stops as #175 requires
 #### Scenario: A command the worker left running is killed before any staging
 
-- **WHEN** a command the worker started is still running when Igor is about to stage, at any
-  of its stagings: before prose's first call, after the prose pass, or after the answers to the
-  cold read
+- **WHEN** under `igor serve`, a command the worker started is still running when Igor is about to
+  stage, whether before prose's first call, after the prose pass or after the answers to the cold
+  read
 - **THEN** Igor kills every process the worker user owns, as #175 requires, before it stages
 #### Scenario: Gate one stages only what it publishes
 
@@ -352,14 +357,15 @@ a conflict resolution, its commit SHALL go on top of the merge commit, which car
 ### Requirement: A second commit that fails or loses its claim leaves the first one signed
 
 Where the second commit's signing fails both attempts, Igor SHALL publish the first run's signed
-commit alone, as #189 requires, and record the failure. Where the claim is lost during the second
+commit alone, in a draft pull request, as #189 requires, and record the failure. Where the claim is lost during the second
 commit's steps, the offered change SHALL keep the first commit with its trailers, and put the
 second run's edits in an unsigned commit on top.
 
 #### Scenario: A second commit that fails twice leaves the first published alone
 
 - **WHEN** the worker's second run's commit fails its signing on both attempts
-- **THEN** Igor publishes the first run's signed commit alone, and records the failure
+- **THEN** Igor publishes the first run's signed commit alone, in a draft pull request, and records
+  the failure
 
 #### Scenario: A claim lost during the second commit's steps keeps the first commit signed
 

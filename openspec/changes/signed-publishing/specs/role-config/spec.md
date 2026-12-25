@@ -2,12 +2,20 @@
 
 ### Requirement: A role declares the skills its worker uses
 
-A role MAY declare `skills: [<name>, …]`, the pinned skills (#174) its worker uses. The list
-decides which skills' steps Igor runs and which checks its code makes before publishing; a
-listed skill other than `prose` and `bug-hunter` gets no step or check from
-`signed-publishing`. Where #174's `skills_dir` exists, the list SHALL NOT decide what loads:
-#174 loads every skill in it for every role. Without it, `igor run` loads only the listed
-skills and those Igor's code runs for every role (#174).
+A role file MAY set `skills: [<name>, …]`, merged by append: names of pinned skills (#174). The list SHALL decide
+which skills' steps Igor runs and which checks its code makes before publishing. Of these,
+`signed-publishing` defines steps and checks for `prose` and `bug-hunter` only; naming another
+skill adds none.
+
+#### Scenario: A role may declare its skills
+
+- **WHEN** a role file declares `skills: [prose]`
+- **THEN** the key is accepted, not refused as unknown
+
+#### Scenario: Skills accumulate down inheritance
+
+- **WHEN** the org base declares `skills: [prose]` and a role declares `skills: [bug-hunter]`
+- **THEN** the role's effective `skills` holds both
 
 #### Scenario: The org base sets the list for every role
 
@@ -25,6 +33,42 @@ skills and those Igor's code runs for every role (#174).
 - **THEN** Igor runs no skill's step and makes no skill's check for it because of the list
 - **AND** its worker may still invoke any skill #174 loads
 
+### Requirement: A role's skills list does not limit what skills_dir loads
+
+Where #174's `skills_dir` exists, a role's `skills` list SHALL NOT decide what loads: #174 loads
+every skill in it for every role.
+
+#### Scenario: Under igor serve, a role's list does not limit what loads
+
+- **WHEN** `skills_dir` holds `prose`, `bug-hunter` and `spec-trace`, and `igor serve` runs a
+  worker for a role whose `skills` list names only `prose`
+- **THEN** the worker's `system/init` event lists `igor:prose`, `igor:bug-hunter` and
+  `igor:spec-trace`
+
+### Requirement: igor run links the skills the role lists
+
+Without `skills_dir`, `igor run` SHALL also link into the plugin directory it assembles each entry
+of the person's `~/.claude/skills` that has a `SKILL.md` and that the role's `skills` list names.
+This is an exception to #174's *Without the server's directory, igor run loads the person's
+skills*, which links only the skills whose script Igor's code runs for every role. Igor SHALL link
+no entry beyond those two groups.
+
+#### Scenario: run links the listed skills and those Igor's code runs
+
+- **WHEN** `igor run` starts on a machine where `skills_dir` does not exist, the person's
+  `~/.claude/skills` holds `prose`, `bug-hunter`, `spec-trace` and `slack-post`, each a link into
+  a clone, and the role's `skills` list names `prose` and `bug-hunter`
+- **THEN** the plugin directory the run assembled links to `prose`, `bug-hunter` and `spec-trace`
+  (the last because Igor's own code runs it for every role), and not to `slack-post`, and they
+  load as `igor:prose`, `igor:bug-hunter` and `igor:spec-trace`
+
+#### Scenario: run links a listed skill where no other skill qualifies
+
+- **WHEN** `igor run` starts on a machine where `skills_dir` does not exist, the person's
+  `~/.claude/skills` holds `prose` and no skill Igor's code runs for every role, and the role's `skills` list names `prose`
+- **THEN** the run assembles a plugin directory that links to `prose`, and it loads as
+  `igor:prose`
+
 ### Requirement: Listing a skill grants the worker nothing
 
 Listing a skill SHALL grant the worker nothing: it adds nothing to `commands`, and no script of
@@ -41,8 +85,8 @@ requires.
 
 Every command that runs a model step, a dry run included, SHALL refuse to start when a role it
 runs lists a skill that command does not load, naming it and the skills loaded. `igor serve` loads those under `skills_dir`, and #174 refuses its start first where
-`skills_dir` is missing; `igor run` loads those under `skills_dir` or, without it, those the shared-skills
-manager installed in the person's home. A command that runs no model step, such as `igor role
+`skills_dir` is missing; `igor run` loads those under `skills_dir` or, without it, those it links from the
+person's home. A command that runs no model step, such as `igor role
 explain`, SHALL NOT check the names.
 
 #### Scenario: An unknown skill is refused
@@ -62,7 +106,7 @@ explain`, SHALL NOT check the names.
 - **WHEN** `skills_dir` does not exist, the person's home holds the skills `prose` and
   `bug-hunter` installed by the shared-skills manager, and the person runs `igor run` for a role
   whose `skills` lists `prose`
-- **THEN** the run starts, and its model steps load the person's installed skills
+- **THEN** the run starts, and its model steps load the person's installed `prose`
 
 #### Scenario: A run with no skills at all refuses a role that lists one
 
@@ -75,111 +119,3 @@ explain`, SHALL NOT check the names.
 - **WHEN** `skills_dir` does not exist and a person runs `igor role explain` on a role whose
   `skills` lists `prose`
 - **THEN** the role is explained, and no skill name is checked
-
-## MODIFIED Requirements
-
-### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
-
-A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `reserve`, `reviewers` and `skills`. Each `sources` entry MUST name
-a `tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
-rejected rather than loaded. `commands` names the shell commands a worker may run, is the only
-thing that lets a worker run anything at all, `igor lore-search` (#216) aside, and is declared on the
-role and nowhere else.
-
-#### Scenario: Well-formed role accepted
-
-- **WHEN** a role declares a tracker source, a lane, standing instructions, an allow list, and
-  reviewers
-- **THEN** validation passes and the role loads
-
-#### Scenario: Declared commands bound what the worker may run
-
-- **WHEN** a role declares `commands` and an item is executed
-- **THEN** the worker may run those commands, `igor lore-search`, and nothing else
-
-#### Scenario: Every worker may run the search command
-
-- **WHEN** a role's `commands` do not list `igor lore-search`, or the role declares no
-  `commands`
-- **THEN** its worker may still run `igor lore-search`, as `lore-firing`'s *An Igor runs its
-  worker's lore searches*, which #216 (`lore-search`) adds, defines the command: the Igor, not
-  the worker, runs the search, over the lore repository (the store of reviewed lore entries)
-  the run already reads
-
-#### Scenario: Source without a tracker rejected
-
-- **WHEN** a `sources` entry omits `tracker`
-- **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
-
-#### Scenario: A role may declare its skills
-
-- **WHEN** a role file declares `skills: [prose]`
-- **THEN** the key is accepted, not refused as unknown
-
-
-### Requirement: Merge semantics differ by field kind
-
-Inheritance SHALL merge by kind:
-
-- **Monotonic** for permissions (`allow`, from its closed set only, `commands`, `budget_share`,
-  `reserve`, repositories and surfaces in reach): a role MAY narrow them, `reserve` by raising
-  it, and MUST NOT widen them. `igor lore-search` is allowed to all, never a widening.
-- **Override** for settings (`seat`, poll, settle and cooldown intervals): most specific wins.
-- **Append** for `instructions`, `lane` and `skills`: levels accumulate, lanes conjoined.
-
-#### Scenario: Role narrows a permission
-
-- **WHEN** the org base allows `[draft-pr, comment]` and a role allows `[comment]`
-- **THEN** the role's effective allow list is `[comment]`
-
-#### Scenario: Role attempting to widen a permission is rejected
-
-- **WHEN** the org base allows `[comment]` and a role allows `[draft-pr, comment]`
-- **THEN** validation fails, because widening an inherited permission is self-escalation
-
-#### Scenario: Role attempting to widen its commands is rejected
-
-- **WHEN** the org base permits the command `npm test` and a role also declares `npm install`
-- **THEN** validation fails, for the reason widening `allow` fails: a role that can grant
-  itself a command can grant itself every command
-
-#### Scenario: Listing the search command is no widening
-
-- **WHEN** the org base permits the command `npm test` and a role declares `npm test` and
-  `igor lore-search`
-- **THEN** validation passes, and the role's worker may run both
-
-#### Scenario: No role can restrict the search command away
-
-- **WHEN** the org base permits the command `npm test`, and a role narrows its `commands` to a
-  list without `igor lore-search`
-- **THEN** the role's worker may still run `igor lore-search`
-
-#### Scenario: An action outside the vocabulary is refused
-
-- **WHEN** a role's `allow` lists a word outside the closed set `allow` takes, such as `unassign`
-- **THEN** validation fails as the role loads, and the refusal names the valid actions, the
-  closed set *A role's `allow` names only actions from a closed vocabulary* lists
-
-#### Scenario: Setting overridden
-
-- **WHEN** the org base sets `poll_minutes: 10` and a role sets `poll_minutes: 2`
-- **THEN** the role's effective poll interval is 2 minutes
-
-#### Scenario: Instructions accumulate
-
-- **WHEN** both the org base and a role declare `instructions`
-- **THEN** both texts apply to the worker
-
-#### Scenario: Org lane exclusion is inescapable
-
-- **WHEN** the org base excludes label `Human` and a role declares its own lane
-- **THEN** the effective lane still excludes `Human`
-- **AND** no role-level declaration can remove it, because lane constraints are conjoined
-
-#### Scenario: Skills accumulate down inheritance
-
-- **WHEN** the org base declares `skills: [prose]` and a role declares `skills: [bug-hunter]`
-- **THEN** the role's effective `skills` holds both, and the role cannot drop the org base's
-  entry
