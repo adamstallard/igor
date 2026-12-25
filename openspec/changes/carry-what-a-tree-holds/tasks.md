@@ -1,12 +1,14 @@
 ## 1. The requirements
 
-- [x] 1.1 The delta spec adds four `task-execution` requirements: *An artifact carries a
-      changed path as the tree holds it*, *A path the Igor must not stage is never published*,
-      *A path the Igor must not stage stops a run holding its claim* and *A path the Igor must
-      not stage is named with its kind*
-- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of the
-      first three. An entry must link a failure, a measurement or an outside fact, and the
-      last requirement has none to link, so it gets no entry
+- [x] 1.1 The delta spec adds six `task-execution` requirements: *An artifact carries a
+      changed path as the tree holds it*, *A run's changed paths are those git status
+      reports*, *A path the Igor must not stage is never published*, *A path the Igor must not
+      stage stops a run holding its claim*, *A lost claim offers no partial merge and no empty
+      draft* and *A path the Igor must not stage is named with its kind*
+- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of them
+      except the second and the last. An entry must link a failure, a measurement or an outside
+      fact, and those two have none to link: the second only defines *changed path* and *nested
+      repository*
 
 ## 2. Choose the shape, against the consumers
 
@@ -21,12 +23,16 @@
 ## 3. The read
 
 - [ ] 3.1 The Igor adds each changed path to the index of its own clone with `git add`, except
-      a nested repository with no gitlink and a submodule that a merge left unmerged (3.5).
-      Before staging, it writes `* -filter` to the clone's `info/attributes`, so that no
-      filter driver runs. It reads each entry's mode, and a regular file's blob, back from
-      that index. The index read must be byte-exact on names, and must not pair a removal
-      with an addition as a rename. The status read in `changes()` already meets both, through
-      its `-z` and `--no-renames` flags
+      a nested repository and a submodule that a merge left unmerged (3.5). Once the worker has
+      exited, and before the status read in `changes()`, it writes `* -filter` to the clone's
+      `info/attributes`, so that neither that read nor staging runs a filter driver: `git
+      status` runs one on a file whose size an edit left unchanged. It stages with `-c
+      core.safecrlf=false`, because with that setting `true` `git add` refuses a file whose
+      line endings it could not convert back. A path `git add` still refuses is reported as
+      #120's unreadable entry (8.1). It reads each entry's mode, and a regular file's blob,
+      back from that index. The index read must be byte-exact on names, and must not pair a
+      removal with an addition as a rename. The status read in `changes()` already meets both,
+      through its `-z` and `--no-renames` flags
 - [ ] 3.2 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
       following it — a link to a missing path is carried, not skipped
 - [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
@@ -36,25 +42,29 @@
 - [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 with the bytes of the blob
       3.6 describes, never decoded as text
       ([#67](https://github.com/adamstallard/igor/issues/67))
-- [ ] 3.5 A nested repository with no gitlink is never staged. Nor is a submodule that the
-      index holds unmerged because a merge left it in conflict, where its directory is in the
-      working tree; where the directory is gone, the path is a removal the worker made, and is
-      published as one. `changes()` reports each path never staged with its kind,
-      `nested repository` or `unmerged submodule`. A run that holds its claim publishes
-      nothing and hands the item off, and its handoff names the path and the kind. A run that
-      lost its claim publishes its draft with no entry for the path, and the message it leaves
-      on the item names the path and the kind. For an unmerged submodule, that draft carries
-      neither a gitlink nor a deletion, so it keeps whatever the commit it is built on holds
-      at the path. For a nested repository, it holds neither a gitlink nor any file under the
-      path. The recorded outcome of either run names the path and the kind too
+- [ ] 3.5 A nested repository, as *A run's changed paths are those git status reports* defines
+      it, is never staged. Nor is a submodule that the index holds unmerged because a merge
+      left it in conflict, where its directory is in the working tree; where the directory is
+      gone, the path is a removal the worker made, and is published as one. `changes()` reports
+      each path never staged with its kind, `nested repository` or `unmerged submodule`. A run
+      that holds its claim publishes nothing and hands the item off, and its handoff names the
+      path and the kind. A run that lost its claim leaves a message on the item that names the
+      path and the kind. Where the path is an unmerged submodule, that run publishes nothing:
+      check this before the call to `codeHost.resolve`, which comes before the lost-claim
+      return. Where the path is a nested repository, the run publishes the rest of its work
+      with neither a gitlink nor any file under the path, or nothing where nested repositories
+      are all it changed. The loop's lost-claim branch posts a message only where there is an
+      artifact to link, so make it post one too where a run that lost its claim publishes
+      nothing. The recorded outcome names the path and the kind, whether the run held its claim
+      or lost it
 - [ ] 3.6 `changes()` reports a regular file as the blob that 3.1's `git add` stores for it.
       Where a built-in conversion applies (the `core.autocrlf` setting, or an `eol=`, `text`
       or `ident` attribute), the artifact then holds the bytes git stores, not the checkout's
 
 ## 4. The publish
 
-- [ ] 4.2 `CodeHost.resolve` and the tree requests send the mode the entry has rather than
-      `100644` for everything
+- [ ] 4.2 `CodeHost.resolve` and the tree requests send modes `120000` and `160000` for a link
+      and a submodule, beside the `100644` and `100755` they already send
 - [ ] 4.3 A submodule is sent as a commit id, not a blob
 
 ## 5. The comparison
@@ -84,21 +94,32 @@
 - [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published
 - [ ] 6.4 A run with a submodule that a merge left unmerged: holding its claim, it publishes
       nothing, hands off naming the path and the kind `unmerged submodule`, and its recorded
-      outcome holds no deletion of the submodule; having lost its claim, it publishes no
-      entry and no removal for the submodule, so the draft keeps whatever the tree it is laid
-      over holds at that path
+      outcome holds no deletion of the submodule; having lost its claim, it calls neither
+      `codeHost.resolve` nor `codeHost.produce`, its message on the item and its recorded
+      outcome each name the path and the kind, and the outcome holds no deletion of the
+      submodule
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
 - [ ] 6.5a A changed file at mode `100755` carried at that mode, on a new artifact and on a
       resolution
-- [ ] 6.6 A run that holds its claim and changed a nested repository with no gitlink publishes
-      nothing, and its handoff and recorded outcome name the path and its kind. Where the
-      nested repository has a commit checked out, the test also asserts that the Igor's index
-      gains no gitlink for it
-- [ ] 6.7 A run that lost its claim and changed a nested repository with no gitlink publishes
-      a draft that holds no gitlink for the path and no file under it, and the message it
-      leaves on the item names the path and the kind `nested repository`. Four cases, each a
-      run of its own: a nested repository with no commit; one whose every file is as its
-      commit holds it; one with an untracked file; and one with a file changed since its commit
+- [ ] 6.6 A run that holds its claim and changed a nested repository publishes nothing, and its
+      handoff and recorded outcome name the path and its kind. Where the nested repository has
+      a commit checked out, the test also asserts that the Igor's index gains no gitlink for it
+- [ ] 6.6a A worker runs `git init` in a directory that holds a tracked file and adds a file
+      there: the artifact carries the added file, and nothing is reported as a nested
+      repository
+- [ ] 6.7 A run that lost its claim and changed a nested repository and a regular file
+      publishes a draft that holds the regular file. The draft holds no gitlink for the nested
+      repository and no file under it, and the message the run leaves on the item and its
+      recorded outcome each name the path and the kind `nested repository`. Four cases, each a
+      run of its own: a nested repository with no commit; one whose every file is as its commit
+      holds it; one with an untracked file; and one with a file changed since its commit
+- [ ] 6.7a A run that lost its claim and changed only a nested repository calls neither
+      `codeHost.produce` nor `codeHost.resolve`, and the message it leaves on the item and its
+      recorded outcome each name the path and the kind `nested repository`. A second test: a
+      run that lost its claim, whose worker changed only a nested repository and whose merge of
+      the base branch brought in a file, publishes that file
+- [ ] 6.7b A nested repository whose name holds a backtick: nothing in the name renders as
+      markup in the handoff or in a lost claim's message
 - [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
       is the evidence the widening broke nothing
 - [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
@@ -110,9 +131,11 @@
       never touched, stages to the blob already stored, and a one-line edit publishes one
       changed line
 - [ ] 6.11 A file whose attributes name a filter driver that the `.git/config` of the Igor's
-      clone defines: the driver's program does not run, and the artifact carries the blob
-      staging stores without it
-- [ ] 6.12 Each of 6.1–6.7 and 6.9–6.11 observed red before its fix, and mutation-checked
+      clone defines, edited so that its size does not change: the driver's program does not
+      run, in the status read or in staging, and the artifact carries the blob that staging
+      stores when no driver runs
+- [ ] 6.12 Each of 6.1–6.7b and 6.9–6.11 mutation-checked, and observed red before its fix unless
+      it tests what `main` already does, as 6.5a and 6.6a may
 
 ## 7. Documentation
 

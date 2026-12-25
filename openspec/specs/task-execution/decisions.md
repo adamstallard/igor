@@ -15,9 +15,9 @@
   `git add` leaves the file's line endings alone when the index entry shows that the stored
   blob already holds CRLF. `git hash-object --path` consults no index entry, so it normalises
   them, and a file nobody edited would arrive with every line changed.
-  Staging runs no filter driver because a driver is a program that git configuration names,
+  Neither the Igor's `git status` nor its staging runs a filter driver, because a driver is a program that git configuration names,
   and the tree's own `.git/config`, which the worker can write, is such configuration, so the worker
-  could make the Igor's `git add` run a program of the worker's choosing.
+  could make the Igor's git run a program of the worker's choosing.
   A submodule is read from the index because the Igor's clone never checks one out: the
   submodule's path is an empty directory, and only its gitlink says which commit it names.
   A symbolic link and a submodule can each be published as what they are, because GitHub's
@@ -29,6 +29,7 @@
   Evidence: measured 2026-12-22 with git 2.56.0, on a repository of that kind: `git hash-object --path` named a blob other than the stored one for an untouched file, and after a one-line edit `git add` staged the file's raw bytes, which differ from the stored blob by that one line, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none and staged the working tree's bytes, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0: after an edit that left a file's size unchanged, `git status --porcelain -z -uall --no-renames` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none, https://github.com/adamstallard/igor/pull/137
   Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree
   Evidence: measured 2026-12-23 on this repository at GitHub: `POST /repos/{owner}/{repo}/git/trees` answered `201 Created` to a tree holding an entry at mode `120000`, whether the entry gave a blob's id or the link's target as content; to a tree holding an entry at mode `160000` that named a commit of another repository, which this one does not hold; and to a tree whose mode `160000` entry named an id made up for the measurement, as measurement (g) records in https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-23 on this repository at GitHub, the requests the Igor sends after the tree request when it publishes, each sent for two trees: one holding an entry at mode `120000`, and one holding an entry at mode `160000` that named a commit this repository does not hold. For each of the two trees, `POST /repos/{owner}/{repo}/git/commits` answered `201 Created` to a commit on it, `POST /repos/{owner}/{repo}/git/refs` answered `201 Created` to a branch at that commit, and `PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}` answered `200 OK` to moving the branch to a second commit on the same tree. After the move, the tree of the branch's commit held the entry with the mode and the id that were sent, as measurement (h) records in https://github.com/adamstallard/igor/pull/137
@@ -54,5 +55,28 @@
   branch's tree with the run's files laid over it. With no entry for the submodule, that tree would keep the submodule as the branch's side has it. The resolution would then
   record the merge as complete, with the submodule's conflict settled for the branch's side
   and nothing in what is published saying so.
+  For a nested repository, the run would publish the rest of its work as the finished item and
+  then release its claim. Nobody would be left working on the item, and what was published would
+  not say that a part is missing.
   Evidence: the Igor publishes a resolution with the parents `[merge.head, merge.broughtIn]`, the artifact branch's head and the base branch's commit that the merge brought in, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/execute.ts#L1872-L1944
   Evidence: `commitOnBranch`, which makes that commit, builds its tree from the first parent's tree, with the files it is given laid over it, and with each path it is told to delete taken out, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/github.ts#L144-L172
+  Evidence: a run that publishes while it holds its claim is recorded as `produced`, and `complete` then releases the claim and leaves the artifact to its reviewers, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L2069-L2083 and https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L454-L457
+
+- **Rationale: A lost claim offers no partial merge and no empty draft.**
+  Without this requirement, a run that lost its claim would publish the merge with an unmerged
+  submodule left out. Work that has no pull request yet goes out after a lost claim as a new
+  draft, but a resolution does not: the Igor commits it onto the branch of a pull request that is
+  already open, and which may be ready for review. The commit
+  has both sides of the merge as parents and keeps the branch's side of the submodule, so GitHub would no
+  longer report the submodule's conflict. The message that names the submodule goes on the item,
+  so nothing on the pull request would say that its conflict was never resolved.
+  Publishing the resolution and naming the submodule in a comment on the pull request was turned
+  down, because the pull request could then be merged with only that comment as a warning.
+  A run that lost its claim and changed a nested repository still publishes whatever else it
+  changed. The nested repository is no part of the merge, so leaving it out hides no conflict,
+  and the run's message on the item names it.
+  Where nested repositories are all the run changed, a draft would hold no change.
+  Evidence: the Igor brings up to date any open pull request of its own that conflicts with its base, and does not look at whether it is a draft, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/predicate.ts#L39-L44
+  Evidence: the resolution is published before the check for a lost claim, onto the pull request's own branch and with the parents `[merge.head, merge.broughtIn]`, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L1941-L1973
+  Evidence: `commitOnBranch` builds the commit's tree from the first parent's tree, so a path it is not given stays as the branch has it, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github.ts#L149-L185
+  Evidence: a lost claim's message is posted on the item, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L492-L502, as a comment on the issue, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github-adapter.ts#L572-L581
