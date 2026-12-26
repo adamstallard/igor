@@ -429,9 +429,10 @@ violation in it:
   That is the price of never letting a process work after it may have been replaced.
 - **An upgrade or a crash interrupts all N workers together**, and the process taking over works
   again each item without a pull request (#241's accepted costs).
-- **Open pull requests overlap this change.** #204 orders the archives. The pull requests below
-  archive after this change, so each one's copy of a shared requirement must carry this change's
-  text:
+- **Two open pull requests modify requirements this change also modifies.** The changes that
+  #106 and #173 carry are archived after this change, and archiving a `MODIFIED` requirement
+  replaces the requirement's whole text. So each of those two changes must write its copy of such
+  a requirement as this change's text with its own edit made to it:
 
   - #106 (`role-keyed-watermark`) modifies *Watermarks reduce reconsideration without governing
     it*.
