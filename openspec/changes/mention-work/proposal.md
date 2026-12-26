@@ -108,10 +108,8 @@ None.
   answering; filing an issue; acting on an option the Igor offered; and recording who asked.
 - `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the
   held and closed skips, and a proceed names the work it gets.
-- `work-claiming`: an issue filed for a mention needs no claim.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
-- `work-discovery`: a lost state branch may cost a second filed issue.
 - `stuck-conditions`: a filing run's row carries a cure key only for its own GitHub call.
 
 ## Impact

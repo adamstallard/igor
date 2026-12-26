@@ -634,6 +634,19 @@ it.
   filed for it
 - **THEN** the Igor files no second issue
 
+### Requirement: An issue filed for a mention needs no claim
+
+Opening an issue for a mention SHALL need no claim, an exception to `work-claiming`'s *An Igor
+claims before it starts*: filing works no item, and what keeps a second issue from being filed
+for the mention is no claim but the filing run's own records in the execution log, of its intent
+and of the filed issue's URL.
+
+#### Scenario: An issue filed for a mention is opened unclaimed
+
+- **WHEN** someone with write access, in a mention on an open issue, asks the Igor to file another
+  issue
+- **THEN** the Igor opens the new issue, and claims neither it nor the issue the mention is on
+
 ### Requirement: A filed issue holds the request and only links to what it concerns
 
 An issue filed for a mention SHALL hold triage's title, the mention's words, the mention's link and
@@ -715,12 +728,6 @@ work, matched against the record, never the artifact alone.
   with write access replies mentioning it and writing `2b`
 - **THEN** the Igor acts on option b of question 2
 
-#### Scenario: A lost question record fails safe
-
-- **WHEN** the state branch lost the question record, and someone with write access replies
-  mentioning the Igor and writing `2b`
-- **THEN** the Igor acts on nothing, and replies that it has no record of that choice
-
 #### Scenario: A reply cannot add a question
 
 - **WHEN** a reply mentioning the Igor names a question it did not post, or an option it did not
@@ -778,12 +785,35 @@ identifier.
 - **WHEN** a filing run finds an intent with no URL record
 - **THEN** it lists the issues the App opened in the intent's repository and makes no search call
 
+### Requirement: A lost state branch may cost a second issue
+
+Where a filing run opened its issue and stopped before replying, and its records are lost with
+the state branch, a later cycle's filing run MAY file a second issue for the mention, and nothing
+SHALL be built to prevent or detect that duplicate. This is an exception to `work-discovery`'s *State is a cache and
+correctness never depends on it*, under which losing state costs only repeated API calls and
+triage.
+
 #### Scenario: A lost state branch may cost a second issue
 
 - **WHEN** a run files an issue for a mention, its process stops before the run replies, and the
   state branch, with the run's records, is lost
 - **THEN** a later cycle may file a second issue for the mention, a duplicate accepted because it
   shows on the tracker and can be closed by hand
+
+### Requirement: A lost question record costs its options
+
+A question record is the execution-log record of a question the Igor asked and the options it
+offered. Where one is lost with the state branch, a reply naming one of its options names an
+option the Igor holds no record of: the Igor SHALL act on nothing, and SHALL answer that it has no
+record of that choice. This cost of
+losing state is a second exception to the `work-discovery` requirement *State is a cache and
+correctness never depends on it*.
+
+#### Scenario: A lost question record fails safe
+
+- **WHEN** the state branch lost the question record, and someone with write access replies
+  mentioning the Igor and writing `2b`
+- **THEN** the Igor acts on nothing, and replies that it has no record of that choice
 
 ### Requirement: A mention with an unfinished filing goes back to its filing run
 

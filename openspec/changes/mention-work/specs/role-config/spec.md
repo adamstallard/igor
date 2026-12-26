@@ -4,7 +4,7 @@
 
 A role's `allow` SHALL list only actions from a closed set: `comment`, `review-comment`, `draft-pr`,
 `pr`, `label`, `issue`. A role that lists any other word SHALL be refused at load, naming the valid
-actions. An organization's base role file is advised, not required, to ship with `[draft-pr, comment]`.
+actions. An org base is advised, not required, to ship with `[draft-pr, comment]`.
 
 #### Scenario: An action outside the vocabulary is refused
 

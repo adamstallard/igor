@@ -111,9 +111,12 @@
       there is filed, since filing works no item; the answer-only run
       still takes a free slot, as `directed-interaction`'s task 3.3 says, and the mention waits while
       none is free, so the answer is not lost
-- [ ] 1.11 Add to `work-discovery`'s *State is a cache and correctness never depends on it* the
-      second issue a lost state branch may cost despite 4.2's intent record, as this change's
-      `work-discovery` delta says
+- [ ] 1.11 Test the two losses that *A lost state branch may cost a second issue* and *A lost
+      question record costs its options* accept. First: a filing run opens its issue and stops before replying, the state
+      branch is lost with every record the run wrote, 4.2's intent record among them, and the test
+      gives triage's model stage a filing verdict again; assert that the mention is triaged again
+      and that the filing run that follows opens a second issue. Second: a question record is lost with the branch, and a reply naming
+      one of its options gets the reply that task 5.3, below, builds, saying the Igor has no record of that choice
 - [ ] 1.12 A filing run takes no worker slot, seat or share (*A filing run is a run that claims
       nothing*), so hold no mention whose triage verdict names a filing for want of any of them. Where a
       filing intent record keeps no title, as where `visibility-guard` wrote it without its
@@ -216,12 +219,11 @@
       unanswerable. Where `createIssue` or a reply fails on a fault with a cure key, such as a
       refused App credential, post nothing more, mark nothing unanswerable, and end the run with
       the outcome failed on a fault with a cure key, so the mention waits. Give the filing run's run row no seat and no cost, and a cure key only where
-      its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
-      `createIssue`, so that every issue it opens notifies nobody, the chat path's included, escape
-      the title and body with `directed-interaction`'s task 8.1 escaper, as `surface-adapter`'s
-      *A reply or issue a tracker adapter posts notifies nobody* says; its record in
-      `openspec/specs/surface-adapter/decisions.md` holds the measurements. Accept the second issue that a lost state branch can cause, as *A filing run
-      records its intent before it files* does. Do not work the issue
+      its own GitHub call failed on one, such as a refused App credential. Have the GitHub adapter's
+      `createIssue` escape the title and body with `directed-interaction`'s task 8.1 escaper, so
+      that no issue it opens notifies anybody, an issue the chat path opens included, as `surface-adapter`'s
+      *A reply or issue a tracker adapter posts notifies nobody* says; that requirement's entry in
+      `openspec/specs/surface-adapter/decisions.md` holds the measurements of which `@` GitHub reads as a mention. Build nothing to prevent or detect the second issue that a lost state branch can cause, which *A lost state branch may cost a second issue* accepts. A filing run never works the issue it files
 - [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in
       the cycle that finds this, starting no run and spending no share, and have
             `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered and waiting
