@@ -101,8 +101,8 @@ service; *the Igor* is the one that opened the pull request. From that table the
   files from its test runner configuration (shared-skills PR #21), so the loop passes no
   patterns. The row reads `not checked`, with the reason, where it cannot apply, including
   where spec-trace finds no test files, though spec-trace as merged reports no such case, as
-  *Still open* records. `signed-publishing` (#153) is built before this change, as issue #204's
-  order sets, and adds the role key `skills`. A role whose `skills` lists `spec-trace` has its
+  *Still open* records. A role's `skills` key, which `signed-publishing` (#153) adds, may list
+  `spec-trace`. Such a role has its
   worker's standing instructions direct it to use `igor:spec-trace`. Under `igor serve`, #174
   loads every installed skill for every role, so listing it adds only that direction. The worker so directed is expected to tag the scenario on each test it writes; the loop does not
   enforce it, and the row shows whether it did. The loop's run of the script is
@@ -235,8 +235,6 @@ as exactly the span between the opening block and the marker, and `prose verify-
       most specific level wins", where they belong in its list of settings that follow it.
       #189 starts the worker a second time after a failed check, and the Cost row does not
       say whether it sums both passes and #153's steps.
-    - **The order.** Issue #204's archive order does not list `scope-check` (#187), which this
-      change places after itself.
 
 ## Why
 
@@ -279,8 +277,8 @@ applied to every command, path and output in the table:
 
 **This change is built and archived after `redact-state-branch` (#217) and `keep-action-log`
 (#188),** because it cites #217's *credential redaction* and reads the shell calls #188
-collects for the Commands run row. Issue #204 holds the whole archive order. #187 and #189 supply values for rows of this change's table and add no table of
-their own.
+collects for the Commands row. #187 and #189 are built after this change: they supply values
+for rows of its table and add no table of their own.
 
 The Spec scenarios row needs the `spec-trace` skill, which shared-skills merged on 2026-10-19
 in its PR #21, and `pinned-skills` (#174), the open change that installs it for Igor. Until

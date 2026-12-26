@@ -53,8 +53,8 @@ pull request lists each one for the reviewer to confirm or overturn.
    merge conflicts, so a clean merge publishes nothing of a worker's and is no resolution.
 9. **A role listing `spec-trace` has its worker's standing instructions direct it to the
    skill, with no condition on #153 having shipped** (*A role listing spec-trace directs its
-   worker to tag tests*). #153 adds the `skills` key and is built before this change in issue
-   #204's order, and without #153 no role has `skills`, so #153 has shipped wherever a role can
+   worker to tag tests*). #153 adds the `skills` key,
+   and without #153 no role has `skills`, so #153 has shipped wherever a role can
    list `spec-trace`. #153 directs no worker to
    use a listed skill (its proposal, *Still open*), so this change gives the direction itself.
    `igor:spec-trace` is the name `pinned-skills` (#174) loads the skill under.
