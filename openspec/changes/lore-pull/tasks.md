@@ -336,6 +336,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 
 - [ ] 7.1 `docs/architecture.md` §6.7 says that `igor serve` applies the lore repository's branch
       as fetched, never the server checkout's local edits
-- [ ] 7.2 Archive when issue #204's archive order reaches this change and every requirement
-      holds; file an issue for any task left open, tick that task, and write the issue's number beside
-      it
+- [ ] 7.2 Archive this change with `openspec archive` once every requirement in its spec deltas
+      holds. A task no requirement depends on may still be open then. Before archiving, file an
+      issue for each open task, tick it though its work is not done, and write the issue's number
+      beside it, so that the archived list says where the work went
