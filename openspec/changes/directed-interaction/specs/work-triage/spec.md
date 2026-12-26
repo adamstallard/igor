@@ -1,26 +1,44 @@
 ## ADDED Requirements
 
-### Requirement: A requested candidate enters triage as an ordinary candidate
+### Requirement: A mention's candidate is answered without the lane or model stage
 
-A candidate arriving because somebody asked SHALL pass the same universal skips, the same lane
-and the same triage as a discovered one, differing only in its provenance.
+A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model
+stage, which choose the items a role works, and the deferral gate *An item handed back is not
+re-worked until something answers* sets, since answering does no work on the item. Triage SHALL
+record it as a skip of work, with why, and leave the mention to `directed-interaction`'s rules for
+answering it.
 
-Only the entry point is new. A request that skipped screening would be a way to have an Igor do
-what its lane forbids by asking nicely, which is the authority rule defeated by a side door.
+#### Scenario: A question outside the lane is answered
 
-Requested work is ordered ahead of discovered work because a person asking is a stronger
-relevance signal than a query match. That is source ordering rather than a priority mechanism:
-requests are their own source, listed first.
+- **WHEN** someone with write access mentions the Igor with a question on a pull request the Igor
+  did not author, and the role's lane excludes that pull request
+- **THEN** the Igor answers, and no model call triages the pull request
 
-#### Scenario: A request is screened like anything else
+#### Scenario: A mention on a handed-back item is answered
 
-- **WHEN** a requested candidate is closed, has work in flight, or falls outside the role's lane
-- **THEN** it is skipped exactly as a discovered candidate would be
+- **WHEN** a mention waits for a seat on an item, and the role then hands the item back to a
+  person, who has not yet answered the handback
+- **THEN** the mention is still answered once a seat returns, and the item is not worked
+
+### Requirement: The mentions source is considered first
+
+The mentions source SHALL be a source of its own, considered before every discovery source. An item
+it and discovery both return in one cycle SHALL be triaged as the mention's candidate and also as
+discovery's. Triage SHALL record which candidates came from a mention.
 
 #### Scenario: Requests are considered first
 
-- **WHEN** a cycle has both requested and discovered candidates
+- **WHEN** a cycle has both requested candidates, from the mentions source, and discovered ones
 - **THEN** the requested ones are considered first
+
+#### Scenario: A question does not hide an issue discovery would work
+
+- **WHEN** discovery returns an open issue in the role's lane, and in the same cycle someone with
+  write access mentions the Igor on it to ask a question
+- **THEN** the mention's candidate is recorded as a skip, with the reason that a mention's
+  candidate gets only an answer, and the question is answered
+- **AND** the issue is also triaged as discovery's candidate, so discovery's watermark does not
+  pass it untriaged
 
 #### Scenario: Provenance distinguishes them
 
