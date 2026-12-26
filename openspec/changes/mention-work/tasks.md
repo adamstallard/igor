@@ -177,8 +177,10 @@
       visibility: #220's *Nothing from a private repository is written to a public state branch*,
       built before this change, keeps a private repository's words off a public state branch,
       once #220's guard also re-reads the mention's repository for a mention on a private pull
-      request for a public issue, which the archive order issue #204, in its list of what each
-      change owes, requires #220's author to add
+      request for a public issue. Adding that re-read is `visibility-guard`'s work, carried by
+      pull request #220: issue #219 tracks `visibility-guard`, and lists the re-read among what
+      `visibility-guard` must add before `visibility-guard` archives. Before building this task,
+      check that the guard makes that re-read, and build this task only once it does
 - [ ] 3.2 Test that discovered items are unchanged
 
 ## 4. Filing an issue
@@ -308,9 +310,10 @@
 - [ ] 7.1 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
       `allow` names only actions from a closed vocabulary*. This change adds `issue` to that same
       requirement. `lore-from-corrections` comes after this change in the order the open changes archive in, and
-      its `MODIFIED` copy replaces the whole requirement when it archives, so that copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Before
-      `lore-from-corrections` archives, check that it does; if not, its author adds `issue` to its
-      copy, as #204's line for it says
+      its `MODIFIED` copy replaces the whole requirement when it archives, so that copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Adding both to that copy is `lore-from-corrections`' work: issue #267 tracks `lore-from-corrections`, and lists the addition among
+      what `lore-from-corrections` must do before `lore-from-corrections` archives. When archiving
+      this change, check whether that copy carries both; where it lacks either, tick this task with
+      a pointer to issue #267, which holds the work from then on
 - [ ] 7.2 On archiving, move `model/` to `openspec/specs/directed-interaction/model/mention-work/`,
       point `.github/workflows/tla-mention-work.yml` there, both its path filters and its working
       directory, and repoint every link in `openspec/specs/directed-interaction/decisions.md` and

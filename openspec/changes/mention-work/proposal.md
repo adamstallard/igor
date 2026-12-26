@@ -1,22 +1,11 @@
-Builds on: probe-claim (adamstallard/igor#228)
-Builds on: worker-user (adamstallard/igor#175)
-Builds on: pinned-skills (adamstallard/igor#174)
-Builds on: one-process-per-role (adamstallard/igor#242)
-Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
-Builds on: check-a-lore-repository (adamstallard/igor#113)
-Builds on: seat-files (adamstallard/igor#171)
-Builds on: stopped-scope-visible (adamstallard/igor#82)
-Builds on: visibility-guard (adamstallard/igor#220)
-Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: directed-interaction (adamstallard/igor#140)
 
-Every change the lines above name before `directed-interaction` is ahead of this one in the order the open changes archive in.
-Each is listed because `directed-interaction` builds on it; this change itself cites only three of them: `one-process-per-role`
-(#242)'s serving record and its rule for adopting or giving back a claim at a takeover,
-`seat-files` (#171)'s rule that triage's model call is made only where a seat can pay for it, and
-`visibility-guard` (#220). `directed-interaction` (#140) archives right before this change.
-`directed-interaction` has an Igor answer a mention, and act on nothing the mention asks; this change lets a mention get work.
-Every requirement here names `directed-interaction`'s rules where it adds to them.
+In the order the open changes archive in, `directed-interaction` is archived immediately before
+this change. This change's text is checked on top of `directed-interaction` and of every change
+that `directed-interaction`'s own `Builds on:` lines name, so it must agree with those too. Under
+`directed-interaction` an Igor answers a mention and acts on nothing the mention asks; this change
+lets a mention get work. Each requirement in this change's spec files names the
+`directed-interaction` rules it adds to.
 
 ## Why
 
