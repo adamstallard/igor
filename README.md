@@ -406,16 +406,29 @@ nothing has run on yet is read by one minimal call on the server that runs the I
 seat's own token. Either way there is nothing to submit, nothing to keep up to date, and no way
 to read one seat and charge another.
 
+`igor budget` prints a row for each window of each seat. A window's *line* is how full the seat
+may be before Igors start no new work on it, and every percentage is in points of the window:
+
 ```
 $ igor budget
-seat             window        used  reserve  line  headroom  resets
-fleet-1          session        17%       0%  100%       83%  2026-09-19T08:00:00.000Z  below its line — 17% used at 2026-09-19T06:41:12.000Z (worker stream)
-fleet-1          week           12%       0%  100%       88%  2026-09-24T16:00:00.000Z  below its line — 12% used at 2026-09-19T06:41:12.000Z (worker stream)
-adam             session         6%      50%   75%       69%  2026-09-19T09:19:00.000Z  below its line — 6% used at 2026-09-19T04:28:55.803Z (worker stream)
-adam             week           55%      50%   52%         —  2026-09-25T22:59:00.000Z  holding back — 55% used at 2026-09-19T04:28:55.803Z is past its 52% line; the line reaches it at 2026-09-19T15:47:00.000Z
+seat             window        used  reserve  headroom  resets
+fleet-1          session        17%       0%       83%  2026-09-19T08:00:00.000Z  within its line — 17% used at 2026-09-19T06:41:12.000Z (rate-limit event), 83% below its line of 100%; Igors have spent $0.00 in the current session
+fleet-1          week           12%       0%       88%  2026-09-24T16:00:00.000Z  within its line — 12% used at 2026-09-19T06:41:12.000Z (rate-limit event), 88% below its line of 100%; Igors have spent $0.00 in the current week
+adam             session         6%      50%       69%  2026-09-19T09:19:00.000Z  within its line — 6% used at 2026-09-19T04:28:55.803Z (rate-limit event), 69% below its line of 75%; Igors have spent $0.00 in the current session
+adam             week           55%      50%        0%  2026-09-25T22:59:00.000Z  holding back — 55% used at 2026-09-19T04:28:55.803Z (rate-limit event), at or past its line of 52.3313%; the line passes it around 2026-09-19T15:47:00.000Z; Igors have spent $0.00 in the current week
 
-pool engineering: fleet-1 has 83% of the session left below its line
+pool engineering: fleet-1 is 83% below its session line
 ```
+
+Each row ends with a note. `rate-limit event` names the reading's source: the provider's report in
+a worker run's output stream. The note states the window's line as it stands now. The line is
+100% less the reserve's share of the time left, so adam's session, with half of its five hours
+left and a reserve of 50%, has a line of 75%. *The line passes it* gives the hour the rising line
+passes the 55% reading, and from then Igors start work on that seat again. The readings count
+every use of the seat. This example was printed from a log of readings with an empty spend
+record, so each note says Igors have spent $0.00. The last line says, for each pool, which seat an
+Igor would take work on now. That seat has headroom in both windows, and the line gives its
+session's.
 
 - **used** — the seat's most recent reading of that window, everything its owner uses included.
   A seat whose token `/usage` answers with windows is read live; any other seat shows the last
@@ -423,23 +436,31 @@ pool engineering: fleet-1 has 83% of the session left below its line
   the window's reset.
 - **reserve** — what Igors leave for the seat's owner, so you never sit down to find your
   capacity spent: a share of the window still to come
-  ([below](#the-reserve-as-a-line-that-moves-toward-the-reset)). Dedicated seats reserve nothing
-  by default.
-- **line** — how full the seat may be before an Igor starts no new work on it. It rises to 100% at
-  the reset.
-- **headroom** — the gap between the reading and the line. A seat is usable only when **both**
+  ([below](#the-reserve-as-a-line-that-moves-toward-the-reset)). A seat that declares none
+  reserves nothing.
+- **headroom** — the gap between the reading and the window's line. The line is how full the seat
+  may be before an Igor starts no new work on it. It rises to 100% at the reset, and the note at
+  the end of the row gives its percentage. A seat is usable only when **both**
   windows have some: the session limit bites first, the weekly one bites longest. A seat on an
   account with no five-hour limit has no session window, and only its week counts.
 - **wk:** rows — extra rows, one for each model that has a weekly limit of its own, shown for a seat
   read live. They are for
   information only, and Igor does not enforce them: they show a fleet that runs mostly on one model
   how close it is to that model's limit.
+- **rows with no seat name** — a role may declare a reserve larger than the seat's own. Each such
+  role that draws on the seat gets a row under the window, showing the same reading against that
+  role's line, and the row's note starts with the role's name. Roles that declare the same
+  reserve share one row, whose note names each of them.
 - **the tail of each row** — what state that window is in, and what the reading rests on. A
   credential that cannot be read wants its token fixed. A window nothing has read wants a reading,
   which the next worker run or the server's probe takes. A window the provider refused wants its
   reset. A window below its line, or a seat holding back at it, needs nothing from you. The server
-  probes a refused seat, and one holding back, once an hour, in case the provider reset its usage
-  early. A reading carries its source and when it was taken, because a reading from an hour ago and one
+  probes a refused seat, and one holding back, at most once an hour, in case the provider reset
+  its usage early. It makes no probe while the seat is spending extra usage, the paid use past the
+  subscription's limit, because the probe could cost money. A probe that brings back
+  neither a reading nor a refusal has told Igor nothing, so the server waits five hours before
+  probing that seat again and does not repeat the call each hour. A reading that was recorded, as
+  opposed to read live, carries its source and when it was taken, because a reading from an hour ago and one
   from a day ago are not the same claim. A capacity in dollars, where one has been derived, is
   shown there as information and decides nothing.
 
@@ -466,11 +487,14 @@ come from the provider in each run's output: one with the run's first call and, 
 measured run shows, another each time the seat's usage rises by a whole percent. An item already
 running when the seat reaches the line finishes, so each worker can pass the line by about one run. A
 seat with a reserve that nothing has read is not drawn on until the server reads it, and `igor
-budget` says that is why it is idle. No figure in dollars decides anything, a role's `budget_share`
-included.
+budget` says that is why it is idle. No capacity figure in dollars decides anything. A role's
+`budget_share` is a ceiling on the role's part of the reading. That part is the reading multiplied
+by the role's share of the cost Igor recorded for its own runs on the seat in that window, so
+recorded dollars count only as a ratio. The owner's use has no recorded cost, and is spread over
+the roles in the same proportion.
 
 **On a dedicated seat a reserve is pacing.** It holds capacity back for work that arrives later in
-the window, and at `1` it spends the window evenly. Dedicated seats default to `0`, which fills the
+the window, and at `1` Igors spend the window no faster than an even pace. A seat with no `reserve` has `0`, which lets Igors fill the
 whole window, because spending early is not waste when the work is there.
 
 **A role may hold back more than its seat, never less.** A role's own `reserve` applies to every
@@ -495,7 +519,8 @@ A seat is a Claude subscription, not an Igor: several Igors may use one, and one
 several. `token_env` names the environment variable holding that seat's token —
 the name, never the value, so the config is safe to commit. `token_file` (a path) and
 `token_command` (something to run and take stdout) name a token the same indirect way; a seat
-may set exactly one of the three. Obtaining a token and installing it is
+may set at most one of the three. A seat that sets none is used through the login of the machine
+the Igor runs on. Obtaining a token and installing it is
 [`docs/deployment.md`](docs/deployment.md#adding-a-seat-somebody-has-given-you), and
 [`docs/seats.md`](docs/seats.md) is the page to send whoever's subscription it is.
 

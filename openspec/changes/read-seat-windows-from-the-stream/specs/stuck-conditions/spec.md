@@ -17,9 +17,11 @@ credential condition at once, with no cooldown or item to test it.
 
 #### Scenario: A refusal while the condition stops the seat counts as nothing
 
-- **WHEN** a seat's credential condition stops the seat, and a seat probe of the seat is answered
-  with an authentication failure
+- **WHEN** a seat's credential condition stops the seat, and a seat probe of the seat, made with
+  the credential the condition was observed against, is answered with an authentication failure
 - **THEN** the probe's row is no recurrence and enters no judgement of the condition's cooldown
+- **AND** a probe made with another credential is not this case: its row clears the condition at
+  once, as any row made with another credential does
 
 #### Scenario: A seat probe that gets an event clears the condition
 

@@ -1230,8 +1230,8 @@ rewrite — turning the eventual fully-open migration into a dial rather than a 
 
 - **There is no proactive quota API, but there is a warning.** `/usage` shows historical spend,
   and the usage endpoint refuses a seat token (§6.3.3). The worker's own stream does report the
-  seat's windows, including an `allowed_warning` once a threshold is crossed. Wind-down is still
-  built reactively — catch the limit error, then spend whatever remains on a handoff — with
+  seat's windows, including an `allowed_warning` once a threshold is crossed. Wind-down, stopping work on a seat as its limit nears, is still
+  built reactively — catch the limit error, then post a handoff, which needs no model call (§6.4) — with
   proactive tracking as an optimization, never a correctness dependency: the warning is
   undocumented and could change without notice. A reserved seat is the exception: the reserve
   line of §6.3.4 rests on the stream reading, and closes the seat without one. A seat whose
@@ -1241,8 +1241,9 @@ rewrite — turning the eventual fully-open migration into a dial rather than a 
   `total_cost_usd` and a per-model breakdown, so a wrapper can sum real spend. These are
   documented as client-side estimates.
 - **Caps are not published.** Per-seat 5-hour and weekly allowances vary by seat tier with
-  no numeric values documented. Deriving one in dollars was built once and deleted; §6.3.1
-  is what replaced it, and §6.3.3 is what has since gone wrong with that.
+  no numeric values documented. A window's capacity in dollars is derived from a reading and Igor's recorded
+  spend, and shown in `igor budget`; it gates nothing. The gate, which decides whether an Igor may start work on a seat, compares the
+  reading in percent with a line in percent (§6.3.1, §6.3.4).
 - **Auth:** `claude setup-token` issues a one-year OAuth token for unattended headless use
   against a subscription seat. Refresh behavior past expiry is undocumented; budget for an
   annual manual regeneration as a known operational task.
@@ -1258,9 +1259,9 @@ answers in under a second; where the answer comes from was not measured. So an I
 credential can ask asks its own seat whenever the answer matters. A seat's `setup-token`
 credential cannot: under one, `/usage` returns a cost summary and no percentages (§6.3.3).
 
-This removes the machinery a stored reading would need. There is no cap in dollars to derive,
+The gate needs no cap in dollars,
 because the comparison happens in percent — the unit the provider actually reports. A live read
-keeps no reading that could go stale. The stream readings of §6.3.3 are stored, and the gate
+also keeps no reading that could go stale. The stream readings of §6.3.3 are stored, and the gate
 trusts an old one until its window resets, with no age limit: assuming a window's usage never
 goes down before its reset, an old reading can only understate how full the window is now. The one
 known exception is a free reset, by which the provider returns the usage to 0 early; a seat that an
@@ -1420,7 +1421,7 @@ tends to spend late in a window, the owner raises the reserve.
 **One line does both jobs, protecting the owner and pacing the spend.** There is no separate pace
 line to take the lower of, and no dead band. A seat at its line is reported as holding back,
 distinct from a refused seat, an unread seat and an empty queue. A reserve on a dedicated seat
-means pacing. Any seat's reserve runs from 0 to 1 inclusive, and a dedicated seat's defaults to 0.
+means pacing. Any seat's reserve runs from 0 to 1 inclusive, and defaults to 0.
 
 **A role may set a reserve too, and that is how roles get priority.** A role file may declare its
 own `reserve`, which applies to every seat the role draws on. The line for that role on that seat
@@ -1439,8 +1440,10 @@ may raise the reserve it inherits, never lower it.
 
 **What the line does without.**
 
-- **A dollar gate.** No figure in dollars gates anything: not `(1 − reserve) × capacity` on Igor's
-  recorded spend, and not a role's `budget_share`, which is measured against the reading.
+- **A dollar gate.** No capacity figure gates anything. Igor's recorded spend is not held under
+  `(1 − reserve) × capacity`. A role's `budget_share` is still a ceiling, on the reading multiplied
+  by the role's share of the cost Igor recorded for its own runs on the seat in that window,
+  which needs no capacity figure.
   Capacity figures are only a display in `igor budget`.
 - **A capacity figure before a reserved seat may start.** A reserved seat with no unreset
   reading is not admitted. The server that runs the Igors reads it first with a probe: one minimal
@@ -1458,13 +1461,19 @@ share a seat, so N of them can overshoot by about N runs; a way to coordinate th
 once several really share a reserved seat.
 
 **A refusal counts as a reading.** When the provider refuses a run for a usage limit, Igor records
-the refusal, from the run's envelope as #39 built, as a 100% observation of the refused window
-until that window resets or a newer reading shows room. The gate checks it against the line as it
-checks any reading. Unlike a stream reading, it needs no `rate_limit_event`.
+a 100% observation of the refused window, which stands until that window resets or a newer reading
+shows room. The gate checks it against the line as it checks any reading. It is taken from the
+run's last `rate_limit_event` where that event is the refusal and names its window and reset, and
+otherwise from the run's envelope, the final result object the run prints, which states the
+refusal and the hour the limit resets, and needs no event. A reset more than five hours away
+marks the week as the refused window, and any other the session.
 
-**A seat that a reading holds is probed once an hour.** The provider sometimes returns a seat's
-usage to 0 before the window's reset. Igor starts no work on a refused seat, or on one at the line
-of every role that may use it, so only a probe can notice. A seat whose reading puts a role at its
+**A seat that a reading keeps shut is probed at most once an hour.** The provider sometimes
+returns a seat's usage to 0 before the window's reset. A role's Igor starts no work on a refused
+seat, or on one at that role's line, so no run of that role brings a newer reading, and without a probe that role would not notice
+the early return. Each role runs its own `igor serve`. The server of the role that is kept off
+the seat makes the probe, and the hour is counted for the seat, whichever role's server probed
+it. A seat whose reading puts a role at its
 `budget_share` ceiling is probed too, since a lower reading lets the role start work on it again. A
 seat spending extra usage is not probed, because the probe could cost money.
 
@@ -1510,7 +1519,7 @@ reviewers and the item's author. No path makes a model call. The failure that de
 handoff, such as an exhausted seat budget, is often one in which no call can be made, and a
 handoff that needed one would fail exactly when it is needed.
 
-### 6.5 A seat is capacity, not an identity — **planned**
+### 6.5 A seat is capacity, not an identity — **built**
 
 Nothing prevents several Igors, or an Igor and a human, from running against the same
 subscription seat. One token, several processes. Three configurations, with different
@@ -1528,7 +1537,8 @@ consequences:
   That is still not explicitly documented as acceptable, but it is a far better question than
   the one it replaces.
 
-**A reserve floor is required whenever a human shares the seat.** Igors stop at a configured
+**A seat that a human also uses should have a reserve.** Igor does not insist on one: a seat that declares
+none has 0, and is spent to the provider's limit. With one, Igors stop at a configured
 line below the seat's allowance, so a person never sits down to find their capacity was quietly
 consumed overnight. Without it the failure is invisible, unattributable, and lands on the human;
 with it, it is a configured limit they chose. That line (§6.3.4) rises from `1 − reserve` just

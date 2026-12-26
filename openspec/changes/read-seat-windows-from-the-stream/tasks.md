@@ -569,13 +569,13 @@ The docs on this branch already describe the behaviour once this change's implem
 the stream reading, the probe, the line, a role's reserve, and no dollar bound, `igor observe` or
 `capacity_estimate`. They carry no "not built" or "until it ships" wording, and none is added.
 
-- [ ] 10.1 Check the docs below against the implementation, what they say about the seat probe
+- [x] 10.1 Check the docs below against the implementation, what they say about the seat probe
       included, and correct any statement that does not match the implementation: `README.md`
       *Budgets*; `docs/seats.md`; and, in `docs/deployment.md`, step 4 of *Adding a seat somebody
       has given you* and *When a seat token expires*
-- [ ] 10.2 Verify `docs/architecture.md` §6.3, §6.3.1, §6.3.3 (*What Igor does with it*), §6.3.4
-      and §6.5 the same way
-- [ ] 10.3 Replace the example `igor budget` output in `README.md` with output the implementation
+- [x] 10.2 Check `docs/architecture.md` §6.3, §6.3.1, §6.3.3 (*What Igor does with it*), §6.3.4
+      and §6.5 against the implementation, and correct what does not match
+- [x] 10.3 Replace the example `igor budget` output in `README.md` with output the implementation
       actually prints, keeping the same seats and readings
 
 ## 11. Left open, recorded so they are not lost
@@ -686,7 +686,7 @@ in `openspec/specs/stuck-conditions/spec.md`.
       has no `MODIFIED` block: where a requirement in force differs, an added one states the
       exception. So #171's `MODIFIED` copy of *A seat's refused credential is a condition on that
       seat* need not carry these rules
-- [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
+- [x] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
       "— **built**", so both links are broken on this branch. In phase two (the

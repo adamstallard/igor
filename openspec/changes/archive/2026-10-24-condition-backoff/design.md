@@ -11,12 +11,11 @@ bears on the credential condition, and how Adam settled the question it raised, 
 
 Adam decided on 2026-09-28 that a seat's reserve is a line that moves toward the reset, checked
 against the seat's latest unreset reading of each window
-([`docs/architecture.md` §6.3.4](../../../docs/architecture.md#634-a-seats-reserve-is-a-line-that-moves-toward-the-reset--decided-2026-09-28-specified-on-143-not-built)).
+([`docs/architecture.md` §6.3.4](../../../../docs/architecture.md#634-a-seats-reserve-is-a-line-that-moves-toward-the-reset--built)).
 The line is `1 − r × remaining` with `r = max(seat reserve, role reserve)`, since a role file may
 also set its own reserve. It replaces the dollar bound as the gate. A seat with no unreset reading
 is not admitted: a *seat probe* on the Igor server reads it first, with one minimal call on the
-seat's own token. It is specified on [#143](https://github.com/adamstallard/igor/pull/143) and not
-built.
+seat's own token. [#143](https://github.com/adamstallard/igor/pull/143) specifies and builds the line and the seat probe.
 
 ### What it does to this change
 
@@ -24,7 +23,7 @@ built.
 allowed after its cooldown. #143's seat probe is a minimal model call that spends no item. They
 are separate mechanisms, and nothing yet connects them.
 
-**A revoked seat nobody has read would open no condition.** Once #143's gate two lands, a seat with no
+**A revoked seat nobody has read would open no condition.** Under #143, a seat with no
 unreset reading is never run. Its seat probe meets the 401, but a seat probe produces no handoff,
 so without the decision below it would mint no `seat:<id>:credential`, the condition would
 never open, and the seat would be out of rotation with no reason given. A seat revoked after a reading is unaffected: it keeps that reading
@@ -106,7 +105,7 @@ Two facts from #65 that the spec does not carry:
   to somebody else, so the next item may probe at once.
 - **A check row** (`kind: 'check'`) records a test of one condition that spent no item, with `met`
   saying whether the condition held. `serve` writes one when GitHub refuses or accepts its App's
-  credentials again. #143's seat probe, when it is built, writes the same kind.
+  credentials again. #143's seat probe writes the same kind.
 
 `loadSpend` returns run rows only, so spend attribution, capacity and `igor budget` count no
 probe or check row.

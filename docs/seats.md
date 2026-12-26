@@ -82,8 +82,9 @@ credential you hand over. The line above is checked against that reading. So:
 
 - A seat with a `reserve` that nothing has read yet is **passed over**, and the server that runs
   the Igors reads it with one small call on your token. No figure is guessed.
-- While your seat is full or at its line, the server makes that same small call once an hour, because
-  the provider sometimes resets usage early. It makes none while your seat is spending extra usage,
+- While your seat is full or at its line, no Igor works on it, so no run reports its usage. The
+  server makes that same small call at most once an hour, because the provider sometimes resets
+  usage early. It makes none while your seat is spending extra usage,
   the paid use past your subscription's limit, because the call could cost you money.
 - These small calls can start your five-hour window before you do, if your account has one. That
   helps you: the window resets, and your allowance is fresh again, sooner after you start work.

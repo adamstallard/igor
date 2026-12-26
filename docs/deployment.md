@@ -185,7 +185,9 @@ Four steps, once a colleague has sent you a token ([`seats.md`](seats.md) is wha
    open a new one — a token exported into one shell is invisible to every other.
 
 4. **Check `igor budget`.** The seat should print its windows — read live where the credential
-   answers with them, derived from observation and record where it does not. A seat whose
+   answers with them, and otherwise the last reading recorded, by a worker run or by the small call
+   `igor serve` makes to read a seat. Until one is recorded, a seat with a reserve prints that
+   nothing has read it. A seat whose
    variable is unset reports its credential unreadable and is skipped, never substituted with
    whatever login is ambient. A seat no run or probe has read is reported as unread; `igor
    serve` probes it. A seat that has run out is reported as spent, and needs only waiting.
@@ -289,7 +291,9 @@ provider accepts its credential. While `igor serve` runs, it tests for that in t
 
 - **One item.** After a cooldown, which starts at 15 minutes and doubles up to 6 hours, Igor
   lets one item run on the seat. If the provider refuses that run too, the next cooldown starts.
-- **One call an hour.** `igor serve` makes one minimal model call with the seat's token. If the
+- **One call an hour.** `igor serve` makes one minimal model call with the seat's token, unless
+  the seat's last reading shows it spending extra usage, the paid use past the subscription's
+  limit, where the call could cost money. If the
   answer holds the seat's usage figures, the provider accepted the credential, and the stop
   clears at once, without waiting for the item. Any other answer leaves the seat stopped.
 
