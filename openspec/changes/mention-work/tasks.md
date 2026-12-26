@@ -162,8 +162,8 @@
 - [ ] 3.1 The run's entry in the execution log carries the requester and their words for a
       requested item. Write the words only as an item's own content may reach the state branch:
       redacted as #217 redacts every state-branch write, which removes secrets such as
-      tokens. #217 archives and is built before this change in the archive order issue #204 sets,
-      so its redaction exists when this is built. Write them with no check of
+      tokens. `redact-state-branch` (#217) is ahead of this change in the order the open changes archive in,
+      and its code is built before this change's, so its redaction exists when this is built. Write them with no check of
       visibility: #220's *Nothing from a private repository is written to a public state branch*,
       built before this change, keeps a private repository's words off a public state branch,
       once #220's guard also re-reads the mention's repository for a mention on a private pull
@@ -293,8 +293,8 @@
 
 - [ ] 7.1 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
       `allow` names only actions from a closed vocabulary*. This change adds `issue` to that same
-      requirement. `lore-from-corrections` archives after this change in #204's order, and a
-      `MODIFIED` copy replaces the whole requirement, so its copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Before
+      requirement. `lore-from-corrections` comes after this change in the order the open changes archive in, and
+      its `MODIFIED` copy replaces the whole requirement when it archives, so that copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Before
       `lore-from-corrections` archives, check that it does; if not, its author adds `issue` to its
       copy, as #204's line for it says
 - [ ] 7.2 On archiving, move `model/` to `openspec/specs/directed-interaction/model/mention-work/`,

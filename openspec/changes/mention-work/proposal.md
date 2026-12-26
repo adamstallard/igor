@@ -10,8 +10,8 @@ Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: directed-interaction (adamstallard/igor#140)
 
-Every change listed before `directed-interaction` archives before this one, in the archive order
-issue #204 sets, and is listed because `directed-interaction` builds on it. This change also cites three of them: `one-process-per-role`
+Every change the lines above name before `directed-interaction` is ahead of this one in the order the open changes archive in.
+Each is listed because `directed-interaction` builds on it; this change itself cites only three of them: `one-process-per-role`
 (#242)'s serving record and its rule for adopting or giving back a claim at a takeover,
 `seat-files` (#171)'s rule that triage's model call is made only where a seat can pay for it, and
 `visibility-guard` (#220). `directed-interaction` (#140) archives right before this change.
