@@ -231,13 +231,25 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).not.toMatch(/not known/)
   })
 
-  it('names an uncalibrated pool as uncalibrated rather than as spent', () => {
+  // @scenario graceful-handoff: A role whose seats nothing has read
+  it('names a pool nothing has read as unread rather than as spent', () => {
     const text = composeHandoff(role(), candidate(), {
-      reason: { kind: 'budget', blocked: 'no-figure', passedOver: [{ seat: 'adam', verdict: 'no-figure' }] },
+      reason: { kind: 'budget', blocked: 'unread', passedOver: [{ seat: 'adam', verdict: 'unread' }] },
       done: [], remaining: [], suggested: [],
     }, NOW)
-    expect(text).toContain('no seat has a capacity figure to spend against')
-    expect(text).toContain('adam')
+    expect(text).toContain('nothing has read the seats this role draws on (adam) since their windows last reset')
+    expect(text).toContain('until a run or a seat probe reads it')
+    expect(text).toContain('when that will be is not known')
+    expect(text).not.toContain('is used up')
+  })
+
+  it('says a pool its line shut is holding back its reserve, and around when it is back', () => {
+    const text = composeHandoff(role(), candidate(), {
+      reason: { kind: 'budget', seat: 'adam', blocked: 'holding', passedOver: [{ seat: 'adam', verdict: 'holding' }],
+                resetAt: '2026-09-13T13:30:00.000Z', resetApproximate: true },
+      done: [], remaining: [], suggested: [],
+    }, NOW)
+    expect(text).toContain('the budget on seat `adam` is holding back its reserve, back around')
     expect(text).not.toContain('is used up')
   })
 

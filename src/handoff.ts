@@ -198,12 +198,13 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 }
 
 /**
- * What to say where no seat could be used and none of them ran out.
+ * What to say where no seat could be used and none of them is waiting on a clock.
  *
- * `undefined` for a pool that really is spent, so the caller says the budget is used up. Every
- * other verdict names a different thing to go and look at, such as configuration for
- * `credential`, a reading nobody has taken for `no-figure`, or a replaced credential for
- * `rejected`. Saying "the budget is used up" about any of them is false, which was #49.
+ * `undefined` for a pool that is `spent` or `holding`, where the caller says the budget is used
+ * up or holding back its reserve, and when it is back. Every other verdict names a different
+ * thing to go and look at, such as configuration for `credential`, a reading nobody has taken
+ * for `unread`, or a replaced credential for `rejected`. Saying "the budget is used up" about
+ * any of them is false.
  *
  * No hour is offered. None of these is capacity returning, so an hour here would be read as one,
  * including for `rejected`, whose seats do get one item on a clock: a probe, not a return.
@@ -212,7 +213,7 @@ function unspendable(
   blocked: SeatVerdict | undefined,
   passedOver: readonly { seat: string; verdict: SeatVerdict }[] = [],
 ): string | undefined {
-  if (blocked === undefined || blocked === 'spent') return undefined
+  if (blocked === undefined || blocked === 'spent' || blocked === 'holding') return undefined
   const named = passedOver.length === 0 ? '' : ` (${passedOver.map((p) => p.seat).join(', ')})`
 
   // A pool where the seats failed differently gets one clause each. The focused sentences below
@@ -232,10 +233,11 @@ function unspendable(
         'different credential releases a seat at once, and otherwise one item is let through ' +
         'after a cooldown to find out whether it still holds'
       )
-    case 'no-figure':
+    case 'unread':
       return (
-        `no seat has a capacity figure to spend against${named} — a reserve is a fraction of one, ` +
-        'so until the seat is observed or a capacity is declared there is no quantity to reserve'
+        `nothing has read the seats this role draws on${named} since their windows last reset, and ` +
+        'a reserve stands against them, so no work starts on one until a run or a seat probe reads ' +
+        'it, and when that will be is not known'
       )
     case 'absent':
       return `the seats this role draws on are not declared${named}`
@@ -253,8 +255,10 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
       return `${seat}'s usage could not be read`
     case 'rejected':
       return `${seat}'s credential was refused by the provider`
-    case 'no-figure':
-      return `nothing bounds ${seat}`
+    case 'unread':
+      return `nothing has read ${seat}`
+    case 'holding':
+      return `${seat} is holding back its reserve`
     case 'spent':
       return `${seat} has run out`
     case 'share':
@@ -286,7 +290,8 @@ export function noCapacity(
 ): string {
   return (
     unspendable(reason.blocked, reason.passedOver) ??
-    `the budget${reason.seat ? ` on seat \`${reason.seat}\`` : ''} is used up` +
+    `the budget${reason.seat ? ` on seat \`${reason.seat}\`` : ''} is ` +
+      (reason.blocked === 'holding' ? 'holding back its reserve' : 'used up') +
       (reason.resetAt
         ? `, back ${reason.resetApproximate === true ? 'around' : 'at'} ` +
           `${clock(reason.resetAt)}${until(reason.resetAt, now)}`

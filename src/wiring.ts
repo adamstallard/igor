@@ -191,7 +191,7 @@ export async function wire(
       )
       probes.note(conditions)
       const spend = runsOf(rows)
-      const bounds = boundsForSeats(observations, spend, config.budget.seats)
+      const bounds = boundsForSeats(observations, spend, config.budget.seats, new Date(now).toISOString())
       const answer = (all: readonly Condition[]): Gate => {
         const { stop, due } = ownStop(all)
         if (stop !== undefined) {

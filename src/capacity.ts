@@ -268,25 +268,24 @@ function resetAnchor(
  * one, or the declared starting estimate until such an observation exists.
  *
  * Newest-wins is what makes the estimate self-correcting. A limit error is by construction the
- * newest observation at the moment it is written, so a refusal lowers whatever estimate
- * permitted the run, with nobody re-running a reading. Which observations to combine when there
- * are several is deliberately not decided here: `capacity-from-observation` §3 wants a season of
- * them first, and warns specifically against concluding that a shared seat is stuck with an
- * underestimate.
+ * newest observation at the moment it is written, so a refusal lowers the estimate that stood
+ * when the run started, with nobody re-running a reading. Which observations to combine when
+ * there are several is deliberately not decided here.
  *
- * The numerator is the spend the observation could have seen — inside its instance and no later
- * than the reading itself, per `observedSpan`.
+ * The figure is Igor's spend divided by the fraction of the window the observation says is
+ * used. The spend counted is what the observation could have seen: inside its instance and no
+ * later than the reading itself, per `observedSpan`.
  *
- * A declared figure is superseded outright rather than averaged — but only by an observation
- * that yields a figure. One whose reset never resolved "contributes neither an expiry nor a
- * capacity derivation", and erasing a declared figure would be contributing something.
+ * A declared figure is superseded outright, not averaged, and only by an observation that
+ * yields a figure. One whose reset never resolved yields none, so it leaves a declared figure
+ * standing.
  *
  * Observations scoped to a single model are skipped: a per-model limit is a separate cap from
- * the all-models one, and no bound is derived against it in this change.
+ * the all-models one, and no capacity is derived for it.
  *
  * Where the seat has consumers Igor cannot see, the figure comes out below true capacity,
- * because the numerator counts only Igor's share of a denominator everybody moved. That is the
- * safe direction and is not corrected for.
+ * because the spend counted is only Igor's while the fraction used was moved by everybody. The figure
+ * is reported and decides nothing, so it is not corrected for.
  */
 export function capacityFor(
   observations: readonly Observation[],
@@ -404,34 +403,20 @@ export function currentInstance(resetsAt: string, length: Temporal.Duration, now
   }
 }
 
-/**
- * The window a refusal closed, and when it opens again.
- *
- * Kept apart from the capacity figure because the two answer different questions of the same
- * rows: "how big is this window" is a division, "is it spent right now" is a scan. A seat can
- * be known spent with no capacity figure at all — a refusal on the first run of an instance
- * leaves nothing in the numerator — and the scan is what stops that seat being chosen.
- */
+/** A window a reading at 100% holds shut, and when it opens again. */
 export interface SpentWindow {
   /** The unexpired observation at 100% that says so. */
   from: Observation
   /** ISO instant the window has room again. */
   resetsAt: string
-  /** True where the provider named no reset and this is the cadence ceiling rather than a
-   *  stated return: the window resets at most one length after the refusal, so the seat is
-   *  held until then. Blocked for longer than necessary is the direction that cannot overrun
-   *  anybody's floor; blocked forever, which is what an unexpiring row would mean, is not. */
+  /** True where the provider named no reset. `resetsAt` is then one window length after the
+   *  refusal, the latest the window can reset, and not a stated return. */
   estimated: boolean
 }
 
 /**
- * What bounds one seat in one window: a capacity figure, and the Igor spend already counted
- * against it.
- *
- * The two arrive as separate fields from separate calls on purpose. Recomputing the capacity
- * from the same interval the spend is summed over makes the spend cancel out of
- * `spend ≥ (1 − reserve) × capacity`, leaving a comparison of the observed fraction against
- * the reserve that no amount of spending ever crosses.
+ * A capacity figure for one seat in one window, and the Igor spend recorded in the window's
+ * current instance. Both are reported, as information. Neither decides whether work starts.
  */
 export interface CapacityAndSpend {
   capacityUsd: number
@@ -439,17 +424,18 @@ export interface CapacityAndSpend {
    *  measurement. */
   basis: 'observed' | 'declared'
   /** Recorded Igor spend inside the current instance of this window, across every role and
-   *  every Igor on the seat — the one shared sum the reserve is a bound on. */
+   *  every Igor on the seat. */
   spentUsd: number
   /** The observation the capacity came from. Absent for a declared figure. */
   from?: Observation
 }
 
-/** One window of one seat, as the gate is handed it. Both halves are optional and at least one
- *  is present: a window can be spent with no figure, or bounded without being spent. */
+/**
+ * One window of one seat, as the gate and the report are handed it. The gate reads `reading` and
+ * `noSession` and nothing else. The rest is for the report.
+ */
 export interface SeatBound {
   capacity?: CapacityAndSpend
-  spent?: SpentWindow
   /**
    * The reading the window is judged on: the window's newest, of any source, where that
    * reading's reset has not passed. A refusal is such a reading, at 100%. Absent where nothing
@@ -459,27 +445,20 @@ export interface SeatBound {
   /** Only on a session: `sessionlessSince` finds that the seat has no session window. */
   noSession?: true
   /**
-   * The newest observation of this window and why it divided into nothing, present only where
-   * no `capacity` was derived. It changes no decision — a window with no figure is a window
-   * with no figure — and it is what lets the gate and the report say *observed and still
-   * uncalibrated* instead of *never observed*, which is a different thing to go and fix.
+   * The newest observation of this window and why no capacity was derived from it, present only
+   * where there is no `capacity`. The report takes Igor's spend and the window's last reading
+   * from it.
    */
   noFigure?: NoFigure
   /**
-   * ISO instant the instance `capacity.spentUsd` was summed inside ends, and so when a window
-   * stopped by the arithmetic has room again.
-   *
-   * Says nothing about a refusal, which expires on its own clock in `spent.resetsAt` and is
-   * frequently the earlier of the two. Whichever of them is doing the blocking is the one a
-   * handoff must state, and `derivedWindow` is where that is decided.
-   *
-   * Absent for a declared figure's rolling window, which ends at `now` rather than on a
-   * boundary, and on the spent-only path, which sums nothing.
+   * `capacity.spentUsd` is summed inside one instance of the window. This is the ISO instant
+   * that instance ends. Absent for a declared figure's rolling window, which ends at `now` and
+   * not on a boundary.
    */
   resetsAt?: string
 }
 
-/** Per seat id, per window. A window with no entry is neither spent nor bounded. */
+/** Per seat id, per window. A window with no entry has no reading and no capacity figure. */
 export type SeatBounds = Map<string, Partial<Record<Window, SeatBound>>>
 
 /**
@@ -651,10 +630,8 @@ export function boundsForSeats(
   if (present === undefined) return bounds
 
   // An observation cannot describe a moment that has not happened, and one dated ahead of `now`
-  // is what a hand-written log produces on a mistyped `at`. `observedSpan` answers such a row
-  // with its whole instance, which makes the capacity's numerator and the bound's sum the same
-  // interval: the spend cancels out of `spend ≥ (1 − reserve) × capacity` and no amount of
-  // spending ever crosses it.
+  // is what a hand-written log produces on a mistyped `at`. No reading, capacity or spend is
+  // taken from such a row.
   const vouched = observations.filter((o) => {
     const at = instantOf(o.at)
     return at === undefined || Temporal.Instant.compare(at, present) <= 0
@@ -664,22 +641,16 @@ export function boundsForSeats(
     const windows: Partial<Record<Window, SeatBound>> = {}
     for (const window of ['session', 'week'] as Window[]) {
       const reading = standingReading(vouched, seat.id, window, now)
-      const spent = spentFor(vouched, seat.id, window, now)
       // What the gate checks against the window's reserve line: the reading, and whether the seat
       // has a session window at all. Both go on the window's bound whether or not it also holds a
-      // capacity, a refusal or a `noFigure`.
+      // capacity or a `noFigure`.
       const judged = {
         ...(reading === undefined ? {} : { reading }),
         ...(window === 'session' && sessionlessSince(vouched, seat.id, now) !== undefined ? { noSession: true as const } : {}),
       }
-      // A refusal with nothing in its instance to divide derives no capacity and still shuts
-      // the window. Without an entry the gate sees a seat it knows nothing about, which it
-      // lets run uncalibrated wherever no reserve is declared.
       const figure = capacityFor(vouched, records, seat.id, window, seat.capacityEstimate?.[window])
-      // Carried whenever there is no figure, so that a window read and still uncalibrated is
-      // never reported as one nobody has read. It is evidence rather than a bound: every
-      // consumer keys off `capacity` and `spent`, so an entry holding only this leaves the gate
-      // deciding exactly what it decided when there was no entry at all.
+      // Carried whenever there is no figure, so the report can still say what Igors spent in the
+      // window and what its last reading was.
       const unexplained = figure === undefined ? whyNoFigure(vouched, records, seat.id, window) : undefined
       const uncalibratedAnchor = unexplained === undefined ? undefined : resetAnchor(vouched, seat.id, window)
       const uncalibratedInstance =
@@ -696,12 +667,12 @@ export function boundsForSeats(
                     resetsAt: uncalibratedInstance.end,
                   }),
             }
-      const shutOnly =
-        spent === undefined && noFigure === undefined && Object.keys(judged).length === 0
+      const unfigured =
+        noFigure === undefined && Object.keys(judged).length === 0
           ? undefined
-          : { ...(spent === undefined ? {} : { spent }), ...judged, ...(noFigure === undefined ? {} : { noFigure }) }
+          : { ...judged, ...(noFigure === undefined ? {} : { noFigure }) }
       if (figure === undefined) {
-        if (shutOnly !== undefined) windows[window] = shutOnly
+        if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
       const length = WINDOW_LENGTH[window]
@@ -720,7 +691,7 @@ export function boundsForSeats(
       const anchor = resetAnchor(vouched, seat.id, window)
       const instance = anchor === undefined ? instanceBounds(now, length) : currentInstance(anchor, length, now)
       if (instance === undefined) {
-        if (shutOnly !== undefined) windows[window] = shutOnly
+        if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
       // A rolling window's end is `now`, not a reset, so only a tiled instance names one.
@@ -732,7 +703,6 @@ export function boundsForSeats(
           spentUsd: spendInInstance(records, seat.id, instance),
           ...(figure.basis === 'observed' ? { from: figure.from } : {}),
         },
-        ...(spent === undefined ? {} : { spent }),
         ...judged,
         ...(tiled === undefined ? {} : { resetsAt: tiled }),
       }

@@ -200,7 +200,7 @@
       hands the gate that row in the newest reading's place. Tests: passed over
       while unexpired, usable after the reset with nothing run, a session overage leaves the week
       bounded as before
-- [ ] 4.3 Reporting presents an unexpired reading with its time, and a reading past
+- [x] 4.3 Reporting presents an unexpired reading with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [x] 4.4 `boundsForSeats` hands the gate, per seat and window, the window's newest reading
       that names no model, of any source, where that reading's reset has not passed. It is
@@ -211,7 +211,7 @@
       call (#75). That is the gate's only input for the line;
       the capacity half stays for the report. Test that a seat whose runs carry no events keeps
       its older readings until their resets pass, and has none after
-- [ ] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:
+- [x] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:
       `CapacityAndSpend` (`src/capacity.ts:396-415`, "the spend cancel out of
       `spend ≥ (1 − reserve) × capacity`", "the one shared sum the reserve is a bound on"),
       `SpentWindow.estimated` (`:390-392`, "cannot overrun anybody's floor"), the `vouched` comment
@@ -219,7 +219,8 @@
       (`:256-258`). Keep the tests in `test/capacity.test.ts` 'a seat capacity estimate' (`:308`),
       'a limit error lowers the estimate that permitted it' (`:390`), 'a co-consumer makes the
       estimate low, not high' (`:434`) as tests of a reported figure, and reword any that assert
-      it bounds a seat. 'a declared capacity' (`:448`) goes with `capacity_estimate` (14.1)
+      it bounds a seat. 'a declared capacity' (`:448`) is removed in task 14.1, together with
+      `capacity_estimate`
 
 ## 5. Saying so, in `igor budget`
 
@@ -463,45 +464,47 @@
       | 0.3 | 70% | 74% | 85% | 97% | 100% |
       | 0.5 | 50% | 57% | 75% | 95% | 100% |
       | 1 | 0% | 14% | 50% | 90% | 100% |
-- [ ] 7.2 **Derived path.** Replace the dollar bound in `derivedWindow` (`src/budget.ts`):
-      the allowance `(1 − seat.reserve) * capacity.capacityUsd`, `overBound` / `overWhy`, the
-      no-figure branch and `remainingUsd`. A window is
+- [x] 7.2 **Derived path.** Remove the dollar bound from `derivedWindow` (`src/budget.ts`).
+      Its parts all go: the allowance `(1 − seat.reserve) * capacity.capacityUsd`, `overBound` /
+      `overWhy`, the no-figure branch and `remainingUsd`. In their place, a window is
       blocked when its newest unreset reading (4.4) is at or past its line, with a reason naming
       the reading, its time and the line. A window with no unreset reading is blocked only where
-      `r` > 0 and the seat has that window (4.1a), with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) blocks
+      `r` > 0 and the seat has that window (4.1a), with its own verdict and reason, not `no-figure`. A reading at 100%, a refusal included, blocks
       until its reset or a newer reading that lifts it (4.1), and its reset still reaches the handoff
-- [ ] 7.3 **Live path.** The live `/usage` read stays (task 9.1) until #175 (`worker-user`), the
-      first change built after #171's code lands, removes it in its task 1.10. Replace today's fixed reserve line
+- [x] 7.3 **Live path.** The live `/usage` read stays (task 9.1) until the change `worker-user`
+      (#175) removes it in its task 1.10. Replace today's fixed reserve line
       with the line of *The reserve is untouchable*, which rises toward the reset, in `seatStatus`
       / `hasHeadroom`
       (`src/budget.ts`): `headroomPercent = line × 100 − percentUsed`, with the live
       reading's reset resolved through `resolveRecentReset` and `remaining` = 1 where it does not
       resolve. Its callers: `chooseSeat`'s live path (its passed-over and chosen reasons),
       `budgetGate`'s shut windows and `renderBudget`'s live rows
-- [ ] 7.4 `chooseSeat` (`src/budget.ts`): the chosen-seat reason on the derived path says the
+- [x] 7.4 `chooseSeat` (`src/budget.ts`): the chosen-seat reason on the derived path says the
       headroom to the line rather than dollars of the session bound, and the "no capacity figure
       and no reserve" wording goes. Its doc comment ("judged on `bounds` instead, in dollars") is
       reworded
-- [ ] 7.5 Verdicts and states. `SeatVerdict` (`src/budget.ts`) replaces `no-figure` with a
+- [x] 7.5 Verdicts and states. `SeatVerdict` (`src/budget.ts`) replaces `no-figure` with a
       verdict for a seat with no unreset reading (e.g. `unread`) and adds one for a seat at its
       line (e.g. `holding`); its comment drops "`no-figure` to `igor observe` or a declared
       capacity". `SeatVerdict` also holds its `rejected` verdict, which
-      stays. `NO_CAPACITY_FIGURE` and `hasBoundHeadroom` go. `poolVerdict` orders the new
-      verdicts, `rejected` included. `derivedReset` states the instant a seat holding back passes
-      its line (section 13), and keeps "not known" for an unread one. The handoff text in
+      stays. `NO_CAPACITY_FIGURE` and `hasBoundHeadroom` go. `poolVerdict` ranks `spent`, then
+      `holding`, then `share`, ahead of every other verdict, and the others, `rejected` and
+      `unread` included, answer in pool order. `derivedReset` states the instant the line of a seat holding back rises
+      past its reading (section 13). For an unread seat it returns no instant, so the handoff says
+      the return is not known. The handoff text in
       `src/handoff.ts` that says "no seat has a capacity figure to spend against" says "nothing
       has read" and "holding back" instead. The `capacity_estimate` example in `src/keys.ts`'s
       doc comment is reworded
-- [ ] 7.6 `WindowState` (`src/budget.ts`): `at-bound` and `bounded` become states on the
+- [x] 7.6 `WindowState` (`src/budget.ts`): `at-bound` and `bounded` become states on the
       line (e.g. `holding`, `within`); `unobserved` and `unmeasured` become one `unread` state;
-      `describeWindow` is rewritten around the reading and the line: the allowance,
-      `overBound` / `overWhy`, the no-figure branch and its consequence (including "run
-      `igor observe`"), and the at-bound / bounded branches. The capacity figure stays in the
-      note, as information. `WindowReport.used` shows the reading in percent where there is one
-- [ ] 7.7 A worker run under way is not ended when a reading reaches the line; the next gate call
+      `describeWindow` is rewritten around the reading and the line. These parts of it are
+      removed: the allowance, `overBound` / `overWhy`, the no-figure branch and its consequence
+      (including "run `igor observe`"), and the at-bound / bounded branches. The capacity figure
+      stays in the note, as information. `WindowReport.used` shows the reading in percent where there is one
+- [x] 7.7 A worker run under way is not ended when a reading reaches the line; the next gate call
       finds the reading and starts nothing (*Reaching the line ends no worker run under way*).
       Test it
-- [ ] 7.8 Tests to rewrite in `test/budget.test.ts`, each against the line rather than the dollar
+- [x] 7.8 Tests to rewrite in `test/budget.test.ts`, each against the line rather than the dollar
       bound, every test inside each of these `describe` blocks: 'headroom is percent, straight
       from the reading' (including 'gives a dedicated seat the whole limit'), 'a seat sitting
       exactly on its reserve', 'a seat sitting exactly on its dollar bound' (which becomes a seat
@@ -513,28 +516,28 @@
       uncalibrated rather than as spent'. In `test/capacity.test.ts`, 'the bounds the gate is
       handed' (`:538`) and 'a window read and still uncalibrated is not a window nobody has read'
       (`:587`)
-- [ ] 7.9 New tests: a reserved seat with a reading below its line and no capacity figure is chosen;
+- [x] 7.9 New tests: a reserved seat with a reading below its line and no capacity figure is chosen;
       one at or past it is passed over; one with no unreset reading is passed over at `r` > 0 and
       chosen at `r` = 0; the line rises with time on unchanged readings, and once it passes a
       reading that held the seat, work starts with no probe made first; both windows' readings must
       be below their lines; a capacity figure changes no verdict
-- [ ] 7.10 `budget_share` is measured against the reading on every path. On
+- [x] 7.10 `budget_share` is measured against the reading on every path. On
       the derived path in `chooseSeat` replace
       `(capacity.spentUsd / capacity.capacityUsd) * 100` with the window's newest unreset reading
       (4.4), passed to `roleSharePercent` exactly as the live path does. On both paths give
-      `roleSharePercent` only the spend *A role's ceiling counts only the current window's cost*
-      counts, since today it is given all recorded spend. Test that spend from an earlier instance
-      does not count. A window with
-      no unreset reading gives the ceiling nothing to measure, and the no-reading rule decides the
-      seat. Afterwards no gate reads `capacityUsd`. Update 'budget_share is a ceiling, not a
+      `roleSharePercent` only the spend of the current window, as the requirement *A role's
+      ceiling counts only the current window's cost* defines it. Test that spend from the window
+      before the current one does not count. A window with no unreset reading gives the ceiling nothing to
+      measure, and task 7.2's rule for a window with no unreset reading decides the seat. Afterwards no gate reads `capacityUsd`. Update 'budget_share is a ceiling, not a
       reservation' (`test/budget.test.ts`) and add a test that a share is reached on a seat
       with a reading and no capacity figure
-- [ ] 7.11 **A handoff states the crossing for a window the line shut** (from #74,
+- [x] 7.11 **A handoff states the crossing for a window the line shut** (from #74,
       `reset-by-comparison`). Where `budgetGate`'s `live` candidate builder, and
-      `derivedReset` on the derived path, find a window shut below 100%, the hour is the line's
-      crossing, `resetsAt − (1 − reading) ÷ r × window length`, with `resetApproximate` set. A
-      window at 100% still states its reset. Where both windows are shut, the later of the two
-      hours is stated, as #74 requires. Tests: the scenarios of *A handoff for a window the
+      `derivedReset` on the derived path, find a window shut below 100%, the hour the handoff
+      states for the seat's return is the line's crossing,
+      `resetsAt − (1 − reading) ÷ r × window length`, with `resetApproximate` set. A window at
+      100% still states its reset. Where both windows are shut, the later of the two hours is
+      stated, as #74 requires, marked approximate where either hour is a crossing. Tests: the scenarios of *A handoff for a window the
       line shut states its crossing, marked approximate*, and a seat shut in both windows where
       one window's crossing is later than the other's reset
 
@@ -625,7 +628,7 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
       is refused, naming both values and both roles, as the parser does for a raised
       `budget_share`. Tests in `test/role.test.ts`: raise accepted, lower refused naming both,
       none inherits
-- [ ] 12.2 The gate takes the role's reserve (`chooseSeat`'s and `budgetGate`'s `role` parameter
+- [x] 12.2 The gate takes the role's reserve (`chooseSeat`'s and `budgetGate`'s `role` parameter
       in `src/budget.ts`) and uses `max(seat.reserve, role.reserve ?? 0)` for the line
       on every seat the role draws on
 - [ ] 12.3 `parseOrgBudget` (`src/budget.ts`): remove the refusal "is dedicated, so nobody is there
@@ -647,11 +650,11 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
       holding verdict (7.5), distinct from `spent`, from an unread seat and from an empty queue,
       and the cycle report and decision record name it. Where the role's seats are passed over
       for different reasons, the record names each seat with its own reason
-- [ ] 13.2 `igor budget` says a seat is holding back and names the instant its line reaches its
+- [x] 13.2 `igor budget` says a seat is holding back and names the instant its line reaches its
       reading, `resetsAt − (1 − reading) ÷ r × length`. **May be reworded**:
 
       ```
-      holding back — 94% used at 2026-09-27T14:02:11.000Z is past its 91% line; the line reaches it at 2026-09-29T08:00:00.000Z
+      holding back — 94% used at 2026-09-27T14:02:11.000Z (rate-limit event), at or past its line of 91%; the line passes it around 2026-09-29T08:00:00.000Z
       ```
 
 - [ ] 13.3 Test that an operator can tell holding back, a refusal, an unread seat and an empty

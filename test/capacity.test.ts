@@ -344,8 +344,8 @@ describe('a seat capacity estimate', () => {
 
   it('counts only the spend the observation could have seen', () => {
     // A reading taken a third of the way into its instance says nothing about the two thirds
-    // after it. Counting those would make an estimate rise as Igor spends against it, and the
-    // bound derived from it grow faster than the spend it is there to stop.
+    // after it. Counting those would make the reported estimate rise with every dollar Igor
+    // spends after the reading.
     const records = [spend('2026-09-15T19:00:00.000Z', 18), spend('2026-09-15T21:00:00.000Z', 180)]
     expect(capacityFor([observed()], records, 'adam', 'session')?.capacityUsd).toBeCloseTo(50, 10)
   })
@@ -575,9 +575,9 @@ describe('the bounds the gate is handed', () => {
   })
 
   it('derives nothing from an observation dated after now', () => {
-    // A row nothing but a person writes, with a mistyped `at`. `observedSpan` answers it with
-    // its whole instance, which would make the capacity's numerator and the bound's sum the
-    // same interval — capacity then tracks spend one for one and the bound never bites.
+    // A row nothing but a person writes, with a mistyped `at`. For such a row `observedSpan`
+    // returns the whole instance as the span the observation saw, so every dollar spent in the
+    // instance would be counted and the reported capacity would rise with each one.
     const ahead = { ...observation, at: '2026-10-13T12:00:00.000Z' }
     const records = [spent('2026-09-13T11:00:00.000Z', 10), spent('2026-09-13T12:30:00.000Z', 6)]
     expect(boundsForSeats([ahead], records, [{ id: 'adam' }], NOW).get('adam')?.session).toBeUndefined()
@@ -615,7 +615,7 @@ describe('the bounds the gate is handed', () => {
       expect(whyNoFigure([observation], [], 'adam', 'week')).toBeUndefined()
     })
 
-    it('carries the observation on the bound, so the gate and the report say the same thing', () => {
+    it('carries the observation on the bound, so the report can say what the window last read', () => {
       const bound = boundsForSeats([observation], [], [{ id: 'adam' }], NOW).get('adam')?.session
       expect(bound?.capacity).toBeUndefined()
       expect(bound?.noFigure?.from).toEqual(observation)
@@ -627,12 +627,10 @@ describe('the bounds the gate is handed', () => {
         .toBeUndefined()
     })
 
-    it('changes no decision: a window with only this is still a window with no figure', () => {
-      // The entry exists where it did not before. It must leave the gate deciding exactly what
-      // it decided when the seat had no entry at all, or it has quietly become a bound.
+    it('adds no capacity figure and no reset: the window is judged on its reading alone', () => {
       const bounds = boundsForSeats([observation], [], [{ id: 'adam' }], NOW)
       expect(bounds.get('adam')?.session?.capacity).toBeUndefined()
-      expect(bounds.get('adam')?.session?.spent).toBeUndefined()
+      expect(bounds.get('adam')?.session?.reading?.from).toEqual(observation)
       expect(bounds.get('adam')?.session?.resetsAt).toBeUndefined()
     })
   })
@@ -703,14 +701,14 @@ describe('a refusal shuts the window it names', () => {
   })
 
   it('shuts a window it derives no capacity for at all', () => {
-    // The refused run recorded no cost, so there is nothing in the instance to divide. This is
-    // the case the derived bound cannot reach, and the seat it would otherwise run uncalibrated.
+    // The refused run recorded no cost, so there is nothing in the instance to divide. The
+    // refusal is still the window's reading, and that is what shuts it.
     const bound = boundsForSeats([refusal()], [], [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.capacity).toBeUndefined()
-    expect(bound?.spent?.from).toEqual(refusal())
+    expect(bound?.reading?.from).toEqual(refusal())
     // Nothing was summed, so no instance ended; the refusal's own clock is the only one here.
     expect(bound?.resetsAt).toBeUndefined()
-    expect(bound?.spent?.resetsAt).toBe('2026-09-13T14:00:00.000Z')
+    expect(bound?.reading?.expiresAt).toBe('2026-09-13T14:00:00.000Z')
   })
 
   it('stops shutting the window without anything being deleted, and still divides', () => {
@@ -719,8 +717,8 @@ describe('a refusal shuts the window it names', () => {
     const records = [{ seat: 'adam', costUsd: 10, at: '2026-09-13T11:00:00.000Z' }]
     const before = boundsForSeats([refusal()], records, [{ id: 'adam' }], NOW).get('adam')?.session
     const after = boundsForSeats([refusal()], records, [{ id: 'adam' }], '2026-09-13T15:00:00.000Z').get('adam')?.session
-    expect(before?.spent).toBeDefined()
-    expect(after?.spent).toBeUndefined()
+    expect(before?.reading).toBeDefined()
+    expect(after?.reading).toBeUndefined()
     expect(after?.capacity).toEqual({ capacityUsd: 10, basis: 'observed', spentUsd: 0, from: refusal() })
   })
 
@@ -750,13 +748,12 @@ describe('a refusal shuts the window it names', () => {
     const records = [{ seat: 'adam', costUsd: 10, at: '2026-09-13T08:45:00.000Z' }]
     const bound = boundsForSeats([placed, unplaced], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.resetsAt).toBe('2026-09-13T13:30:00.000Z')
-    expect(bound?.spent?.estimated).toBe(true)
+    expect(bound?.reading?.estimated).toBe(true)
   })
 
   it('names the end of the instance its spend was summed inside, not the refusal’s expiry', () => {
-    // Two clocks, and not the same clock: the sum clears when its instance does, the refusal
-    // clears when the provider said. A handoff states whichever of them is blocking, so the
-    // bound keeps them apart instead of handing over the later one.
+    // Two clocks, and not the same clock: the spend is summed inside an instance that ends at one
+    // hour, and the refusal expires at another. The bound keeps them apart.
     const placed = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:30:00.000Z' })
     // The later refusal named no reset, so it places no boundary and the instance is tiled from
     // the one that did: 08:30 → 13:30. Its own hold runs a cadence past it, to 17:00.
@@ -765,7 +762,7 @@ describe('a refusal shuts the window it names', () => {
     const bound = boundsForSeats([placed, unplaced], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.capacity?.spentUsd).toBe(10)
     expect(bound?.resetsAt).toBe('2026-09-13T13:30:00.000Z')
-    expect(bound?.spent?.resetsAt).toBe('2026-09-13T17:00:00.000Z')
+    expect(bound?.reading?.expiresAt).toBe('2026-09-13T17:00:00.000Z')
   })
 })
 
@@ -908,13 +905,12 @@ describe('a seat with no session window', () => {
     expect(spentFor([refusal], 'adam', 'session', NOW)).toBeDefined()
     expect(spentFor([refusal, weekOnly()], 'adam', 'session', NOW)).toBeUndefined()
     expect(bounds([refusal, weekOnly()])?.session).toMatchObject({ noSession: true })
-    expect(bounds([refusal, weekOnly()])?.session).not.toHaveProperty('spent')
     expect(bounds([refusal, weekOnly()])?.session).not.toHaveProperty('reading')
   })
 
   it('reads a session refusal recorded from an envelope after the event', () => {
     const refusal = session({ at: '2026-09-13T12:00:00.000Z', percentUsed: 100, source: 'limit' })
-    expect(bounds([weekOnly(), refusal])?.session).toMatchObject({ noSession: true, spent: { from: refusal } })
+    expect(bounds([weekOnly(), refusal])?.session).toMatchObject({ noSession: true, reading: { from: refusal } })
   })
 
   // @scenario seat-budget: A session window that appears is judged again

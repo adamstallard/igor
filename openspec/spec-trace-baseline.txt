@@ -141,7 +141,6 @@ seat-budget: A co-consumer makes the estimate low, not high
 seat-budget: A command that never answers does not hang the reading
 seat-budget: A compared pair of stated hours is exact
 seat-budget: A declared capacity gets a reserved seat started
-seat-budget: A dedicated seat runs uncalibrated
 seat-budget: A file or command that cannot produce a token is refused, not substituted
 seat-budget: A limit error becomes an observation at 100%
 seat-budget: A missing token is refused, not substituted
@@ -150,7 +149,6 @@ seat-budget: A misspelt seats key is not an empty budget
 seat-budget: A per-model window is recorded as one
 seat-budget: A pool key nobody reads is refused
 seat-budget: A reading becomes an observation
-seat-budget: A reserved seat is not spent from on a guess
 seat-budget: A reset that cannot be resolved is not invented
 seat-budget: A return that cannot be placed is not ordered against
 seat-budget: A role's share derived from its spend
@@ -168,7 +166,6 @@ seat-budget: An observation is never overwritten
 seat-budget: An observation supersedes what was declared
 seat-budget: An uncalibrated reserved seat is not the pool's fallback
 seat-budget: An unenforced budget is untouched
-seat-budget: An unmeasured seat reads as unmeasured
 seat-budget: An unreadable seat is not treated as free
 seat-budget: An unstated return still hedges the hour
 seat-budget: Attribution recoverable after the fact
@@ -180,9 +177,7 @@ seat-budget: Correction requires no operator
 seat-budget: Dedicated capacity is consumed before a person's
 seat-budget: Exhausting every seat in a pool is a handoff
 seat-budget: Expiry is not deletion
-seat-budget: Headroom legible per window
 seat-budget: Human capacity preserved
-seat-budget: Igor stops at the reserve
 seat-budget: Naming more than one mechanism is rejected
 seat-budget: No budget declared still means unenforced
 seat-budget: No recorded spend attributes nothing

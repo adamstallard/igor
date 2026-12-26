@@ -9,6 +9,7 @@ import {
   CONDITION_DEFAULTS, conditionOf, conditionsFrom, cureFor, describeCondition, roleConditions, scopeOf,
   type Condition,
 } from '../src/conditions.js'
+import { boundsForSeats, type Observation } from '../src/capacity.js'
 import { ConfigError, resolveConfig } from '../src/config.js'
 import { resolveRole, RoleError } from '../src/role.js'
 import { tempDir } from './tmp.js'
@@ -155,6 +156,45 @@ describe('a seat whose credential the provider refuses is passed over', () => {
     expect(choice.considered[0]?.verdict).toBe('rejected')
   })
 
+  it('states no hour from a window of a seat held out for its credential', () => {
+    // The seat's session is also at 100%, and its reset is not when the seat is back: the
+    // credential is what holds it.
+    const shut: SeatUsage = {
+      ...reading('fleet', A),
+      usage: { session: { percentUsed: 100, resetsAt: 'Sep 14 at 1pm (UTC)' }, week: { percentUsed: 10 }, perModel: [] },
+    }
+    const gate = budgetGate(
+      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
+      { name: 'web', seat: 'pool:one' },
+      [shut],
+      [],
+      new Map(),
+      new Date(NOW - 30 * MINUTE).toISOString(),
+      atNow(),
+    )
+    expect(gate.blocked).toBe('rejected')
+    expect(gate.resetAt).toBeUndefined()
+    // And the same where /usage reports no window to the seat, and the session at 100% is a
+    // row of the capacity log.
+    const at = new Date(NOW - 30 * MINUTE).toISOString()
+    const refusal: Observation = {
+      at: new Date(NOW - 60 * MINUTE).toISOString(), seat: 'fleet', window: 'session', percentUsed: 100,
+      resetsAt: new Date(NOW + 60 * MINUTE).toISOString(), source: 'limit',
+    }
+    const unmeasured: SeatUsage = { seat: seat('fleet'), error: 'no subscription', unmeasured: true, fingerprint: A }
+    const logged = budgetGate(
+      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
+      { name: 'web', seat: 'pool:one' },
+      [unmeasured],
+      [],
+      boundsForSeats([refusal], [], [seat('fleet')], at),
+      at,
+      atNow(),
+    )
+    expect(logged.blocked).toBe('rejected')
+    expect(logged.resetAt).toBeUndefined()
+  })
+
   it('is chosen again as soon as a different credential resolves, with no probe taken', () => {
     const gate = budgetGate(
       { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
@@ -175,6 +215,21 @@ describe('a seat whose credential the provider refuses is passed over', () => {
       { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
       { name: 'web', seat: 'pool:one' },
       [reading('fleet', A)],
+      [],
+      new Map(),
+      new Date(NOW).toISOString(),
+      due,
+    )
+    expect(gate).toMatchObject({ seat: 'fleet', probes: ['seat:fleet:credential'] })
+  })
+
+  it('is chosen as a probe on the log\'s readings too, where /usage reports no window to it', () => {
+    const due = conditionsFrom(rows, settings, NOW, () => A)
+    const unmeasured: SeatUsage = { seat: { ...seat('fleet'), reserve: 0 }, error: 'no subscription', unmeasured: true, fingerprint: A }
+    const gate = budgetGate(
+      { seats: [unmeasured.seat], pools: [{ id: 'one', seats: ['fleet'] }] },
+      { name: 'web', seat: 'pool:one' },
+      [unmeasured],
       [],
       new Map(),
       new Date(NOW).toISOString(),

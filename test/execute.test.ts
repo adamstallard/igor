@@ -23,8 +23,8 @@ import {
   describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading,
   type ExecutionResult, type Progress, type WorkerEvent, type WorkerOutput, type WorkerRunner,
 } from '../src/execute.js'
-import { CAPACITY_PATH } from '../src/capacity.js'
-import { credentialFingerprint } from '../src/budget.js'
+import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity.js'
+import { chooseSeat, credentialFingerprint } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
 
@@ -3334,6 +3334,20 @@ describe('a run records what its rate-limit event says of the seat', () => {
       ['session', 7, undefined],
       ['week', 99, 'rejected'],
     ])
+  })
+
+  // @scenario seat-budget: A worker run under way when the line is reached goes on
+  it('lets a run whose own event puts the seat past its line finish, and starts nothing after it', async () => {
+    const unified = { five_hour: { utilization: 0.07, resetsAt: SESSION_RESET }, seven_day: { utilization: 0.999, resetsAt: WEEK_RESET } }
+    const result = await recorded(streaming([event({ status: 'allowed', utilization: 0.999, unifiedWindows: unified })]))
+
+    expect(result.outcome).toBe('produced')
+    const seat = { id: 'fleet-1', reserve: 0.3 }
+    const rows = observations() as unknown as Observation[]
+    const next = chooseSeat({ id: 'p', seats: ['fleet-1'] }, [{ seat, unmeasured: true, error: 'no window' }], [],
+      { name: 'dev' }, boundsForSeats(rows, [], [seat], ARRIVED))
+    expect(next.seat).toBeUndefined()
+    expect(next.considered[0]).toMatchObject({ verdict: 'holding' })
   })
 
   it('records a rejection at its figures where the envelope states success and the worker then exited non-zero', async () => {

@@ -752,13 +752,13 @@ program
     // and so that a seat nothing can read is reported in the state it is actually in rather
     // than as one broken line.
     const spend = runsOf(rows)
-    const bounds = boundsForSeats(observations, spend, config.budget.seats)
     const now = Date.now()
+    const bounds = boundsForSeats(observations, spend, config.budget.seats, new Date(now).toISOString())
     const conditions = conditionsFrom(rows, config.conditions, now, (key) => {
       const scope = scopeOf(key)
       return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
     })
-    process.stdout.write(renderBudget(readings, bounds, observations, conditions))
+    process.stdout.write(renderBudget(readings, bounds, observations, conditions, new Date(now).toISOString()))
     if (options.credentials === true) {
       process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold)}`)
     }
