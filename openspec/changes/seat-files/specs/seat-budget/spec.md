@@ -1,0 +1,1506 @@
+## ADDED Requirements
+
+### Requirement: A seat is a file under `seats/`, and its filename is its id
+
+Every seat but `igor run`'s implicit one SHALL be a YAML file at `seats/<id>.yaml` in the
+lore repository (the one at the configuration's `destination`), and nowhere else. Its id SHALL be the filename without extension, of
+lowercase letters, digits and hyphens, starting with a letter or digit. A seat file SHALL NOT carry
+an `id` field. Files in `seats/` other than `*.yaml` are not seats.
+
+#### Scenario: A seat file declares a seat
+
+- **WHEN** `seats/bob.yaml` declares an owner, a reserve of 0.5, `roles: [generalist]` and an
+  `encrypted_token`
+- **THEN** a seat `bob` is declared with that owner, reserve, role and token
+
+#### Scenario: An id outside the format is refused
+
+- **WHEN** `seats/Bob_1.yaml` declares a seat
+- **THEN** it is refused, naming the file and saying a seat's id is lowercase letters, digits and
+  hyphens, starting with a letter or digit
+
+#### Scenario: A redundant id is refused
+
+- **WHEN** a seat file declares an `id` field
+- **THEN** it is refused, naming the file and saying the filename is the seat's id
+
+#### Scenario: The public key is not a seat
+
+- **WHEN** `seats/` holds `recipient.txt` beside the seat files
+- **THEN** it is not read as a seat
+
+### Requirement: With no seat file no role can spend
+
+With no seat file, no role SHALL spend under `igor serve`, so an organization with no lenders declares a seat from its own
+token.
+
+#### Scenario: No seat files means no role can spend
+
+- **WHEN** the lore repository has no `seats/` directory, or one holding no seat file, and `igor
+  serve` starts for the first time, with no earlier commit that passed at load to fall back to
+- **THEN** each role is refused at load, saying a seat file must list it, and `igor serve`
+  refuses to start
+- **AND** nothing runs on a stored Claude login in a seat's place
+
+#### Scenario: An organization with no lenders declares a seat from its own token
+
+- **WHEN** nobody lends a seat, and the operator adds a seat file listing every role, by `igor
+  seat add` or as a `token_env` seat file
+- **THEN** `igor serve` starts, and its roles spend from that seat
+
+### Requirement: A seat file names its token only by ciphertext or its own variable
+
+A seat file SHALL name its token with exactly one of `encrypted_token` and `token_env`, so every seat names a token source and none runs on a stored Claude login (*A spend with no seat behind it
+is not made*). A seat file naming neither, or both, SHALL be refused, naming the file and both keys.
+A seat file naming `token_command` or `token_file` SHALL be refused, naming the file and the key,
+and saying a seat file names its token only with `encrypted_token` or `token_env`.
+
+#### Scenario: A command is refused, naming the key
+
+- **WHEN** a seat file declares `token_command`
+- **THEN** it is refused, naming the file and `token_command`
+- **AND** the refusal says a seat file names its token only with `encrypted_token` or `token_env`
+
+#### Scenario: A file path is refused, naming the key
+
+- **WHEN** a seat file declares `token_file`
+- **THEN** it is refused, naming the file and `token_file`
+
+#### Scenario: Both forms are refused
+
+- **WHEN** a seat file declares both `encrypted_token` and `token_env`
+- **THEN** it is refused, naming the file and both keys
+
+#### Scenario: A seat naming no token is refused
+
+- **WHEN** a seat file names neither `encrypted_token` nor `token_env`
+- **THEN** it is refused, naming the file and both keys, and its seat is taken out
+- **AND** nothing is spent on a stored Claude login in its place
+
+### Requirement: A malformed seat file takes only its own seat out
+
+A seat file is *malformed* where it does not parse as YAML, or a rule on its id, keys or values
+refuses it. Except for a plain token in `encrypted_token`, a malformed seat file SHALL NOT fail the
+configuration. Its seat SHALL be ineligible: seat choice SHALL NOT pick it, and no token SHALL be
+read from it. A lore read that finds it malformed SHALL open `seat:<id>:file`, a read-cleared
+condition (`stuck-conditions`) on that seat, or `seats:filename` where the filename is not a seat
+id.
+
+#### Scenario: A malformed seat file takes only its seat out
+
+- **WHEN** `seats/bob.yaml` declares `reserv: 0.5`, and `seats/adam.yaml` is well formed
+- **THEN** the configuration loads, and roles served by `adam` keep working
+- **AND** `bob` is never chosen or probed, and `seat:bob:file` opens, its report naming
+  `seats/bob.yaml` and saying it is malformed
+- **AND** `igor doctor` shows the refusal naming the key `reserv`
+
+#### Scenario: A reserve outside 0 to 1 takes only its seat out
+
+- **WHEN** `seats/bob.yaml` declares `reserve: 50`, which *A seat's reserve is a fraction of its
+  remaining window* does not allow, and `seats/adam.yaml` is well formed
+- **THEN** the configuration loads, `bob` is never chosen or probed, and `seat:bob:file` opens
+- **AND** `igor doctor` shows the refusal naming `seats/bob.yaml`, `reserve` and `50`
+- **AND** only this file's validation fails, not the configuration's, an exception to *A seat
+  reserve out of range is refused*, a scenario of *A seat's reserve is a fraction of its remaining
+  window*
+
+#### Scenario: A fixed seat file clears its condition
+
+- **WHEN** `seat:bob:file` is open and a later lore read finds `seats/bob.yaml` well formed
+- **THEN** the condition clears, and `bob` is eligible again
+
+#### Scenario: A plain token still fails the configuration
+
+- **WHEN** a seat file's `encrypted_token` is a plain token
+- **THEN** the configuration is refused at load, and the refusal tells the holder to revoke the
+  token
+
+### Requirement: A seat's token travels as ciphertext in its file
+
+A seat file's `encrypted_token` SHALL be an age ciphertext, encrypted to the public key committed as
+`seats/recipient.txt` and base64-encoded on one line. Its plaintext SHALL be `<id>:<token>`: Igor
+SHALL split it at the first colon and use the rest as the seat's token. A plaintext with no colon,
+with an empty token, or whose id is not its file's seat id SHALL count as a failed decryption.
+Wherever a rule compares or hashes such a seat's credential, it SHALL use that token, never the
+ciphertext.
+
+#### Scenario: Ciphertext is decrypted
+
+- **WHEN** `seats/bob.yaml`'s `encrypted_token` is `bob:<token>` encrypted to the server's public
+  key, and `seatKey` names the matching private key
+- **THEN** the seat's token is `<token>`
+
+#### Scenario: Ciphertext copied into another seat file is refused
+
+- **WHEN** `seats/eve.yaml` carries the `encrypted_token` copied from `seats/bob.yaml`, which
+  decrypts to `bob:<token>`
+- **THEN** seat choice never picks `eve`, and #143's probe does not probe it
+- **AND** the condition `seat:eve:decrypt` opens, and its report names `eve` and the id `bob`
+  that the plaintext holds, and not `eve`'s owner
+- **AND** `bob` itself is unaffected
+
+#### Scenario: A plaintext with no seat id is refused
+
+- **WHEN** a seat file's `encrypted_token` decrypts to a token with no `<id>:` before it
+- **THEN** the seat is under the condition `seat:<id>:decrypt`, and no part of the plaintext is
+  used as a token
+
+#### Scenario: A plaintext with an empty token is refused
+
+- **WHEN** `seats/bob.yaml`'s `encrypted_token` decrypts to `bob:` with nothing after the colon
+- **THEN** the seat is under the condition `seat:bob:decrypt`, and is never chosen
+
+#### Scenario: Re-encrypting a token is the same credential
+
+- **WHEN** a holder encrypts the same token a second time and the new ciphertext merges
+- **THEN** the seat's credential is unchanged, so its hash is unchanged and an open credential
+  condition stays open
+
+### Requirement: A role's seats are the seats whose files list it
+
+Except under `igor run`, a role SHALL draw on the seats whose files list it, and no other. A role
+MAY name one seat with `seat:`, and then SHALL draw on it alone.
+
+#### Scenario: A role draws on every seat that lists it
+
+- **WHEN** `seats/fleet-1.yaml` and `seats/adam.yaml` both list `generalist`, and
+  `seats/sarah.yaml` does not
+- **THEN** `generalist` may draw on `fleet-1` and `adam`, and not on `sarah`
+
+#### Scenario: A role naming one seat draws on it alone
+
+- **WHEN** `frontend` names `seat: fleet-1`, and `fleet-1` and `adam` both list `frontend`
+- **THEN** `frontend` draws on `fleet-1` only
+
+#### Scenario: Taking a role off a seat takes effect on the next load
+
+- **WHEN** a merged change removes `generalist` from a seat file's `roles`
+- **THEN** `generalist` no longer draws on that seat once the configuration is next loaded
+
+### Requirement: A role no seat file serves is refused at load
+
+Except under `igor run`, a role SHALL be refused at load where it names a seat with no seat file, naming
+that seat and the seats declared; where it names a seat whose file does not list it, naming the file
+and saying its holder adds the role; or where it names none and no seat file lists it. *A role a
+malformed seat file may serve hands off* and *A role naming a malformed file's seat is not refused*
+make exceptions.
+
+#### Scenario: A named seat that does not list the role is refused
+
+- **WHEN** `frontend` names `seat: adam` and `seats/adam.yaml` does not list `frontend`
+- **THEN** the role is refused at load, naming `seats/adam.yaml`
+
+#### Scenario: A role no seat serves is refused
+
+- **WHEN** no seat file lists `docs`, and `docs` names no seat
+- **THEN** the role is refused at load, saying a seat file must list it
+
+#### Scenario: A role named in no seat file is not refused under `igor run`
+
+- **WHEN** no seat file lists `docs`, and a developer runs `igor run docs` with `IGOR_RUN_TOKEN`
+  set
+- **THEN** `docs` is not refused at load
+
+### Requirement: A role draws on the seat with the most headroom
+
+Among the seats that serve a role and on which every other rule lets it spend now, the gate SHALL
+choose the one with the most headroom, as *A seat's headroom covers only the windows it has* defines
+it. Ties SHALL go to the seat whose week window resets soonest, a seat with no known week reset
+coming after every seat with one, and then to id order.
+
+#### Scenario: A seat at reserve 0 is drawn on before a reserved one
+
+- **WHEN** a role that declares no reserve is served by a seat at reserve 0 and a seat at
+  reserve 0.5, both read at 40% in both windows, early in their weeks
+- **THEN** the seat at reserve 0 is chosen, because its line is higher
+
+#### Scenario: Load spreads across seats at reserve 0
+
+- **WHEN** two seats at reserve 0 serve a role, one read at 70% and one at 30%
+- **THEN** the seat at 30% is chosen
+
+#### Scenario: The sooner reset breaks a tie
+
+- **WHEN** two seats have equal headroom and one's week resets tomorrow and the other's in five
+  days
+- **THEN** the seat whose week resets tomorrow is chosen
+
+#### Scenario: A seat with no known week reset comes last in a tie
+
+- **WHEN** two seats have equal headroom, and only one has a known week reset
+- **THEN** the seat with the known reset is chosen
+
+#### Scenario: Seats still tied go in id order
+
+- **WHEN** seats `alpha` and `beta` have equal headroom and the same week reset
+- **THEN** `alpha` is chosen
+
+#### Scenario: An unread seat at reserve 0 is drawn on
+
+- **WHEN** a new seat at reserve 0 has no reading, another seat serving the role is read
+  at 50%, and the role declares no reserve
+- **THEN** the new seat is chosen, with its headroom counted from 0% used
+
+#### Scenario: A reserved seat with an unread window is not drawn on
+
+- **WHEN** every seat at reserve 0 serving a role is at its line, and the only other seat declares
+  a reserve and has a window that has not been read since it last reset
+- **THEN** no seat is chosen, and the reserved seat is not spent from on a guess
+
+### Requirement: A seat's headroom covers only the windows it has
+
+A seat's headroom for a role SHALL be the smallest, over the windows the seat has, of the role's
+line on the window minus the seat's reading of it, in percentage points. A window the seat has but
+that has not been read since it last reset SHALL count as 0% used, where *A seat with no reading is
+drawn on only where its line is the whole window* lets the seat be drawn on. Which seats have no
+session window is stated by *A seat with no session window is judged on its week alone*.
+
+#### Scenario: The tighter window decides a seat's headroom
+
+- **WHEN** a seat has 60 points of headroom in its week and 10 in its session
+- **THEN** its headroom is 10
+
+#### Scenario: A seat with no session window is ranked on its week alone
+
+- **WHEN** a seat with a reserve has no session window, and its week is read at 20% against a line
+  of 90%
+- **THEN** its headroom is 70, and no session window is counted as 0% used
+
+### Requirement: A pull request that changes a seat file mentions that seat's owner
+
+The lore repository SHALL carry a workflow, shipped as `templates/seat-notice.yml` and installed by
+`igor init`, that comments on each pull request changing, renaming or deleting `seats/<id>.yaml`,
+@-mentioning the `owner` in the default branch's copy of that file. It SHALL NOT read earlier
+comments to decide whom to mention. It SHALL NOT mention an owner for an event they caused on a pull
+request they opened.
+
+#### Scenario: An operator's change mentions the lender
+
+- **WHEN** an operator opens a pull request adding a role to `seats/bob.yaml`, whose `owner` on the
+  default branch is `bob`
+- **THEN** a comment on the pull request mentions `@bob`
+
+#### Scenario: A pull request from a fork is noticed too
+
+- **WHEN** a pull request from a fork changes `seats/bob.yaml`
+- **THEN** `@bob` is mentioned on it
+
+#### Scenario: The owner is taken from the default branch
+
+- **WHEN** a pull request changes `seats/bob.yaml`'s `owner` from `bob` to `mallory`
+- **THEN** `@bob` is mentioned, and `@mallory` is not
+
+#### Scenario: A renamed seat file mentions its owner
+
+- **WHEN** a pull request renames `seats/bob.yaml` to `seats/robert.yaml`
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A deleted seat file mentions its owner
+
+- **WHEN** a pull request deletes `seats/bob.yaml`
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A new seat file mentions nobody
+
+- **WHEN** a pull request adds `seats/carol.yaml`, which the default branch does not have
+- **THEN** no one is mentioned for it, and the workflow's run passes
+
+#### Scenario: The lender's own pull request does not mention them
+
+- **WHEN** `bob` opens a pull request rotating the token in `seats/bob.yaml`
+- **THEN** no one is mentioned for it
+
+#### Scenario: Someone else's push to the lender's pull request mentions them
+
+- **WHEN** `bob` opens a pull request changing `seats/bob.yaml`, and a maintainer then pushes a
+  commit to it that changes the file's roles
+- **THEN** `@bob` is mentioned
+
+#### Scenario: No comment can silence a mention
+
+- **WHEN** a comment posted as `github-actions[bot]`, by a workflow another pull request brought,
+  is shaped like the workflow's notice and mentions `@bob`, and a later push changes
+  `seats/bob.yaml`
+- **THEN** the workflow still mentions `@bob`
+
+### Requirement: `igor seat add` lends a seat in one step
+
+`igor seat add <id>`, run by a holder (as `npx igor-agent seat add <id>` where Igor is not
+installed), SHALL encrypt `<id>:<token>`, as *A seat's token travels as ciphertext in its file*
+requires, to the key in `seats/recipient.txt` on the lore repository's default branch on GitHub,
+and open a pull request against that branch with `gh`, adding `seats/<id>.yaml` or changing only
+its `encrypted_token`. The token SHALL reach no disk, argument list or process environment.
+
+#### Scenario: A first seat is lent
+
+- **WHEN** a holder runs `igor seat add bob --reserve 0.5 --roles generalist` in a clone of the
+  lore repository, which they may push to, and `seats/bob.yaml` does not exist on the default
+  branch
+- **THEN** a new branch pushed to the lore repository opens a pull request against its default
+  branch that adds `seats/bob.yaml`
+- **AND** that file's `owner` is the holder's GitHub login as `gh` reports it, its `reserve` is
+  `0.5` and its `roles` list `generalist`
+- **AND** its `encrypted_token` is ciphertext only the server's key decrypts, of `bob:` followed by
+  the token, base64-encoded on one line
+
+#### Scenario: A left-out reserve and roles are asked for
+
+- **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
+  `seats/bob.yaml` does not exist
+- **THEN** before reading the token, the command asks for the reserve, saying it is how
+  much of each usage window Igors try to leave for the holder, from 0 to 1, that it shrinks as the
+  window's time runs out, and that runs already under way can go past it
+- **AND** it asks again until it gets a number from 0 to 1
+- **AND** it asks for the roles, listing those the default branch defines and saying the seat
+  serves only the roles named
+- **AND** the seat file it writes carries the answers
+
+#### Scenario: An empty roles answer is a seat that serves nothing yet
+
+- **WHEN** a holder lending a new seat gives an empty answer to the roles prompt
+- **THEN** the seat file it writes lists no roles
+
+#### Scenario: A rotation asks for neither
+
+- **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
+  `seats/bob.yaml` exists on the default branch
+- **THEN** the command asks for neither, and the pull request changes only `encrypted_token`
+
+#### Scenario: A branch left from an earlier pull request does not stop a rotation
+
+- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
+  command would push
+- **THEN** the command pushes to a new branch, `seat/bob-2` or the next number that is free, and
+  opens the pull request from it
+- **AND** the branch `seat/bob` is unchanged
+
+#### Scenario: A holder without write access lends from a fork
+
+- **WHEN** `gh` is signed in and the holder cannot push to the lore repository
+- **THEN** the branch is pushed to their fork and the pull request opened from there
+
+#### Scenario: Outside a clone, a holder without write access commits in their fork
+
+- **WHEN** a holder who cannot push to `acme/igor-lore` runs `igor seat add bob --lore
+  acme/igor-lore` in a directory that is no clone
+- **THEN** the commit is made on a new branch of their fork through the GitHub API, and the pull
+  request opened from there
+
+#### Scenario: A seat is lent from outside a clone
+
+- **WHEN** a holder who may push to `acme/igor-lore` runs `npx igor-agent seat add bob --lore
+  acme/igor-lore --reserve 0.5 --roles generalist` in a directory that is no clone
+- **THEN** a pull request against `acme/igor-lore` adds `seats/bob.yaml`, committed on a new branch
+  of `acme/igor-lore` through the GitHub API
+- **AND** nothing is cloned to the holder's disk
+- **AND** before the token is read, the command prints `acme/igor-lore` as the repository the
+  token is encrypted for and the pull request opened against
+
+#### Scenario: Outside a clone, --lore is required
+
+- **WHEN** a holder runs `igor seat add bob` in a directory that is no clone, without `--lore`
+- **THEN** the command refuses before asking for the token, saying it needs `--lore <owner/repo>`
+
+#### Scenario: Inside a clone, the lore repository is inferred
+
+- **WHEN** a holder runs `igor seat add bob` without `--lore` in a clone whose `origin` is
+  `acme/igor-lore` and which has no `upstream` remote
+- **THEN** the pull request is opened against `acme/igor-lore`
+- **AND** before the token is read, the command prints `acme/igor-lore` and that it came from the
+  `origin` remote
+
+#### Scenario: Inside a clone, `--lore` decides the lore repository
+
+- **WHEN** a holder runs `igor seat add bob --lore acme/igor-lore` in a clone whose `origin` is
+  `bob/other-lore`
+- **THEN** the pull request is opened against `acme/igor-lore`, not the clone's remote
+
+#### Scenario: Inside a fork's clone, `upstream` is the lore repository
+
+- **WHEN** a holder runs `igor seat add bob` without `--lore` in a clone whose `origin` is
+  `bob/igor-lore` and whose `upstream` is `acme/igor-lore`
+- **THEN** the pull request is opened against `acme/igor-lore`
+- **AND** before the token is read, the command prints `acme/igor-lore` and that it came from the
+  `upstream` remote
+
+#### Scenario: A holder without `gh` is refused
+
+- **WHEN** `gh` is not installed, or not signed in
+- **THEN** the command refuses before asking for the token, saying it needs `gh` signed in
+- **AND** it writes and pushes nothing
+
+#### Scenario: `igor seat add` acts as the holder's own `gh` login
+
+- **WHEN** `igor seat add` makes a GitHub call
+- **THEN** the call acts as the holder's own `gh` login, as a command that takes no role does, and
+  not as an App
+- **AND** Igor holds none of the holder's GitHub credentials; `gh` keeps its own login
+
+#### Scenario: The holder is told how to create the token
+
+- **WHEN** `igor seat add` reaches the point of reading the token
+- **THEN** it first prints the steps for creating one: run `claude setup-token` in another
+  terminal, signed in to the subscription being lent, and paste the token it prints
+- **AND** only then reads the token, without echoing it
+
+#### Scenario: The key comes from the default branch
+
+- **WHEN** the holder's working tree has a `seats/recipient.txt` different from the default
+  branch's
+- **THEN** the token is encrypted to the default branch's key
+
+#### Scenario: The token is not echoed or kept
+
+- **WHEN** the holder pastes the token
+- **THEN** it is not shown on the terminal, and it is in no file, argument list or process's
+  environment
+
+#### Scenario: An operator's seat is not rotated this way
+
+- **WHEN** a holder runs `igor seat add adam` and the default branch's `seats/adam.yaml` names
+  `token_env`
+- **THEN** the command refuses before asking for the token, saying that seat's token is set on the
+  server by its operator
+
+#### Scenario: An empty token or an invalid id is refused
+
+- **WHEN** the holder enters an empty token, or runs `igor seat add Bob_1`
+- **THEN** the command refuses, and opens no pull request
+- **AND** it refuses an invalid id before asking for the token
+
+#### Scenario: No public key, no token read
+
+- **WHEN** the default branch has no `seats/recipient.txt`
+- **THEN** the command refuses before asking for the token, saying the operator commits the
+  server's public key there
+
+### Requirement: A lender is told that Anthropic has not confirmed lending
+
+Before it reads a token, `igor seat add` SHALL quote what Anthropic's terms say about sharing account
+credentials, with a link. It SHALL say that lending a seat rests on Igor's own reading of those
+terms, that Anthropic has not confirmed that reading, and that any enforcement would fall on the
+account of the subscription being lent.
+
+#### Scenario: The lender sees it before pasting a token
+
+- **WHEN** a holder runs `igor seat add bob`, for a new seat or to rotate its token
+- **THEN** the quotation, its link and the statement are printed before the token is asked for
+
+### Requirement: A lent seat is decrypted only where the worker has a user of its own
+
+No worker of a process decrypting `encrypted_token` SHALL be able to read the key `seatKey`
+names. `igor serve` meets this by running each worker as a *worker user*, as #175's `task-execution`
+defines it. `igor run`, whose worker runs as the Igor's own user, SHALL decrypt no lent seat and
+raise no condition for one. Where `igor run` can read the key, it SHALL refuse to start before
+any model call, naming the path.
+
+#### Scenario: `igor run` refuses where it can read the server's key
+
+- **WHEN** `igor run` starts as a user who can read the file `seatKey` names
+- **THEN** it refuses before any model call, naming that path
+- **AND** no worker starts
+
+#### Scenario: A worker of `igor serve` cannot read the server's key
+
+- **WHEN** `igor serve` decrypts a lent seat and spawns a worker that draws on it
+- **THEN** the worker runs as its worker user, and cannot read the file `seatKey` names
+
+#### Scenario: `igor run` decrypts no lent seat
+
+- **WHEN** `igor run` starts, and the seats serving its role are one naming `encrypted_token` and
+  one naming `token_env`
+- **THEN** no seat's `encrypted_token` is decrypted
+- **AND** neither seat is drawn on or probed, and no condition is raised for either
+
+### Requirement: `igor run` spends its own token as an implicit local seat
+
+Under `igor run`, Igor SHALL spend only from an implicit local seat, and from no seat file's seat.
+The implicit seat has no file and nothing in the lore repository, and its token is `IGOR_RUN_TOKEN`
+in the environment `igor run` started in. No seat file need list the run's role. Where the variable
+is unset or empty, `igor run` SHALL refuse to start.
+
+#### Scenario: A run spends its own token
+
+- **WHEN** a developer runs `igor run generalist` with `IGOR_RUN_TOKEN` set, and seat files list
+  `generalist`
+- **THEN** every model call the run makes uses that token, and is charged to the implicit
+  seat
+- **AND** no seat file's seat is drawn on
+- **AND** Igor says, when the run starts, that it spends the token in `IGOR_RUN_TOKEN`
+
+#### Scenario: Without the variable, the run refuses
+
+- **WHEN** a developer runs `igor run generalist` with `IGOR_RUN_TOKEN` unset or empty
+- **THEN** `igor run` refuses before any model call, naming `IGOR_RUN_TOKEN` and printing the
+  steps for creating a token with `claude setup-token`
+- **AND** no stored Claude login and no seat file's seat is used in its place
+
+### Requirement: The implicit seat of `igor run` has an id for each token
+
+The implicit seat SHALL have a separate id for each token, because one developer's readings and
+conditions would otherwise hold back another's runs. The id is `_run-` and the token's full SHA-256
+hash, made as *A seat's refused credential is a condition on that seat* makes one.
+
+#### Scenario: One developer's reading does not hold back another's run
+
+- **WHEN** a run on Alice's `IGOR_RUN_TOKEN` records a reading that shows her seat's window spent,
+  and Bob then runs `igor run generalist` with a token of his own
+- **THEN** the gate does not apply Alice's reading to Bob's run, and the run starts
+
+#### Scenario: One developer's refused token does not stop another's run
+
+- **WHEN** the provider has refused Alice's token, so a condition is open on her implicit seat, and
+  Bob then runs `igor run generalist` with a token of his own
+- **THEN** Bob's run starts
+
+#### Scenario: The implicit seat's id names nobody
+
+- **WHEN** a run's record on the state branch names the implicit seat
+- **THEN** the id is `_run-` and the token's hash, with no name, login or part of the token in it
+
+### Requirement: A spend with no seat behind it is not made
+
+Every model call Igor makes, a worker's included, under `igor serve` and `igor run`, SHALL be made
+with the token of the seat the gate chose for the role, and charged to it; where the gate names no
+seat, the call SHALL NOT be made. A seat probe is instead made with, and charged to, the seat it
+reads. Igor SHALL NOT make a model call on a stored Claude login or any other credential no seat
+names, whether instead of a seat's token or as well as one.
+
+#### Scenario: No seat, no spend
+
+- **WHEN** the gate names no seat for a role, because every seat that serves it is spent or none
+  can be used
+- **THEN** no model call is made on that role's behalf
+- **AND** no credential is substituted for the seat's
+
+#### Scenario: A spend nothing can attribute is refused rather than recorded as a stored login
+
+- **WHEN** a call could only be made on a credential no seat names
+- **THEN** it is refused
+- **AND** it is not made and recorded against a stored login instead
+
+#### Scenario: Igor never chooses a stored login
+
+- **WHEN** the host running Igor holds a stored Claude login, under `igor serve` or `igor run`
+- **THEN** Igor passes every model call a seat's token, and never a stored login in its place
+
+#### Scenario: A deployment that declares no seats spends nothing
+
+- **WHEN** `igor serve` runs on a host holding a stored Claude login, and the lore repository has
+  no seat files
+- **THEN** Igor makes no model call on that login
+
+#### Scenario: Claude Code's own preference under `igor run` is accepted
+
+- **WHEN** under `igor run` Claude Code authenticates a call with the developer's stored login in
+  preference to the token Igor passed
+- **THEN** the call runs on the developer's own login and quota, and Igor neither works around it
+  nor refuses it
+
+#### Scenario: A call that runs names the seat that paid
+
+- **WHEN** the gate names a seat and the call is made
+- **THEN** the call uses that seat's credential
+- **AND** the record names that seat as having paid
+
+### Requirement: A decrypted seat token never touches the server's disk
+
+A seat's decrypted token SHALL be held only in the Igor process's memory, and reach a worker only
+through its environment, as #175's `task-execution` requires. Igor SHALL NOT write it to a file,
+an argument list, a log, the state branch, a condition's report or record, an error message, or
+crash output such as a stack trace or an uncaught error's message. A report names the seat, never
+the token. This covers what Igor writes, not what a worker does with the token.
+
+#### Scenario: A run leaves the token in nothing Igor wrote
+
+- **WHEN** a run has used a seat whose decrypted token is a known test value
+- **THEN** that value appears in no log, transcript, handoff, condition report or file on the
+  state branch, and in no argument list of a process Igor started
+- **AND** the worker's environment held it
+
+#### Scenario: A failure that names a seat does not print its token
+
+- **WHEN** a worker spawn or a seat probe fails, or Igor crashes, while a seat's token is decrypted
+- **THEN** the error message and any crash output name the seat and not the token
+
+### Requirement: A removed seat file always takes effect
+
+When a pull of the lore checkout (`lore-pull`, #208) removes a seat file, the removal SHALL apply
+as soon as a fetch brings it, even where the checks a starting process makes refuse the rest of the
+pull.
+Igor SHALL drop its token from memory, give the seat to no new worker, end every worker
+using it and all it started, but no other, hand off their items, and keep running. A host running workers itself meets this by killing the `claude -p` child and every process its #175 worker user owns.
+
+#### Scenario: Removing a seat file stops Igor's use of the seat
+
+- **WHEN** a pull removes `seats/bob.yaml` while a worker is using `bob`
+- **THEN** Igor kills that worker and every process its worker user owns, and hands off its item
+- **AND** no new worker is given `bob`, and the Igor process keeps running
+
+#### Scenario: A removal does not wait for the next cycle
+
+- **WHEN** a fetch made while workers run brings the removal of `seats/bob.yaml`
+- **THEN** Igor ends the worker using `bob` then, not at the next cycle's start
+
+#### Scenario: A removal reaches no other worker
+
+- **WHEN** a pull removes `seats/bob.yaml` while one worker is using `bob` and another `carol`
+- **THEN** the worker using `carol`, and every process it started, keeps running
+
+#### Scenario: Under `igor run`, a removal kills nothing
+
+- **WHEN** a pull removes a seat file while `igor run` is running
+- **THEN** no worker is killed, since none uses a seat file's seat
+
+#### Scenario: Removing the last seat file leaves the role with no seat, not on a login
+
+- **WHEN** a pull removes `seats/bob.yaml`, the only seat file listing `generalist`, while a
+  worker is using `bob`
+- **THEN** Igor kills that worker and hands off its item
+- **AND** the process takes no new item, keeps running, and makes no model call on a stored login
+
+#### Scenario: A restart after a role's last seat is removed starts without the seat
+
+- **WHEN** a merged commit removes `seats/bob.yaml`, the only seat file listing `generalist`, and
+  `generalist`'s `igor serve` then restarts
+- **THEN** that commit is refused, since no seat serves `generalist`, and the process starts on the
+  last commit that passed, leaving out `bob`, whose file the newer commit removed
+- **AND** as it would without a restart, that process gives `bob` to no worker, takes no new item, and
+  makes no model call on a stored login
+
+#### Scenario: A removal that leaves a role no seat keeps the last configuration that passed
+
+- **WHEN** a pull removes `seats/bob.yaml`, the only seat file listing `generalist`, and also
+  changes `roles/docs.md`
+- **THEN** the rest of the pull is refused, since `generalist`, left with no seat serving it, fails the checks a starting process makes
+- **AND** the process runs on the last configuration that passed with `seats/bob.yaml` taken out,
+  and without the change to `roles/docs.md`
+- **AND** the next pull is checked as usual
+
+#### Scenario: A removal applies even when the rest of the pull is refused
+
+- **WHEN** a pull removes `seats/bob.yaml` and also brings a role file that fails validation
+- **THEN** the role file is refused and the last configuration that passed is kept
+- **AND** the removal of `bob` still takes effect
+
+### Requirement: A removed seat need not end a run whose worker is done
+
+As an exception to *A removed seat file always takes effect*, where a run makes further model
+calls after its worker has done the item's work, such as one that checks the work, ending one of
+those *later steps* because its seat was removed SHALL NOT by itself end the run or hand its item
+off.
+
+#### Scenario: A removal during a later step does not by itself hand the item off
+
+- **WHEN** a pull removes `seats/bob.yaml` while a run whose worker has done the item's work makes
+  a further model step on `bob`
+- **THEN** Igor ends that step and every process it started
+- **AND** the run may go on with another of the role's seats, and its item is not handed off because
+  of the removal alone
+
+### Requirement: A handoff after a removed seat's later step defers nothing
+
+Where a run that had a later step ended as *A removed seat need not end a run whose worker is done*
+says then ends without publishing, the handoff the Igor posts SHALL NOT make the item
+wait for a person's answer, whatever `work-triage`'s *An item handed back is not re-worked until
+something answers* says, because the removed seat is no fault of the item's.
+
+#### Scenario: A handoff after such a run defers nothing
+
+- **WHEN** a run that lost its seat in a later model step ends without publishing, and the Igor
+  hands its item off
+- **THEN** a later cycle can take the item up with nobody having answered
+
+### Requirement: A seat file accepts only `owner`, `reserve`, `roles` and a token key
+
+A seat file SHALL refuse any key but these, naming the file, the key and the accepted ones: `owner`,
+optional, the holder, the person whose subscription it is, as their GitHub login where they have
+one; `reserve`, optional, as *A seat's reserve is a fraction of its remaining window* defines it; `roles`, required; and `encrypted_token` or `token_env`. A *lent seat* is
+one whose file names `encrypted_token`: a person's subscription, lent to the team's Igors.
+
+#### Scenario: A key nobody reads is refused
+
+- **WHEN** a seat file declares `reserv: 0.5`
+- **THEN** it is refused, naming the file, the key `reserv` and the accepted keys
+
+#### Scenario: A `dedicated` key is refused
+
+- **WHEN** a seat file declares `dedicated: true`
+- **THEN** it is refused, naming the file, the key `dedicated` and the accepted keys
+
+#### Scenario: A seat file with no reserve has reserve 0
+
+- **WHEN** `seats/bob.yaml` names no `reserve`
+- **THEN** the seat `bob` is declared with a reserve of 0
+
+### Requirement: A seat file's `roles` lists role files other than the org base
+
+`roles` SHALL be a list of strings, each naming a role file under `roles/` other than the org base, the role others extend.
+A name with no role file SHALL be refused, naming the seat file, the name and the roles that exist.
+The list MAY be empty: a seat that serves nothing, which a holder may want while they decide.
+
+#### Scenario: A seat file without roles is refused
+
+- **WHEN** a seat file omits `roles`
+- **THEN** it is refused, naming the file and the missing key
+
+#### Scenario: Roles that are not a list are refused
+
+- **WHEN** a seat file declares `roles: generalist`
+- **THEN** it is refused, naming the file and saying `roles` is a list of role names
+
+#### Scenario: A role nobody defined is refused
+
+- **WHEN** a seat file lists a role that has no file under `roles/`
+- **THEN** it is refused, naming the seat file, the role, and the roles that exist
+
+#### Scenario: The org base is not a role a seat can serve
+
+- **WHEN** a seat file lists the org base among its `roles`
+- **THEN** it is refused, naming the seat file and the org base, and saying a seat serves only
+  role files other than the org base
+
+#### Scenario: A seat file may list no roles
+
+- **WHEN** `seats/bob.yaml` declares `roles: []`
+- **THEN** the seat `bob` is declared, and no role draws on it
+
+### Requirement: A seat's `token_env` is fixed by its id
+
+A seat file's `token_env` SHALL be `IGOR_SEAT_` followed by the seat's id uppercased, with every
+character other than a letter or digit replaced by `_`. A seat file whose `token_env` is any other
+name SHALL be refused, naming the file, the name it gave and the name it must give. The variable
+holds a plain token the operator put in the server's environment.
+
+#### Scenario: Another variable is refused
+
+- **WHEN** `seats/bob.yaml` declares `token_env: GH_TOKEN`, or `token_env: IGOR_SEAT_ADAM`
+- **THEN** it is refused, naming the name it gave and `IGOR_SEAT_BOB`
+
+#### Scenario: The name follows the id
+
+- **WHEN** `seats/fleet-1.yaml` declares `token_env: IGOR_SEAT_FLEET_1`
+- **THEN** it is accepted
+
+### Requirement: A `token_env` that may be a token is not repeated
+
+As an exception to *A seat's `token_env` is fixed by its id*, where `token_env` holds any character
+other than a letter, a digit or `_`, its refusal SHALL NOT repeat the value. A token from
+`claude setup-token` begins `sk-ant-`, so the value may be one pasted there by mistake. The refusal
+SHALL say that a token pasted there must be revoked.
+
+#### Scenario: A token pasted into `token_env` is not printed
+
+- **WHEN** `seats/bob.yaml` gives a token as its `token_env`, and the operator runs `igor budget`
+- **THEN** the refusal names the file and `IGOR_SEAT_BOB`, and says that a token pasted there must
+  be revoked
+- **AND** the token is not printed
+
+### Requirement: A malformed seat file's condition quotes nothing from it
+
+The report of `seat:<id>:file` SHALL name the file and say it is malformed, quoting nothing else
+from it. A file whose name is not a seat id names no seat, and its `roles` are not read: all such
+files share one read-cleared condition, `seats:filename`, whose report SHALL say only that a file
+under `seats/` has a name that is not a seat id. The refusal's own text, naming the offending key or
+value, SHALL be shown by the configuration's validation, and so by `igor doctor`, and by `igor
+budget`.
+
+#### Scenario: A file whose name is not a seat id names no seat
+
+- **WHEN** `seats/Bob_1.yaml` is present beside well-formed seat files
+- **THEN** the configuration loads, and `seats:filename` opens, its report saying a file under
+  `seats/` has a name that is not a seat id, without the name
+- **AND** `igor doctor` names `seats/Bob_1.yaml`
+
+#### Scenario: `igor budget` shows a malformed file's refusal
+
+- **WHEN** `seats/bob.yaml` declares `reserv: 0.5`, and an operator runs `igor budget`
+- **THEN** `igor budget` shows the refusal naming the key `reserv`
+- **AND** the report of `seat:bob:file` does not contain `reserv`
+
+### Requirement: A role a malformed seat file may serve hands off
+
+Where a malformed file's `roles` reads as a list of known roles, its ineligible seat serves them, so
+they hand off rather than stop. While a malformed file whose `roles` cannot be read, or whose name
+is not a seat id, is present, a role no other seat file lists SHALL NOT be refused at load for want
+of a seat, and SHALL hand off any item it holds, naming each
+such file's open condition.
+
+#### Scenario: A role whose only seat file is malformed hands off
+
+- **WHEN** the only seat file listing `generalist` is malformed, and its `roles` still reads as
+  `[generalist]`
+- **THEN** `generalist` is not refused at load, does not stop, and hands off any item it holds
+  naming `seat:<id>:file`
+
+#### Scenario: A seat file that does not parse leaves unlisted roles handing off
+
+- **WHEN** `seats/bob.yaml` is not valid YAML, and no other seat file lists `generalist`
+- **THEN** `generalist` is not refused at load, and hands off any item it holds naming
+  `seat:bob:file`
+
+### Requirement: A role naming a malformed file's seat is not refused
+
+A role whose `seat:` names a malformed file's seat SHALL NOT be refused at load. It SHALL
+use no other seat, so it hands off until the file is fixed.
+
+#### Scenario: A role naming a malformed file's seat is not refused
+
+- **WHEN** `frontend` names `seat: bob`, and `seats/bob.yaml` is malformed
+- **THEN** `frontend` is not refused at load, draws only on `bob`, which is ineligible, and hands
+  off any item it holds naming `seat:bob:file`
+
+### Requirement: A plain token in a seat file fails the configuration
+
+An `encrypted_token` that does not begin with `YWdlLWVuY3J5cHRpb24ub3JnL3Yx`, the base64 of
+`age-encryption.org/v1`, SHALL be refused at load, naming the file, and saying that a plain token
+committed to the repository is to be revoked at Anthropic and replaced with ciphertext. Unlike every
+other refusal of a seat file, this one fails the configuration.
+
+#### Scenario: A plain token in a seat file is refused
+
+- **WHEN** a seat file's `encrypted_token` is a `setup-token` beginning `sk-ant-`
+- **THEN** it is refused at load, naming the file
+- **AND** the refusal says to revoke that token at Anthropic and replace it with ciphertext
+
+### Requirement: A seat's private key lives at `seatKey`, outside the lore checkout
+
+Igor SHALL decrypt `encrypted_token` with the age identity at the path `igor.config.yaml` names as
+`seatKey`, resolved against the config file's directory, except while
+#175's *A seat key path a lore pull brings is probed before it is read* keeps the previous key in use. `seatKey` is optional: a
+configuration with no `encrypted_token` needs none.
+
+#### Scenario: A key path outside the lore checkout is read
+
+- **WHEN** `igor.config.yaml` in `/srv/lore` names `seatKey: /etc/igor/seat.key`
+- **THEN** Igor reads the private key from `/etc/igor/seat.key`
+
+#### Scenario: A configuration without ciphertext needs no key
+
+- **WHEN** every seat file names `token_env`, and `igor.config.yaml` declares no `seatKey`
+- **THEN** the configuration loads, and nothing reports a missing key
+
+### Requirement: A `seatKey` inside the lore checkout is refused
+
+A `seatKey` that resolves inside the lore checkout SHALL be refused at load, naming the path and
+saying the private key must live outside the repository.
+
+#### Scenario: A key path inside the lore checkout is refused
+
+- **WHEN** `igor.config.yaml` in `/srv/lore` names `seatKey: keys/seat.key`
+- **THEN** the configuration is refused at load, naming `/srv/lore/keys/seat.key` and saying the
+  private key must live outside the repository
+
+### Requirement: Ciphertext with no `seatKey` is a validation finding, not a failure
+
+Where no `seatKey` is declared, the configuration's validation, which reads no secret, SHALL report
+each seat file that carries `encrypted_token`, naming the file. The finding SHALL NOT fail the
+configuration: Igor starts, and the seat is under `seat:<id>:decrypt`, whose report names the missing `seatKey`. `igor
+doctor` shows that finding by invoking the validation (#113's `check-a-lore-repository`), and checks nothing
+itself.
+
+#### Scenario: Validation reports ciphertext with no key
+
+- **WHEN** `seats/bob.yaml` carries `encrypted_token` and `igor.config.yaml` declares no `seatKey`
+- **THEN** the configuration's validation reports it, naming `seats/bob.yaml`, without reading any
+  key or token
+- **AND** the configuration does not fail for it, and `igor serve` starts
+
+### Requirement: A seat's token is decrypted only on a lore read
+
+`igor serve` SHALL decrypt a seat's token only on a lore read: `lore-pull`'s (#208) term for an Igor process loading its configuration, role files and seat files from one commit, at start and at each cycle start, as #208 provides. `igor run` decrypts nothing (*A lent seat is decrypted only where the worker has a user of its own*).
+Starting a worker or a probe SHALL decrypt nothing: each gets the plaintext Igor holds from its last
+read.
+
+#### Scenario: A worker gets the token Igor already holds
+
+- **WHEN** Igor starts a worker on a seat whose file it decrypted when it last read the seat files
+- **THEN** the worker's token is the plaintext Igor holds from that read
+- **AND** Igor decrypts nothing when it starts the worker
+
+### Requirement: A lent seat a process holds no token for is read again before use
+
+As an exception to *A seat's token is decrypted only on a lore read*, where the only thing
+that keeps the gate from choosing a lent seat is that this process holds no token for it, the
+process SHALL read and decrypt that one seat file again, from the commit it last applied, at most
+once a cycle; that read is not a lore read. Where it fails, the process SHALL pass the seat over for
+itself only, and SHALL neither open `seat:<id>:decrypt` nor append a condition row.
+
+#### Scenario: A process with no token for an eligible seat reads its file first
+
+- **WHEN** one Igor process failed to decrypt `seats/bob.yaml` and holds no token for `bob`, and
+  another process's passing read has since cleared `seat:bob:decrypt`
+- **AND** the gate would choose `bob` for the first process
+- **THEN** that process reads `seats/bob.yaml` again before using `bob`
+- **AND** it uses `bob` only where that read decrypts the file; otherwise it passes `bob` over
+  for itself, and `seat:bob:decrypt` stays clear for the other processes
+
+#### Scenario: The file is read again at most once a cycle
+
+- **WHEN** a process holds no token for `bob`, it has read `seats/bob.yaml` once this cycle besides
+  the lore read and failed to decrypt it, and another of the cycle's items comes to the gate
+- **THEN** the process does not read the file again until its next cycle
+
+### Requirement: A failing process does not reopen a condition another cleared
+
+As an exception to *A failed decryption opens `seat:<id>:decrypt` on the seat*, once another
+process's passing read has cleared that condition, a process
+whose last read of the seat's file before the clear failed, and whose every read since has failed,
+SHALL NOT reopen it. That process
+SHALL pass the seat over for itself only and log the reason, because the file decrypts elsewhere and
+the fault is on its own host.
+
+#### Scenario: Two hosts with different keys do not open and clear it in turn
+
+- **WHEN** host A's key does not decrypt `seats/bob.yaml` and host B's does, and B's read has
+  cleared the `seat:bob:decrypt` that A opened
+- **THEN** A's failing read at its next cycle start appends no condition row, and A passes `bob`
+  over and logs why
+- **AND** B goes on using `bob`
+
+#### Scenario: A new fault after a pass opens the condition
+
+- **WHEN** a process has decrypted `seats/bob.yaml`, and its next lore read cannot
+- **THEN** `seat:bob:decrypt` opens
+
+### Requirement: A seat Igor cannot decrypt is unreadable and passed over
+
+Decryption fails where no `seatKey` is declared, the key file cannot be read, the key does not
+match, the ciphertext does not decrypt, or the plaintext fails *A seat's token travels as ciphertext
+in its file*. The seat SHALL then be reported unreadable, with the reason, in its condition and in
+`igor budget`, and no other credential SHALL be used in its place. It SHALL be ineligible, though *A
+seat whose token is missing is reported unreadable* lets recorded usage decide.
+
+#### Scenario: Ciphertext with no key is unreadable, not substituted
+
+- **WHEN** a seat file carries `encrypted_token` and the configuration declares no `seatKey`
+- **THEN** the seat is reported unreadable, saying its token is encrypted and no `seatKey` is
+  declared
+- **AND** no other credential is used in its place
+
+#### Scenario: A key that does not match is unreadable
+
+- **WHEN** a seat's ciphertext was encrypted to a different public key from the one `seatKey`
+  holds
+- **THEN** the seat is reported unreadable, saying its token could not be decrypted with the key
+  at that path
+
+#### Scenario: A key file that cannot be read is unreadable, not substituted
+
+- **WHEN** `seatKey` names a file the Igor cannot read
+- **THEN** the seat is reported unreadable, naming the path and the reason
+- **AND** no other credential is used in its place
+
+### Requirement: A failed decryption opens `seat:<id>:decrypt` on the seat
+
+A seat whose token Igor cannot decrypt SHALL be under a read-cleared condition (`stuck-conditions`'
+*A read-cleared condition opens on a failing read and clears on a passing one*): what is read is the
+seat's file, on a lore read; failing is any decryption failure, and the first such read opens the
+condition; the condition is on the seat, with cure key `seat:<id>:decrypt`.
+
+#### Scenario: A failed decryption opens the condition, and a good read clears it
+
+- **WHEN** Igor starts and cannot decrypt `seats/bob.yaml`
+- **AND** a later read of the seat files, such as a restart after `bob` is re-lent, decrypts it
+- **THEN** the condition on `bob` opens at start, and clears on that later read
+- **AND** neither depends on a handoff or on #143's probe
+- **AND** each of the two reads appends a condition row, and a read between them that still
+  fails to decrypt `bob` appends none
+
+### Requirement: A decryption condition's report names the cure, not the lender
+
+Where the key is read but a seat's ciphertext does not decrypt with it, or decrypts to a plaintext
+naming another seat's id or none, the report of `seat:<id>:decrypt` SHALL name the seat and say its
+lender re-lends it; where the file names no `owner`, the report SHALL say so, and that the operator
+re-lends the seat or removes its file. The report SHALL NOT name the `owner`. Where no `seatKey` is
+declared or the key file cannot be read, the report SHALL name the key.
+
+#### Scenario: A report says when a seat names no owner
+
+- **WHEN** a seat whose file names no `owner` carries ciphertext encrypted to another key
+- **THEN** the condition's report says the file names no owner, and that the operator re-lends
+  the seat or removes its file
+
+#### Scenario: A lent seat that does not decrypt is skipped, and its lender named only to the operator
+
+- **WHEN** `seats/bob.yaml`, whose `owner` is `bobsmith`, carries ciphertext that is corrupt or
+  was encrypted to another key, and `seatKey` names a key Igor can read
+- **THEN** seat choice never picks `bob`, and #143's probe does not probe it
+- **AND** the seat's condition report names the seat `bob`, says its lender re-lends it, and does
+  not contain `bobsmith`, so no handoff quoting it names the lender
+- **AND** `igor budget` names `bobsmith` as the seat's owner
+
+#### Scenario: An unreadable key's report names the key
+
+- **WHEN** a seat file carries `encrypted_token`, `seatKey` names `/etc/igor/seat.key`, and Igor
+  cannot read that file
+- **THEN** the report of the seat's `seat:<id>:decrypt` names `/etc/igor/seat.key`
+
+### Requirement: An unreadable key's report says to restart the Igor
+
+Where the key file `seatKey` names cannot be read, the report of `seat:<id>:decrypt` SHALL also
+say to restart the Igor once the file can be read, because a running Igor does not read the file
+again at the same path.
+
+#### Scenario: An unreadable key file's report asks for a restart
+
+- **WHEN** `seatKey` names a file the Igor cannot read, and a seat file carries `encrypted_token`
+- **THEN** the report of that seat's `seat:<id>:decrypt` says to restart the Igor once the file
+  can be read
+
+### Requirement: A decryption report shows a found id only in a seat id's form
+
+Where a seat's plaintext names another seat's id, or none, the report of `seat:<id>:decrypt` SHALL
+say so. It SHALL name the id it found only where that id has a seat id's form, and then in a code
+span; any other text before the colon SHALL NOT be shown, since anyone can encrypt any text to the
+public key.
+
+#### Scenario: Text before the colon that is not a seat id is not shown
+
+- **WHEN** a seat file's `encrypted_token` decrypts to `@everyone [x](https://example.com):<token>`
+- **THEN** the condition's report says the plaintext names another seat or none, and shows none
+  of the text before the colon
+
+### Requirement: A lender's login appears only where the operator reads
+
+Besides the notices that mention a seat's owner on a change to the file, a lender's login SHALL
+appear only in `igor doctor` and `igor budget`, which the operator reads.
+Where `igor budget` shows a seat it cannot decrypt, or one under `seat:<id>:decrypt`, it SHALL name
+the seat's `owner`, showing it only where it has a GitHub login's form, letters, digits and single
+hyphens, and otherwise saying the `owner` is not a GitHub login, with none of its text shown.
+
+#### Scenario: `igor budget` shows an owner only in a login's form
+
+- **WHEN** a seat whose file names `owner: "x\n\n@everyone"` cannot be decrypted, and an operator
+  runs `igor budget`
+- **THEN** the seat's line says its `owner` is not a GitHub login, and shows none of its text
+
+### Requirement: A command a person runs checks seat files without a lore read
+
+A command a person runs, such as `igor budget`, makes no lore read: it opens or clears no condition
+and appends no condition row. It MAY decrypt seat files itself if it can read the key.
+Where it cannot, it SHALL show a lent seat as not checked, naming the path, not as unreadable for
+that failure.
+Where it cannot decrypt a seat, it SHALL say its credential hash was not computed. Where the
+execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name it.
+
+#### Scenario: A person's command that cannot read the key shows the seat not checked
+
+- **WHEN** an operator who cannot read the file `seatKey` names runs `igor budget`, and no
+  `seat:bob:decrypt` condition is open in the execution log
+- **THEN** the lent seat `bob` is shown as not checked, naming the key's path, and its credential
+  hash as not computed
+- **AND** no condition opens and no condition row is appended
+
+#### Scenario: A person's command names an open decryption condition
+
+- **WHEN** an operator who cannot read the file `seatKey` names runs `igor budget`, and the
+  execution log holds an open `seat:bob:decrypt`
+- **THEN** the lent seat `bob` is shown as not checked, and its line names `seat:bob:decrypt`
+
+### Requirement: A role with no eligible seat stops only on conditions no read clears
+
+Eligibility is decided by #143's *A role has a seat it can spend when the gate would choose one now*
+and by `stuck-conditions`' seat-scoped conditions. A seat under an open condition SHALL be passed
+over, and the role SHALL keep working on its other eligible seats. Where none is eligible, the role
+SHALL stop where at least one seat serves it, every one is under an open condition, and none of
+those is read-cleared; otherwise the Igor SHALL hand off any item it holds, and the role SHALL NOT stop.
+
+#### Scenario: A seat without headroom is passed over, not waited on
+
+- **WHEN** the seat with the most headroom yesterday has reached its line
+- **THEN** another eligible seat is chosen
+- **AND** the Igor does not stop while any seat serving the role is eligible
+
+#### Scenario: An undecryptable seat is passed over, not stopped on
+
+- **WHEN** a role is served by two seats, and one has an open condition because its token cannot
+  be decrypted
+- **THEN** the role draws on the other seat
+- **AND** the role does not stop for the first seat's condition
+
+#### Scenario: Exhausting every seat that serves a role is a handoff
+
+- **WHEN** no seat that serves a role is eligible, and not every one is under an open condition
+- **THEN** the Igor hands off rather than stopping silently
+
+#### Scenario: A role whose every seat is refused its credential stops
+
+- **WHEN** every seat serving a role is under an open condition for a refused credential
+- **THEN** the role stops, as `stuck-conditions`' *A condition that recurs stops the affected
+  scope from taking new work* says
+
+### Requirement: A handoff for want of a seat names each open condition
+
+A handoff for want of an eligible seat SHALL name each open condition on the role's seats, and SHALL give
+no return time for a seat under a read-cleared condition. Where a reading holds back a seat of the
+role that is under no open condition, as at its line or while it spends extra usage, the handoff
+SHALL be a budget handoff, which states when capacity returns.
+
+#### Scenario: A handoff beside a seat at its line is a budget handoff
+
+- **WHEN** a role is served by two seats, one with an open condition because its token cannot be
+  decrypted and the other at its line
+- **THEN** the handoff states when the second seat's capacity returns, and names the first seat's
+  condition, giving no return time for that seat
+
+#### Scenario: A handoff beside a seat spending extra usage is a budget handoff
+
+- **WHEN** a role is served by two seats, one with an open condition because its token cannot be
+  decrypted and the other shut because its reading reports extra usage being spent
+- **THEN** the handoff states when the second seat's capacity returns, which is the reset of the
+  window its reading names
+- **AND** it names the first seat's condition
+
+### Requirement: A handoff with every seat under a condition is a condition handoff
+
+Where a seat serving the role is under an open condition, a handoff for want of an eligible seat
+that is not a budget handoff SHALL be a *condition handoff*: it gives the open conditions as its
+reason, names each and its cure, and states no return time. This is an exception to
+`graceful-handoff`'s *A budget handoff states when capacity returns*, which makes budget the only
+reason to defer.
+
+#### Scenario: A role whose only seat is undecryptable hands off rather than stops
+
+- **WHEN** the only seat serving a role has an open condition because its token cannot be
+  decrypted
+- **THEN** the role does not stop, and hands off any item it holds with a condition handoff
+- **AND** the handoff names the condition and its cure, re-lending the seat or fixing the
+  server's key, and states no return time
+- **AND** the reason recorded is the condition, not holding back at the line
+
+#### Scenario: A seat under a condition beside an unread one is a condition handoff
+
+- **WHEN** a role is served by two seats, one with an open condition because its token cannot be
+  decrypted and the other passed over for want of a reading
+- **THEN** the handoff is a condition handoff naming the first seat's condition
+
+### Requirement: A seat-file notice is posted on each event that changes the file
+
+On a pull request that changes a seat file, its owner SHALL be mentioned at every opening, reopening,
+marking ready for review and change of base branch, and at every push that changes the file,
+unless *A pull request that changes a seat file mentions that seat's owner* excepts the event. An
+edit that leaves the base branch unchanged SHALL mention nobody.
+
+#### Scenario: Reopening mentions the owner again
+
+- **WHEN** a pull request that changes `seats/bob.yaml`, whose `owner` is `bob`, was opened by
+  someone else, and is closed and then reopened
+- **THEN** `@bob` is mentioned again
+
+#### Scenario: Marking a draft ready mentions the owner again
+
+- **WHEN** a draft pull request that changes `seats/bob.yaml`, opened by someone other than
+  `bob`, mentioned `@bob` when it was opened, and is then marked ready for review
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A retargeted pull request is checked again
+
+- **WHEN** a pull request that changes `seats/bob.yaml`, opened against a branch other than the
+  default branch, is edited to target the default branch
+- **THEN** the workflow runs, and `@bob` is mentioned
+
+#### Scenario: Each push that changes a seat file mentions its owner again
+
+- **WHEN** a pull request already mentioned `@bob`, and a later push to it changes
+  `seats/bob.yaml` again and also changes `seats/dana.yaml`
+- **THEN** a new comment mentions `@bob` and `@dana`
+
+#### Scenario: A push that leaves the seat files alone mentions nobody
+
+- **WHEN** a pull request already mentioned `@bob`, and a later push to it changes only
+  `roles/triage.yaml`
+- **THEN** no one is mentioned for that push
+
+#### Scenario: A new title mentions nobody
+
+- **WHEN** a pull request that changes `seats/bob.yaml` is edited to change only its title
+- **THEN** the workflow mentions no one
+
+### Requirement: A push changes a seat file only where the pull request does
+
+A pull request changes the seat files that differ between its base and its head. Of
+those files, a push SHALL count as changing the ones that also differ between the head before the
+push and the head after it, or all of them where the earlier head cannot be fetched.
+
+#### Scenario: Merging the default branch mentions nobody for others' changes
+
+- **WHEN** a pull request changes only `roles/triage.yaml`, and a push to it merges a default branch
+  where `seats/bob.yaml` has since changed
+- **THEN** no one is mentioned
+
+#### Scenario: A push whose earlier head cannot be fetched compares against the base
+
+- **WHEN** a force-push to a pull request that changes `seats/bob.yaml` leaves the earlier head
+  unfetchable, and the push itself changes only `roles/triage.yaml`
+- **THEN** `@bob` is mentioned, since `seats/bob.yaml` differs between the base and the new head
+
+### Requirement: The seat-notice workflow runs on every pull request, from `pull_request_target` alone
+
+The workflow SHALL run on GitHub-hosted runners, triggered by `pull_request_target` and by no other
+event, when a pull request is opened, reopened, pushed to, marked ready for review, or edited, which
+includes a change of base branch. The trigger SHALL have no `paths` filter, because GitHub's path filter
+misses seat files on large pull requests.
+
+#### Scenario: A seat file in a very large pull request is still noticed
+
+- **WHEN** a pull request changes 3,101 files, and `seats/bob.yaml` sorts after the first 3,000
+- **THEN** the workflow runs, and `@bob` is mentioned
+
+#### Scenario: A pull request with no seat file gets no comment
+
+- **WHEN** a pull request changes only `roles/triage.yaml`
+- **THEN** the workflow runs, and posts nothing
+
+#### Scenario: A push runs no notice workflow
+
+- **WHEN** a commit that changes `seats/bob.yaml` is pushed to the default branch with no pull
+  request
+- **THEN** the notice workflow does not run, so the workflow posts no comment
+
+### Requirement: The seat-notice workflow takes only path names from a pull request's head
+
+The workflow SHALL find the seat files a pull request changes by fetching its commits as git data,
+with no checkout and no file contents, and comparing under `seats/` the trees of the two commits the
+event calls for. It SHALL take nothing from the head but those paths' names, SHALL match each
+against `^seats/[a-z0-9][a-z0-9-]*\.yaml$` before use, and SHALL run nothing from the head. Its
+token SHALL be limited to reading contents and writing pull requests.
+
+#### Scenario: The workflow holds no more than it needs
+
+- **WHEN** the shipped workflow is read
+- **THEN** it runs on a GitHub-hosted runner, checks nothing out, and its token can only read
+  contents and write pull requests
+
+#### Scenario: A path that is not a seat file is ignored
+
+- **WHEN** a pull request changes `seats/recipient.txt`, or a file whose name does not match the
+  seat-file pattern
+- **THEN** no one is mentioned for it, and its contents are not read
+
+### Requirement: Igor's own seat-file notice comes only after the change lands
+
+Igor SHALL NOT comment on an open lore pull request about a seat file; its own notice comes only
+after a seat-file change lands and Igor has fetched it.
+
+#### Scenario: Igor itself does not comment on an open seat-file pull request
+
+- **WHEN** a pull request changing `seats/bob.yaml` is open
+- **THEN** no Igor comments on it; the only comment is the workflow's
+
+### Requirement: A seat file added back also tells the owner it last named
+
+Where a commit adds a seat file under an id whose file an earlier commit on the default branch
+removed, Igor's notice of the commit adding it SHALL mention the `owner` in the added file and the
+`owner` the removed file last named, once if they are the same, and each only where it has a GitHub
+login's form.
+
+#### Scenario: A re-added seat file names a new owner
+
+- **WHEN** `seats/bob.yaml`, last naming `owner: bob`, was removed, and mallory's pull request adds
+  it back naming `owner: mallory`
+- **THEN** Igor's notice of that commit mentions both `@mallory` and `@bob`
+
+#### Scenario: A re-added seat file with the same owner mentions it once
+
+- **WHEN** carol's pull request adds back a removed `seats/bob.yaml`, naming the same `owner: bob`
+- **THEN** Igor's notice mentions `@bob` once
+
+### Requirement: The lore repository's default branch requires a pull request before merging
+
+The lore repository's default branch SHALL require a pull request before merging, because only a
+pull request's notice reaches the lender before the change lands. `igor doctor` checks this, as
+#113's *The default branch is checked for direct pushes* says.
+
+#### Scenario: A branch that accepts direct pushes is reported
+
+- **WHEN** the lore repository has seat files and its default branch does not require a pull
+  request before merging
+- **THEN** `igor doctor` reports it, by `check-a-lore-repository`'s check of direct pushes
+
+### Requirement: The seat-notice workflow fails on an unreadable seat file
+
+Where the workflow cannot fetch or parse the default branch's copy of a seat file the event changes,
+its run SHALL fail, naming the file, after posting any mentions the other files call for. A 404 from
+GitHub SHALL NOT fail the run: the default branch has no such file, so it names no owner to tell.
+
+#### Scenario: A failed GitHub call fails the run
+
+- **WHEN** a pull request changes `seats/bob.yaml` and `seats/dana.yaml`, and GitHub answers the
+  read of `seats/bob.yaml` with a server error
+- **THEN** `@dana` is mentioned
+- **AND** the run fails, naming `seats/bob.yaml`
+
+#### Scenario: A copy that does not parse fails the run
+
+- **WHEN** a pull request changes `seats/bob.yaml`, whose copy on the default branch is not valid
+  YAML
+- **THEN** no one is mentioned for it, and the run fails, naming `seats/bob.yaml`
+
+### Requirement: The seat-notice workflow mentions only an owner in a GitHub login's form
+
+The workflow SHALL NOT mention an `owner` that lacks a GitHub login's form, letters, digits and
+single hyphens. It checks the form only, not that the login exists; `igor doctor` checks that.
+
+#### Scenario: An owner that is not a GitHub login is not mentioned
+
+- **WHEN** a pull request changes `seats/ops.yaml`, whose `owner` on the default branch is
+  `Operations Team`, which does not have a GitHub login's form
+- **THEN** no one is mentioned for it
+
+### Requirement: No reserve holds back the implicit seat of `igor run`
+
+As an exception to *A role may hold back more of a seat than the seat does*, the reserve that the
+gate checks on the implicit seat of `igor run` SHALL be 0 whatever reserve the role declares. Every
+other rule of the gate SHALL apply to that seat.
+
+#### Scenario: A role's reserve does not hold back the run's seat
+
+- **WHEN** `generalist` declares `reserve: 0.3`, and a developer runs `igor run generalist` with its
+  implicit seat not yet read, though a seat with a reserve above 0 is not spent before a reading
+- **THEN** the run draws on its implicit seat
+
+#### Scenario: A spent window still holds back the run's seat
+
+- **WHEN** the last reading of the run's implicit seat shows a window spent, and that window has
+  not reset
+- **THEN** the gate does not choose the seat
+
+### Requirement: `igor run` probes no seat
+
+`igor run` SHALL make no seat probe, of its own implicit seat or of any other. This is an exception
+to every requirement that has a seat probed.
+
+#### Scenario: `igor run` probes no seat
+
+- **WHEN** `igor run` runs, and a seat serving its role has no reading of any window
+- **THEN** no seat probe is made, of that seat or of the run's own
+
+### Requirement: A seat whose file Igor cannot use is not probed
+
+No seat probe SHALL be made on a seat whose file was malformed, or whose token Igor could not
+decrypt, when Igor last read it. This is an exception to every requirement that has a seat probed,
+such as *A seat nothing has read is probed on the Igor server with its own token*.
+
+#### Scenario: An undecryptable seat is not probed
+
+- **WHEN** Igor could not decrypt a seat's file, and the seat has no reading of any window
+- **THEN** the seat is not probed while its condition `seat:<id>:decrypt` is open
+
+#### Scenario: A malformed seat file's seat is not probed
+
+- **WHEN** `seat:bob:file` is open, and `bob` has no reading of any window
+- **THEN** `bob` is not probed
+
+#### Scenario: A refused seat that no longer decrypts is not probed hourly
+
+- **WHEN** `seat:bob:credential` and `seat:bob:decrypt` are both open
+- **THEN** no hourly probe of `bob` is made
+
+### Requirement: A seat probe carries the host proxy's user info
+
+As an exception to *A seat probe is one minimal call on the seat's own token alone*, a seat probe's
+environment SHALL hold any user info in the host's proxy URL, as a worker's does, because on a host
+whose proxy asks for it a probe without it could not reach the provider.
+
+#### Scenario: A probe's environment holds no credential but the seat's token and the host's proxy
+
+- **WHEN** a seat is probed on a host whose `HTTPS_PROXY` is
+  `http://alice:s3cretpass@proxy.internal:3128`
+- **THEN** the probe's environment holds that `HTTPS_PROXY`, user info included, and the seat's
+  token
+- **AND** it holds no other credential
+
+## MODIFIED Requirements
+
+### Requirement: Seats are named configuration entities with an owner and a reserve
+
+Seats SHALL be declared by seat files. A seat has an identifier and MAY declare an `owner`, the
+holder, whose Claude account shows its usage, and a `reserve`, which *A seat's reserve is a fraction of its
+remaining window* defines. Its file SHALL list the roles it serves, and which seats a role draws on
+is stated by *A role's seats are the seats whose files list it*.
+
+#### Scenario: Seat declared and referenced
+
+- **WHEN** a seat file declares an owner and a reserve and lists a role
+- **THEN** that role's spend is accounted against that seat
+- **AND** the seat's owner is identifiable from the seat file alone
+
+#### Scenario: Sharing made legible
+
+- **WHEN** a seat file lists several roles
+- **THEN** it is determinable from that file alone that they share a budget
+
+#### Scenario: Role referencing an undeclared seat rejected
+
+- **WHEN** a role names a seat that has no seat file
+- **THEN** validation fails
+
+### Requirement: `budget_share` is a ceiling, not a reservation
+
+A role's `budget_share` SHALL be a ceiling on what that role may consume of each seat it draws on,
+measured as *A role's use of a seat is measured against its reading* says. It MUST NOT reserve
+capacity for that role, and shares across roles MUST NOT be required to sum to one.
+
+#### Scenario: Ceilings need not sum to one
+
+- **WHEN** three roles that one seat serves each declare a share of 0.4
+- **THEN** configuration is valid
+- **AND** each is capped at 0.4 of that seat rather than allotted a third of it
+
+#### Scenario: Unused capacity is available to another role
+
+- **WHEN** one role is idle and another is working
+- **THEN** the working role may consume up to its own ceiling
+- **AND** it is not limited to a fraction reserved for it
+
+#### Scenario: A busy role cannot starve the seat's owner
+
+- **WHEN** a role reaches its ceiling on a person's seat
+- **THEN** that seat's reserve is still untouched
+- **AND** the reserve is enforced independently of any role's ceiling
+
+## REMOVED Requirements
+
+### Requirement: A pool is an ordered list of seats, and order is the allocation mechanism
+
+**Reason**: Pools are dropped (#148). A pool grouped seats for a role and
+ordered them, and both jobs move to the seats. A seat's own file lists the roles it serves, so its
+lender states which roles draw on it, and the gate orders eligible seats by headroom rather than
+by a list an operator edits without the lender seeing.
+
+**Migration**: Grouping is *A role's seats are the seats whose files list it*; ordering is *A role
+draws on the seat with the most headroom*, which carries the rules this requirement stated that do
+not depend on pools: a seat without headroom is passed over, a reserved seat nothing has read is
+not the fallback, and exhausting every seat is a handoff.
+
+### Requirement: A seat names its token through exactly one mechanism
+
+**Reason**: Every seat is a seat file, and a seat file may not name `token_command` or
+`token_file`. `token_command` runs on the Igor server with every other seat's
+token in its environment, and `token_file` reads a path the seat file chooses, so neither may
+appear in a file a lender contributes. The scenarios about files and commands are false.
+
+**Migration**: *A seat file names its token only by ciphertext or its own variable*, and *A
+seat's token travels as ciphertext in its file*.
+
+### Requirement: A budget refuses a key nobody reads, and a list that is not a list
+
+**Reason**: The `budget` mapping, its `seats` and `pools` lists, and each seat and pool entry
+no longer exist. Seats are files under `seats/`, and pools are dropped.
+
+**Migration**: A seat file refuses a key nobody reads (*A seat file accepts only `owner`, `reserve`,
+`roles` and a token key*).
+
+### Requirement: A spend with no seat behind it does not happen
+
+**Reason**: Its scenario *A seat naming no token is still a seat* is false: a seat file naming no
+token is refused. openspec will not apply a `MODIFIED` block that drops an
+in-force scenario, so the requirement is removed and re-added under a new name.
+
+**Migration**: *A spend with no seat behind it is not made* keeps the rule that the seat the gate
+chose pays with its own token, and that no call is made where the gate names none. It drops the
+exemption for an organization that declares no seats, with its scenario *An unenforced budget is
+untouched*, because Igor never uses a stored Claude login (proposal, decision 36), and drops *A
+seat naming no token is still a seat*. *A spend nothing can attribute is refused rather than
+recorded as ambient* becomes *…recorded as a stored login*.
