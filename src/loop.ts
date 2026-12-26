@@ -7,7 +7,7 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, runReading, workerEnv, type ArrivedEvent, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
@@ -345,12 +345,16 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
   if (output === undefined && published === undefined) return undefined
   const cost = output?.total_cost_usd
   const denials = denialsFrom(output?.permission_denials, role.name)
+  // Here the worker returned, so it has an envelope, and the run ended in error unless that
+  // envelope states success. `execute` applies the same test.
+  const reading = output === undefined ? undefined : runReading(reached.rateLimit, output.is_error !== false)
   return {
     outcome: 'failed',
     changed: changed ?? [],
     refusals: [],
     transcript: typeof output?.result === 'string' ? output.result : '',
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
+    ...(reading === undefined ? {} : { reading }),
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
     ...(published === undefined ? {} : { artifact: published.artifact, caughtUp: published.caughtUp }),
@@ -371,6 +375,8 @@ interface Reached {
   result?: ExecutionResult
   /** What the worker returned. Present means the worker was paid for. */
   output?: WorkerOutput
+  /** The worker's last `rate_limit_event`, with when it arrived. */
+  rateLimit?: ArrivedEvent
   /** Whether the worker returned with the model never having answered it. */
   unanswered?: boolean
   /** What the worker left in the tree, read before anything was published. */
@@ -465,7 +471,13 @@ async function runClaimedItem(
     // the 422 a branch left by a closed pull request produces — escapes `execute` with the
     // spend already made and no result to show for it.
     worker: async (input) => {
-      const out = await (options.worker ?? headlessClaude)(input)
+      const out = await (options.worker ?? headlessClaude)({
+        ...input,
+        onRateLimit: (event, at) => {
+          reached.rateLimit = { event, at }
+          input.onRateLimit?.(event, at)
+        },
+      })
       reached.output = out
       return out
     },

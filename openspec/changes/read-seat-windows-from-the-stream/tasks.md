@@ -130,30 +130,41 @@
 
 ## 3. Recording
 
-- [ ] 3.1 Add `'stream'` to `Observation`'s `source` (9.4 removes `'usage'`), and add optional
+- [x] 3.1 Add `'stream'` to `Observation`'s `source` (9.4 removes `'usage'`), and add optional
       `named` (this row is the window the event's `rateLimitType` named), `status`,
       `surpassedThreshold` and `isUsingOverage`; rows without them read exactly as today. Add an
       optional `noSession`, true or false, on the week row of a stream event, holding 2.3a's value
       (*The log records that an event showed no session window*)
-- [ ] 3.2 In `recordExecution`, write one observation per window from the run's reading through
-      `recordObservation`, against the seat the run was charged to, with `at` the arrival instant
-      from 2.1 — never the time `recordExecution` runs
-- [ ] 3.3 Every stream row is `source: 'stream'`. A `rejected` event on a run whose envelope is an
-      error is written at 100% of the window it names, with its reset; a `rejected` event on a run
-      with `is_error: false` is written at the figure it gives, not as a refusal
-- [ ] 3.4 When the stream reading is a refusal, the envelope path in `recordExecution` writes no
-      second row for the same run; when there is no event, the envelope path is unchanged
-- [ ] 3.5 Append each row only once the previous append has finished, the pattern `observeSeat`
-      follows until 9.1 removes it:
-      `appendRecord` can lose one of two appends made at once to the same day's file
-- [ ] 3.6 Tests: a run with an event appends two rows against the charged seat with the arrival
+- [x] 3.2 `execute` keeps the last event its worker's `onRateLimit` handed over and returns the
+      reading on its result, as `reading`. `recordExecution` writes one observation per window of
+      that reading through `recordObservation`, against the seat the run was charged to, with `at`
+      the instant the event arrived, never the time `recordExecution` runs. A run whose publish
+      threw after its worker returned keeps its reading too (`standIn` in `src/loop.ts`)
+- [x] 3.3 Every stream row is `source: 'stream'`. A `rejected` event of a run that ended in error
+      is written as a refusal: at 100% of the window it names, with that window's reset. A run
+      ended in error unless its envelope, the terminal `result` of 2.1, states `is_error: false`,
+      so a worker that threw without an envelope ended in error. Three kinds of `rejected` event
+      are no refusal, and each window they report is written at the figure they give for it: one
+      of a run whose envelope states `is_error: false`; one that names neither the session nor
+      the week; and one that gives no reset for the window it names. Where a run of the last two
+      kinds was refused, its envelope records the refusal (3.4)
+- [x] 3.4 When the stream reading is a refusal, the envelope path in `recordExecution` writes no
+      second row for the same run. When there is no event, or the reading is no refusal, the
+      envelope path writes its row as it did before
+- [x] 3.5 `recordReading` appends each row only once the previous append has finished:
+      `appendRecord` can lose one of two appends made at once to the same day's file. The row that
+      records a refusal is appended before the run's other observations, since the first append to
+      fail skips the rest
+- [x] 3.6 Tests: a run with an event appends two rows against the charged seat with the arrival
       instant; a run without one appends none;
-      a refusal carried by both stream and envelope appends one row; an aborted run that received
-      an event still records it
-- [ ] 3.7 Read every other model session the Igor starts while it works an item through the same
-      path as the worker's own (2.1-2.3, 3.2-3.5), recording against the seat whose token that
-      session used (*Every model session of an item's work yields a reading*). Test that a
-      second session's event on an item appends its rows against that seat, timed at arrival
+      a refusal carried by both stream and envelope appends one row at 100%, from the stream; a
+      run that was killed or stopped after it received an event still records it
+- [x] 3.7 `runReading` and `recordReading` (`src/execute.ts`) are the one path every model session
+      of an item's work is read and recorded through, against the seat whose token that session
+      used (*Every model session of an item's work yields a reading*). The worker's session is the
+      only one the Igor starts while it works an item, so nothing else calls the two functions
+      for an item. Test that a second reading recorded through them, as a later session's would
+      be, appends its rows against the seat it is recorded for, timed at arrival
 
 
 ## 4. Feeding the gate and the report, in `src/capacity.ts`

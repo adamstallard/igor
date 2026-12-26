@@ -27,9 +27,27 @@ export interface Observation {
   /** What the provider actually printed. Kept even when `resetsAt` resolves, and always kept
    *  when it does not. */
   resetsPhrase?: string
-  source: 'usage' | 'limit'
+  /**
+   * - `stream`: read from a `rate_limit_event` in a model session's stream.
+   * - `limit`: a refusal read from a run's terminal envelope.
+   * - `usage`: read from the output of the CLI's `/usage` command.
+   */
+  source: 'usage' | 'limit' | 'stream'
   /** Set only where the window is scoped to one model, never for the all-models `week`. */
   model?: string
+  /** On a `stream` row: this row's window is the one the event's `rateLimitType` named. */
+  named?: true
+  /** The event's status, on the row of the window it named: `allowed`, `allowed_warning` or `rejected`. */
+  status?: string
+  /** The fraction the provider warned at, on the row of the window the event named. */
+  surpassedThreshold?: number
+  /** On every row of an event that carried the flag: whether the event said extra usage is being spent. */
+  isUsingOverage?: boolean
+  /**
+   * On the week row of a `stream` event: true where the event showed that the seat has no session
+   * window, false where it reported one. A row without it shows neither.
+   */
+  noSession?: boolean
 }
 
 /** Re-exported so the observation's own module answers for the phrase it stores. */

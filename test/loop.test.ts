@@ -424,6 +424,45 @@ describe('a claim held through a failure that is not the item\'s', () => {
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
   })
 
+  it('keeps the worker\'s reading of its seat where the publish threw after it', async () => {
+    const { d } = deps({
+      changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      produceThrows: true,
+    })
+    const info = { status: 'rejected', rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1790982000 } } }
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async (input) => {
+        input.onRateLimit?.({ type: 'rate_limit_event', rate_limit_info: info } as never, '2026-09-27T10:00:00.000Z')
+        return { result: 'Fixed it.', total_cost_usd: 0.02, is_error: false }
+      },
+    })
+
+    // The worker reported success, so the rejection it met and finished around is no refusal.
+    expect(r.execution?.reading).toEqual({
+      at: '2026-09-27T10:00:00.000Z',
+      windows: { week: { percentUsed: 40, resetsAt: '2026-10-02T23:00:00.000Z' } },
+      named: 'week',
+      status: 'rejected',
+      noSession: true,
+    })
+  })
+
+  it('hands the worker\'s rate-limit event on to the run, so a run that publishes has its reading', async () => {
+    const { d } = deps({ changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }] })
+    const info = { rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 0.4 } } }
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async (input) => {
+        input.onRateLimit?.({ type: 'rate_limit_event', rate_limit_info: info } as never, '2026-09-27T10:00:00.000Z')
+        return { result: 'Fixed it.', total_cost_usd: 0.02, is_error: false }
+      },
+    })
+
+    expect(r.outcome).toBe('produced')
+    expect(r.execution?.reading?.windows).toEqual({ week: { percentUsed: 40 } })
+  })
+
   it('refuses and retries when nothing had been spent', async () => {
     // The pole: a failure before the worker ran costs nothing to retry, and an outage that is
     // already on when the cycle starts lands here. Deferring it would park the item until
