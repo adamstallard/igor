@@ -380,9 +380,10 @@ link to `/etc/igor/<role>.pem` then publishes that path, which the worker wrote,
 key.
 
 On `main`, `createBranchWithFiles` and `commitOnBranch` in `src/github.ts`, the two functions
-that publish an artifact, send each path as a regular file, mode `100644` or `100755`. Issue #204
-orders #137 to be built and archived before this change (task 0.4), so every build of this
-change publishes links and gitlinks as #137 does.
+that publish an artifact, send each path as a regular file, mode `100644` or `100755`, so `main` cannot publish a link as a
+link. #137's code is built before this change's, and #137 archives before this change does (task
+0.4). So this change's code, whenever it is built, publishes links and submodule entries as #137's
+code does.
 
 ### Kill, release and sweep act as the worker where they must
 

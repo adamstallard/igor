@@ -28,10 +28,11 @@
       cycle's start*, of *A sudoers condition has no cooldown* and of *A cycle-start check is logged
       only where it clears the condition*
       (proposal, decisions 31 and 53)
-- [ ] 0.4 #137 (`carry-what-a-tree-holds`) is built before this change (issue #204). Build 3.3's
-      publishing of a changed link as a link, on #137's code, which also decides when a nested
+- [ ] 0.4 Build this change only once #137's (`carry-what-a-tree-holds`) code has merged. Build 3.3's
+      publishing of a changed link as a link on #137's code. That code also decides when a nested
       repository or a submodule stops a run (3.1). If #137 has not merged when gate two
-      starts, stop and ask Adam.
+      starts, stop and ask Adam. #137 also archives before this change does; that is a step for
+      whoever archives, not for this task.
 - [ ] 0.5 If #153 (`signed-publishing`) has merged, its model steps go through 1.4, and the Igor
       runs prose's first call and makes its trailers as 2.5 says. If not, file an issue asking
       #153 to run its steps through this change's spawn, to have them edit and run no signing
@@ -59,9 +60,9 @@
       not merged, file an issue saying so, and link it here.
 - [ ] 0.11 Decision 24's `IGOR_RUN_TOKEN` is #171's implicit local seat, which #171's code,
       built first (0.12), gives `run`. Build 1.3 on that seat.
-- [ ] 0.12 Build order (proposal, decision 46; issue #204): build this
-      change's code only after #171's seat code and #217's code have merged, although #171
-      archives after this change. On `main` a seat names its token by `token_env`, `token_file`
+- [ ] 0.12 Build order (proposal, decision 46): build this
+      change's code only after #171's seat code and #217's code have merged. Merging is all this task waits for: #217 archives before this change and #171
+      after it, and neither archive is the builder's step. On `main` a seat names its token by `token_env`, `token_file`
       or `token_command`, any of them free, so a lore commit could route the App's key to a
       worker as its seat token; #171 fixes each seat's source. #217 adds `rememberSecret`, which
       1.9 calls. If either has not merged when gate two starts, stop and ask Adam.
@@ -150,8 +151,8 @@
       paths of `chooseSeat`, `budgetGate` and `renderBudget` that take a live reading through them.
       Remove also the check in #143's probe selection (its task 6.1) that skips a seat naming no
       token: #171's code refuses such a seat. The gate and `igor budget` then read a seat only from
-      the usage events in a run's output and from #143's probe. #143's code is built before this
-      change, in the order #204 sets. Remove the
+      the usage events in a run's output and from #143's probe. That probe and its selection are #143's code, which is built before this
+      change's code. Remove the
       tests of the removed functions, and test that no `claude -p` runs `/usage`.
 
 ## 2. The tree and the outbox

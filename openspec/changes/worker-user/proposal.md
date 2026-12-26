@@ -69,8 +69,8 @@ Terms used below:
 9. **A changed symbolic link is published as a link**. #137
    (`carry-what-a-tree-holds`) publishes a link as its target text, mode `120000`. The Igor reads
    the link with `lstat` and `readlink` and never follows it, so the file it points to never
-   reaches the artifact. Issue #204 orders #137 to be built and archived before this change, so
-   the spec has no rule for a build that lacks #137 (task 0.4).
+   reaches the artifact. #137's code is built before this change's, and #137 archives before this
+   change does, so the spec has no rule for a build that lacks #137 (task 0.4).
 10. **Every `claude -p` in the worker's tree runs as the worker user, and the Igor reads the tree
     only while none of them runs. Under `igor serve` it first kills every process the worker user
     owns**. The Igor may read between steps because it stages between them (decision 32); the kill
@@ -299,13 +299,11 @@ Terms used below:
     runs on any file. Git's built-in conversions, such as `eol`, still apply.
 34. **The in-force ambient login stands until #171 archives**. In-force
     `seat-budget` still lets a seat name no token and lets an organization with no seats run on
-    the ambient login; #171 removes both and archives after this change, in the order issue
-    [#204](https://github.com/adamstallard/igor/issues/204) holds for every open change. What is
-    built follows decision 21, so the disagreement is in spec text only.
+    the ambient login; #171 removes both, and #171 archives after this change does. This change's
+    own code follows its decision 21 whatever the in-force text allows, so the disagreement is in spec text only.
 35. **This change may cite requirements of six changes that archive after it: #174, #171, #82,
     #208, #153 and #189.** The leave to cite ahead was given on 2026-10-19 for #189 and extended on
-    2026-10-24 to all six; issue #204 lists it, and its order says when each cited requirement
-    comes into force.
+    2026-10-24 to all six; issue #204 records that leave.
 36. **The outbox holds the index copy, and the worker's group reads it.** The in-force *A
     declaration is read only from a directory the run owns* wants that directory empty when the
     worker starts and granted to the worker alone. This change renames it *A declaration is read
@@ -444,14 +442,14 @@ Terms used below:
 
     No one routes a secret to the repository's checks: the one they may get, a proxy URL's
     password, comes with the server's own proxy settings (decision 47).
-46. **#171's seat code is built before this change's, and #217 archives just before this
-    change** (issue #204 holds both orders). On `main` a seat in lore names its
+46. **#171's seat code is built before this change's, and #217 archives before this
+    change does.** On `main` a seat in lore names its
     token freely by `token_env`, `token_file` or `token_command`, so a lore commit could set
     `token_env` to `GITHUB_APP_PRIVATE_KEY`, or `token_file` to the App's key file, and the worker
     would get the key as its seat token; `token_command` runs a command lore names, as the service
-    user. Built after #171's seat code, the worker spawn never meets such a seat. #217 adds
-    `rememberSecret` and the requirement this change cites for it, so #204 places #217 seventh and
-    this change eighth. #217 cites no other change's requirement, so seventh is allowed.
+    user. Built after #171's seat code, the worker spawn never meets such a seat. This change's code
+    calls #217's `rememberSecret` (task 1.9), and its spec cites #217's requirement for that function. So #217's code is
+    built before this change's, and #217 archives before this change does. #217 itself cites no other change's requirement, so nothing has to archive before #217.
 47. **A check inherits the worker's proxy settings, password included**. Under
     `serve` the worker gets the host's proxy settings, `HTTPS_PROXY` among them, and a check, a
     repository command #189 runs as the worker user, inherits them, so a proxy password reaches
@@ -576,11 +574,11 @@ measurement settles it.
   requirements that name the worker user, reworded to cover every slot user.
 - **`igor observe` (#143's authors).** The open change `scheduled-observation`, and `igor observe`
   on `main`, take a usage reading under a person's stored login, which decision 21 forbids. #143
-  withdraws that change, archives before this change (#204), and removes `igor observe` when
-  #143's code is built.
+  (`read-seat-windows-from-the-stream`), a separate change, withdraws `scheduled-observation` and archives before this
+  change does. #143's code, which is built before this change's (task 1.10), removes `igor observe`.
 - **The in-force scenario *No state carries between tasks* (#174's authors)** disagrees with this
   change's lasting home under `igor serve` until #174 rewords it (its decision 15); #174 archives
-  after this change (issue #204).
+  after this change.
 - **Other changes that disagree with this one, each that change's to fix:**
   - #192's `Dockerfile` comment on killing the worker by process group goes stale once the kill
     is by user (decision 27) (#192's authors).
