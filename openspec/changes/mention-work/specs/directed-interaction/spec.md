@@ -142,12 +142,11 @@ Igor filed counts as an open issue, not as the Igor's artifact.
 
 ### Requirement: A mention on an artifact whose item cannot be worked gets only an answer
 
-Where an open artifact the Igor authored, on which a mention asks for work, is for no item, or the
-role's lore store, whose repository holds the role's state branch, is public while the item's
-repository is read as not public, that mention SHALL get only an answer, without triage. Where the
-item's repository's visibility cannot be read, the mention SHALL wait, released after 24 hours as
-*A waiting mention no run can answer is released* releases one whose repository's visibility cannot
-be read.
+A mention asking for work on an open artifact the Igor authored SHALL get only an answer, without
+triage, in two cases. In the first, the artifact is for no item. In the second, the role's lore
+store, whose repository holds the role's state branch, is public, while the repository of the
+item the artifact is for is read as not public: `visibility-guard` skips such an item before
+triage every cycle, so no triage would ever give the mention work.
 
 #### Scenario: An artifact for no item gets a reply
 
@@ -161,6 +160,33 @@ be read.
   with write access chooses an option on the Igor's pull request for an issue in a private
   repository
 - **THEN** the Igor answers the mention only, and claims and works nothing
+
+### Requirement: A mention whose item's visibility cannot be read waits
+
+A mention may ask for work on an open artifact the Igor authored while the role's lore store is
+public. Where the Igor's read of the visibility of the item's repository then fails, the item
+being the one the artifact is for, the mention SHALL wait untriaged, and the read is made again
+each cycle.
+
+#### Scenario: A read that succeeds ends the wait
+
+- **WHEN** a read of that visibility succeeds before the 24 hours end, and finds the repository
+  public
+- **THEN** the mention goes to triage as any mention that may get work does
+
+### Requirement: A mention waiting on an item's visibility is released
+
+Where a mention waits under *A mention whose item's visibility cannot be read waits*, and every
+read has failed for 24 hours, counted from the first failed read, the mention SHALL be released as
+*A waiting mention no run can answer is released* releases one: it waits no longer, and gets that
+requirement's reply.
+
+#### Scenario: An item's visibility that stays unread releases the mention
+
+- **WHEN** the role's lore store is public, a mention on the Igor's pull request asks for work, and
+  each read of the visibility of the repository of the issue the pull request is for fails for 24
+  hours
+- **THEN** the mention waits through those hours without triage, and is then released
 
 ### Requirement: A mention's pickup is not answering
 
@@ -180,6 +206,19 @@ says. Every other run a mention starts is answering, except a filing run, which 
 
 - **WHEN** a mention gets the Igor to act on a chosen option on its own pull request
 - **THEN** that run's spend counts against `conversation_share`
+
+### Requirement: A mention's pickup is not held for a spent share
+
+Once triage gives a mention a pickup, the mention SHALL NOT be held because `conversation_share`
+is spent, or because its requester's part of that share, which `requester_share` sets, is spent.
+This is an exception to *A held mention is held for the highest-ranked of its causes*, which
+holds a mention for either. Every other cause that requirement lists still holds the mention.
+
+#### Scenario: A triaged pickup starts though the share is spent
+
+- **WHEN** triage gives a mention a pickup, and then the role's `conversation_share` is spent
+- **THEN** the mention is not held for the share, and the pickup starts once no other cause holds
+  the mention and the pickup has a seat and a worker slot, as any pickup needs
 
 ### Requirement: A mention's triage call is answering spend
 
@@ -467,6 +506,9 @@ over.
   is under way
 - **THEN** the pickup pushes nothing more and posts only its handoff, and its run row is marked as
   ended by a stop
+- **AND** the row's outcome, one of those *An outcome that leaves a mention waiting posts no
+  reply* lists, is the one named "ended by a condition's stop", which tells this run from one a
+  person's stop ended
 - **AND** the handoff does not link the mention, no reply is posted, and once the role takes work
   again a later cycle hands the mention on and a new run answers it
 
@@ -994,9 +1036,10 @@ waits.
 
 ### Requirement: A filed issue's fixed reply waits out a condition
 
-While a condition other than a refused-command one stops the role or the whole Igor, the fixed reply
-*A filed issue with no reply gets one* posts SHALL wait, as a stopped scope writes nothing outside
-the execution log.
+*A filed issue with no reply gets one* has the serving process post a fixed reply. That reply
+SHALL wait while a condition stops the role or the whole Igor, a refused App credential's
+condition included. A refused-command condition alone does not make it wait: such a condition is
+about a command a worker ran, and the reply runs none.
 
 #### Scenario: The fixed reply waits out a condition on the role
 

@@ -73,13 +73,20 @@
       or the run's read of the execution log for such a stop fails just before a publishing write, `stuck-conditions` (#228)
       hands the run off and marks its run row as ended by a stop (*A run a
       condition's stop ends leaves its mention waiting*, *A failed read for a stop ends a work run as a stop does*): it posts no reply, its handoff does not
-      link the mention, and the mention waits for a new run. Nothing starts the ended run over. A run doing work that fails with an outcome that
+      link the mention, and the mention waits for a new run. Nothing starts the ended run over.
+      `stuck-conditions` marks alike the row of a run a person's stop ends and the row of a run a
+      condition's stop ends; the outcome this task records in the row tells the two apart: "stopped by a person's stop" for
+      the first, which ends the mention's wait, and "ended by a condition's stop" for the second
+      and for a run a failed read for such a stop ended, which leaves the mention waiting. A run doing work that fails with an outcome that
       ends the mention's wait replies with this form of `directed-interaction`'s failure line (its
       task 3.3a), which may be reworded under that task's rules:
 
       ```
-      I could not do this (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again.
+      I could not do this (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
+
+      Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure
+      line: with the kind of blocker, never with a cure key.
 
       The failure line is carried in the handoff where the run posts a handoff, so the mention gets
       one answer
@@ -219,11 +226,10 @@
       task 3.3a), which may be reworded under that task's rules:
 
       ```
-      I could not file the issue (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again.
+      I could not file the issue (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
 
-      Leave out the "fixed in" clause where the failure has no cure key, such as a timeout, as
-      task 3.3a says. Where that failure reply fails, mark the mention
+      Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure line: with the kind of blocker, never with a cure key. Where that failure reply fails, mark the mention
       unanswerable. Where `createIssue` or a reply fails on a fault with a cure key, such as a
       refused App credential, post nothing more, mark nothing unanswerable, and end the run with
       the outcome failed on a fault with a cure key, so the mention waits. Give the filing run's run row no seat and no cost, and a cure key only where
@@ -282,8 +288,11 @@
 - [ ] 5.1 Where an Igor posts numbered questions with lettered options, write the questions and
       options to the execution log on the state branch when it posts them, with each
       question's and option's text, with the records of the run that asks, so that #220's guard
-      re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row, such
-      as `question`, so that code counting runs from the log, such as spend attribution, skips it
+      re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row; its value here may be
+      `question`. Code counting runs from the log, such as spend attribution, then skips the record.
+      Every other record this change adds that is no run row needs a kind too, each a value of its own, five values in all with the question's: the kept
+      verdict (2.2), the filing intent (4.2), the filed issue's URL (4.2), and the record of acting
+      on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone. Before the run's
       first write outside the execution log, record there that it acts on that option for the
