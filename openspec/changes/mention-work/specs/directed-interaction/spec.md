@@ -47,10 +47,10 @@ it work. Every other mention SHALL get no work, filing included, and at most an 
 ### Requirement: A filing run is a run that claims nothing
 
 A filing run, the run that files an issue for a mention, SHALL start no worker, make no model call
-and take no claim, worker slot, seat or share, so it waits for none, an exception to *A mention
-waiting for a seat is told when one returns*. It SHALL write the records of *An answer-only run is
-recorded where it starts and ends*, keep a second run from starting for its mention as an
-answer-only run does, and be treated by `stuck-conditions` as a run that claims nothing.
+and take no claim, worker slot, seat or share. A mention whose triage verdict names a filing SHALL
+NOT be held for want of a seat, a share or a free worker slot, an exception to *A held mention is
+held for the highest-ranked of its causes*. A filing run SHALL be a run that claims no item under
+`stuck-conditions`' *A run that claims nothing is held to every condition but a refused command's*.
 
 #### Scenario: A filing run waits for no share once triaged
 
@@ -75,7 +75,6 @@ answer-only run does, and be treated by `stuck-conditions` as a run that claims 
 
 - **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
 - **THEN** the filing run puts no claim on the open issue
-- **AND** its start record keeps the next cycle from handing the mention on while it runs
 
 #### Scenario: A filing run a condition ends leaves its mention waiting
 
@@ -88,6 +87,25 @@ answer-only run does, and be treated by `stuck-conditions` as a run that claims 
 
 - **WHEN** a filing run's read of the execution log just before it calls `createIssue` fails
 - **THEN** it files and posts nothing, it is left to be started over, and its mention waits
+
+### Requirement: A filing run is recorded and checked as an answer-only run is
+
+A filing run SHALL write a run row as *An answer-only run's run row says how it ended* has an
+answer-only run write one: the row names the run's mention, and records the run's outcome under
+*A run doing work or filing for a mention ends with one recorded outcome*. While a filing run for a mention is under
+way, it SHALL count as a run answering that mention under *A process checks its own live runs
+before starting one for a mention*.
+
+#### Scenario: A filing run under way keeps a second run from starting
+
+- **WHEN** a filing run for a mention is under way, and the next cycle reads the mention
+- **THEN** the process serving the role finds the filing run among its own runs under way, and
+  starts no second run for the mention
+
+#### Scenario: A filing run's row names its mention
+
+- **WHEN** a filing run files its issue and replies with the issue's link
+- **THEN** its run row names the mention and records that the run replied
 
 ### Requirement: Work a mention gets is claimed first
 
@@ -371,7 +389,8 @@ a later run for a mention whose option has that record SHALL only answer it.
 
 ### Requirement: A run doing work or filing for a mention ends with one recorded outcome
 
-A run doing work or filing that a mention starts SHALL end with one end-record outcome. Replied,
+A run doing work or filing that a mention starts SHALL end with one outcome, which its run row
+records. Replied,
 handed off linking the mention, found its issue filed, stopped, and marked the mention unanswerable
 SHALL each end the mention's wait. Handed off for a spent seat, met its probe's fault again, left to be
 started over and, for a filing run, failed on a fault with a cure key SHALL each post no reply and
@@ -380,27 +399,26 @@ leave the mention waiting, exceptions to *A run a mention starts ends with a rep
 #### Scenario: A stopped pickup is not run again for its mention
 
 - **WHEN** a stop ends a pickup a mention started, and the stop's cooldown later ends
-- **THEN** the run's end record says it was stopped, and, since a stop counts as the mention's
-  answer under `directed-interaction`, no run starts for that mention again
+- **THEN** the run's row says it was stopped, and, since stopped is an outcome that ends the
+  mention's wait, no run starts for that mention again
 
 #### Scenario: A run that leaves its mention waiting posts no reply
 
 - **WHEN** a pickup a mention started hands its item back because its seat's budget ran out
-- **THEN** its end record says so, it posts no reply, and the mention waits to be handed on again
+- **THEN** its run row says so, it posts no reply, and the mention waits to be handed on again
 
 ### Requirement: A run that ends to be started over leaves its mention waiting
 
 A run doing work or filing that a mention started is left to be started over where it ends
 unpublished because its `igor serve` process could not take a step, such as a step waiting for a seat,
-or because `stuck-conditions`' *A stop ends the runs under way in its scope, unpublished, and they
-start over* ends it, after a failed read before a write included. It SHALL post no reply, and a
+or because `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs* ends it, after a failed read before a write included. It SHALL post no reply, and a
 handoff its cause requires SHALL NOT link the mention.
 
 #### Scenario: A run left to be started over posts nothing
 
 - **WHEN** a run a mention started cannot take a step in the `igor serve` process running it,
-  ends without publishing, and leaves its item to be started over
-- **THEN** it posts no reply, its end record says it was left to be started over, the mention
+  ends without publishing, and is left to be started over
+- **THEN** it posts no reply, its run row records the outcome left to be started over, the mention
   waits again, is handed on again, and is answered as any waiting mention is
 
 #### Scenario: A required handoff from a run left to be started over answers nothing
@@ -495,10 +513,10 @@ waiting, posting nothing.
 ### Requirement: A go-ahead that names an option chooses it
 
 A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
-SHALL choose that option and SHALL reach triage as a mention, an exception to three rules under
-which a go-ahead lifting a stop does nothing but lift it: *A stop is read as a stop, never as a
-request*, *Authority to instruct is write access on the artifact* and *A mentions source with no
-watermark finds what still waits*. A stop naming an option stays only a stop.
+SHALL choose that option, and SHALL be handed on to triage as a mention the role would handle.
+This is an exception to three rules that keep a go-ahead lifting a stop from being a mention: *A
+mention the role would handle*, *A stop is read as a stop, never as a request* and *A waiting
+mention no run can answer is released*. A stop naming an option stays only a stop.
 
 #### Scenario: A stop that names an option is only a stop
 
@@ -515,11 +533,11 @@ watermark finds what still waits*. A stop naming an option stays only a stop.
 
 ### Requirement: A go-ahead's chosen option is held as a mention is
 
-Where no seat can pay for it or its role is paused, the choice a go-ahead names under *A go-ahead
-that names an option chooses it* SHALL be held, with the seat-wait or pause reply, as any mention
-is. This is an exception to `directed-interaction`'s *A mention waiting for a seat is told when one
-returns* and *A mention waiting while its role is paused is told so*, which never hold back a
-go-ahead that lifts a stop.
+A go-ahead that names an option SHALL lift its stop at once, as `work-claiming` has any go-ahead
+do. The choice it names under *A go-ahead that names an option chooses it* SHALL go to triage at
+once unless a cause of *A held mention is held for the highest-ranked of its causes* holds it.
+While one does, the choice SHALL be held back as any mention the role would handle is, and its
+author told why it waits as *A held mention is told why it waits, once for each cause* says.
 
 #### Scenario: A go-ahead's option waits for a pause
 
@@ -539,7 +557,7 @@ go-ahead that lifts a stop.
 
 While only conditions about a refused command stop the role, every mention that may get work SHALL
 go to triage, and only a mention triage gives work other than filing SHALL be held back, an exception to *A
-mention waiting while its role is paused is told so*. It SHALL get the pause reply unless
+held mention is held for the highest-ranked of its causes*. It SHALL get the pause reply unless
 `conversation_share` is 0 or it got the share reply after the condition opened. A filing run goes
 on, as *A filing run is a run that claims nothing* says.
 
@@ -798,7 +816,7 @@ unfinished filing goes back to its filing run*.
 A mention on an item handed back that nobody has replied to since still gets its filing run, as
 `work-triage`'s *A mention's candidate meets the deferral gate after its verdict* lets a filing
 through the gate. Where the run's re-read of the mention's item, just before it calls
-`createIssue`, finds a stop, the run SHALL file and post nothing, and its end record SHALL say it
+`createIssue`, finds a stop, the run SHALL file and post nothing, and its run row SHALL say it
 was stopped.
 
 #### Scenario: A filing request on a handed-back item is filed
@@ -811,7 +829,7 @@ was stopped.
 
 - **WHEN** someone stops the Igor on the mention's item after a filing run starts and before it
   calls `createIssue`
-- **THEN** the run files nothing and posts nothing, and its end record says it was stopped
+- **THEN** the run files nothing and posts nothing, and its run row says it was stopped
 
 ### Requirement: A filed issue's link is posted despite a stop
 
@@ -826,7 +844,7 @@ the stop.
 
 - **WHEN** a filing run has called `createIssue` and the issue is open, and someone then stops the
   Igor on the mention's item
-- **THEN** the run still replies with the issue's link, and its end record says it filed the issue
+- **THEN** the run still replies with the issue's link, and its run row records that it replied
 
 #### Scenario: The fixed reply for a filed issue is posted after a stop
 
@@ -891,7 +909,8 @@ cure key, such as a refused App credential, the run SHALL instead post nothing m
 - **THEN** the run replies, linking the mention, that it could not file the issue and that the
   person may mention the Igor again once that is fixed
 - **AND** the reply names the blocker by its kind and names no cure key
-- **AND** its end record is marked failed, and no later cycle files for the mention
+- **AND** its run row records the failure and that the run replied, and no later cycle files for
+  the mention
 
 #### Scenario: A filing run whose reply fails marks the mention unanswerable
 

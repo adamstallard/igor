@@ -51,19 +51,19 @@
       needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
       item holds a claim taken by a run the mention started, but only while the process that
-      started the run still serves the role, as #242's serving record shows, in the way
-      `directed-interaction`'s task 3.3 skips a start record only while the process that wrote it
-      still serves the role. A claim the serving process adopted from its predecessor under
+      started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
       #242's *A process that takes over adopts or gives back every claim of its role* counts as
       that process's: skip the mention while it is held, and have the run working the adopted
       claim answer the mention that the predecessor's run record names. Test a takeover: the
-      skip, and the adopted run's answer. A run doing work or filing starts as its kind does and writes start and end
-      records naming the mention, as `directed-interaction`'s task 3.3 has an answer-only run write.
-      Its end record names one outcome from *A run doing work or filing for a mention ends with one
+      skip, and the adopted run's answer. While a run doing work or filing is under way, the
+      check of the process's own runs in memory, which task 3.3 in the tasks of the change
+      `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
+      an answer-only run write.
+      Its run row names one outcome from *A run doing work or filing for a mention ends with one
       recorded outcome*, and `directed-interaction`'s task 1.2c skips a mention whose outcome there
       ends its wait and hands on again one whose outcome leaves it waiting; take the list from that
       requirement rather than repeating it here. A run that met its probe's fault again leaves the
-      mention held as `directed-interaction`'s task 1.2h has a probe answer-only run do; one that
+      mention waiting as `directed-interaction`'s task 3.3a has an answer-only run on a probe item do; one that
       marks the mention unanswerable marks it as `directed-interaction`'s task 3.3c does. A
       handoff from a run a mention started that holds a claim, adopted or its own, links the
       mention unless the run's outcome leaves the mention waiting. A run left to be started over
@@ -86,10 +86,10 @@
       first. After triage, hold it only where triage gives it work other than filing an issue, with
       the pause reply unless `conversation_share` is 0 or it got the share reply after the
       condition opened. A filing request runs at once rather than being held: a filing run claims
-      nothing, so `directed-interaction`'s task 1.2h marks its row `claimless` and no refused-command
-      condition stops, ends or reads it (4.2). A mention that task 1.1 allows only an answer needs
-      no triage to decide whether it is held, and is answered, as `directed-interaction`'s task
-      1.2h says. A held mention keeps its verdict as 2.2 says
+      nothing, so no refused-command condition stops or ends it (4.2), as `directed-interaction`'s
+      task 3.3f says of an answer-only run. A mention that this file's task 1.1 allows only an answer needs
+      no triage to decide whether it is held, and is answered, since under that task 3.3f a
+      refused-command condition ends no answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. The mentions source hands such a go-ahead on to triage as a mention, and the
       no-watermark listing (`directed-interaction`'s task 1.1a) lists it, though both keep out any
@@ -148,7 +148,7 @@
       `conversation_share` and, where `requester_share` is set, toward its requester's part, the
       part `requester_share` sizes, writing the call's cost row with the mention's author as its
       requester. Where the share or that part is spent, leave the mention waiting untriaged with
-      `directed-interaction`'s task 5.0a reply, which says the answer waits until the share allows.
+      the reply `directed-interaction`'s task 1.2h gives for a spent share, which says the answer waits until the share has room again.
       With the share at 0, count the call only toward the role's budget, as any candidate's triage
       counts. Test all four: a call counted toward the share and the part, a mention waiting on a
       spent share, one waiting on a spent part, and `conversation_share` at 0
@@ -181,8 +181,7 @@
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
       done, take no claim, worker slot or seat and start no worker: file the title triage's verdict
       gives (1.2), the mention's words, its link and who asked, or, where task 4.5 applies, what 4.5
-      files instead, and carry only links to the mention's item and to the issue it concerns. First write the answer-only start record
-      (`directed-interaction`'s task 3.3). Then, where no intent record names the mention, write
+      files instead. Of the mention's item, and of the issue that item is for, the filed issue carries links only, none of their text. First, where no intent record names the mention, write
       the intent record, naming the mention, the repository, the title and a random identifier,
       keeping the identifier out of the record's content, so `visibility-guard` writes it even where
       it drops the content, call `createIssue` with that identifier in the issue's body,
@@ -202,8 +201,8 @@
       have opened the issue: on 2026-12-13 the listing left out issue 57 of igor-throwaway-tests
       5 seconds after the App opened it and showed it 12 seconds after, a lag measured once, so
       60 seconds is five times it.
-      Write the end record after replying, after finding the issue already filed, or after
-      failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
+      Write the run row last: after the reply, whether the run filed the issue or found it
+      already filed, or after failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
       opened the issue, and where one carries the intent's identifier, record its URL and reply as for
       a filed issue; otherwise reply with this form of `directed-interaction`'s failure line (its
       task 3.3a), which may be reworded under that task's rules:
@@ -254,7 +253,7 @@
       does not work the item, so the deferral gate does not hold it. Just before calling
       `createIssue`, re-read the mention's item for a stop said after the item was read by the
       cycle that handed the mention on, as `directed-interaction`'s task 3.3a has an answer-only run do before it
-      posts; on a stop, file and post nothing, and write the end record marked stopped. A stop
+      posts; on a stop, file and post nothing, and write the run row marked stopped. A stop
       that re-read does not see comes too late to stop the filing; the run goes on and replies with
       the issue's link, and 4.3's fixed reply is posted despite the stop too, since each reply
       reports what was done before the stop

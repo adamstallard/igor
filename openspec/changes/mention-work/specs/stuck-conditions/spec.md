@@ -17,9 +17,9 @@ run runs no command.
 
 - **WHEN** a condition about a refused command stops a role, and a filing run on that role files
   an issue
-- **THEN** the run goes on and posts its reply, since *A refused-command condition stops no run
-  that claims nothing* sets aside three requirements for such a run: *A stop ends the runs under
-  way in its scope, unpublished, and they start over*; *A run under way rereads the log once per
-  keepalive interval*; and *A run rechecks the stop just before each write outside the execution
-  log*
+- **THEN** the run goes on and posts its reply, since *A refused-command condition does not
+  govern a run that claims nothing* excepts such a run from three requirements: *A stop ends
+  the runs under way in its scope as handoffs*; *A run under way rereads the log once per
+  keepalive interval*; and *A run rechecks the stop just before each write that publishes its
+  work*
 - **AND** its row neither counts toward the condition nor clears it
