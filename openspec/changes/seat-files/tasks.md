@@ -1,9 +1,9 @@
-Build after the changes issue #204 builds before this one, among them:
+Build after these changes:
 - `condition-backoff` (#101) and `probe-claim` (#228);
 - `read-seat-windows-from-the-stream` (#143);
 - `triage-refusal-calibrates` (#75), some of whose text task 13.2 removes at archive;
-- `rename-arrives-whole` (#120) and `carry-what-a-tree-holds` (#137), which this change does
-  not need; they are built first only because #204's order puts them earlier;
+- `rename-arrives-whole` (#120) and `carry-what-a-tree-holds` (#137). They are listed only because the build order in
+  the proposal's *Impact* puts them before this change, which needs nothing from either;
 - `redact-state-branch` (#217), whose `rememberSecret` tasks 3.3a and 3.3b call;
 - `check-a-lore-repository` (#113), which adds `igor doctor`.
 
@@ -959,9 +959,14 @@ its requirements and adds requirements that except four others. Build each again
 
 ## 13. Archiving
 
-- [ ] 13.1 Archive in the order issue #204 holds, so that this change's `MODIFIED` blocks apply
-      to #101's and #143's in-force text and its `setup-check` delta finds #113's requirements
-      (proposal, decision 32). Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
+- [ ] 13.1 Archive this change only after each of these has archived:
+      - #101 and #143, whose in-force text this change's `MODIFIED` blocks apply to (proposal, decision 32);
+      - #113, which creates the `setup-check` spec this change's delta adds to;
+      - #228 and #175, which the proposal's `Builds on:` lines also name because this change modifies requirements of theirs;
+      - #75 and #217, whose text task 13.2 edits;
+      - #174, #120 and #137, which archive before this change although nothing in it rests on them (proposal, *Impact*).
+
+      Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action
 - [ ] 13.2 Just before archiving, search `openspec/specs/` for each rule or scenario that rests on a
       case this change makes impossible: an organization that declares no seats, a seat that names no

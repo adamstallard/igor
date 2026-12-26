@@ -3,8 +3,7 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
 Builds on: worker-user (adamstallard/igor#175)
 
-The specs of the changes named above archive before this one's, as do those of other changes issue
-#204 lists; it holds the full order. The code of #175 is built after this change's (decision 11).
+The specs of the changes named above archive before this one's. The code of #175 is built after this change's (decision 11).
 
 ## Decisions
 
@@ -151,11 +150,13 @@ The specs of the changes named above archive before this one's, as do those of o
     *Rejected:* #101's way of opening and clearing a seat condition, from recurring handoffs and
     from #143's probe, which never reach a seat that is never picked or probed.
 
-32. **This change amends `stuck-conditions` through its own delta**, archiving in the order issue
-    #204 holds, the one place the archive order across the open changes is stated. Where it modifies
-    a requirement that an earlier change also modifies, such as *A condition that recurs stops the
-    affected scope from taking new work* (#228), its copy carries that change's text. Otherwise it
-    states an exception to another change's rule in a new requirement that names the rule.
+32. **Where this change's `stuck-conditions` delta modifies a requirement that a change archiving
+    before it also modifies**, such as *A condition that recurs stops the
+    affected scope from taking new work* (#228), this change's copy of the requirement starts from that change's text and makes its own
+    edit to it, because archiving a `MODIFIED` requirement replaces its whole text, and a copy without the
+    earlier change's text would undo that change. Where this change only
+    makes an exception to another change's rule, it states the exception in a new requirement that names the rule,
+    which leaves that rule's own text untouched.
 33. **`igor serve` never exits at runtime because of a condition**, whether it
     is on a seat, on the role (such as a command the role's `commands` refused, under #101), or
     on the Igor's GitHub App credential. #82 (`stopped-scope-visible`) specifies this. A role
@@ -432,13 +433,13 @@ Further answers:
     removed seat file takes effect. Igor also posts a notice once a seat-file change has
     landed; the specs describe it in their own words and cite nothing of #208's for it. #208
     archives after this change; issue #204's citing-ahead list records that Adam allows this.
-82. **#143 and this change archive one by one, in issue #204's order**, each in its own commit;
+82. **#143 and this change archive one by one**, each in its own commit;
     issue #148's note of 2026-10-18 withdrew the plan to archive the two in one. Between #143's
     archive and this change's, in-force text that only this change replaces contradicts #143,
     such as the pool requirement naming `capacity_estimate`, a key #143 removes. Igor's code does
     not read the specs, so that affects no running code.
-    *Rejected:* one commit archiving both and the seven changes #204 places between them. A change
-    archives only once its code is built, so #143's archive would wait for all eight.
+    *Rejected:* one commit archiving both and the seven changes that archive between them. A change
+    archives only once its code is built, so #143's archive would wait for the code of eight changes: those seven and this one.
 83. **`budget_share`, the role key giving the most of a window a role may spend, caps a role's
     spend of each seat.** A seat's `roles` list, and the role's share applied to each seat, are
     how one role is favoured over another. A cap across seats would have no single window to be
@@ -655,14 +656,13 @@ it archives first.
 - `docs/deployment.md`, `docs/seats.md`, `docs/architecture.md` §6.5.1, `README.md`,
   `igor.config.example.yaml`, `deploy/`.
 - `adamstallard/igor-lore`: `seats/adam.yaml`.
-- Build order, one after another, as issue #204 holds it: `condition-backoff` (#101),
+- Build order, one after another: `condition-backoff` (#101),
   `probe-claim` (#228), `read-seat-windows-from-the-stream` (#143), `triage-refusal-calibrates`
   (#75), `rename-arrives-whole` (#120), `carry-what-a-tree-holds` (#137), `redact-state-branch`
   (#217), `check-a-lore-repository` (#113), this change, and then `worker-user` (#175) and
   `pinned-skills` (#174), whose code is built after this change's (decision 11, and #174's
   decision 30). Build order and archive order differ for
-  #175 and #174: each is built after this change but archives before it. The archive order is the
-  one issue #204 holds (decision 32). Each change archives in its own commit (decision 82). #204's archive order places seven changes between #143 and this change (#75, #120, #137, #217, #175, #174 and #113), and while they archive an in-force requirement names `capacity_estimate`, which #143 removes; that affects no running code. Once this change archives, no in-force requirement names `capacity_estimate` or `dedicated`. The word
+  #175 and #174: each is built after this change but archives before it (design.md's *Context* says why). Each change archives in its own commit (decision 82). Seven changes archive between #143 and this change: #75, #120, #137, #217, #113, #175 and #174. From #143's archive until this change's, in-force text that only this change replaces names `capacity_estimate`, a key #143 removes; Igor's code does not read the specs, so that affects no running code (decision 82). Once this change archives, no in-force requirement names `capacity_estimate` or the seat-file key `dedicated`, which decision 16 drops. The word
   "dedicated" survives only as plain English in two scenario titles of #143's: *A role reserve with
   a dedicated seat is valid* and *A dedicated seat runs uncalibrated*. #143 also withdraws the open changes
   `scheduled-observation` and `budget-pacing`, which keep a job on a lender's machine and pool

@@ -4,21 +4,22 @@ The proposal says what must be true. This file covers the parts where how is a c
 reaches the server, how a seat is chosen without pools, and what a lender's control over their
 seat rests on.
 
-Build order, one after another, as issue #204 holds it: `condition-backoff` (#101), `probe-claim`
-(#228), `read-seat-windows-from-the-stream` (#143), #75, #120, #137, `redact-state-branch` (#217),
+Build order, one after another: `condition-backoff` (#101), `probe-claim`
+(#228), `read-seat-windows-from-the-stream` (#143), `triage-refusal-calibrates` (#75),
+`rename-arrives-whole` (#120), `carry-what-a-tree-holds` (#137), `redact-state-branch` (#217),
 `check-a-lore-repository` (#113), this change, then `worker-user` (#175), then `pinned-skills`
-(#174). #175's and #174's code comes after this change's because this change removes the token sources that could hand the GitHub App's key
-to a worker (proposal, decision 11), and #174's startup check assumes this change's rule that
-every call spends a seat (#174's decision 30). Building is when a change's code lands; archiving is when its requirements enter `openspec/specs/`, in issue #204's order. Both still archive before this change, so this change's specs are written over their text.
+(#174). #175's code comes after this change's because #175 hands a worker its seat's token, and until this
+change removes them, the token sources on `main` could make that token the GitHub App's key
+(proposal, decision 11). #174's code comes after this change's because its startup check assumes
+this change's rule that every call spends a seat, as #174's decision 30 says. Building is when a change's code lands; archiving is when its requirements enter `openspec/specs/`. #175 still archives before this change, because this change's deltas modify requirements #175 adds, and so this change's specs build on #175's text. #174 archives before this change as well; nothing in this change's specs rests on that.
 
 Two terms come from #143, *line* and *reading*. A seat's *line* for a usage window is the share of the window Igor
 may spend: it rises from `1 − reserve` just after a reset to 100% at the next reset, using the
 larger of the seat's and the role's reserve. A *reading* is the seat's most recent observation of
 the window taken since that window last reset. This file defines *headroom* itself, in *How a seat
 is chosen without pools*, below. A *lore read*, a term from `lore-pull` (#208), is a process loading its
-configuration, role files and seat files from one commit of its lore checkout. #208 archives after this change, so until it does, the in-force specs use a term they do not
-yet define; Adam allowed that, and issue #204, which holds the archive order, records his
-permission (proposal, decision 81).
+configuration, role files and seat files from one commit of its lore checkout. #208 archives after this change, so between the two archives the in-force specs use a term they do not
+yet define. The repository's owner permits that, and issue #204 records it (proposal, decision 81).
 
 The decisions, with who made them and the alternatives they turned down, open the proposal.
 This file gives the reasoning behind them.
@@ -584,9 +585,9 @@ Any other licence, copyleft included, fails the release until someone adds it on
 These were open questions until the agents settled them, each from the specs and issue #204's
 rules, or because it is cheap to reverse.
 
-- **The interim rules for an `igor serve` without worker users leave the spec.** #204 archives
-  #175 eighth and this change eleventh, and #175's in-force rule runs every `igor serve` worker
-  as its worker user. A spec rule for a `serve` without worker users could then never hold, and
+- **This change's delta specs no longer hold the interim rules for an `igor serve` without worker users.** #175 archives
+  before this change, and its rule, in force by the time this change archives, runs every `igor serve` worker
+  as a separate Unix user, the worker user. A spec rule for a `serve` without worker users would then describe a case that cannot occur, and
   no test could reach it. Decision 78 still governs this change's code, which is built before #175's: task 3.8b builds the guard decision 78 asks for, with the two consequences decision 78 names, and task 8.4a removes that guard once #175 is built. The
   spec keeps the lasting rule, that no worker of a process decrypting a token can read the key,
   now with a scenario under `igor serve`. The clause and four scenarios that described the
