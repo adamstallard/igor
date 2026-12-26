@@ -358,8 +358,10 @@
       `src/conditions.ts` (#228's task 2.15), which returns false for every row, is changed to return
       true for a `check` row of a seat's credential with `met: false`. A probe with neither an event nor a
       401 appends no check row, so it changes no count. A 401 is not "no
-      event": the five-hour back-off does not follow it, nor does it follow any probe of a seat
-      whose credential condition is open. A seat whose credential condition is open is selected by
+      event": the five-hour back-off does not follow it. Once a seat's credential condition has
+      opened at the recurrence threshold, and until it clears, the back-off holds off no probe of
+      the seat. Before it opens and after it clears, the back-off applies, counted from the
+      seat's last probe that got neither an event, a usage-limit refusal nor a 401. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the overage
       exclusion. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
       while the condition stops the seat is no occurrence and no `judgement` row names it; no seat probe appends a row of kind `probe`; a probe that gets an event clears the open condition, and
