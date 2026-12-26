@@ -1,7 +1,8 @@
 ## 0. Order
 
-- [ ] 0.1 Build and archive in the order issue #204 gives. This change calls the redaction
-      function `redact-state-branch` (#217) builds, so it follows #217.
+- [ ] 0.1 Build this change once the code holds the redaction function that
+      `redact-state-branch` (#217) builds, which this change calls, and archive it after #217 is
+      archived.
 
 ## 1. Measure
 

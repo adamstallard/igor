@@ -99,9 +99,8 @@ None.
   the Igor's credentials. Under `igor run` the worker runs as the person, and can still read
   their credential files. `review-evidence` (#190) reads the command
   list this change collects, redacted.
-- Build order: issue #204 holds the order in which this and related changes are built. This change calls the redaction function that
-  `redact-state-branch` (#217) builds, and `review-evidence` (#190) reads the calls this change
-  collects.
+- Build order: this change is built once the code holds the redaction function that
+  `redact-state-branch` (#217) builds, which it calls.
 - **Decided: the log covers every model step the Igor runs**, not the worker
   alone. `signed-publishing` (#153) adds two model steps after the worker, a bug-hunter step and
   a prose pass, for a role whose `skills` list names them. Each entry is labelled with its
