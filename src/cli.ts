@@ -21,7 +21,7 @@ import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
 import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
-import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
+import { explainRole, loadRole, rolesFrom, RoleError, runnableRoles, type Role } from './role.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleCandidate, type CycleReport, type ItemRun } from './loop.js'
 import { LastResort, working } from './probe.js'
 import { waitingNotice } from './claiming.js'
@@ -35,7 +35,7 @@ import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
 import {
-  BudgetError, budgetGate, loadLog, readAllSeats, renderBudget, renderCredentials, runsOf, spendOf,
+  BudgetError, budgetGate, loadLog, readAllSeats, roleReserves, renderBudget, renderCredentials, runsOf, spendOf,
 } from './budget.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations } from './capacity.js'
@@ -766,7 +766,12 @@ program
       rows,
       now,
     )
-    process.stdout.write(renderBudget(readings, bounds, observations, conditions, new Date(now).toISOString(), rows))
+    process.stdout.write(
+      renderBudget(
+        readings, bounds, observations, conditions, new Date(now).toISOString(), rows,
+        roleReserves(config.budget, runnableRoles(config)),
+      ),
+    )
     if (options.credentials === true) {
       process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold)}`)
     }

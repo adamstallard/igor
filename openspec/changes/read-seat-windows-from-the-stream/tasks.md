@@ -606,30 +606,34 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 ## 12. A role's reserve, and a reserve on any seat
 
-- [ ] 12.1 `src/role.ts`: an optional `reserve`, a number from 0 to 1 inclusive, beside
+- [x] 12.1 `src/role.ts`: an optional `reserve`, a number from 0 to 1 inclusive, beside
       `budget_share` in the role's fields, its key list and its parser, refused outside that
-      range. It merges as a monotonic field: inheritance raises, never lowers (role-config's *A
-      role's reserve is raised by inheritance and never lowered*): resolve the effective reserve as the largest
-      along the role's parents and `roles/org.yaml` (where `budget_share` takes the smallest), a
-      role declaring none inheriting its parent's. A child declaring a reserve below its parent's
-      is refused, naming both values and both roles, as the parser does for a raised
-      `budget_share`. Tests in `test/role.test.ts`: raise accepted, lower refused naming both,
+      range. It merges as a monotonic field (role-config's *A role's reserve is raised by
+      inheritance and never lowered*): a role may declare a reserve equal to or above the one it
+      inherits from its parent or `roles/org.yaml`, and a role that declares none takes the one it
+      inherits. A role that declares a reserve below the one it inherits is refused, naming both
+      values and both roles, as the parser does for a raised `budget_share`. Because no level may
+      lower it, the reserve a role ends with is the largest any level above it declares. Tests in `test/role.test.ts`: raise accepted, lower refused naming both,
       none inherits
 - [x] 12.2 The gate takes the role's reserve (`chooseSeat`'s and `budgetGate`'s `role` parameter
       in `src/budget.ts`) and uses `max(seat.reserve, role.reserve ?? 0)` for the line
       on every seat the role draws on
-- [ ] 12.3 `parseOrgBudget` (`src/budget.ts`): remove the refusal "is dedicated, so nobody is there
-      to reserve capacity for", stop forcing a dedicated seat's reserve to 0 (it defaults to 0),
-      and accept a reserve of 1 (the range check's `reserveRaw >= 1` becomes `> 1`). The `Seat`
-      interface's comments ("Fraction of the limit Igors must not consume", "its reserve is
-      zero", and the `capacityEstimate` comment that a reserved seat with no figure is passed
-      over) are reworded. Rewrite 'rejects a reserve on a dedicated seat'
+- [x] 12.3 `parseOrgBudget` (`src/budget.ts`): remove the refusal "is dedicated, so nobody is there
+      to reserve capacity for", stop forcing a dedicated seat's reserve to 0 (a dedicated seat
+      that declares none still has 0, as any seat does), and accept a reserve of 1 (the range
+      check's `reserveRaw >= 1` becomes `> 1`). The `Seat` interface's comments "Fraction of the
+      limit Igors must not consume" and "its reserve is zero" are reworded to say what seat-budget's
+      *A seat's reserve is a fraction of its remaining window* says: the reserve is a fraction
+      from 0 to 1 of the remaining window, and a seat nobody works on may declare one. Rewrite
+      'rejects a reserve on a dedicated seat'
       (`test/budget.test.ts`) to accept it, and add a test for a reserve of 1
-- [ ] 12.4 Tests: `frontend` at 0.3 and `generalist` at none on one seat, with a reading between
-      their lines, choose for `generalist` and not for `frontend`; a role at 0.2 on a seat at 0.5
-      uses 0.5; a role reserve with a dedicated seat is valid; one out of range is refused
-- [ ] 12.5 `igor budget` shows, per seat and window, the line each role drawing on it checks where
-      a role's reserve is larger than the seat's. **May be reworded**
+- [x] 12.4 Tests: with `frontend` at 0.3 and `generalist` declaring none on one seat, and a
+      reading between their lines, the gate chooses the seat for `generalist` and chooses nothing
+      for `frontend`; a role at 0.2 on a seat at 0.5 is held to a line that uses 0.5; a role
+      reserve with a dedicated seat is valid; a role reserve out of range is refused
+- [x] 12.5 `igor budget` shows, per seat and window, the line each role drawing on it checks where
+      a role's reserve is larger than the seat's. The words it prints are the implementer's to
+      choose
 
 ## 13. Holding back, from `budget-pacing`
 

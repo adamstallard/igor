@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveRole, loadRole, explainRole, listRoles, RoleError, DEFAULTS } from '../src/role.js'
+import { resolveRole, loadRole, explainRole, listRoles, runnableRoles, RoleError, DEFAULTS } from '../src/role.js'
 import type { OrgBudget } from '../src/budget.js'
 import type { Config } from '../src/config.js'
 import { tempDir } from './tmp.js'
@@ -93,6 +93,63 @@ describe('monotonic — permissions may only be restricted', () => {
   it('allows lowering the budget share', () => {
     const dir = store({ org: ORG, modest: 'allow: [comment]\nbudget_share: 0.2\n' })
     expect(resolveRole(dir, 'modest').role.budgetShare).toBe(0.2)
+  })
+
+  // @scenario role-config: A role file that declares a reserve loads
+  it('loads a role that declares a reserve, and says where it came from', () => {
+    const dir = store({ org: ORG, frontend: 'reserve: 0.3\n' })
+    const resolved = resolveRole(dir, 'frontend')
+    expect(resolved.role.reserve).toBe(0.3)
+    expect(explainRole(resolved)).toMatch(/reserve: +0\.3 +\[frontend\]/)
+  })
+
+  it('leaves a role with no reserve anywhere in its line with none', () => {
+    const dir = store({ org: ORG, plain: 'allow: [comment]\n' })
+    expect('reserve' in resolveRole(dir, 'plain').role).toBe(false)
+  })
+
+  // @scenario role-config: A child role may raise its inherited reserve
+  it('lets a role raise the reserve the org base declares', () => {
+    const dir = store({ org: `${ORG}reserve: 0.2\n`, careful: 'reserve: 0.4\n', same: 'reserve: 0.2\n' })
+    expect(resolveRole(dir, 'careful').role.reserve).toBe(0.4)
+    expect(resolveRole(dir, 'same').role.reserve).toBe(0.2)
+  })
+
+  // @scenario role-config: A role declaring none inherits its parent's
+  it('gives a role that declares no reserve the largest it inherits', () => {
+    const dir = store({
+      org: `${ORG}reserve: 0.1\n`,
+      engineering: 'reserve: 0.3\n',
+      frontend: 'extends: engineering\nallow: [comment]\n',
+    })
+    const resolved = resolveRole(dir, 'frontend')
+    expect(resolved.role.reserve).toBe(0.3)
+    expect(explainRole(resolved)).toMatch(/reserve: +0\.3 +\[engineering\]/)
+  })
+
+  // @scenario role-config: A child role may not lower its inherited reserve
+  it('refuses a role that lowers its inherited reserve, naming both values and both roles', () => {
+    const dir = store({ org: ORG, engineering: 'reserve: 0.3\n', frontend: 'extends: engineering\nreserve: 0.1\n' })
+    expect(() => resolveRole(dir, 'frontend')).toThrow(
+      'role "frontend" lowers reserve to 0.1, below the 0.3 it inherits from "engineering"',
+    )
+  })
+
+  it('refuses a reserve lowered below the one the org base declares, two levels up', () => {
+    const dir = store({ org: `${ORG}reserve: 0.5\n`, engineering: 'allow: [comment]\n', frontend: 'extends: engineering\nreserve: 0.4\n' })
+    expect(() => resolveRole(dir, 'frontend')).toThrow('below the 0.5 it inherits from "org"')
+  })
+
+  // @scenario seat-budget: A role reserve out of range is refused
+  it.each(['-0.1', '1.2', '"0.3"', '.nan'])('refuses a role reserve of %s', (reserve) => {
+    const dir = store({ org: ORG, frontend: `reserve: ${reserve}\n` })
+    expect(() => resolveRole(dir, 'frontend')).toThrow('frontend.reserve must be a number from 0 to 1')
+  })
+
+  it('takes a role reserve of 0 and of 1', () => {
+    const dir = store({ org: ORG, none: 'reserve: 0\n', all: 'reserve: 1\n' })
+    expect(resolveRole(dir, 'none').role.reserve).toBe(0)
+    expect(resolveRole(dir, 'all').role.reserve).toBe(1)
   })
 
   it('rejects an action outside the closed vocabulary', () => {
@@ -283,6 +340,32 @@ describe('a seat a role names must be declared', () => {
   it('accepts a declared seat', () => {
     const dir = store({ org: ORG, fe: 'seat: adam\n' })
     expect(loadRole(config(dir), 'fe').role.seat).toBe('adam')
+  })
+
+  // @scenario seat-budget: A role reserve with a dedicated seat is valid
+  it('accepts a role that declares a reserve and names a seat nobody works on', () => {
+    const dir = store({ org: ORG, fe: 'seat: bot\nreserve: 0.4\n' })
+    const budget: OrgBudget = { seats: [{ id: 'bot', dedicated: true, reserve: 0 }], pools: [] }
+    expect(loadRole(config(dir, budget), 'fe').role).toMatchObject({ seat: 'bot', reserve: 0.4 })
+  })
+
+  it('lists for a report every role that loads, and leaves out a file that does not', () => {
+    const dir = store({
+      org: `${ORG}reserve: 0.2\n`,
+      engineering: 'seat: adam\n',
+      frontend: 'reserve: 0.4\n',
+      generalist: 'allow: [comment]\n',
+      broken: 'allow: [comment\nseat: adam',
+      lost: 'seat: igor-2\n',
+    })
+    const roles = runnableRoles(config(dir))
+    // `org` names no seat, so it does not load as a role. `frontend` and `generalist` name none
+    // either, and `broken` is not YAML. `lost` names a seat nothing declares.
+    expect(roles.map((r) => [r.name, r.reserve])).toEqual([['engineering', 0.2]])
+    // An org base that names a seat is a role an Igor can run as, and is listed.
+    const whole = store({ org: `${ORG}seat: adam\nreserve: 0.2\n`, frontend: 'reserve: 0.4\n' })
+    expect(runnableRoles(config(whole)).map((r) => [r.name, r.reserve])).toEqual([['frontend', 0.4], ['org', 0.2]])
+    expect(runnableRoles(config(tempDir('igor-no-roles-')))).toEqual([])
   })
 
   it('accepts a declared pool', () => {

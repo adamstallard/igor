@@ -14,6 +14,7 @@ import {
   readUsage,
   describeWindow,
   renderBudget,
+  roleReserves,
   type WindowState,
   resolveToken,
   percent,
@@ -384,6 +385,89 @@ describe('a seat sitting exactly on its reserve', () => {
     )
     expect(full).toContain('spent — read live')
     expect(full).not.toContain('holding back')
+  })
+
+  // @scenario seat-budget: Reporting names an instant for each role's line
+  it('names in the report, for each role\'s line, when that line passes the reading', () => {
+    // A line is 100% less the reserve times the share of the week still left, so it rises as
+    // the week runs out. With 30% left, the seat's reserve of 0.3 puts its line at 91%, and
+    // the line reaches the reading of 94% when 20% is left. A role's reserve of 0.6 puts its
+    // line at 82%, and that line reaches 94% when 10% is left.
+    const s = seat({ reserve: 0.3 })
+    const roles = roleReserves({ seats: [s], pools: [{ id: 'p', seats: ['adam'] }] }, [
+      { name: 'frontend', reserve: 0.6, seat: 'pool:p' },
+      { name: 'generalist' },
+    ])
+    const now = '2026-12-25T12:00:00.000Z'
+    const reset = '2026-12-27T14:24:00.000Z'
+    const live = renderBudget(
+      [{ seat: s, usage: { session: { percentUsed: 10 }, week: { percentUsed: 94, resetsAt: 'Dec 27 at 2:24pm (UTC)' }, perModel: [] } }],
+      new Map(), [], [], now, [], roles,
+    )
+    const week: Observation = { at: '2026-12-25T11:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 94, resetsAt: reset, source: 'stream' }
+    const logged = renderBudget(
+      [{ seat: s, error: 'no subscription', unmeasured: true }],
+      boundsForSeats([week], [], [s], now), [week], [], now, [], roles,
+    )
+    // The seat's own row carries Igor's spend in the week. A role's row does not repeat it.
+    const spent = renderBudget(
+      [{ seat: s, error: 'no subscription', unmeasured: true }],
+      boundsForSeats([week], [{ seat: 'adam', costUsd: 4, at: '2026-12-25T10:00:00.000Z' }], [s], now), [week], [], now, [], roles,
+    ).split('\n').filter((l) => l.includes(' week '))
+    expect(spent[0]).toContain('Igors have spent $4.00 in the current week')
+    expect(spent[1]).toContain('role "frontend": holding back')
+    expect(spent[1]).not.toContain('Igors have spent')
+    for (const text of [live, logged]) {
+      const rows = text.split('\n').filter((l) => l.includes(' week '))
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toMatch(/^adam .* 30% .*at or past its line of 91%; the line passes it around 2026-12-26T04:48:00.000Z/)
+      expect(rows[1]).toMatch(/^ .* 60% .*role "frontend": holding back — .*at or past its line of 82%; the line passes it around 2026-12-26T21:36:00.000Z/)
+    }
+  })
+
+  // @scenario seat-budget: A role's own line is shown
+  it('shows beside a seat\'s line the line of each role that draws on it with a larger reserve', () => {
+    // Half the week is left at noon on the 25th, so a reserve of 0.3 puts the line at 85%.
+    const a = seat({ id: 'a', reserve: 0 })
+    const b = seat({ id: 'b', reserve: 0.5 })
+    const org = { seats: [a, b], pools: [{ id: 'p', seats: ['a', 'b'] }] }
+    const roles = roleReserves(org, [
+      { name: 'frontend', reserve: 0.3 },
+      { name: 'backend', reserve: 0.3, seat: 'a' },
+      { name: 'ops', reserve: 0.3, seat: 'b' },
+      { name: 'level', reserve: 0.5, seat: 'b' },
+      { name: 'careful', reserve: 0.6, seat: 'a' },
+      { name: 'generalist' },
+      { name: 'lost', reserve: 0.9, seat: 'pool:gone' },
+    ])
+    const now = '2026-12-25T12:00:00.000Z'
+    const usage = { session: { percentUsed: 10 }, week: { percentUsed: 40, resetsAt: 'Dec 29 at 12am (UTC)' }, perModel: [] }
+    const text = renderBudget([{ seat: a, usage }, { seat: b, usage }], new Map(), [], [], now, [], roles)
+    const week = text.split('\n').filter((l) => l.includes(' week '))
+    // Seat `a` at 0: its own line of 100%, then the line its two roles at 0.3 check. They are
+    // `backend`, which names the seat, and `frontend`, which names nothing and so draws on the
+    // first pool.
+    expect(week[0]).toMatch(/^a .* 0% .*below its line of 100%/)
+    expect(week[1]).toMatch(/^ .* 30% .*roles "frontend", "backend": within its line — read live, 45% below its line of 85%/)
+    // A second reserve on the same seat gets its own row, after the smaller one: a line of 70%.
+    expect(week[2]).toMatch(/^ .* 60% .*role "careful": within its line — read live, 30% below its line of 70%/)
+    // Seat `b` at 0.5 holds back as much as any role drawing on it does, so only its own line
+    // is shown.
+    expect(week[3]).toMatch(/^b .* 50% /)
+    expect(week).toHaveLength(4)
+    expect(text).not.toContain('lost')
+    // Given no roles, the report is the seats' rows alone.
+    expect(renderBudget([{ seat: a, usage }], new Map(), [], [], now).split('\n').filter((l) => l.includes(' week '))).toHaveLength(1)
+  })
+
+  it('shows a role\'s line on a seat nothing has read, which that role\'s Igor passes over', () => {
+    const a = seat({ id: 'a', reserve: 0 })
+    const roles = roleReserves({ seats: [a], pools: [] }, [{ name: 'frontend', reserve: 0.3, seat: 'a' }])
+    const text = renderBudget([{ seat: a, error: 'no subscription', unmeasured: true }], new Map(), [], [], '2026-12-25T12:00:00.000Z', [], roles)
+    const week = text.split('\n').filter((l) => l.includes(' week '))
+    expect(week[0]).toContain('It carries no reserve, so work starts on it')
+    expect(week[1]).toContain('role "frontend": unread')
+    expect(week[1]).toContain('Passed over while a 30% reserve stands against it')
   })
 
   /** Both sides of the pairing at once: the gate spends a seat exactly when its row shows
@@ -1092,8 +1176,42 @@ describe('parsing org budget config', () => {
     expect(() => parseOrgBudget({ seats: [], pools: [{ id: 'eng', seats: ['ghost'] }] })).toThrow(/not declared/)
   })
 
-  it('rejects a reserve on a dedicated seat', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', dedicated: true, reserve: 0.5 }] })).toThrow(/nobody is there/)
+  // @scenario seat-budget: A seat nobody works on may declare a reserve
+  it('takes a reserve on a seat nobody works on, and holds the seat to its line', () => {
+    const { seats } = parseOrgBudget({ seats: [{ id: 'x', dedicated: true, reserve: 0.5 }] })
+    expect(seats[0]).toStrictEqual({ id: 'x', dedicated: true, reserve: 0.5 })
+    // The reading's reset, 'soon', names no instant. The window is then taken to have all of
+    // itself still ahead, so the whole reserve is held and the line is 50%.
+    const at = '2026-09-13T12:00:00.000Z'
+    const week = (percentUsed: number): Observation => ({ at, seat: 'x', window: 'week', percentUsed, resetsPhrase: 'soon', source: 'stream' })
+    const state = (percentUsed: number) =>
+      describeWindow(seats[0]!, 'week', boundsForSeats([week(percentUsed)], [], seats, '2026-09-13T13:00:00.000Z').get('x')?.week).state
+    expect(state(60)).toBe('holding')
+    expect(state(40)).toBe('within')
+  })
+
+  it('gives a seat nobody works on a reserve of 0 where it declares none', () => {
+    expect(parseOrgBudget({ seats: [{ id: 'x', dedicated: true }] }).seats[0]?.reserve).toBe(0)
+  })
+
+  // @scenario seat-budget: A reserve of 1 is accepted
+  it('takes a reserve of 1, and of 0', () => {
+    expect(parseOrgBudget({ seats: [{ id: 'x', reserve: 1 }] }).seats[0]?.reserve).toBe(1)
+    expect(parseOrgBudget({ seats: [{ id: 'x', reserve: 0 }] }).seats[0]?.reserve).toBe(0)
+  })
+
+  // @scenario seat-budget: A seat reserve out of range is refused
+  it.each([
+    [1.2, '1.2'],
+    [-0.1, '-0.1'],
+    [Number.NaN, 'NaN'],
+    [Number.POSITIVE_INFINITY, 'Infinity'],
+    ['0.5', '"0.5"'],
+    [null, 'null'],
+  ])('refuses a seat reserve of %s, naming the seat and the value', (reserve, named) => {
+    expect(() => parseOrgBudget({ seats: [{ id: 'x', reserve }] })).toThrow(
+      `seat "x".reserve is ${named}, and must be a number from 0 to 1`,
+    )
   })
 
   it('takes a seat that declares an id and a reserve, and adds nothing to it', () => {
@@ -1454,12 +1572,45 @@ describe('a seat nothing can read live is judged on its readings and its line', 
     expect(choose(s, [sessionObs({ percentUsed: 20 }), weekObs()], [], { name: 'cautious', reserve: 0.3 }).seat?.id).toBe('adam')
   })
 
+  // The lender in the scenario's name is the seat's owner, whose reserve is the seat's own.
+  // @scenario seat-budget: A role cannot lower a lender's reserve
   it('takes the larger of the seat\'s reserve and the role\'s as the line\'s reserve', () => {
     // The session's line is 90% at a reserve of 0.5 and 96% at 0.2.
     const obs = [sessionObs({ percentUsed: 93 }), weekObs()]
     expect(choose(seat({ reserve: 0.2 }), obs, []).seat?.id).toBe('adam')
     expect(choose(seat({ reserve: 0.2 }), obs, [], { name: 'cautious', reserve: 0.5 }).seat).toBeUndefined()
     expect(choose(seat({ reserve: 0.5 }), obs, [], { name: 'bold', reserve: 0.2 }).seat).toBeUndefined()
+  })
+
+  // @scenario seat-budget: A higher-reserve role yields to a lower one
+  it('holds a role with a reserve back from a reading that a role with none may still spend', () => {
+    // Half the week is left at 13:00, so `frontend`'s line is 85% and `generalist`'s is 100%.
+    const s = seat({ reserve: 0 })
+    const week: Observation = { ...weekObs(), percentUsed: 88, resetsAt: '2026-09-17T01:00:00.000Z' }
+    const obs = [sessionObs({ percentUsed: 5 }), week]
+    const frontend = choose(s, obs, [], { name: 'frontend', reserve: 0.3 })
+    expect(frontend.seat).toBeUndefined()
+    expect(frontend.considered[0]).toMatchObject({ verdict: 'holding' })
+    expect(frontend.considered[0]?.why).toContain('85%')
+    expect(choose(s, obs, [], { name: 'generalist' }).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: One reserve for every seat the role draws on
+  it('judges every seat a role draws on against a line that uses at least the role\'s reserve', () => {
+    // Half the week is left, so a reserve of 0.3 puts the line at 85% and one of 0.5 at 75%.
+    const seats = [seat({ id: 'a', reserve: 0 }), seat({ id: 'b', reserve: 0.1 }), seat({ id: 'c', reserve: 0.5 })]
+    const obs = (week: number) =>
+      seats.flatMap((x) => [
+        sessionObs({ seat: x.id, percentUsed: 5 }),
+        { ...weekObs(x.id), percentUsed: week, resetsAt: '2026-09-17T01:00:00.000Z' },
+      ])
+    const considered = (week: number, role: { name: string; reserve?: number }) =>
+      chooseSeat({ id: 'p', seats: ['a', 'b', 'c'] }, seats.map(unreadable), [], role, boundsForSeats(obs(week), [], seats, NOW))
+        .considered.map((x) => x.verdict)
+    expect(considered(86, { name: 'frontend', reserve: 0.3 })).toEqual(['holding', 'holding', 'holding'])
+    // The first seat in the pool with room is taken, and the rest are not looked at.
+    expect(considered(86, { name: 'generalist' })).toEqual(['chosen'])
+    expect(considered(80, { name: 'frontend', reserve: 0.3 })[0]).toBe('chosen')
   })
 
   it('lets an unreserved seat run on one window and no figure for the other', () => {

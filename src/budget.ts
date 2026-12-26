@@ -65,9 +65,12 @@ export interface Seat extends TokenSource {
   id: string
   /** Who can read this seat's usage, and whose capacity the reserve protects. */
   owner?: string
-  /** Nobody works on a dedicated seat, so its reserve is zero. */
+  /** No person uses a dedicated seat: only Igors spend it. It may declare a reserve like any
+   *  other seat, which holds part of it back from every Igor. */
   dedicated?: boolean
-  /** Fraction of the limit Igors must not consume. */
+  /** How much of the seat Igors leave unspent, as a fraction from 0 to 1 of the share of the
+   *  window still ahead of its reset. `lineFor` turns it into the window's line. A seat that
+   *  declares none has 0. */
   reserve: number
 }
 
@@ -1348,19 +1351,23 @@ const ROUTE: Record<Observation['source'], string> = { limit: 'limit', stream: '
 
 /**
  * One window of a seat whose usage could not be read live: its reading against the window's
- * reserve line, as `derivedWindow` judges it. `reserve` is the `r` of the line.
+ * reserve line, as `derivedWindow` judges it. `reserve` is the reserve `lineFor` draws the line
+ * with: the seat's own, or a role's where the report shows the line that role's Igor checks.
  *
- * The capacity figure and Igor's spend are in the note as information. Neither decides the state.
+ * The capacity figure and Igor's spend are in the note as information. Neither decides the
+ * state. `bare` leaves them out, for a role's row, which sits under the seat's row that already
+ * carries them.
  */
 export function describeWindow(
   seat: Seat,
   window: Window,
   bound: SeatBound | undefined,
   reserve: number = seat.reserve,
+  bare = false,
 ): WindowReport {
   const capacity = bound?.capacity
   const spentUsd = capacity?.spentUsd ?? bound?.noFigure?.spentUsd
-  const information = [
+  const information = bare ? '' : [
     spentUsd === undefined ? undefined : `Igors have spent ${money(spentUsd)} in the current ${window}`,
     capacity === undefined
       ? undefined
@@ -1446,6 +1453,32 @@ const WIDTH = { seat: 16, window: 8, used: 9, reserve: 8, headroom: 9 } as const
 
 const WINDOWS: readonly Window[] = ['session', 'week']
 
+/** A role that declares a reserve, and the seats it may draw on, for the report. */
+export interface RoleReserve {
+  name: string
+  reserve: number
+  seats: readonly string[]
+}
+
+/**
+ * Each role that declares a reserve, with the seats of the pool the gate would choose from for
+ * it: the pool or seat its `seat` names, or the first pool declared where it names none. A role
+ * whose `seat` names a pool or seat that is not declared draws on no seat, and is left out.
+ *
+ * `renderBudget` shows a role's line only on a seat whose own reserve is smaller.
+ */
+export function roleReserves(
+  org: OrgBudget,
+  roles: readonly { name: string; reserve?: number; seat?: string }[],
+): RoleReserve[] {
+  return roles.flatMap((role) => {
+    const pool = role.seat === undefined ? org.pools[0] : poolFor(org, role.seat)
+    return role.reserve === undefined || pool === undefined
+      ? []
+      : [{ name: role.name, reserve: role.reserve, seats: pool.seats }]
+  })
+}
+
 /** The session row of a seat that has no session window and no reading of one. */
 const NO_SESSION_WINDOW = 'no session window — the provider reports only a week for this seat'
 
@@ -1459,6 +1492,9 @@ const NO_SESSION_WINDOW = 'no session window — the provider reports only a wee
  * A seat that could be read is reported on its live reading alone, because that is what the
  * gate judges it on. A figure from the log printed beside it would be one the gate never
  * consults.
+ *
+ * Under a window's row, each reserve above the seat's own that a role in `roles` drawing on the
+ * seat declares gets a row of its own: the same reading against the line that role's Igor checks.
  */
 export function renderBudget(
   readings: readonly SeatUsage[],
@@ -1467,8 +1503,21 @@ export function renderBudget(
   conditions: readonly Condition[] = [],
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
   rows: readonly SpendRecord[] = [],
+  roles: readonly RoleReserve[] = [],
 ): string {
   if (readings.length === 0) return 'no seats configured\n'
+  /** The reserves above a seat's own that roles drawing on it declare, smallest first, each
+   *  with the roles that declare it. */
+  const roleLines = (seat: Seat): { reserve: number; label: string }[] => {
+    const named = new Map<number, string[]>()
+    for (const role of roles) {
+      if (role.reserve <= seat.reserve || !role.seats.includes(seat.id)) continue
+      named.set(role.reserve, [...(named.get(role.reserve) ?? []), `"${role.name}"`])
+    }
+    return [...named]
+      .sort(([a], [b]) => a - b)
+      .map(([reserve, names]) => ({ reserve, label: `${names.length === 1 ? 'role' : 'roles'} ${names.join(', ')}` }))
+  }
   /**
    * One line for a seat whose newest seat probe got neither a reading nor a refusal, or was not
    * started. It tells that seat from one nothing has tried to read.
@@ -1564,6 +1613,10 @@ export function renderBudget(
         }
         const d = describeWindow(r.seat, w, bound)
         lines.push(row(r.seat.id, w, { ...d, reserve: percent(r.seat.reserve * 100), state: d.note }))
+        for (const { reserve, label } of roleLines(r.seat)) {
+          const own = describeWindow(r.seat, w, bound, reserve, true)
+          lines.push(row('', w, { ...own, reserve: percent(reserve * 100), state: `${label}: ${own.note}` }))
+        }
       }
       // The per-model cap the live path shows, from the log instead of from a reading. Igor
       // enforces neither; a fleet concentrated on one model exhausts one of these first, and a
@@ -1594,9 +1647,11 @@ export function renderBudget(
       lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
       continue
     }
-    for (const w of WINDOWS) {
-      const s = seatStatus(r.seat, r.usage, w, now)
-      const back = liveReturn(s, r.seat.reserve, now)
+    const usage = r.usage
+    /** One window read live, against the line a reserve of `reserve` draws. */
+    const live = (w: Window, reserve: number, id: string, label: string): string => {
+      const s = seatStatus(r.seat, usage, w, now, reserve)
+      const back = liveReturn(s, reserve, now)
       const line = `its line of ${percent(s.linePercent)}`
       const state =
         back === undefined
@@ -1607,15 +1662,17 @@ export function renderBudget(
               (s.resolvedReset === undefined
                 ? `the reading expires at ${back.resetAt}`
                 : `the line passes it around ${back.resetAt}`)
-      lines.push(
-        row(r.seat.id, w, {
-          used: percent(s.percentUsed),
-          reserve: percent(s.reservePercent),
-          headroom: percent(s.headroomPercent),
-          ...(s.resetsAt === undefined ? {} : { resets: s.resetsAt }),
-          state,
-        }),
-      )
+      return row(id, w, {
+        used: percent(s.percentUsed),
+        reserve: percent(s.reservePercent),
+        headroom: percent(s.headroomPercent),
+        ...(s.resetsAt === undefined ? {} : { resets: s.resetsAt }),
+        state: `${label}${state}`,
+      })
+    }
+    for (const w of WINDOWS) {
+      lines.push(live(w, r.seat.reserve, r.seat.id, ''))
+      for (const { reserve, label } of roleLines(r.seat)) lines.push(live(w, reserve, '', `${label}: `))
     }
     for (const m of r.usage.perModel) {
       lines.push(
@@ -1773,11 +1830,11 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
     if (typeof s['id'] !== 'string' || s['id'].trim() === '') throw new BudgetError('each seat needs an id')
     const dedicated = s['dedicated'] === true
     const reserveRaw = s['reserve']
-    if (reserveRaw !== undefined && (typeof reserveRaw !== 'number' || reserveRaw < 0 || reserveRaw >= 1)) {
-      throw new BudgetError(`seat "${s['id']}".reserve must be between 0 and 1`)
-    }
-    if (dedicated && typeof reserveRaw === 'number' && reserveRaw > 0) {
-      throw new BudgetError(`seat "${s['id']}" is dedicated, so nobody is there to reserve capacity for`)
+    if (reserveRaw !== undefined && (typeof reserveRaw !== 'number' || !(reserveRaw >= 0 && reserveRaw <= 1))) {
+      throw new BudgetError(
+        `seat "${s['id']}".reserve is ${typeof reserveRaw === 'number' ? String(reserveRaw) : JSON.stringify(reserveRaw)}, ` +
+          'and must be a number from 0 to 1',
+      )
     }
     const tokenEnv = typeof s['token_env'] === 'string' ? s['token_env'] : undefined
     const tokenFile = typeof s['token_file'] === 'string' ? s['token_file'] : undefined
@@ -1792,7 +1849,7 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
       ...(tokenFile === undefined ? {} : { tokenFile }),
       ...(tokenCommand === undefined ? {} : { tokenCommand }),
       ...(dedicated ? { dedicated } : {}),
-      reserve: dedicated ? 0 : ((reserveRaw as number) ?? 0),
+      reserve: reserveRaw ?? 0,
     })
   }
 
