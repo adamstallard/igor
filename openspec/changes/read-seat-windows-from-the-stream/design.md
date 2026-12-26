@@ -2,16 +2,17 @@
 
 ### Facts waiting on a measurement
 
-Each fact below is measured by the task named. Until then, the software does what its fallback
-says.
+Each fact below is measured by the task or issue named. Until then, the software does what the
+fact's entry says it does for now.
 
 - **What `isUsingOverage: true` means** beside `overageStatus` and `overageDisabledReason`
-  (task 1.4). No capture holds a true value. Until one does, the gate does not act on the flag,
-  so work still starts on a seat spending extra usage. The server does act on it: it makes no seat
-  probe on such a seat. If
-  there is still no capture when the rest of this change's implementation is built, whoever does
-  task 1.4 moves *A seat spending extra usage has no headroom* out of this change into a follow-up
-  issue.
+  (the capture issue #284 asks for). No recorded event has the flag true. The flag is taken to mean
+  that the seat is spending extra usage. This change acts on it in one place: the server makes no
+  seat probe on a seat whose unexpired reading has the flag true, because a probe there could be
+  billed for a call that does no work. If the flag means something else, such
+  a seat goes unprobed until that reading expires. The gate does not act on the flag, so work
+  still starts on a seat spending extra usage. Issue #284 holds the rule under which the gate
+  would pass such a seat over, and that rule is not built before the capture.
 - **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
   current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
   on, and `igor budget` says that nothing has read it.
@@ -51,7 +52,8 @@ Each line states what the code does. None changes a requirement.
   its reason, and then says "One is back" at the earliest hour the gate knows. It does not call
   that seat "the first": the sentence before it may name a seat whose return is not known, and
   that seat could be back sooner.
-- The gate does not act on `isUsingOverage` (tasks 4.2 and 5.3 are not built).
+- The gate does not act on `isUsingOverage`. The rule under which it would pass a seat over for
+  extra usage is not in this change: issue #284 holds it.
 
 ### The seat probe
 

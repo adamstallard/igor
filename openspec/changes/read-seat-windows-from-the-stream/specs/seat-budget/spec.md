@@ -122,9 +122,8 @@ as at least that full. A reading SHALL NOT describe a later instance of the wind
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is lower,
 and even where the older one is at 100%, a refusal or not. A window that a reading at 100% shut
-therefore reopens on a newer reading below 100%, subject to its line (*A window's reserve line is 1
-− r × remaining*). A window shut for extra usage, under *A seat spending extra usage has no
-headroom*, stays shut until its reset.
+therefore reopens once a newer reading of it is below 100% and below the window's line (*A window's
+reserve line is 1 − r × remaining*).
 
 #### Scenario: A newer, lower reading governs
 
@@ -165,37 +164,6 @@ with the higher figure SHALL count as the newer.
 
 - **WHEN** a reading of 40% and a refusal of the same window were taken at the same instant
 - **THEN** the refusal counts as the newer, and the window is shut
-
-### Requirement: A seat spending extra usage has no headroom
-
-A reading that reports extra usage being spent, billed past the subscription's cap, SHALL leave
-the seat no headroom in the window its `rateLimitType` names until that window resets,
-whatever a newer reading of the same instance of the window says.
-No other window SHALL be shut on that ground. No configuration SHALL let a seat spend extra usage.
-
-#### Scenario: A newer reading that reports no extra usage does not reopen the window
-
-- **WHEN** a reading whose `rateLimitType` names a seat's session reports extra usage being
-  spent, and a newer reading of the same instance of the session reports none
-- **THEN** the session still has no headroom until its reset
-
-#### Scenario: Overage stops the seat
-
-- **WHEN** an unexpired reading of a seat reports extra usage being spent
-- **THEN** that seat is passed over for the window the event's `rateLimitType` names, with that as
-  the reason
-- **AND** it is usable again once that window resets, without intervention
-
-#### Scenario: Overage in one window does not shut the other
-
-- **WHEN** a reading reports extra usage being spent, with `rateLimitType` `five_hour`
-- **THEN** the session window has no headroom until its reset
-- **AND** the week window is bounded as it would otherwise be
-
-#### Scenario: Extra usage cannot be opted into
-
-- **WHEN** a seat declares `allow_overage: true`
-- **THEN** the seat's configuration is refused, naming the key, as any key Igor does not read is
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
@@ -386,9 +354,7 @@ cannot be read. Any other event SHALL change nothing about which windows the sea
 
 Where an event shows that a seat has no session window, every session observation of the seat taken
 before that event, a refusal included, SHALL count as one whose window has reset. A session
-observation taken after it SHALL bear on the seat as any observation does. Such an event SHALL NOT
-end a reading that shuts the session under *A seat spending extra usage has no headroom*, which
-holds until the session's reset.
+observation taken at that event's instant or later SHALL bear on the seat as any observation does.
 
 #### Scenario: An older session refusal no longer holds the seat
 
@@ -792,10 +758,10 @@ observation or check row.
 ### Requirement: A role has a seat it can spend when the gate would choose one now
 
 A role SHALL have *a seat it can spend* exactly when the budget gate, deciding for that role now,
-would choose a seat: some seat serving the role is admitted by every rule the gate applies. No
-reading keeps the gate from starting the role's work on such a seat: none is at 100%, none is at or
-past the role's line, and none puts the role at its `budget_share` ceiling. Nor is the seat shut for
-extra usage, or unread and passed over for that reason.
+would choose a seat: some seat serving the role is admitted by every rule the gate applies. Among
+those rules, no window's newest unreset reading is at 100%, is at or past the line for that role,
+or puts the role at its `budget_share` ceiling, and the gate does not pass the seat over as
+unread.
 
 #### Scenario: Seats at their lines leave none to spend
 
@@ -1149,10 +1115,10 @@ decides only whether work starts.
 
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
-The line SHALL be checked against the window's newest unreset reading that names no model, of any
-source: a `stream` reading, a refusal, even one that came with no `rate_limit_event`, or, wherever
-one is made, a live `/usage` read, which is never logged. An older reading governs instead where *A
-newer reading of an instance replaces an older one* names an exception.
+The line SHALL be checked against the window's newest unreset reading that is not of one model's limit, of any
+source: a `stream` reading; a refusal, including one that came with no `rate_limit_event`; or a
+live `/usage` read, where one is made. This requirement asks for no live read. One that is made
+counts for the decision it was made for, and is not logged.
 
 #### Scenario: Work may start once the line has risen past the reading
 

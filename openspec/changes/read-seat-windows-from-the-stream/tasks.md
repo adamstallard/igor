@@ -35,29 +35,18 @@
       event that `docs/architecture.md` §6.3.3 quotes, so that it is tested against what the
       provider sent rather than what was guessed. Don't use `2026-12-25-nine-call-run-event-sequence.jsonl` as a
       fixture: it holds summaries of events, not the events themselves
-- [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
-      `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
-      spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
-      means extra usage is being spent; if it means something else, 4.2 reads the field that does.
-      Task 6.1 does not wait for this: it stops probes on a flagged seat from the start.
-      Record also which window the event's `rateLimitType` names. As the rules stand, an event
-      that reports extra usage and names neither the session nor the week stops probes of the seat
-      but shuts neither window, so work still starts on the seat. If the capture is such an event,
-      ask the repository's owner whether it should shut the whole seat. If it names the session or
-      the week, the rules stand.
-      If there is still no capture when the rest of phase two, this change's implementation, is
-      built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
-      requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
-      pointer to the issue. Move to that issue, too, all of task 5.3, and the parts about extra
-      usage in tasks 4.1a and 4.4 and in these `seat-budget` requirements:
-      - *A newer reading of an instance replaces an older one* (an instance is one period of a
-        window, from its start to its reset)
+- [x] 1.4 Closed for this change by moving it to issue #284, where it is still to do: capturing
+      an event with `isUsingOverage: true`. No such event has been captured. The requirement *A
+      seat spending extra usage has no headroom* was taken out of this change's `seat-budget`
+      delta and is quoted in the issue. So is the wording about extra usage that was in four other
+      `seat-budget` requirements:
+      - *A newer reading of an instance replaces an older one*
       - *The line is checked against the newest unreset reading, a refusal included*
       - *Older session readings lapse once an event shows no session*
       - *A role has a seat it can spend when the gate would choose one now*
 
       *Extra usage holds a seat probe off* stays in this change: task 6.1 builds it without waiting
-      for a capture.
+      for a capture
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
       comes from the envelope* and task 3.3 against the event, and record which window it names
@@ -192,14 +181,8 @@
       the row's own reset has passed (*A record of no session window outlives the week's reset*).
       Tests: each scenario about a seat with no session window, and one that reads the log back from
       disk
-- [ ] 4.2 A row with `isUsingOverage: true` for the window its event's `rateLimitType` named is
-      treated by `spentFor` as shutting that window until its reset, whatever a newer row says, with
-      its own reason, once 1.4 has confirmed the flag. The same flag on the event's other row
-      shuts nothing. `standingReading` keeps reading such a session row until its reset, even
-      where it was taken before an event that showed no session window, and `boundsForSeats`
-      hands the gate that row in the newest reading's place. Tests: passed over
-      while unexpired, usable after the reset with nothing run, a session overage leaves the week
-      bounded as before
+- [x] 4.2 Closed for this change by moving it to issue #284, where it is still to build: making
+      the gate pass over a seat whose reading has `isUsingOverage: true`
 - [x] 4.3 Reporting presents an unexpired reading with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [x] 4.4 `boundsForSeats` hands the gate, per seat and window, the window's newest reading
@@ -246,13 +229,8 @@
       Where the reading carries no threshold, the line ends `has passed a warning threshold of
       its` and the window's name.
 
-- [ ] 5.3 A seat passed over for overage gives this reason. **May be reworded**, provided it says
-      extra usage and names when the seat returns:
-
-      ```
-      spending extra usage beyond its subscription — passed over until 2026-10-02T23:00:00.000Z
-      ```
-
+- [x] 5.3 Closed for this change by moving it to issue #284, where it is still to build: the
+      reason `igor budget` prints for a seat passed over for extra usage, with its wording
 - [x] 5.4 `/usage` reports no window to the token of some seats. `readUsage`'s error for
       such a seat said the seat cannot be measured, and `igor budget` printed that error under
       the seat's rows. The error now says only that `/usage` reports no window to the seat's
@@ -275,7 +253,8 @@
       ```
 
 - [x] 5.5 Tests that each of 5.1, 5.2, 5.4 and 5.4a appears where it should and nowhere else.
-      5.3's test is written with 5.3
+      Printing a reason for a seat passed over for extra usage is issue #284's work, and that
+      reason's test is written when that work is done
 
 ## 6. The seat probe, on the server
 
@@ -302,7 +281,7 @@
       held by a reading is probed once an hour*); or task 6.7 asks for one, for an open credential
       condition. Where a probe is due but the overage flag, the hourly limit, a running probe or the
       five-hour back-off holds it off, make the probe once none does (*A seat probe that was held
-      off is made once nothing holds it off*). Build the overage exclusion on the flag without waiting for task 1.4, which confirms what the flag means. If the flag means something else, the cost is a seat not probed until a window resets. That is the smaller cost: probing a seat that is spending extra usage could cost money. Skip a seat
+      off is made once nothing holds it off*). Build the rule that a reading with `isUsingOverage: true` holds a probe off, on the flag as it stands, without waiting for the capture issue #284 asks for, which would confirm that the flag means the seat is spending extra usage. If the flag means something else, the cost is a seat not probed until the flagged reading expires. That is the smaller cost: a probe of a seat that is spending extra usage could be billed, for a call that does no work. Skip a seat
       whose token is not available. Until #171's code lands, also skip a seat that names no token.
       #171's code refuses such a seat, so this second skip never fires after that and does no harm.
       #171 leaves it in place, and #175's task 1.10 removes it along with the live `/usage` read;

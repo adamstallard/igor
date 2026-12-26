@@ -1248,7 +1248,6 @@ describe('parsing org budget config', () => {
     )
   })
 
-  // @scenario seat-budget: Extra usage cannot be opted into
   it('refuses a seat that tries to allow extra usage, naming the key', () => {
     expect(() => parseOrgBudget({ seats: [{ id: 'x', allow_overage: true }] })).toThrow(
       /seat "x" names "allow_overage", which is not a seat key/,
