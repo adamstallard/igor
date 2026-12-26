@@ -57,15 +57,20 @@
    each failed check's output in the block #190 lays out under the table. The
    comment in decision 7 is the one exception. *Rejected:* a line of this change's own in the
    body, which would give the same result two wordings and two places.
-9. **This change builds and archives after #188 (`keep-action-log`) and #190
-   (`review-evidence`)**. It also follows #175, under decision 5, and #242,
-   whose removal of leftover trees it relies on (*Impact*). Issue #204, the only place the whole archive order is
-   stated, lists #153, #188, #190 and then this change, all after #175, #242 and #217. It
-   follows `redact-state-branch` (#217) because it
-   cites #217's requirement *Credential redaction replaces every credential the Igor knows*
-   and calls the function #217 implements. That requirement is the one redaction rule:
-   #217 defines it, and `keep-action-log` (#188), which first
-   defined it, now cites #217 too.
+9. **This change is built after #188 (`keep-action-log`) and #190 (`review-evidence`) have
+   merged, and is archived after they are archived.** #190 owns the evidence table the checks'
+   result is written into (decision 8), and #190 is itself built after #188. Three more
+   changes also merge before this one is built, and are archived before it is archived.
+   `worker-user` (#175) supplies the code that runs a check as the worker user (decision 5).
+   Under `one-process-per-role` (#242), a process that takes over a role removes every working
+   tree named for that role. This change keeps the worker's tree through the checks and the
+   second run, and relies on that removal for such a tree, adding none of its own (*Impact*).
+   `redact-state-branch` (#217) defines the requirement this change cites, *Credential
+   redaction replaces every credential the Igor knows*, and implements the redaction function
+   this change calls on a check's output. That requirement is the one redaction rule among
+   these changes: #217 defines it, and this change and `keep-action-log` (#188) both cite it.
+   Tasks 0.1 to 0.3 list these five changes. #153 (`signed-publishing`) is not among
+   them: where #153 is not built, decisions 4 and 22 say what happens.
 10. **The second run's changes are a second commit, on top of the first run's signed commit**
     (#153's decision 39). Where #153 is built, the first run's changes
     are a signed commit before the first round runs (decision 4). The second run's edits become
