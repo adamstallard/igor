@@ -1,0 +1,12 @@
+# work-discovery: constraints, rejected alternatives and rationale
+
+## Rationale
+- **Rationale: A cycle ended early holds the watermark below items it left.**
+  The watermark only spares discovery from examining items again; it must never decide that an item goes unworked. Discovery offers only items updated after the mark, so an item the mark has passed returns only when something updates it. A cycle is one pass in which an Igor, one running instance of Igor, finds items and works them, and a run is one item's attempt within it. `work-claiming` ends a cycle early after two runs in a row that the tracker or code host, which it calls the surface, did not answer (*Two runs in a row that the surface failed stop a cycle*), or after two runs in a row that failed identically before the worker started, the worker being the subprocess that does the item's work (*Two identical failures before the worker on different items end the cycle*). The items the cycle had not reached are unchanged, so the cycle keeps the mark below the oldest update time among them: if the mark passed them, they would return only once something updated them, which may be never.
+  Evidence: a cooling-down item fell behind the watermark and never returned, #17
+  Evidence: `freshCandidates` keeps only items updated after the mark, https://github.com/adamstallard/igor/blob/7d969cd/src/discovery.ts#L64-L73
+
+- **Rationale: A claim refused with a cure key holds the watermark.**
+  A cure key is the record a run makes of a fault in the Igor's own setup, naming what would cure it, such as a permission that its GitHub App lacks (`work-claiming`'s *A fault in the Igor's own setup is not the item's failure*). Where the tracker refuses a claim because of such a fault, the item stays unchanged, and discovery offers only items updated after the watermark, so if the watermark passed the item, the item would not return once someone cures the fault, for example by granting the permission. The cost, accepted because the alternative loses the item for good, is that until the fault is cured, each cycle triages again every item updated after the refused one.
+  Evidence: `freshCandidates` keeps only items updated after the mark, https://github.com/adamstallard/igor/blob/7d969cd/src/discovery.ts#L64-L73
+  Evidence: `condition-backoff`, the change that made a fault in the Igor's own setup the Igor's rather than the item's, says so in its proposal, https://github.com/adamstallard/igor/blob/7d969cd/openspec/changes/archive/2026-10-24-condition-backoff/proposal.md#L4-L5
