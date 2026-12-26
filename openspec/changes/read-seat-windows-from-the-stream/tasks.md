@@ -66,8 +66,8 @@
       reading that is too low, because the seat was used since, can let one item start for each worker,
       and that item's run brings a new reading. A reading that is too high, because the
       provider returned the usage to 0 early, holds the seat back, and a held seat is probed every
-      hour (*A seat held by a reading is probed once an hour*). Remove the *Still open* line naming
-      #69 from `docs/architecture.md` §6.3.4
+      hour (*A seat held by a reading is probed once an hour*). Closing the issue is the whole of
+      this task: no doc is edited for it
 - [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
       the owner's own session on another device, probe again, and record whether the second
       reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's

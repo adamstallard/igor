@@ -1506,8 +1506,6 @@ the `rate_limit_event` stops arriving, only reserved seats stop. A refusal is st
 the run's final result without the stream, so a refused seat still stops until its reset, or until a probe
 reads room on it.
 
-**Still open.** How old an unreset reading can be before the line distrusts it (#69).
-
 ### 6.4 Graceful handoff — **built**
 
 The failure mode the claim protocol creates: an Igor announces "I'm on this", humans and
