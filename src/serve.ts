@@ -58,6 +58,11 @@ export interface ServeOptions extends CycleOptions {
   watchFor?: (item: string, seat?: string) => RunWatch
   /** Judges probes that ended and voids the rows of dead Igors, before each cycle's plan. */
   tend?: () => Promise<void>
+  /**
+   * Starts a seat probe of each seat that is due one, before each cycle's plan. It returns once
+   * the probes are started and does not wait for them.
+   */
+  probeSeats?: () => Promise<void>
 }
 
 export type ServeEvent =
@@ -164,6 +169,7 @@ export async function serve(
     if (!(await refused())) try {
       // Before the plan, so that a probe judged now lets the scope's items into this cycle.
       await options.tend?.()
+      await options.probeSeats?.()
       // Identity comes from the argument, never from the options: if the two disagreed, the
       // loop would screen holders as one Igor and claim as another.
       //

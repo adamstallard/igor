@@ -151,6 +151,11 @@ export interface Condition {
   probe?: ProbeState
   /** Why this Igor does not probe it now, though it is due. `src/wiring.ts` sets it: no row records it. */
   barred?: string
+  /**
+   * On a seat's open credential condition: when the seat's next seat probe tests it, where that
+   * is sooner than `probeAt`. A report of the next test names this hour in place of `probeAt`.
+   */
+  seatProbeAt?: string
 }
 
 /** The probes of an open condition, as one read of the log shows them. */
@@ -251,11 +256,13 @@ const discriminatorOf = (row: SpendRecord): string | undefined =>
 export type ClearsAtOnce = (row: SpendRecord, key: string) => boolean
 
 /**
- * Whether a row clears an open condition at once, with no probe. No row does, save one that
- * carries another discriminator, which the caller tests for itself. A change that adds such a row,
- * as a check of a seat's token might be, says here how to tell it.
+ * Whether a row clears an open condition at once, with no probe. A check that found a seat's
+ * credential accepted does: a seat probe writes one when it gets a `rate_limit_event`. A row
+ * that carries another discriminator clears the condition too, but `conditionOf` tests for that
+ * itself, and this function returns false for such a row.
  */
-export const clearsAtOnce: ClearsAtOnce = () => false
+export const clearsAtOnce: ClearsAtOnce = (row, key) =>
+  row.kind === 'check' && row.key === key && row.met === false && scopeOf(key)?.kind === 'seat' && key.endsWith(':credential')
 
 /**
  * The condition one key names, as the log stands, or nothing where it is not met.
@@ -640,6 +647,8 @@ export function describeCondition(c: Condition): string {
         ? 'the next item it takes is the probe'
         : c.probeAt === undefined
           ? 'it is checked again each cycle without spending an item'
+          : c.seatProbeAt !== undefined
+          ? `a seat probe is due at ${c.seatProbeAt} to find out whether it still holds`
           : `one item is let through at ${c.probeAt} to find out whether it still holds`)
   return `${met}; ${next}. Cured by ${cureFor(c.key)}`
 }

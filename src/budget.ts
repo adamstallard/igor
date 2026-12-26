@@ -32,14 +32,14 @@ export class BudgetError extends Error {}
  *
  * This is the one unreadable seat that is judged on the log's readings. Every other way the
  * live `/usage` call fails means the seat could not be asked at all, such as an unset token or
- * a `claude` that is not on the path. Were such a seat judged on the log, the gate would choose
- * it, and an Igor would claim an item with it every cycle and fail. Those seats stay passed
- * over.
+ * a `claude` that is not on the path. Were a seat that could not be asked judged on the log,
+ * the gate would choose it, and an Igor would claim an item with it every cycle and fail. Those
+ * seats stay passed over.
  *
  * What this does **not** separate is a valid `setup-token` from a revoked one. For a
  * `setup-token`, neither `/usage` nor `claude auth status` asks the provider anything, so both
  * answer identically for either. The record
- * of runs the provider refused is what tells them apart: a seat's credential condition
+ * of runs and seat probes the provider refused is what tells them apart: a seat's credential condition
  * (`credentialCure`).
  */
 export class SeatUnmeasurableError extends BudgetError {}
@@ -245,13 +245,15 @@ export interface SpendRecord {
   id?: string
   /**
    * - `probe`: an Igor asks to take the one item a condition's cooldown lets through. With `void`,
-   *   the row ends the probe row that `probe` names instead.
+   *   the row asks for nothing: it ends the probe row whose id its `probe` field holds.
    * - `keepalive`: the Igor that wrote the probe row `probe` names is still working its item.
    * - `judgement`: what the probes of one cooldown showed, in `verdict`.
    * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` says whether it met the condition.
+   *   attempt for its App. `met` is true where the check found the condition holding.
+   * - `seat-probe`: a seat probe, with its cost and its `answer`. It is spend on its seat and no
+   *   role's, and it counts toward no condition.
    */
-  kind?: 'probe' | 'keepalive' | 'judgement' | 'check'
+  kind?: 'probe' | 'keepalive' | 'judgement' | 'check' | 'seat-probe'
   seat?: string
   role?: string
   costUsd?: number
@@ -292,7 +294,17 @@ export interface SpendRecord {
   verdict?: 'clear' | 'stop'
   /** On a run that a stop ended, a condition's or a person's. It observes no condition. */
   stopped?: boolean
+  /** On a seat probe: what the provider answered. */
+  answer?: ProbeAnswer
+  /** On a seat probe: nothing was spawned, because its directories failed their check or could not be made. */
+  notSpawned?: boolean
 }
+
+/**
+ * What a seat probe got back: a readable `rate_limit_event`, a refusal for a usage limit, an
+ * authentication failure, or none of these.
+ */
+export type ProbeAnswer = 'event' | 'limit' | 'auth' | 'none'
 
 const LINE = /^Current (session|week)(?:\s*\(([^)]+)\))?:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/gim
 
@@ -834,9 +846,9 @@ export function chooseSeat(
       considered.push({ seat: id, why: 'declared in the pool but not among the seats', verdict: 'absent' })
       continue
     }
-    // Checked before the reading, whether or not the reading succeeded. Nothing local separates a
+    // The seat's conditions are checked before its reading, whether or not the reading succeeded. Nothing local separates a
     // revoked credential from a working one, since `/usage` and `claude auth status` answer the
-    // same for either, so only the record of runs the provider refused shows a revoked
+    // same for either, so only the record of runs and seat probes the provider refused shows a revoked
     // credential, and a seat chosen on its reading alone claims an item and burns it.
     const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id)
     const stopping = own.find(stops)
@@ -1268,7 +1280,7 @@ export function budgetGate(
 function describeStop(c: Condition): string {
   const refused = c.key.endsWith(':credential')
   const what = refused
-    ? `the provider refused this credential on the last ${c.count} runs, the most recent at ${c.last}`
+    ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
     : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
   const next =
     c.barred ??
@@ -1276,6 +1288,8 @@ function describeStop(c: Condition): string {
       ? 'one item is running to find out whether it still holds'
       : c.state === 'judging'
       ? 'one item ran without meeting it, and the log is read again before it is cleared'
+      : c.seatProbeAt !== undefined
+      ? `a seat probe is due at ${c.seatProbeAt} to find out`
       : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`)
   const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
   return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
@@ -1338,10 +1352,10 @@ export const percent = (n: number): string => `${Number(n.toFixed(PERCENT_DP))}%
  * observation's age is a claim whose strength nobody can judge.
  */
 const cameFrom = (o: Observation): string =>
-  `${percent(o.percentUsed)} used at ${o.at} (${ROUTE[o.source]}${o.model === undefined ? '' : `, ${o.model}`})`
+  `${percent(o.percentUsed)} used at ${o.at} (${o.probe === true ? 'seat probe' : ROUTE[o.source]}${o.model === undefined ? '' : `, ${o.model}`})`
 
-/** How a reading reached the log, as the report names it. A `stream` row is read from the
- *  `rate_limit_event` of a worker run or a seat probe, and a `limit` row from a refused run. */
+/** How a reading reached the log, as the report names it, by the row's source. `cameFrom`
+ *  prints `seat probe` in its place for a row that a seat probe wrote. */
 const ROUTE: Record<Observation['source'], string> = { usage: 'usage', limit: 'limit', stream: 'rate-limit event' }
 
 /**
@@ -1466,8 +1480,22 @@ export function renderBudget(
   observations: readonly Observation[] = [],
   conditions: readonly Condition[] = [],
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
+  rows: readonly SpendRecord[] = [],
 ): string {
   if (readings.length === 0) return 'no seats configured\n'
+  /**
+   * One line for a seat whose newest seat probe got neither a reading nor a refusal, or was not
+   * started. It tells that seat from one nothing has tried to read.
+   */
+  const probeLines = (id: string): string[] => {
+    const last = rows.filter((p) => p.kind === 'seat-probe' && p.seat === id).at(-1)
+    if (last === undefined || (last.answer !== undefined && last.answer !== 'none')) return []
+    const what =
+      last.notSpawned === true
+        ? `a seat probe of "${id}" at ${last.at} was not started; Igor's log at that time names the cause`
+        : `a seat probe of "${id}" at ${last.at} returned no reading`
+    return [`${''.padEnd(WIDTH.seat)} !  ${what}`]
+  }
   /** One window's row. An absent figure prints as a dash rather than a blank, so a column with
    *  nothing in it is visibly nothing rather than a hole in the table. */
   const row = (
@@ -1511,7 +1539,7 @@ export function renderBudget(
           ? `has passed a warning threshold of its ${w}`
           : `is past ${percent(from.surpassedThreshold * 100)} of its ${w}`
       return [`${''.padEnd(WIDTH.seat)} !  the provider warned at ${from.at} that seat "${id}" ${past}`]
-    })
+    }).concat(probeLines(id))
 
   for (const r of readings) {
     if (r.usage === undefined) {
@@ -1646,7 +1674,7 @@ export function renderCredentials(
 ): string {
   if (readings.length === 0) return 'no seats configured\n'
   const lines = [
-    `credential conditions: a seat stops after the provider refuses one credential on ${threshold} runs ` +
+    `credential conditions: a seat stops after the provider refuses one credential ${threshold} ${threshold === 1 ? 'time' : 'times'} ` +
       'in a row, and clears when a different credential resolves or when a probe on the same one is ' +
       'not refused',
   ]
@@ -1658,7 +1686,7 @@ export function renderCredentials(
         : c === undefined
           ? 'clear: no refusal of this credential on record'
           : c.state === 'counting'
-            ? `refused on the last ${c.count} run${c.count === 1 ? '' : 's'}, short of the ${threshold} that stop the seat`
+            ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, short of the ${threshold} that stop the seat`
             : describeStop(c)
     lines.push(`${r.seat.id.padEnd(WIDTH.seat)} ${r.fingerprint ?? '—'}`)
     lines.push(`${''.padEnd(WIDTH.seat)} ${state}`)
@@ -1685,8 +1713,16 @@ export async function loadLog(read: (path: string) => Promise<string | undefined
   return parseNdjson<SpendRecord>((await read(EXECUTIONS_PATH)) ?? '')
 }
 
-/** The runs alone. Spend attribution and capacity count runs, and a condition row is not one. */
+/** The runs alone. A role's share of a seat counts runs, and no other row is one. */
 export const runsOf = (rows: readonly SpendRecord[]): SpendRecord[] => rows.filter((r) => r.kind === undefined)
+
+/**
+ * Every row that is spend on a seat: the runs, and the seat probes. A seat's total for reporting
+ * and its capacity figure count both. A role's share counts only `runsOf`, since a probe's cost
+ * is no role's.
+ */
+export const spendOf = (rows: readonly SpendRecord[]): SpendRecord[] =>
+  rows.filter((r) => r.kind === undefined || r.kind === 'seat-probe')
 
 export async function loadSpend(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
   return runsOf(await loadLog(read))

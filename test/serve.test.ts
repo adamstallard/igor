@@ -227,6 +227,15 @@ describe('the loop keeps going', () => {
   })
 })
 
+describe('seat probes are started every cycle', () => {
+  it('asks for the seat probes before each cycle\'s plan, work or none', async () => {
+    const { d } = deps([])
+    let asked = 0
+    await serve(d, role(), 'igor-bot', { ...base, maxCycles: 3, probeSeats: async () => void (asked += 1) })
+    expect(asked).toBe(3)
+  })
+})
+
 describe('shutdown does not abandon what it holds', () => {
   it('stops before starting the next cycle', async () => {
     const { d, searches } = deps([])

@@ -35,10 +35,11 @@ import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
 import {
-  BudgetError, budgetGate, loadLog, percent, readAllSeats, renderBudget, renderCredentials, runsOf,
+  BudgetError, budgetGate, loadLog, percent, readAllSeats, renderBudget, renderCredentials, runsOf, spendOf,
 } from './budget.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
+import { nextTests } from './seat-probe.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
@@ -673,7 +674,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, take, watchFor, tend, appCredential } = await wire(config, role, destination, {
+    const { gate, loreFor, record, store, stopped, take, watchFor, tend, appCredential, probeSeats } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
@@ -688,6 +689,7 @@ program
       take,
       watchFor,
       tend,
+      probeSeats,
       loreFor,
       store,
       onEvent: (e) => {
@@ -737,7 +739,7 @@ program
   .description('What each seat has left — read live where it can be, derived from observation where it cannot')
   .option(
     '--credentials',
-    "Also print each seat's credential: its hash, how many runs the provider refused it on, and " +
+    "Also print each seat's credential: its hash, how many times in a row the provider refused it, and " +
       'when its next probe is due. Reads only: nothing clears a condition on request',
   )
   .action(async (options: { credentials?: boolean }) => {
@@ -753,12 +755,18 @@ program
     // than as one broken line.
     const spend = runsOf(rows)
     const now = Date.now()
-    const bounds = boundsForSeats(observations, spend, config.budget.seats, new Date(now).toISOString())
-    const conditions = conditionsFrom(rows, config.conditions, now, (key) => {
-      const scope = scopeOf(key)
-      return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
-    })
-    process.stdout.write(renderBudget(readings, bounds, observations, conditions, new Date(now).toISOString()))
+    const bounds = boundsForSeats(observations, spendOf(rows), config.budget.seats, new Date(now).toISOString())
+    const conditions = nextTests(
+      conditionsFrom(rows, config.conditions, now, (key) => {
+        const scope = scopeOf(key)
+        return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
+      }),
+      config.budget.seats,
+      observations,
+      rows,
+      now,
+    )
+    process.stdout.write(renderBudget(readings, bounds, observations, conditions, new Date(now).toISOString(), rows))
     if (options.credentials === true) {
       process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold)}`)
     }

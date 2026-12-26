@@ -48,6 +48,8 @@ export interface Observation {
    * window, false where it reported one. A row without it shows neither.
    */
   noSession?: boolean
+  /** A seat probe took the reading this row records. A `stream` or `limit` row without it came from a worker run. */
+  probe?: true
 }
 
 /** Re-exported so the observation's own module answers for the phrase it stores. */

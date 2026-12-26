@@ -291,26 +291,24 @@
       got one event with both windows. The plugin added nothing to the call's input. The cost is in
       seat-budget's decision record, under *A seat nothing has read is probed on the Igor server
       with its own token*
-- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is
+- [x] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is
       due (below); no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
       holds a seat probe off* says; no probe of it recorded by any Igor in the last hour; no probe
       of it that this process started is still running; and every probe of it in the last five hours
       got an event, was refused for a usage limit or was answered with an authentication failure. A
       probe is due for any one of these reasons: a window the seat has (4.1a) has no unexpired
       `stream` observation; the gate starts no work on the seat for this process's role because of a reading
-      at 100%, at or past the line, or that puts the role at its `budget_share` ceiling (*A seat
+      at 100%, at or past its reserve line, or that puts the role at its `budget_share` ceiling (*A seat
       held by a reading is probed once an hour*); or task 6.7 asks for one, for an open credential
       condition. Where a probe is due but the overage flag, the hourly limit, a running probe or the
       five-hour back-off holds it off, make the probe once none does (*A seat probe that was held
-      off is made once nothing holds it off*). Build the overage exclusion on the flag without
-      waiting for 1.4: if the flag means something else, the cost is a seat not probed until a
-      window resets, where probing a seat that is spending extra usage could cost money. Skip a seat
+      off is made once nothing holds it off*). Build the overage exclusion on the flag without waiting for task 1.4, which confirms what the flag means. If the flag means something else, the cost is a seat not probed until a window resets. That is the smaller cost: probing a seat that is spending extra usage could cost money. Skip a seat
       whose token is not available. Until #171's code lands, also skip a seat that names no token.
       #171's code refuses such a seat, so this second skip never fires after that and does no harm.
       #171 leaves it in place, and #175's task 1.10 removes it along with the live `/usage` read;
       this change's task 16.4 checks that #175's task does so
-- [ ] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
-      worker's (§6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
+- [x] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
+      worker's (`docs/architecture.md` §6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
       worker user resets `HOME` to that user's home, which would undo the empty `HOME` below,
       and the probe runs no repository code that needs a separate user.
       Give it only that seat's token. Run it from the working directory 6.9 makes and checks,
@@ -318,10 +316,9 @@
       Use `TRIAGE_MODEL`, a trivial prompt, tools denied and `--output-format stream-json
       --verbose`. Where #174 (`pinned-skills`) is built, take the arguments every call gets from
       its shared argument builder, `--setting-sources user` and `--strict-mcp-config` among them:
-      measured on 2026-10-18, a call without `--setting-sources user` run under a home holding
-      `.claude` loads that home's skills. Where #174 is not built, pass `--setting-sources user` and
+      measured on 2026-10-18, a call without `--setting-sources user`, run from a directory under a user's home that holds `.claude`, loaded that home's skills although its own `HOME` was empty. Where #174 is not built, pass `--setting-sources user` and
       `--strict-mcp-config` directly. Reuse 2.1–2.3's parsing
-- [ ] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every
+- [x] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every
       probe, an error exit included, on a spend row of `executions.ndjson` with a `kind` of its own,
       `seat-probe`, against the seat, with its cost (0 where none was reported) and its answer: a
       readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's
@@ -331,38 +328,28 @@
       taking only the rows `runsOf` returns, which leaves `seat-probe` rows out, so a probe's cost
       is in neither the role's cost nor the total it is divided by. Test that a `seat-probe` row
       changes no role's share. `observes` in `src/conditions.ts` needs no change: it already ignores
-      a row of any kind but `check`. Test that a `seat-probe` row neither opens nor clears any
-      condition, and changes no count. Where 6.7 has a probe write a `check` row too, that is a
-      second row, with no cost. Where no event arrived, record no observation, save a usage-limit
-      refusal, which is recorded as a worker run's is
-- [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe that a limit held off is
+      a row of any kind but `check`. Test that a `seat-probe` row neither opens nor clears any condition, and changes no condition's count of occurrences. Where 6.7 has a probe write a `check` row too, that is a
+      second row, with no cost. Where no event arrived, record no observation, except for a usage-limit refusal, which is recorded as a worker run's is
+- [x] 6.4 Tests: a seat that declares a reserve and has no reading is probed once; a probe that a limit held off is
       made as soon as no limit holds it off; the probe runs with an empty `HOME`, the cheapest
       model, the trivial prompt and no tools; a seat with an unexpired reading of both windows is
       not probed for want of a reading; a probe this process started and is still running is not
-      doubled; an overage seat is not probed until the reset; a refused seat, one whose reading is
-      past its line, and one whose role is at its `budget_share` ceiling are each probed once an
-      hour, and a lower reading from that probe lets work start; a refused seat whose probe is
-      refused again stays shut and is probed again an hour later, with no five-hour back-off; the
+      doubled; an overage seat is not probed until the reset; a seat refused for a usage limit, one whose reading is past its line, and one whose role is at its `budget_share` ceiling are each probed once an
+      hour, and a lower reading from that probe lets work start; a seat refused for a usage limit whose probe is refused again stays shut and is probed again an hour later, with no five-hour back-off; the
       hourly bound and the five-hour back-off hold; a probe's cost is recorded as a probe; a probe
       with no event records no reading and is not retried in a loop; another Igor's probe within the
-      hour holds this one off; the probe's cost appears in `igor budget`'s spend; the probe runs
-      from an empty directory, and refuses one with a `.claude` directory above it (6.9 tests the
+      hour holds this one off; the probe's cost appears in `igor budget`'s spend; the probe runs from an empty directory, and is refused where a directory above that one holds `.claude` (6.9 tests the
       rest of the directory check)
-- [ ] 6.5 `igor budget` marks a figure that came from a probe as such, says that a seat was probed and
-      returned nothing, or says that its probe was not spawned and that the log names the cause, so
-      an operator can tell these from a seat nothing has read. **May be
-      reworded**
-- [ ] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
+- [x] 6.5 `igor budget` marks a figure that came from a probe as such, says that a seat's probe returned no reading, or says that its probe was not spawned and that the log names the cause, so
+      an operator can tell these from a seat nothing has read. The words it prints are the implementer's to choose
+- [x] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
       are fixed in code*): at most one probe per seat per hour, and the
       five-hour back-off, with its exceptions (6.7 and a probe refused for a usage limit). Test
       that a seat declaring `probe_interval_minutes` is refused as an unknown key
-- [ ] 6.7 A probe answered with an authentication failure (401) appends its row to
-      `executions.ndjson` as a `check` row of `seat:<id>:credential`
-      that found the credential refused, with the credential's full hash. While the condition does not stop the seat, that row counts
+- [x] 6.7 A probe answered with an authentication failure (401) appends to `executions.ndjson`, beside its spend row, a `check` row of `seat:<id>:credential` that found the credential refused, with the credential's full hash. While the condition does not stop the seat, that row counts
       as one occurrence of the seat's credential condition, opening it at #101's recurrence
       threshold; while the condition stops the seat, the row counts as nothing, as #228's *In a
-      stopped scope, only probe runs settle its condition* has it. A seat probe appends no probe
-      row (*A seat probe writes no probe row*). Where a read of the log
+      stopped scope, only probe runs settle its condition* has it. A seat probe appends no row of kind `probe`, the row by which an Igor takes a condition's probe item (*A seat probe writes no probe row*). Where a read of the log
       made after the probe's answer shows any refusal counting toward the condition, open or not, a
       probe that gets a `rate_limit_event` appends a check row of `seat:<id>:credential` that found
       the condition not holding (`met: false`). Before the condition opens, that row sets the count
@@ -375,8 +362,7 @@
       whose credential condition is open. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the overage
       exclusion. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
-      while the condition stops the seat is no occurrence and enters no judgement; no probe
-      appends a probe row; a probe that gets an event clears the open condition, and
+      while the condition stops the seat is no occurrence and no `judgement` row names it; no seat probe appends a row of kind `probe`; a probe that gets an event clears the open condition, and
       its reading is recorded; a probe that gets an event between the second refusal and the third
       keeps the condition from opening; one that gets neither an event nor a 401 there lets the third
       refusal open it; a probe that gets an event on a seat with no refusal counting appends no check
@@ -385,7 +371,7 @@
       the condition will next be tested names the end of its cooldown, or the seat's next hourly
       probe where that is sooner and the seat names a token. Tests: the three scenarios of
       `stuck-conditions`' *An open credential condition's next test may be a seat probe*
-- [ ] 6.7a Word the count of refusals for runs and seat probes alike (`stuck-conditions`' *The
+- [x] 6.7a Word the count of refusals for runs and seat probes alike (`stuck-conditions`' *The
       refusals reported for a credential include a seat probe's*). `Condition.count` already holds
       the figure once 6.7's `check` rows count, so only words change. Make the replacements below,
       the new words **verbatim** except that `times` becomes `time` where the count is 1. Leave the
@@ -407,15 +393,14 @@
       read' to expect the new words; add one test for each scenario of *The refusals reported for a
       credential include a seat probe's*, and one in which a refused run and a refused seat probe,
       short of the threshold, are reported as `refused 2 times in a row`
-- [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
+- [x] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
       container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as the
-      requirement *The state directory is found from the environment* finds it, as #216
-      (`lore-search`) also defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
-      the probe is made for no role. Until #175's code runs workers as a separate Unix user, a
-      worker runs as the Igor's user and could plant a file in any directory the check walks,
-      from the probe's two up to `<state dir>`, between the check and the spawn; build and run the probe anyway, since such a worker can already read
+      requirement *The state directory is found from the environment* finds it, and `<role>` is the role of the `igor serve` process making the probe, though
+      the probe is made for no role. #216 (`lore-search`) finds the state directory the same way, in its
+      delta to the `graceful-handoff` spec. Until #175's code runs workers as a separate Unix user, a
+      worker runs as the Igor's user and could plant a file in any directory that the check described below walks, from the probe's two up to `<state dir>`, between the check and the spawn; build and run the probe anyway, since such a worker can already read
       the Igor's seat tokens. Create `<state dir>/probes` and
       `<state dir>/probes/<role>` with mode `0700` where either is missing. One new
       directory is the probe's working directory, the other its `HOME`. Remove
@@ -437,9 +422,7 @@
       open to passing and closed to listing: its worker users
       reach their own trees below the directory, and its `igor serve` refuses to start where a
       worker user can list the directory.
-      Tests: both directories are in `<state dir>/probes/<role>`, a start leaves the probe
-      directories of a live process alone, of its own role or another, and neither is under the system's
-      temporary directory; both are gone after the probe exits, and a start removes ones a crash
+      Tests: both directories are in `<state dir>/probes/<role>` and neither is under the system's temporary directory; a start leaves the probe directories of a live process alone, of its own role or another; both are gone after the probe exits, and a start removes ones a crash
       left; an ancestor that is group-writable, one that is world-writable with the sticky bit as
       `/tmp` is, one owned by another user, and one holding a `CLAUDE.md` each refuse the probe;
       a refused probe writes the spend row but no observation and no check row, and is not retried

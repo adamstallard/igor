@@ -288,9 +288,24 @@ describe('a stopped scope counts nothing but its probes', () => {
   })
 
   // @scenario stuck-conditions: A check row that clears nothing counts as nothing
-  it.each([true, false])('not a check, met %s', (saw) => {
-    const check: SpendRecord = { id: 'k', at: at(100), kind: 'check', key: SEAT, met: saw, ...(saw ? { discriminator: 'A' } : {}) }
+  it('not a check that met the condition', () => {
+    const check: SpendRecord = { id: 'k', at: at(100), kind: 'check', key: SEAT, met: true, discriminator: 'A' }
     expect(seat([...refusedOpen, check])).toEqual(seat(refusedOpen))
+  })
+
+  // @scenario stuck-conditions: A seat probe that gets an event clears the condition
+  it('but a check that found a seat\'s credential accepted clears the condition at once', () => {
+    const check: SpendRecord = { id: 'k', at: at(100), kind: 'check', key: SEAT, met: false, discriminator: 'A' }
+    expect(seat([...refusedOpen, check])).toBeUndefined()
+  })
+
+  it('and such a check of any other condition of a seat clears nothing', () => {
+    const KEY = 'seat:fleet:commands'
+    const open = refusedOpen.map((row) => ({ ...row, cures: [KEY] }))
+    const other = (rows: SpendRecord[]) => conditionOf(rows, KEY, CONDITION_DEFAULTS, NOW, 'A')
+    const check: SpendRecord = { id: 'k', at: at(100), kind: 'check', key: KEY, met: false, discriminator: 'A' }
+    expect(other(open)).toBeDefined()
+    expect(other([...open, check])).toEqual(other(open))
   })
 
   // @scenario stuck-conditions: A token check inside a stop clears at once or counts as nothing
