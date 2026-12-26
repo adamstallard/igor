@@ -312,16 +312,19 @@ whole change before any hunt. The *state branch* is where Igor records each item
     measured, by task 0.21.
     *Rejected:* a second step given the first turn's goals file, with no resume, the fallback
     this change had kept for a reset that deleted the session.
-49. **`skills` is declared, with its merge kind, in a `role-config` requirement of its own.**
+49. **`skills` is declared in a requirement of the `role-config` capability that holds it
+    alone, with its merge kind: how its values combine across role files, here by append.**
+    This change adds that requirement, *A role declares the skills its worker uses*.
     #140's (`directed-interaction`) *A role file accepts each key a capability declares* lets any
     capability add a role-file key by declaring it, with its merge kind, in a requirement of its
-    own. #140 archives before this change (issue #204), so its rule is in force when this change
-    relies on it.
+    own. #140 archives before this change, so that rule is already in `openspec/specs/` when
+    this change's requirement joins it.
     *Rejected:* restating *A role declares its sources, lane, behaviour, permissions, and
     reviewers* and *Merge semantics differ by field kind* in this change's delta with `skills`
-    added. Such a copy replaces the whole requirement when this change archives,
-    so it would have to hold what every other change adds to that requirement, and it would list
-    every key a role file may set, a list #140 lets each capability add to on its own.
+    added. Each copy replaces the whole of the requirement it restates when this change
+    archives, so it would have to hold what every other change adds to that requirement. The
+    copies would also list every key a role file may set, where #140 lets each capability add
+    its key to that list from a requirement of its own.
 
 **Reported to other changes**, not edited here:
 
@@ -342,9 +345,11 @@ whole change before any hunt. The *state branch* is where Igor records each item
 - **#188** and **#190** each label a logged model call `worker`, `bug-hunter` or `prose`, in
   #188's action log and #190's Commands run row. The cold reader's, the answers' and the
   triages' calls, which this change adds, fit none of the three; both are to add labels.
-- **#190** is to remove this change's *Until review-evidence is built, the opening block links
-  the item* when it archives, since issue #204 archives this change first and #190's delta,
-  which only adds, would otherwise leave two definitions of the opening block in force.
+- **#190**'s delta is to remove this change's requirement *Until review-evidence is built, the
+  opening block links the item*, so that the requirement leaves the specs when #190 archives,
+  in the pull request that completes #190's code. This change archives first, and #190's delta
+  holds only added requirements, so without the removal two definitions of the opening block
+  would be in force.
 - **#150**'s reply after a revision is to carry what changed, where a model writes it, as signed
   text, and the code-assembled list of answered requests unsigned (decision 43). Where the signed text sits in the reply, so that
   `prose verify-post` runs on exactly that span, is #150's to say, as decision 9 says it for a
