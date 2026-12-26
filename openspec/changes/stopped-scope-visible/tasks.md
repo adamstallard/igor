@@ -5,7 +5,7 @@
       read those fields.
 - [x] 0.2 `condition-backoff` has archived, so this change's `stuck-conditions` delta adds to an
       in-force spec
-- [ ] 0.3 This change is archived before #208 (`lore-pull`) is, as issue #204 orders
+- [ ] 0.3 Archive this change before the change `lore-pull` (pull request #208), which builds on it
 - [ ] 0.4 Build section 3 only once the code of #143 and of #171 is built. The seat's line in
       `igor budget` adds to #143's headroom for each window and to #171's unreadable and
       not-checked lines, and it names #171's read-cleared conditions. Build
