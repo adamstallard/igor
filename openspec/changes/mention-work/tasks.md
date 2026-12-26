@@ -65,10 +65,9 @@
       mention waiting as `directed-interaction`'s task 3.3a has an answer-only run on a probe item do; one that
       marks the mention unanswerable marks it as `directed-interaction`'s task 3.3c does. A
       handoff from a run a mention started that holds a claim, adopted or its own, links the
-      mention unless the run's outcome leaves the mention waiting. A run left to be started over
-      (*A run that ends to be started over leaves its mention waiting*: a step its `igor serve`
-      process could not take, as where the consistency read of `spec-driven-phases` (#150) waits for a seat longer than that change
-      lets it wait) posts no
+      mention unless the run's outcome leaves the mention waiting. *A run that ends to be started over leaves its mention waiting* defines a run left to be started over. Such a run ended because its `igor serve`
+      process could not take the run's next step, as where a two-phase run of `follow-the-two-gate-workflow` (#150) needs a seat for the model call that reads its work against the specs, and waits for one longer than that change
+      lets it wait. It posts no
       reply at all, neither an answer nor `directed-interaction`'s failure line, and where the rule
       that ended it has it post a handoff on its item, that handoff does not link the mention. Where a condition's stop ends a run doing work,
       or the run's read of the execution log for such a stop fails just before a publishing write, `stuck-conditions` (#228)
