@@ -710,7 +710,8 @@ that it is.
 Watermarks and seen-item records are an efficiency measure, not a correctness mechanism. **The
 tracker is the source of truth for what is claimed.** An Igor that loses its state re-examines
 an old item, finds it assigned or closed, and skips — so losing state costs API calls and
-triage tokens, never a duplicate claim.
+triage tokens, and some mentions waiting for an answer, those the `directed-interaction` spec
+names, never a duplicate claim.
 
 **It lives on an orphan branch of the destination**, not on `main` and not on a laptop. The
 generalisation: **machine output goes in a machine venue on every surface** — its own channel
@@ -766,10 +767,11 @@ still starts 150 seconds below the watermark, to cover GitHub listing a change l
 its earlier time. It has one bounded exception: while the lore store is public, a new mention
 whose repository's visibility cannot be read holds the watermark below it, because putting it in
 the waiting set would write it to the public state branch before anyone knows whether its
-repository is public. After 24 hours of failed reads the source moves past it, writing no record. `directed-interaction`'s decision record gives the reasoning and how its TLA+
-model shows no mention lost beyond what a lost state branch costs. The model leaves out visibility, so
-it does not cover the two public-store releases: a private repository's mention, and one whose
-visibility stays unreadable for 24 hours.
+repository is public. After 24 hours of failed reads the source moves past it, writing no record, and it
+drops a mention in a private repository the same way at once. `directed-interaction`'s decision record gives the reasoning and how its TLA+
+model shows no mention lost beyond what a lost state branch costs. The model's run-over-time
+specification, `Spec`, leaves out visibility; a second specification in the same module,
+`PathSpec`, checks what one cycle does with each of those two mentions.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to
@@ -1167,15 +1169,26 @@ self-directed discovery is the novel part, not the only part.
   wherever it can: when none of the role's seats, the model subscriptions the role pays
   with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
   role that is paused, or has spent its `conversation_share`, the share it may spend answering,
-  posts a fixed reply saying which of the two holds. Silence is the worst available response, yet some cases stay
-  silent; four are listed next, and `directed-interaction` gives the rest. One is a role that has spent its overall `budget_share`, as opposed to a role whose
-  seats have no headroom: igor's budget code computes no hour for it, and the role's process, under
-  `directed-interaction`, posts no seat reply that cannot name an hour. Another is a role configured with `conversation_share: 0`,
-  which has turned answering off, unlike a role that has spent a nonzero share. A mention whose
-  author's write access could not be read waits with no reply, since only a confirmed writer is
-  told anything, and a mention in a private repository gets none while the lore store is public,
-  since `visibility-guard` keeps an Igor whose store is public from working a private
-  repository, so that its words stay off the public state branch. No model writes the fixed replies, so they spend nothing
+  posts a fixed reply saying which of the two holds. Silence is the worst available response, yet
+  these five cases stay silent, among others `directed-interaction` lists:
+  1. A mention to a role that has spent its overall `budget_share`, as opposed to one whose seats
+     have no headroom: igor's budget code does not compute when a spent share returns, and the
+     role's process, under `directed-interaction`, posts the seat reply only where it can state
+     that hour, so it posts none.
+  2. A mention to a role configured with `conversation_share: 0`, which has turned answering off,
+     unlike a role that has spent a nonzero share.
+  3. A mention that waits only because the role's own runs under way fill every worker slot, or
+     every seat the role could otherwise spend: it waits its turn without a reply, since each run
+     frees its slot or seat when it ends, usually within minutes, while a seat out of headroom
+     returns only when its window resets.
+  4. A mention whose author's write access could not be read, since only a confirmed writer is
+     told anything.
+  5. A mention in a private repository while the lore store is public: `visibility-guard` keeps
+     an Igor whose store is public from working a private repository, so that the repository's
+     words stay off the public state branch, and so the role takes no such mention at all and
+     posts nothing on it.
+
+  No model writes the fixed replies, so they spend nothing
   (`directed-interaction`).
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a

@@ -3,16 +3,27 @@
 ### Requirement: A tracker adapter reads a mention by its id
 
 A tracker adapter for a surface with repositories SHALL read one mention by its id, returning its
-author, whether the author is a bot account, its text, and its item's state, or that the read
-failed. On GitHub a read answering with a redirect, as a transferred issue's old address does,
-SHALL count as failed, and a mention in an item's body, which has no id of its own, SHALL be read
-at its item's address.
+author, whether that author is a bot account, and the mention's text, or that the read failed. A
+mention in an item's body, which has no id of its own, SHALL be read at its item's address.
 
-#### Scenario: A mention read by its id gives its author, text and item state
+#### Scenario: A mention read by its id gives its author and text
 
 - **WHEN** the adapter reads a comment mentioning the Igor by the comment's id
-- **THEN** it returns the comment's author, whether that author is a bot account, the comment's
-  text, and whether its item is open
+- **THEN** it returns the comment's author, whether that author is a bot account, and the comment's
+  text
+
+### Requirement: A read of a mention follows only a renamed repository's redirect
+
+On GitHub, a tracker adapter's read of a mention SHALL follow a redirect, and SHALL keep what it
+reads only where the item it reaches is in the repository the mention was in, by GitHub's
+repository id, which a rename keeps. A read that reaches another repository, as a transferred
+issue's old address does, SHALL count as failed.
+
+#### Scenario: A mention in a renamed repository is still read
+
+- **WHEN** the adapter reads a mention whose repository was renamed since the mention was posted
+- **THEN** the read of the old address answers with a redirect, which the adapter follows to an
+  item in the same repository, by id, and it returns the mention's author and text
 
 #### Scenario: A mention in a transferred issue's body fails its read
 
@@ -24,32 +35,23 @@ at its item's address.
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
 A tracker adapter for a surface with repositories SHALL return the items in given repositories on
-which the Igor's account is mentioned, in a comment, a line comment, a review or the item's
-body, with the id,
-link, author, author's numeric id and text of each mention. Each mention SHALL arrive as its own
-candidate, several on one item too, those fields its requester, and its `updatedAt` the time the
-comment or body holding it last changed or, for a review, was submitted, even if edited since.
+which the Igor's account is mentioned, in a comment, a line comment, a review or the item's body,
+each mention its own candidate. A mention's requester, the record its candidate carries of what asked,
+SHALL be the id and link of the comment, review or body that holds it, the mention's author, that author's numeric id, whether that author is a bot account, and the
+mention's text.
 
 #### Scenario: A mention arrives with its requester
 
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
-  id and text as its requester
+  id, whether that author is a bot account, and text as its requester
+- **AND** the author's numeric id is what *An Igor knows its own bot account* compares with the
+  Igor's own, so the Igor tells a mention its own bot wrote from anyone else's
 
 #### Scenario: A mention in a pull request's line comment arrives
 
 - **WHEN** a person mentions the Igor in a comment on a line of a pull request's diff
 - **THEN** the adapter returns the pull request, with that line comment as the mention
-
-#### Scenario: A mention's candidate carries its own time
-
-- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
-- **THEN** the mention's candidate has 10:00 as its `updatedAt`
-
-#### Scenario: A review's mention carries its submission time
-
-- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
-- **THEN** the mention's candidate has 10:00 as its `updatedAt`
 
 #### Scenario: Two mentions on one item in one read
 
@@ -68,19 +70,49 @@ comment or body holding it last changed or, for a review, was submitted, even if
 - **THEN** the adapter returns the issue, with the issue's id and link, its author and the
   author's numeric id, and its body's text as its requester
 
+
+### Requirement: A mention's `updatedAt` is when its text last changed
+
+A mention's candidate SHALL carry as its `updatedAt` the time its text last changed, not its
+item's, since `work-triage` drops a candidate sharing its `updatedAt` with one its source triaged
+that cycle: for a comment, a line comment or a body, its `updated_at`; for a review, GraphQL's
+`lastEditedAt`, or its submission time if never edited.
+
+#### Scenario: A mention's candidate carries its own time
+
+- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
+#### Scenario: A review's mention carries its last edit time
+
+- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
+- **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
 ### Requirement: A mention is found by reading the repositories, not by search
 
-A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
-reviews and item bodies changed on the given repositories since a time its caller gives. It SHALL
-match `@` and the Igor's account name, in any case, less any `[bot]` suffix, with no letter, digit
-or `_` just before the `@`, nor a letter, digit or hyphen just after the name, and not in a quoted
-line or in code. It SHALL NOT rely on the surface's search, which found none for an App's bot
-account.
+A tracker adapter for a surface with repositories SHALL find a mention by listing the items, in the
+repositories its caller gives, last updated after the time its caller gives, and reading
+their changed comments, reviews and bodies, matching each as *What counts as a mention of the
+Igor* says. It SHALL NOT use the surface's search, which finds
+no mention of an App's bot account.
 
 #### Scenario: A mention of an App's account is found
 
 - **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@acme-backend fix this`
 - **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A mention added by editing a review is found
+
+- **WHEN** a person edits the body of a review submitted earlier, adding `@acme-backend` to it
+- **THEN** the adapter returns the pull request, with that review as its requester, since the edit
+  moved the pull request's `updated_at` to the edit's time
+
+### Requirement: What counts as a mention of the Igor
+
+A text SHALL mention the Igor where it holds `@` and the Igor's account name, in any letter case,
+less any `[bot]` suffix. No letter, digit or `_` may come just before the `@`, which would make the
+`@` part of a word. No letter, digit or hyphen may come just after the name, which would make a
+longer account name. An `@` inside a URL, a quoted line (one starting `>`), or inline or fenced code
+SHALL NOT count.
 
 #### Scenario: A mention in other letter case is found
 
@@ -104,7 +136,6 @@ account.
 - **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
   `acme-backend[bot]`
 - **THEN** the adapter does not return the item for that comment
-
 ### Requirement: A tracker adapter reads whether a party may write to a repository
 
 A tracker adapter for a surface with repositories SHALL report whether a party has write access to
@@ -143,6 +174,11 @@ in code or a URL.
 
 - **WHEN** a reply or an issue body the adapter posts quotes `@alice`
 - **THEN** it shows the name, and Alice is not notified
+
+#### Scenario: A mention in an issue's title notifies nobody
+
+- **WHEN** an issue the adapter opens has `@alice` in its title
+- **THEN** no notification reaches `alice`
 
 #### Scenario: A team mention notifies nobody
 

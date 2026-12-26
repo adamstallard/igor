@@ -1,27 +1,21 @@
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
+Builds on: redact-state-branch (adamstallard/igor#217)
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: pinned-skills (adamstallard/igor#174)
-Builds on: one-process-per-role (adamstallard/igor#242)
-Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
 Builds on: seat-files (adamstallard/igor#171)
+Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 
-Every change listed archives before this one, in the order #204 sets. #175, #174, #242 and #220
-add requirements this change cites; #143, #113, #171 and #82 are listed because #220 builds on
-them.
+Every change the `Builds on:` lines above name is ahead of this one in the order the open changes archive in.
 
-`probe-claim` (#228) archives before this change. #242 does too, in the archive order issue
-#204 sets: task 3.3 reads #242's serving record, which says which process serves a role, to tell
-whether the process that started an answering run still runs. `provenance-names-its-source`
-(#100) archives before this change too: *An answer-only run gets lore only from its item's
-repository or a public one* reads the `source` field that #100 adds to each provenance item. This change adds to `stuck-conditions` *An answer-only probe
-item is taken without a claim*, an exception to #228's *Exactly one Igor takes a due probe, decided
-by the log after it writes*, so that a mention held back while a condition pauses the role, and
-answered without a claim, can still be a condition's probe. Unlike `core-igor-loop` below, which is
-archived, `probe-claim` is an open change whose rule this one cites.
+#228, #174, #242, #143, #171, #220 and #100 add or rewrite requirements, terms or fields this change
+cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three
+are listed because another listed change needs them applied first: #175 for #242, #113 for #171,
+and #82 for #220.
 
 ## Why
 
@@ -157,18 +151,21 @@ Explicitly out of scope:
 
 - `directed-interaction`: learning it was addressed through a mentions source; replying to
   people with write access on the artifact and to no one else; treating everything ingested as
-  data; bounding conversation by budget rather than by a count; and asking rather than guessing.
+  data; bounding conversation by budget rather than by a count; asking the mention's author rather
+  than guessing at an unclear request; and answering, with no claim, on items that triage would
+  not take on as work.
 
 ### Modified Capabilities
 
 - `work-triage`: gains a second entry point. A candidate arrives from a mention rather than from
   discovery, carries its requester, and is ordered ahead of discovered work by being its own
-  source listed first. A mention that gets only an answer gets past the skips of held, closed and
-  in-flight items, and bypasses the lane and the model stage. While every seat serving the role is
-  held, the only comments posted on a candidate are the fixed replies to a mention held back for a
-  seat or a pause.
-- `role-config`: a role file gains `conversation_share` and `requester_share`.
-- `work-claiming`: a reply to a mention is posted without a claim.
+  source listed first. A mention that gets only an answer bypasses the lane (the role's filter on which items it
+  works) and triage's model stage.
+- `role-config`: a role file accepts each key another requirement declares for role files, merged
+  by the kind that requirement names, in place of one list of every key. This change declares
+  `conversation_share` and `requester_share` in `directed-interaction`.
+
+
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and posts replies in which no
   `@` notifies anybody, by a rule that also covers the issues `mention-work` has the adapter open.

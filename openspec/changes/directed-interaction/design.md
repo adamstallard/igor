@@ -1,27 +1,3 @@
-## Open Questions
-
-### Whether an installation token reads write access for a collaborator who has it
-
-The mentions source reads a mention's author's write access from `user.permissions.push` with
-the role's App installation token. That token has read an admin, as `permission: admin`, and a
-non-collaborator: on 2026-12-13 the igor-generalist App's token read `octocat` on
-igor-throwaway-tests as `permission: none`, `role_name` empty and every entry of
-`user.permissions`, `push` included, `false`. A collaborator with write access only has not been
-read; task 2.0c reads one. If the token reads such a collaborator as `push: false`, their
-mentions are ignored as a stranger's, with nothing held or reported. If the read errors instead,
-each of their mentions is held and then released unanswered after 24 hours, named in the cycle
-report. Either way the fallback is to read the collaborator list instead.
-*Recommended:* measure before task 2.1 is built.
-
-### Whether editing a review's body lists its pull request in `issues?since=`
-
-The mentions source finds a mention added by an edit through `issues?since=`, which a comment edit
-was measured to reach. REST gives a review only `submitted_at`, so a review edit carries no time of
-its own, and whether it moves its pull request's `updated_at` is unmeasured; task 1.0a measures it.
-If it does not, nothing is built for it: a mention added by editing a review is missed until the
-person mentions the Igor again, and nothing reports the miss, since the source never sees the
-mention.
-
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -39,9 +15,33 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   decisions.md). On 2026-12-05 `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist`
   returned the App's three issues and its pull request, so the repositories holding what the
   Igor opened are found by search (task 1.2e).
-- **The permission read**, for *Authority to instruct is write access on the artifact*. An
-  installation token read an admin on 2026-12-05 and a non-collaborator on 2026-12-13, as the
-  open question above gives; a collaborator with write access only waits on task 2.0c.
+- **A review edit**, for *A mention is found by reading the repositories, not by search* and *An
+  Igor learns it was addressed by being mentioned*. REST gives a review only `submitted_at`, so a
+  review edit carries no time of its own. On 2026-12-20 a person with admin access edited, in
+  GitHub's web interface, the body of review 6427796525, which the igor-generalist App had posted on PR 11 of
+  igor-throwaway-tests at 02:30:17Z, to add an `@` mention. A read at 03:33:51Z showed
+  the review's `lastEditedAt` at 03:33:19Z, where it had been null; the pull request's `updated_at`
+  at 03:33:19Z in REST and GraphQL, where an earlier edit of its description had left 03:19:27Z;
+  and `issues?state=all&since=2026-12-20T03:20:00Z` listing the pull request at 03:33:19Z. So a
+  review edit moves its pull request's `updated_at` to the edit's time, and the source, which reads
+  every review body on a pull request it lists, finds a mention the edit added. The edit recorded
+  no new `mentioned` event, perhaps because the App's bot account had been mentioned on that pull
+  request before; either way an added mention can record none, so the source reads no timeline
+  events to find mentions.
+- **A commit made in the web interface**, for *An answer runs no commands on code from a fork or
+  a bot*. On 2026-12-19 the REST read of commit 7d969cd6 in adamstallard/igor, the merge of pull
+  request #245 into `main` made in GitHub's web interface, gave committer login `web-flow`, and a
+  permission read of `web-flow` on that repository gave `permission: read` and `push: false`. An
+  "Update branch" merge into a pull request's own branch was not measured, and is taken to name
+  `web-flow` the same way. The rule checks a commit's author and its committer, each of which must
+  be the App or a writer, so a pull request holding such a commit runs no commands when answered.
+- **The permission read**, for *Authority to instruct is write access on the artifact*. The
+  igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
+  as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
+  none` with every entry of `user.permissions`, `push` included, `false`; and a collaborator with
+  write access only on adamstallard/shared-skills on 2026-12-19, as `permission: write`, `role_name: write` and
+  `user.permissions.push: true`. So the token reads `push` as `true` for write access and `false`
+  without it; the admin read recorded only `permission`.
 - **A transferred issue**, for *A waiting mention no run can answer is released*. On 2026-12-13,
   issue 52 of igor-throwaway-tests, with one comment, was transferred to a second private
   throwaway repository, where it became issue 1. A REST read of the issue at its old address
@@ -89,12 +89,17 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
+Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run keeps it from posting only when the run reads for the stop at its end, which is acceptable
+only if such runs are short. Task 3.3g measures how long they last once they exist. If the
+longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a
+`work-claiming` stop on its item, whoever does task 3.3g files an issue to have answer-only runs
+also look for a stop at that interval.
 
 ## Built after #220
 
 An answering run's transcript carries the mention's words to the state branch, as `task-execution`
 records every worker's, so a mention made in a private repository could reach a state branch in a
-public one. #220 archives before this change in the archive order issue #204 sets, which code is
-also built in, so this change is built after #220's code. #220's *Nothing from a private
+public one. #220 is ahead of this change in the order the open changes archive in, and each change's
+code is built in that order too, so this change's code is built after #220's. #220's *Nothing from a private
 repository is written to a public state branch* then withholds a private repository's words from
 a public state branch.

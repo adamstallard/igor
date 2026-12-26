@@ -11,8 +11,9 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 #### Scenario: An answer-only probe item whose row decides is taken
 
 - **WHEN** the item an answer-only run answers is a condition's probe item, and its Igor's
-  reread of the log after its probe row lands shows that row deciding, and shows no run row
-  of the cooldown that met the condition or counts as clearing it
+  reread of the log after its probe row lands shows its row deciding for each key, and shows
+  no probe run row from the condition's current cooldown that met the condition again or counted
+  as clearing it
 - **THEN** its Igor takes the item and posts the answer, with no claim, and its run row
   names each of its probe rows, one for each condition key it bid on
 
@@ -24,13 +25,58 @@ so that its Igor takes the item on that requirement's checks of the log alone.
   probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
   void row the probe row it ends* defines a void row
 
-### Requirement: A refused-command condition stops no run that claims nothing
+### Requirement: A run that claims nothing is held to every condition but a refused command's
 
-A refused-command condition SHALL neither stop its scope from starting a run that claims no item,
-such as an answer-only run, nor end one under way: for such a run, that condition's stop is an
-exception to *A stop ends the runs under way in its scope, unpublished, and they start over*, *A run
-under way rereads the log once per keepalive interval* and *A run rechecks the stop just before each
-write outside the execution log*. Every other condition SHALL apply to such a run as to any run.
+A condition SHALL govern a run that claims no item, such as an answer-only run, as it does a
+claimed one, save as *A refused-command condition does not govern a run that claims nothing*
+says: the condition stops such a run starting where it stops its scope taking items, save the
+condition's own probe run, which it lets start, and ends such a run under way where it would end a claimed one. *A claimless run's fault counts toward its
+condition* says how such a run's fault counts toward a condition.
+
+#### Scenario: A condition on every seat a role answers on stops an answer-only run
+
+- **WHEN** a condition about an unset seat token stops every seat a role could answer on, and
+  someone with write access mentions the Igor
+- **THEN** no answer-only run starts for the mention while the condition is open
+
+#### Scenario: A condition on the whole Igor stops an answer-only run
+
+- **WHEN** the Igor's App credential is refused, opening the Igor-scoped condition, and someone
+  with write access mentions the Igor
+- **THEN** no answer-only run starts for the mention while the condition is open
+
+### Requirement: An answer-only run rechecks the log before it posts
+
+The read of the log that *A run rechecks the stop just before each write that publishes its work*
+requires SHALL be made just before an answer-only run's reply, and just before the failure reply it
+posts where it could not answer. Where the read shows a condition's stop, neither SHALL be posted.
+
+#### Scenario: A stop read just before a failure reply keeps it from being posted
+
+- **WHEN** an answer-only run has failed because its seat's token is unset, and its read of the log
+  just before its failure reply shows a condition stopping that seat
+- **THEN** the run posts no reply, and its mention waits to be answered later
+
+### Requirement: A claimless run's fault counts toward its condition
+
+A cure-key fault other than a refused command's that a run claiming no item meets, even before
+its worker starts, SHALL go on its row and count toward its key's condition as a handoff does, an
+exception to *A condition that recurs stops the affected scope from taking new work*, which otherwise counts a run's fault only on a handoff.
+
+#### Scenario: Answers that fail on an unset token open the seat's condition
+
+- **WHEN** answer-only runs on a seat fail because its token is unset, as often as the recurrence
+  threshold
+- **THEN** each run's row carries the seat's cure key
+- **AND** the seat's condition opens, and the seat takes no new item
+
+### Requirement: A refused-command condition does not govern a run that claims nothing
+
+A refused-command condition SHALL neither stop a run that claims no item from starting nor end one
+under way, an exception to this capability's *A stop ends the runs under way in its scope as
+handoffs*, *A run under way rereads the log once per keepalive interval* and *A run rechecks the
+stop just before each write that publishes its work*: such a run still rereads and rechecks, but a
+refused-command condition it finds neither stops nor ends it.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 
@@ -46,12 +92,13 @@ write outside the execution log*. Every other condition SHALL apply to such a ru
 - **THEN** the run's reread of the execution log or its check before posting shows the seat's
   condition, and it ends without posting, and its mention waits
 
-### Requirement: A run that claims nothing is no evidence about a refused command
+### Requirement: A claimless run's row does not open a refused-command condition
 
-A run row of a run that claims no item SHALL neither count toward a refused-command condition nor
-reset its count of recurrences, since such a run need not run the role's commands. Once the
-condition stops the scope, *In a stopped scope, only probe runs settle its condition* already has
-the row count as nothing; this rule covers the rows filed before it opens.
+The row of a run that claims no item, filed before a refused-command condition opens, SHALL
+neither count toward that command's condition nor reset its count, so answers alone never open
+it. One filed while the
+condition stops the scope counts as *In a stopped scope, only probe runs settle its condition*
+says, which counts only a probe run's row.
 
 #### Scenario: An answer refused a command does not count toward opening its condition
 
@@ -66,38 +113,3 @@ the row count as nothing; this rule covers the rows filed before it opens.
   that command
 - **THEN** the answer's row does not reset the count, as a run row that does not meet a key
   otherwise would, and the next claimed run that hands its item back naming that key adds to it
-
-### Requirement: A condition that stops a scope stops its runs that claim nothing
-
-Where *A condition that recurs stops the affected scope from taking new work* stops a scope, such
-as a seat, a role, an instance or the whole Igor, from taking new items, the condition SHALL also
-stop it starting a run that claims no item, such as an answer-only run, save the run that tests
-the condition as its probe, and save where *A refused-command condition stops no run that claims
-nothing* exempts the run.
-
-#### Scenario: A condition on every seat a role answers on stops an answer-only run
-
-- **WHEN** a condition about an unset seat token stops every seat a role could answer on, and
-  someone with write access mentions the Igor
-- **THEN** no answer-only run starts for the mention while the condition is open
-
-#### Scenario: A condition on the whole Igor stops an answer-only run
-
-- **WHEN** the Igor's App credential is refused, opening the Igor-scoped condition, and someone
-  with write access mentions the Igor
-- **THEN** no answer-only run starts for the mention while the condition is open
-
-### Requirement: A failed run that claims nothing counts toward the condition on its fault
-
-A run that claims no item and fails on a fault with a cure key, even before starting any worker,
-SHALL put that key on its run row, not on any start or end record, which readers counting runs
-skip, and the row SHALL count toward
-the condition on that key as a claimed run's handoff naming that key counts, save as *A run that
-claims nothing is no evidence about a refused command* says.
-
-#### Scenario: Answers that fail on an unset token open the seat's condition
-
-- **WHEN** answer-only runs on a seat fail because its token is unset, as often as the recurrence
-  threshold, and no handoff records that key
-- **THEN** each run's row, not its start or end record, carries the seat's cure key
-- **AND** the seat's condition opens, and the seat takes no new item
