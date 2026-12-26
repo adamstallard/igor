@@ -427,11 +427,11 @@ rest.
     handling by `claude -p` is unmeasured.
 21. **Some citations come into force after this change archives.** This change cites #171's *A
     spend with no seat behind it is not made*, #82's *A process that refuses to start exits with
-    status 78*, and #153's prose pass and bug hunt. Issue
-    [#204](https://github.com/adamstallard/igor/issues/204)
-    records the order in which the changes archive. It puts #171, #82 and #153 after this change and accepts
-    these citations, so each comes into force when its change archives. It puts #143 and #217
-    before this change, so the citations of #143 (decision 32) and #217 (decision 29) are in force
+    status 78*, and #153's prose pass and bug hunt. The three changes just named archive after this change, so each
+    requirement cited from them comes into force only when the change that states it archives. Issue
+    [#204](https://github.com/adamstallard/igor/issues/204) lists the citations of later changes
+    that Adam has allowed, and these are among them. #143 and #217 archive
+    before this change, so the requirements cited from #143 (decision 32) and #217 (decision 29) are in force
     by the time this change archives.
 22. **In same-user mode the worker is not isolated from the person Igor runs as.** This is a
     Constraint in the decision record (`openspec/specs/pinned-skills/decisions.md`): the worker
@@ -494,8 +494,11 @@ rest.
     every credential the Igor knows*. Why the copy is redacted is the decision record's Rationale
     for *The worker's session log outlives the reset*. *Rejected:* keeping no copy, which loses the
     record decision 26 keeps.
-30. **#171's code is built before this change's**, although #204's archive order puts this change
-    first. #204's build order is #217, #113, #171, #175, #174 (this change). #171 comes first
+30. **#171's code is built before this change's**, although this change archives
+    before #171 does. The two orders can differ because archiving moves only a change's requirements
+    into `openspec/specs/`. Five changes' code is built in this order, after #143's (decision 32):
+    #217 (`redact-state-branch`), #113 (`check-a-lore-repository`, whose `igor doctor` #171 adds
+    checks to), #171, #175, then this change, which is #174. #171's code comes before this change's
     because this change's reset and startup check assume #171's rule that every call spends a
     seat. The seat-budget code this change's code meets is then #171's, under which every model
     call spends a seat's token. An organization with no seats then makes no model call until it
@@ -511,8 +514,9 @@ rest.
     home, for the reason in the decision record's Rationale for *The worker's home is its user's,
     or its run's*.
 32. **Igor's state directory is the one #143's *The state directory is found from the environment*
-    defines.** This change names no path itself, and uses the code #143 builds to find it. #143 is
-    built and archived before this change (#204).
+    defines.** This change names no path itself, and finds the directory with the code #143 builds.
+    #143's code is built before this change's and #143 archives before this change, so that code and
+    that requirement are there when this change uses them.
 33. **Every step's session log is copied before the next reset**: the worker's, those of #153's
     later model steps, and that of the further worker run #189 starts on the same item, each
     redacted with #217's `redact` as decision 29 has it. Every step's log is copied, not the

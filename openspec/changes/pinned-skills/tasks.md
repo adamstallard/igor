@@ -1,7 +1,9 @@
 ## 0. Before building
 
-**Build order:** #171's (`seat-files`) code is built before this change's (design.md, decision
-30), although issue #204's archive order puts this change first.
+**Build order:** start building this change only once #171's (`seat-files`) code is built, and
+with it the code of #217, #113 and #175, which also come before this change in the build order
+(design.md, decision 30). This change still archives before #171 does, which asks nothing of whoever
+builds it.
 
 - [x] 0.1 Run `claude -p --plugin-dir <dir>` against a plugin and ask the model to use
       `igor:<name>`. Record in `design.md` whether the skill runs, and which directory Claude
