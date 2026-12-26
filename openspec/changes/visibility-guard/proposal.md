@@ -106,9 +106,10 @@ guards lore entries only, and trusts a `publicStore` setting that can be out of 
 
 ## Impact
 
-- **Archive order:** after the changes it builds on, above. Issue #204 holds the whole order.
-  `lore-search` (#216) modifies *Transcripts and outcomes are captured to the state branch* too,
-  so it must build on this change and restate that requirement from this change's text.
+- **Archive order:** every change the `Builds on:` lines at the top of this file name is ahead
+  of this change in the order the open changes archive in.
+  `lore-search` (#216) comes after this change in that order and modifies *Transcripts and outcomes are captured to the state branch* too,
+  so `lore-search` must build on this change and restate that requirement from this change's text.
 - **Code:** the start path in `src/cli.ts` (`actAsApp`), the cycle in `src/loop.ts`, the
   state-branch writes and the pull request body in `src/execute.ts`, `scopeOf` in
   `src/conditions.ts`, and `igor doctor`'s checks once #113 builds them.

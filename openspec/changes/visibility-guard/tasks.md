@@ -1,7 +1,9 @@
 ## 0. Order and measurement
 
-- [ ] 0.1 Build and archive this change after the changes its proposal builds on: #143, #113,
-      #171 and #82. Issue #204 holds the whole order.
+- [ ] 0.1 Build this change's code after the code of the changes its proposal's `Builds on:`
+      lines name, and archive it after they have archived. They are
+      `read-seat-windows-from-the-stream` (#143), `check-a-lore-repository` (#113), `seat-files`
+      (#171) and `stopped-scope-visible` (#82); each number is the change's pull request.
 - [ ] 0.2 Measure whether a source's query can return an item of a repository other than the
       source's `repo`: on `main`, `src/github-adapter.ts` prefixes every query with
       `repo:<source.repo>`, and `normalizeIssue` sets each candidate's repository from the
