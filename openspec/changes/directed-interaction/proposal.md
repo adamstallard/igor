@@ -10,8 +10,7 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 
-Every change listed archives before this one, and the list follows the archive order
-that issue #204 sets.
+Every change the `Builds on:` lines above name is ahead of this one in the order the open changes archive in.
 
 #228, #174, #242, #143, #171, #220 and #100 add or rewrite requirements, terms or fields this change
 cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three

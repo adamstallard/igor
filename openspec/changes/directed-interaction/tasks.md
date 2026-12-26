@@ -221,8 +221,9 @@
 - [ ] 2.3 A mention without write access, other than a stop or a go-ahead, which `work-claiming`
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
-      hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
-      writer answers a deferral* archives, after this change and #257 in the archive order issue #204 sets; this change
+      hand-back (an item deferred until someone answers) under `work-triage`, until #141, the
+      change that adds *Only a writer answers a deferral*, archives. #141 comes after this change and
+      after `mention-work` (#257) in the order the open changes archive in; this change
       leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
       lets anyone other than the Igor that set it lift one. #141's rule limits lifting to writers, and
       a permission read shows an App's bot account without write access, so that rule closes the
@@ -458,17 +459,17 @@
       issue, and do or check each thing it lists, so that a duty another change places on this one
       is met before archiving
 - [ ] 9.1 This change's *A held mention is told why it waits, once for each cause* and *How a
-      held mention's causes are read* use #143's phrase *a seat it can spend*, written against
-      main as it will stand once the changes before this one in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. This change
+      held mention's causes are read* use #143's phrase *a seat it can spend*. Both requirements are
+      written against main as it will stand once every change ahead of this one in the order the open changes archive in
+      has archived. This change
       carries no `MODIFIED` copy of `role-config`'s *Timing values are configurable with stated
       defaults*, nor of any other capability's requirement: its fixed intervals are an exception
-      stated in *The mentions source's timings are fixed in code*. Just before archiving, archive the changes before this one in #204's
-      order onto a copy of main, and check that the phrase still means there what these
+      stated in *The mentions source's timings are fixed in code*. Just before archiving, take a scratch copy of main, run
+      `openspec archive` there for each change ahead of this one that main does not yet hold
+      archived, and check that *a seat it can spend* still means there what the two held-mention
       requirements assume, and that *Timing values are configurable with stated defaults* there
       still has the title the exception names
-- [ ] 9.4 #228 archives before this change in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
+- [ ] 9.4 #228 is ahead of this change in the order the open changes archive in. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim
       holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
       in `stuck-conditions`, *An answer-only probe item is taken without a claim*, whose Rationale
