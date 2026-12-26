@@ -526,18 +526,20 @@
 
 ## 8. Window length and schedule
 
-- [ ] 8.1 Keep `WINDOW_LENGTH` (`src/capacity.ts:73-76`) as two constants, five hours for the
-      session and seven days for the week (*A window's length and schedule are fixed in code*).
-      Replace the comments that cite the withdrawn change `scheduled-observation` on it in `src/capacity.ts` and
-      `test/capacity.test.ts` with that requirement
-- [ ] 8.2 Change `resetAnchor` (`src/capacity.ts:223-233`), `instanceBounds` (`:93`) and
-      `currentInstance` (`:360`) so that they work out other instances from one reset only for the week, and place
-      an instance of the session only from its own reset (*An instance is placed by its window's
-      schedule*). This affects the reported capacity only
-- [ ] 8.3 Tests: one reset of the week places its other instances; a reset of the session places
-      only its own; session resets four hours apart leave its length at five hours; a window
-      length in configuration is refused
-- [ ] 8.4 Test that a long gap between readings raises nothing and records nothing for the gap
+- [x] 8.1 Keep `WINDOW_LENGTH` in `src/capacity.ts` as one constant that holds two fixed lengths,
+      five hours for the session and seven days for the week (*A window's length and schedule are
+      fixed in code*). The comment on `WINDOW_LENGTH`, and a comment in `test/capacity.test.ts`,
+      cite the withdrawn change `scheduled-observation`: have each name that requirement instead
+- [x] 8.2 Change `currentInstance` in `src/capacity.ts`, and the code that calls it, so that one
+      stated reset places other instances only for the week. An instance of the session is placed
+      only from the reset that ends it (*An instance is placed by its window's schedule*).
+      `resetAnchor` and `instanceBounds` need no change. Only the spend and the reset reported
+      beside a capacity figure change, since the gate decides on readings
+- [x] 8.3 Tests: one reset of the week places its other instances; a reset of the session places
+      only the instance it ends; session resets four hours apart leave its length at five hours; a
+      window length in configuration is refused
+- [x] 8.4 Test that after a long gap between readings no fault is reported and no reading is
+      added for the gap
 
 ## 9. Withdrawing `igor observe` (phase two)
 

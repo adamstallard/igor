@@ -208,8 +208,8 @@ describe('resolving a reset phrase', () => {
   })
 })
 
-// One session instance: 16:30 → 21:30 on 15 Sep, the reset measured in
-// `scheduled-observation/design.md`.
+// One session instance: 16:30 → 21:30 on 15 Sep. A session lasts five hours, as `seat-budget`'s
+// *A window's length and schedule are fixed in code* has it.
 const INSTANCE_START = '2026-09-15T16:30:00.000Z'
 const INSTANCE_END = '2026-09-15T21:30:00.000Z'
 
@@ -494,46 +494,77 @@ describe('a declared capacity', () => {
   })
 })
 
-describe('the instance containing now, stepped from an observed reset', () => {
-  const SESSION = WINDOW_LENGTH['session']
+describe('the instance containing now, placed from one stated reset', () => {
   const RESET = '2026-09-13T14:00:00.000Z'
+  const WEEK_MS = 7 * 24 * 60 * 60_000
 
-  it('gives the observation’s own instance while now is still inside it', () => {
-    expect(currentInstance(RESET, SESSION, '2026-09-13T13:00:00.000Z')).toEqual({
+  it('gives the reading\'s own instance while now is still inside it', () => {
+    expect(currentInstance(RESET, 'session', '2026-09-13T13:00:00.000Z')).toEqual({
       start: '2026-09-13T09:00:00.000Z',
+      end: '2026-09-13T14:00:00.000Z',
+    })
+    expect(currentInstance(RESET, 'week', '2026-09-13T13:00:00.000Z')).toEqual({
+      start: '2026-09-06T14:00:00.000Z',
       end: '2026-09-13T14:00:00.000Z',
     })
   })
 
-  it('steps whole lengths forward for an observation days behind', () => {
-    // Five hours does not divide a day, so the boundaries walk: three days on, the instance
-    // containing 13:30 runs 12:00 to 17:00 and not 09:00 to 14:00. Reading the observed reset
-    // as a time of day rather than stepping whole lengths gets this wrong every day but the
-    // first, and gets it wrong in the direction of counting spend that has already reset.
-    expect(currentInstance(RESET, SESSION, '2026-09-16T13:30:00.000Z')).toEqual({
-      start: '2026-09-16T12:00:00.000Z',
-      end: '2026-09-16T17:00:00.000Z',
-    })
+  // Each `@scenario` tag in this file names the OpenSpec scenario the test below it checks.
+  // @scenario seat-budget: One reset places every boundary on a fixed schedule
+  it('places every instance of the week from one reset, a whole number of weeks away', () => {
+    for (const [now, weeks] of [['2026-09-30T09:00:00.000Z', 3], ['2026-08-20T09:00:00.000Z', -3], ['2026-09-13T15:00:00.000Z', 1]] as const) {
+      const instance = currentInstance(RESET, 'week', now)!
+      expect(Date.parse(instance.end) - Date.parse(RESET)).toBe(weeks * WEEK_MS)
+      expect(Date.parse(instance.end) - Date.parse(instance.start)).toBe(WEEK_MS)
+      expect(Date.parse(instance.start) <= Date.parse(now) && Date.parse(now) < Date.parse(instance.end)).toBe(true)
+    }
+  })
+
+  // @scenario seat-budget: No instance is inferred across a gap at first use
+  // The gap is the stretch from one session's reset to the first use that starts the next.
+  it('places no other instance of the session from one reset', () => {
+    // A session starts at its first use. So nothing says where the session after this reset
+    // begins, nor where the session before the one this reset ends began.
+    expect(currentInstance(RESET, 'session', '2026-09-16T13:30:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T14:30:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T08:00:00.000Z')).toBeUndefined()
   })
 
   it('puts a moment on a boundary in the instance starting there, not the one ending', () => {
-    // Instances tile: no moment belongs to neither, and none to both.
-    expect(currentInstance(RESET, SESSION, RESET)).toEqual({
+    expect(currentInstance(RESET, 'week', RESET)).toEqual({
       start: '2026-09-13T14:00:00.000Z',
-      end: '2026-09-13T19:00:00.000Z',
+      end: '2026-09-20T14:00:00.000Z',
     })
-  })
-
-  it('steps backwards for an observation whose reset is still ahead', () => {
-    expect(currentInstance(RESET, SESSION, '2026-09-13T08:00:00.000Z')).toEqual({
-      start: '2026-09-13T04:00:00.000Z',
-      end: '2026-09-13T09:00:00.000Z',
-    })
+    expect(currentInstance(RESET, 'session', RESET)).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T09:00:00.000Z')?.start).toBe('2026-09-13T09:00:00.000Z')
   })
 
   it('names no instance for a reset or a moment that is not an instant', () => {
-    expect(currentInstance('Sep 13 at 8pm', SESSION, '2026-09-13T13:00:00.000Z')).toBeUndefined()
-    expect(currentInstance(RESET, SESSION, 'now-ish')).toBeUndefined()
+    expect(currentInstance('Sep 13 at 8pm', 'week', '2026-09-13T13:00:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'week', 'now-ish')).toBeUndefined()
+  })
+})
+
+describe('a window\'s length is fixed in code', () => {
+  it('is five hours for the session and seven days for the week', () => {
+    expect(WINDOW_LENGTH.session.total('hours')).toBe(5)
+    expect(WINDOW_LENGTH.week.total('hours')).toBe(7 * 24)
+  })
+
+  // @scenario seat-budget: Readings do not change a window's length
+  it('stays five hours for a session whose stated resets are four hours apart', () => {
+    const first = '2026-09-13T14:00:00.000Z'
+    const second = '2026-09-13T18:00:00.000Z'
+    expect(instanceBounds(first, WINDOW_LENGTH.session)?.start).toBe('2026-09-13T09:00:00.000Z')
+    expect(instanceBounds(second, WINDOW_LENGTH.session)?.start).toBe('2026-09-13T13:00:00.000Z')
+    expect(currentInstance(second, 'session', '2026-09-13T13:30:00.000Z')).toEqual({ start: '2026-09-13T13:00:00.000Z', end: second })
+    expect(WINDOW_LENGTH.session.total('hours')).toBe(5)
+  })
+
+  // @scenario seat-budget: A window's length is not settable
+  it('refuses a window length in configuration', () => {
+    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops', session_hours: 4 }] })).toThrow(/session_hours/)
+    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops' }], window_length: { session: 4 } })).toThrow(/window_length/)
   })
 })
 
@@ -1019,5 +1050,73 @@ describe('a row of the log that is no observation', () => {
   it('keeps a row of each source it knows', async () => {
     const rows = [stream, { ...stream, source: 'limit' }, { ...stream, source: 'usage' }]
     expect(await load(rows)).toEqual(rows)
+  })
+})
+
+describe('a window\'s spend is counted in the instance its schedule places', () => {
+  const seat = [{ id: 'adam' }]
+  const reading = (over: Partial<Observation>): Observation => ({
+    at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, source: 'stream',
+    resetsAt: '2026-09-13T14:00:00.000Z', ...over,
+  })
+  const spent = (at: string, costUsd: number): SpendRecord => ({ at, seat: 'adam', role: 'web', costUsd })
+  const session = (records: SpendRecord[], now: string) =>
+    boundsForSeats([reading({})], records, seat, now).get('adam')?.session
+
+  it('counts a session from five hours before its own reset, and names that reset', () => {
+    const bound = session([spent('2026-09-13T08:30:00.000Z', 3), spent('2026-09-13T11:00:00.000Z', 4)], '2026-09-13T13:00:00.000Z')
+    expect(bound?.capacity?.spentUsd).toBe(4)
+    expect(bound?.resetsAt).toBe('2026-09-13T14:00:00.000Z')
+  })
+
+  // @scenario seat-budget: No instance is inferred across a gap at first use
+  // The gap is the stretch from one session's reset to the first use that starts the next.
+  it('names no reset for the session after the one a reading placed, and counts no spend from before that reset', () => {
+    const records = [spent('2026-09-13T11:00:00.000Z', 4), spent('2026-09-13T15:30:00.000Z', 2)]
+    const bound = session(records, '2026-09-13T16:00:00.000Z')
+    expect(bound?.resetsAt).toBeUndefined()
+    expect(bound?.capacity?.spentUsd).toBe(2)
+    // With no spend inside the reading's own instance, no capacity figure is derived. The window
+    // then reports the same spend since the reset, on `noFigure`.
+    const bare = boundsForSeats([reading({})], [spent('2026-09-13T15:30:00.000Z', 2)], seat, '2026-09-13T16:00:00.000Z').get('adam')?.session
+    expect(bare?.capacity).toBeUndefined()
+    expect(bare?.noFigure?.spentUsd).toBe(2)
+    expect(bare?.noFigure?.resetsAt).toBeUndefined()
+    // At the very moment of the reset nothing has been spent since it.
+    expect(session(records, '2026-09-13T14:00:00.000Z')?.capacity?.spentUsd).toBe(0)
+    // Days later the last five hours are all that can be the session now running.
+    const later = session([...records, spent('2026-09-16T08:00:00.000Z', 1), spent('2026-09-16T12:00:00.000Z', 6)], '2026-09-16T13:30:00.000Z')
+    expect(later?.resetsAt).toBeUndefined()
+    expect(later?.capacity?.spentUsd).toBe(6)
+  })
+
+  // @scenario seat-budget: One reset places every boundary on a fixed schedule
+  it('counts the week from its boundary a whole number of weeks after the one reset read', () => {
+    const week = reading({ window: 'week', resetsAt: '2026-09-14T00:00:00.000Z' })
+    const records = [spent('2026-09-13T11:00:00.000Z', 4), spent('2026-09-27T23:00:00.000Z', 5), spent('2026-09-28T01:00:00.000Z', 2)]
+    const bound = boundsForSeats([week], records, seat, '2026-09-30T00:00:00.000Z').get('adam')?.week
+    expect(bound?.resetsAt).toBe('2026-10-05T00:00:00.000Z')
+    expect(bound?.capacity?.spentUsd).toBe(2)
+  })
+})
+
+describe('a gap between readings is waiting, not a fault', () => {
+  const seat = [{ id: 'adam', reserve: 0.5 }]
+  const old: Observation = {
+    at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 20, source: 'stream',
+    resetsAt: '2026-09-14T00:00:00.000Z',
+  }
+
+  // @scenario seat-budget: A gap is not a fault
+  // @scenario seat-budget: A gap is not filled in
+  it('raises nothing after days with no reading, repeats no reading, and keeps the last one with its own time', () => {
+    const observations = [old]
+    const copy = JSON.stringify(observations)
+    const bound = boundsForSeats(observations, [], seat, '2026-09-20T12:00:00.000Z').get('adam')?.week
+    // The reading expired at its reset, so nothing stands in for the days since.
+    expect(bound?.reading).toBeUndefined()
+    expect(bound?.noFigure?.from).toEqual(old)
+    expect(bound?.noFigure?.from?.at).toBe('2026-09-13T12:00:00.000Z')
+    expect(JSON.stringify(observations)).toBe(copy)
   })
 })

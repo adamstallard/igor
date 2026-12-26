@@ -91,17 +91,14 @@ export async function loadObservations(read: (path: string) => Promise<string | 
 }
 
 /**
- * How long each window runs, per `capacity-from-observation` §3.
+ * How long each window runs, for every seat: five hours for a session and seven days for a week
+ * (`seat-budget`: *A window's length and schedule are fixed in code*). Neither configuration nor
+ * a reading changes a length. The provider starts a session at its first use and runs the week
+ * on a fixed schedule, and `currentInstance` places instances accordingly.
  *
- * Session is measured rather than guessed: two readings one afternoon reset at 2:30pm and then
- * at 7:30pm (`scheduled-observation/design.md`). Week is the plain reading of "Current week",
- * which nothing has measured yet. Both are built in, not configurable — `scheduled-observation`
- * §4 derives a length from the gap between two observed resets and supersedes this.
- *
- * Expressed in hours because a cadence fixed in exact time is what lets one observed reset fix
- * every boundary either side of it, and because `Temporal.Instant` arithmetic refuses date
- * units for exactly that reason: a "day" is a calendar quantity and two of them are 23 hours
- * long each year.
+ * Expressed in hours, an exact unit, so that one observed reset of the week fixes every boundary
+ * either side of it. `Temporal.Instant` arithmetic refuses date units, because a calendar day is
+ * not always 24 hours long.
  */
 export const WINDOW_LENGTH: Record<Window, Temporal.Duration> = {
   session: Temporal.Duration.from({ hours: 5 }),
@@ -317,21 +314,20 @@ export interface NoFigure {
   /** What stopped the division, as a clause completing "…, but ". */
   why: string
   /**
-   * Igor spend inside the current instance of this window — the same sum `CapacityAndSpend` carries
-   * for a window that has a figure, for one that does not.
+   * Igor spend over the stretch `spendWindow` gives for this window. `CapacityAndSpend.spentUsd`
+   * is the same sum, for a window that has a capacity figure.
    *
-   * §5.1 asks for Igor spend per window, and a window nothing bounds has still been spent on.
-   * Absent where no observation resolved a reset, because without one nothing places the
-   * instance and a total over all history answers a different question.
+   * The report shows Igor spend for every window, and a window with no capacity figure has still
+   * been spent on. Absent where no observation of the window carries a reset that is an instant.
    */
   spentUsd?: number
   /**
-   * ISO instant the instance `spentUsd` was summed inside ends, and so the only reset this
-   * window has to state.
+   * The ISO instant at which the instance ends that `spentUsd` was summed inside. Absent where
+   * `spentUsd` is absent, and where no reset places the window's current instance, as for a
+   * session whose last stated reset has passed.
    *
-   * It comes from whichever row resolved a reset, which is frequently not the row `why`
-   * explains: the newest observation supplies the explanation and an older one the position.
-   * Present and absent exactly with `spentUsd`, both being facts about the same instance.
+   * It comes from the newest row whose reset is an instant. That need not be the row `why`
+   * explains: a refusal's row, for one, may name no reset.
    */
   resetsAt?: string
 }
@@ -378,26 +374,34 @@ export function whyNoFigure(
 }
 
 /**
- * The instance of a window containing `now`, stepped from an observed reset by whole window
- * lengths.
+ * The instance of a window that holds `now`, placed from one reset of that window given as an
+ * ISO instant (`seat-budget`: *An instance is placed by its window's schedule*).
  *
- * Two different instances are in play and confusing them is the way to a bound that never
- * bites. Capacity's numerator is spend inside the *observation's* instance; the bound's sum is
- * spend inside the *current* one. A three-day-old observation's instance is not the current
- * one, and summing against it would let spend that has already reset count forever.
+ * The week runs on a fixed schedule, so one reset fixes every boundary: the instance is the
+ * observed one moved by a whole number of weeks. A session starts at its first use, so a reset
+ * places only the instance it ends, the five hours before it. Where `now` is outside that
+ * instance, nothing places the session and the answer is `undefined`.
  *
- * Half-open, like `instanceBounds`: a moment on a boundary belongs to the instance starting
- * there. `undefined` for a reset or a `now` that is not an instant.
+ * The instance returned need not be the one the reset was read in. `capacityFor` divides the
+ * spend inside the observation's own instance, and the spend reported beside the figure is the
+ * spend inside this one.
+ *
+ * Half-open, like `instanceBounds`: the week's instance that starts at a boundary holds that
+ * moment, and a session's instance does not hold the moment of its own reset. `undefined` for a
+ * reset or a `now` that is not an instant.
  */
-export function currentInstance(resetsAt: string, length: Temporal.Duration, now: string): InstanceBounds | undefined {
+export function currentInstance(resetsAt: string, window: Window, now: string): InstanceBounds | undefined {
+  const length = WINDOW_LENGTH[window]
   const observed = instanceBounds(resetsAt, length)
   const at = instantOf(now)
   if (observed === undefined || at === undefined) return undefined
   const lengthMs = length.total({ unit: 'milliseconds' })
   const observedEnd = Temporal.Instant.from(observed.end)
-  // Whole lengths from the observed reset to the reset at or after `now`. Negative where the
-  // observation is in the future of `now`, which steps backwards and is still the right answer.
+  // Whole lengths from the observed reset to the first reset after `now`: zero while `now` is
+  // inside the observed instance, and negative before that instance starts. The week's schedule
+  // is fixed in both directions, so the week steps either way. A session is placed only at zero.
   const steps = Math.floor((at.epochMilliseconds - observedEnd.epochMilliseconds) / lengthMs) + 1
+  if (window === 'session' && steps !== 0) return undefined
   const start = observedEnd.add({ milliseconds: lengthMs * (steps - 1) })
   return {
     start: start.toString({ fractionalSecondDigits: 3 }),
@@ -417,16 +421,16 @@ export interface SpentWindow {
 }
 
 /**
- * A capacity figure for one seat in one window, and the Igor spend recorded in the window's
- * current instance. Both are reported, as information. Neither decides whether work starts.
+ * A capacity figure for one seat in one window, and the Igor spend recorded over the stretch
+ * `spendWindow` gives for the window. Both are reported, as information. Neither decides whether work starts.
  */
 export interface CapacityAndSpend {
   capacityUsd: number
   /** `declared` for a figure somebody named, so an assumption is never reported as a
    *  measurement. */
   basis: 'observed' | 'declared'
-  /** Recorded Igor spend inside the current instance of this window, across every role and
-   *  every Igor on the seat. */
+  /** Recorded Igor spend over the stretch `spendWindow` gives for this window, across every
+   *  role and every Igor process that draws on the seat. */
   spentUsd: number
   /** The observation the capacity came from. Absent for a declared figure. */
   from?: Observation
@@ -453,9 +457,9 @@ export interface SeatBound {
    */
   noFigure?: NoFigure
   /**
-   * `capacity.spentUsd` is summed inside one instance of the window. This is the ISO instant
-   * that instance ends. Absent for a declared figure's rolling window, which ends at `now` and
-   * not on a boundary.
+   * The ISO instant at which the instance ends that `capacity.spentUsd` is summed inside. Absent
+   * where there is no `capacity`. Absent too where no reset places the window's current
+   * instance: the sum is then over a stretch that ends at `now` and not on a boundary.
    */
   resetsAt?: string
 }
@@ -654,19 +658,19 @@ export function boundsForSeats(
       // Carried whenever there is no figure, so the report can still say what Igors spent in the
       // window and what its last reading was.
       const unexplained = figure === undefined ? whyNoFigure(vouched, records, seat.id, window) : undefined
-      const uncalibratedAnchor = unexplained === undefined ? undefined : resetAnchor(vouched, seat.id, window)
-      const uncalibratedInstance =
-        uncalibratedAnchor === undefined ? undefined : currentInstance(uncalibratedAnchor, WINDOW_LENGTH[window], now)
+      const uncalibrated = unexplained === undefined ? undefined : spendWindow(resetAnchor(vouched, seat.id, window), window, now)
       const noFigure =
         unexplained === undefined
           ? undefined
           : {
               ...unexplained,
-              ...(uncalibratedInstance === undefined
+              // `anchored` is true where an observation of the window carries a reset that is an
+              // instant. Only then is spend set on a window with no capacity figure.
+              ...(uncalibrated?.anchored !== true
                 ? {}
                 : {
-                    spentUsd: spendInInstance(records, seat.id, uncalibratedInstance),
-                    resetsAt: uncalibratedInstance.end,
+                    spentUsd: spendInInstance(records, seat.id, uncalibrated.instance),
+                    ...(uncalibrated.resetsAt === undefined ? {} : { resetsAt: uncalibrated.resetsAt }),
                   }),
             }
       const unfigured =
@@ -677,27 +681,16 @@ export function boundsForSeats(
         if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
-      const length = WINDOW_LENGTH[window]
-      // The boundary comes from `resetAnchor` rather than from the row the magnitude came
-      // from, so that no spend record can move it.
-      //
-      // A declared figure is tiled too where an anchor exists. The anchor is a position, and a
-      // position is as true of a window whose size was declared as of one that was measured;
-      // the rolling window below is for the case where nothing has ever named a reset.
-      //
-      // Why rolling back one length is safe, where that is all there is: the elapsed part of the true instance began at
-      // most one length ago and so is always inside it, making the sum an over-count rather
-      // than an under-count. The cost is that spend late in one instance keeps counting into
-      // the next until it ages out, which is an argument for observing a seat rather than
-      // declaring at it.
-      const anchor = resetAnchor(vouched, seat.id, window)
-      const instance = anchor === undefined ? instanceBounds(now, length) : currentInstance(anchor, length, now)
-      if (instance === undefined) {
+      // The stretch is placed from `resetAnchor`, the newest reset any row of the window
+      // carries, and not from the row the capacity figure was derived from. Which row yields a
+      // figure depends on where spend was recorded, so a boundary taken from that row would move
+      // with the spend log. The spend beside a declared figure is summed over the same stretch.
+      const current = spendWindow(resetAnchor(vouched, seat.id, window), window, now)
+      if (current === undefined) {
         if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
-      // A rolling window's end is `now`, not a reset, so only a tiled instance names one.
-      const tiled = anchor === undefined ? undefined : instance.end
+      const { instance, resetsAt: tiled } = current
       windows[window] = {
         capacity: {
           capacityUsd: figure.capacityUsd,
@@ -712,6 +705,41 @@ export function boundsForSeats(
     if (Object.keys(windows).length > 0) bounds.set(seat.id, windows)
   }
   return bounds
+}
+
+/**
+ * The stretch over which Igor spend is counted as the window's current spend. `resetsAt` is the
+ * reset that ends it, set only where `currentInstance` places an instance. `anchored` says that
+ * an anchor was given, whether or not it placed an instance.
+ *
+ * - Where `currentInstance` places an instance from `anchor`, the stretch is that instance.
+ * - Otherwise it is one window length back from `now`. Only a session reaches this with an
+ *   anchor, since a week that has one is always placed. Where that anchor is a reset that
+ *   passed within the last five hours, the stretch starts at it: any session running now began
+ *   after it.
+ *
+ * One length back from `now` holds the whole elapsed part of the true instance. So the sum can
+ * include spend from before that instance and cannot miss spend inside it. The figure is
+ * reported and decides nothing. `undefined` for a `now` that is not an instant.
+ */
+function spendWindow(
+  anchor: string | undefined,
+  window: Window,
+  now: string,
+): { instance: InstanceBounds; resetsAt?: string; anchored: boolean } | undefined {
+  const placed = anchor === undefined ? undefined : currentInstance(anchor, window, now)
+  if (placed !== undefined) return { instance: placed, resetsAt: placed.end, anchored: true }
+  const rolling = instanceBounds(now, WINDOW_LENGTH[window])
+  if (rolling === undefined) return undefined
+  const passed = anchor === undefined ? undefined : instantOf(anchor)
+  const since =
+    passed !== undefined &&
+    Temporal.Instant.compare(passed, Temporal.Instant.from(rolling.start)) > 0 &&
+    Temporal.Instant.compare(passed, Temporal.Instant.from(rolling.end)) <= 0
+  return {
+    instance: since ? { start: passed.toString({ fractionalSecondDigits: 3 }), end: rolling.end } : rolling,
+    anchored: anchor !== undefined,
+  }
 }
 
 /**
