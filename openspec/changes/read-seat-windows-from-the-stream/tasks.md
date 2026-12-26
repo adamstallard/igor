@@ -223,21 +223,27 @@
 
 ## 5. Saying so, in `igor budget`
 
-- [ ] 5.1 A figure derived from a stream row names its route. The tail currently ends
-      with the row's source, such as `(limit)`; for a stream row it ends as below. **May be
+- [x] 5.1 Where `igor budget` says which observation a capacity figure came from, the phrase
+      ends with that observation's source in brackets, such as `(limit)`. For an observation
+      whose source is `stream` the brackets hold `rate-limit event`, as below, which is true of
+      a worker run's event and of a seat probe's. **May be
       reworded**, provided it still tells a `stream` row from a `limit` one:
 
       ```
-      $20.00 capacity observed, from 86% used at 2026-09-27T14:02:11.000Z (worker stream)
+      $20.00 capacity observed, from 86% used at 2026-09-27T14:02:11.000Z (rate-limit event)
       ```
 
-- [ ] 5.2 A seat whose newest unexpired reading carries `allowed_warning` shows a line under its
-      rows. **May be reworded**, provided it names the provider as the source of the threshold,
-      the window, and the time of the reading:
+- [x] 5.2 A seat whose newest unexpired reading of a window carries `allowed_warning` shows a
+      line under its rows. It is shown on every seat, one whose usage `/usage` reported
+      included. **May be reworded**, provided it names three things: the provider, as the
+      source of the threshold; the window; and the time of the reading:
 
       ```
       !  the provider warned at 2026-09-27T14:02:11.000Z that seat "adam" is past 75% of its week
       ```
+
+      Where the reading carries no threshold, the line ends `has passed a warning threshold of
+      its` and the window's name.
 
 - [ ] 5.3 A seat passed over for overage gives this reason. **May be reworded**, provided it says
       extra usage and names when the seat returns:
@@ -246,25 +252,29 @@
       spending extra usage beyond its subscription — passed over until 2026-10-02T23:00:00.000Z
       ```
 
-- [ ] 5.4 The shipped line saying a seat `is authenticated … but its credential carries no
-      subscription, and a window is only ever reported against one`, at `src/budget.ts:386-388`,
-      is false for a seat with stream readings. Where such a seat has an unexpired stream row,
-      omit the line; where all its stream rows have expired, keep the line but reword it to what
-      is true. **May be reworded:**
+- [x] 5.4 `/usage` reports no window to the token of some seats. `readUsage`'s error for
+      such a seat said the seat cannot be measured, and `igor budget` printed that error under
+      the seat's rows. The error now says only that `/usage` reports no window to the seat's
+      token, and `igor budget` does not print it. Where either window has an unexpired reading,
+      and a refusal counts as one, `igor budget` prints no line where the error was. Where
+      neither window has one, it prints the line below. **May be reworded:**
 
       ```
-      !  seat "adam" has no reading yet: /usage reports no window to its token, and no worker run or probe has reported one
+      !  seat "adam" has no unexpired reading: /usage reports no window to its token, and no worker run or probe has read a window of it since that window last reset
       ```
 
-- [ ] 5.4a The session row of a seat with no session window (4.1a) says so and shows no figure, line
-      or headroom. **May be reworded**, provided it is not mistaken for an unread window:
+- [x] 5.4a The session row of a seat with no session window (4.1a) says so, in the words below,
+      and shows no figure, reserve, reserve line or headroom. Where a run was refused for the
+      session after the event that showed the seat has no session window, that refusal is a
+      reading, and the session gets an ordinary row. The words below **may be reworded**,
+      provided the row is not mistaken for one of an unread window:
 
       ```
       no session window — the provider reports only a week for this seat
       ```
 
-- [ ] 5.5 Tests that each of 5.1–5.4a appears where it should and nowhere else
-
+- [x] 5.5 Tests that each of 5.1, 5.2, 5.4 and 5.4a appears where it should and nowhere else.
+      5.3's test is written with 5.3
 
 ## 6. The seat probe, on the server
 

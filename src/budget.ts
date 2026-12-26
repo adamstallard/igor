@@ -403,8 +403,8 @@ async function usageUnder(
     if (auth === undefined || hasSubscription(auth)) throw error
     throw new SeatUnmeasurableError(
       `seat "${seatId}" is authenticated${auth.authMethod === undefined ? '' : ` as ${auth.authMethod}`} ` +
-        `but its credential carries no subscription, and a window is only ever reported against ` +
-        `one. The seat can still spend; it cannot be measured.`,
+        `but its credential carries no subscription, so \`/usage\` reports no window to it. ` +
+        `The seat can still spend.`,
     )
   }
 }
@@ -690,12 +690,15 @@ function derivedWindow(
   resetAt?: string
   estimated?: boolean
 } {
-  // Two independent reasons to stop, per `capacity-from-observation` §2, so the arithmetic is
-  // settled before the refusal answers. A refusal is not an estimate to be weighed against a
-  // capacity figure: one on the first run of an instance leaves no spend to divide and derives
-  // no capacity at all, and a later reading of the window would otherwise supersede it on
-  // recency alone. It is also not always the only thing holding the seat, and the hour a
-  // handoff states has to outlast everything that is.
+  // A seat with no session window is judged on its week alone, so its session blocks nothing.
+  // Where a run was refused for the session after the event that showed the seat has none, that
+  // refusal is the session's `reading`, and the session is judged on it below.
+  if (bound?.noSession === true && bound.reading === undefined) return {}
+
+  // A reading at 100% and Igor spend over the dollar bound each block the window, and both can
+  // hold at once. The seat is back only when the later of the two clears, so the bound is worked
+  // out first and the hour returned with a refusal is the later one.
+
   const capacity = bound?.capacity
   const allowance = capacity === undefined ? undefined : (1 - seat.reserve) * capacity.capacityUsd
   const overBound =
@@ -839,11 +842,16 @@ export function chooseSeat(
         continue
       }
 
-      const derived = (['session', 'week'] as Window[]).map((window) => ({
-        window,
-        bound: bounds.get(id)?.[window],
-        ...derivedWindow(reading.seat, window, bounds.get(id)?.[window]),
-      }))
+      // A session the seat does not have is dropped here. Its bound can still hold a capacity
+      // declared for it, which measures no window, so neither the role's share nor the chosen
+      // seat's reason may read it.
+      const derived = (['session', 'week'] as Window[])
+        .map((window) => ({
+          window,
+          bound: bounds.get(id)?.[window],
+          ...derivedWindow(reading.seat, window, bounds.get(id)?.[window]),
+        }))
+        .filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
 
       const stopped = derived.find((d) => d.blocked !== undefined)
       if (stopped) {
@@ -874,13 +882,16 @@ export function chooseSeat(
       }
 
       considered.push({ seat: id, why: 'chosen', verdict: 'chosen' })
-      const left = derived.find((d) => d.window === 'session')?.remainingUsd
+      // The first window left is the session, whose limit is reached soonest, or the week
+      // where the seat has no session window.
+      const first = derived[0]
+      const left = first?.remainingUsd
       return {
         seat: reading.seat,
         reason:
-          left === undefined
+          first === undefined || left === undefined
             ? `${id} has no capacity figure and no reserve, so it runs uncalibrated`
-            : `${id} has $${left.toFixed(2)} of its session bound left`,
+            : `${id} has $${left.toFixed(2)} of its ${first.window} bound left`,
         considered,
         ...probing,
       }
@@ -1289,7 +1300,11 @@ export const percent = (n: number): string => `${Number(n.toFixed(PERCENT_DP))}%
  * observation's age is a claim whose strength nobody can judge.
  */
 const cameFrom = (o: Observation): string =>
-  `${percent(o.percentUsed)} used at ${o.at} (${o.source}${o.model === undefined ? '' : `, ${o.model}`})`
+  `${percent(o.percentUsed)} used at ${o.at} (${ROUTE[o.source]}${o.model === undefined ? '' : `, ${o.model}`})`
+
+/** How a reading reached the log, as the report names it. A `stream` row is read from the
+ *  `rate_limit_event` of a worker run or a seat probe, and a `limit` row from a refused run. */
+const ROUTE: Record<Observation['source'], string> = { usage: 'usage', limit: 'limit', stream: 'rate-limit event' }
 
 /** Two readings of one seat and window are the same reading, by value: `spentFor` and
  *  `whyNoFigure` pick their row independently and frequently pick the same one. */
@@ -1438,6 +1453,11 @@ export function describeWindow(seat: Seat, window: Window, bound: SeatBound | un
  */
 const WIDTH = { seat: 16, window: 8, used: 9, reserve: 8, headroom: 9 } as const
 
+const WINDOWS: readonly Window[] = ['session', 'week']
+
+/** The session row of a seat that has no session window and no reading of one. */
+const NO_SESSION_WINDOW = 'no session window — the provider reports only a week for this seat'
+
 /**
  * Every seat, in the state it is actually in.
  *
@@ -1490,6 +1510,17 @@ export function renderBudget(
       )
   const stopped = (id: string): boolean =>
     conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
+  /** The provider's warnings on a seat's readings, one line a window. They decide nothing. */
+  const warningLines = (id: string): string[] =>
+    WINDOWS.flatMap((w) => {
+      const from = bounds.get(id)?.[w]?.reading?.from
+      if (from?.status !== 'allowed_warning') return []
+      const past =
+        from.surpassedThreshold === undefined
+          ? `has passed a warning threshold of its ${w}`
+          : `is past ${percent(from.surpassedThreshold * 100)} of its ${w}`
+      return [`${''.padEnd(WIDTH.seat)} !  the provider warned at ${from.at} that seat "${id}" ${past}`]
+    })
 
   for (const r of readings) {
     if (r.usage === undefined) {
@@ -1504,7 +1535,7 @@ export function renderBudget(
         // reading, and "unreadable" said of a token this machine read well enough to hash sends
         // its operator to the wrong fix. A condition only due a probe replaces nothing, since the
         // gate passes the seat over for its reading.
-        const refusal = conditionLines(r.seat.id, false)
+        const refusal = [...warningLines(r.seat.id), ...conditionLines(r.seat.id, false)]
         if (stopped(r.seat.id) && r.fingerprint !== undefined) {
           lines.push(`${r.seat.id.padEnd(WIDTH.seat)} —  no reading: ${r.error ?? 'unreadable'}`, ...refusal)
           continue
@@ -1516,8 +1547,17 @@ export function renderBudget(
         )
         continue
       }
-      for (const w of ['session', 'week'] as Window[]) {
-        const d = describeWindow(r.seat, w, bounds.get(r.seat.id)?.[w])
+      const seatBounds = bounds.get(r.seat.id)
+      for (const w of WINDOWS) {
+        const bound = seatBounds?.[w]
+        // A seat with no session window gets a session row that says so, never one that calls the
+        // session unread. Where a run was refused for the session after the event that showed the
+        // seat has none, that refusal is a reading, and the session gets an ordinary row.
+        if (bound?.noSession === true && bound.reading === undefined) {
+          lines.push(row(r.seat.id, w, { reserve: '—', state: NO_SESSION_WINDOW }))
+          continue
+        }
+        const d = describeWindow(r.seat, w, bound)
         lines.push(row(r.seat.id, w, { ...d, reserve: percent(r.seat.reserve * 100), state: d.note }))
       }
       // The per-model cap the live path shows, from the log instead of from a reading. Igor
@@ -1538,11 +1578,18 @@ export function renderBudget(
             `${percent(o.percentUsed).padStart(WIDTH.used)}  observed at ${o.at}`,
         )
       }
-      lines.push(`${''.padEnd(WIDTH.seat)} !  the rows above are derived, not read: ${r.error ?? 'unreadable'}`)
-      lines.push(...conditionLines(r.seat.id, true))
+      // Printed only where neither window has an unexpired reading. Once a run or a probe has
+      // reported a window, the rows above show that reading, and the line would be false.
+      if (WINDOWS.every((w) => seatBounds?.[w]?.reading === undefined)) {
+        lines.push(
+          `${''.padEnd(WIDTH.seat)} !  seat "${r.seat.id}" has no unexpired reading: /usage reports no window ` +
+            'to its token, and no worker run or probe has read a window of it since that window last reset',
+        )
+      }
+      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
       continue
     }
-    for (const w of ['session', 'week'] as Window[]) {
+    for (const w of WINDOWS) {
       const s = seatStatus(r.seat, r.usage, w)
       lines.push(
         row(r.seat.id, w, {
@@ -1573,7 +1620,7 @@ export function renderBudget(
           `ambient to inherit. See docs/seats.md.`,
       )
     }
-    lines.push(...conditionLines(r.seat.id, true))
+    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
   }
   return `${lines.join('\n')}\n`
 }

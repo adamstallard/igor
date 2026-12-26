@@ -842,11 +842,134 @@ describe('an operator can tell the states apart from the report alone', () => {
     expect(describeWindow(seats[3]!, 'session', undefined).usable).toBe(true)
   })
 
-  it('keeps the credential fault beside the derived rows rather than instead of them', () => {
-    // A seat bounded by observation still has a credential nothing can read, and the two are
-    // both true at once: the window rows carry the headroom, the fault gets a line of its own.
-    expect(out).toContain('carries no subscription')
+  it('shows the derived rows of a seat with a reading, with no line saying nothing reports its windows', () => {
     expect(rows('calibrated')).toContain('$20.00 capacity observed')
+    expect(out).not.toContain('seat "calibrated" has no unexpired reading')
+    expect(out).not.toContain('carries no subscription')
+  })
+})
+
+describe('the report says what a seat\'s events showed', () => {
+  const NOW = '2026-09-27T15:00:00.000Z'
+  const AT = '2026-09-27T14:02:11.000Z'
+  const adam: Seat = { id: 'adam', reserve: 0.2, tokenEnv: 'T' }
+  const sam: Seat = { id: 'sam', reserve: 0.2, tokenEnv: 'T' }
+  const unmeasurable = (s: Seat): SeatUsage => ({ seat: s, unmeasured: true, error: `seat "${s.id}" carries no subscription.` })
+  const obs = (over: Partial<Observation>): Observation => ({
+    at: AT, seat: 'adam', window: 'week', percentUsed: 86, resetsAt: '2026-10-02T23:00:00.000Z', source: 'stream', ...over,
+  })
+  const session = (over: Partial<Observation> = {}) => obs({ window: 'session', percentUsed: 10, resetsAt: '2026-09-27T18:00:00.000Z', ...over })
+  const report = (rows: Observation[], now = NOW, readings: SeatUsage[] = [unmeasurable(adam), unmeasurable(sam)]) => {
+    const spend: SpendRecord[] = [{ seat: 'adam', costUsd: 17.2, at: '2026-09-27T10:00:00.000Z' }]
+    return renderBudget(readings, boundsForSeats(rows, spend, [adam, sam], now), rows)
+  }
+  const WARNING = '!  the provider warned at 2026-09-27T14:02:11.000Z that seat "adam" is past 75% of its week'
+  const UNREAD = (id: string) =>
+    `!  seat "${id}" has no unexpired reading: /usage reports no window to its token, and no worker run or probe ` +
+    'has read a window of it since that window last reset'
+
+  it('names the route of a figure derived from a stream row, and of one from a refusal', () => {
+    expect(report([obs({})])).toContain('$20.00 capacity observed, from 86% used at 2026-09-27T14:02:11.000Z (rate-limit event)')
+    expect(report([obs({ source: 'limit' })])).toContain('from 86% used at 2026-09-27T14:02:11.000Z (limit)')
+    expect(report([obs({ source: 'limit' })])).not.toContain('rate-limit event')
+  })
+
+  // @scenario seat-budget: A warning is shown
+  it('shows the provider\'s warning under the seat whose newest reading carries it', () => {
+    const out = report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 }), session()])
+    expect(out).toContain(WARNING)
+    expect(out.split('\n').filter((l) => l.includes('the provider warned'))).toHaveLength(1)
+  })
+
+  it('shows a warning that came with no threshold without inventing one', () => {
+    expect(report([obs({ status: 'allowed_warning' })])).toContain(
+      '!  the provider warned at 2026-09-27T14:02:11.000Z that seat "adam" has passed a warning threshold of its week',
+    )
+  })
+
+  it('shows no warning for a reading that carries none, one a newer reading replaced, or one that has reset', () => {
+    const warned = obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })
+    expect(report([obs({ status: 'allowed', surpassedThreshold: 0.75 })])).not.toContain('the provider warned')
+    expect(report([obs({ status: 'allowed' })]).trimEnd().split('\n')).not.toContain('')
+    expect(report([warned, obs({ at: '2026-09-27T14:30:00.000Z', status: 'allowed' })])).not.toContain('the provider warned')
+    expect(report([warned], '2026-10-02T23:00:00.000Z')).not.toContain('the provider warned')
+  })
+
+  it('shows the warning under a seat whose usage was read live, too', () => {
+    const live: SeatUsage[] = [{ seat: adam, usage: parseUsage(REAL) }]
+    expect(report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })], NOW, live)).toContain(WARNING)
+  })
+
+  it('says a seat nothing has read has no reading, and says it of no seat with one', () => {
+    const out = report([obs({})])
+    expect(out).toContain(UNREAD('sam'))
+    expect(out).not.toContain(UNREAD('adam'))
+    expect(out).not.toContain('carries no subscription')
+  })
+
+  it('says so again once every reading of the seat has reset', () => {
+    expect(report([session()], '2026-09-27T17:59:59.000Z')).not.toContain(UNREAD('adam'))
+    expect(report([session()], '2026-09-27T18:00:00.000Z')).toContain(UNREAD('adam'))
+  })
+
+  it('counts a refusal read from an envelope as a reading of the seat', () => {
+    expect(report([session({ percentUsed: 100, source: 'limit' })])).not.toContain(UNREAD('adam'))
+  })
+
+  // @scenario seat-budget: A seat with no session window is not reported as unread
+  it('says a seat has no session window, with no figure, and does not call the session unread', () => {
+    const out = report([obs({ noSession: true })])
+    const row = out.split('\n').find((l) => l.startsWith('adam') && l.includes('session'))
+    expect(row).toMatch(/^adam\s+session\s+—\s+—\s+—\s+—\s+no session window — the provider reports only a week for this seat$/)
+    expect(out.split('\n').filter((l) => l.includes('no session window'))).toHaveLength(1)
+    expect(out.split('\n').filter((l) => l.startsWith('adam') && l.includes('session'))).toHaveLength(1)
+    expect(out.split('\n').find((l) => l.startsWith('sam') && l.includes('session'))).toContain('never been observed')
+  })
+
+  it('shows the warning under a seat whose usage could not be read at all', () => {
+    const failed: SeatUsage[] = [{ seat: adam, error: 'claude /usage timed out after 30s', fingerprint: 'abc' }]
+    const out = report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })], NOW, failed)
+    expect(out).toContain('credential unreadable')
+    expect(out).toContain(WARNING)
+  })
+
+  it('agrees with the gate, which judges a seat with no session window on its week alone', () => {
+    // No capacity is declared for the session and nothing has been spent in one, so a seat with a
+    // session window would be passed over for having no figure for it.
+    const reserved: Seat = { ...adam, capacityEstimate: { week: 100 } }
+    const choose = (rows: Observation[]) =>
+      chooseSeat({ id: 'p', seats: ['adam'] }, [unmeasurable(reserved)], [], { name: 'triage' },
+        boundsForSeats(rows, [], [reserved], NOW))
+    expect(choose([obs({ percentUsed: 10, noSession: true })]).seat?.id).toBe('adam')
+    expect(choose([obs({ percentUsed: 10, noSession: false })]).seat).toBeUndefined()
+    const refused = session({ at: '2026-09-27T14:30:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(choose([obs({ percentUsed: 10, noSession: true }), refused]).seat).toBeUndefined()
+  })
+
+  it('gives the week\'s figure as the reason a seat with no session window was chosen', () => {
+    const reserved: Seat = { ...adam, capacityEstimate: { session: 10, week: 100 } }
+    const choice = chooseSeat({ id: 'p', seats: ['adam'] }, [unmeasurable(reserved)], [], { name: 'triage' },
+      boundsForSeats([obs({ percentUsed: 10, noSession: true })], [], [reserved], NOW))
+    expect(choice.reason).toBe('adam has $80.00 of its week bound left')
+  })
+
+  it('measures a role\'s share on the week alone where the seat has no session window', () => {
+    // $6 of a declared $10 session would put the role past a ceiling of 0.5, on a window the
+    // seat does not have. Of its week it is 0.6%.
+    const reserved: Seat = { ...adam, capacityEstimate: { session: 10, week: 1000 } }
+    const spend: SpendRecord[] = [{ seat: 'adam', role: 'dev', costUsd: 6, at: '2026-09-27T14:30:00.000Z' }]
+    const choose = (rows: Observation[]) =>
+      chooseSeat({ id: 'p', seats: ['adam'] }, [unmeasurable(reserved)], spend, { name: 'dev', budgetShare: 0.5 },
+        boundsForSeats(rows, spend, [reserved], NOW))
+    expect(choose([obs({ percentUsed: 10, noSession: true })]).seat?.id).toBe('adam')
+    expect(choose([obs({ percentUsed: 10, noSession: false })]).considered[0]).toMatchObject({ verdict: 'share' })
+  })
+
+  it('shows a refusal of the session taken after the event that showed none as the reading it is', () => {
+    const refusal = session({ at: '2026-09-27T14:30:00.000Z', percentUsed: 100, source: 'limit' })
+    const out = report([obs({ noSession: true }), refusal])
+    expect(out).not.toContain('no session window')
+    expect(out.split('\n').find((l) => l.startsWith('adam') && l.includes('session'))).toContain('100% used')
   })
 })
 
