@@ -59,19 +59,22 @@
       check of the process's own runs in memory, which task 3.3 in the tasks of the change
       `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
       an answer-only run write.
-      Its run row names one outcome from *A run doing work or filing for a mention ends with one
-      recorded outcome*, and `directed-interaction`'s task 1.2c skips a mention whose outcome there
-      ends its wait and hands on again one whose outcome leaves it waiting; take the list from that
-      requirement rather than repeating it here. A run that met its probe's fault again leaves the
+      Its run row names one outcome from *Five outcomes end a mention's wait* or *An outcome that leaves a mention waiting posts no reply*, and extend the mentions source that `directed-interaction`'s task 1.2c builds, so that it skips a mention whose run row's outcome
+      ends its wait and hands on again one whose outcome leaves it waiting; take the lists from those
+      two requirements rather than repeating them here. A run that met its probe's fault again leaves the
       mention waiting as `directed-interaction`'s task 3.3a has an answer-only run on a probe item do; one that
       marks the mention unanswerable marks it as `directed-interaction`'s task 3.3c does. A
       handoff from a run a mention started that holds a claim, adopted or its own, links the
       mention unless the run's outcome leaves the mention waiting. A run left to be started over
       (*A run that ends to be started over leaves its mention waiting*: a step its `igor serve`
-      process could not take, such as #150's consistency read waiting for a seat longer than #150
-      lets it wait, or a `stuck-conditions` stop, a failed read before a write included) posts no
-      reply at all, neither an answer nor `directed-interaction`'s failure line, and a handoff its
-      cause requires does not link the mention. A run doing work that fails with an outcome that
+      process could not take, as where the consistency read of `spec-driven-phases` (#150) waits for a seat longer than that change
+      lets it wait) posts no
+      reply at all, neither an answer nor `directed-interaction`'s failure line, and where the rule
+      that ended it has it post a handoff on its item, that handoff does not link the mention. Where a condition's stop ends a run doing work,
+      or the run's read of the execution log for such a stop fails just before a publishing write, `stuck-conditions` (#228)
+      hands the run off and marks its run row as ended by a stop (*A run a
+      condition's stop ends leaves its mention waiting*, *A failed read for a stop ends a work run as a stop does*): it posts no reply, its handoff does not
+      link the mention, and the mention waits for a new run. Nothing starts the ended run over. A run doing work that fails with an outcome that
       ends the mention's wait replies with this form of `directed-interaction`'s failure line (its
       task 3.3a), which may be reworded under that task's rules:
 
@@ -123,8 +126,12 @@
       content, and the filing run's listing finds no issue carrying the intent's identifier, triage
       the mention again for a title. Post no fixed reply for a filed issue while a condition other
       than a refused-command one stops the role or the whole Igor, and post it once the condition
-      clears. A filing run a condition that clears by a probe item ends, or whose read before
-      `createIssue` fails, is left to be started over (1.5), as a run doing work is
+      clears. Where the stop of a condition that clears by a probe item ends a filing run, or the
+      run's read of the execution log for such a stop fails before `createIssue` or before its
+      reply, the run writes nothing more to the tracker: it publishes no more, as any run so ended, and it posts no handoff,
+      since it holds no claim to give back. Mark its run row as ended by a stop, and leave its
+      mention waiting for a new
+      filing run (*A filing run a condition's stop ends posts no handoff*)
 
 ## 2. Budget
 
@@ -279,7 +286,13 @@
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone. Before the run's
       first write outside the execution log, record there that it acts on that option for the
-      mention; a later run for a mention whose option has that record only answers it
+      mention; a later run for a mention whose option has that record only answers it. The record
+      does not count in two cases (*A run started over or dead leaves its option open*):
+      its run's row records the outcome left to be started over; or its run has no run row, its
+      process having died, and the run pushed and posted nothing, which the later run tells from
+      the tracker, finding no commit the Igor pushed to the item's branch and no comment its App
+      posted on the item since the record's time. A later run then acts on the option and
+      records it anew
 - [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 5.4 A reply mentioning a different Igor gets that Igor's answer only

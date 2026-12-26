@@ -76,18 +76,6 @@ held for the highest-ranked of its causes*. A filing run SHALL be a run that cla
 - **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
 - **THEN** the filing run puts no claim on the open issue
 
-#### Scenario: A filing run a condition ends leaves its mention waiting
-
-- **WHEN** a filing run is under way and a condition that clears by a probe item stops its role,
-  ending the run before it calls `createIssue`
-- **THEN** it files and posts nothing, it is left to be started over, and once the role takes
-  work again the mention is handed on and a filing run files the issue
-
-#### Scenario: A failed read before filing leaves the mention waiting
-
-- **WHEN** a filing run's read of the execution log just before it calls `createIssue` fails
-- **THEN** it files and posts nothing, it is left to be started over, and its mention waits
-
 ### Requirement: A filing run is recorded and checked as an answer-only run is
 
 A filing run SHALL write a run row as *An answer-only run's run row says how it ended* has an
@@ -387,20 +375,57 @@ a later run for a mention whose option has that record SHALL only answer it.
 - **THEN** the later run finds the record that the option was acted on, answers the mention, and
   pushes nothing
 
+### Requirement: A run started over or dead leaves its option open
+
+*An option a mention chose is acted on at most once* makes a run record that it acts on the
+option. That record SHALL NOT count in two cases: the run's row records the outcome left to be
+started over, which *A run that ends to be started over leaves its mention waiting* defines; or
+the run has no run row, its process having died, and it pushed and posted nothing. A later run for
+the mention SHALL then act on the option, and SHALL record it anew.
+
+#### Scenario: A run started over acts on the option its mention chose
+
+- **WHEN** a run records that it acts on option b for a mention, ends without publishing because
+  no seat was free for a later step, and is left to be started over
+- **THEN** the later run for that mention acts on option b, and records anew that it does
+
+#### Scenario: A run whose process died before publishing leaves the option open
+
+- **WHEN** a run records that it acts on option b for a mention, and its process dies before the
+  run pushes or posts anything, so that the run has no run row
+- **THEN** a later run for that mention acts on option b, and records anew that it does
+
 ### Requirement: A run doing work or filing for a mention ends with one recorded outcome
 
 A run doing work or filing that a mention starts SHALL end with one outcome, which its run row
-records. Replied,
-handed off linking the mention, found its issue filed, stopped, and marked the mention unanswerable
-SHALL each end the mention's wait. Handed off for a spent seat, met its probe's fault again, left to be
-started over and, for a filing run, failed on a fault with a cure key SHALL each post no reply and
-leave the mention waiting, exceptions to *A run a mention starts ends with a reply*.
+records. The outcome SHALL be one that *Five outcomes end a mention's wait* lists or one that *An
+outcome that leaves a mention waiting posts no reply* lists.
+
+#### Scenario: A run's row names one outcome
+
+- **WHEN** a pickup a mention started posts its reply and ends
+- **THEN** its run row records the one outcome replied
+
+### Requirement: Five outcomes end a mention's wait
+
+Five outcomes of a run doing work or filing that a mention starts SHALL each end the mention's
+wait: replied, the could-not-answer reply included; handed off linking the mention; for a filing
+run, found the issue an earlier filing run for the mention opened; stopped by a person's stop of
+the run's item (`work-claiming`); and marked the mention unanswerable.
 
 #### Scenario: A stopped pickup is not run again for its mention
 
 - **WHEN** a stop ends a pickup a mention started, and the stop's cooldown later ends
 - **THEN** the run's row says it was stopped, and, since stopped is an outcome that ends the
   mention's wait, no run starts for that mention again
+
+### Requirement: An outcome that leaves a mention waiting posts no reply
+
+Five outcomes of a run doing work or filing that a mention starts SHALL each post no reply and
+leave the mention waiting, exceptions to *A run a mention starts ends with a reply*: handed off
+for a spent seat; for a run on a condition's probe item, met that condition's fault again; left to
+be started over; ended by a condition's stop, never a person's; and, for a filing run, failed on a
+fault that has a cure key, the key by which `stuck-conditions` opens a condition for a fault.
 
 #### Scenario: A run that leaves its mention waiting posts no reply
 
@@ -409,10 +434,11 @@ leave the mention waiting, exceptions to *A run a mention starts ends with a rep
 
 ### Requirement: A run that ends to be started over leaves its mention waiting
 
-A run doing work or filing that a mention started is left to be started over where it ends
-unpublished because its `igor serve` process could not take a step, such as a step waiting for a seat,
-or because `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs* ends it, after a failed read before a write included. It SHALL post no reply, and a
-handoff its cause requires SHALL NOT link the mention.
+A run doing work or filing that a mention started is left to be started over where it ends with
+nothing pushed and no reply posted because its `igor serve` process could not take the run's next
+step, as where no seat came free for that step in time. It SHALL post no reply, and where the rule
+that ended it has it post a handoff on its item, that handoff SHALL NOT link the mention. Nothing
+resumes the run: the mention SHALL wait, and a later cycle hands it on to a new run.
 
 #### Scenario: A run left to be started over posts nothing
 
@@ -423,9 +449,71 @@ handoff its cause requires SHALL NOT link the mention.
 
 #### Scenario: A required handoff from a run left to be started over answers nothing
 
-- **WHEN** a run a mention started is left to be started over, and posts a handoff its cause
-  requires
+- **WHEN** a run a mention started is left to be started over, and the rule that ended it has it
+  post a handoff on its item
 - **THEN** the handoff does not link the mention, and the mention waits for the later run
+
+### Requirement: A run a condition's stop ends leaves its mention waiting
+
+`stuck-conditions`' *A stop ends the runs under way in its scope as handoffs* ends a run under a
+condition's stop: handed off, its run row marked as ended by a stop. Where it ends a run doing
+work that a mention started, the run SHALL post no reply, its handoff SHALL NOT link the mention,
+and the mention SHALL wait for a new run, which a later cycle starts. Nothing starts the ended run
+over.
+
+#### Scenario: A pickup a condition's stop ends leaves its mention waiting
+
+- **WHEN** a condition that clears by a probe item stops the role while a pickup a mention started
+  is under way
+- **THEN** the pickup pushes nothing more and posts only its handoff, and its run row is marked as
+  ended by a stop
+- **AND** the handoff does not link the mention, no reply is posted, and once the role takes work
+  again a later cycle hands the mention on and a new run answers it
+
+### Requirement: A failed read for a stop ends a work run as a stop does
+
+`stuck-conditions`' *A failed read before a publishing write ends the run* ends, as a condition's
+stop ends one, a run whose read of the execution log for such a stop fails. Where it ends a run
+doing work that a mention started, *A run a condition's stop ends leaves its mention waiting*
+SHALL apply to the run as it does to a run a stop ended.
+
+#### Scenario: A failed read before a push ends the pickup the same way
+
+- **WHEN** a pickup a mention started reads the execution log for a stop just before its push, and
+  the read fails
+- **THEN** the pickup makes no push and is handed off, its run row marked as ended by a stop, and
+  its mention waits for a new run
+
+### Requirement: A filing run a condition's stop ends posts no handoff
+
+Where the stop of a condition that clears by a probe item, or a failed read of the execution log
+for such a stop, ends a filing run, the run SHALL write nothing more to the tracker. It SHALL post
+no handoff, an exception to `stuck-conditions`' *A stop ends the runs under way in its scope as
+handoffs*, since the run holds no claim to give back. Its run row SHALL be marked as ended by a
+stop, and its mention SHALL wait for a new filing run.
+
+#### Scenario: A filing run a condition ends leaves its mention waiting
+
+- **WHEN** a filing run is under way and a condition that clears by a probe item stops its role,
+  ending the run before it calls `createIssue`
+- **THEN** it files and posts nothing, handoff included, and its run row is marked as ended by a
+  stop
+- **AND** once the role takes work again the mention is handed on and a new filing run files the
+  issue
+
+#### Scenario: A failed read before filing leaves the mention waiting
+
+- **WHEN** a filing run's read of the execution log just before it calls `createIssue` fails
+- **THEN** it files and posts nothing, its run row is marked as ended by a stop, and its mention
+  waits for a new filing run
+
+#### Scenario: A filing run ended after it filed leaves the reply to the next run
+
+- **WHEN** a filing run has opened its issue, and its read of the execution log just before its
+  reply finds a condition's stop
+- **THEN** it posts no reply and no handoff, and its run row is marked as ended by a stop
+- **AND** the new filing run finds the issue the ended run opened, files no second one, and
+  replies
 
 ### Requirement: A failed work run says so
 
