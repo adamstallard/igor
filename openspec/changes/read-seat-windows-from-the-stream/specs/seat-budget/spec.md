@@ -586,6 +586,24 @@ seat, and no configuration SHALL set them.
 - **WHEN** a seat declares `probe_interval_minutes: 30`
 - **THEN** the seat's configuration is refused, naming the key, as an unknown key is
 
+### Requirement: A seat probe still running after two minutes is ended
+
+The process that started a seat probe SHALL end it, with every process the probe's call started,
+where it is still running two minutes after it started. A probe ended this way SHALL be recorded
+according to the output that had arrived from it, as *A seat probe records what its answer shows*
+says. The two minutes SHALL be fixed
+in code, as the probe's other intervals are.
+
+#### Scenario: A probe that hangs is ended and recorded as one with no event
+
+- **WHEN** a seat probe has printed no readable `rate_limit_event` and no result two minutes after
+  it started
+- **THEN** the process that started it ends it
+- **AND** it is recorded as a probe that received no event: no observation, and a spend row of
+  cost 0, since no result reported a cost
+- **AND** the five-hour back-off follows it, as *The hourly limit and the five-hour back-off hold
+  a seat probe off* says
+
 ### Requirement: A seat probe records what its answer shows
 
 By the answer a seat probe gets, it SHALL record:

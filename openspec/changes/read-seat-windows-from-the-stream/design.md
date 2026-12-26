@@ -66,6 +66,10 @@ Each line states what the code does. None changes a requirement.
 - The five-hour wait after a probe that returned nothing is not applied while the seat's
   credential condition is open, so that the hourly test of the credential goes on. Once that condition clears, the wait applies again, counted from
   the probe that returned nothing.
+- The process that started a seat probe ends it where it is still running after two minutes. The
+  probe is then recorded according to the events it had received. One
+  that had received no event counts as a probe that returned nothing, so a seat whose probe hung
+  once, on a slow network for example, is not probed again for five hours.
 - Where a probe's rows cannot be written to the logs, the running server still holds a seat to
   one probe an hour, from its own memory of the probes it started.
 - A seat probe runs in a directory under `STATE_DIRECTORY`, which `deploy/igor.service` provides.

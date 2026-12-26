@@ -10,7 +10,7 @@ import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity
 import { CONDITION_DEFAULTS, conditionOf } from '../src/conditions.js'
 import type { ArrivedEvent, WorkerOutput } from '../src/execute.js'
 import {
-  checkAncestors, claudeProbe, makeProbeDirs, nextProbeAt, PROBE_BACKOFF_MS, PROBE_INTERVAL_MS, PROBE_PROMPT, probeArgs,
+  checkAncestors, claudeProbe, makeProbeDirs, nextProbeAt, PROBE_BACKOFF_MS, PROBE_INTERVAL_MS, PROBE_PROMPT, PROBE_TIMEOUT_MS, probeArgs,
   probeDecision, probesDir, probeSeat, removeProbeDirs, SEAT_PROBE, stateDir, sweepProbeDirs,
   type DirectoryFs, type ProbeDeps, type ProbeInput, type ProbeRun, type ProbeSubject,
 } from '../src/seat-probe.js'
@@ -462,6 +462,22 @@ describe('a seat probe records what its answer shows', () => {
       expect(observations).toEqual([])
       expect(executions.map((r) => r['answer'])).toEqual(['none'])
     }
+  })
+
+  // @scenario seat-budget: A probe that hangs is ended and recorded as one with no event
+  it('ends a probe that prints nothing at its time limit, and records it as one that showed nothing', async () => {
+    expect(PROBE_TIMEOUT_MS).toBe(2 * 60_000)
+    const dir = tempDir('igor-probe-hang-')
+    const path = join(dir, 'cli.sh')
+    writeFileSync(path, '#!/bin/sh\nsleep 30\n', { mode: 0o755 })
+    const started = Date.now()
+    const run = await claudeProbe(path, 300)({ cwd: dir, env: { PATH: '/usr/bin:/bin' }, model: 'm' })
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(run).toEqual({})
+    const { answer, executions, observations } = await probing(run)
+    expect(answer).toBe('none')
+    expect(observations).toEqual([])
+    expect(executions.map((r) => [r['answer'], r['costUsd']])).toEqual([['none', 0]])
   })
 
   // @scenario stuck-conditions: A seat probe of a stopped seat holds nothing
