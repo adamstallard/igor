@@ -370,7 +370,9 @@
 
 ## 8. Before archiving
 
-- [ ] 8.1 #204 archives several changes ahead of this one. This change's exceptions to other
+- [ ] 8.1 Several changes archive before this one. Three of them are the changes that pull
+      requests #150, #140 and #220 of this repository carry, and the delta and the citations this
+      task asks for below are of those three changes' requirements. This change's exceptions to other
       capabilities' rules are requirements of their own, as the Constraint entries in the
       `decisions.md` of `role-config`, `task-execution`, `surface-adapter` and `work-triage`
       require, so it carries no copy of those rules to update. Write this one delta of a
