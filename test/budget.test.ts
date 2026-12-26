@@ -6,6 +6,7 @@ import {
   budgetGate,
   BudgetError,
   chooseSeat,
+  lineFor,
   parseOrgBudget,
   parseUsage,
   readAllSeats,
@@ -28,7 +29,7 @@ import {
   type Window,
   type WindowReport,
 } from '../src/budget.js'
-import { boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
+import { WINDOW_LENGTH, boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
 import { composeHandoff } from '../src/handoff.js'
 import type { Role } from '../src/role.js'
 
@@ -1361,13 +1362,66 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(c.considered[0]?.why).toContain('100% used when observed')
   })
 
-  it('is not talked round by a later reading of the same unrefreshed window', () => {
-    // Newest-wins settles which capacity figure to believe. It does not settle whether the
-    // provider refused, which is not an estimate and did not stop being true.
+  // @scenario seat-budget: A newer, lower reading governs
+  it('is replaced by a later, lower reading of the same instance of the window', () => {
     const later: Observation = {
-      at: '2026-09-13T12:01:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'usage',
+      at: '2026-09-13T12:01:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'stream',
     }
     const c = choose(seat(), [refusal(), later, weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
+    expect(c.seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A newer reading at or past the line reopens nothing
+  it('stays shut on a later reading of the same instance that is at or past the line', () => {
+    // Two hours of the five are left at noon, so a reserve of 0.5 puts the session's line at 80%.
+    const noon = '2026-09-13T12:00:00.000Z'
+    const held = seat({ reserve: 0.5, capacityEstimate: { session: 100, week: 1000 } })
+    const refused = refusal({ at: '2026-09-13T11:30:00.000Z' })
+    const later = (percentUsed: number): Observation => ({
+      at: '2026-09-13T11:45:00.000Z', seat: 'adam', window: 'session', percentUsed, resetsAt: RESET, source: 'stream',
+    })
+    const past = choose(held, [refused, later(90), weekObs()], [], noon)
+    expect(past.seat).toBeUndefined()
+    expect(past.considered[0]).toMatchObject({ verdict: 'spent' })
+    expect(past.considered[0]?.why).toContain('90% used when observed at 2026-09-13T11:45:00.000Z, at or past its line of 80%')
+    expect(choose(held, [refused, later(80), weekObs()], [], noon).seat).toBeUndefined()
+    expect(choose(held, [refused, later(79), weekObs()], [], noon).seat?.id).toBe('adam')
+  })
+
+  it.each([0.3, 0.45, 0.58, 0.7, 0.99])('holds a seat whose reading is exactly on a line of 1 − %s', (reserve) => {
+    // The reset does not resolve, so the whole reserve is held and the line is 1 − r.
+    const held = seat({ reserve, capacityEstimate: { session: 100, week: 100 } })
+    const week = (percentUsed: number): Observation => ({
+      at: REFUSED_AT, seat: 'adam', window: 'week', percentUsed, resetsPhrase: 'garbage', source: 'stream',
+    })
+    const session: Observation = { at: REFUSED_AT, seat: 'adam', window: 'session', percentUsed: 0, resetsAt: RESET, source: 'stream' }
+    const on = 100 - 100 * reserve
+    expect(choose(held, [session, week(on)], []).seat).toBeUndefined()
+    expect(choose(held, [session, week(on - 0.5)], []).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A newer, lower reading reopens a refused window
+  it('reopens a refused week on a later reading below its line', () => {
+    // `choose` judges at 13:00, when half this week is left, so a reserve of 0.3 puts its line at 85%.
+    const reset = '2026-09-17T01:00:00.000Z'
+    const held = seat({ reserve: 0.3, capacityEstimate: { session: 100, week: 1000 } })
+    const week = (over: Partial<Observation>): Observation => ({
+      at: '2026-09-13T09:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 100, resetsAt: reset, source: 'limit', ...over,
+    })
+    const session: Observation = {
+      at: '2026-09-13T11:00:00.000Z', seat: 'adam', window: 'session', percentUsed: 1, resetsAt: '2026-09-13T16:00:00.000Z', source: 'stream',
+    }
+    expect(choose(held, [week({}), session], []).seat).toBeUndefined()
+    const probed = week({ at: '2026-09-13T11:00:00.000Z', percentUsed: 2, source: 'stream' })
+    expect(choose(held, [week({}), session, probed], []).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A reading from before a refusal does not lift it
+  it('is not replaced by a lower reading taken before it and recorded after it', () => {
+    const earlier: Observation = {
+      at: '2026-09-13T11:59:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'stream',
+    }
+    const c = choose(seat(), [refusal(), earlier, weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
     expect(c.seat).toBeUndefined()
   })
 
@@ -1950,4 +2004,36 @@ describe('regression: what the hunt on §5 found', () => {
     expect(d.resets).toBe('2026-09-13T16:30:00.000Z')
   })
 
+})
+
+describe('a window\'s reserve line', () => {
+  const RESET = '2026-09-20T00:00:00.000Z'
+  const WEEK = WINDOW_LENGTH.week
+  /** The line, in whole percent, with `left` of the week still ahead of its reset. */
+  const line = (r: number, left: number) =>
+    Math.round(lineFor(r, RESET, WEEK, new Date(Date.parse(RESET) - left * 7 * 24 * 3_600_000).toISOString()) * 100)
+
+  it.each([
+    [0, [100, 100, 100, 100, 100]],
+    [0.3, [70, 74, 85, 97, 100]],
+    [0.5, [50, 57, 75, 95, 100]],
+    [1, [0, 14, 50, 90, 100]],
+  ] as const)('releases a reserve of %s toward the reset', (r, expected) => {
+    expect([1, 6 / 7, 0.5, 0.1, 0].map((left) => line(r, left))).toEqual(expected)
+  })
+
+  it('holds the whole reserve before the window began, and none after its reset', () => {
+    expect(line(0.3, 1.5)).toBe(70)
+    expect(line(0.3, -0.5)).toBe(100)
+  })
+
+  it('holds the whole reserve where the reset is absent or does not resolve', () => {
+    const now = '2026-09-19T23:00:00.000Z'
+    expect(lineFor(0.3, undefined, WEEK, now)).toBeCloseTo(0.7)
+    expect(lineFor(0.3, 'soon', WEEK, now)).toBeCloseTo(0.7)
+  })
+
+  it('goes by the length of the window it is given', () => {
+    expect(lineFor(1, '2026-09-13T14:00:00.000Z', WINDOW_LENGTH.session, '2026-09-13T13:00:00.000Z')).toBeCloseTo(0.8)
+  })
 })

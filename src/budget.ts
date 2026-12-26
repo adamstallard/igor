@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js'
+import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
 import { stops, type Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
@@ -660,6 +660,22 @@ export const hasBoundHeadroom = (allowanceUsd: number, spentUsd: number): boolea
  * until their own work is refused; where nobody's floor is at stake it costs a failed run,
  * which is the calibration the seat was missing.
  */
+/**
+ * A window's reserve line, as a fraction of the window: `1 − reserve × remaining`, where
+ * `remaining` is the share of the window still ahead of its reset, clamped to [0, 1]. Work starts
+ * on a seat only while its reading of the window is below the line. The line is computed nowhere
+ * else.
+ *
+ * A reset that is absent or does not resolve leaves `remaining` at 1. That holds back the whole
+ * reserve: with no reset known, releasing any of it could spend what the seat's owner kept.
+ */
+export function lineFor(reserve: number, resetsAt: string | undefined, length: Temporal.Duration, now: string): number {
+  const reset = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt)
+  const left = (reset - Date.parse(now)) / length.total('milliseconds')
+  const remaining = Number.isFinite(left) ? Math.min(1, Math.max(0, left)) : 1
+  return 1 - reserve * remaining
+}
+
 function derivedWindow(
   seat: Seat,
   window: Window,
@@ -709,6 +725,26 @@ function derivedWindow(
     return Date.parse(bound.resetsAt) > Date.parse(resetsAt)
       ? { blocked: both, verdict: 'spent', resetAt: bound.resetsAt, estimated: false }
       : { blocked: both, verdict: 'spent', resetAt: resetsAt, estimated }
+  }
+
+  // A reading at or past the window's line blocks the window, whatever the dollar bound says.
+  // The line less the reading is rounded to the decimals a percent prints with before it is
+  // compared, as `hasHeadroom` rounds. Float arithmetic can put a line a hair above the figure
+  // it prints as, 55.00000000000001 for 55, and a reading of 55 is on that line, not below it.
+  const reading = bound?.reading
+  if (reading !== undefined) {
+    const line =
+      lineFor(seat.reserve, reading.estimated ? undefined : reading.expiresAt, WINDOW_LENGTH[window], reading.asOf) * 100
+    if (Number((line - reading.from.percentUsed).toFixed(PERCENT_DP)) <= 0) {
+      return {
+        blocked:
+          `its ${window} was ${percent(reading.from.percentUsed)} used when observed at ${reading.from.at}, ` +
+          `at or past its line of ${percent(line)}`,
+        verdict: 'spent',
+        resetAt: reading.expiresAt,
+        estimated: reading.estimated,
+      }
+    }
   }
 
   if (capacity === undefined || allowance === undefined) {

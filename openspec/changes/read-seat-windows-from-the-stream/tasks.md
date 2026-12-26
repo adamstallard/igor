@@ -169,20 +169,23 @@
 
 ## 4. Feeding the gate and the report, in `src/capacity.ts`
 
-- [ ] 4.1 `capacityFor`, `resetAnchor` and `spentFor` read stream rows through their existing
-      newest-wins paths. Change `spentFor`, which today holds a row at 100% until its reset whatever
-      came later: a row at 100% holds only while no row of the same window has a
-      later `at`. Of two rows with the same `at`, the higher figure counts as the later. Rows that name
-      a model are ignored, as today (*The newer of
-      two readings is the one taken later*). Never order rows by their place in the log. Test that a
+- [x] 4.1 `capacityFor` and `resetAnchor` read stream rows through their existing newest-wins
+      paths. `spentFor` takes the window's newest reading by `at` from `standingReading`. It
+      reports the window shut only where that reading is at 100% or over and its reset has not
+      passed, so a reading at 100% no longer keeps the window shut once a later reading is
+      lower. The order of readings follows *The newer of two readings is the one taken later*: of
+      two rows with the same `at`, the higher figure counts as the later, and a row's place in
+      the log never orders it. `standingReading` skips a row that names a model. Test that a
       newer stream row supersedes an older one, that a row with a lower figure taken after a refusal
       lifts it, that one taken before the refusal and recorded after it does not, and that the
       run's own spend is left out of the capacity estimate's spend by `at`
-- [ ] 4.1a Work out from the log, per seat, whether it has a session window. Take the seat's `stream` rows that are session rows, or week rows with a
-      `noSession` value. Among them, find the rows with the latest `at`. The seat has no session
-      window if one of those rows is a week row with `noSession: true`. The gate, the probe
-      selection, the `budget_share` measure and the report then ignore session rows from before that
-      `at`. A session row that reports extra usage is still read, until its reset passes
+- [x] 4.1a `sessionlessSince` works out from the log whether a seat has a session window. It takes the seat's `stream` rows that are session rows, or week rows with a
+      `noSession` value. Among them, it finds the rows with the latest `at`. The seat has no session
+      window if one of those rows is a week row with `noSession: true`. `standingReading`
+      skips every session row taken before the latest of all the seat's week rows with
+      `noSession: true`. It still skips them after a later event reports a session window again,
+      because their window has reset. The gate, the probe selection, the `budget_share` measure
+      and the report read the session through `standingReading`, so they skip those rows too
       (*Older session readings lapse once an event shows no session*). Once a seat found to have no
       session window has no session row left to read, the gate judges the week alone and the session
       makes no probe due. A week row that shows a seat has no session window still shows it after
@@ -192,19 +195,22 @@
 - [ ] 4.2 A row with `isUsingOverage: true` for the window its event's `rateLimitType` named is
       treated by `spentFor` as shutting that window until its reset, whatever a newer row says, with
       its own reason, once 1.4 has confirmed the flag. The same flag on the event's other row
-      shuts nothing. Tests: passed over
+      shuts nothing. `standingReading` keeps reading such a session row until its reset, even
+      where it was taken before an event that showed no session window, and `boundsForSeats`
+      hands the gate that row in the newest reading's place. Tests: passed over
       while unexpired, usable after the reset with nothing run, a session overage leaves the week
       bounded as before
 - [ ] 4.3 Reporting presents an unexpired reading with its time, and a reading past
       its reset as not bearing on the present. Tests for both
-- [ ] 4.4 Hand the gate, per seat and window, the newest unreset all-models observation of any
-      source, with its `resetsAt`, or an older one that reports extra usage, which shuts the window
-      whatever a newer one says (*A seat spending extra usage has no headroom*), as a new field on
-      `SeatBound` (`src/capacity.ts:419-442`) or a new type beside it. A refusal row counts as
+- [x] 4.4 `boundsForSeats` hands the gate, per seat and window, the window's newest reading
+      that names no model, of any source, where that reading's reset has not passed. It is
+      `reading` on `SeatBound` (`src/capacity.ts`), with the instant it stops bearing on the
+      window. Where the seat has no session window, the session's `SeatBound` carries
+      `noSession: true`. A refusal row counts as
       100%, whatever recorded it: a worker run's stream or envelope, a seat probe, or a refused triage
       call (#75). That is the gate's only input for the line;
       the capacity half stays for the report. Test that a seat whose runs carry no events keeps
-      its older unreset readings until they reset, and has none after
+      its older readings until their resets pass, and has none after
 - [ ] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:
       `CapacityAndSpend` (`src/capacity.ts:396-415`, "the spend cancel out of
       `spend ≥ (1 − reserve) × capacity`", "the one shared sum the reserve is a bound on"),
@@ -431,10 +437,15 @@
       `STATE_DIRECTORY` set
 ## 7. The line, in `src/budget.ts`'s gate (replaces the dollar bound)
 
-- [ ] 7.1 `lineFor(reserve, resetsAt, length, now)` — pure, the only place the line is computed:
-      `1 − r × clamp((resetsAt − now) ÷ length, 0, 1)`, with `remaining` = 1 where `resetsAt` is
+- [x] 7.1 `lineFor(reserve, resetsAt, length, now)` computes a window's reserve line, the share
+      of the window a seat may use before its reserve holds work back. It is pure, and the line
+      is computed nowhere else: `1 − r × remaining`, where `remaining` is
+      `clamp((resetsAt − now) ÷ length, 0, 1)`, and 1 where `resetsAt` is
       absent or does not resolve. `r` is `max(seat.reserve, role.reserve ?? 0)` (section 12).
-      Tests: the table below, clamping before and after the window, an unresolved reset
+      Tests: the table below, clamping before and after the window, an unresolved reset.
+      `derivedWindow` blocks a window whose reading is at or past this line, beside the dollar
+      bound, which 7.2 removes. It passes the seat's reserve as `r` until section 12 adds the
+      role's
 
       | `r` | just after a reset | one day of a week elapsed | halfway | 10% left | at the reset |
       |---|---|---|---|---|---|
