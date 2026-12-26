@@ -35,10 +35,10 @@ import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
 import {
-  BudgetError, budgetGate, loadLog, percent, readAllSeats, renderBudget, renderCredentials, runsOf, spendOf,
+  BudgetError, budgetGate, loadLog, readAllSeats, renderBudget, renderCredentials, runsOf, spendOf,
 } from './budget.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
-import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
+import { boundsForSeats, loadObservations } from './capacity.js'
 import { nextTests } from './seat-probe.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
@@ -781,26 +781,6 @@ program
         conditions,
       )
       process.stdout.write(`\npool ${pool.id}: ${gate.reason}\n`)
-    }
-  })
-
-program
-  .command('observe')
-  .description("Take one usage reading under your own login and record it against a seat")
-  .argument('[seat]', 'the declared seat id the reading is of; optional where exactly one is declared')
-  .action(async (id: string | undefined) => {
-    const config = loadConfig(program.opts()['config'])
-    const seat = seatToObserve(config.budget.seats, id)
-    const repo = await repoFromCheckout(config.destination)
-    const observations = await observeSeat(seat, repo)
-    if (observations.length === 0) {
-      process.stdout.write(`the reading for seat "${seat.id}" named no window; nothing recorded\n`)
-      return
-    }
-    for (const o of observations) {
-      const scope = o.model === undefined ? o.window : `${o.window} (${o.model})`
-      const resets = o.resetsAt ?? o.resetsPhrase ?? 'not stated'
-      process.stdout.write(`${seat.id} ${scope}: ${percent(o.percentUsed)} used, resets ${resets}\n`)
     }
   })
 

@@ -1,20 +1,10 @@
 import { appendRecord } from './state.js'
 import { resolveReset } from './reset.js'
-import {
-  BudgetError,
-  parseNdjson,
-  percent,
-  readUsage,
-  type AuthContext,
-  type Limit,
-  type Seat,
-  type SpendRecord,
-  type Window,
-} from './budget.js'
+import { parseNdjson, percent, type SpendRecord, type Window } from './budget.js'
 
 /**
- * How full a window was, and when it resets — one shape whether the figure came from a
- * `/usage` reading or a provider limit error, per `capacity-from-observation` §1.
+ * How full a window was, and when it resets: one shape whether the figure came from a
+ * `rate_limit_event` or from a refusal's envelope.
  */
 export interface Observation {
   /** ISO instant the observation was taken. */
@@ -30,9 +20,8 @@ export interface Observation {
   /**
    * - `stream`: read from a `rate_limit_event` in a model session's stream.
    * - `limit`: a refusal read from a run's terminal envelope.
-   * - `usage`: read from the output of the CLI's `/usage` command.
    */
-  source: 'usage' | 'limit' | 'stream'
+  source: 'limit' | 'stream'
   /** Set only where the window is scoped to one model, never for the all-models `week`. */
   model?: string
   /** On a `stream` row: this row's window is the one the event's `rateLimitType` named. */
@@ -72,7 +61,7 @@ export async function recordObservation(
   )
 }
 
-const SOURCES: ReadonlySet<unknown> = new Set(['usage', 'limit', 'stream'])
+const SOURCES: ReadonlySet<unknown> = new Set(['limit', 'stream'])
 
 /**
  * Whether a row of the log can be read as an observation. A row whose source Igor does not know
@@ -178,10 +167,11 @@ export function capacityFrom(spendInInstanceUsd: number, percentUsed: number): n
   return spendInInstanceUsd / (percentUsed / 100)
 }
 
-/** Where a capacity figure came from, so an assumption is never reported as a measurement. */
-export type CapacityFigure =
-  | { capacityUsd: number; basis: 'observed'; from: Observation }
-  | { capacityUsd: number; basis: 'declared' }
+/** A capacity figure, and the observation it was derived from. */
+export interface CapacityFigure {
+  capacityUsd: number
+  from: Observation
+}
 
 /** `undefined` for an instant no comparison can be made against, so such a row is left out of
  *  the ordering rather than ordered arbitrarily. */
@@ -264,45 +254,36 @@ function resetAnchor(
 
 /**
  * A seat's capacity for a window: the figure implied by the most recent observation that yields
- * one, or the declared starting estimate until such an observation exists.
+ * one, or nothing where none does.
  *
- * Newest-wins is what makes the estimate self-correcting. A limit error is by construction the
- * newest observation at the moment it is written, so a refusal lowers the estimate that stood
- * when the run started, with nobody re-running a reading. Which observations to combine when
- * there are several is deliberately not decided here.
+ * The newest row that yields a figure wins. A refusal's `limit` row is the newest row when it is
+ * written, so where it yields a figure, that figure replaces the one that stood when the run
+ * started, and no person has to take a reading for that to happen. Several observations are
+ * never combined into one figure.
  *
  * The figure is Igor's spend divided by the fraction of the window the observation says is
  * used. The spend counted is what the observation could have seen: inside its instance and no
  * later than the reading itself, per `observedSpan`.
  *
- * A declared figure is superseded outright, not averaged, and only by an observation that
- * yields a figure. One whose reset never resolved yields none, so it leaves a declared figure
- * standing.
- *
  * Observations scoped to a single model are skipped: a per-model limit is a separate cap from
  * the all-models one, and no capacity is derived for it.
  *
  * Where the seat has consumers Igor cannot see, the figure comes out below true capacity,
- * because the spend counted is only Igor's while the fraction used was moved by everybody. The figure
- * is reported and decides nothing, so it is not corrected for.
+ * because the spend counted is only Igor's while the fraction used was moved by everybody. The
+ * figure is reported and decides nothing, so nothing corrects for that shortfall.
  */
 export function capacityFor(
   observations: readonly Observation[],
   records: readonly SpendRecord[],
   seat: string,
   window: Window,
-  declaredUsd?: number,
 ): CapacityFigure | undefined {
   for (const o of newestFirst(observations, seat, window)) {
     const span = observedSpan(o, WINDOW_LENGTH[window])
     if (span === undefined) continue
     const capacityUsd = capacityFrom(spendInInstance(records, seat, span), o.percentUsed)
     if (capacityUsd === undefined) continue
-    return { capacityUsd, basis: 'observed', from: o }
-  }
-
-  if (declaredUsd !== undefined && Number.isFinite(declaredUsd) && declaredUsd > 0) {
-    return { capacityUsd: declaredUsd, basis: 'declared' }
+    return { capacityUsd, from: o }
   }
   return undefined
 }
@@ -335,13 +316,14 @@ export interface NoFigure {
 /**
  * Why a window that has been observed still has no capacity figure.
  *
- * A seat read three times and still uncalibrated is not a seat nobody has read, and the two
- * want different things done: the first wants spend inside an instance, or a declared
- * `capacity`; the second wants `igor observe`. Reporting them as one sentence is what sends an
- * operator to run a reading they have already run.
+ * A seat that has been read and still has no capacity figure is not a seat nobody has read.
+ * The first gets a figure once a reading names a reset, is above 0%, and has Igor spend recorded
+ * inside its window instance. The second needs a reading, from a run or a seat probe. Reporting
+ * them as one sentence tells an operator that nothing has read a seat that has been read.
  *
- * Only the newest observation is explained, and only meaningfully once `capacityFor` has
- * returned nothing — which is to say once every row failed, the newest among them included.
+ * Only the newest observation is explained. Call this only where `capacityFor` returned nothing:
+ * this function does not check that, and where an older row yields a figure it would explain
+ * the newest row all the same.
  */
 export function whyNoFigure(
   observations: readonly Observation[],
@@ -426,14 +408,11 @@ export interface SpentWindow {
  */
 export interface CapacityAndSpend {
   capacityUsd: number
-  /** `declared` for a figure somebody named, so an assumption is never reported as a
-   *  measurement. */
-  basis: 'observed' | 'declared'
   /** Recorded Igor spend over the stretch `spendWindow` gives for this window, across every
    *  role and every Igor process that draws on the seat. */
   spentUsd: number
-  /** The observation the capacity came from. Absent for a declared figure. */
-  from?: Observation
+  /** The observation the capacity came from. */
+  from: Observation
 }
 
 /**
@@ -628,7 +607,7 @@ export function spentFor(
 export function boundsForSeats(
   observations: readonly Observation[],
   records: readonly SpendRecord[],
-  seats: readonly { id: string; capacityEstimate?: { [W in Window]?: number } }[],
+  seats: readonly { id: string }[],
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
 ): SeatBounds {
   const bounds: SeatBounds = new Map()
@@ -654,7 +633,7 @@ export function boundsForSeats(
         ...(reading === undefined ? {} : { reading }),
         ...(window === 'session' && sessionlessSince(vouched, seat.id, now) !== undefined ? { noSession: true as const } : {}),
       }
-      const figure = capacityFor(vouched, records, seat.id, window, seat.capacityEstimate?.[window])
+      const figure = capacityFor(vouched, records, seat.id, window)
       // Carried whenever there is no figure, so the report can still say what Igors spent in the
       // window and what its last reading was.
       const unexplained = figure === undefined ? whyNoFigure(vouched, records, seat.id, window) : undefined
@@ -681,10 +660,10 @@ export function boundsForSeats(
         if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
-      // The stretch is placed from `resetAnchor`, the newest reset any row of the window
-      // carries, and not from the row the capacity figure was derived from. Which row yields a
-      // figure depends on where spend was recorded, so a boundary taken from that row would move
-      // with the spend log. The spend beside a declared figure is summed over the same stretch.
+      // The stretch the reported spend is summed over is placed from `resetAnchor`, the newest
+      // reset any row of the window carries, and not from the row the capacity figure was
+      // derived from. Which row yields a figure depends on which instances hold recorded spend,
+      // so a boundary taken from that row would move with the spend log.
       const current = spendWindow(resetAnchor(vouched, seat.id, window), window, now)
       if (current === undefined) {
         if (unfigured !== undefined) windows[window] = unfigured
@@ -694,9 +673,8 @@ export function boundsForSeats(
       windows[window] = {
         capacity: {
           capacityUsd: figure.capacityUsd,
-          basis: figure.basis,
           spentUsd: spendInInstance(records, seat.id, instance),
-          ...(figure.basis === 'observed' ? { from: figure.from } : {}),
+          from: figure.from,
         },
         ...judged,
         ...(tiled === undefined ? {} : { resetsAt: tiled }),
@@ -740,110 +718,4 @@ function spendWindow(
     instance: since ? { start: passed.toString({ fractionalSecondDigits: 3 }), end: rolling.end } : rolling,
     anchored: anchor !== undefined,
   }
-}
-
-/**
- * Which seat a reading is attributed to.
- *
- * Named on the command line, because the credential cannot say. `observeSeat` reads under
- * whatever login is ambient, and an ambient login names no seat — so the id is the operator's
- * assertion that the person signed in here is the one whose subscription this seat draws on.
- * The one-seat default is a convenience for that same operator, never a search: resolving a
- * seat by owner across several would guess at exactly the attribution this argument exists to
- * state.
- */
-export function seatToObserve(seats: readonly Seat[], id?: string): Seat {
-  if (seats.length === 0) {
-    throw new BudgetError(
-      `no seats are declared. Declare the seat in \`budget.seats\` before observing it, ` +
-        `since an observation is recorded against a declared seat's id.`,
-    )
-  }
-  const declared = seats.map((s) => s.id).join(', ')
-  if (id === undefined) {
-    if (seats.length === 1) return seats[0] as Seat
-    throw new BudgetError(`several seats are declared (${declared}); name the one to observe`)
-  }
-  const seat = seats.find((s) => s.id === id)
-  if (seat === undefined) throw new BudgetError(`no seat "${id}" is declared. Declared seats: ${declared}`)
-  return seat
-}
-
-/**
- * Whether the reading actually printed this window, as far as `Usage` can say.
- *
- * `parseUsage` starts `session` and `week` at zero and returns both whether or not the output
- * mentioned either, so the placeholder differs from a real line only in carrying no reset. A
- * window at 0% with no reset is therefore skipped: recording it would assert a fullness nobody
- * measured, and skipping it discards nothing, since such a row derives no capacity, anchors no
- * window and holds nothing shut.
- */
-function reported(limit: Limit): boolean {
-  return limit.percentUsed !== 0 || limit.resetsAt !== undefined
-}
-
-/**
- * Takes one usage reading and appends an observation per window it reports, returning the rows
- * it wrote.
- *
- * **Which credential.** The ambient interactive login, never the seat's declared token source —
- * the one path here that deliberately reads a seat through a credential the seat did not name,
- * per `scheduled-observation` §1. `/usage` reports windows against a subscription and a
- * `setup-token` credential resolves none, so the seat's own token cannot answer; the owner's
- * login reports the same windows the seat draws on, because a subscription has only one set of
- * them. The seat handed to `readUsage` therefore carries no token fields, which leaves
- * `CLAUDE_CODE_OAUTH_TOKEN` exactly as the environment already has it.
- *
- * **Whose reading it is.** Nothing verifies that the ambient login is the seat owner's, and
- * nothing can: the reading arrives as a subscription's figures with no seat identity on it.
- * Naming the seat is the operator's assertion, made at `seatToObserve`.
- *
- * **Failure.** A reading that cannot be taken throws, so nothing is written and no earlier
- * figure stands in for it. Rows go one at a time because `appendRecord` reads, modifies and
- * writes one file per day, and concurrent appends to it drop each other.
- */
-export async function observeSeat(
-  seat: Seat,
-  destination: string,
-  env: NodeJS.ProcessEnv = process.env,
-  run?: (env: NodeJS.ProcessEnv) => Promise<string>,
-  write: typeof appendRecord = appendRecord,
-  describe?: (env: NodeJS.ProcessEnv) => Promise<AuthContext | undefined>,
-): Promise<Observation[]> {
-  // Read before the reading, not after, and once for every row.
-  //
-  // Before, because `resolveReset` takes the first occurrence of a phrase at or after the
-  // instant it is given, and the provider prints the reset that is next as it answers. A
-  // reading that straddles a reset — seconds, on a boundary that comes round every five hours —
-  // resolves a full year out when it is read against the moment it came back.
-  //
-  // Once, because the rows describe a single moment; stamping them separately would order the
-  // windows of one reading against each other.
-  const at = new Date().toISOString()
-
-  const usage = await readUsage({ id: seat.id, reserve: seat.reserve }, env, run, describe)
-  const observation = (window: Window, limit: Limit, model?: string): Observation => {
-    const phrase = limit.resetsAt
-    const resolved = phrase === undefined ? undefined : resolveReset(phrase, at)
-    return {
-      at,
-      seat: seat.id,
-      window,
-      percentUsed: limit.percentUsed,
-      ...(resolved === undefined ? {} : { resetsAt: resolved }),
-      ...(phrase === undefined ? {} : { resetsPhrase: phrase }),
-      source: 'usage',
-      ...(model === undefined ? {} : { model }),
-    }
-  }
-
-  const rows: Observation[] = []
-  if (reported(usage.session)) rows.push(observation('session', usage.session))
-  if (reported(usage.week)) rows.push(observation('week', usage.week))
-  // No placeholder exists for these: an entry is here only because a line matched, so there is
-  // nothing to mistake a default for.
-  for (const { model, ...limit } of usage.perModel) rows.push(observation('week', limit, model))
-
-  for (const row of rows) await recordObservation(destination, row, write)
-  return rows
 }

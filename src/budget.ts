@@ -69,19 +69,7 @@ export interface Seat extends TokenSource {
   dedicated?: boolean
   /** Fraction of the limit Igors must not consume. */
   reserve: number
-  /** A capacity per window, in dollars, that somebody declared. It is reported, as declared,
-   *  until an observation of the window yields a figure, and it decides nothing. */
-  capacityEstimate?: DeclaredEstimate
 }
-
-/**
- * Dollars of list-price spend a window holds, for each window a seat declares one for. An
- * undeclared window is unobserved until it is observed, never the other window's figure scaled
- * by the cadence ratio: two limits exist because they are not proportional, and were a session
- * exactly a 168th of a week the weekly limit would forbid nothing the session limit already
- * forbids.
- */
-export type DeclaredEstimate = { [W in Window]?: number }
 
 /**
  * How long a `token_command` may run before it is treated as failed. Provisional: no real
@@ -1356,7 +1344,7 @@ const cameFrom = (o: Observation): string =>
 
 /** How a reading reached the log, as the report names it, by the row's source. `cameFrom`
  *  prints `seat probe` in its place for a row that a seat probe wrote. */
-const ROUTE: Record<Observation['source'], string> = { usage: 'usage', limit: 'limit', stream: 'rate-limit event' }
+const ROUTE: Record<Observation['source'], string> = { limit: 'limit', stream: 'rate-limit event' }
 
 /**
  * One window of a seat whose usage could not be read live: its reading against the window's
@@ -1376,9 +1364,7 @@ export function describeWindow(
     spentUsd === undefined ? undefined : `Igors have spent ${money(spentUsd)} in the current ${window}`,
     capacity === undefined
       ? undefined
-      : capacity.from === undefined
-        ? `${money(capacity.capacityUsd)} capacity declared, no observation having yielded one`
-        : `${money(capacity.capacityUsd)} capacity observed, from ${cameFrom(capacity.from)}`,
+      : `${money(capacity.capacityUsd)} capacity observed, from ${cameFrom(capacity.from)}`,
   ]
     .filter((part) => part !== undefined)
     .map((part) => `; ${part}`)
@@ -1728,47 +1714,6 @@ export async function loadSpend(read: (path: string) => Promise<string | undefin
   return runsOf(await loadLog(read))
 }
 
-/**
- * Reads the capacity estimates a seat declares.
- *
- * A figure that names no window is refused rather than taken for both: spent as a session
- * capacity, a weekly figure over-states the session bound by the cadence ratio, and a seat
- * whose owner's floor rests on that bound would never know.
- */
-function parseDeclaredEstimate(raw: unknown, seatId: string): DeclaredEstimate | undefined {
-  if (raw === undefined) return undefined
-  const windows: Window[] = ['session', 'week']
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new BudgetError(
-      `seat "${seatId}".capacity_estimate must name a window: ${windows.join(', ')}, or both, ` +
-        `each a positive number of dollars`,
-    )
-  }
-  const declared = raw as Record<string, unknown>
-  for (const key of Object.keys(declared)) {
-    if (!windows.includes(key as Window)) {
-      throw new BudgetError(
-        `seat "${seatId}".capacity_estimate names "${key}", which is not a window: ${windows.join(', ')}`,
-      )
-    }
-  }
-  const estimate: DeclaredEstimate = {}
-  for (const window of windows) {
-    const value = declared[window]
-    if (value === undefined) continue
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw new BudgetError(`seat "${seatId}".capacity_estimate.${window} must be a positive number of dollars`)
-    }
-    estimate[window] = value
-  }
-  if (Object.keys(estimate).length === 0) {
-    throw new BudgetError(
-      `seat "${seatId}".capacity_estimate names no window: declare ${windows.join(' or ')}, or leave it out`,
-    )
-  }
-  return estimate
-}
-
 const refuseUnknownKeys = keyCheck(BudgetError)
 
 /** Every key a seat may name. Anything else is refused by name — see `keyCheck`. */
@@ -1777,7 +1722,6 @@ const SEAT_KEYS = [
   'owner',
   'dedicated',
   'reserve',
-  'capacity_estimate',
   'token_env',
   'token_file',
   'token_command',
@@ -1835,7 +1779,6 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
     if (dedicated && typeof reserveRaw === 'number' && reserveRaw > 0) {
       throw new BudgetError(`seat "${s['id']}" is dedicated, so nobody is there to reserve capacity for`)
     }
-    const capacityEstimate = parseDeclaredEstimate(s['capacity_estimate'], s['id'])
     const tokenEnv = typeof s['token_env'] === 'string' ? s['token_env'] : undefined
     const tokenFile = typeof s['token_file'] === 'string' ? s['token_file'] : undefined
     const tokenCommand = typeof s['token_command'] === 'string' ? s['token_command'] : undefined
@@ -1849,7 +1792,6 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
       ...(tokenFile === undefined ? {} : { tokenFile }),
       ...(tokenCommand === undefined ? {} : { tokenCommand }),
       ...(dedicated ? { dedicated } : {}),
-      ...(capacityEstimate === undefined ? {} : { capacityEstimate }),
       reserve: dedicated ? 0 : ((reserveRaw as number) ?? 0),
     })
   }

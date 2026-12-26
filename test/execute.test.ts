@@ -2725,9 +2725,9 @@ describe('a refusal leaves the envelope behind, not only the verdict', () => {
 
   it('leaves the refused run\'s own spend inside the span the observation vouches for', async () => {
     // `spendInInstance` is half-open at the observation's `at`, so a ledger row stamped at or
-    // after it is not counted — and the run the refusal stopped is the spend that matters most.
-    // Stamp the observation before that row and a refusal on a seat with a declared capacity
-    // divides nothing, finds no figure, and leaves the optimistic declaration standing.
+    // after it is not counted. On a seat with no other spend, the run the refusal stopped is the
+    // only spend there is to divide: were the observation stamped before that row, the refusal
+    // would divide nothing and yield no capacity figure.
     const start = Date.parse('2026-09-17T17:00:00.000Z')
     vi.useFakeTimers()
     vi.setSystemTime(start)

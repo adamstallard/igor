@@ -45,7 +45,7 @@ describe('recording an observation', () => {
       percentUsed: 17,
       resetsAt: sessionResolved,
       resetsPhrase: sessionPhrase,
-      source: 'usage',
+      source: 'stream',
     }
 
     const weekAt = '2026-09-13T20:05:00.000Z'
@@ -80,7 +80,7 @@ describe('recording an observation', () => {
       window: 'week',
       percentUsed: 42,
       resetsPhrase: 'sometime next week, probably',
-      source: 'usage',
+      source: 'stream',
     }
     const { write, calls } = fakeWrite()
     await recordObservation('o/r', obs, write)
@@ -95,7 +95,7 @@ describe('recording an observation', () => {
       seat: 'adam',
       window: 'week',
       percentUsed: 0,
-      source: 'usage',
+      source: 'stream',
       model: 'Fable',
     }
     const { write, calls } = fakeWrite()
@@ -112,12 +112,12 @@ describe('recording an observation', () => {
     }
     const read = async (path: string) => (path === CAPACITY_PATH ? log : undefined)
 
-    await recordObservation('o/r', { at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'usage' }, write)
-    await recordObservation('o/r', { at: 't2', seat: 'adam', window: 'session', percentUsed: 20, source: 'usage' }, write)
+    await recordObservation('o/r', { at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'stream' }, write)
+    await recordObservation('o/r', { at: 't2', seat: 'adam', window: 'session', percentUsed: 20, source: 'stream' }, write)
 
     const rows = await loadObservations(read)
     expect(rows.map((r) => r.percentUsed)).toEqual([10, 20])
-    expect(rows[0]).toEqual({ at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'usage' })
+    expect(rows[0]).toEqual({ at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'stream' })
   })
 })
 
@@ -224,7 +224,7 @@ function observed(fields: Partial<Observation> = {}): Observation {
     window: 'session',
     percentUsed: 36,
     resetsAt: INSTANCE_END,
-    source: 'usage',
+    source: 'stream',
     ...fields,
   }
 }
@@ -316,13 +316,12 @@ describe('a seat capacity estimate', () => {
     ]
     const estimate = capacityFor([observed()], records, 'adam', 'session')
     expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis).toBe('observed')
   })
 
   it('names the observation it derived from', () => {
     const observation = observed()
     const estimate = capacityFor([observation], [spend('2026-09-15T19:00:00.000Z', 18)], 'adam', 'session')
-    expect(estimate).toEqual({ capacityUsd: expect.closeTo(50, 10), basis: 'observed', from: observation })
+    expect(estimate).toEqual({ capacityUsd: expect.closeTo(50, 10), from: observation })
   })
 
   it('derives nothing when the instance holds no recorded spend', () => {
@@ -385,7 +384,7 @@ describe('a seat capacity estimate', () => {
     const perModel = observed({ at: '2026-09-15T21:00:00.000Z', percentUsed: 100, source: 'limit', model: 'opus' })
     const estimate = capacityFor([observed(), perModel], records, 'adam', 'session')
     expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis === 'observed' && estimate.from).toEqual(observed())
+    expect(estimate?.from).toEqual(observed())
   })
 })
 
@@ -411,7 +410,7 @@ describe('a limit error lowers the estimate that permitted it', () => {
     const after = capacityFor([observed(), refusal], records, 'adam', 'session')
     expect(after?.capacityUsd).toBe(30)
     expect(after?.capacityUsd).toBeLessThan(before?.capacityUsd ?? 0)
-    expect(after?.basis === 'observed' && after.from).toEqual(refusal)
+    expect(after?.from).toEqual(refusal)
   })
 
   it('holds the figure the refusal implied when later spend lands in the same instance', () => {
@@ -447,50 +446,22 @@ describe('a co-consumer makes the estimate low, not high', () => {
   })
 })
 
-describe('a declared capacity', () => {
+describe('a seat with no observation that yields a figure', () => {
   const records = [spend('2026-09-15T19:00:00.000Z', 18)]
 
-  it('stands, reported as declared, while the seat has no observation', () => {
-    expect(capacityFor([], records, 'adam', 'session', 250)).toEqual({ capacityUsd: 250, basis: 'declared' })
-  })
-
-  it('is superseded outright by an observation rather than averaged with it', () => {
-    const estimate = capacityFor([observed()], records, 'adam', 'session', 250)
-    expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis).toBe('observed')
-  })
-
-  it('survives an observation that yields no figure of its own', () => {
+  it('has no capacity figure at all', () => {
+    expect(capacityFor([], records, 'adam', 'session')).toBeUndefined()
     const unresolved = observed({ resetsPhrase: 'sometime next week, probably' })
     delete unresolved.resetsAt
-    expect(capacityFor([unresolved], records, 'adam', 'session', 250)).toEqual({
-      capacityUsd: 250,
-      basis: 'declared',
-    })
+    expect(capacityFor([unresolved], records, 'adam', 'session')).toBeUndefined()
   })
 
-  it('leaves a seat with neither an observation nor a declared figure with no capacity at all', () => {
-    expect(capacityFor([], records, 'adam', 'session')).toBeUndefined()
-  })
-
-  it('is superseded only for the window observed, leaving the other window as declared', () => {
-    const { seats } = parseOrgBudget({
-      seats: [{ id: 'adam', reserve: 0.5, capacity_estimate: { session: 12, week: 250 } }],
-    })
-    const declared = seats[0]?.capacityEstimate
+  it('has a figure only for the window observed', () => {
     const weekly = observed({ window: 'week' })
     // Six days before the reset: inside the weekly instance, nowhere near a five-hour one.
     const inWeek = [spend('2026-09-09T21:30:00.000Z', 18)]
-
-    expect(capacityFor([weekly], inWeek, 'adam', 'week', declared?.week)).toEqual({
-      capacityUsd: expect.closeTo(50, 10),
-      basis: 'observed',
-      from: weekly,
-    })
-    expect(capacityFor([weekly], inWeek, 'adam', 'session', declared?.session)).toEqual({
-      capacityUsd: 12,
-      basis: 'declared',
-    })
+    expect(capacityFor([weekly], inWeek, 'adam', 'week')).toEqual({ capacityUsd: expect.closeTo(50, 10), from: weekly })
+    expect(capacityFor([weekly], inWeek, 'adam', 'session')).toBeUndefined()
   })
 })
 
@@ -577,32 +548,22 @@ describe('the bounds the gate is handed', () => {
     window: 'session',
     percentUsed: 50,
     resetsAt: '2026-09-13T14:00:00.000Z',
-    source: 'usage',
+    source: 'stream',
   }
 
   it('reports the capacity and the current instance’s spend as separate figures', () => {
     const records = [spent('2026-09-13T11:00:00.000Z', 10), spent('2026-09-13T12:30:00.000Z', 6)]
     const bound = boundsForSeats([observation], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound).toEqual({
-      capacity: { capacityUsd: 20, basis: 'observed', spentUsd: 16, from: observation },
+      capacity: { capacityUsd: 20, spentUsd: 16, from: observation },
       reading: { from: observation, asOf: NOW, expiresAt: '2026-09-13T14:00:00.000Z', estimated: false },
       resetsAt: '2026-09-13T14:00:00.000Z',
     })
   })
 
-  it('leaves out a window with neither an observation nor a declared figure', () => {
+  it('leaves out a window that has no observation', () => {
     const bounds = boundsForSeats([observation], [spent('2026-09-13T11:00:00.000Z', 10)], [{ id: 'adam' }], NOW)
     expect(bounds.get('adam')?.week).toBeUndefined()
-  })
-
-  it('rolls a declared figure’s window back from now, having no observed reset to tile from', () => {
-    // The case a declared capacity exists for is a seat never observed at all, so there is no
-    // boundary to step from. A length back from now always covers the elapsed part of the real
-    // instance, which over-counts rather than under-counts.
-    const records = [spent('2026-09-13T10:00:00.000Z', 4), spent('2026-09-13T07:00:00.000Z', 99)]
-    const bound = boundsForSeats([], records, [{ id: 'adam', capacityEstimate: { session: 30 } }], NOW).get('adam')?.session
-    // No `resetsAt`: a declared figure's window rolls back from now and names no return.
-    expect(bound).toEqual({ capacity: { capacityUsd: 30, basis: 'declared', spentUsd: 4 } })
   })
 
   it('derives nothing from an observation dated after now', () => {
@@ -750,7 +711,7 @@ describe('a refusal shuts the window it names', () => {
     const after = boundsForSeats([refusal()], records, [{ id: 'adam' }], '2026-09-13T15:00:00.000Z').get('adam')?.session
     expect(before?.reading).toBeDefined()
     expect(after?.reading).toBeUndefined()
-    expect(after?.capacity).toEqual({ capacityUsd: 10, basis: 'observed', spentUsd: 0, from: refusal() })
+    expect(after?.capacity).toEqual({ capacityUsd: 10, spentUsd: 0, from: refusal() })
   })
 
   it('tiles from the newest resolved reset, whichever row supplies the magnitude', () => {
@@ -908,7 +869,7 @@ describe('the reading a window is judged on', () => {
   it('leaves spend recorded after a stream reading out of the capacity derived from it', () => {
     const before: SpendRecord = { seat: 'adam', costUsd: 12, at: '2026-09-13T08:00:00.000Z' }
     const own: SpendRecord = { seat: 'adam', costUsd: 5, at: '2026-09-13T09:20:00.000Z' }
-    expect(capacityFor([week()], [before, own], 'adam', 'week')).toMatchObject({ capacityUsd: 20, basis: 'observed' })
+    expect(capacityFor([week()], [before, own], 'adam', 'week')).toMatchObject({ capacityUsd: 20 })
   })
 })
 
@@ -1047,9 +1008,9 @@ describe('a row of the log that is no observation', () => {
     expect(rows).toEqual([stream])
   })
 
-  it('keeps a row of each source it knows', async () => {
-    const rows = [stream, { ...stream, source: 'limit' }, { ...stream, source: 'usage' }]
-    expect(await load(rows)).toEqual(rows)
+  it('keeps a row of each source it knows, and skips one read from `/usage`, which no code writes', async () => {
+    const rows = [stream, { ...stream, source: 'limit' }]
+    expect(await load([...rows, { ...stream, source: 'usage' }])).toEqual(rows)
   })
 })
 

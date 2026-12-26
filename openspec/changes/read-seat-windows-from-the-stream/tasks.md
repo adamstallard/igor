@@ -543,22 +543,24 @@
 
 ## 9. Withdrawing `igor observe` (phase two)
 
-- [ ] 9.1 Remove the `observe` command from `src/cli.ts`, and `observeSeat`, `seatToObserve` and
+- [x] 9.1 Remove the `observe` command from `src/cli.ts`, and `observeSeat`, `seatToObserve` and
       `reported` from `src/capacity.ts`. Keep `readUsage`, `parseUsage`, `runUsage` and
-      `hasSubscription` in `src/budget.ts`: `readAllSeats` still reads live through them, until
-      #175, the first change built after #171's code lands, removes them in its task 1.10
-- [ ] 9.2 Remove `test/observe.test.ts`, and the `source: 'usage'` fixtures in the other tests. In
-      a test that is still needed, change them to `stream` or `limit` rows
-- [ ] 9.3 Reword the remedies in `src/budget.ts` that send an operator to `igor observe`
+      `hasSubscription` in `src/budget.ts`: `readAllSeats` still calls them to ask the provider
+      for a seat's usage when the gate runs. The change in pull request #175 removes them in its
+      task 1.10
+- [x] 9.2 Remove `test/observe.test.ts`. In the other tests no fixture row keeps `source:
+      'usage'`: a test that is still needed has its rows changed to `stream` rows, or to `limit`
+      rows where the row stands for a refusal, and a test that is not needed is removed
+- [x] 9.3 Reword the remedies in `src/budget.ts` that send an operator to `igor observe`
       (`SeatVerdict`'s comment, `WindowState`'s comment, and the "run `igor observe …` on the
-      owner's machine" consequence in `describeWindow`) to what starts a seat now: a reading below
-      its line, from a run or the probe. Also the `whyNoFigure` comment in
-      `src/capacity.ts` that says an unread seat "wants `igor observe`". Update the tests that
-      assert the old text
-- [ ] 9.4 Remove `'usage'` from `Observation`'s `source`, and have `loadObservations` skip a row
+      owner's machine" consequence in `describeWindow`) to say what lets work start on an unread
+      seat: a reading below the seat's reserve line, taken by a run or by a seat probe. Reword in
+      the same way the `whyNoFigure` comment in `src/capacity.ts` that says an unread seat "wants
+      `igor observe`". Update the tests that assert the old text
+- [x] 9.4 Remove `'usage'` from `Observation`'s `source`, and have `loadObservations` skip a row
       whose `source` is neither `limit` nor `stream` (*An observation whose source Igor does not
       know is skipped*). Test it
-- [ ] 9.5 Verify that `README.md`, `docs/deployment.md` and `docs/seats.md` name no `igor
+- [x] 9.5 Verify that `README.md`, `docs/deployment.md` and `docs/seats.md` name no `igor
       observe` command and no `capacity_estimate`
 
 ## 10. Docs
@@ -649,22 +651,21 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 ## 14. Removing `capacity_estimate`
 
-- [ ] 14.1 Remove the key. In `src/budget.ts`: `Seat.capacityEstimate` and its
-      comment, `DeclaredEstimate`, `parseDeclaredEstimate`, its call and field in
-      `parseOrgBudget`, and the declared-capacity wording in `describeWindow` ("or declare a
-      capacity_estimate"). In
-      `src/capacity.ts`: the `declared` basis of `CapacityFigure` (`:154`) and `CapacityAndSpend`
-      (`:409`), `capacityFor`'s declared argument and fallback (`:276`), and `boundsForSeats`'
-      `capacityEstimate` input and rolling-window branch for a declared figure (`:504`, `:528`,
-      and the rolling-window comment around `:560-568`). The `capacity_estimate` example in
-      `src/keys.ts`'s doc comment
-- [ ] 14.2 Take `capacity_estimate` out of `SEAT_KEYS` (`src/budget.ts`). Add no message of
+- [x] 14.1 Remove the seat key `capacity_estimate`. In `src/budget.ts`, remove
+      `Seat.capacityEstimate` and its comment, `DeclaredEstimate`, `parseDeclaredEstimate`, the
+      call to `parseDeclaredEstimate` in `parseOrgBudget` and the seat field that call fills, and
+      the declared-capacity wording in `describeWindow` ("or declare a capacity_estimate"). In
+      `src/capacity.ts`, remove the `declared` basis of `CapacityFigure` and of
+      `CapacityAndSpend`, `capacityFor`'s declared argument and fallback, and `boundsForSeats`'
+      `capacityEstimate` input with the rolling-window branch and comment for a declared figure.
+      Remove any `capacity_estimate` example from `src/keys.ts`'s doc comment
+- [x] 14.2 Take `capacity_estimate` out of `SEAT_KEYS` (`src/budget.ts`). Add no message of
       its own: the generic unknown-key refusal is all an old config gets
-- [ ] 14.3 Tests: remove or rewrite the tests that
-      declare it: every test in `test/budget.test.ts` that sets `capacityEstimate` or
-      `capacity_estimate`, and
-      `test/capacity.test.ts` 'a declared capacity' (`:448-490`) and `:569-571`
-- [ ] 14.4 Verify that `README.md` doesn't mention `capacity_estimate`
+- [x] 14.3 Tests: remove or rewrite the tests that declare a capacity: every test in
+      `test/budget.test.ts` that sets `capacityEstimate` or `capacity_estimate`, and in
+      `test/capacity.test.ts` the group 'a declared capacity' and the test of a declared figure's
+      rolling window
+- [x] 14.4 Verify that `README.md` doesn't mention `capacity_estimate`
 
 ## 15. Rules this change adds to `stuck-conditions`
 

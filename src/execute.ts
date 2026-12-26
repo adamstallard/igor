@@ -2607,12 +2607,12 @@ export async function recordExecution(
   // it spends, produces no execution, so a seat that Igor held back is never recorded as one the provider refused.
   if (result.outcome === 'budget' && seat !== undefined && refused === undefined) {
     await recordObservation(destination, {
-      // A fresh timestamp, not the hoisted `at`. The observation counts spend up to its own `at`,
-      // excluding that moment, and the ledger row above was stamped after the hoisted `at`. With
-      // that one, the observation would leave out the spend of the run that was refused; with
-      // no other spend, it yields no capacity figure, and the declared capacity that allowed
-      // the overspend stays in force. The window is the hoisted one: one refusal, one answer
-      // about which cap it hit.
+      // A fresh timestamp, not the `at` taken at the top of this function. A capacity figure
+      // counts the spend recorded before its observation's `at`, and the ledger row above was
+      // stamped after the earlier `at`. Stamped with the earlier `at`, the observation would
+      // leave out the spend of the run that was refused, and with no other spend it would yield
+      // no capacity figure. `window` is the one worked out at the top from the earlier `at`, so
+      // the ledger row and this row name the same window for the one refusal.
       at: new Date().toISOString(),
       seat,
       window,

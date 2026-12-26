@@ -152,7 +152,7 @@ describe('the gate both commands go through', () => {
   const HOUR = 3_600_000
   const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
   const observation = (window: 'session' | 'week', percentUsed: number, resetsIn: number) =>
-    JSON.stringify({ at: iso(-HOUR), seat: 'adam', window, percentUsed, resetsAt: iso(resetsIn), source: 'usage' })
+    JSON.stringify({ at: iso(-HOUR), seat: 'adam', window, percentUsed, resetsAt: iso(resetsIn), source: 'stream' })
   const paid = (offsetMs: number, costUsd: number) => JSON.stringify({ seat: 'adam', costUsd, at: iso(offsetMs) })
 
   beforeEach(() => {
