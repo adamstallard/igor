@@ -101,7 +101,8 @@ form. Apply to each row the first step that fits it:
 3. Count a `pre-worker` row whose `source` and `fingerprint` match the failure in hand.
 4. Stop at a run row whose run started the worker, including one that recorded a cure key after
    the worker started, or at a `pre-worker` row that does not match.
-5. Skip rows of any other `kind`, such as #101's `probe` and `check` rows.
+5. Stop at a `late-finish` row (below), which never matches a failure before the worker.
+6. Skip rows of any other `kind`, such as #101's `probe` and `check` rows.
 
 The walk runs only for a failure that records no cure key, and before that failure writes its own
 row, so add one for that failure to the number the walk counted. At three or more, the item is set down, unless it is already
@@ -135,6 +136,27 @@ sequence. Such a run also
 takes no part in either two-in-a-row rule (the proposal's decision 28): it is
 never one of a pair, and the function that applies both two-in-a-row rules (*Both cycles apply
 both rules*, below) keeps the run before it as the previous run.
+
+### Counting a refused late finish
+
+A *late finish* (#150) makes, on a later cycle, the writes an ended run still owed after its push,
+which that run's *run record* lists. It takes no claim and is no run. When a late finish
+is refused, for a cause other than a missing App permission or a refused review request, walk the rows of its item and role newest first. Count each `late-finish` row with the same run
+record's commit, `source` and `fingerprint`. Stop at any other `late-finish` row, at a `pre-worker`
+row that no `outage` row excludes, and at a run row whose run started the worker. Skip every other
+row. Add one for the refusal in hand, whose row is not written yet.
+
+```json
+{"at": "…", "kind": "late-finish", "item": "owner/repo#12", "role": "web", "commit": "<sha>",
+ "source": "tracker", "httpStatus": 422, "fingerprint": "<SHA-256 of the masked message, hex>"}
+```
+
+At three or more the late finish ends early, on the path #150 takes after 24 hours: it makes the
+writes it can, posts one handoff on the pull request and closes the record. A late finish that fails in any
+other way, such as on a 502 or a missing App permission, appends no `late-finish` row and is left to
+#150's 24 hours.
+
+### After a lifted deferral
 
 A count at or past three after a lifted deferral sets the item down on the first identical
 failure. That is deliberate (spec, *Only a worker start or a different counted failure starts the count again*): the answer that
@@ -488,7 +510,9 @@ refused call's signatures are `RefusalSigs`.
 **Not modelled:** several roles, since an item's count is kept per role, so in this model roles
 share nothing; `Lift` and `OtherPost` stand for what another role does on the item. Also a
 claim-window failure that records a cure key: the count treats a cured failure the same wherever
-it happens, so a cured failure after verification stands for it. Also failures
+it happens, so a cured failure after verification stands for it. Also late finishes: they set
+no item down, and a refused one can only reset the count of failures before the worker to zero, which
+removes set-downs and adds none. Also a resume for a read, since its read stands for the worker's start. Also failures
 after the worker; the masks, since a signature is a model value; a read of the count that
 fails, since a run whose read failed counts nothing and posts no set-down, which can only remove
 set-downs; a set-down whose post fails (A1), so what the model proves about a repeated failure
@@ -564,6 +588,13 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   does not, so without *A lifted set-down brings its item back to discovery* the item would wait
   until something else updated it. The cost is one read of the execution log in each cycle for which
   the role has a set-down recorded.
+
+- **A20. The third identical refusal ends a late finish and does not defer its item.** Deferring the
+  item would post a second handoff. It would also hold back the next review: under #150, a person's
+  review may start a run once the record is closed. A deferral would also not stop every late finish: #150 makes one on a merged pull request
+  whether or not the item is deferred.
+- **A21. A refused late finish pairs with nothing.** The two-in-a-row rules compare runs, and a late
+  finish is no run: it claims nothing and starts no worker.
 
 ## Open Questions
 

@@ -209,12 +209,24 @@ the worker, because in each the Igor ends the run on purpose.
 - **THEN** the run hands the item back as any run that finds the budget exhausted does, and counts
   toward no item's breaker
 
+### Requirement: The breaker counts one item's failures for one role
+
+For each item, an Igor SHALL count, for its own role alone, the item's failures before the worker
+and its refused late finishes, as *A refused late finish counts toward the breaker* defines them.
+That count is the item's *breaker*. *A failure before the worker that repeats sets the item down* and
+*Three identical refusals end a late finish* say what follows three identical ones in a row.
+
+#### Scenario: Each role counts its own failures
+
+- **WHEN** an item fails before the worker the same way twice for one role and once for another
+- **THEN** neither role sets the item down
+
 ### Requirement: A failure before the worker that repeats sets the item down
 
-The Igor SHALL count an item's failures before the worker for its own role; that count is the item's
-*breaker*. From the third identical failure in a row on, the Igor SHALL hand the item back deferred
-instead of refusing the run, which is to *set the item down*. Only that run's post SHALL say that
-the Igor has stopped retrying, and what brings the item back. Where that post fails, the run SHALL
+Where a run's failure before the worker is the item's third identical one in a row, or a later one,
+the Igor SHALL hand the item back deferred instead of refusing the run, which is to *set the item
+down*. The post of a run that sets its item down, and no other post, SHALL say that the Igor has
+stopped retrying, and what brings the item back. Where that post fails, the run SHALL
 be refused instead.
 
 #### Scenario: The third identical failure sets the item down
@@ -261,10 +273,9 @@ be refused instead.
   row a cycle writes when a *two-in-a-row rule* ends it: *Two runs in a row that the surface failed
   stop a cycle* or *Two identical failures before the worker on different items end the cycle*
 
-#### Scenario: Each role counts its own failures
 
-- **WHEN** an item fails before the worker the same way twice for one role and once for another
-- **THEN** neither role sets the item down
+
+
 
 ### Requirement: A post about a failure before the worker names it without quoting it
 
@@ -415,10 +426,10 @@ because those hold HTTP statuses and exit codes.
 
 ### Requirement: Only a worker start or a different counted failure starts the count again
 
-A run of the item that started the worker, whether or not it records a cure key, and a failure
-before the worker that counts and is not identical, SHALL start the item's count again. An edit,
-a reply, and a failure before the worker that does not count SHALL NOT: the count passes over
-them. So once a deferral lifts, an identical failure sets the item down again at once.
+A role's run of the item that started the worker, whether or not it records a cure key, SHALL start
+that role's count again. So SHALL a failure that counts and is not identical to the ones counted so
+far, whether it is a failure before the worker or a refused late finish. An edit, a reply, and a
+failure that does not count SHALL NOT: the count passes over them. So once a deferral lifts, an identical failure sets the item down again at once.
 
 #### Scenario: A different failure starts the count again
 
@@ -459,8 +470,8 @@ them. So once a deferral lifts, an identical failure sets the item down again at
 
 The count SHALL be rebuilt from the execution log, `executions.ndjson` on the state branch, never
 held only in memory, so it survives a restart. A count that cannot be read, including one where
-any part of the log failed to read, SHALL set nothing down: the run is refused, and its failure's
-row is still written.
+any part of the log failed to read, SHALL set nothing down and end no late finish.
+A run that fails is then refused, and a failed run or refused late finish still writes its row.
 
 #### Scenario: The count survives a restart
 
@@ -473,6 +484,12 @@ row is still written.
 - **WHEN** a run fails before the worker and the execution log cannot be read
 - **THEN** the run is refused and the item is tried again next cycle
 - **AND** the run still appends its failure's row
+
+#### Scenario: A count that cannot be read ends no late finish
+
+- **WHEN** a late finish is refused the same way on a third cycle in a row, and the execution log
+  cannot be read
+- **THEN** the breaker does not end the late finish, and a later cycle makes it again
 
 #### Scenario: A count with one day's file unread sets nothing down
 
@@ -517,7 +534,7 @@ redaction does not strip a private repository's text.
 
 ### Requirement: An outage is not the item's failure
 
-A failure in a cycle that the outage rule then ended, and either of the two failures that end a cycle
+A failure before the worker in a cycle that the outage rule then ended, and either of the two failures that end a cycle
 under *Two identical failures before the worker on different items end the cycle*, SHALL be left
 out of every count made after that cycle ends.
 
@@ -898,6 +915,155 @@ its place in the order is settled first.
 - **WHEN** a cycle ends while a run is still working, and that run then fails before
   the worker and asks whether it is the second of the two before the next cycle starts
 - **THEN** the run counts toward the next cycle in both two-in-a-row rules
+
+### Requirement: In a resume for a read, the read is the worker
+
+In a run that `two-phase-workflow`'s *A pull request waiting for its read is resumed for the read*
+starts, the read's run SHALL stand for the worker wherever this capability asks whether a run failed
+before its worker or started it. So a failure after the claim began and before the read's run starts
+is a failure before the worker.
+
+#### Scenario: A resume for a read that keeps failing sets the item down
+
+- **WHEN** an item is claimed only to run the read due on its pull request, and the working tree
+  fails to clone the same way on three such runs in a row
+- **THEN** the third run sets the item down, and no cycle runs the read until something lifts the
+  set-down
+
+#### Scenario: A read that started starts the count again
+
+- **WHEN** an item fails before the worker the same way twice, then a resume for a read starts the
+  read's run, then the item fails before the worker in the first way again
+- **THEN** the item is not set down
+
+### Requirement: A resume for a read that spec-check ends does not count
+
+A resume for a read SHALL NOT count as failing before the worker where spec-check's script ends it,
+by reporting an error in the change or by failing to run. `two-phase-workflow` has the error handed
+off on the item, and it and `stuck-conditions` count the runs whose script could not run.
+
+#### Scenario: A script that cannot run counts toward no breaker
+
+- **WHEN** a resume for a read ends because spec-check is not installed with the Igor, on three
+  runs of an item in a row
+- **THEN** none of the three counts toward the item's breaker, and none writes a `pre-worker` row
+
+#### Scenario: An error in the change is handed off once
+
+- **WHEN** a resume for a read ends because spec-check's script reports an error in the change
+- **THEN** the item gets the handoff `two-phase-workflow` gives it, and nothing counts toward the
+  item's breaker
+
+### Requirement: A refused late finish counts toward the breaker
+
+In a *late finish* (`two-phase-workflow`'s *What is still written depends on the pull request*), a
+cycle makes the writes that an ended run left unmade after its push. A *refused late finish* is one
+in which a refused call (*A refused call never pairs, and separates its neighbours*) keeps a write
+unmade. Each one SHALL count once toward the item's breaker, however many writes were refused, with
+the source and message of the first. A late finish that fails in any other way SHALL NOT count.
+
+#### Scenario: A late finish that fails without a refusal does not count
+
+- **WHEN** a late finish's `createIssue` call gets a 502 from the tracker on three cycles in a row
+- **THEN** nothing counts toward the item's breaker, and a later cycle makes the late finish again
+
+### Requirement: Some refusals do not make a late finish refused
+
+Two kinds of refusal SHALL NOT make a late finish a refused one:
+
+- a refusal because the App lacks a permission, which is a fault in the Igor's own setup and which
+  the Igor SHALL recognise as *A missing App permission is read from the installation* says;
+- a refused review request, which is not tried again (`two-phase-workflow`'s *A person the code host
+  refuses to ask is listed as refused*).
+
+#### Scenario: A late finish refused for a missing permission does not count
+
+- **WHEN** a late finish's `createIssue` call is refused with a 403 on three cycles in a row, and
+  each time a new token's permissions lack Issues write
+- **THEN** nothing counts toward the item's breaker, and a later cycle makes the late finish again
+
+#### Scenario: A refused reviewer does not count
+
+- **WHEN** a late finish's request for one person's review is refused by the code host
+- **THEN** nothing counts toward the item's breaker, and the person is listed as refused
+
+### Requirement: Refused late finishes are identical within one run record
+
+Two refused late finishes SHALL be *identical* only where they have the same source and the same
+masked message, and make the writes of the same *run record*, the list of writes that a run logs
+before its push. A refused late finish SHALL NOT be identical to a failure before the worker.
+
+#### Scenario: Another run's late finish starts at one
+
+- **WHEN** a late finish of one run is refused twice and then succeeds, and a late finish of a later
+  run on the same item is refused the same way
+- **THEN** that refusal is the first of its count
+
+#### Scenario: A refused late finish starts the count of failures before the worker again
+
+- **WHEN** an item fails before the worker the same way twice, a later run of it pushes and is
+killed before it writes the run row that would show its worker started, that run's late finish is
+refused once and then succeeds,
+  and the item then fails before the worker in the first way again
+- **THEN** the item is not set down, and the newest failure is the first of its count
+
+
+### Requirement: Three identical refusals end a late finish
+
+Where a late finish is the item's third identical refused one in a row, or a later one, the Igor
+SHALL end it
+as `two-phase-workflow`'s *What cannot be written is handed off* ends one whose write has failed for
+24 hours, without waiting for those hours. It SHALL NOT set the item down, because a late finish holds no claim to give back, and
+closing its run record already stops the retries.
+
+#### Scenario: The third refused filing hands the writes to a person
+
+- **WHEN** a late finish's `createIssue` call is refused with the same 422 on three cycles in a row
+- **THEN** the third cycle makes the writes it can, posts one handoff on the pull request naming the
+  writes left, and closes the run record
+- **AND** the item is not deferred
+
+#### Scenario: Writes left on a locked pull request are named in the report
+
+- **WHEN** a person locks the pull request, so that a late finish's reply is refused the same way on
+  three cycles in a row, and its handoff is then refused on every cycle for 24 hours
+- **THEN** the cycle's report names the writes left, and the run record closes
+
+#### Scenario: A handoff that fails is posted by a later cycle
+
+- **WHEN** the third identical refusal ends a late finish, and the post of its handoff gets no answer
+- **THEN** the run record stays open, and the next cycle tries the writes left and then the handoff
+  again
+
+### Requirement: A late finish takes no part in the two-in-a-row rules
+
+A late finish SHALL NOT be one of the two runs of either two-in-a-row rule, and SHALL NOT separate
+the runs on either side of it, because it is no run.
+
+#### Scenario: Two refused late finishes do not end the cycle
+
+- **WHEN** a cycle's late finishes on two different items are refused in the same way
+- **THEN** the cycle goes on, and each refusal counts toward its own item's breaker
+
+#### Scenario: A late finish between two unanswered runs does not separate them
+
+- **WHEN** a run ends between two cycles because the tracker did not answer, the next cycle makes a
+  late finish, and the first run to end in that cycle ends because the tracker did not answer
+- **THEN** that cycle is recorded as failed, and its remaining items are not attempted
+
+
+### Requirement: A refused late finish's row holds no message text
+
+Each refused late finish SHALL append a row of kind `late-finish` to the execution log,
+holding the fields that *The breaker's row holds no message text* lists and the run record's commit,
+and no message text. The refusal's full message SHALL be redacted and go to the process's own
+log, and only the fingerprint SHALL be made from its masked text.
+
+#### Scenario: A refused filing's row holds no message text
+
+- **WHEN** a late finish's `createIssue` call is refused with a message that quotes the issue's title
+- **THEN** the `late-finish` row holds the HTTP status, the fingerprint and the run record's commit,
+  and no part of the message
 
 ## MODIFIED Requirements
 

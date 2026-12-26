@@ -1,6 +1,7 @@
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: redact-state-branch (adamstallard/igor#217)
 Builds on: one-process-per-role (adamstallard/igor#242)
+Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
 
 ## Decisions
 
@@ -288,7 +289,10 @@ None.
   before the worker that repeats three times sets the item down, two
   identical ones on different items in a row end the cycle, and only a tracker or code-host
   failure counts as the surface failing, toward #242's *Two runs in a row that the surface failed
-  stop a cycle*.
+  stop a cycle*. The breaker also counts two failures that #150 makes possible. One
+  is a failure before the read starts in a resume for a read, a run that takes up an open pull
+  request only to run its consistency read. The other is a refused write in a late finish, in which
+  a later cycle makes the writes an ended run left unmade; the third identical refusal ends it.
 - `work-discovery`: the watermark does not pass an item a cycle ended by either two-in-a-row rule
   never reached (decision 12).
 - `work-triage`: only where its run records a cure key is a failure before the worker a fact about the

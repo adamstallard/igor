@@ -11,8 +11,9 @@
       the outage rule counts. The other captures check the masks in `design.md`
 - [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until the
       code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in),
-      #228 (which row ends a probe) and #141 (who answers a deferral) has merged. Tasks 3.1
-      and 4.1 call that function
+      #228 (which row ends a probe), #141 (who answers a deferral) and #150 (resumes for a read and late
+      finishes) has merged. Tasks 3.1
+      and 4.1 call #213's redaction function
 - [ ] 0.3 Check that #242's retry of a state write the branch refused (*A state write refused
       because the branch moved is retried*) covers appends to `executions.ndjson`, with several
       roles appending together. Record the result in `design.md`. If it does not, report it to
@@ -233,6 +234,28 @@
       names, such as *A stopped run did not fail before the worker* and *Only a worker start or a
       different counted failure starts the count again*
 
+- [ ] 4.9 In a run that resumes an artifact for its read, treat the start of the read's run
+      as the worker's start wherever the code asks whether a run started its worker. So its run row
+      carries `workerless` only where the read's run never started. Where spec-check's script ends such a run, by
+      reporting an error or by failing to run, write no `pre-worker` row, and treat
+      the run in both two-in-a-row rules as one that did not fail. Test each scenario of *In a resume for a read, the read is the worker*
+      and *A resume for a read that spec-check ends does not count*
+- [ ] 4.10 In #150's late finish, tag the calls as 2.1 tags a run's. Find the first write, other than a
+      review request, that a refused call left unmade; where there is none, the late finish is not a refused
+      one, and the rest of this task does not apply. Where that
+      call was refused with a 403 that is not for a rate limit, or a 404, compare a new token's
+      permissions with `REQUIRED` as 3.4a does, and where one is missing stop there too, recording no
+      cure key.
+      Otherwise build the refusal's signature, count the earlier `late-finish` rows as
+      `design.md`'s *Counting a refused late finish* says, and add one for this refusal. Then append
+      its `late-finish` row, with the fields of 4.1 and the run record's commit. Where the count is 3
+      or more, take the path #150's code takes for a write
+      unmade for 24 hours. Do not pass a late finish to 4.5's function. Test each scenario of *A
+      refused late finish counts toward the breaker*, *Some refusals do not make a late finish refused*,
+      *Refused late finishes are identical within one run record*, *Three identical refusals end a
+      late finish*, *A late finish takes no part in the two-in-a-row rules* and *A refused late
+      finish's row holds no message text*, and *A count that cannot be read ends no late finish*
+
 ## 5. The watermark
 
 - [x] 5.0 `specs/work-discovery/spec.md` adds two requirements: the watermark stays below the items
@@ -246,12 +269,9 @@
 ## 6. Close
 
 - [ ] 6.1 `npm test` passes; `openspec validate pre-worker-breaker --strict` passes
-- [ ] 6.2 Before archiving, make the edits to this change's specs that issue #155 lists under *What
-      the change still owes before it archives*: how the breaker counts a resume for a read and a
-      failed late finish (#150), and that a probe item's run goes on
-      appending keepalive rows and names its probe rows in its run row (#228). In a
-      *resume for a read*, a cycle takes up an open pull request only to run its consistency read. In
-      a *late finish*, a later cycle makes the writes that a run killed after its push left unmade
+- [ ] 6.2 Before archiving, add to this change's specs the rule that issue #155 lists under *What
+      the change still owes before it archives*: a probe item's run SHALL go on appending #228's
+      keepalive rows, which show other Igors that the run is still alive, until its probe ends
 - [ ] 6.3 The pull request that carries the implementation, gate two, closes #155 when it merges
 - [ ] 6.4 In the commit that archives this change, point
       `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the
