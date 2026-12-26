@@ -1,8 +1,8 @@
 ## 0. Order
 
-- [ ] 0.1 Build this change after `review-evidence` (#190) has merged, which itself follows
-      `keep-action-log` (#188). Archive after #190; issue #204 holds the full order, and until Adam places this
-      change there, after #190 is the only constraint
+- [ ] 0.1 Build this change after `review-evidence` (#190) has merged, and archive it after
+      #190 is archived: #190 defines the Files changed row whose scope part this change fills.
+      #190 is itself built after `keep-action-log` (#188), so waiting for #190 covers #188
 - [ ] 0.2 Measure how many of an Igor's recent issues name anything under these rules: a file
       as `extractPaths` reads it, a directory with a trailing `/`, a glob, or a capability or
       change by whole word. Record the share in design.md; if most name nothing, the check

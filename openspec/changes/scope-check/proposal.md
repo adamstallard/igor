@@ -123,10 +123,11 @@ None.
   its table's Files changed row, in its wording. #190's label needs a checked result with no
   path outside for `review: skim`, so a path outside makes it `review: read`; #190 builds that,
   and this change only supplies the result. This change writes nothing else into the body.
-- **Build after `review-evidence` (#190), which follows `keep-action-log` (#188); archive after
-  #190.** The row this change fills then exists in code before this change merges, and in the
-  in-force specs before it is archived. Issue #204 holds the whole archive order, and has not yet
-  placed this change.
+- **Build this change after `review-evidence` (#190) has merged, and archive it after #190 is
+  archived.** #190 defines the Files changed row whose scope part this change fills. Under that
+  order the row is in the code before this change merges, and in `openspec/specs/` before this
+  change is archived. #190 is itself built after `keep-action-log` (#188), so waiting for #190
+  covers #188.
 - **`signed-publishing`** (PR #153) has a model step write and sign the description. The result
   is assembled by the code, so it sits in #190's evidence section, after the marker
   `<!-- igor:evidence -->` that ends the signed description.
