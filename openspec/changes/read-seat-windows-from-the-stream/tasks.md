@@ -686,9 +686,9 @@ in `openspec/specs/stuck-conditions/spec.md`.
 
 ## 16. Archiving
 
-- [ ] 16.1 Archive this change in its own commit, in the order issue #204 holds, which puts it
-      before `seat-files` (#171). This change goes first because `seat-files`' deltas are written
-      against this change's text. Between the two archives, in-force text that only `seat-files` replaces contradicts this
+- [ ] 16.1 Once the checks this section lists are done, archive this change, in a commit that
+      holds nothing else, before `seat-files` (#171) is archived. This change goes first because
+      `seat-files`' deltas modify the requirements as this change leaves them. Between the two archives, in-force text that only `seat-files` replaces contradicts this
       change: the pool requirement naming `capacity_estimate`, which this change removes; *A
       spend with no seat behind it does not happen*, which allows no probe; two `work-triage`
       passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
