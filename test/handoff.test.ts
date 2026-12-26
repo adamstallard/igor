@@ -196,6 +196,8 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).toContain('igor-1')
   })
 
+  // The mark is `resetApproximate`: the handoff says 'back around' with it and 'back at' without.
+  // @scenario seat-budget: The wording follows the mark
   it('hedges the time where it is not a return the provider stated', () => {
     // A refusal that named no reset bounds itself by the cadence; a week preferred over a
     // session nothing can order it against is a figure that may be early. Neither is an hour
@@ -275,10 +277,16 @@ describe('a budget handoff says when capacity returns', () => {
     expect(shouldDefer('handed-off', reason.kind, [])).toBe(false)
   })
 
-  it('offers no way to defer for being busy', () => {
-    // Enforced by the type having only budget and failure — there is no busy variant to pass.
-    const reasons = ['budget', 'failure']
-    expect(reasons).not.toContain('busy')
+  // @scenario graceful-handoff: Busy is not a reason
+  it('offers no way to hand an item off for being busy', () => {
+    // Checked by the compiler: this assignment fails to typecheck once a handoff reason has a
+    // kind that is not listed here, such as one for having many items in progress. Of these
+    // four, only `budget` is about how much the Igor can take on.
+    const kinds: Record<HandoffReason['kind'], true> = { budget: true, failure: true, stopped: true, 'nothing-to-do': true }
+    expect(Object.keys(kinds).sort()).toEqual(['budget', 'failure', 'nothing-to-do', 'stopped'])
+    // A handoff for budget leaves the item to be taken again when capacity returns.
+    expect(shouldDefer('handed-off', 'budget', [])).toBe(false)
+    expect(shouldDefer('handed-off', 'failure', [])).toBe(true)
   })
 })
 

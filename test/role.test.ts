@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveRole, loadRole, explainRole, listRoles, runnableRoles, RoleError, DEFAULTS } from '../src/role.js'
-import type { OrgBudget } from '../src/budget.js'
+import { budgetGate, poolFor, type OrgBudget } from '../src/budget.js'
 import type { Config } from '../src/config.js'
 import { tempDir } from './tmp.js'
 
@@ -317,6 +317,7 @@ function config(dir: string, budget: OrgBudget = BUDGET): Config {
 }
 
 describe('a seat a role names must be declared', () => {
+  // @scenario seat-budget: Role referencing an undeclared seat rejected
   it('rejects a seat no organization configuration declares', () => {
     const dir = store({ org: ORG, fe: 'seat: igor-2\n' })
     expect(() => loadRole(config(dir), 'fe')).toThrow(/role "fe" names seat "igor-2", which is not declared/)
@@ -366,6 +367,30 @@ describe('a seat a role names must be declared', () => {
     const whole = store({ org: `${ORG}seat: adam\nreserve: 0.2\n`, frontend: 'reserve: 0.4\n' })
     expect(runnableRoles(config(whole)).map((r) => [r.name, r.reserve])).toEqual([['frontend', 0.4], ['org', 0.2]])
     expect(runnableRoles(config(tempDir('igor-no-roles-')))).toEqual([])
+  })
+
+  // @scenario seat-budget: Seat declared and referenced
+  it('bills a role that names a seat to that seat, whose owner the configuration names', () => {
+    const dir = store({ org: ORG, fe: 'seat: adam\n' })
+    const { role } = loadRole(config(dir), 'fe')
+    const seat = BUDGET.seats.find((s) => s.id === role.seat)
+    expect(seat).toMatchObject({ owner: 'adam@example.com', reserve: 0.5 })
+    // The gate offers the role that seat and no other. The seat the gate names is the seat a
+    // run is billed to: `recordExecution` writes it on the run's row, which its own tests check.
+    const gate = budgetGate(BUDGET, role, BUDGET.seats.map((s) => ({
+      seat: s, usage: { session: { percentUsed: 10 }, week: { percentUsed: 10 }, perModel: [] },
+    })), [])
+    expect(gate.exhausted()).toBe(false)
+    expect(gate.seat).toBe('adam')
+  })
+
+  // @scenario seat-budget: Sharing made legible
+  it('shows from the configuration alone which roles share a seat', () => {
+    const dir = store({ org: ORG, fe: 'seat: adam\n', be: 'seat: adam\n', ops: 'seat: igor-1\n', all: 'seat: pool:eng\n' })
+    const drawsOn = (seat: string) =>
+      runnableRoles(config(dir)).filter((r) => poolFor(BUDGET, r.seat!)?.seats.includes(seat)).map((r) => r.name).sort()
+    expect(drawsOn('adam')).toEqual(['all', 'be', 'fe'])
+    expect(drawsOn('igor-1')).toEqual(['all', 'ops'])
   })
 
   it('accepts a declared pool', () => {

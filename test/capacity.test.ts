@@ -33,6 +33,7 @@ function fakeWrite(): {
 }
 
 describe('recording an observation', () => {
+  // @scenario seat-budget: One record shape for every source
   it('records a usage reading and a limit error as the same shape', async () => {
     const sessionAt = '2026-09-13T12:00:00.000Z'
     const sessionPhrase = 'Sep 13 at 8pm (America/Los_Angeles)'
@@ -73,6 +74,7 @@ describe('recording an observation', () => {
     expect(calls[1]?.record).toEqual(limitObs)
   })
 
+  // @scenario seat-budget: A reset that cannot be resolved is not invented
   it('records an unresolvable reset with its phrase and no instant', async () => {
     const obs: Observation = {
       at: '2026-09-13T20:00:00.000Z',
@@ -89,6 +91,8 @@ describe('recording an observation', () => {
     expect(calls[0]?.record['resetsPhrase']).toBe('sometime next week, probably')
   })
 
+  // Recorded as a per-model window: the row keeps its `model`.
+  // @scenario seat-budget: A per-model window is recorded as one
   it('keeps a per-model observation scoped to its model, not the all-models week', async () => {
     const obs: Observation = {
       at: '2026-09-13T00:00:00.000Z',
@@ -292,6 +296,7 @@ describe('spend inside one instance', () => {
 })
 
 describe('the division', () => {
+  // @scenario seat-budget: Capacity derived from one observation
   it('divides spend in the instance by the fraction consumed', () => {
     expect(capacityFrom(18, 36)).toBeCloseTo(50, 10)
   })
@@ -308,6 +313,7 @@ describe('the division', () => {
 })
 
 describe('a seat capacity estimate', () => {
+  // @scenario seat-budget: Only the instance the observation belongs to counts
   it('divides only the spend inside the observation own instance', () => {
     const records = [
       spend('2026-09-15T14:00:00.000Z', 400), // the instance before
@@ -318,12 +324,15 @@ describe('a seat capacity estimate', () => {
     expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
   })
 
+  // The figure carries its observation in `from`, and that observation's `at` is the reading's time.
+  // @scenario seat-budget: Age travels with the figure
   it('names the observation it derived from', () => {
     const observation = observed()
     const estimate = capacityFor([observation], [spend('2026-09-15T19:00:00.000Z', 18)], 'adam', 'session')
     expect(estimate).toEqual({ capacityUsd: expect.closeTo(50, 10), from: observation })
   })
 
+  // @scenario seat-budget: No spend in the instance derives nothing
   it('derives nothing when the instance holds no recorded spend', () => {
     const records = [spend('2026-09-15T14:00:00.000Z', 400)]
     expect(capacityFor([observed()], records, 'adam', 'session')).toBeUndefined()
@@ -405,6 +414,9 @@ describe('a limit error lowers the estimate that permitted it', () => {
     expect(capacityFor([observed()], records, 'adam', 'session')?.capacityUsd).toBeCloseTo(50, 10)
   })
 
+  // `capacityFor` reads the log each time it is asked, so the refusal's row alone corrects the figure. Nothing is run again or edited.
+  // @scenario seat-budget: The estimate falls after a refusal
+  // @scenario seat-budget: Correction requires no operator
   it('lowers the estimate to what the refusal implies', () => {
     const before = capacityFor([observed()], records, 'adam', 'session')
     const after = capacityFor([observed(), refusal], records, 'adam', 'session')
@@ -433,6 +445,7 @@ describe('a limit error lowers the estimate that permitted it', () => {
 })
 
 describe('a co-consumer makes the estimate low, not high', () => {
+  // @scenario seat-budget: A co-consumer makes the estimate low, not high
   it('yields a smaller figure the more of the window somebody else moved', () => {
     // The same $18 of Igor spend in the same instance. At 18% consumed Igor moved the window
     // alone; at 36% the seat owner moved as much again, and the same spend now stands for half
@@ -648,6 +661,7 @@ describe('a refusal shuts the window it names', () => {
     })
   })
 
+  // @scenario seat-budget: A seat recovers without intervention
   it('opens it on the reset itself, which belongs to the instance starting there', () => {
     // Half-open, as every other boundary in this module is. A moment on the boundary is in the
     // new instance, and the new instance has not been refused anything.

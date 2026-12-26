@@ -70,6 +70,8 @@ describe('a rate_limit_event is read as a reading of its seat', () => {
     expect(reading?.windows).toEqual({ week: { percentUsed: 2, resetsAt: iso(1798275600) } })
   })
 
+  // `readingFrom` drops such a limit, so no row is recorded for it, and the report prints only what rows hold.
+  // @scenario seat-budget: A limit under usageScopes is not shown
   it('does not read usageScopes', () => {
     const plain = captured('2026-12-25-seat-with-no-five-hour-limit.jsonl') as {
       rate_limit_info: Record<string, unknown>

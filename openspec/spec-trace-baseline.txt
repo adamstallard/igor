@@ -9,7 +9,6 @@
 # scenario is left in it: it records that this repository adopted spec-trace.
 graceful-handoff: A directed stop names partial work
 graceful-handoff: A directed stop posts no handoff
-graceful-handoff: Busy is not a reason
 graceful-handoff: Handoff posted after an unrecoverable failure
 graceful-handoff: Handoff posted after the budget is exhausted
 lore-firing: An item cannot introduce lore
@@ -134,74 +133,34 @@ role-config: The skill's installation variables are ignored
 role-config: Two bases refused
 role-config: Two roles are two Igors
 role-config: Well-formed role accepted
-seat-budget: A busy role cannot starve the seat's owner
-seat-budget: A cadence ceiling is still approximate
 seat-budget: A call that runs names the seat that paid
-seat-budget: A co-consumer makes the estimate low, not high
 seat-budget: A command that never answers does not hang the reading
-seat-budget: A compared pair of stated hours is exact
 seat-budget: A declared capacity gets a reserved seat started
 seat-budget: A file or command that cannot produce a token is refused, not substituted
-seat-budget: A limit error becomes an observation at 100%
-seat-budget: A missing token is refused, not substituted
 seat-budget: A misspelt id reads as the typo, not as an absence
 seat-budget: A misspelt seats key is not an empty budget
-seat-budget: A per-model window is recorded as one
 seat-budget: A pool key nobody reads is refused
-seat-budget: A reading becomes an observation
-seat-budget: A reset that cannot be resolved is not invented
-seat-budget: A return that cannot be placed is not ordered against
-seat-budget: A role's share derived from its spend
-seat-budget: A seat is read through its own credential
 seat-budget: A seat naming no token is still a seat
 seat-budget: A seat reads its token from a command
 seat-budget: A seat reads its token from a file
-seat-budget: A seat recovers without intervention
 seat-budget: A seat without headroom is passed over, not waited on
 seat-budget: A seats list that is not a list is refused
 seat-budget: A spend nothing can attribute is refused rather than recorded as ambient
-seat-budget: A spent seat is passed over
 seat-budget: A tiled boundary is still exact
 seat-budget: An observation is never overwritten
 seat-budget: An observation supersedes what was declared
 seat-budget: An uncalibrated reserved seat is not the pool's fallback
 seat-budget: An unenforced budget is untouched
-seat-budget: An unreadable seat is not treated as free
-seat-budget: An unstated return still hedges the hour
-seat-budget: Attribution recoverable after the fact
-seat-budget: Both paths answer alike
-seat-budget: Capacity derived from one observation
-seat-budget: Capacity established without a person
-seat-budget: Ceilings need not sum to one
-seat-budget: Correction requires no operator
 seat-budget: Dedicated capacity is consumed before a person's
 seat-budget: Exhausting every seat in a pool is a handoff
 seat-budget: Expiry is not deletion
-seat-budget: Human capacity preserved
 seat-budget: Naming more than one mechanism is rejected
 seat-budget: No budget declared still means unenforced
-seat-budget: No recorded spend attributes nothing
 seat-budget: No seat, no spend
-seat-budget: No spend in the instance derives nothing
 seat-budget: Observations are not mixed into the execution log
-seat-budget: One unreadable seat does not blind the rest
 seat-budget: One wording for every level
-seat-budget: Only the instance the observation belongs to counts
-seat-budget: Per-model limit surfaced
 seat-budget: Pool referencing an undeclared seat rejected
-seat-budget: Role referencing an undeclared seat rejected
-seat-budget: Seat declared and referenced
-seat-budget: Several Igors share one bound
-seat-budget: Sharing made legible
-seat-budget: The estimate falls after a refusal
-seat-budget: The first refusal calibrates it
-seat-budget: The floor holds without observing the owner
-seat-budget: The later hour is stated for a seat that could be read
-seat-budget: The later hour is stated for a seat that could not be read
 seat-budget: The record decides exhaustion where no reading can
-seat-budget: The reset time reaches the handoff
-seat-budget: The role is still back on its earliest seat
-seat-budget: Unused capacity is available to another role
 stuck-conditions: A configured severity is refused
 stuck-conditions: A cure key that does not identify what is stuck carries a discriminator
 stuck-conditions: A failure that is not a credential refusal never counts
@@ -225,7 +184,6 @@ surface-adapter: A gh call acts as the App
 surface-adapter: A holder field distinct from the assignee
 surface-adapter: A long-running Igor never uses an expired token
 surface-adapter: A missing permission refuses the start
-surface-adapter: A person's command is unchanged
 surface-adapter: A read that spells the login differently still matches
 surface-adapter: An App not installed on a repository refuses the start
 surface-adapter: An App's collaborator record is not read as its access

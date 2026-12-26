@@ -170,6 +170,20 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(released).toEqual(['igor-bot'])
   })
 
+  // @scenario graceful-handoff: Busy is not a reason
+  it('starts every item it is given while the gate has a seat, however many it has started', async () => {
+    const outcomes: string[] = []
+    for (let n = 0; n < 6; n++) {
+      const { d } = deps({ changes: [{ path: 'src/a.ts', content: `fix ${n}`, kind: 'modified' }] })
+      const r = await runItem(d, candidate(), role(), 'igor-bot', {
+        ...noWait, budget: { exhausted: () => false, seat: 'igor-1' }, worker: busyWorker,
+      })
+      outcomes.push(r.handoff ?? r.outcome)
+    }
+    expect(outcomes).not.toContain('budget')
+    expect(new Set(outcomes).size).toBe(1)
+  })
+
   it('records why the item was not started, in the gate\'s own verdict', async () => {
     const { d } = deps()
     const holding = await runItem(d, candidate(), role(), 'igor-bot', {
@@ -809,6 +823,7 @@ describe('what triage decided is written down, skips included', () => {
     expect(calls).toBe(0)
   })
 
+  // @scenario seat-budget: Attribution recoverable after the fact
   it('names the seat triage spent from, so the cost is attributable', async () => {
     let written: Record<string, unknown> | undefined
     await recordDecisions('o/lore', role(), { ...report, triageSeat: 'seat-2' } as never, async (_r, _p, rec) => {

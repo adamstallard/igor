@@ -72,6 +72,14 @@ describe('which seats are due a probe', () => {
     expect(decide({}, [refusal, read('week', 10)]).due).toBe('unread')
   })
 
+  // @scenario seat-budget: A five-hour window with no readable figure is still a window
+  it('probes a seat whose event showed a five-hour window with no figure, and so no session reading', () => {
+    // The event wrote a week row that says the seat has a session window. No session row came
+    // of it, so the session is unread.
+    const weekOnly = read('week', 10, { noSession: false })
+    expect(decide({}, [weekOnly])).toEqual({ due: 'unread' })
+  })
+
   it('asks for no session reading of a seat that has no session window', () => {
     const weekOnly = read('week', 10, { noSession: true })
     expect(decide({}, [weekOnly])).toEqual({})
@@ -632,6 +640,19 @@ describe('a seat probe and the seat\'s credential condition', () => {
 })
 
 describe('where a seat probe runs', () => {
+  // Only a unit is shipped. The Dockerfile check at the end guards the image half of the scenario.
+  // @scenario seat-budget: The shipped unit and image provide the state directory
+  it('ships a systemd unit that provides the state directory', () => {
+    const unit = readFileSync(join(import.meta.dirname, '..', 'deploy', 'igor.service'), 'utf8')
+    expect(unit.split('\n')).toContain('StateDirectory=igor')
+    // systemd creates /var/lib/igor for a unit with `StateDirectory=igor`, and passes that path
+    // in the variable `STATE_DIRECTORY`.
+    expect(stateDir({ STATE_DIRECTORY: '/var/lib/igor', HOME: '/home/igor' })).toBe('/var/lib/igor')
+    // No container image is shipped: the repository holds no Dockerfile. One that is added has
+    // to create /var/lib/igor for the user Igor runs as, and this line then fails as a reminder.
+    expect(existsSync(join(import.meta.dirname, '..', 'Dockerfile'))).toBe(false)
+  })
+
   // @scenario seat-budget: The state directory is found from the environment
   it('finds the state directory from the environment', () => {
     expect(stateDir({ STATE_DIRECTORY: '/var/lib/igor', XDG_STATE_HOME: '/x', HOME: '/home/igor' })).toBe('/var/lib/igor')

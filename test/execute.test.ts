@@ -2291,6 +2291,7 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     ...over,
   })
 
+  // @scenario seat-budget: A limit error becomes an observation at 100%
   it('records one observation at 100% for the seat the run spent', async () => {
     const before = Date.now()
     await recordExecution('acme/lore', candidate(), role(), stop({ resetsAt: RESET }), 'fleet-1')
@@ -2374,6 +2375,8 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     expect(observations()).toHaveLength(1)
   })
 
+  // @scenario seat-budget: A reset more than five hours away is the week's
+  // @scenario seat-budget: A reset within five hours is taken for the session's
   it('reads a reset no session could reach as the weekly window', async () => {
     // Five hours is the whole of a session, so a reset beyond it belongs to the other cap.
     expect(limitWindow('2026-09-17T21:59:00.000Z', NOW)).toBe('session')
@@ -2381,6 +2384,7 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     expect(limitWindow('2026-09-24T17:00:00.000Z', NOW)).toBe('week')
   })
 
+  // @scenario seat-budget: A refusal with no readable reset is taken for the session's
   it('reads an absent or unusable reset as the session, which is the low estimate', async () => {
     expect(limitWindow(undefined, NOW)).toBe('session')
     expect(limitWindow('whenever', NOW)).toBe('session')
@@ -3209,10 +3213,13 @@ describe('a run records what its rate-limit event says of the seat', () => {
     return result
   }
 
+  // The mark is the row's `named: true`.
+  // Each row below carries the event's fullness and reset, with source `stream`.
   // @scenario seat-budget: A run's event becomes an observation per window
   // @scenario seat-budget: A stream reading carries its arrival instant
   // @scenario seat-budget: The warning and its threshold are kept
   // @scenario seat-budget: Only the row of the window the event names is marked
+  // @scenario seat-budget: A reading becomes an observation
   it('appends a row per window against the seat the run was charged to, timed when the event arrived', async () => {
     await recorded(streaming([event()]))
 

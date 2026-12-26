@@ -112,7 +112,10 @@ beforeEach(() => {
 })
 
 describe('igor serve probes the seats that are due', () => {
+  // What is established is whether the seat may be spent: the probe's readings settle it, and nobody supplies a figure.
   // @scenario seat-budget: A reserved seat with no reading is probed
+  // @scenario seat-budget: Capacity established without a person
+  // @scenario seat-budget: A seat passed over as unread is left to the seat probe
   it('probes once a reserved seat nothing has read, and work can then start on it', async () => {
     const { wiring, cycle, calls } = await serving(() => ({ last: event(0.07, 0.4, log.now), envelope: OK }))
     expect((await wiring.gate()).exhausted()).toBe(true)
