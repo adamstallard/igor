@@ -192,6 +192,7 @@ describe('the gate both commands go through', () => {
     })}\n`
     const { gate } = await gateFor()
     expect(gate.exhausted()).toBe(true)
-    expect(gate.reason).toBe('no seat in "eng" has headroom')
+    expect(gate.blocked).toBe('holding')
+    expect(gate.reason).toBe('every seat in "eng" is holding back at its reserve line')
   })
 })

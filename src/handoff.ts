@@ -198,16 +198,18 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 }
 
 /**
- * What to say where no seat could be used and none of them is waiting on a clock.
+ * What to say of a pool whose verdict is neither `spent` nor `holding`: no seat could be used,
+ * and no seat in it comes back on a clock. `poolVerdict` gives a pool one of those two verdicts
+ * wherever any seat in it has one, so no seat here is spent or holding back.
  *
- * `undefined` for a pool that is `spent` or `holding`, where the caller says the budget is used
- * up or holding back its reserve, and when it is back. Every other verdict names a different
- * thing to go and look at, such as configuration for `credential`, a reading nobody has taken
- * for `unread`, or a replaced credential for `rejected`. Saying "the budget is used up" about
- * any of them is false.
+ * `undefined` for a pool that is `spent` or `holding`. The caller words those, and says when a
+ * seat is back. Every other verdict names a different thing to go and look at: configuration
+ * for `credential`, a reading nobody has taken for `unread`, a credential to replace for
+ * `rejected`. Saying "the budget is used up" about any of them is false.
  *
- * No hour is offered. None of these is capacity returning, so an hour here would be read as one,
- * including for `rejected`, whose seats do get one item on a clock: a probe, not a return.
+ * No hour is offered, because a reader would take any hour here for the time capacity returns,
+ * and none of these verdicts is that. A `rejected` seat does get one item on a clock, but that
+ * item is a probe of the credential, not capacity returning.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
@@ -271,12 +273,13 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
 }
 
 /**
- * Why nothing can be spent, and when that stops being true.
+ * Why nothing can be spent, and when a seat is back where a clock says when.
  *
  * One sentence for both places the Igor says it — the handoff on an item it claimed, and the
  * cycle report where it claimed nothing — so the two cannot come to describe the same gate
- * differently. The seat is named only where one ran out; a pool that named no seat has none to
- * name.
+ * differently. Where every seat was passed over for one reason, the sentence is about the pool,
+ * and names `reason.seat` where the gate gave one. Where the reasons differ, each seat is named
+ * with its own reason.
  */
 export function noCapacity(
   reason: {
@@ -288,14 +291,28 @@ export function noCapacity(
   },
   now: number = Date.now(),
 ): string {
+  const stuck = unspendable(reason.blocked, reason.passedOver)
+  if (stuck !== undefined) return stuck
+  const back = reason.resetAt
+    ? `back ${reason.resetApproximate === true ? 'around' : 'at'} ${clock(reason.resetAt)}${until(reason.resetAt, now)}`
+    : undefined
+  // A pool whose seats were passed over for different reasons gets one clause for each seat, as
+  // `unspendable` gives one. "The budget is used up" said of a pool with a seat that is only
+  // holding back, or that nothing has read, is false of that seat.
+  const passedOver = reason.passedOver ?? []
+  if (!passedOver.every((p) => p.verdict === reason.blocked)) {
+    return (
+      `no seat in the pool can take work — ${passedOver.map(clauseFor).join('; ')}` +
+      // The hour is the earliest return any seat has on a clock. A seat named above may have no
+      // known return, so the sentence says only that one seat is back then, and does not say
+      // which seat is back first.
+      (back === undefined ? '. When one returns is not known' : `. One is ${back}`)
+    )
+  }
   return (
-    unspendable(reason.blocked, reason.passedOver) ??
     `the budget${reason.seat ? ` on seat \`${reason.seat}\`` : ''} is ` +
-      (reason.blocked === 'holding' ? 'holding back its reserve' : 'used up') +
-      (reason.resetAt
-        ? `, back ${reason.resetApproximate === true ? 'around' : 'at'} ` +
-          `${clock(reason.resetAt)}${until(reason.resetAt, now)}`
-        : ', and when it returns is not known')
+    (reason.blocked === 'holding' ? 'holding back its reserve' : 'used up') +
+    (back === undefined ? ', and when it returns is not known' : `, ${back}`)
   )
 }
 

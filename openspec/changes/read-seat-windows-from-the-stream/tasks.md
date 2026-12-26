@@ -637,10 +637,11 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 ## 13. Holding back, from `budget-pacing`
 
-- [ ] 13.1 A gate that chooses nothing because every seat is at or past its line returns the
-      holding verdict (7.5), distinct from `spent`, from an unread seat and from an empty queue,
-      and the cycle report and decision record name it. Where the role's seats are passed over
-      for different reasons, the record names each seat with its own reason
+- [x] 13.1 A gate that chooses nothing because every seat is at or past its line returns the
+      holding verdict that task 7.5 adds, distinct from `spent`, from an unread seat and from an
+      empty queue, and the cycle report and the decision record name it. Where the role's seats
+      are passed over for different reasons, the cycle report and the decision record each name
+      every seat with that seat's reason
 - [x] 13.2 `igor budget` says a seat is holding back and names the instant its line reaches its
       reading, `resetsAt − (1 − reading) ÷ r × length`. **May be reworded**:
 
@@ -648,10 +649,11 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
       holding back — 94% used at 2026-09-27T14:02:11.000Z (rate-limit event), at or past its line of 91%; the line passes it around 2026-09-29T08:00:00.000Z
       ```
 
-- [ ] 13.3 Test that an operator can tell holding back, a refusal, an unread seat and an empty
-      queue apart from the record alone; that a cycle whose seats are passed over for different
-      reasons names each seat's reason; and that a seat whose readings have all reset is
-      reported as unread, not as at its line or refused
+- [x] 13.3 Test that an operator can tell holding back, a seat the provider refused for its
+      limit (`spent`), an unread seat and an empty queue apart from the decision record alone;
+      that a cycle whose seats are passed over for different reasons names each seat's reason;
+      and that a seat whose readings have all reset is reported as unread, not as at its line or
+      refused
 
 ## 14. Removing `capacity_estimate`
 

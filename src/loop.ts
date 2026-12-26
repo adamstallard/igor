@@ -9,7 +9,7 @@ import {
 import {
   asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, runReading, workerEnv, type ArrivedEvent, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
-import { handOffFrom, type HandoffReason } from './handoff.js'
+import { handOffFrom, noCapacity, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
@@ -417,7 +417,10 @@ async function runClaimedItem(
     }
     const out = await handOffFrom(tracker, candidate, role, identity, claim, reason)
     return {
-      outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
+      // `noCapacity` also words the handoff comment posted just above, so the run's reason
+      // says the same thing the item does: the budget is used up, the seats are holding back at
+      // their reserve lines, nothing has read them, or each seat's own reason.
+      outcome: 'handed-off', candidate, reason: `not started: ${noCapacity(reason)}`,
       costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
     }
   }

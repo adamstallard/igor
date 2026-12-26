@@ -649,7 +649,7 @@ program
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the
       // handoff kind rather than the prose, which is written for whoever reads the item.
       if (run.outcome !== 'handed-off' || run.handoff !== 'budget') return false
-      process.stdout.write('\nstopping this cycle: the budget is spent\n')
+      process.stdout.write(`\nstopping this cycle, ${run.reason}\n`)
       return true
     }
     let stoppedEarly = false

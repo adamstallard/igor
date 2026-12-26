@@ -166,7 +166,28 @@ describe('an Igor never goes silent on something it claimed', () => {
     // Named, because running out of money says nothing about the item and must not defer it.
     expect(r.handoff).toBe('budget')
     expect(posts.at(-1)).toMatch(/budget.*igor-1/s)
+    expect(r.reason).toMatch(/^not started: the budget on seat `igor-1` is used up, back at /)
     expect(released).toEqual(['igor-bot'])
+  })
+
+  it('records why the item was not started, in the gate\'s own verdict', async () => {
+    const { d } = deps()
+    const holding = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      budget: { exhausted: () => true, seat: 'igor-1', blocked: 'holding', passedOver: [{ seat: 'igor-1', verdict: 'holding' }] },
+    })
+    expect(holding.reason).toBe('not started: the budget on seat `igor-1` is holding back its reserve, and when it returns is not known')
+    const mixed = await runItem(deps().d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      budget: {
+        exhausted: () => true, blocked: 'holding',
+        passedOver: [{ seat: 'igor-1', verdict: 'holding' }, { seat: 'igor-2', verdict: 'unread' }],
+      },
+    })
+    expect(mixed.reason).toBe(
+      'not started: no seat in the pool can take work — igor-1 is holding back its reserve; nothing has read igor-2. ' +
+        'When one returns is not known',
+    )
   })
 
   it('carries the gate’s own verdict into what it posts, rather than always saying used up', async () => {

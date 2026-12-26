@@ -1322,9 +1322,9 @@ describe('a pool nobody could read is not a pool that ran out', () => {
     expect(g.passedOver).toEqual([{ seat: 'adam', verdict: 'unread' }])
   })
 
-  it('still calls a spent pool spent, whatever else is also wrong with it', () => {
-    // One seat that really ran out makes "the budget is used up" a true sentence about the
-    // pool, so the verdict it always had is the one it keeps.
+  it('still calls a spent pool spent, whatever else is also wrong with it, and names each seat\'s own reason', () => {
+    // One seat that really ran out gives the pool the verdict `spent`. The reason names each
+    // seat, because "no seat has headroom" is not true of the seat nobody could read.
     const bad = seat({ id: 'badtoken', reserve: 0 })
     const done = seat({ id: 'full', reserve: 0 })
     const g = budgetGate(
@@ -1340,7 +1340,7 @@ describe('a pool nobody could read is not a pool that ran out', () => {
       { seat: 'badtoken', verdict: 'credential' },
       { seat: 'full', verdict: 'spent' },
     ])
-    expect(g.reason).toBe('no seat in "eng" has headroom')
+    expect(g.reason).toMatch(/^no seat in "eng" could be used: badtoken — .*token missing.*; full — /)
   })
 
   it('leaves a gate that chose a seat carrying no verdict at all', () => {

@@ -960,18 +960,23 @@ export function chooseSeat(
     return { seat: reading.seat, reason: `${id} is ${left} below its session line`, considered, ...probing }
   }
 
-  // "No headroom" only where a seat actually ran out. A pool none of whose seats could be read
-  // has headroom nobody counted, and reporting it as spent sends its reader to look at spend
-  // when the fix is a credential — #49.
+  // One sentence about the pool only where it is true of every seat in it: "no headroom" where
+  // every seat ran out, "holding back" where every seat is at its line. Where the seats were
+  // passed over for different reasons, each is named with its own reason. A pool none of whose
+  // seats could be read may have headroom that nobody counted, and reporting it as spent would
+  // send its reader to look at spend when the fix is a credential.
   const verdict = poolVerdict(considered)
   const detail = considered.map((c) => `${c.seat} — ${c.why}`).join('; ')
+  const alike = considered.every((c) => c.verdict === verdict)
   return {
     reason:
       considered.length === 0
         ? `pool "${pool.id}" declares no seats`
-        : verdict === 'spent' || verdict === 'holding'
+        : alike && verdict === 'spent'
           ? `no seat in "${pool.id}" has headroom`
-          : `no seat in "${pool.id}" could be used: ${detail}`,
+          : alike && verdict === 'holding'
+            ? `every seat in "${pool.id}" is holding back at its reserve line`
+            : `no seat in "${pool.id}" could be used: ${detail}`,
     considered,
   }
 }
