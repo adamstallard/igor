@@ -44,15 +44,9 @@ budget:
       dedicated: true
       token_env: IGOR_SEAT_FLEET_1
 
-    # A person's own subscription, lent to the fleet. `reserve` is their floor: at 0.5 an Igor
-    # stops at half the window and leaves the rest to them. See docs/seats.md.
-    #
-    # `capacity_estimate` is an optional starting figure, per window, in dollars of list-price
-    # spend that window holds. A reserve is a fraction of capacity, so a reserved seat with no
-    # figure at all is passed over rather than guessed at; a declared one gets it started. The
-    # first observation of that seat and window replaces it outright, and until then it is
-    # reported as declared. Declare only a window you know the size of — a plausible-looking
-    # number authorises real spend, and waiting for an observation is the safer course.
+    # A person's own subscription, lent to the fleet. `reserve` is their floor: at 0.5, an Igor
+    # starts no work once the seat is 50% used just after a reset, or 75% used halfway through a
+    # window. See docs/seats.md.
     - id: adam
       owner: adamstallard
       reserve: 0.5
@@ -62,9 +56,6 @@ budget:
       # Exactly one per seat. All three name where the token is rather than holding it, which
       # is what keeps this file committable.
       token_command: pass show igor/seat-adam
-      # capacity_estimate:
-      #   session: <dollars>
-      #   week: <dollars>
 
   # Order is the allocation mechanism: an Igor takes the first seat with headroom, so listing
   # dedicated capacity first means a person's is only ever reached once it is spent.
@@ -75,10 +66,12 @@ budget:
 # When an Igor is stuck on its own configuration, such as a command its allowlist refuses or a
 # seat whose credential the provider refuses, every item fails the same way, and each failure
 # records a cure key naming what to fix, such as `role:web:commands`. After `threshold` failures
-# in a row on one key, the role or seat it names takes no new item. After `cooldown_minutes`, one
-# item is let through to test whether the fault is fixed; each time it is not, the wait doubles,
-# up to `max_cooldown_minutes`. No setting can mark one fault as worse than another: every key
-# stops on its count alone. Left out, these are the values below, which nobody has measured yet.
+# in a row on one key, the role or seat it names takes no new item, and the runs already under way
+# there end and hand their items back. After `cooldown_minutes`, one Igor takes one item to test
+# whether the fault is fixed. Each time the fault is still there, the wait doubles, up to
+# `max_cooldown_minutes`. No setting can mark one fault as worse than another: for every key, the
+# count alone decides when its role or seat stops. Left out, these are the values below, which
+# nobody has measured yet.
 # conditions:
 #   threshold: 3
 #   cooldown_minutes: 15

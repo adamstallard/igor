@@ -3,11 +3,13 @@ import { stillHeld } from './claiming.js'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Publishing, Tracker } from './adapter.js'
 import {
   AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
 } from './budget.js'
-import { recordObservation, WINDOW_LENGTH } from './capacity.js'
+import { recordObservation, WINDOW_LENGTH, type Observation } from './capacity.js'
+import { describeCondition, type Condition } from './conditions.js'
+import type { RunWatch } from './probe.js'
 import type { Action, Role } from './role.js'
 import {
   carried,
@@ -65,7 +67,10 @@ export interface Refusal {
  * reported 429. Only `cache_read_input_tokens` grows monotonically, so its peak is what is kept.
  */
 export interface WorkerUsage {
-  /** Assistant turns seen. Each is at least one billed call, so any count above zero is spend. */
+  /**
+   * Turns in which the model answered. Each is at least one billed call, so any count above zero is
+   * spend. A message `claude` wrote itself, as on a network error, is no turn.
+   */
   assistantTurns: number
   /** The largest cached prefix any one turn read — a lower bound on how far the run got. */
   cacheReadTokensPeak: number
@@ -105,6 +110,8 @@ export interface ExecutionResult {
   stopReason?: string
   /** Only on a budget stop, and only where the provider named one. */
   resetsAt?: string
+  /** What the worker's last `rate_limit_event` said of the seat. Absent where it got none, or where the last one could not be read. */
+  reading?: SeatReading
   /** What the sandbox stopped the worker doing, whatever the run went on to produce. */
   denials?: Denial[]
   /**
@@ -127,8 +134,26 @@ export interface ExecutionResult {
    * run is an outcome only of a condition it meets, never evidence that one has cleared.
    */
   workerless?: true
+  /**
+   * Set where a worker was started and ended before the model answered it once: killed for its
+   * silence or for running too long, or giving up by itself. Like a `workerless` run, such a run is
+   * an outcome only of a condition it meets, never evidence that one has cleared.
+   */
+  unanswered?: true
+  /** The probe rows by which the Igor took the item, each of which the run's row ends. */
+  probes?: readonly string[]
   /** Only on a budget stop or a failure. */
   terminalReason?: string
+  /**
+   * Set where the run was ended by a condition's stop, by a person's, or because the log could not
+   * be read just before a write that publishes. Such a run says nothing about any condition,
+   * whatever it met.
+   */
+  stopped?: true
+  /** What ended the run, where that was not a person: the condition's key, or the unread log. */
+  stoppedBy?: { condition: string } | 'unread'
+  /** Set where the run ended before any worker started, having published nothing: no run to record. */
+  unstarted?: true
   /**
    * The whole terminal envelope, for `recordExecution` to write to `refusals/`. Set on a budget
    * stop, and on any run not reported as a success whose envelope names a limit in a field the
@@ -583,6 +608,179 @@ export function limitWindow(resetsAt: string | undefined, now: number = Date.now
   return at - now > WINDOW_LENGTH.session.total({ unit: 'millisecond' }) ? 'week' : 'session'
 }
 
+/** The provider's names for the two windows Igor judges a seat on. Any other name is not mapped. */
+const STREAM_WINDOWS: ReadonlyMap<string, Window> = new Map([['five_hour', 'session'], ['seven_day', 'week']])
+
+/** One window of a `rate_limit_event`. */
+export interface WindowReading {
+  percentUsed: number
+  /** ISO instant. Absent where the event gives no time that can be read. */
+  resetsAt?: string
+}
+
+/** What one `rate_limit_event` says about the seat whose token paid for the model session that sent it. */
+export interface SeatReading {
+  /** ISO instant the event arrived, which is when the reading was taken. */
+  at: string
+  /** Only the windows whose figure could be read. */
+  windows: { [W in Window]?: WindowReading }
+  /** The window `rateLimitType` names, where that is the session or the week. */
+  named?: Window
+  /** The reset the event's top level states. Where the event names a window, it is that window's. */
+  namedResetsAt?: string
+  status?: string
+  surpassedThreshold?: number
+  isUsingOverage?: boolean
+  /**
+   * Whether the event shows that the seat has no session window. True where `unifiedWindows` holds
+   * a week whose figure can be read, and neither `unifiedWindows` nor `rateLimitType` names
+   * `five_hour`. False where either names `five_hour`, even with no figure that can be read.
+   * Absent for any other event, which does not show whether the seat has one.
+   */
+  noSession?: boolean
+  /**
+   * Set by `runReading` where it reads the event as a refusal, by the rule stated there. The named
+   * window then stands at 100%, and the run's envelope records no row of its own.
+   */
+  refusal?: true
+}
+
+/** A window's fullness in percent, or undefined where `utilization` is not a finite number of 0 or more. */
+function percentOf(utilization: unknown): number | undefined {
+  if (typeof utilization !== 'number' || !Number.isFinite(utilization) || utilization < 0) return undefined
+  // Rounded, so 0.07 is recorded as 7 and not as 7.000000000000001.
+  return Math.round(utilization * 1e6) / 1e4
+}
+
+/** As `asRecord`, but undefined for an array, which `asRecord` returns: a list is no event and no window. */
+function asMapping(value: unknown): Record<string, unknown> | undefined {
+  return Array.isArray(value) ? undefined : asRecord(value)
+}
+
+function windowReading(entry: Record<string, unknown> | undefined): WindowReading | undefined {
+  const percentUsed = percentOf(entry?.['utilization'])
+  if (percentUsed === undefined) return undefined
+  const raw = entry?.['resetsAt']
+  const resetsAt = typeof raw === 'number' ? fromEpoch(raw) : undefined
+  return { percentUsed, ...(resetsAt === undefined ? {} : { resetsAt }) }
+}
+
+/**
+ * Reads a `rate_limit_event` that arrived at `arrivedAt`. Never throws: a field that is missing or
+ * of the wrong type is left out, and an event with no `rate_limit_info` object gives undefined.
+ *
+ * Per-window figures come from `unifiedWindows`. Where the event has no `unifiedWindows` mapping,
+ * and only there, the top-level `utilization` and `resetsAt` stand in, for the window
+ * `rateLimitType` names. `usageScopes` is not read: seat-budget's spec says so, under *Limits Igor
+ * records but the loop does not enforce are still shown*.
+ */
+export function readingFrom(event: unknown, arrivedAt: string): SeatReading | undefined {
+  const info = asMapping(asMapping(event)?.['rate_limit_info'])
+  if (info === undefined) return undefined
+  const type = typeof info['rateLimitType'] === 'string' ? info['rateLimitType'] : undefined
+  const named = type === undefined ? undefined : STREAM_WINDOWS.get(type)
+  const topReset = typeof info['resetsAt'] === 'number' ? fromEpoch(info['resetsAt']) : undefined
+
+  const unified = asMapping(info['unifiedWindows'])
+  const windows: SeatReading['windows'] = {}
+  if (unified !== undefined) {
+    for (const [name, window] of STREAM_WINDOWS) {
+      const read = windowReading(asMapping(unified[name]))
+      if (read !== undefined) windows[window] = read
+    }
+  } else if (named !== undefined) {
+    const read = windowReading(info)
+    if (read !== undefined) windows[named] = read
+  }
+
+  const namesSession = type === 'five_hour' || (unified !== undefined && Object.hasOwn(unified, 'five_hour'))
+  const noSession = namesSession ? false : unified !== undefined && windows.week !== undefined ? true : undefined
+
+  const { status, surpassedThreshold, isUsingOverage } = info
+  return {
+    at: arrivedAt,
+    windows,
+    ...(named === undefined ? {} : { named }),
+    ...(topReset === undefined ? {} : { namedResetsAt: topReset }),
+    ...(typeof status === 'string' ? { status } : {}),
+    ...(typeof surpassedThreshold === 'number' && Number.isFinite(surpassedThreshold) ? { surpassedThreshold } : {}),
+    ...(typeof isUsingOverage === 'boolean' ? { isUsingOverage } : {}),
+    ...(noSession === undefined ? {} : { noSession }),
+  }
+}
+
+/** What `onRateLimit` was called with: a `rate_limit_event`, and the ISO instant it arrived. */
+export interface ArrivedEvent {
+  event: unknown
+  at: string
+}
+
+/**
+ * A model session's reading of its seat: the last `rate_limit_event` of its stream, read by
+ * `readingFrom`. Undefined where the session got none, or one with no `rate_limit_info`.
+ *
+ * `errored` says whether the session ended in error, which it did unless its envelope states
+ * success. Only there is a `rejected` event a refusal, since a run can meet one, retry and finish. A refusal needs the window the event names to be the
+ * session or the week, and a reset for it. A `rejected` event of an errored session that lacks
+ * either is read as it stands, and the run's envelope is left to record the refusal.
+ */
+export function runReading(last: ArrivedEvent | undefined, errored: boolean): SeatReading | undefined {
+  if (last === undefined) return undefined
+  const reading = readingFrom(last.event, last.at)
+  if (reading === undefined || !errored || reading.status !== 'rejected' || reading.named === undefined) return reading
+  const resetsAt = reading.windows[reading.named]?.resetsAt ?? reading.namedResetsAt
+  if (resetsAt === undefined) return reading
+  return { ...reading, windows: { ...reading.windows, [reading.named]: { percentUsed: 100, resetsAt } }, refusal: true }
+}
+
+/**
+ * The rows a reading is recorded as, one per window it holds. Each is timed when the event arrived.
+ *
+ * The session's row comes first, unless the reading is a refusal of the week: then the week's
+ * does. The rows are appended in this order and the first append to fail skips the rest, so the
+ * row that holds the seat shut is the last one lost.
+ */
+export function streamObservations(reading: SeatReading, seat: string): Observation[] {
+  const rows: Observation[] = []
+  const order: Window[] = reading.refusal === true && reading.named === 'week' ? ['week', 'session'] : ['session', 'week']
+  for (const window of order) {
+    const read = reading.windows[window]
+    if (read === undefined) continue
+    rows.push({
+      at: reading.at,
+      seat,
+      window,
+      percentUsed: read.percentUsed,
+      ...(read.resetsAt === undefined ? {} : { resetsAt: read.resetsAt }),
+      source: 'stream',
+      ...(reading.named !== window
+        ? {}
+        : {
+            named: true as const,
+            ...(reading.status === undefined ? {} : { status: reading.status }),
+            ...(reading.surpassedThreshold === undefined ? {} : { surpassedThreshold: reading.surpassedThreshold }),
+          }),
+      ...(reading.isUsingOverage === undefined ? {} : { isUsingOverage: reading.isUsingOverage }),
+      ...(window === 'week' && reading.noSession !== undefined ? { noSession: reading.noSession } : {}),
+    })
+  }
+  return rows
+}
+
+/**
+ * Records a model session's reading against the seat whose token the session used. Each row is
+ * appended only once the one before it has landed: `appendRecord` can lose one of two appends made
+ * at once to the same day's file.
+ */
+export async function recordReading(
+  destination: string,
+  reading: SeatReading,
+  seat: string,
+  write: typeof appendRecord = appendRecord,
+): Promise<void> {
+  for (const row of streamObservations(reading, seat)) await recordObservation(destination, row, write)
+}
+
 /**
  * One newline-delimited event from the worker's stream. Only the terminal `result` event's
  * fields are typed; other events, which carry usage and timing, are left as untyped fields.
@@ -670,6 +868,14 @@ function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
   if (typeof message !== 'object' || message === null) return undefined
   const usage = (message as { usage?: unknown }).usage
   return typeof usage === 'object' && usage !== null ? (usage as Record<string, unknown>) : undefined
+}
+
+/**
+ * Whether an event carries an answer from the model. Where `claude` cannot get one, it prints an
+ * assistant message of its own, which gives the error and names its model `<synthetic>`.
+ */
+function answers(event: WorkerEvent): boolean {
+  return event.type === 'assistant' && (event['message'] as { model?: unknown } | undefined)?.model !== '<synthetic>'
 }
 
 function blocksOf(event: WorkerEvent): Block[] {
@@ -896,6 +1102,11 @@ export interface WorkerInput {
   allowedTools?: readonly string[]
   /** Called as each event arrives, so the caller can act on a run while it is still running. */
   onEvent?: (event: WorkerEvent) => void
+  /**
+   * Called with each `rate_limit_event` and the ISO instant it arrived. The last event handed over
+   * in a run is the run's reading of its seat, whether the run then finishes, fails or is killed.
+   */
+  onRateLimit?: (event: WorkerEvent, arrivedAt: string) => void
   /** Aborting kills the worker; the run settles with whatever it had rather than failing. */
   signal?: AbortSignal
 }
@@ -968,7 +1179,7 @@ function forwardTermination(): void {
 
 /** The command is a parameter so a test can drive a real stream without the real CLI. */
 export function claudeWorker(command = 'claude'): WorkerRunner {
-  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, signal }) =>
+  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, onRateLimit, signal }) =>
     new Promise<WorkerOutput>((resolve, reject) => {
       if (signal?.aborted) return resolve({})
       const child = spawn(
@@ -1059,6 +1270,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
         if (event.type === 'result') final = event
+        if (event.type === 'rate_limit_event') onRateLimit?.(event, new Date().toISOString())
         onEvent?.(event)
       }
 
@@ -1192,6 +1404,47 @@ export function prBody(
   return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
 }
 
+/** Thrown in place of a write that publishes, once a condition's stop or an unread log ends the run. */
+class RunEnded extends Error {
+  constructor(readonly by: { condition: string } | 'unread', message: string) {
+    super(message)
+  }
+}
+
+const endedBy = (condition: Condition): RunEnded =>
+  new RunEnded({ condition: condition.key }, `stopped partway through: ${describeCondition(condition)}`)
+
+/** Throws where a condition has stopped the run, or where the log cannot be read to tell. */
+export async function mayPublish(watch: RunWatch | undefined): Promise<void> {
+  const condition = await watch?.stop().catch((error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error)
+    throw new RunEnded('unread', `could not read the log to tell whether a condition stops this run: ${why}`)
+  })
+  if (condition !== undefined) throw endedBy(condition)
+}
+
+/** Thrown in place of publishing, once a person has told the Igor to stop work on this item. */
+class ClaimStopped extends Error {}
+
+/**
+ * The result of a run that `error` ended, or undefined where `error` is some other failure.
+ * `run` is what the run had come to by then.
+ */
+export function asStopped(
+  error: unknown,
+  run: Omit<ExecutionResult, 'outcome' | 'reason'>,
+): ExecutionResult | undefined {
+  if (!(error instanceof RunEnded)) return undefined
+  return {
+    ...run,
+    outcome: 'refused',
+    stopped: true,
+    stoppedBy: error.by,
+    ...(run.workerless === true && run.artifact === undefined ? { unstarted: true as const } : {}),
+    reason: error.message,
+  }
+}
+
 export interface ExecuteOptions {
   /** Defaults to headless Claude. */
   worker?: WorkerRunner
@@ -1236,9 +1489,21 @@ export interface ExecuteOptions {
    * still publishes its work.
    */
   claimStatus?: () => Promise<ClaimVerdict['status']>
+  /**
+   * Tells the run whether a condition has stopped its role or seat, in which case the run ends. The
+   * run asks before its worker starts, every few minutes while the worker runs, and just before each
+   * write that publishes its work. Absent, no condition ends the run.
+   */
+  watch?: RunWatch
   /** How long between mid-run claim re-reads; zero checks on every worker event. */
   checkpointMs?: number
   onPublish?: () => void
+  /**
+   * Called as soon as the worker returns, where the model never answered it. The caller cannot tell
+   * from the worker's output, because the stream of events shows it too. If `execute` then throws, no
+   * result carries `unanswered`.
+   */
+  onUnanswered?: () => void
   /**
    * Called with what the worker left in the tree as soon as it is read, before anything is
    * published. A publish that throws leaves `execute` with no result, so without this the
@@ -1465,6 +1730,7 @@ export async function execute(
     const stop = new AbortController()
     const checkpointMs = options.checkpointMs ?? CHECKPOINT_INTERVAL_MS
     let stopped = false
+    let ended = undefined as RunEnded | undefined
     let checking = false
     let lastCheck = Date.now()
 
@@ -1500,13 +1766,19 @@ export async function execute(
       // Read from every event, not only the terminal envelope: a worker killed mid-run never
       // sends that envelope, and its session log is the one somebody will most want to read.
       if (typeof event.session_id === 'string' && event.session_id !== '') session = event.session_id
-      if (event.type !== 'assistant') return
+      if (!answers(event)) return
       observed.assistantTurns++
       const read = usageOf(event)?.['cache_read_input_tokens']
       if (typeof read === 'number' && read > observed.cacheReadTokensPeak) {
         observed.cacheReadTokensPeak = read
       }
     }
+    /**
+     * Whether neither the stream nor the envelope shows an answer from the model: no turn in the one,
+     * and no model and no cost in the other.
+     */
+    const unanswered = (output: WorkerOutput): boolean =>
+      observed.assistantTurns === 0 && spendByModel(output.modelUsage).length === 0 && !(Number(output.total_cost_usd) > 0)
     /**
      * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
      * counted from the stream stands in.
@@ -1522,8 +1794,21 @@ export async function execute(
           ? { costUsd: undefined, usage: { ...observed } }
           : { costUsd: cost }),
         ...(models.length === 0 ? {} : { models }),
+        ...(asked && unanswered(output) ? { unanswered: true as const } : {}),
         ...(output.stop_reason === undefined ? {} : { stopReason: output.stop_reason }),
       }
+    }
+
+    /** The worker's last `rate_limit_event` so far. It is the run's last only after the worker has returned or thrown. */
+    let rateLimit: ArrivedEvent | undefined
+    /**
+     * The worker's reading of its seat, where its stream gave one. The run ended in error unless
+     * its envelope states success, the test `usageLimit` applies to an envelope. So a worker that
+     * threw without an envelope, or that a stop killed, ended in error.
+     */
+    const seatReading = (output: WorkerOutput | undefined) => {
+      const reading = runReading(rateLimit, output?.is_error !== false)
+      return reading === undefined ? {} : { reading }
     }
 
     /**
@@ -1633,11 +1918,22 @@ export async function execute(
      */
     const asksAWorker = merge === undefined || merge.conflicts.length > 0
     let worker: WorkerOutput = {}
+    let unwatch = () => {}
     try {
       if (asksAWorker) {
+        // A log that cannot be read ends nothing here: the run may still do its work, and reads the
+        // log again before it publishes any.
+        const condition = await options.watch?.stop().catch(() => undefined)
+        if (condition !== undefined) {
+          return asStopped(endedBy(condition), { changed: [], refusals, transcript: '', ...spend(), ...cured() })!
+        }
         const env = await workerEnv(options.seatToken, process.env, options.seat)
         credential = credentialFingerprint(env)
         asked = true
+        unwatch = options.watch?.during((found) => {
+          ended = endedBy(found)
+          stop.abort()
+        }) ?? unwatch
         worker = await (options.worker ?? headlessClaude)({
           cwd: tree.path,
           outbox: tree.outbox,
@@ -1651,12 +1947,16 @@ export async function execute(
           env,
           allowedTools: role.commands.map((c) => `Bash(${c})`),
           onEvent,
+          onRateLimit: (event, at) => {
+            rateLimit = { event, at }
+          },
           signal: stop.signal,
         })
+        if (unanswered(worker)) options.onUnanswered?.()
       }
     } catch (error) {
-      // A worker killed at a checkpoint is a stop however it exited, not a failure.
-      if (!stopped) {
+      // A worker killed by a stop, whether a person's or a condition's, has not failed.
+      if (!stopped && ended === undefined) {
         // The tree is read even here. A worker can be killed hours into real editing, and the
         // record of a failure that says it changed nothing is a record of the wrong failure.
         const changed = await tree.changes().catch(() => [])
@@ -1674,6 +1974,7 @@ export async function execute(
             refusals,
             transcript: '',
             ...spend(envelope),
+            ...seatReading(envelope),
             ...trace(envelope),
             ...evidence(envelope),
             ...cured(),
@@ -1688,6 +1989,7 @@ export async function execute(
           refusals,
           transcript: '',
           ...spend(envelope),
+          ...seatReading(envelope),
           ...trace(envelope),
           ...evidence(envelope),
           ...cured(),
@@ -1700,6 +2002,8 @@ export async function execute(
         }
       }
       worker = {}
+    } finally {
+      unwatch()
     }
 
     // Anything but a string counts as no transcript. Every reader downstream splits, trims or
@@ -1709,6 +2013,7 @@ export async function execute(
     // to a reader whatever the run went on to do.
     const kept = {
       ...spend(worker),
+      ...seatReading(worker),
       ...trace(worker, true),
       // On the same argument, where a provider field named a limit on a run the envelope does
       // not report as a success: a seat that refuses after the worker has already edited files
@@ -1726,7 +2031,10 @@ export async function execute(
     // Every change in the tree belongs to the artifact, with nothing filtered out: the worker
     // writes its declarations to the outbox, a directory outside the tree, so none of Igor's own
     // files are among the changes.
-    const changed = await tree.changes()
+    //
+    // A run a condition ended publishes none of them, so it does not count as failed where the tree
+    // cannot be read.
+    const changed = await (ended === undefined ? tree.changes() : tree.changes().catch(() => []))
     options.onChanges?.(changed)
     // The outbox is a directory Igor empties for each run and grants to the worker alone, so a
     // declarations file there was written by this run's worker, not found in the clone, and git
@@ -1736,18 +2044,49 @@ export async function execute(
 
     // Read before anything is decided, not merely before publishing: a stop during a run that
     // changed nothing is still a stop, and owes a receipt rather than a handoff.
-    const status = stopped ? 'stopped' : options.claimStatus === undefined ? 'held' : await options.claimStatus()
-    if (status === 'stopped') {
-      return {
-        outcome: 'refused' as const,
-        changed,
-        refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
-        transcript,
-        ...kept,
-        ...cured(),
-        reason: 'stopped mid-execution; nothing was published',
-      }
+    //
+    // The claim is read for a run a condition ended too, since a person may have stopped it as well
+    // and is then owed a receipt. Where that read fails, the run ends as the condition's stop alone.
+    const status = stopped
+      ? 'stopped'
+      : options.claimStatus === undefined
+        ? 'held'
+        : await options.claimStatus().catch((error: unknown) => {
+            if (ended === undefined) throw error
+            return 'held' as const
+          })
+    const stoppedRun = () => ({
+      outcome: 'refused' as const,
+      changed,
+      refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
+      transcript,
+      ...kept,
+      ...cured(),
+      reason: 'stopped mid-execution; nothing was published',
+    })
+    if (status === 'stopped') return stoppedRun()
+
+    /** What the run left where others can open it, for a run that ends before it published all. */
+    let made = undefined as { artifact: Artifact; caughtUp?: true } | undefined
+    let lost = status === 'lost'
+    const publishing: Publishing = {
+      before: () => mayPublish(options.watch),
+      waited: async () => {
+        const now = await options.claimStatus?.()
+        if (now === 'stopped') throw new ClaimStopped()
+        if (now === 'lost') lost = true
+        return lost
+      },
+      made: (published) => {
+        made = { artifact: published }
+      },
     }
+    const endedRun = (error: unknown): ExecutionResult => {
+      const run = asStopped(error, { changed, refusals, transcript, ...kept, ...cured(), ...made })
+      if (run === undefined) throw error
+      return run
+    }
+    if (ended !== undefined) return endedRun(ended)
 
     if (changed.length === 0) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
@@ -1938,18 +2277,24 @@ export async function execute(
       const declaredAs = reverts.map(undoneAs)
       const undoneRecord = declaredAs.length === 0 ? {} : { reverts: declaredAs }
       options.onPublish?.()
-      await codeHost.resolve({
-        repo: candidate.repo,
-        branch: artifact.branch,
-        parents: [merge.head, merge.broughtIn],
-        files,
-        deletions,
-        message:
-          `Merge ${artifact.base} into ${artifact.branch}` +
-          (declaredAs.length === 0
-            ? ''
-            : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
-      })
+      try {
+        await codeHost.resolve({
+          publishing,
+          repo: candidate.repo,
+          branch: artifact.branch,
+          parents: [merge.head, merge.broughtIn],
+          files,
+          deletions,
+          message:
+            `Merge ${artifact.base} into ${artifact.branch}` +
+            (declaredAs.length === 0
+              ? ''
+              : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
+        })
+      } catch (error) {
+        return endedRun(error)
+      }
+      made = { artifact: { kind: 'pull-request', ref: artifact.ref, url: artifact.url }, caughtUp: true }
       // After publishing, the host is asked once whether the branch now merges (`catchUp`, past
       // the lost-claim return below). Without it, a resolution that did not resolve would run a
       // worker at the same artifact every cycle forever; reported as a failure, it becomes one
@@ -1972,6 +2317,12 @@ export async function execute(
           ...undoneRecord,
           reason: `lost mid-execution; brought ${artifact.ref} up to date and left it`,
         }
+      }
+      // Asking the host to catch the branch up is itself a write: where the branch merges, it merges it.
+      try {
+        await publishing.before()
+      } catch (error) {
+        return { ...endedRun(error), ...undoneRecord }
       }
       const after = await codeHost.catchUp({
         repo: candidate.repo,
@@ -2016,8 +2367,6 @@ export async function execute(
     // Where somebody took the item over while the worker ran, the work is still published: the
     // tree is released after this run, so not publishing destroys the diff for nobody's benefit.
     // It is offered rather than submitted: a draft, with no reviewers requested.
-    const lost = status === 'lost'
-
     options.onPublish?.()
     // Published over the commit the tree was cloned at, not the base branch's head now: where
     // the base deleted a path during the run, removing it again is refused by the host, and the
@@ -2025,18 +2374,25 @@ export async function execute(
     // `artifact` is undefined here (a catch-up took the resolution path above), so the tree was
     // cloned at no ref, the default branch.
     const baseSha = await tree.head?.()
-    const opened = await codeHost.produce({
-      repo: candidate.repo,
-      branch: branchFor(role, candidate, options.branchPrefix),
-      ...(baseSha === undefined ? {} : { baseSha }),
-      title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
-      files,
-      deletions,
-      reviewers: lost ? [] : role.reviewers,
-      // Reversible by default: a draft asks for review rather than announcing completion.
-      draft: lost || wanted === 'draft-pr',
-    })
+    let opened: Artifact
+    try {
+      opened = await codeHost.produce({
+        publishing,
+        repo: candidate.repo,
+        branch: branchFor(role, candidate, options.branchPrefix),
+        ...(baseSha === undefined ? {} : { baseSha }),
+        title: candidate.title,
+        body: prBody(linkage, transcript, candidate, options.store),
+        files,
+        deletions,
+        reviewers: lost ? [] : role.reviewers,
+        // Reversible by default: a draft asks for review rather than announcing completion.
+        draft: lost || wanted === 'draft-pr',
+      })
+    } catch (error) {
+      if (error instanceof ClaimStopped) return stoppedRun()
+      return endedRun(error)
+    }
 
       if (lost) {
         return {
@@ -2091,7 +2447,8 @@ export async function complete(
  *   wanted for one item at a time.
  * - A refusal envelope in `refusals/`, where the run's envelope named a usage limit: kept whole,
  *   because no pattern has yet been fitted to a real one.
- * - A capacity observation, on a budget stop that has a seat.
+ * - The run's reading of its seat, where its stream gave one: a capacity observation per window.
+ * - A capacity observation at 100%, on a budget stop that has a seat and whose reading is no refusal.
  */
 export async function recordExecution(
   destination: string,
@@ -2103,11 +2460,17 @@ export async function recordExecution(
 ): Promise<void> {
   const path = transcriptPath(candidate)
   const at = new Date().toISOString()
-  // Read once for both the refusal capture and the capacity observation. Each write below is a
+  // The window is read once for both the refusal capture and the capacity observation. Each write below is a
   // round trip to the state branch, so a reset just over a session length away when this is
   // read can be under it by the last write. Read twice, the capture would say `week` and the
   // observation `session` about the same refusal.
-  const window = limitWindow(result.resetsAt, Date.parse(at))
+  //
+  // Where the run's stream reading records the refusal, the window is the one that reading names,
+  // since its row is then the only observation of the refusal. A run with no seat records no
+  // reading, so its window is still read from the envelope's reset.
+  const reading = seat === undefined ? undefined : result.reading
+  const refused = reading?.refusal === true ? reading.named : undefined
+  const window = refused ?? limitWindow(result.resetsAt, Date.parse(at))
   const wroteTranscript = result.transcript.trim() !== ''
 
   // **The only write that is caught**, and it goes first. The other writes are ordered so the
@@ -2207,6 +2570,9 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.unanswered === true ? { unanswered: true } : {}),
+      ...(result.stopped === true ? { stopped: true } : {}),
+      ...(result.probes === undefined || result.probes.length === 0 ? {} : { probes: result.probes }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },
@@ -2228,24 +2594,25 @@ export async function recordExecution(
     )
   }
 
-  // A budget stop is written as a capacity observation at 100%. On a seat bought for a fleet it
-  // is the only observation available: every other way to read usage needs a person signed in
-  // on that seat, and nobody signs in as this one. It is written here because this runs once
-  // per run and only for runs that reached the provider. Igor's own budget check, which stops a
-  // run before it spends, produces no execution, so Igor's bound is never recorded as the
-  // provider's refusal. A run with no seat is skipped: an observation needs one.
+  // **Keep the observations the last writes.** The writes are separate calls to the state branch
+  // over the network, and the first one to throw skips the rest. A later reading supersedes these
+  // rows; nothing replaces the transcript written before them, which is the run's only account.
+  // Among them the row that records a refusal goes first: it is what holds the seat shut.
   //
-  // **Keep this the last write.** The writes are separate calls to the state branch over the
-  // network, and the first one to throw skips the rest. The next refusal supersedes this row;
-  // nothing replaces the transcript written before it, which is the run's only account.
-  if (result.outcome === 'budget' && seat !== undefined) {
+  // A run with no seat is skipped: an observation needs one.
+  //
+  // A budget stop is written as a capacity observation at 100%, unless the run's reading already
+  // records the refusal: one refusal is one row. It is written here because this runs once per run
+  // and only for runs that reached the provider. Igor's own budget check, which stops a run before
+  // it spends, produces no execution, so a seat that Igor held back is never recorded as one the provider refused.
+  if (result.outcome === 'budget' && seat !== undefined && refused === undefined) {
     await recordObservation(destination, {
-      // A fresh timestamp, not the hoisted `at`. The observation counts spend up to its own `at`,
-      // excluding that moment, and the ledger row above was stamped after the hoisted `at`. With
-      // that one, the observation would leave out the spend of the run that was refused; with
-      // no other spend, it yields no capacity figure, and the declared capacity that allowed
-      // the overspend stays in force. The window is the hoisted one: one refusal, one answer
-      // about which cap it hit.
+      // A fresh timestamp, not the `at` taken at the top of this function. A capacity figure
+      // counts the spend recorded before its observation's `at`, and the ledger row above was
+      // stamped after the earlier `at`. Stamped with the earlier `at`, the observation would
+      // leave out the spend of the run that was refused, and with no other spend it would yield
+      // no capacity figure. `window` is the one worked out at the top from the earlier `at`, so
+      // the ledger row and this row name the same window for the one refusal.
       at: new Date().toISOString(),
       seat,
       window,
@@ -2257,4 +2624,5 @@ export async function recordExecution(
       source: 'limit',
     })
   }
+  if (reading !== undefined && seat !== undefined) await recordReading(destination, reading, seat)
 }

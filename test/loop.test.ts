@@ -166,7 +166,42 @@ describe('an Igor never goes silent on something it claimed', () => {
     // Named, because running out of money says nothing about the item and must not defer it.
     expect(r.handoff).toBe('budget')
     expect(posts.at(-1)).toMatch(/budget.*igor-1/s)
+    expect(r.reason).toMatch(/^not started: the budget on seat `igor-1` is used up, back at /)
     expect(released).toEqual(['igor-bot'])
+  })
+
+  // @scenario graceful-handoff: Busy is not a reason
+  it('starts every item it is given while the gate has a seat, however many it has started', async () => {
+    const outcomes: string[] = []
+    for (let n = 0; n < 6; n++) {
+      const { d } = deps({ changes: [{ path: 'src/a.ts', content: `fix ${n}`, kind: 'modified' }] })
+      const r = await runItem(d, candidate(), role(), 'igor-bot', {
+        ...noWait, budget: { exhausted: () => false, seat: 'igor-1' }, worker: busyWorker,
+      })
+      outcomes.push(r.handoff ?? r.outcome)
+    }
+    expect(outcomes).not.toContain('budget')
+    expect(new Set(outcomes).size).toBe(1)
+  })
+
+  it('records why the item was not started, in the gate\'s own verdict', async () => {
+    const { d } = deps()
+    const holding = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      budget: { exhausted: () => true, seat: 'igor-1', blocked: 'holding', passedOver: [{ seat: 'igor-1', verdict: 'holding' }] },
+    })
+    expect(holding.reason).toBe('not started: the budget on seat `igor-1` is holding back its reserve, and when it returns is not known')
+    const mixed = await runItem(deps().d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      budget: {
+        exhausted: () => true, blocked: 'holding',
+        passedOver: [{ seat: 'igor-1', verdict: 'holding' }, { seat: 'igor-2', verdict: 'unread' }],
+      },
+    })
+    expect(mixed.reason).toBe(
+      'not started: no seat in the pool can take work — igor-1 is holding back its reserve; nothing has read igor-2. ' +
+        'When one returns is not known',
+    )
   })
 
   it('carries the gate’s own verdict into what it posts, rather than always saying used up', async () => {
@@ -422,6 +457,45 @@ describe('a claim held through a failure that is not the item\'s', () => {
     // and its cost reaches the seat ledger.
     expect(r.execution?.costUsd).toBe(0.02)
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+
+  it('keeps the worker\'s reading of its seat where the publish threw after it', async () => {
+    const { d } = deps({
+      changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      produceThrows: true,
+    })
+    const info = { status: 'rejected', rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1790982000 } } }
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async (input) => {
+        input.onRateLimit?.({ type: 'rate_limit_event', rate_limit_info: info } as never, '2026-09-27T10:00:00.000Z')
+        return { result: 'Fixed it.', total_cost_usd: 0.02, is_error: false }
+      },
+    })
+
+    // The worker reported success, so the rejection it met and finished around is no refusal.
+    expect(r.execution?.reading).toEqual({
+      at: '2026-09-27T10:00:00.000Z',
+      windows: { week: { percentUsed: 40, resetsAt: '2026-10-02T23:00:00.000Z' } },
+      named: 'week',
+      status: 'rejected',
+      noSession: true,
+    })
+  })
+
+  it('hands the worker\'s rate-limit event on to the run, so a run that publishes has its reading', async () => {
+    const { d } = deps({ changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }] })
+    const info = { rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 0.4 } } }
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async (input) => {
+        input.onRateLimit?.({ type: 'rate_limit_event', rate_limit_info: info } as never, '2026-09-27T10:00:00.000Z')
+        return { result: 'Fixed it.', total_cost_usd: 0.02, is_error: false }
+      },
+    })
+
+    expect(r.outcome).toBe('produced')
+    expect(r.execution?.reading?.windows).toEqual({ week: { percentUsed: 40 } })
   })
 
   it('refuses and retries when nothing had been spent', async () => {
@@ -749,6 +823,7 @@ describe('what triage decided is written down, skips included', () => {
     expect(calls).toBe(0)
   })
 
+  // @scenario seat-budget: Attribution recoverable after the fact
   it('names the seat triage spent from, so the cost is attributable', async () => {
     let written: Record<string, unknown> | undefined
     await recordDecisions('o/lore', role(), { ...report, triageSeat: 'seat-2' } as never, async (_r, _p, rec) => {
@@ -1211,7 +1286,7 @@ describe('catching an artifact of its own back up', () => {
     expect(provisioned).toEqual(['igor/triage/7-a-bug'])
     expect(merged).toEqual(['main'])
     expect(produced).toEqual([])
-    expect(resolved).toEqual([
+    expect(resolved).toMatchObject([
       {
         repo: 'o/r',
         branch: 'igor/triage/7-a-bug',

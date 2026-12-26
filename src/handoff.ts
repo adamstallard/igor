@@ -68,6 +68,9 @@ export type HandoffReason =
        */
       next?: 'retry' | 'published'
     }
+  // The run was ended by a condition on the Igor's role or seat, given by its key, or because the
+  // execution log could not be read to tell whether there is one. The item caused neither.
+  | { kind: 'stopped'; by: { condition: string } | 'unread' }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
   | { kind: 'nothing-to-do'; detail: string }
 
@@ -149,7 +152,9 @@ export function stepsFrom(
     done.push(
       result.caughtUp === true
         ? `brought ${result.artifact.ref} up to date`
-        : `opened ${result.artifact.ref} as a draft`,
+        : result.artifact.kind === 'branch'
+          ? `pushed the branch \`${result.artifact.ref}\`, with no pull request`
+          : `opened ${result.artifact.ref} as a draft`,
     )
   }
 
@@ -174,7 +179,7 @@ export function stepsFrom(
       // holding one: they publish and then discover the resolution did not take.
       remaining.push(
         result.artifact !== undefined
-          ? `what was published is on ${result.artifact.ref}; the rest needs a person`
+          ? `what was published is on ${result.artifact.ref}; the rest ${result.stopped === true ? 'is still to do' : 'needs a person'}`
           : result.changed.length > 0
             ? 'the changes were made but never published, so they are gone with the working copy'
             : 'all of it — nothing usable was produced',
@@ -193,21 +198,24 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 }
 
 /**
- * What to say where no seat could be used and none of them ran out.
+ * What to say of a pool whose verdict is neither `spent` nor `holding`: no seat could be used,
+ * and no seat in it comes back on a clock. `poolVerdict` gives a pool one of those two verdicts
+ * wherever any seat in it has one, so no seat here is spent or holding back.
  *
- * `undefined` for a pool that really is spent, so the caller says the budget is used up. Every
- * other verdict names a different thing to go and look at, such as configuration for
- * `credential`, a reading nobody has taken for `no-figure`, or a replaced credential for
- * `rejected`. Saying "the budget is used up" about any of them is false, which was #49.
+ * `undefined` for a pool that is `spent` or `holding`. The caller words those, and says when a
+ * seat is back. Every other verdict names a different thing to go and look at: configuration
+ * for `credential`, a reading nobody has taken for `unread`, a credential to replace for
+ * `rejected`. Saying "the budget is used up" about any of them is false.
  *
- * No hour is offered. None of these is capacity returning, so an hour here would be read as one,
- * including for `rejected`, whose seats do get one item on a clock: a probe, not a return.
+ * No hour is offered, because a reader would take any hour here for the time capacity returns,
+ * and none of these verdicts is that. A `rejected` seat does get one item on a clock, but that
+ * item is a probe of the credential, not capacity returning.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
   passedOver: readonly { seat: string; verdict: SeatVerdict }[] = [],
 ): string | undefined {
-  if (blocked === undefined || blocked === 'spent') return undefined
+  if (blocked === undefined || blocked === 'spent' || blocked === 'holding') return undefined
   const named = passedOver.length === 0 ? '' : ` (${passedOver.map((p) => p.seat).join(', ')})`
 
   // A pool where the seats failed differently gets one clause each. The focused sentences below
@@ -227,10 +235,11 @@ function unspendable(
         'different credential releases a seat at once, and otherwise one item is let through ' +
         'after a cooldown to find out whether it still holds'
       )
-    case 'no-figure':
+    case 'unread':
       return (
-        `no seat has a capacity figure to spend against${named} — a reserve is a fraction of one, ` +
-        'so until the seat is observed or a capacity is declared there is no quantity to reserve'
+        `nothing has read the seats this role draws on${named} since their windows last reset, and ` +
+        'a reserve stands against them, so no work starts on one until a run or a seat probe reads ' +
+        'it, and when that will be is not known'
       )
     case 'absent':
       return `the seats this role draws on are not declared${named}`
@@ -248,8 +257,10 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
       return `${seat}'s usage could not be read`
     case 'rejected':
       return `${seat}'s credential was refused by the provider`
-    case 'no-figure':
-      return `nothing bounds ${seat}`
+    case 'unread':
+      return `nothing has read ${seat}`
+    case 'holding':
+      return `${seat} is holding back its reserve`
     case 'spent':
       return `${seat} has run out`
     case 'share':
@@ -262,12 +273,13 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
 }
 
 /**
- * Why nothing can be spent, and when that stops being true.
+ * Why nothing can be spent, and when a seat is back where a clock says when.
  *
  * One sentence for both places the Igor says it — the handoff on an item it claimed, and the
  * cycle report where it claimed nothing — so the two cannot come to describe the same gate
- * differently. The seat is named only where one ran out; a pool that named no seat has none to
- * name.
+ * differently. Where every seat was passed over for one reason, the sentence is about the pool,
+ * and names `reason.seat` where the gate gave one. Where the reasons differ, each seat is named
+ * with its own reason.
  */
 export function noCapacity(
   reason: {
@@ -279,15 +291,38 @@ export function noCapacity(
   },
   now: number = Date.now(),
 ): string {
+  const stuck = unspendable(reason.blocked, reason.passedOver)
+  if (stuck !== undefined) return stuck
+  const back = reason.resetAt
+    ? `back ${reason.resetApproximate === true ? 'around' : 'at'} ${clock(reason.resetAt)}${until(reason.resetAt, now)}`
+    : undefined
+  // A pool whose seats were passed over for different reasons gets one clause for each seat, as
+  // `unspendable` gives one. "The budget is used up" said of a pool with a seat that is only
+  // holding back, or that nothing has read, is false of that seat.
+  const passedOver = reason.passedOver ?? []
+  if (!passedOver.every((p) => p.verdict === reason.blocked)) {
+    return (
+      `no seat in the pool can take work — ${passedOver.map(clauseFor).join('; ')}` +
+      // The hour is the earliest return any seat has on a clock. A seat named above may have no
+      // known return, so the sentence says only that one seat is back then, and does not say
+      // which seat is back first.
+      (back === undefined ? '. When one returns is not known' : `. One is ${back}`)
+    )
+  }
   return (
-    unspendable(reason.blocked, reason.passedOver) ??
-    `the budget${reason.seat ? ` on seat \`${reason.seat}\`` : ''} is used up` +
-      (reason.resetAt
-        ? `, back ${reason.resetApproximate === true ? 'around' : 'at'} ` +
-          `${clock(reason.resetAt)}${until(reason.resetAt, now)}`
-        : ', and when it returns is not known')
+    `the budget${reason.seat ? ` on seat \`${reason.seat}\`` : ''} is ` +
+    (reason.blocked === 'holding' ? 'holding back its reserve' : 'used up') +
+    (back === undefined ? ', and when it returns is not known' : `, ${back}`)
   )
 }
+
+/** Why the run ended, for a reader who may never have heard of a condition. */
+const stopCause = (by: { condition: string } | 'unread'): string =>
+  by === 'unread'
+    ? 'it could not read its own record of runs, so it could not tell whether it may still publish. ' +
+      'Nothing about this item caused that'
+    : `it was stopped partway through, because its runs keep failing on \`${by.condition}\`. ` +
+      'Nothing about this item caused that'
 
 export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
   const reason = handoff.reason
@@ -295,6 +330,12 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   // A directed item's hand-over is the label a person added, and the release that follows this
   // handoff removes it, so nothing brings the item back but the person: every tail says so.
   const relabel = relabelSentence(role).replace(/\.$/, '')
+  const stands = directed
+    ? // Handing the item over again while the pull request is open changes nothing: a
+      // hand-over waits for work in flight to close.
+      `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
+      `label again to have it try again`
+    : 'What it published stands, and is caught up there if it stops merging'
   const tail =
     reason.kind !== 'failure'
       ? undefined
@@ -303,12 +344,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
           (directed ? `. ${relabel}` : ' — so it comes back to this rather than waiting for a reply')
         : reason.next === 'published'
-          ? directed
-            ? // Handing the item over again while the pull request is open changes nothing: a
-              // hand-over waits for work in flight to close.
-              `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
-              `label again to have it try again`
-            : 'What it published stands, and is caught up there if it stops merging'
+          ? stands
           : directed
             ? relabel
             : reason.next === 'retry'
@@ -317,6 +353,14 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const why =
     reason.kind === 'budget'
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
+      : reason.kind === 'stopped'
+        ? `${stopCause(reason.by)}. ${
+            handoff.artifact?.kind === 'pull-request'
+              ? stands
+              : directed
+                ? relabel
+                : 'It comes back to this without a reply'
+          }`
       : reason.kind === 'nothing-to-do'
         ? directed
           ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`

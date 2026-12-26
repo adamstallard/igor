@@ -7,9 +7,9 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, runReading, workerEnv, type ArrivedEvent, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
-import { handOffFrom, type HandoffReason } from './handoff.js'
+import { handOffFrom, noCapacity, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
@@ -59,11 +59,11 @@ export function declineReason(transcript: string, limit = 400): string {
  * What was left behind, for whoever took the item over. Deliberately makes no request: an Igor
  * that lost an item should not then appear in someone's review queue over it.
  */
-export function handOverNote(role: Role, by: string | undefined, url: string): string {
+export function handOverNote(role: Role, by: string | undefined, artifact: Artifact): string {
   const who = by === undefined ? '' : ` ${by} has it now, and`
   return (
-    `**${role.name}** was working this and has released it.${who} what exists so far is ${url}, ` +
-    `left as a draft with no review requested. It is yours to keep, continue, or discard.`
+    `**${role.name}** was working this and has released it.${who} what exists so far is ${artifact.url}, ` +
+    `${artifact.kind === 'branch' ? 'a branch with no pull request' : 'left as a draft with no review requested'}. It is yours to keep, continue, or discard.`
   )
 }
 
@@ -165,12 +165,28 @@ function stoppedBy(candidate: Candidate, budget: RunOptions['budget']): ItemRun 
   }
 }
 
+/** Claims an item, works it and gives the claim back, saying on the item what became of it. */
 export async function runItem(
   deps: ItemDeps,
   candidate: Candidate,
   role: Role,
   identity: string,
   options: RunOptions = {},
+): Promise<ItemRun> {
+  const run = await claimAndRun(deps, candidate, role, identity, options)
+  // The one place a person's stop is marked on the run, whichever way it came to end. A run a
+  // person cut short shows nothing about any condition.
+  return run.outcome === 'stopped' && run.execution !== undefined
+    ? { ...run, execution: { ...run.execution, stopped: true } }
+    : run
+}
+
+async function claimAndRun(
+  deps: ItemDeps,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  options: RunOptions,
 ): Promise<ItemRun> {
   const { tracker } = deps
   const stopped = stoppedBy(candidate, options.budget)
@@ -262,9 +278,9 @@ export async function runItem(
     const verdict = reached.verdict
     if (verdict?.status === 'stopped' || verdict?.status === 'lost') {
       const clear = await standDown(tracker, candidate, identity, verdict)
-      const artifact = reached.published?.artifact.url
+      const artifact = reached.published?.artifact
       if (verdict.status === 'stopped') {
-        await tracker.report(candidate, stopReceipt(role, verdict, artifact)).catch(() => undefined)
+        await tracker.report(candidate, stopReceipt(role, verdict, artifact?.url)).catch(() => undefined)
       } else if (artifact !== undefined) {
         await tracker.report(candidate, handOverNote(role, verdict.by, artifact)).catch(() => undefined)
       }
@@ -329,18 +345,23 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
   if (output === undefined && published === undefined) return undefined
   const cost = output?.total_cost_usd
   const denials = denialsFrom(output?.permission_denials, role.name)
+  // Here the worker returned, so it has an envelope, and the run ended in error unless that
+  // envelope states success. `execute` applies the same test.
+  const reading = output === undefined ? undefined : runReading(reached.rateLimit, output.is_error !== false)
   return {
     outcome: 'failed',
     changed: changed ?? [],
     refusals: [],
     transcript: typeof output?.result === 'string' ? output.result : '',
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
+    ...(reading === undefined ? {} : { reading }),
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
     ...(published === undefined ? {} : { artifact: published.artifact, caughtUp: published.caughtUp }),
     // With no worker output, as after a clean merge, the run ran no command, so it is marked
     // `workerless` exactly as `execute` marks such a run: it observed no condition.
     ...(output === undefined ? { workerless: true as const } : {}),
+    ...(reached.unanswered === true ? { unanswered: true as const } : {}),
     reason: detail,
   }
 }
@@ -354,6 +375,10 @@ interface Reached {
   result?: ExecutionResult
   /** What the worker returned. Present means the worker was paid for. */
   output?: WorkerOutput
+  /** The worker's last `rate_limit_event`, with when it arrived. */
+  rateLimit?: ArrivedEvent
+  /** Whether the worker returned with the model never having answered it. */
+  unanswered?: boolean
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
@@ -392,7 +417,10 @@ async function runClaimedItem(
     }
     const out = await handOffFrom(tracker, candidate, role, identity, claim, reason)
     return {
-      outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
+      // `noCapacity` also words the handoff comment posted just above, so the run's reason
+      // says the same thing the item does: the budget is used up, the seats are holding back at
+      // their reserve lines, nothing has read them, or each seat's own reason.
+      outcome: 'handed-off', candidate, reason: `not started: ${noCapacity(reason)}`,
       costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
     }
   }
@@ -418,7 +446,7 @@ async function runClaimedItem(
     },
     catchUp: (request) => codeHost.catchUp(request),
   }
-  const execution = await execute(trees, tracker, recording, candidate, role, {
+  const result = await execute(trees, tracker, recording, candidate, role, {
     ...options,
     ...(options.lore === undefined ? {} : { lore: options.lore }),
     // The worker must authenticate as the seat the gate chose, so its token is passed by name
@@ -433,6 +461,9 @@ async function runClaimedItem(
     onChanges: (changed) => {
       reached.changed = changed
     },
+    onUnanswered: () => {
+      reached.unanswered = true
+    },
     // The whole verdict is kept, not just its status, because a stop the handler meets after a
     // throw needs a receipt naming who stopped it.
     claimStatus: async () => {
@@ -443,12 +474,45 @@ async function runClaimedItem(
     // the 422 a branch left by a closed pull request produces — escapes `execute` with the
     // spend already made and no result to show for it.
     worker: async (input) => {
-      const out = await (options.worker ?? headlessClaude)(input)
+      const out = await (options.worker ?? headlessClaude)({
+        ...input,
+        onRateLimit: (event, at) => {
+          reached.rateLimit = { event, at }
+          input.onRateLimit?.(event, at)
+        },
+      })
       reached.output = out
       return out
     },
   })
-  reached.result = execution
+  // The claim comment said the Igor picked the item up, and a catch-up ends on a branch that
+  // already exists, so without this the item goes quiet. What it says turns on whether a worker was
+  // handed a conflict, not on whether files changed: a merge that came out clean in the clone
+  // changes plenty of files and resolved nothing.
+  //
+  // The note tells the item what the run published, so it counts as publishing: a run that a
+  // condition has stopped does not post it.
+  const noted = async (): Promise<ExecutionResult> => {
+    const onto = options.catchUp
+    if (onto === undefined || result.outcome !== 'produced') return result
+    try {
+      await mayPublish(options.watch)
+    } catch (error) {
+      const { outcome: _outcome, reason: _reason, ...run } = result
+      const ended = asStopped(error, run)
+      if (ended === undefined) throw error
+      return ended
+    }
+    const note = result.conflictResolved === true ? resolvedNote : broughtCurrentNote
+    await tracker
+      .report(candidate, note(role, onto.ref, onto.url, onto.base) + undoneNote(result.reverts))
+      .catch(() => undefined)
+    return result
+  }
+  const execution = await noted()
+  // A run stopped before its worker started is no run, so none is recorded and it cost nothing.
+  const recorded = execution.unstarted === true ? {} : { execution }
+  if (execution.unstarted !== true) reached.result = execution
 
   switch (execution.outcome) {
     case 'produced': {
@@ -466,8 +530,15 @@ async function runClaimedItem(
     }
 
     case 'refused': {
-      // The claim went away mid-execution. A stop, most likely — so a receipt, not a handoff.
-      const verdict = await checkpoint(tracker, claim, identity)
+      // The claim usually went away mid-execution, most likely to a stop: a receipt, not a handoff.
+      // A run that a condition ended comes here too, often with its claim still held.
+      // Where the claim cannot be read, such a run goes by the claim as it was last read, so that an
+      // item somebody else took gets no handoff.
+      const by = execution.stoppedBy
+      const verdict = await checkpoint(tracker, claim, identity).catch((error: unknown) => {
+        if (by === undefined) throw error
+        return reached.verdict ?? { status: 'held' as const }
+      })
       let stoodDown = true
       if (verdict.status === 'stopped' || verdict.status === 'lost') {
         // Released before anything is said, so the receipt is true by the time it can be read.
@@ -485,7 +556,7 @@ async function runClaimedItem(
         // leaves the false clause as the last word.
         if (!stoodDown) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
         return {
-          outcome: 'stopped', candidate, reason: execution.reason, execution,
+          outcome: 'stopped', candidate, reason: execution.reason, ...recorded,
           costUsd: execution.costUsd, spoke: true, cures: execution.cures ?? [],
         }
       }
@@ -498,7 +569,7 @@ async function runClaimedItem(
         // beside whoever took it, and nothing else on the item explains the second name.
         const artifact = execution.artifact
         if (artifact !== undefined) {
-          await tracker.report(candidate, handOverNote(role, verdict.by, artifact.url)).catch(() => undefined)
+          await tracker.report(candidate, handOverNote(role, verdict.by, artifact)).catch(() => undefined)
         }
         // A correction, never the standalone: a loss does not cut a run short — only a stop
         // does — so reaching here means the run finished and published, and there is always a
@@ -506,8 +577,18 @@ async function runClaimedItem(
         // found in the settle window where nothing has been said.
         if (!stoodDown) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
         return {
-          outcome: 'lost', candidate, reason: execution.reason, execution,
+          outcome: 'lost', candidate, reason: execution.reason, ...recorded,
           costUsd: execution.costUsd, spoke: artifact !== undefined || !stoodDown, cures: execution.cures ?? [],
+        }
+      }
+      if (by !== undefined) {
+        const out = await handOffFrom(
+          tracker, candidate, role, identity, claim, { kind: 'stopped', by }, recorded.execution,
+        )
+        return {
+          outcome: 'handed-off', candidate, reason: execution.reason, ...recorded,
+          costUsd: execution.unstarted === true ? 0 : execution.costUsd, spoke: out.posted,
+          handoff: 'stopped', cures: execution.cures ?? [],
         }
       }
       // Still held, so the refusal was the action space rather than the claim: that is a
@@ -637,32 +718,9 @@ export async function catchUpItem(
   // run gives back its claim through a tracker that leaves that label where it is, on every exit.
   // The earliest a stop of this run can have been said: the run's start less the settle interval.
   const floor = new Date((options.claim?.now ?? Date.now)() - role.settleSeconds * 1000).toISOString()
-  const run = await runItem(
+  return runItem(
     { ...deps, tracker: keepingLabel(deps.tracker, floor) }, candidate, role, identity, { ...options, catchUp: artifact },
   )
-  // The claim comment said the Igor picked the item up; nothing else would say what it then
-  // did. An ordinary run ends in a pull request that announces itself, and a catch-up ends on
-  // a branch that already exists — so without this the item goes quiet mid-sentence.
-  //
-  // Both branches speak, because by here a claim has been taken and the claim comment is
-  // already on the item — silence after it is the very failure this exists to prevent, not
-  // the quiet path's exemption, which claims nothing.
-  //
-  // What they say turns on whether a worker was handed a conflict, not on whether files
-  // changed. A merge that came out clean in the clone changes plenty of files and resolved
-  // nothing, and saying otherwise claims work nobody did.
-  if (run.outcome === 'produced') {
-    await deps.tracker
-      .report(
-        candidate,
-        (run.execution?.conflictResolved === true
-          ? resolvedNote(role, artifact.ref, artifact.url, artifact.base)
-          : broughtCurrentNote(role, artifact.ref, artifact.url, artifact.base)) +
-          undoneNote(run.execution?.reverts),
-      )
-      .catch(() => undefined)
-  }
-  return run
 }
 
 /**

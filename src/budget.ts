@@ -1,27 +1,27 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js'
-import type { Condition } from './conditions.js'
+import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
+import { stops, type Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
 
 /**
  * Seats, pools, and what an Igor is allowed to spend.
  *
- * Two answers to one question, and which one a seat gets depends on its credential.
+ * How much of a seat is gone is answered in one of two ways, and which one a seat gets depends
+ * on its credential.
  *
- * Where `claude -p '/usage'` answers "how much of this seat is gone", it is asked whenever it
+ * Where `claude -p '/usage'` answers the question, it is asked whenever it
  * matters and the answer is never stored: it costs nothing, it comes from that seat's own
  * token, and it counts the owner's consumption as well as Igor's. That path works in **percent
  * of the limit**, the unit the provider exposes.
  *
  * A `setup-token` credential resolves no subscription, so the provider reports no percentages
- * to it at all. Such a seat is bounded in **dollars** instead: Igor spend recorded inside the
- * current window instance, against a capacity `capacity.ts` derives from an observation taken
- * elsewhere. That figure is stored, it does age, and the gate takes it as data — see
- * `SeatBounds`. Dollars still apportion a shared seat between roles, as they always did; they
- * now also decide when to stop on a seat nothing can read.
+ * to it at all. Such a seat is judged on the readings the capacity log holds, each a percent of
+ * the limit as well: the gate reads no log itself, and is handed the newest unreset one in
+ * `SeatBounds`. Dollars
+ * apportion a shared seat between roles and decide nothing else.
  */
 
 export class BudgetError extends Error {}
@@ -30,14 +30,16 @@ export class BudgetError extends Error {}
  * A seat whose credential authenticates locally and carries no subscription, so no window will
  * ever be reported against it however often it is asked.
  *
- * This is the one unreadable seat the dollar bound derived from observations applies to. Every
- * other way a reading fails means the seat could not be asked at all, such as an unset token or a
- * `claude` that is not on the path. Bounding such a seat would keep it at the head of its pool, so
- * an Igor would claim an item with it every cycle and fail. Those seats stay passed over.
+ * This is the one unreadable seat that is judged on the log's readings. Every other way the
+ * live `/usage` call fails means the seat could not be asked at all, such as an unset token or
+ * a `claude` that is not on the path. Were a seat that could not be asked judged on the log,
+ * the gate would choose it, and an Igor would claim an item with it every cycle and fail. Those
+ * seats stay passed over.
  *
- * What this does **not** separate is a valid `setup-token` from a revoked one. Neither `/usage`
- * nor `claude auth status` leaves the machine, so both answer identically for either. The record
- * of runs the provider refused is what tells them apart: a seat's credential condition
+ * What this does **not** separate is a valid `setup-token` from a revoked one. For a
+ * `setup-token`, neither `/usage` nor `claude auth status` asks the provider anything, so both
+ * answer identically for either. The record
+ * of runs and seat probes the provider refused is what tells them apart: a seat's credential condition
  * (`credentialCure`).
  */
 export class SeatUnmeasurableError extends BudgetError {}
@@ -63,26 +65,14 @@ export interface Seat extends TokenSource {
   id: string
   /** Who can read this seat's usage, and whose capacity the reserve protects. */
   owner?: string
-  /** Nobody works on a dedicated seat, so its reserve is zero. */
+  /** No person uses a dedicated seat: only Igors spend it. It may declare a reserve like any
+   *  other seat, which holds part of it back from every Igor. */
   dedicated?: boolean
-  /** Fraction of the limit Igors must not consume. */
+  /** How much of the seat Igors leave unspent, as a fraction from 0 to 1 of the share of the
+   *  window still ahead of its reset. `lineFor` turns it into the window's line. A seat that
+   *  declares none has 0. */
   reserve: number
-  /** A starting capacity per window, in dollars, needing neither an observation nor recorded
-   *  spend — which is what it is for: a reserved seat with no figure at all is passed over
-   *  rather than spent from, so without one nothing ever accumulates for a derivation to
-   *  divide. Superseded outright by the first observation of this window that yields a
-   *  figure. */
-  capacityEstimate?: DeclaredEstimate
 }
-
-/**
- * Dollars of list-price spend a window holds, for each window a seat declares one for. An
- * undeclared window is unobserved until it is observed, never the other window's figure scaled
- * by the cadence ratio: two limits exist because they are not proportional, and were a session
- * exactly a 168th of a week the weekly limit would forbid nothing the session limit already
- * forbids.
- */
-export type DeclaredEstimate = { [W in Window]?: number }
 
 /**
  * How long a `token_command` may run before it is treated as failed. Provisional: no real
@@ -242,13 +232,19 @@ export interface Usage {
  */
 export interface SpendRecord {
   at: string
+  /** Unique to the row, and how another row names it. */
+  id?: string
   /**
-   * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
-   *   Igor takes one too. `void` marks a probe that ended with no outcome.
+   * - `probe`: an Igor asks to take the one item a condition's cooldown lets through. With `void`,
+   *   the row asks for nothing: it ends the probe row whose id its `probe` field holds.
+   * - `keepalive`: the Igor that wrote the probe row `probe` names is still working its item.
+   * - `judgement`: what the probes of one cooldown showed, in `verdict`.
    * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` says whether it met the condition.
+   *   attempt for its App. `met` is true where the check found the condition holding.
+   * - `seat-probe`: a seat probe, with its cost and its `answer`. It is spend on its seat and no
+   *   role's, and it counts toward no condition.
    */
-  kind?: 'probe' | 'check'
+  kind?: 'probe' | 'keepalive' | 'judgement' | 'check' | 'seat-probe'
   seat?: string
   role?: string
   costUsd?: number
@@ -264,6 +260,8 @@ export interface SpendRecord {
   tokenFingerprint?: string
   /** On a run that started no worker: it observes only the conditions it meets. */
   workerless?: boolean
+  /** On a run whose worker ended before the model answered it: the run counts only toward the conditions it meets. */
+  unanswered?: boolean
   /** The item a run worked, or the item a probe row says is the probe. */
   item?: string
   /** On a condition row: the cure key it is about. */
@@ -272,9 +270,32 @@ export interface SpendRecord {
   met?: boolean
   /** On a check: what it was observed against, where the key does not say. */
   discriminator?: string
-  /** On a probe: it ended with no outcome. */
+  /** On a probe or a judgement: the row that started the cooldown it belongs to. */
+  occurrence?: string
+  /** On a probe: this row ends the one `probe` names. */
   void?: boolean
+  /** On a void row or a keepalive: the probe row it is about. */
+  probe?: string
+  /**
+   * On a run: the probe rows by which its Igor took the item. On a judgement: every probe row of
+   * the cooldown it judges.
+   */
+  probes?: readonly string[]
+  /** On a judgement: whether the condition clears, or stops its scope for another cooldown. */
+  verdict?: 'clear' | 'stop'
+  /** On a run that a stop ended, a condition's or a person's. It observes no condition. */
+  stopped?: boolean
+  /** On a seat probe: what the provider answered. */
+  answer?: ProbeAnswer
+  /** On a seat probe: nothing was spawned, because its directories failed their check or could not be made. */
+  notSpawned?: boolean
 }
+
+/**
+ * What a seat probe got back: a readable `rate_limit_event`, a refusal for a usage limit, an
+ * authentication failure, or none of these.
+ */
+export type ProbeAnswer = 'event' | 'limit' | 'auth' | 'none'
 
 const LINE = /^Current (session|week)(?:\s*\(([^)]+)\))?:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/gim
 
@@ -384,8 +405,8 @@ async function usageUnder(
     if (auth === undefined || hasSubscription(auth)) throw error
     throw new SeatUnmeasurableError(
       `seat "${seatId}" is authenticated${auth.authMethod === undefined ? '' : ` as ${auth.authMethod}`} ` +
-        `but its credential carries no subscription, and a window is only ever reported against ` +
-        `one. The seat can still spend; it cannot be measured.`,
+        `but its credential carries no subscription, so \`/usage\` reports no window to it. ` +
+        `The seat can still spend.`,
     )
   }
 }
@@ -443,6 +464,16 @@ export interface SeatUsage {
   fingerprint?: string
 }
 
+/** A hash of the credential a worker on this seat would get now, or undefined where none resolves. */
+export async function seatCredential(seat: Seat, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+  try {
+    const token = await resolveToken(seat, env)
+    return credentialFingerprint(token === undefined ? env : { CLAUDE_CODE_OAUTH_TOKEN: token })
+  } catch {
+    return undefined
+  }
+}
+
 /** Tolerates individual failures, so one bad token does not blind the whole report. */
 export async function readAllSeats(
   seats: readonly Seat[],
@@ -482,35 +513,56 @@ export interface SeatStatus {
   window: Window
   percentUsed: number
   reservePercent: number
+  /** The window's reserve line at `now`, in percent of the window. */
+  linePercent: number
+  /** Percentage points between the reading and the line, and 0 at or past it. */
   headroomPercent: number
+  /** The reset as the provider printed it. */
   resetsAt?: string
+  /** The same reset as an ISO instant, where the phrase resolves. */
+  resolvedReset?: string
 }
 
-export function seatStatus(seat: Seat, usage: Usage, window: Window): SeatStatus {
+/**
+ * One window of a seat whose usage was read live, against its reserve line. `reserve` is the
+ * `r` of the line and is used as given. It defaults to the seat's own, and a caller judging the
+ * seat for a role passes `reserveFor`'s result.
+ */
+export function seatStatus(
+  seat: Seat,
+  usage: Usage,
+  window: Window,
+  now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
+  reserve: number = seat.reserve,
+): SeatStatus {
   const limit = limitFor(usage, window)
-  const reservePercent = seat.reserve * 100
+  const resolved =
+    limit.resetsAt === undefined ? undefined : resetInstant(limit.resetsAt, now)?.toString({ fractionalSecondDigits: 3 })
+  const linePercent = lineFor(reserve, resolved, WINDOW_LENGTH[window], now) * 100
   return {
     seat,
     window,
     percentUsed: limit.percentUsed,
-    reservePercent,
-    // Taken off the top, and independently of any role's ceiling.
-    headroomPercent: Math.max(0, 100 - reservePercent - limit.percentUsed),
+    reservePercent: reserve * 100,
+    linePercent,
+    headroomPercent: Math.max(0, linePercent - limit.percentUsed),
     ...(limit.resetsAt === undefined ? {} : { resetsAt: limit.resetsAt }),
+    ...(resolved === undefined ? {} : { resolvedReset: resolved }),
   }
 }
 
 /**
  * Whether the gate may spend this seat, asked at the precision the report prints.
  *
- * `100 - reserve * 100 - used` subtracts three binaries, and at a 0.57 reserve and 43% used it
- * lands on 7.1e-15 rather than on nothing. A bare `> 0` spends a seat sitting exactly on its
- * reserve while its row reads `0%` — the report and the gate saying opposite things about the
- * same seat, with nothing on the row to show it. Rounding here and printing there round the
- * same, so a sliver too small to print is refused as the nothing it prints as.
+ * The line less the reading is float arithmetic, and at a 0.57 reserve and 43% used, with the
+ * whole reserve held, it lands on 7.1e-15 rather than on nothing. A bare `> 0` spends a seat
+ * sitting exactly on its line while its row reads `0%`: the report and the gate saying opposite
+ * things about the same seat, with nothing on the row to show it. This function and `percent`,
+ * which prints the figure, round to the same `PERCENT_DP`, so a sliver too small to print is
+ * refused as the nothing it prints as.
  *
- * Not in `seatStatus`: the field has exactly two numeric readers and they are both this
- * question, so rounding it at the source would round it for a reader that never asked.
+ * The rounding is here and not in `seatStatus`, so `headroomPercent` itself stays unrounded for
+ * whatever else reads it.
  */
 export const hasHeadroom = (s: SeatStatus): boolean => Number(s.headroomPercent.toFixed(PERCENT_DP)) > 0
 
@@ -553,10 +605,11 @@ export function roleSharePercent(
  * What became of a seat the gate looked at, in a word rather than a sentence.
  *
  * `why` is for a person and cannot be branched on: code that built a handoff by matching its
- * prose would be guessing at a distinction the gate already knows, which is the rule #41 set. Each verdict
- * sends its reader somewhere different — `spent` to a clock, `credential` to configuration,
- * `no-figure` to `igor observe` or a declared capacity, `share` to the role's own ceiling —
- * and telling a caller only that no seat was chosen sends them to the wrong one.
+ * prose would be guessing at a distinction the gate already knows. Each verdict sends its
+ * reader somewhere different: `spent` to a clock, `credential` to configuration, `holding` to
+ * the hour the line passes the reading, `unread` to a run or a seat probe that reads the seat,
+ * `share` to the role's own ceiling. Telling a caller only that no seat was chosen sends them
+ * to the wrong one.
  *
  * New members are expected: a new reason to pass a seat over gets a member here and a case
  * wherever this is switched on. `credential` and `rejected` are the pair that most needs keeping
@@ -564,7 +617,15 @@ export function roleSharePercent(
  * this machine could not read, the other a token the provider read and refused, and they are
  * fixed by different people in different places.
  */
-export type SeatVerdict = 'chosen' | 'absent' | 'credential' | 'rejected' | 'no-figure' | 'spent' | 'share'
+export type SeatVerdict =
+  | 'chosen'
+  | 'absent'
+  | 'credential'
+  | 'rejected'
+  | 'unread'
+  | 'holding'
+  | 'spent'
+  | 'share'
 
 export interface Choice {
   seat?: Seat
@@ -584,158 +645,189 @@ export interface Choice {
  * should have been used.
  */
 function poolVerdict(considered: Choice['considered']): SeatVerdict | undefined {
-  // The two that mean a bound was reached, in that order: one seat that ran out makes "the
-  // budget is used up" true of the pool whatever else is wrong, and a role at its own ceiling
-  // is the next most specific thing to say. Leaving `share` out of this let a pool-mate's
-  // unreadable token outrank it on declaration order alone, and the sentence that came out
-  // said nothing had been spent on a seat whose spend was the whole problem.
-  for (const winner of ['spent', 'share'] as const) {
+  // The three that mean a bound was reached, in the order `spent`, `holding`, `share`: one seat that ran out makes "the
+  // budget is used up" true of the pool whatever else is wrong, a seat holding back its reserve
+  // comes back on a clock as a spent one does, and a role at its own ceiling is the next most
+  // specific thing to say. Leaving `share` out of this let a pool-mate's unreadable token
+  // outrank it on declaration order alone, and the sentence that came out said nothing had been
+  // spent on a seat whose spend was the whole problem.
+  for (const winner of ['spent', 'holding', 'share'] as const) {
     if (considered.some((c) => c.verdict === winner)) return winner
   }
   return considered.find((c) => c.verdict !== 'chosen')?.verdict
 }
 
 /**
- * Said of a seat passed over for having no capacity figure, and deliberately not the wording
- * of the credential error an unreadable seat carries. An operator has to be able to tell
- * "never observed" from "bad token": the first is a seat waiting on a reading, the second is a
- * seat waiting on a token, and the two are fixed by different people.
+ * A window's reserve line, as a fraction of the window: `1 − reserve × remaining`, where
+ * `remaining` is the share of the window still ahead of its reset, clamped to [0, 1]. Work starts
+ * on a seat only while its reading of the window is below the line. The line is computed nowhere
+ * else.
+ *
+ * A reset that is absent or does not resolve leaves `remaining` at 1. That holds back the whole
+ * reserve: with no reset known, releasing any of it could spend what the seat's owner kept.
  */
-export const NO_CAPACITY_FIGURE = 'no capacity figure exists for it'
+export function lineFor(reserve: number, resetsAt: string | undefined, length: Temporal.Duration, now: string): number {
+  const reset = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt)
+  const left = (reset - Date.parse(now)) / length.total('milliseconds')
+  const remaining = Number.isFinite(left) ? Math.min(1, Math.max(0, left)) : 1
+  return 1 - reserve * remaining
+}
+
+/** The `r` of a seat's line for a role: the larger of the seat's reserve and the role's. */
+const reserveFor = (seat: Seat, role: { reserve?: number }): number => Math.max(seat.reserve, role.reserve ?? 0)
 
 /**
- * Whether the gate may spend against this bound, asked at the precision the report prints.
- *
- * `(1 - reserve) * capacity` multiplies two binaries, and at a 0.08 reserve against a $20
- * capacity with $18.40 spent the remainder lands on 3.55e-15 rather than on nothing. A bare
- * `> 0` hands the seat over while its row reads `$0.00` headroom and its note reads `$0.00
- * left` — the report and the gate saying opposite things about the same seat, with nothing
- * on the row to show it. Rounding here and printing there round the same, so a remainder too
- * small to print is refused as the nothing it prints as.
- *
- * The residue here is not only the float noise the percent path had: a genuine remainder under
- * half a cent is refused with it. Printing that instead — `<$0.01` where the column now says
- * `$0.00`, and keeping the raw comparison — forfeits nothing, at the cost of a dollar column
- * that is no longer a fixed two decimals and a figure that cannot be added up. What is
- * forfeited falls inside the reserve, which is what a reserve is for.
+ * The instant a window's line rises to a reading that is at or past it now:
+ * `resetsAt − (1 − percentUsed ÷ 100) ÷ r × length`. `undefined` where the reset does not resolve or
+ * nothing is reserved.
  */
-export const hasBoundHeadroom = (allowanceUsd: number, spentUsd: number): boolean =>
-  Number((allowanceUsd - spentUsd).toFixed(MONEY_DP)) > 0
+export function crossingOf(
+  reserve: number,
+  percentUsed: number,
+  resetsAt: string,
+  length: Temporal.Duration,
+): string | undefined {
+  const reset = Date.parse(resetsAt)
+  if (!Number.isFinite(reset) || reserve <= 0) return undefined
+  return new Date(reset - ((1 - percentUsed / 100) / reserve) * length.total('milliseconds')).toISOString()
+}
+
+/** The spend records of the one window length that ends at `end`. */
+function costInWindow(records: readonly SpendRecord[], end: string, window: Window): SpendRecord[] {
+  const until = Date.parse(end)
+  const from = until - WINDOW_LENGTH[window].total('milliseconds')
+  return records.filter((r) => {
+    const at = Date.parse(r.at)
+    return at > from && at <= until
+  })
+}
+
+/** When a shut window gives its seat back. `resetAt` is absent where nothing places the return. */
+interface WindowReturn {
+  resetAt?: string
+  /** True for a line's crossing, and for the expiry of a reading with no resolved reset, one
+   *  window length after it was taken. Neither is a reset the provider stated. False for a
+   *  reset the provider stated. */
+  estimated: boolean
+}
 
 /**
- * One window of a seat with no reading, judged against what was derived for it.
- *
- * A reserve is a fraction of capacity, so with no capacity figure it expresses no quantity at
- * all — which is why the same ignorance blocks a reserved seat and permits an unreserved one.
- * Spending somebody's subscription against a denominator nobody supplied is invisible to them
- * until their own work is refused; where nobody's floor is at stake it costs a failed run,
- * which is the calibration the seat was missing.
+ * When a window of a seat read live gives the seat back, or `undefined` for a window that is not
+ * shut. A window at 100% returns at its reset, in the provider's words, and places no return
+ * where the provider named none. A window below 100% that its line shut returns when the line
+ * passes the reading, which is approximate. Where its reset does not resolve it returns when
+ * the reading expires, one window length after `now`, when a live reading is taken. That is
+ * approximate too. Where nothing is reserved the line never moves, and the window returns at
+ * its reset.
+ */
+function liveReturn(s: SeatStatus, reserve: number, now: string): WindowReturn | undefined {
+  if (hasHeadroom(s)) return undefined
+  if (s.percentUsed >= 100) return { ...(s.resetsAt === undefined ? {} : { resetAt: s.resetsAt }), estimated: false }
+  const length = WINDOW_LENGTH[s.window]
+  const crossing = s.resolvedReset === undefined ? undefined : crossingOf(reserve, s.percentUsed, s.resolvedReset, length)
+  if (crossing !== undefined) return { resetAt: crossing, estimated: true }
+  if (s.resolvedReset !== undefined) return { resetAt: s.resetsAt ?? s.resolvedReset, estimated: false }
+  return { resetAt: new Date(Date.parse(now) + length.total('milliseconds')).toISOString(), estimated: true }
+}
+
+/**
+ * One window of a seat whose usage could not be read live. The log's reading of the window is
+ * compared with the window's reserve line. No capacity figure enters it.
  */
 function derivedWindow(
   seat: Seat,
   window: Window,
   bound: SeatBound | undefined,
+  reserve: number = seat.reserve,
 ): {
-  /** The raw remainder, as `seatStatus` keeps its raw subtraction: only the decision rounds.
-   *  Returned only where `hasBoundHeadroom` already found a printable cent in it. */
-  remainingUsd?: number
+  /** Percentage points between the reading and the line. Present only where a reading is below
+   *  its line: absent for a blocked window and for one nothing has read. */
+  headroomPercent?: number
   blocked?: string
-  /** Which of the two ways to be blocked this is, so a caller never reads it out of `blocked`. */
-  verdict?: Extract<SeatVerdict, 'spent' | 'no-figure'>
+  /** Which way the window is blocked, so a caller never reads it out of `blocked`. */
+  verdict?: Extract<SeatVerdict, 'spent' | 'holding' | 'unread'>
+  /** When the window gives the seat back: its reset, or the hour its line passes the reading. */
   resetAt?: string
   estimated?: boolean
 } {
-  // Two independent reasons to stop, per `capacity-from-observation` §2, so the arithmetic is
-  // settled before the refusal answers. A refusal is not an estimate to be weighed against a
-  // capacity figure: one on the first run of an instance leaves no spend to divide and derives
-  // no capacity at all, and a later reading of the window would otherwise supersede it on
-  // recency alone. It is also not always the only thing holding the seat, and the hour a
-  // handoff states has to outlast everything that is.
-  const capacity = bound?.capacity
-  const allowance = capacity === undefined ? undefined : (1 - seat.reserve) * capacity.capacityUsd
-  const overBound =
-    capacity !== undefined && allowance !== undefined && !hasBoundHeadroom(allowance, capacity.spentUsd)
-  const overWhy =
-    capacity === undefined || allowance === undefined
-      ? ''
-      : `Igors have spent $${capacity.spentUsd.toFixed(2)} of the ${window}'s $${allowance.toFixed(2)} bound ` +
-        `(${capacity.basis} capacity $${capacity.capacityUsd.toFixed(2)}, ${percent(seat.reserve * 100)} reserved)`
-
-  const spent = bound?.spent
-  if (spent !== undefined) {
-    const { from, resetsAt, estimated } = spent
-    const spentWhy =
-      `its ${window} was ${percent(from.percentUsed)} used when observed at ${from.at}, and ` +
-      (estimated
-        ? `the provider named no reset, so it stands until ${resetsAt} at the latest`
-        : `does not reset until ${resetsAt}`)
-    if (!overBound) return { blocked: spentWhy, verdict: 'spent', resetAt: resetsAt, estimated }
-
-    // Both hold, so the seat is back only once the later clears, and the sentence names both
-    // rather than leave a reason the stated hour does not account for. A rolling window has no
-    // boundary at all, which makes when its sum clears unknown rather than merely later — and
-    // the refusal's hour is a confident answer to a question nothing here can settle.
-    const both = `${spentWhy}; ${overWhy}`
-    if (bound?.resetsAt === undefined) return { blocked: both, verdict: 'spent' }
-    return Date.parse(bound.resetsAt) > Date.parse(resetsAt)
-      ? { blocked: both, verdict: 'spent', resetAt: bound.resetsAt, estimated: false }
-      : { blocked: both, verdict: 'spent', resetAt: resetsAt, estimated }
-  }
-
-  if (capacity === undefined || allowance === undefined) {
-    // A third state rather than an arithmetic verdict, and subordinate to a refusal: the
-    // division is undefined without a figure, so this seat waits on a reading, not on a clock.
-    if (seat.reserve <= 0) return {}
-    // Which reading it waits on depends on whether one has already been taken. A seat observed
-    // and still uncalibrated is waiting on spend inside an instance, or on a declared capacity;
-    // telling its owner to go and observe it is telling them to repeat what they just did.
-    const seen = bound?.noFigure
+  const reading = bound?.reading
+  if (reading === undefined) {
+    // A seat with no session window is judged on its week alone. A seat with nothing reserved has
+    // a line that is the whole window and needs no reading: the provider's refusal is what
+    // stops it.
+    if (bound?.noSession === true || reserve <= 0) return {}
     return {
       blocked:
-        seen === undefined
-          ? `${NO_CAPACITY_FIGURE}: its ${window} has never been observed and none is declared`
-          : `${NO_CAPACITY_FIGURE}: its ${window} was ${percent(seen.from.percentUsed)} used when observed at ` +
-            `${seen.from.at}, but ${seen.why}, and none is declared`,
-      verdict: 'no-figure',
+        `nothing has read its ${window} since that window last reset, and a ` +
+        `${percent(reserve * 100)} reserve stands against it`,
+      verdict: 'unread',
     }
   }
-  if (overBound) {
+
+  const { from, expiresAt, estimated, asOf } = reading
+  const seen = `its ${window} was ${percent(from.percentUsed)} used when observed at ${from.at}`
+  if (from.percentUsed >= 100) {
     return {
-      blocked: overWhy,
+      blocked:
+        `${seen}, and ` +
+        (estimated
+          ? `the provider named no reset, so it stands until ${expiresAt} at the latest`
+          : `does not reset until ${expiresAt}`),
       verdict: 'spent',
-      // The sum clears when its instance does, and a tiled boundary is an observed figure
-      // rather than an estimate. A rolling window names none.
-      ...(bound?.resetsAt === undefined ? {} : { resetAt: bound.resetsAt }),
+      resetAt: expiresAt,
+      estimated,
     }
   }
-  return { remainingUsd: allowance - capacity.spentUsd }
+
+  // The room below the line is rounded to the decimals a percent prints with before it is
+  // compared, as `hasHeadroom` rounds. Float arithmetic can put a line a hair above the figure
+  // it prints as, 55.00000000000001 for 55, and a reading of 55 is on that line, not below it.
+  const length = WINDOW_LENGTH[window]
+  const line = lineFor(reserve, estimated ? undefined : expiresAt, length, asOf) * 100
+  const headroomPercent = line - from.percentUsed
+  if (Number(headroomPercent.toFixed(PERCENT_DP)) > 0) return { headroomPercent }
+
+  // The seat is back when the line passes the reading, which is before the reset. A reading
+  // whose reset did not resolve holds the whole reserve until it expires.
+  const crossing = estimated ? undefined : crossingOf(reserve, from.percentUsed, expiresAt, length)
+  return {
+    blocked: `${seen}, at or past its line of ${percent(line)}`,
+    verdict: 'holding',
+    resetAt: crossing ?? expiresAt,
+    // A crossing is approximate, and so is the expiry of a reading with no resolved reset. With
+    // nothing reserved there is no crossing, and the window returns at its stated reset.
+    estimated: crossing !== undefined || estimated,
+  }
 }
 
 /**
  * Picks the first seat in the pool with room in **both** windows. The session limit bites
  * first and the weekly one bites longest, so a seat is usable only when neither blocks it.
- * Each window is judged on its own figures, so a seat calibrated for one window and not the
- * other is still blocked by the uncalibrated one where it carries a reserve.
+ * Each window is judged on its own reading, so a seat read in one window and not the other is
+ * still passed over for the unread one where it carries a reserve.
  *
- * A seat whose usage could be read is judged on that reading, in percent. A seat whose usage
- * could not is judged on `bounds` instead, in dollars — passed over for being unreadable only
- * when nothing was derived for it either.
+ * A seat whose usage could be read is judged on that reading. A seat whose `/usage` reports no
+ * window (`unmeasured`) is judged on the readings `bounds` holds from the log, and one whose
+ * read failed any other way is passed over as `credential`. Both are judged against the window's
+ * reserve line, whose `r` is the larger of the seat's reserve and the role's.
  *
  * `budget_share` is a ceiling on what one role may draw, not capacity set aside for it:
  * several roles may declare the same one, an idle role holds nothing back, and adding an Igor
  * requires editing no other role.
  *
- * `conditions` are those the log holds, including ones still below their threshold, each rebuilt
- * against the credential hash its seat resolves now. A seat a condition stops is passed over
- * before anything its reading says.
+ * `conditions` are the stuck conditions the caller built from the log with `conditionsFrom`,
+ * including ones met on fewer runs than it takes to stop a seat. A credential condition counts
+ * only the runs made on the credential the seat resolves now. A seat a condition stops is
+ * passed over before anything its reading says.
  */
 export function chooseSeat(
   pool: Pool,
   readings: readonly SeatUsage[],
   records: readonly SpendRecord[],
-  role: { name: string; budgetShare?: number },
+  role: { name: string; budgetShare?: number; reserve?: number },
   bounds: SeatBounds = new Map(),
   conditions: readonly Condition[] = [],
+  now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
 ): Choice {
   const considered: Choice['considered'] = []
 
@@ -745,12 +837,12 @@ export function chooseSeat(
       considered.push({ seat: id, why: 'declared in the pool but not among the seats', verdict: 'absent' })
       continue
     }
-    // Checked before the reading, whether or not the reading succeeded. Nothing local separates a
+    // The seat's conditions are checked before its reading, whether or not the reading succeeded. Nothing local separates a
     // revoked credential from a working one, since `/usage` and `claude auth status` answer the
-    // same for either, so only the record of runs the provider refused shows a revoked
+    // same for either, so only the record of runs and seat probes the provider refused shows a revoked
     // credential, and a seat chosen on its reading alone claims an item and burns it.
     const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id)
-    const stopping = own.find((c) => c.state === 'open' || c.state === 'probing')
+    const stopping = own.find(stops)
     if (stopping !== undefined) {
       considered.push({
         seat: id,
@@ -774,13 +866,19 @@ export function chooseSeat(
         continue
       }
 
-      const derived = (['session', 'week'] as Window[]).map((window) => ({
-        window,
-        bound: bounds.get(id)?.[window],
-        ...derivedWindow(reading.seat, window, bounds.get(id)?.[window]),
-      }))
+      // A session the seat does not have is dropped here, so neither the role's share nor the
+      // chosen seat's reason is taken from it.
+      const r = reserveFor(reading.seat, role)
+      const derived = WINDOWS.map((window) => {
+        const bound = bounds.get(id)?.[window]
+        return { window, bound, ...derivedWindow(reading.seat, window, bound, r) }
+      }).filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
 
-      const stopped = derived.find((d) => d.blocked !== undefined)
+      // A seat shut in both windows gets one verdict. `spent` is chosen before `holding`, and
+      // either before `unread`, since reading the unread window would not open the seat.
+      const shut = derived.filter((d) => d.blocked !== undefined)
+      const stopped =
+        shut.find((d) => d.verdict === 'spent') ?? shut.find((d) => d.verdict === 'holding') ?? shut[0]
       if (stopped) {
         considered.push({ seat: id, why: stopped.blocked!, verdict: stopped.verdict ?? 'spent' })
         continue
@@ -788,15 +886,14 @@ export function chooseSeat(
 
       if (role.budgetShare !== undefined) {
         const ceiling = role.budgetShare * 100
-        // The share is of Igor's own consumption here, where the live path's percentage
-        // includes the owner's. A window with no capacity figure has no denominator, so the
-        // ceiling is not checkable against it at all.
+        // The role's share of the reading, taken from the spend recorded in the window the
+        // reading is of. A window nothing has read gives the ceiling nothing to measure.
         const over = derived.find((d) => {
-          const capacity = d.bound?.capacity
-          return (
-            capacity !== undefined &&
-            roleSharePercent(records, id, role.name, (capacity.spentUsd / capacity.capacityUsd) * 100) >= ceiling
-          )
+          const standing = d.bound?.reading
+          if (standing === undefined) return false
+          const end = standing.estimated ? standing.from.at : standing.expiresAt
+          const cost = costInWindow(records, end, d.window)
+          return roleSharePercent(cost, id, role.name, standing.from.percentUsed) >= ceiling
         })
         if (over) {
           considered.push({
@@ -809,42 +906,49 @@ export function chooseSeat(
       }
 
       considered.push({ seat: id, why: 'chosen', verdict: 'chosen' })
-      const left = derived.find((d) => d.window === 'session')?.remainingUsd
+      // The first window with a reading: the session, whose limit is reached soonest, or the
+      // week where the seat has no session window or nothing has read its session.
+      const first = derived.find((d) => d.headroomPercent !== undefined)
       return {
         seat: reading.seat,
         reason:
-          left === undefined
-            ? `${id} has no capacity figure and no reserve, so it runs uncalibrated`
-            : `${id} has $${left.toFixed(2)} of its session bound left`,
+          first?.headroomPercent === undefined
+            ? `${id} carries no reserve and nothing has read it, so work starts on it unread`
+            : `${id} is ${percent(first.headroomPercent)} below its ${first.window} line`,
         considered,
         ...probing,
       }
     }
     const usage = reading.usage
+    const r = reserveFor(reading.seat, role)
+    const statuses = WINDOWS.map((w) => seatStatus(reading.seat, usage, w, now, r))
 
-    const blocked = (['session', 'week'] as Window[])
-      .map((w) => seatStatus(reading.seat, usage, w))
-      .find((s) => !hasHeadroom(s))
+    const shut = statuses.filter((s) => !hasHeadroom(s))
+    const blocked = shut.find((s) => s.percentUsed >= 100) ?? shut[0]
     if (blocked) {
       considered.push({
         seat: id,
         why:
           `${blocked.window} is ${percent(blocked.percentUsed)} used, ` +
-          `past its ${percent(blocked.reservePercent)} reserve`,
-        verdict: 'spent',
+          `at or past its line of ${percent(blocked.linePercent)}`,
+        verdict: blocked.percentUsed >= 100 ? 'spent' : 'holding',
       })
       continue
     }
 
     if (role.budgetShare !== undefined) {
       const ceiling = role.budgetShare * 100
-      const over = (['session', 'week'] as Window[]).find(
-        (w) => roleSharePercent(records, id, role.name, limitFor(usage, w).percentUsed) >= ceiling,
+      // Over the cost of the current window: the one that ends at the reading's reset, or at
+      // this moment where the reset does not resolve.
+      const over = statuses.find(
+        (s) =>
+          roleSharePercent(costInWindow(records, s.resolvedReset ?? now, s.window), id, role.name, s.percentUsed) >=
+          ceiling,
       )
       if (over) {
         considered.push({
           seat: id,
-          why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${over}`,
+          why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${over.window}`,
           verdict: 'share',
         })
         continue
@@ -852,23 +956,27 @@ export function chooseSeat(
     }
 
     considered.push({ seat: id, why: 'chosen', verdict: 'chosen' })
-    const session = seatStatus(reading.seat, usage, 'session')
-    const left = percent(session.headroomPercent)
-    return { seat: reading.seat, reason: `${id} has ${left} of the session left`, considered, ...probing }
+    const left = percent(statuses[0]!.headroomPercent)
+    return { seat: reading.seat, reason: `${id} is ${left} below its session line`, considered, ...probing }
   }
 
-  // "No headroom" only where a seat actually ran out. A pool none of whose seats could be read
-  // has headroom nobody counted, and reporting it as spent sends its reader to look at spend
-  // when the fix is a credential — #49.
+  // One sentence about the pool only where it is true of every seat in it: "no headroom" where
+  // every seat ran out, "holding back" where every seat is at its line. Where the seats were
+  // passed over for different reasons, each is named with its own reason. A pool none of whose
+  // seats could be read may have headroom that nobody counted, and reporting it as spent would
+  // send its reader to look at spend when the fix is a credential.
   const verdict = poolVerdict(considered)
   const detail = considered.map((c) => `${c.seat} — ${c.why}`).join('; ')
+  const alike = considered.every((c) => c.verdict === verdict)
   return {
     reason:
       considered.length === 0
         ? `pool "${pool.id}" declares no seats`
-        : verdict === 'spent'
+        : alike && verdict === 'spent'
           ? `no seat in "${pool.id}" has headroom`
-          : `no seat in "${pool.id}" could be used: ${detail}`,
+          : alike && verdict === 'holding'
+            ? `every seat in "${pool.id}" is holding back at its reserve line`
+            : `no seat in "${pool.id}" could be used: ${detail}`,
     considered,
   }
 }
@@ -887,43 +995,54 @@ export function poolFor(org: OrgBudget, seat: string): Pool | undefined {
 }
 
 /**
- * When the pool's unreadable seats next have room, as an instant a handoff can state.
+ * The next instant at which a seat of the pool that is judged on the log has room, for a
+ * handoff to state.
  *
  * Per seat, the **latest** of its blocked windows: a seat shut out of the session until 15:00
- * and out of the week until Friday is back on Friday, and stating 15:00 would be a return
- * nobody keeps. Across the pool, the **earliest** of those, because the first seat back is the
+ * and out of the week until Friday is back on Friday, and at 15:00 it would still be shut. Across the pool, the **earliest** of those, because the first seat back is the
  * first Igor back.
  *
- * A seat whose return is not on a clock contributes nothing rather than a guess — one passed
- * over for an unreadable credential, for having no capacity figure at all, or for a role's own
- * ceiling. Where no seat contributes, the handoff says when capacity returns is not known,
- * which is the truth.
+ * Only the seats in `waiting` contribute, those passed over as spent or holding back. A seat
+ * whose return is not on a clock is not among them: one passed over for a stuck condition, for
+ * an unreadable credential, for a role's own ceiling, or with nothing shutting it but a window
+ * nothing has read. Where no seat contributes, the handoff says when capacity returns is not known.
  */
 function derivedReset(
   pool: Pool,
   readings: readonly SeatUsage[],
   bounds: SeatBounds,
+  roleReserve: number,
+  waiting: ReadonlySet<string>,
 ): { resetAt: string; estimated: boolean } | undefined {
   let soonest: { resetAt: string; estimated: boolean } | undefined
   for (const id of pool.seats) {
     const reading = readings.find((r) => r.seat.id === id)
-    if (reading === undefined || reading.usage !== undefined || reading.unmeasured !== true) continue
+    if (reading === undefined || reading.usage !== undefined || reading.unmeasured !== true || !waiting.has(id)) continue
 
-    let latest: { resetAt: string; estimated: boolean } | undefined
-    let onTheClock = true
-    for (const window of ['session', 'week'] as Window[]) {
-      const outcome = derivedWindow(reading.seat, window, bounds.get(id)?.[window])
-      if (outcome.blocked === undefined) continue
-      if (outcome.resetAt === undefined) {
-        onTheClock = false
-        break
-      }
-      if (latest === undefined || Date.parse(outcome.resetAt) > Date.parse(latest.resetAt)) {
-        latest = { resetAt: outcome.resetAt, estimated: outcome.estimated === true }
+    const r = Math.max(reading.seat.reserve, roleReserve)
+    const [session, week] = (['session', 'week'] as const).map((window) => {
+      const outcome = derivedWindow(reading.seat, window, bounds.get(id)?.[window], r)
+      return outcome.blocked === undefined ? undefined : outcome
+    })
+    // The later of the two where both are shut, since the seat is back once both clear. A shut
+    // week that places no return takes the seat off the clock, since nothing bounds how long it
+    // stays shut. Where it is the session that places none, the week's hour is stated,
+    // approximate: the seat is not back before it.
+    const only = week ?? session
+    if (only === undefined || only.resetAt === undefined) continue
+    let latest = { resetAt: only.resetAt, estimated: only.estimated === true }
+    if (week !== undefined && session !== undefined) {
+      const later =
+        session.resetAt !== undefined && Date.parse(session.resetAt) > Date.parse(only.resetAt) ? session.resetAt : only.resetAt
+      latest = {
+        resetAt: later,
+        estimated: session.resetAt === undefined || session.estimated === true || week.estimated === true,
       }
     }
-    if (!onTheClock || latest === undefined) continue
-    if (soonest === undefined || Date.parse(latest.resetAt) < Date.parse(soonest.resetAt)) soonest = latest
+    // Where two seats are back at the same instant, one on a stated reset and one on an
+    // estimate, the stated one is kept, so the hour is not marked approximate.
+    const gap = soonest === undefined ? -1 : Date.parse(latest.resetAt) - Date.parse(soonest.resetAt)
+    if (gap < 0 || (gap === 0 && soonest?.estimated === true && !latest.estimated)) soonest = latest
   }
   return soonest
 }
@@ -1008,10 +1127,16 @@ export interface Gate {
   passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
   /**
    * The keys of the conditions this item is the probe for: their cooldown has passed, so the
-   * item goes through with them still open. Whoever takes it appends a probe row first, so no
-   * other Igor takes one too.
+   * item goes through with them still open. Whoever takes it bids for them first, so that
+   * only one Igor probes them.
    */
   probes?: readonly string[]
+  /**
+   * Set where `exhausted()` holds for this item alone: it was in work when a condition opened, so
+   * another item is the probe where the cycle has one. The caller goes on to the next item, and comes
+   * back to this one if it could take no other.
+   */
+  notThisItem?: true
   /**
    * The condition that stops this role, where one does. `exhausted()` is then true although no
    * budget ran out, and `reason` names the condition: a role stopped on its own configuration is
@@ -1023,7 +1148,7 @@ export interface Gate {
 
 export function budgetGate(
   org: OrgBudget,
-  role: { name: string; budgetShare?: number; seat?: string },
+  role: { name: string; budgetShare?: number; reserve?: number; seat?: string },
   readings: readonly SeatUsage[],
   records: readonly SpendRecord[],
   bounds: SeatBounds = new Map(),
@@ -1053,32 +1178,35 @@ export function budgetGate(
     }
   }
 
-  const choice = chooseSeat(pool, readings, records, role, bounds, conditions)
+  const choice = chooseSeat(pool, readings, records, role, bounds, conditions, now)
   if (choice.seat === undefined) {
-    // A seat that could be read answers for itself, in the provider's own words. Only where
-    // none did does the figure come from `bounds`, which is the whole pool on the #30
-    // credential and was until now the case that handed off saying nothing.
+    // A seat that could be read live takes its return from that reading: the provider's own
+    // words for a window at 100%, a computed instant for one its line holds. A seat whose
+    // `/usage` reports no window takes it from the reading `bounds` holds from the log.
     //
-    // Only a seat its own reading shut may answer, on the test `chooseSeat` uses: one passed
-    // over for a role's `budget_share` ceiling is not waiting on a reset — no hour clears a
-    // share of Igor's own spend — and it would displace the instant a refused pool-mate is.
+    // Only a seat `chooseSeat` passed over as spent or holding back may answer. One passed over
+    // for a role's `budget_share` ceiling, for a stuck condition or for its credential is not
+    // waiting on a reset, and its hour would displace the one a pool-mate is back at.
+    const waiting = new Set(
+      choice.considered.filter((c) => c.verdict === 'spent' || c.verdict === 'holding').map((c) => c.seat),
+    )
     const live = pool.seats.flatMap((id) => {
       const reading = readings.find((r) => r.seat.id === id)
       const usage = reading?.usage
-      if (reading === undefined || usage === undefined) return []
-      const shut = (['week', 'session'] as Window[]).filter(
-        (w) => !hasHeadroom(seatStatus(reading.seat, usage, w)),
-      )
-      if (shut.length === 0) return []
-      if (shut.length === 1) {
-        // One window holds the seat, so its own hour is the seat's, stated flatly. A window
-        // that named none leaves nothing to state.
-        const only = limitFor(usage, shut[0]!).resetsAt
-        return only === undefined ? [] : [{ resetAt: only, estimated: false }]
+      if (reading === undefined || usage === undefined || !waiting.has(id)) return []
+      const r = reserveFor(reading.seat, role)
+      const hourOf = (w: Window): WindowReturn | undefined => liveReturn(seatStatus(reading.seat, usage, w, now, r), r, now)
+      const week = hourOf('week')
+      const session = hourOf('session')
+      if (week === undefined || session === undefined) {
+        // At most one window holds the seat, so its own hour is the seat's. A window that named
+        // none leaves nothing to state.
+        const only = week ?? session
+        return only?.resetAt === undefined ? [] : [{ resetAt: only.resetAt, estimated: only.estimated }]
       }
 
-      const weekReset = limitFor(usage, 'week').resetsAt
-      const sessionReset = limitFor(usage, 'session').resetsAt
+      const weekReset = week.resetAt
+      const sessionReset = session.resetAt
       // A shut week that named no return takes the seat off the clock entirely, as it already
       // does on the derived path. Falling through to the session's would state the hour one
       // window opens while the week still holds the seat, which is early by up to a week.
@@ -1086,15 +1214,16 @@ export function budgetGate(
 
       // Both windows are shut, so the seat is back once the later of the two clears —
       // whichever window that is, rather than the week for being the week. Ordered as
-      // instants and never as text: these are provider phrases, and `"Friday 9am"` sorts
-      // before an ISO reading as a string and after it as a moment. Comparing two stated
-      // hours yields one of them, so the answer is the provider's own and is not hedged.
+      // instants and never as text: these can be provider phrases, and `"Friday 9am"` sorts
+      // before an ISO instant as a string and after it as a moment. The hour is
+      // approximate where either window's is: which of the two is later then rests on a guess.
       const weekAt = resetInstant(weekReset, now)
       const sessionAt = sessionReset === undefined ? undefined : resetInstant(sessionReset, now)
       if (sessionReset !== undefined && weekAt !== undefined && sessionAt !== undefined) {
-        return [
-          { resetAt: Temporal.Instant.compare(sessionAt, weekAt) > 0 ? sessionReset : weekReset, estimated: false },
-        ]
+        const estimated = session.estimated || week.estimated
+        return Temporal.Instant.compare(sessionAt, weekAt) > 0
+          ? [{ resetAt: sessionReset, estimated }]
+          : [{ resetAt: weekReset, estimated }]
       }
       // Nothing to order against: one of the two named no return, or named one that places
       // nowhere. The week's hour stands, hedged — a session that named no reset is still
@@ -1110,7 +1239,7 @@ export function budgetGate(
     // is the first Igor back. A reading answers for its own seat in the provider's words and a
     // derived figure for a seat nothing could read; `resetInstant` places both on one clock, so
     // neither wins by being the kind of figure it is.
-    const derived = derivedReset(pool, readings, bounds)
+    const derived = derivedReset(pool, readings, bounds, role.reserve ?? 0, waiting)
     const soonest = earliestReturn([...live, ...(derived === undefined ? [] : [derived])], now)
     // An empty pool is a configuration fault like any other name that resolves to nothing, and
     // not a budget that ran out: there was never anything there to spend.
@@ -1147,47 +1276,51 @@ export function budgetGate(
 function describeStop(c: Condition): string {
   const refused = c.key.endsWith(':credential')
   const what = refused
-    ? `the provider refused this credential on the last ${c.count} runs, the most recent at ${c.last}`
+    ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
     : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
   const next =
-    c.state === 'probing'
+    c.barred ??
+    (c.state === 'probing'
       ? 'one item is running to find out whether it still holds'
-      : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`
+      : c.state === 'judging'
+      ? 'one item ran without meeting it, and the log is read again before it is cleared'
+      : c.seatProbeAt !== undefined
+      ? `a seat probe is due at ${c.seatProbeAt} to find out`
+      : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`)
   const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
   return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
 }
 
 /**
- * What the report says about one window of a seat nothing can read.
+ * The state of one window of a seat whose usage could not be read live, as the report names it.
  *
- * The states `capacity-from-observation` §5 asks the report to keep apart. Each has a different
- * remedy and a different person to reach for it — `spent` and `at-bound` want a clock, `bounded`
- * wants nothing, `unobserved` wants `igor observe` run on the owner's machine, `unmeasured` wants
- * spend inside an observed window (between two resets) or a declared capacity — so a report that
- * merges any two of them sends somebody to fix the wrong thing.
+ * `spent` is a reading at 100%, `holding` one at or past the window's reserve line and below
+ * 100%, `within` one below the line, and `unread` a window nothing has read since it last reset.
+ * Each sends its reader somewhere different: to the reset, to the hour the line passes the
+ * reading, nowhere, or to a run or a seat probe that reads the seat.
  *
- * New members are expected, as for `SeatVerdict`, but a credential the provider has refused is not
- * one of them. That is a fact about the seat, true of both windows at once and of a seat with
- * no window figures at all, so it gets a line of the seat's own, as an unreadable credential does.
+ * A credential the provider has refused is not one of them. That is a fact about the seat, true
+ * of both windows at once, so the report prints it once under the seat's rows, as it does an
+ * unreadable credential.
  */
-export type WindowState = 'spent' | 'at-bound' | 'bounded' | 'unobserved' | 'unmeasured'
+export type WindowState = 'spent' | 'holding' | 'within' | 'unread'
 
 export interface WindowReport {
   state: WindowState
-  /** Whether the gate would spend this window. An uncalibrated seat carrying no reserve runs
-   *  anyway, and "no capacity figure" alone does not say which of those an operator is looking
-   *  at — one is a seat to leave alone, the other a seat to go and calibrate. */
+  /** Whether the gate would start work against this window. An unread window of a seat that
+   *  carries no reserve is usable, and one of a reserved seat is not. */
   usable: boolean
-  /** Dollars, where the live path's columns are percentages: capacity derived from a division
-   *  is a quantity of spend, and the seat it describes reports no percentage to anybody. */
+  /** The reading, in percent of the window. */
   used?: string
+  /** Percentage points between the reading and the line. */
   headroom?: string
   resets?: string
-  /** The state in a sentence, with whatever it rests on. */
+  /** The state in a sentence, with the reading it rests on, and the capacity figure as
+   *  information. */
   note: string
 }
 
-/** Where every printed dollar figure is rounded, and where `hasBoundHeadroom` asks its question. */
+/** Where every printed dollar figure is rounded. */
 const MONEY_DP = 2
 
 const money = (n: number): string => `$${n.toFixed(MONEY_DP)}`
@@ -1215,141 +1348,101 @@ export const percent = (n: number): string => `${Number(n.toFixed(PERCENT_DP))}%
  * observation's age is a claim whose strength nobody can judge.
  */
 const cameFrom = (o: Observation): string =>
-  `${percent(o.percentUsed)} used at ${o.at} (${o.source}${o.model === undefined ? '' : `, ${o.model}`})`
+  `${percent(o.percentUsed)} used at ${o.at} (${o.probe === true ? 'seat probe' : ROUTE[o.source]}${o.model === undefined ? '' : `, ${o.model}`})`
 
-/** Two readings of one seat and window are the same reading, by value: `spentFor` and
- *  `whyNoFigure` pick their row independently and frequently pick the same one. */
-const sameReading = (a: Observation, b: Observation | undefined): boolean =>
-  b !== undefined && a.at === b.at && a.source === b.source && a.percentUsed === b.percentUsed
+/** How a reading reached the log, as the report names it, by the row's source. `cameFrom`
+ *  prints `seat probe` in its place for a row that a seat probe wrote. */
+const ROUTE: Record<Observation['source'], string> = { limit: 'limit', stream: 'rate-limit event' }
 
 /**
- * The reading that divided into nothing, and what stopped it.
+ * One window of a seat whose usage could not be read live: its reading against the window's
+ * reserve line, as `derivedWindow` judges it. `reserve` is the reserve `lineFor` draws the line
+ * with: the seat's own, or a role's where the report shows the line that role's Igor checks.
  *
- * `named` where the sentence has already introduced that reading, since naming it twice in one
- * sentence reads as two readings.
+ * The capacity figure and Igor's spend are in the note as information. Neither decides the
+ * state. `bare` leaves them out, for a role's row, which sits under the seat's row that already
+ * carries them.
  */
-const unexplained = (seen: NoFigure, named: boolean): string =>
-  named ? seen.why : `observed ${cameFrom(seen.from)}, but ${seen.why}`
-
-export function describeWindow(seat: Seat, window: Window, bound: SeatBound | undefined): WindowReport {
+export function describeWindow(
+  seat: Seat,
+  window: Window,
+  bound: SeatBound | undefined,
+  reserve: number = seat.reserve,
+  bare = false,
+): WindowReport {
   const capacity = bound?.capacity
-  const allowance = capacity === undefined ? undefined : (1 - seat.reserve) * capacity.capacityUsd
-  const seen = bound?.noFigure
-  // What the figures on this row rest on: the capacity they were divided against, or — where
-  // there is none and the window is refused — the reading that divided into nothing. §5.1 wants
-  // the dollars beside a spent window to say what they are, not stand there as a bare amount.
-  const rests =
-    capacity !== undefined
-      ? capacity.from === undefined
-        ? `${money(capacity.capacityUsd)} capacity declared, no observation having yielded one`
-        : `${money(capacity.capacityUsd)} capacity observed, from ${cameFrom(capacity.from)}`
-      : seen === undefined
-        ? ''
-        : `${
-            seen.spentUsd === undefined
-              ? 'no capacity figure bounds this window'
-              : `the ${money(seen.spentUsd)} is Igor spend inside the current instance, which no capacity figure bounds`
-          } — ${unexplained(seen, sameReading(seen.from, bound?.spent?.from))}`
-  const resets = bound?.resetsAt === undefined ? {} : { resets: bound.resetsAt }
+  const spentUsd = capacity?.spentUsd ?? bound?.noFigure?.spentUsd
+  const information = bare ? '' : [
+    spentUsd === undefined ? undefined : `Igors have spent ${money(spentUsd)} in the current ${window}`,
+    capacity === undefined
+      ? undefined
+      : `${money(capacity.capacityUsd)} capacity observed, from ${cameFrom(capacity.from)}`,
+  ]
+    .filter((part) => part !== undefined)
+    .map((part) => `; ${part}`)
+    .join('')
 
-  // A window can be refused *and* over its bound, and it is back only once the later of the two
-  // clears; naming the earlier promises a return the seat does not keep. Where the bound is
-  // tiled this takes the later, as `derivedWindow` does.
-  //
-  // Where it is rolling it states the refusal's hour, which `derivedWindow` declines to. The
-  // two are answering different questions and the divergence is deliberate: a rolling sum has
-  // no boundary, so it clears by dollars ageing out rather than at an instant, and a handoff
-  // that named one would be promising something. A report showing the hour the refusal itself
-  // ends, beside the spend that is ageing, withholds nothing and invents nothing.
-  const overBound =
-    capacity !== undefined && allowance !== undefined && !hasBoundHeadroom(allowance, capacity.spentUsd)
-  const overWhy =
-    capacity === undefined || allowance === undefined
-      ? ''
-      : `Igors have spent ${money(capacity.spentUsd)} of the ${window}'s ${money(allowance)} bound`
-  // Igor spend inside the current instance, from whichever half of the bound is carrying it.
-  // The two are mutually exclusive: `noFigure` exists only where no capacity was derived.
-  const spentSoFar = capacity?.spentUsd ?? bound?.noFigure?.spentUsd
+  const reading = bound?.reading
+  if (reading === undefined) {
+    // `noFigure.from` is the window's newest row, a reading whose reset has passed. A capacity
+    // figure's row is not named here: it is the newest row a figure came from, which can be
+    // older than the newest reading.
+    const last = bound?.noFigure?.from
+    const why =
+      last === undefined
+        ? `nothing has read the ${window} since it last reset`
+        : `the ${window}'s last reading, ${cameFrom(last)}, has passed its reset and says nothing of the present`
+    const consequence =
+      reserve > 0
+        ? `Passed over while a ${percent(reserve * 100)} reserve stands against it, until a run or a seat probe reads it`
+        : "It carries no reserve, so work starts on it and the provider's refusal is what stops it"
+    return { state: 'unread', usable: reserve <= 0, note: `unread — ${why}. ${consequence}${information}` }
+  }
 
-  const spent = bound?.spent
-  if (spent !== undefined) {
-    // A rolling window names no boundary at all, so where one is missing the refusal's hour is
-    // the only one there is.
-    const later =
-      overBound && bound?.resetsAt !== undefined && Date.parse(bound.resetsAt) > Date.parse(spent.resetsAt)
-        ? { resetsAt: bound.resetsAt, estimated: false }
-        : { resetsAt: spent.resetsAt, estimated: spent.estimated }
-    const spentWhy =
-      `spent — observed ${cameFrom(spent.from)}, back at ${later.resetsAt}` +
-      // The hedge belongs to the refusal's own hour and to no other. Attached to an instance
-      // boundary it says "at the latest" of a figure that is not a ceiling at all.
-      //
-      // A ceiling is not a boundary either, so it does not have to agree with the instance the
-      // dollars beside it were summed inside: §1 has an unresolved reset "place no window
-      // boundary" while still expiring one length on. Two hours on one row is not two windows,
-      // and pairing them would assert a boundary the spec denies.
-      (later.estimated ? ' (the provider named no reset, so that is the cadence ceiling)' : '')
+  const { from, expiresAt, estimated, asOf } = reading
+  // The `resets` column holds a reset the provider stated. A reading with none that resolved expires
+  // one window length after it was taken, and the note says so.
+  const figures = { used: percent(from.percentUsed), ...(estimated ? {} : { resets: expiresAt }) }
+  if (from.percentUsed >= 100) {
     return {
       state: 'spent',
       usable: false,
-      // Dollars, like every other figure on this path; the 100% is in the note, where it can
-      // say which observation it came from. A refusal on the first run of an instance derives
-      // no capacity, so the sum is on `noFigure` instead — and a window whose spend printed as
-      // a dash reads as a window Igor never touched.
-      ...(spentSoFar === undefined ? {} : { used: money(spentSoFar) }),
-      headroom: 'none',
-      resets: later.resetsAt,
-      note: overBound ? `${spentWhy}; ${overWhy}; ${rests}` : spentWhy + (rests === '' ? '' : `; ${rests}`),
+      ...figures,
+      headroom: percent(0),
+      note:
+        `spent — ${cameFrom(from)}; ` +
+        (estimated
+          ? `the provider named no reset, so it stands until ${expiresAt} at the latest`
+          : `it resets at ${expiresAt}`) +
+        information,
     }
   }
 
-  if (capacity === undefined || allowance === undefined) {
-    const runs = seat.reserve <= 0
-    const figure =
-      seen === undefined
-        ? `no capacity figure — the ${window} has never been observed, and none is declared`
-        : `no capacity figure — ${unexplained(seen, false)}; none is declared`
-    const consequence = runs
-      ? 'No reserve stands against it, so it runs uncalibrated until its first limit error'
-      : `Passed over while a ${percent(seat.reserve * 100)} reserve stands against it: ` +
-        (seen === undefined
-          ? `run \`igor observe ${seat.id}\` on the owner's machine, or declare a capacity_estimate`
-          : 'declaring a capacity_estimate is what starts a seat no observation has bounded')
+  const length = WINDOW_LENGTH[window]
+  const line = lineFor(reserve, estimated ? undefined : expiresAt, length, asOf) * 100
+  const room = line - from.percentUsed
+  if (Number(room.toFixed(PERCENT_DP)) <= 0) {
+    const crossing = estimated ? undefined : crossingOf(reserve, from.percentUsed, expiresAt, length)
     return {
-      state: seen === undefined ? 'unobserved' : 'unmeasured',
-      usable: runs,
-      // Spent, though nothing bounds it: §5.1 asks for Igor spend on every window, and a
-      // window with no denominator has still had a numerator.
-      ...(seen?.spentUsd === undefined ? {} : { used: money(seen.spentUsd) }),
-      ...resets,
-      // Falling back to the instance `spentUsd` was summed inside, which is the window this row
-      // is about even though no capacity came of it. Whichever row resolved a reset placed that
-      // instance, and it is frequently not the row the sentence explains.
-      ...(bound?.resetsAt === undefined && seen?.resetsAt !== undefined ? { resets: seen.resetsAt } : {}),
-      note: `${figure}. ${consequence}`,
-    }
-  }
-
-  if (!hasBoundHeadroom(allowance, capacity.spentUsd)) {
-    return {
-      state: 'at-bound',
+      state: 'holding',
       usable: false,
-      used: money(capacity.spentUsd),
-      headroom: money(0),
-      ...resets,
-      note: `at its bound — ${overWhy}; ${rests}`,
+      ...figures,
+      headroom: percent(0),
+      note:
+        `holding back — ${cameFrom(from)}, at or past its line of ${percent(line)}; ` +
+        (crossing === undefined ? `the reading expires at ${expiresAt}` : `the line passes it around ${crossing}`) +
+        information,
     }
   }
-  const remaining = allowance - capacity.spentUsd
   return {
-    state: 'bounded',
+    state: 'within',
     usable: true,
-    used: money(capacity.spentUsd),
-    headroom: money(remaining),
-    ...resets,
-    // Says the bound as well as the distance from it: the columns give the headroom, and what
-    // it is headroom against is the figure a reserve was taken out of.
-    note: `within its bound — ${money(remaining)} left of ${money(allowance)}; ${rests}`,
+    ...figures,
+    headroom: percent(room),
+    note:
+      `within its line — ${cameFrom(from)}, ${percent(room)} below its line of ${percent(line)}` +
+      (estimated ? `; no reset of it resolved, and the reading expires at ${expiresAt}` : '') +
+      information,
   }
 }
 
@@ -1357,32 +1450,92 @@ export function describeWindow(seat: Seat, window: Window, bound: SeatBound | un
  * The report's column widths, and the only statement of them: the heading is printed through
  * the same `row`, so a column cannot be widened for the figures and left narrow in the heading.
  *
- * `used` and `headroom` carry dollars on the derived path, where a declared weekly capacity
- * reaches four figures in ordinary use. A `$3000.00` printed into a five-wide column does not
- * truncate: it pushes the reserve, the headroom and the state prose along on that row alone, and
- * the table stops being one.
+ * `used` and `headroom` are wide enough for a percentage printed to four decimals. A figure
+ * wider than its column does not truncate: it pushes the rest of that row along, and the table
+ * stops being one.
  */
 const WIDTH = { seat: 16, window: 8, used: 9, reserve: 8, headroom: 9 } as const
+
+const WINDOWS: readonly Window[] = ['session', 'week']
+
+/** A role that declares a reserve, and the seats it may draw on, for the report. */
+export interface RoleReserve {
+  name: string
+  reserve: number
+  seats: readonly string[]
+}
+
+/**
+ * Each role that declares a reserve, with the seats of the pool the gate would choose from for
+ * it: the pool or seat its `seat` names, or the first pool declared where it names none. A role
+ * whose `seat` names a pool or seat that is not declared draws on no seat, and is left out.
+ *
+ * `renderBudget` shows a role's line only on a seat whose own reserve is smaller.
+ */
+export function roleReserves(
+  org: OrgBudget,
+  roles: readonly { name: string; reserve?: number; seat?: string }[],
+): RoleReserve[] {
+  return roles.flatMap((role) => {
+    const pool = role.seat === undefined ? org.pools[0] : poolFor(org, role.seat)
+    return role.reserve === undefined || pool === undefined
+      ? []
+      : [{ name: role.name, reserve: role.reserve, seats: pool.seats }]
+  })
+}
+
+/** The session row of a seat that has no session window and no reading of one. */
+const NO_SESSION_WINDOW = 'no session window — the provider reports only a week for this seat'
 
 /**
  * Every seat, in the state it is actually in.
  *
- * Three things stop a seat being spent from and the remedies are not the same: a credential is
- * fixed by the operator, an uncalibrated seat by a reading taken on its owner's machine, a
- * spent one by waiting. Before §5 this report had one line for all of them, and a seat with
- * three observations behind it read as broken.
+ * What keeps work from starting on a seat has different remedies: a credential is fixed by the
+ * operator, an unread seat by a run or a seat probe reading it, a spent one or one holding back
+ * by waiting. The report names which.
  *
- * A seat that could be read is reported on its reading alone, because that is what the gate
- * judges it on. Printing a derived figure beside a live one would show two answers to a
- * question only one of them is being asked.
+ * A seat that could be read is reported on its live reading alone, because that is what the
+ * gate judges it on. A figure from the log printed beside it would be one the gate never
+ * consults.
+ *
+ * Under a window's row, each reserve above the seat's own that a role in `roles` drawing on the
+ * seat declares gets a row of its own: the same reading against the line that role's Igor checks.
  */
 export function renderBudget(
   readings: readonly SeatUsage[],
   bounds: SeatBounds = new Map(),
   observations: readonly Observation[] = [],
   conditions: readonly Condition[] = [],
+  now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
+  rows: readonly SpendRecord[] = [],
+  roles: readonly RoleReserve[] = [],
 ): string {
   if (readings.length === 0) return 'no seats configured\n'
+  /** The reserves above a seat's own that roles drawing on it declare, smallest first, each
+   *  with the roles that declare it. */
+  const roleLines = (seat: Seat): { reserve: number; label: string }[] => {
+    const named = new Map<number, string[]>()
+    for (const role of roles) {
+      if (role.reserve <= seat.reserve || !role.seats.includes(seat.id)) continue
+      named.set(role.reserve, [...(named.get(role.reserve) ?? []), `"${role.name}"`])
+    }
+    return [...named]
+      .sort(([a], [b]) => a - b)
+      .map(([reserve, names]) => ({ reserve, label: `${names.length === 1 ? 'role' : 'roles'} ${names.join(', ')}` }))
+  }
+  /**
+   * One line for a seat whose newest seat probe got neither a reading nor a refusal, or was not
+   * started. It tells that seat from one nothing has tried to read.
+   */
+  const probeLines = (id: string): string[] => {
+    const last = rows.filter((p) => p.kind === 'seat-probe' && p.seat === id).at(-1)
+    if (last === undefined || (last.answer !== undefined && last.answer !== 'none')) return []
+    const what =
+      last.notSpawned === true
+        ? `a seat probe of "${id}" at ${last.at} was not started; Igor's log at that time names the cause`
+        : `a seat probe of "${id}" at ${last.at} returned no reading`
+    return [`${''.padEnd(WIDTH.seat)} !  ${what}`]
+  }
   /** One window's row. An absent figure prints as a dash rather than a blank, so a column with
    *  nothing in it is visibly nothing rather than a hole in the table. */
   const row = (
@@ -1414,8 +1567,19 @@ export function renderBudget(
             : `${''.padEnd(WIDTH.seat)} !  \`${c.key}\` has served its cooldown, and its probe waits ` +
               "until the seat's usage can be read",
       )
-  const stops = (id: string): boolean =>
-    conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && (c.state === 'open' || c.state === 'probing'))
+  const stopped = (id: string): boolean =>
+    conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
+  /** The provider's warnings on a seat's readings, one line a window. They decide nothing. */
+  const warningLines = (id: string): string[] =>
+    WINDOWS.flatMap((w) => {
+      const from = bounds.get(id)?.[w]?.reading?.from
+      if (from?.status !== 'allowed_warning') return []
+      const past =
+        from.surpassedThreshold === undefined
+          ? `has passed a warning threshold of its ${w}`
+          : `is past ${percent(from.surpassedThreshold * 100)} of its ${w}`
+      return [`${''.padEnd(WIDTH.seat)} !  the provider warned at ${from.at} that seat "${id}" ${past}`]
+    }).concat(probeLines(id))
 
   for (const r of readings) {
     if (r.usage === undefined) {
@@ -1430,8 +1594,8 @@ export function renderBudget(
         // reading, and "unreadable" said of a token this machine read well enough to hash sends
         // its operator to the wrong fix. A condition only due a probe replaces nothing, since the
         // gate passes the seat over for its reading.
-        const refusal = conditionLines(r.seat.id, false)
-        if (stops(r.seat.id) && r.fingerprint !== undefined) {
+        const refusal = [...warningLines(r.seat.id), ...conditionLines(r.seat.id, false)]
+        if (stopped(r.seat.id) && r.fingerprint !== undefined) {
           lines.push(`${r.seat.id.padEnd(WIDTH.seat)} —  no reading: ${r.error ?? 'unreadable'}`, ...refusal)
           continue
         }
@@ -1442,9 +1606,22 @@ export function renderBudget(
         )
         continue
       }
-      for (const w of ['session', 'week'] as Window[]) {
-        const d = describeWindow(r.seat, w, bounds.get(r.seat.id)?.[w])
+      const seatBounds = bounds.get(r.seat.id)
+      for (const w of WINDOWS) {
+        const bound = seatBounds?.[w]
+        // A seat with no session window gets a session row that says so, never one that calls the
+        // session unread. Where a run was refused for the session after the event that showed the
+        // seat has none, that refusal is a reading, and the session gets an ordinary row.
+        if (bound?.noSession === true && bound.reading === undefined) {
+          lines.push(row(r.seat.id, w, { reserve: '—', state: NO_SESSION_WINDOW }))
+          continue
+        }
+        const d = describeWindow(r.seat, w, bound)
         lines.push(row(r.seat.id, w, { ...d, reserve: percent(r.seat.reserve * 100), state: d.note }))
+        for (const { reserve, label } of roleLines(r.seat)) {
+          const own = describeWindow(r.seat, w, bound, reserve, true)
+          lines.push(row('', w, { ...own, reserve: percent(reserve * 100), state: `${label}: ${own.note}` }))
+        }
       }
       // The per-model cap the live path shows, from the log instead of from a reading. Igor
       // enforces neither; a fleet concentrated on one model exhausts one of these first, and a
@@ -1464,21 +1641,43 @@ export function renderBudget(
             `${percent(o.percentUsed).padStart(WIDTH.used)}  observed at ${o.at}`,
         )
       }
-      lines.push(`${''.padEnd(WIDTH.seat)} !  the rows above are derived, not read: ${r.error ?? 'unreadable'}`)
-      lines.push(...conditionLines(r.seat.id, true))
+      // Printed only where neither window has an unexpired reading. Once a run or a probe has
+      // reported a window, the rows above show that reading, and the line would be false.
+      if (WINDOWS.every((w) => seatBounds?.[w]?.reading === undefined)) {
+        lines.push(
+          `${''.padEnd(WIDTH.seat)} !  seat "${r.seat.id}" has no unexpired reading: /usage reports no window ` +
+            'to its token, and no worker run or probe has read a window of it since that window last reset',
+        )
+      }
+      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
       continue
     }
-    for (const w of ['session', 'week'] as Window[]) {
-      const s = seatStatus(r.seat, r.usage, w)
-      lines.push(
-        row(r.seat.id, w, {
-          used: percent(s.percentUsed),
-          reserve: percent(s.reservePercent),
-          headroom: percent(s.headroomPercent),
-          ...(s.resetsAt === undefined ? {} : { resets: s.resetsAt }),
-          state: 'read live',
-        }),
-      )
+    const usage = r.usage
+    /** One window read live, against the line a reserve of `reserve` draws. */
+    const live = (w: Window, reserve: number, id: string, label: string): string => {
+      const s = seatStatus(r.seat, usage, w, now, reserve)
+      const back = liveReturn(s, reserve, now)
+      const line = `its line of ${percent(s.linePercent)}`
+      const state =
+        back === undefined
+          ? `within its line — read live, ${percent(s.headroomPercent)} below ${line}`
+          : s.percentUsed >= 100
+            ? 'spent — read live'
+            : `holding back — read live, at or past ${line}; ` +
+              (s.resolvedReset === undefined
+                ? `the reading expires at ${back.resetAt}`
+                : `the line passes it around ${back.resetAt}`)
+      return row(id, w, {
+        used: percent(s.percentUsed),
+        reserve: percent(s.reservePercent),
+        headroom: percent(s.headroomPercent),
+        ...(s.resetsAt === undefined ? {} : { resets: s.resetsAt }),
+        state: `${label}${state}`,
+      })
+    }
+    for (const w of WINDOWS) {
+      lines.push(live(w, r.seat.reserve, r.seat.id, ''))
+      for (const { reserve, label } of roleLines(r.seat)) lines.push(live(w, reserve, '', `${label}: `))
     }
     for (const m of r.usage.perModel) {
       lines.push(
@@ -1499,7 +1698,7 @@ export function renderBudget(
           `ambient to inherit. See docs/seats.md.`,
       )
     }
-    lines.push(...conditionLines(r.seat.id, true))
+    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
   }
   return `${lines.join('\n')}\n`
 }
@@ -1523,7 +1722,7 @@ export function renderCredentials(
 ): string {
   if (readings.length === 0) return 'no seats configured\n'
   const lines = [
-    `credential conditions: a seat stops after the provider refuses one credential on ${threshold} runs ` +
+    `credential conditions: a seat stops after the provider refuses one credential ${threshold} ${threshold === 1 ? 'time' : 'times'} ` +
       'in a row, and clears when a different credential resolves or when a probe on the same one is ' +
       'not refused',
   ]
@@ -1535,7 +1734,7 @@ export function renderCredentials(
         : c === undefined
           ? 'clear: no refusal of this credential on record'
           : c.state === 'counting'
-            ? `refused on the last ${c.count} run${c.count === 1 ? '' : 's'}, short of the ${threshold} that stop the seat`
+            ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, short of the ${threshold} that stop the seat`
             : describeStop(c)
     lines.push(`${r.seat.id.padEnd(WIDTH.seat)} ${r.fingerprint ?? '—'}`)
     lines.push(`${''.padEnd(WIDTH.seat)} ${state}`)
@@ -1562,52 +1761,19 @@ export async function loadLog(read: (path: string) => Promise<string | undefined
   return parseNdjson<SpendRecord>((await read(EXECUTIONS_PATH)) ?? '')
 }
 
-/** The runs alone. Spend attribution and capacity count runs, and a condition row is not one. */
+/** The runs alone. A role's share of a seat counts runs, and no other row is one. */
 export const runsOf = (rows: readonly SpendRecord[]): SpendRecord[] => rows.filter((r) => r.kind === undefined)
+
+/**
+ * Every row that is spend on a seat: the runs, and the seat probes. A seat's total for reporting
+ * and its capacity figure count both. A role's share counts only `runsOf`, since a probe's cost
+ * is no role's.
+ */
+export const spendOf = (rows: readonly SpendRecord[]): SpendRecord[] =>
+  rows.filter((r) => r.kind === undefined || r.kind === 'seat-probe')
 
 export async function loadSpend(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
   return runsOf(await loadLog(read))
-}
-
-/**
- * Reads the capacity estimates a seat declares.
- *
- * A figure that names no window is refused rather than taken for both: spent as a session
- * capacity, a weekly figure over-states the session bound by the cadence ratio, and a seat
- * whose owner's floor rests on that bound would never know.
- */
-function parseDeclaredEstimate(raw: unknown, seatId: string): DeclaredEstimate | undefined {
-  if (raw === undefined) return undefined
-  const windows: Window[] = ['session', 'week']
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new BudgetError(
-      `seat "${seatId}".capacity_estimate must name a window: ${windows.join(', ')}, or both, ` +
-        `each a positive number of dollars`,
-    )
-  }
-  const declared = raw as Record<string, unknown>
-  for (const key of Object.keys(declared)) {
-    if (!windows.includes(key as Window)) {
-      throw new BudgetError(
-        `seat "${seatId}".capacity_estimate names "${key}", which is not a window: ${windows.join(', ')}`,
-      )
-    }
-  }
-  const estimate: DeclaredEstimate = {}
-  for (const window of windows) {
-    const value = declared[window]
-    if (value === undefined) continue
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw new BudgetError(`seat "${seatId}".capacity_estimate.${window} must be a positive number of dollars`)
-    }
-    estimate[window] = value
-  }
-  if (Object.keys(estimate).length === 0) {
-    throw new BudgetError(
-      `seat "${seatId}".capacity_estimate names no window: declare ${windows.join(' or ')}, or leave it out`,
-    )
-  }
-  return estimate
 }
 
 const refuseUnknownKeys = keyCheck(BudgetError)
@@ -1618,7 +1784,6 @@ const SEAT_KEYS = [
   'owner',
   'dedicated',
   'reserve',
-  'capacity_estimate',
   'token_env',
   'token_file',
   'token_command',
@@ -1670,13 +1835,12 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
     if (typeof s['id'] !== 'string' || s['id'].trim() === '') throw new BudgetError('each seat needs an id')
     const dedicated = s['dedicated'] === true
     const reserveRaw = s['reserve']
-    if (reserveRaw !== undefined && (typeof reserveRaw !== 'number' || reserveRaw < 0 || reserveRaw >= 1)) {
-      throw new BudgetError(`seat "${s['id']}".reserve must be between 0 and 1`)
+    if (reserveRaw !== undefined && (typeof reserveRaw !== 'number' || !(reserveRaw >= 0 && reserveRaw <= 1))) {
+      throw new BudgetError(
+        `seat "${s['id']}".reserve is ${typeof reserveRaw === 'number' ? String(reserveRaw) : JSON.stringify(reserveRaw)}, ` +
+          'and must be a number from 0 to 1',
+      )
     }
-    if (dedicated && typeof reserveRaw === 'number' && reserveRaw > 0) {
-      throw new BudgetError(`seat "${s['id']}" is dedicated, so nobody is there to reserve capacity for`)
-    }
-    const capacityEstimate = parseDeclaredEstimate(s['capacity_estimate'], s['id'])
     const tokenEnv = typeof s['token_env'] === 'string' ? s['token_env'] : undefined
     const tokenFile = typeof s['token_file'] === 'string' ? s['token_file'] : undefined
     const tokenCommand = typeof s['token_command'] === 'string' ? s['token_command'] : undefined
@@ -1690,8 +1854,7 @@ export function parseOrgBudget(raw: unknown): OrgBudget {
       ...(tokenFile === undefined ? {} : { tokenFile }),
       ...(tokenCommand === undefined ? {} : { tokenCommand }),
       ...(dedicated ? { dedicated } : {}),
-      ...(capacityEstimate === undefined ? {} : { capacityEstimate }),
-      reserve: dedicated ? 0 : ((reserveRaw as number) ?? 0),
+      reserve: reserveRaw ?? 0,
     })
   }
 

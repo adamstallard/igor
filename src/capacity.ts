@@ -1,20 +1,10 @@
 import { appendRecord } from './state.js'
 import { resolveReset } from './reset.js'
-import {
-  BudgetError,
-  parseNdjson,
-  percent,
-  readUsage,
-  type AuthContext,
-  type Limit,
-  type Seat,
-  type SpendRecord,
-  type Window,
-} from './budget.js'
+import { parseNdjson, percent, type SpendRecord, type Window } from './budget.js'
 
 /**
- * How full a window was, and when it resets — one shape whether the figure came from a
- * `/usage` reading or a provider limit error, per `capacity-from-observation` §1.
+ * How full a window was, and when it resets: one shape whether the figure came from a
+ * `rate_limit_event` or from a refusal's envelope.
  */
 export interface Observation {
   /** ISO instant the observation was taken. */
@@ -27,9 +17,28 @@ export interface Observation {
   /** What the provider actually printed. Kept even when `resetsAt` resolves, and always kept
    *  when it does not. */
   resetsPhrase?: string
-  source: 'usage' | 'limit'
+  /**
+   * - `stream`: read from a `rate_limit_event` in a model session's stream.
+   * - `limit`: a refusal read from a run's terminal envelope.
+   */
+  source: 'limit' | 'stream'
   /** Set only where the window is scoped to one model, never for the all-models `week`. */
   model?: string
+  /** On a `stream` row: this row's window is the one the event's `rateLimitType` named. */
+  named?: true
+  /** The event's status, on the row of the window it named: `allowed`, `allowed_warning` or `rejected`. */
+  status?: string
+  /** The fraction the provider warned at, on the row of the window the event named. */
+  surpassedThreshold?: number
+  /** On every row of an event that carried the flag: whether the event said extra usage is being spent. */
+  isUsingOverage?: boolean
+  /**
+   * On the week row of a `stream` event: true where the event showed that the seat has no session
+   * window, false where it reported one. A row without it shows neither.
+   */
+  noSession?: boolean
+  /** A seat probe took the reading this row records. A `stream` or `limit` row without it came from a worker run. */
+  probe?: true
 }
 
 /** Re-exported so the observation's own module answers for the phrase it stores. */
@@ -52,23 +61,33 @@ export async function recordObservation(
   )
 }
 
-/** Mirrors `loadSpend`: the whole observation log, oldest first. */
+const SOURCES: ReadonlySet<unknown> = new Set(['limit', 'stream'])
+
+/**
+ * Whether a row of the log can be read as an observation. A row whose source Igor does not know
+ * bears on nothing, and neither does one whose figure is not a finite number: JSON writes a
+ * figure that overflowed as `null`.
+ */
+function isObservation(row: unknown): row is Observation {
+  if (typeof row !== 'object' || row === null) return false
+  const { source, percentUsed } = row as Partial<Observation>
+  return SOURCES.has(source) && typeof percentUsed === 'number' && Number.isFinite(percentUsed)
+}
+
+/** The observation log in the order its rows were appended, less the rows `isObservation` refuses. */
 export async function loadObservations(read: (path: string) => Promise<string | undefined>): Promise<Observation[]> {
-  return parseNdjson<Observation>((await read(CAPACITY_PATH)) ?? '')
+  return parseNdjson<unknown>((await read(CAPACITY_PATH)) ?? '').filter(isObservation)
 }
 
 /**
- * How long each window runs, per `capacity-from-observation` §3.
+ * How long each window runs, for every seat: five hours for a session and seven days for a week
+ * (`seat-budget`: *A window's length and schedule are fixed in code*). Neither configuration nor
+ * a reading changes a length. The provider starts a session at its first use and runs the week
+ * on a fixed schedule, and `currentInstance` places instances accordingly.
  *
- * Session is measured rather than guessed: two readings one afternoon reset at 2:30pm and then
- * at 7:30pm (`scheduled-observation/design.md`). Week is the plain reading of "Current week",
- * which nothing has measured yet. Both are built in, not configurable — `scheduled-observation`
- * §4 derives a length from the gap between two observed resets and supersedes this.
- *
- * Expressed in hours because a cadence fixed in exact time is what lets one observed reset fix
- * every boundary either side of it, and because `Temporal.Instant` arithmetic refuses date
- * units for exactly that reason: a "day" is a calendar quantity and two of them are 23 hours
- * long each year.
+ * Expressed in hours, an exact unit, so that one observed reset of the week fixes every boundary
+ * either side of it. `Temporal.Instant` arithmetic refuses date units, because a calendar day is
+ * not always 24 hours long.
  */
 export const WINDOW_LENGTH: Record<Window, Temporal.Duration> = {
   session: Temporal.Duration.from({ hours: 5 }),
@@ -148,10 +167,11 @@ export function capacityFrom(spendInInstanceUsd: number, percentUsed: number): n
   return spendInInstanceUsd / (percentUsed / 100)
 }
 
-/** Where a capacity figure came from, so an assumption is never reported as a measurement. */
-export type CapacityFigure =
-  | { capacityUsd: number; basis: 'observed'; from: Observation }
-  | { capacityUsd: number; basis: 'declared' }
+/** A capacity figure, and the observation it was derived from. */
+export interface CapacityFigure {
+  capacityUsd: number
+  from: Observation
+}
 
 /** `undefined` for an instant no comparison can be made against, so such a row is left out of
  *  the ordering rather than ordered arbitrarily. */
@@ -234,46 +254,36 @@ function resetAnchor(
 
 /**
  * A seat's capacity for a window: the figure implied by the most recent observation that yields
- * one, or the declared starting estimate until such an observation exists.
+ * one, or nothing where none does.
  *
- * Newest-wins is what makes the estimate self-correcting. A limit error is by construction the
- * newest observation at the moment it is written, so a refusal lowers whatever estimate
- * permitted the run, with nobody re-running a reading. Which observations to combine when there
- * are several is deliberately not decided here: `capacity-from-observation` §3 wants a season of
- * them first, and warns specifically against concluding that a shared seat is stuck with an
- * underestimate.
+ * The newest row that yields a figure wins. A refusal's `limit` row is the newest row when it is
+ * written, so where it yields a figure, that figure replaces the one that stood when the run
+ * started, and no person has to take a reading for that to happen. Several observations are
+ * never combined into one figure.
  *
- * The numerator is the spend the observation could have seen — inside its instance and no later
- * than the reading itself, per `observedSpan`.
- *
- * A declared figure is superseded outright rather than averaged — but only by an observation
- * that yields a figure. One whose reset never resolved "contributes neither an expiry nor a
- * capacity derivation", and erasing a declared figure would be contributing something.
+ * The figure is Igor's spend divided by the fraction of the window the observation says is
+ * used. The spend counted is what the observation could have seen: inside its instance and no
+ * later than the reading itself, per `observedSpan`.
  *
  * Observations scoped to a single model are skipped: a per-model limit is a separate cap from
- * the all-models one, and no bound is derived against it in this change.
+ * the all-models one, and no capacity is derived for it.
  *
  * Where the seat has consumers Igor cannot see, the figure comes out below true capacity,
- * because the numerator counts only Igor's share of a denominator everybody moved. That is the
- * safe direction and is not corrected for.
+ * because the spend counted is only Igor's while the fraction used was moved by everybody. The
+ * figure is reported and decides nothing, so nothing corrects for that shortfall.
  */
 export function capacityFor(
   observations: readonly Observation[],
   records: readonly SpendRecord[],
   seat: string,
   window: Window,
-  declaredUsd?: number,
 ): CapacityFigure | undefined {
   for (const o of newestFirst(observations, seat, window)) {
     const span = observedSpan(o, WINDOW_LENGTH[window])
     if (span === undefined) continue
     const capacityUsd = capacityFrom(spendInInstance(records, seat, span), o.percentUsed)
     if (capacityUsd === undefined) continue
-    return { capacityUsd, basis: 'observed', from: o }
-  }
-
-  if (declaredUsd !== undefined && Number.isFinite(declaredUsd) && declaredUsd > 0) {
-    return { capacityUsd: declaredUsd, basis: 'declared' }
+    return { capacityUsd, from: o }
   }
   return undefined
 }
@@ -285,21 +295,20 @@ export interface NoFigure {
   /** What stopped the division, as a clause completing "…, but ". */
   why: string
   /**
-   * Igor spend inside the current instance of this window — the same sum `CapacityAndSpend` carries
-   * for a window that has a figure, for one that does not.
+   * Igor spend over the stretch `spendWindow` gives for this window. `CapacityAndSpend.spentUsd`
+   * is the same sum, for a window that has a capacity figure.
    *
-   * §5.1 asks for Igor spend per window, and a window nothing bounds has still been spent on.
-   * Absent where no observation resolved a reset, because without one nothing places the
-   * instance and a total over all history answers a different question.
+   * The report shows Igor spend for every window, and a window with no capacity figure has still
+   * been spent on. Absent where no observation of the window carries a reset that is an instant.
    */
   spentUsd?: number
   /**
-   * ISO instant the instance `spentUsd` was summed inside ends, and so the only reset this
-   * window has to state.
+   * The ISO instant at which the instance ends that `spentUsd` was summed inside. Absent where
+   * `spentUsd` is absent, and where no reset places the window's current instance, as for a
+   * session whose last stated reset has passed.
    *
-   * It comes from whichever row resolved a reset, which is frequently not the row `why`
-   * explains: the newest observation supplies the explanation and an older one the position.
-   * Present and absent exactly with `spentUsd`, both being facts about the same instance.
+   * It comes from the newest row whose reset is an instant. That need not be the row `why`
+   * explains: a refusal's row, for one, may name no reset.
    */
   resetsAt?: string
 }
@@ -307,13 +316,14 @@ export interface NoFigure {
 /**
  * Why a window that has been observed still has no capacity figure.
  *
- * A seat read three times and still uncalibrated is not a seat nobody has read, and the two
- * want different things done: the first wants spend inside an instance, or a declared
- * `capacity`; the second wants `igor observe`. Reporting them as one sentence is what sends an
- * operator to run a reading they have already run.
+ * A seat that has been read and still has no capacity figure is not a seat nobody has read.
+ * The first gets a figure once a reading names a reset, is above 0%, and has Igor spend recorded
+ * inside its window instance. The second needs a reading, from a run or a seat probe. Reporting
+ * them as one sentence tells an operator that nothing has read a seat that has been read.
  *
- * Only the newest observation is explained, and only meaningfully once `capacityFor` has
- * returned nothing — which is to say once every row failed, the newest among them included.
+ * Only the newest observation is explained. Call this only where `capacityFor` returned nothing:
+ * this function does not check that, and where an older row yields a figure it would explain
+ * the newest row all the same.
  */
 export function whyNoFigure(
   observations: readonly Observation[],
@@ -346,26 +356,34 @@ export function whyNoFigure(
 }
 
 /**
- * The instance of a window containing `now`, stepped from an observed reset by whole window
- * lengths.
+ * The instance of a window that holds `now`, placed from one reset of that window given as an
+ * ISO instant (`seat-budget`: *An instance is placed by its window's schedule*).
  *
- * Two different instances are in play and confusing them is the way to a bound that never
- * bites. Capacity's numerator is spend inside the *observation's* instance; the bound's sum is
- * spend inside the *current* one. A three-day-old observation's instance is not the current
- * one, and summing against it would let spend that has already reset count forever.
+ * The week runs on a fixed schedule, so one reset fixes every boundary: the instance is the
+ * observed one moved by a whole number of weeks. A session starts at its first use, so a reset
+ * places only the instance it ends, the five hours before it. Where `now` is outside that
+ * instance, nothing places the session and the answer is `undefined`.
  *
- * Half-open, like `instanceBounds`: a moment on a boundary belongs to the instance starting
- * there. `undefined` for a reset or a `now` that is not an instant.
+ * The instance returned need not be the one the reset was read in. `capacityFor` divides the
+ * spend inside the observation's own instance, and the spend reported beside the figure is the
+ * spend inside this one.
+ *
+ * Half-open, like `instanceBounds`: the week's instance that starts at a boundary holds that
+ * moment, and a session's instance does not hold the moment of its own reset. `undefined` for a
+ * reset or a `now` that is not an instant.
  */
-export function currentInstance(resetsAt: string, length: Temporal.Duration, now: string): InstanceBounds | undefined {
+export function currentInstance(resetsAt: string, window: Window, now: string): InstanceBounds | undefined {
+  const length = WINDOW_LENGTH[window]
   const observed = instanceBounds(resetsAt, length)
   const at = instantOf(now)
   if (observed === undefined || at === undefined) return undefined
   const lengthMs = length.total({ unit: 'milliseconds' })
   const observedEnd = Temporal.Instant.from(observed.end)
-  // Whole lengths from the observed reset to the reset at or after `now`. Negative where the
-  // observation is in the future of `now`, which steps backwards and is still the right answer.
+  // Whole lengths from the observed reset to the first reset after `now`: zero while `now` is
+  // inside the observed instance, and negative before that instance starts. The week's schedule
+  // is fixed in both directions, so the week steps either way. A session is placed only at zero.
   const steps = Math.floor((at.epochMilliseconds - observedEnd.epochMilliseconds) / lengthMs) + 1
+  if (window === 'session' && steps !== 0) return undefined
   const start = observedEnd.add({ milliseconds: lengthMs * (steps - 1) })
   return {
     start: start.toString({ fractionalSecondDigits: 3 }),
@@ -373,92 +391,199 @@ export function currentInstance(resetsAt: string, length: Temporal.Duration, now
   }
 }
 
-/**
- * The window a refusal closed, and when it opens again.
- *
- * Kept apart from the capacity figure because the two answer different questions of the same
- * rows: "how big is this window" is a division, "is it spent right now" is a scan. A seat can
- * be known spent with no capacity figure at all — a refusal on the first run of an instance
- * leaves nothing in the numerator — and the scan is what stops that seat being chosen.
- */
+/** A window a reading at 100% holds shut, and when it opens again. */
 export interface SpentWindow {
   /** The unexpired observation at 100% that says so. */
   from: Observation
   /** ISO instant the window has room again. */
   resetsAt: string
-  /** True where the provider named no reset and this is the cadence ceiling rather than a
-   *  stated return: the window resets at most one length after the refusal, so the seat is
-   *  held until then. Blocked for longer than necessary is the direction that cannot overrun
-   *  anybody's floor; blocked forever, which is what an unexpiring row would mean, is not. */
+  /** True where the provider named no reset. `resetsAt` is then one window length after the
+   *  refusal, the latest the window can reset, and not a stated return. */
   estimated: boolean
 }
 
 /**
- * What bounds one seat in one window: a capacity figure, and the Igor spend already counted
- * against it.
- *
- * The two arrive as separate fields from separate calls on purpose. Recomputing the capacity
- * from the same interval the spend is summed over makes the spend cancel out of
- * `spend ≥ (1 − reserve) × capacity`, leaving a comparison of the observed fraction against
- * the reserve that no amount of spending ever crosses.
+ * A capacity figure for one seat in one window, and the Igor spend recorded over the stretch
+ * `spendWindow` gives for the window. Both are reported, as information. Neither decides whether work starts.
  */
 export interface CapacityAndSpend {
   capacityUsd: number
-  /** `declared` for a figure somebody named, so an assumption is never reported as a
-   *  measurement. */
-  basis: 'observed' | 'declared'
-  /** Recorded Igor spend inside the current instance of this window, across every role and
-   *  every Igor on the seat — the one shared sum the reserve is a bound on. */
+  /** Recorded Igor spend over the stretch `spendWindow` gives for this window, across every
+   *  role and every Igor process that draws on the seat. */
   spentUsd: number
-  /** The observation the capacity came from. Absent for a declared figure. */
-  from?: Observation
+  /** The observation the capacity came from. */
+  from: Observation
 }
 
-/** One window of one seat, as the gate is handed it. Both halves are optional and at least one
- *  is present: a window can be spent with no figure, or bounded without being spent. */
+/**
+ * One window of one seat, as the gate and the report are handed it. The gate reads `reading` and
+ * `noSession` and nothing else. The rest is for the report.
+ */
 export interface SeatBound {
   capacity?: CapacityAndSpend
-  spent?: SpentWindow
   /**
-   * The newest observation of this window and why it divided into nothing, present only where
-   * no `capacity` was derived. It changes no decision — a window with no figure is a window
-   * with no figure — and it is what lets the gate and the report say *observed and still
-   * uncalibrated* instead of *never observed*, which is a different thing to go and fix.
+   * The reading the window is judged on: the window's newest, of any source, where that
+   * reading's reset has not passed. A refusal is such a reading, at 100%. Absent where nothing
+   * has read the window since it last reset.
+   */
+  reading?: StandingReading
+  /** Only on a session: `sessionlessSince` finds that the seat has no session window. */
+  noSession?: true
+  /**
+   * The newest observation of this window and why no capacity was derived from it, present only
+   * where there is no `capacity`. The report takes Igor's spend and the window's last reading
+   * from it.
    */
   noFigure?: NoFigure
   /**
-   * ISO instant the instance `capacity.spentUsd` was summed inside ends, and so when a window
-   * stopped by the arithmetic has room again.
-   *
-   * Says nothing about a refusal, which expires on its own clock in `spent.resetsAt` and is
-   * frequently the earlier of the two. Whichever of them is doing the blocking is the one a
-   * handoff must state, and `derivedWindow` is where that is decided.
-   *
-   * Absent for a declared figure's rolling window, which ends at `now` rather than on a
-   * boundary, and on the spent-only path, which sums nothing.
+   * The ISO instant at which the instance ends that `capacity.spentUsd` is summed inside. Absent
+   * where there is no `capacity`. Absent too where no reset places the window's current
+   * instance: the sum is then over a stretch that ends at `now` and not on a boundary.
    */
   resetsAt?: string
 }
 
-/** Per seat id, per window. A window with no entry is neither spent nor bounded. */
+/** Per seat id, per window. A window with no entry has no reading and no capacity figure. */
 export type SeatBounds = Map<string, Partial<Record<Window, SeatBound>>>
 
 /**
- * The unexpired observation at 100% holding a window shut, or `undefined` where none does.
+ * The instant from which a seat is known to have no session window, or `undefined` where the log
+ * does not show that.
  *
- * Independent of any capacity figure, per `capacity-from-observation` §2: a refusal is the
- * provider saying there is nothing left, which is a fact about the present, where a capacity
- * is a fact about the window's size. Deriving one from the other works only when the instance
- * happens to hold recorded spend, and the run that was refused recorded none.
+ * Read from the seat's `stream` rows that say something about its session: a session row, or a
+ * week row that records whether its event showed a session window. Of those, only the rows that
+ * share the latest `at` count, and a week row with `noSession: true` among them says the seat has
+ * none. A week row keeps saying so after its own reset, until a newer session row, or a newer
+ * week row with `noSession: false`, says the seat has one.
+ */
+export function sessionlessSince(
+  observations: readonly Observation[],
+  seat: string,
+  now: string,
+): string | undefined {
+  const present = instantOf(now)
+  if (present === undefined) return undefined
+  let latest: Temporal.Instant | undefined
+  let none = false
+  for (const o of observations) {
+    if (o.seat !== seat || o.source !== 'stream' || o.model !== undefined) continue
+    const speaks = o.window === 'session' || (o.window === 'week' && typeof o.noSession === 'boolean')
+    if (!speaks) continue
+    const at = instantOf(o.at)
+    if (at === undefined || Temporal.Instant.compare(at, present) > 0) continue
+    const order = latest === undefined ? 1 : Temporal.Instant.compare(at, latest)
+    if (order < 0) continue
+    if (order > 0) none = false
+    latest = at
+    if (o.window === 'week' && o.noSession === true) none = true
+  }
+  return none && latest !== undefined ? latest.toString({ fractionalSecondDigits: 3 }) : undefined
+}
+
+/**
+ * The instant of the seat's latest event that showed no session window, whatever came after it.
+ * Every session row taken before it counts as reset. It stays reset once a later event reports a
+ * session window again: that window is a new one, and a refusal of the old one says nothing of it.
+ */
+function sessionLapsedAt(
+  observations: readonly Observation[],
+  seat: string,
+  present: Temporal.Instant,
+): Temporal.Instant | undefined {
+  let latest: Temporal.Instant | undefined
+  for (const o of observations) {
+    if (o.seat !== seat || o.source !== 'stream' || o.model !== undefined) continue
+    if (o.window !== 'week' || o.noSession !== true) continue
+    const at = instantOf(o.at)
+    if (at === undefined || Temporal.Instant.compare(at, present) > 0) continue
+    if (latest === undefined || Temporal.Instant.compare(at, latest) > 0) latest = at
+  }
+  return latest
+}
+
+/** The reading a window is judged on, and until when it bears on the window. */
+export interface StandingReading {
+  from: Observation
+  /** The instant the window was judged at: the `now` the newest reading was chosen against. */
+  asOf: string
+  /**
+   * ISO instant the reading stops bearing on the window: its reset, or, where `estimated`, one
+   * window length after the reading was taken.
+   */
+  expiresAt: string
+  /**
+   * True where the reading names no reset, or names one that does not resolve. The window resets
+   * at most one length after the reading was taken, so the reading bears until then and no longer.
+   */
+  estimated: boolean
+}
+
+/**
+ * The newest reading of a seat's window, where its reset has not passed: the one the window is
+ * judged on. `undefined` where the window has no reading, or its newest has reset.
  *
- * Expiry is a comparison made here, at read time, and never a state anyone maintains — nothing
- * in this module deletes or rewrites a row, and an expired row still divides as calibration.
+ * The newest is the one taken last, by `at`, whatever the order the rows were recorded in. Rows
+ * taken at the same instant are ordered by three rules, each used only where the ones before it
+ * tie: the higher figure, then the reading that bears on the window for longer, then a stated
+ * reset over an estimated one.
  *
- * The latest expiry among the unexpired rows wins: the window has room again only once every
- * one of them has passed.
+ * An older row is never read in the newest one's place. The provider's newest word on a window
+ * is the one believed, so a newer, lower reading replaces a refusal. An older row was taken in
+ * the same span between two resets as the newest or in an earlier span, so once the newest has
+ * reset the older rows have too.
  *
- * Skipped: a row dated after `now`, which is a mistyped `at` rather than news from the future,
- * and a row scoped to a single model, whose cap this change reports rather than acts on.
+ * Expiry is a comparison made here, at read time, and never a state anyone maintains. Nothing in
+ * this module deletes or rewrites a row, and `capacityFor` still derives a capacity from a row
+ * that has expired.
+ *
+ * Skipped: a row dated after `now`, which is a mistyped `at` rather than news from the future; a
+ * row scoped to a single model, whose cap is reported and not acted on; and every session row
+ * taken before the instant `sessionLapsedAt` returns.
+ */
+export function standingReading(
+  observations: readonly Observation[],
+  seat: string,
+  window: Window,
+  now: string,
+): StandingReading | undefined {
+  const present = instantOf(now)
+  if (present === undefined) return undefined
+  const since = window === 'session' ? sessionLapsedAt(observations, seat, present) : undefined
+  let newest: { o: Observation; at: Temporal.Instant; until: Temporal.Instant; estimated: boolean } | undefined
+  for (const o of observations) {
+    if (o.seat !== seat || o.window !== window || o.model !== undefined) continue
+    if (!Number.isFinite(o.percentUsed)) continue
+    const at = instantOf(o.at)
+    if (at === undefined || Temporal.Instant.compare(at, present) > 0) continue
+    if (since !== undefined && Temporal.Instant.compare(at, since) < 0) continue
+    const stated = o.resetsAt === undefined ? undefined : instantOf(o.resetsAt)
+    const until = stated ?? at.add(WINDOW_LENGTH[window])
+    if (newest !== undefined) {
+      const order =
+        Temporal.Instant.compare(at, newest.at) ||
+        Math.sign(o.percentUsed - newest.o.percentUsed) ||
+        Temporal.Instant.compare(until, newest.until) ||
+        Number(newest.estimated) - Number(stated === undefined)
+      if (order <= 0) continue
+    }
+    newest = { o, at, until, estimated: stated === undefined }
+  }
+  if (newest === undefined || Temporal.Instant.compare(newest.until, present) <= 0) return undefined
+  return {
+    from: newest.o,
+    asOf: present.toString({ fractionalSecondDigits: 3 }),
+    expiresAt: newest.until.toString({ fractionalSecondDigits: 3 }),
+    estimated: newest.estimated,
+  }
+}
+
+/**
+ * The reading at 100% holding a window shut, or `undefined` where none does: the window's
+ * `standingReading`, where that is at 100% or over.
+ *
+ * Independent of any capacity figure: a reading at 100%, a refusal or not, is the provider
+ * saying there is nothing left, which is a fact about the present, where a capacity is a fact
+ * about the window's size.
  */
 export function spentFor(
   observations: readonly Observation[],
@@ -466,28 +591,9 @@ export function spentFor(
   window: Window,
   now: string,
 ): SpentWindow | undefined {
-  const present = instantOf(now)
-  if (present === undefined) return undefined
-  let held: { spent: SpentWindow; until: Temporal.Instant } | undefined
-  for (const o of observations) {
-    if (o.seat !== seat || o.window !== window || o.model !== undefined) continue
-    if (!Number.isFinite(o.percentUsed) || o.percentUsed < 100) continue
-    const at = instantOf(o.at)
-    if (at === undefined || Temporal.Instant.compare(at, present) > 0) continue
-    const stated = o.resetsAt === undefined ? undefined : instantOf(o.resetsAt)
-    const until = stated ?? at.add(WINDOW_LENGTH[window])
-    if (Temporal.Instant.compare(until, present) <= 0) continue
-    if (held !== undefined && Temporal.Instant.compare(until, held.until) <= 0) continue
-    held = {
-      spent: {
-        from: o,
-        resetsAt: until.toString({ fractionalSecondDigits: 3 }),
-        estimated: stated === undefined,
-      },
-      until,
-    }
-  }
-  return held?.spent
+  const reading = standingReading(observations, seat, window, now)
+  if (reading === undefined || reading.from.percentUsed < 100) return undefined
+  return { from: reading.from, resetsAt: reading.expiresAt, estimated: reading.estimated }
 }
 
 /**
@@ -501,7 +607,7 @@ export function spentFor(
 export function boundsForSeats(
   observations: readonly Observation[],
   records: readonly SpendRecord[],
-  seats: readonly { id: string; capacityEstimate?: { [W in Window]?: number } }[],
+  seats: readonly { id: string }[],
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
 ): SeatBounds {
   const bounds: SeatBounds = new Map()
@@ -509,10 +615,8 @@ export function boundsForSeats(
   if (present === undefined) return bounds
 
   // An observation cannot describe a moment that has not happened, and one dated ahead of `now`
-  // is what a hand-written log produces on a mistyped `at`. `observedSpan` answers such a row
-  // with its whole instance, which makes the capacity's numerator and the bound's sum the same
-  // interval: the spend cancels out of `spend ≥ (1 − reserve) × capacity` and no amount of
-  // spending ever crosses it.
+  // is what a hand-written log produces on a mistyped `at`. No reading, capacity or spend is
+  // taken from such a row.
   const vouched = observations.filter((o) => {
     const at = instantOf(o.at)
     return at === undefined || Temporal.Instant.compare(at, present) <= 0
@@ -521,68 +625,58 @@ export function boundsForSeats(
   for (const seat of seats) {
     const windows: Partial<Record<Window, SeatBound>> = {}
     for (const window of ['session', 'week'] as Window[]) {
-      const spent = spentFor(vouched, seat.id, window, now)
-      // A refusal with nothing in its instance to divide derives no capacity and still shuts
-      // the window. Without an entry the gate sees a seat it knows nothing about, which it
-      // lets run uncalibrated wherever no reserve is declared.
-      const figure = capacityFor(vouched, records, seat.id, window, seat.capacityEstimate?.[window])
-      // Carried whenever there is no figure, so that a window read and still uncalibrated is
-      // never reported as one nobody has read. It is evidence rather than a bound: every
-      // consumer keys off `capacity` and `spent`, so an entry holding only this leaves the gate
-      // deciding exactly what it decided when there was no entry at all.
+      const reading = standingReading(vouched, seat.id, window, now)
+      // What the gate checks against the window's reserve line: the reading, and whether the seat
+      // has a session window at all. Both go on the window's bound whether or not it also holds a
+      // capacity or a `noFigure`.
+      const judged = {
+        ...(reading === undefined ? {} : { reading }),
+        ...(window === 'session' && sessionlessSince(vouched, seat.id, now) !== undefined ? { noSession: true as const } : {}),
+      }
+      const figure = capacityFor(vouched, records, seat.id, window)
+      // Carried whenever there is no figure, so the report can still say what Igors spent in the
+      // window and what its last reading was.
       const unexplained = figure === undefined ? whyNoFigure(vouched, records, seat.id, window) : undefined
-      const uncalibratedAnchor = unexplained === undefined ? undefined : resetAnchor(vouched, seat.id, window)
-      const uncalibratedInstance =
-        uncalibratedAnchor === undefined ? undefined : currentInstance(uncalibratedAnchor, WINDOW_LENGTH[window], now)
+      const uncalibrated = unexplained === undefined ? undefined : spendWindow(resetAnchor(vouched, seat.id, window), window, now)
       const noFigure =
         unexplained === undefined
           ? undefined
           : {
               ...unexplained,
-              ...(uncalibratedInstance === undefined
+              // `anchored` is true where an observation of the window carries a reset that is an
+              // instant. Only then is spend set on a window with no capacity figure.
+              ...(uncalibrated?.anchored !== true
                 ? {}
                 : {
-                    spentUsd: spendInInstance(records, seat.id, uncalibratedInstance),
-                    resetsAt: uncalibratedInstance.end,
+                    spentUsd: spendInInstance(records, seat.id, uncalibrated.instance),
+                    ...(uncalibrated.resetsAt === undefined ? {} : { resetsAt: uncalibrated.resetsAt }),
                   }),
             }
-      const shutOnly =
-        spent === undefined && noFigure === undefined
+      const unfigured =
+        noFigure === undefined && Object.keys(judged).length === 0
           ? undefined
-          : { ...(spent === undefined ? {} : { spent }), ...(noFigure === undefined ? {} : { noFigure }) }
+          : { ...judged, ...(noFigure === undefined ? {} : { noFigure }) }
       if (figure === undefined) {
-        if (shutOnly !== undefined) windows[window] = shutOnly
+        if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
-      const length = WINDOW_LENGTH[window]
-      // The boundary comes from `resetAnchor` rather than from the row the magnitude came
-      // from, so that no spend record can move it.
-      //
-      // A declared figure is tiled too where an anchor exists. The anchor is a position, and a
-      // position is as true of a window whose size was declared as of one that was measured;
-      // the rolling window below is for the case where nothing has ever named a reset.
-      //
-      // Why rolling back one length is safe, where that is all there is: the elapsed part of the true instance began at
-      // most one length ago and so is always inside it, making the sum an over-count rather
-      // than an under-count. The cost is that spend late in one instance keeps counting into
-      // the next until it ages out, which is an argument for observing a seat rather than
-      // declaring at it.
-      const anchor = resetAnchor(vouched, seat.id, window)
-      const instance = anchor === undefined ? instanceBounds(now, length) : currentInstance(anchor, length, now)
-      if (instance === undefined) {
-        if (shutOnly !== undefined) windows[window] = shutOnly
+      // The stretch the reported spend is summed over is placed from `resetAnchor`, the newest
+      // reset any row of the window carries, and not from the row the capacity figure was
+      // derived from. Which row yields a figure depends on which instances hold recorded spend,
+      // so a boundary taken from that row would move with the spend log.
+      const current = spendWindow(resetAnchor(vouched, seat.id, window), window, now)
+      if (current === undefined) {
+        if (unfigured !== undefined) windows[window] = unfigured
         continue
       }
-      // A rolling window's end is `now`, not a reset, so only a tiled instance names one.
-      const tiled = anchor === undefined ? undefined : instance.end
+      const { instance, resetsAt: tiled } = current
       windows[window] = {
         capacity: {
           capacityUsd: figure.capacityUsd,
-          basis: figure.basis,
           spentUsd: spendInInstance(records, seat.id, instance),
-          ...(figure.basis === 'observed' ? { from: figure.from } : {}),
+          from: figure.from,
         },
-        ...(spent === undefined ? {} : { spent }),
+        ...judged,
         ...(tiled === undefined ? {} : { resetsAt: tiled }),
       }
     }
@@ -592,107 +686,36 @@ export function boundsForSeats(
 }
 
 /**
- * Which seat a reading is attributed to.
+ * The stretch over which Igor spend is counted as the window's current spend. `resetsAt` is the
+ * reset that ends it, set only where `currentInstance` places an instance. `anchored` says that
+ * an anchor was given, whether or not it placed an instance.
  *
- * Named on the command line, because the credential cannot say. `observeSeat` reads under
- * whatever login is ambient, and an ambient login names no seat — so the id is the operator's
- * assertion that the person signed in here is the one whose subscription this seat draws on.
- * The one-seat default is a convenience for that same operator, never a search: resolving a
- * seat by owner across several would guess at exactly the attribution this argument exists to
- * state.
+ * - Where `currentInstance` places an instance from `anchor`, the stretch is that instance.
+ * - Otherwise it is one window length back from `now`. Only a session reaches this with an
+ *   anchor, since a week that has one is always placed. Where that anchor is a reset that
+ *   passed within the last five hours, the stretch starts at it: any session running now began
+ *   after it.
+ *
+ * One length back from `now` holds the whole elapsed part of the true instance. So the sum can
+ * include spend from before that instance and cannot miss spend inside it. The figure is
+ * reported and decides nothing. `undefined` for a `now` that is not an instant.
  */
-export function seatToObserve(seats: readonly Seat[], id?: string): Seat {
-  if (seats.length === 0) {
-    throw new BudgetError(
-      `no seats are declared. Declare the seat in \`budget.seats\` before observing it, ` +
-        `since an observation is recorded against a declared seat's id.`,
-    )
+function spendWindow(
+  anchor: string | undefined,
+  window: Window,
+  now: string,
+): { instance: InstanceBounds; resetsAt?: string; anchored: boolean } | undefined {
+  const placed = anchor === undefined ? undefined : currentInstance(anchor, window, now)
+  if (placed !== undefined) return { instance: placed, resetsAt: placed.end, anchored: true }
+  const rolling = instanceBounds(now, WINDOW_LENGTH[window])
+  if (rolling === undefined) return undefined
+  const passed = anchor === undefined ? undefined : instantOf(anchor)
+  const since =
+    passed !== undefined &&
+    Temporal.Instant.compare(passed, Temporal.Instant.from(rolling.start)) > 0 &&
+    Temporal.Instant.compare(passed, Temporal.Instant.from(rolling.end)) <= 0
+  return {
+    instance: since ? { start: passed.toString({ fractionalSecondDigits: 3 }), end: rolling.end } : rolling,
+    anchored: anchor !== undefined,
   }
-  const declared = seats.map((s) => s.id).join(', ')
-  if (id === undefined) {
-    if (seats.length === 1) return seats[0] as Seat
-    throw new BudgetError(`several seats are declared (${declared}); name the one to observe`)
-  }
-  const seat = seats.find((s) => s.id === id)
-  if (seat === undefined) throw new BudgetError(`no seat "${id}" is declared. Declared seats: ${declared}`)
-  return seat
-}
-
-/**
- * Whether the reading actually printed this window, as far as `Usage` can say.
- *
- * `parseUsage` starts `session` and `week` at zero and returns both whether or not the output
- * mentioned either, so the placeholder differs from a real line only in carrying no reset. A
- * window at 0% with no reset is therefore skipped: recording it would assert a fullness nobody
- * measured, and skipping it discards nothing, since such a row derives no capacity, anchors no
- * window and holds nothing shut.
- */
-function reported(limit: Limit): boolean {
-  return limit.percentUsed !== 0 || limit.resetsAt !== undefined
-}
-
-/**
- * Takes one usage reading and appends an observation per window it reports, returning the rows
- * it wrote.
- *
- * **Which credential.** The ambient interactive login, never the seat's declared token source —
- * the one path here that deliberately reads a seat through a credential the seat did not name,
- * per `scheduled-observation` §1. `/usage` reports windows against a subscription and a
- * `setup-token` credential resolves none, so the seat's own token cannot answer; the owner's
- * login reports the same windows the seat draws on, because a subscription has only one set of
- * them. The seat handed to `readUsage` therefore carries no token fields, which leaves
- * `CLAUDE_CODE_OAUTH_TOKEN` exactly as the environment already has it.
- *
- * **Whose reading it is.** Nothing verifies that the ambient login is the seat owner's, and
- * nothing can: the reading arrives as a subscription's figures with no seat identity on it.
- * Naming the seat is the operator's assertion, made at `seatToObserve`.
- *
- * **Failure.** A reading that cannot be taken throws, so nothing is written and no earlier
- * figure stands in for it. Rows go one at a time because `appendRecord` reads, modifies and
- * writes one file per day, and concurrent appends to it drop each other.
- */
-export async function observeSeat(
-  seat: Seat,
-  destination: string,
-  env: NodeJS.ProcessEnv = process.env,
-  run?: (env: NodeJS.ProcessEnv) => Promise<string>,
-  write: typeof appendRecord = appendRecord,
-  describe?: (env: NodeJS.ProcessEnv) => Promise<AuthContext | undefined>,
-): Promise<Observation[]> {
-  // Read before the reading, not after, and once for every row.
-  //
-  // Before, because `resolveReset` takes the first occurrence of a phrase at or after the
-  // instant it is given, and the provider prints the reset that is next as it answers. A
-  // reading that straddles a reset — seconds, on a boundary that comes round every five hours —
-  // resolves a full year out when it is read against the moment it came back.
-  //
-  // Once, because the rows describe a single moment; stamping them separately would order the
-  // windows of one reading against each other.
-  const at = new Date().toISOString()
-
-  const usage = await readUsage({ id: seat.id, reserve: seat.reserve }, env, run, describe)
-  const observation = (window: Window, limit: Limit, model?: string): Observation => {
-    const phrase = limit.resetsAt
-    const resolved = phrase === undefined ? undefined : resolveReset(phrase, at)
-    return {
-      at,
-      seat: seat.id,
-      window,
-      percentUsed: limit.percentUsed,
-      ...(resolved === undefined ? {} : { resetsAt: resolved }),
-      ...(phrase === undefined ? {} : { resetsPhrase: phrase }),
-      source: 'usage',
-      ...(model === undefined ? {} : { model }),
-    }
-  }
-
-  const rows: Observation[] = []
-  if (reported(usage.session)) rows.push(observation('session', usage.session))
-  if (reported(usage.week)) rows.push(observation('week', usage.week))
-  // No placeholder exists for these: an entry is here only because a line matched, so there is
-  // nothing to mistake a default for.
-  for (const { model, ...limit } of usage.perModel) rows.push(observation('week', limit, model))
-
-  for (const row of rows) await recordObservation(destination, row, write)
-  return rows
 }

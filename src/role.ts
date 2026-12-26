@@ -62,6 +62,10 @@ export interface Role {
   /** Commands the worker may run, as `--allowed-tools` patterns without the `Bash(…)`. */
   commands: string[]
   budgetShare?: number
+  /** The reserve this role's Igor leaves unspent on every seat it draws on, a fraction from 0
+   *  to 1 as a seat's `reserve` is. The gate draws the seat's line for this role with the larger
+   *  of this and the seat's own reserve. */
+  reserve?: number
   reviewers: string[]
   settleSeconds: number
   cooldownMinutes: number
@@ -95,6 +99,7 @@ const ROLE_KEYS = [
   'allow',
   'commands',
   'budget_share',
+  'reserve',
   'reviewers',
   'settle_seconds',
   'cooldown_minutes',
@@ -288,17 +293,20 @@ interface Capabilities {
   commands?: string[]
   lane: Lane
   budgetShare?: number
+  reserve?: number
   allowFrom: string[]
   commandsFrom: string[]
   laneFrom: string[]
   shareFrom: string[]
+  reserveFrom: string[]
 }
 
 /**
  * Resolves permissions and lane down the role's chain of bases. Each level may only narrow:
  * `allow` and `commands`, where a level sets them, replace what it inherits with a subset of it,
  * and are inherited unchanged where it does not; each level's lane is conjoined with the lane
- * above it; `budget_share` may only fall.
+ * above it; `budget_share` may only fall. `reserve` narrows by rising: a larger reserve lets the
+ * role spend less, so a level may raise it and may not lower it.
  */
 function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabilities {
   if (seen.includes(name)) {
@@ -316,6 +324,8 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
   const commandsFrom: string[] = []
   const laneFrom: string[] = []
   const shareFrom: string[] = []
+  let reserve: number | undefined
+  const reserveFrom: string[] = []
 
   for (const parent of inherited) {
     if (parent.allow !== undefined) {
@@ -331,6 +341,10 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     if (parent.budgetShare !== undefined) {
       budgetShare = parent.budgetShare
       shareFrom.push(...parent.shareFrom)
+    }
+    if (parent.reserve !== undefined) {
+      reserve = parent.reserve
+      reserveFrom.push(...parent.reserveFrom)
     }
   }
 
@@ -403,15 +417,33 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     shareFrom.push(name)
   }
 
+  const ownReserve = raw['reserve']
+  if (ownReserve !== undefined) {
+    if (typeof ownReserve !== 'number' || !(ownReserve >= 0 && ownReserve <= 1)) {
+      throw new RoleError(`${name}.reserve must be a number from 0 to 1`)
+    }
+    if (reserve !== undefined && ownReserve < reserve) {
+      throw new RoleError(
+        `role "${name}" lowers reserve to ${ownReserve}, below the ${reserve} it inherits from ` +
+          `"${reserveFrom.join(', ')}"`,
+      )
+    }
+    reserve = ownReserve
+    reserveFrom.length = 0
+    reserveFrom.push(name)
+  }
+
   return {
     ...(allow === undefined ? {} : { allow }),
     ...(commands === undefined ? {} : { commands }),
     lane: lane ?? {},
     ...(budgetShare === undefined ? {} : { budgetShare }),
+    ...(reserve === undefined ? {} : { reserve }),
     allowFrom: [...new Set(allowFrom)],
     commandsFrom: [...new Set(commandsFrom)],
     laneFrom: [...new Set(laneFrom)],
     shareFrom: [...new Set(shareFrom)],
+    reserveFrom: [...new Set(reserveFrom)],
   }
 }
 
@@ -433,6 +465,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
   if (caps.commandsFrom.length) from['commands'] = caps.commandsFrom.join(', ')
   if (caps.laneFrom.length) from['lane'] = caps.laneFrom.join(', ')
   if (caps.shareFrom.length) from['budget_share'] = caps.shareFrom.join(', ')
+  if (caps.reserveFrom.length) from['reserve'] = caps.reserveFrom.join(', ')
 
   const instructions: string[] = []
   let sources: Source[] = []
@@ -502,6 +535,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       allow: effectiveAllow,
       commands: caps.commands ?? [],
       ...(budgetShare === undefined ? {} : { budgetShare }),
+      ...(caps.reserve === undefined ? {} : { reserve: caps.reserve }),
       reviewers,
       settleSeconds,
       cooldownMinutes,
@@ -596,6 +630,25 @@ function checkClaimingTracker({ role }: ResolvedRole, dir: string): void {
   }
 }
 
+/**
+ * Every role an Igor can run as, for a report that covers them all: each role file that loads.
+ * The org base is among them where it loads, since nothing stops an Igor running as it. Where
+ * seats are declared, a role file loads only if the role names a seat or pool, so an org base
+ * that names none is not listed.
+ *
+ * A role file that does not load, for any reason, is left out without an error. The command
+ * that runs that role reports it, and a report about seats must still print.
+ */
+export function runnableRoles(config: Config): Role[] {
+  return listRoles(config.destination).flatMap((name) => {
+    try {
+      return [loadRole(config, name).role]
+    } catch {
+      return []
+    }
+  })
+}
+
 export function loadRole(config: Config, name: string): ResolvedRole {
   const available = listRoles(config.destination)
   if (available.length === 0) {
@@ -630,6 +683,7 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     `allow:         ${role.allow.join(', ') || '(none)'}${at('allow')}`,
     `commands:      ${role.commands.join(', ') || '(none)'}${at('commands')}`,
     `budget_share:  ${role.budgetShare ?? '(unset)'}${at('budget_share')}`,
+    `reserve:       ${role.reserve ?? '(unset)'}${at('reserve')}`,
     `reviewers:     ${role.reviewers.join(', ') || '(none)'}${at('reviewers')}`,
     `settle:        ${role.settleSeconds}s${at('settle_seconds')}`,
     `cooldown:      ${role.cooldownMinutes}m${at('cooldown_minutes')}`,

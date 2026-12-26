@@ -197,7 +197,8 @@ repository.
 
    Then `seat: me` on the role. Once any seat is declared every role must name one, and a role
    that does not fails at load rather than defaulting to a seat nobody chose for it. `reserve:
-   0.5` keeps half your window for you. [Budgets](#budgets) covers which seats each role may use, and shares.
+   0.5` holds back half of whatever is left of each window for you, and [Budgets](#budgets) says
+   how. It also covers which seats each role may use, and shares.
 
    A seat names *where* its token is, never the token itself, which is why the config stays
    safe to commit. `token_command` runs something and takes its stdout, `token_env` names a
@@ -223,9 +224,8 @@ repository.
    fallback for a machine with no secret store at all.
 
    **Do not set `CLAUDE_CODE_OAUTH_TOKEN` yourself.** That is the variable `claude` reads, so
-   it authenticates everything igor spawns rather than the one seat you meant — including
-   `igor observe`, which has to use your own login precisely because a seat token cannot report
-   a window. Name the token in the config and let igor decide what sees it.
+   it authenticates everything igor spawns rather than the one seat you meant. Name the token in
+   the config and let igor decide what sees it.
 
    A token placed in a service's environment stays there for the unit's whole lifetime, so
    `igor serve` under launchd or systemd wants more than a laptop does: an `EnvironmentFile=`
@@ -314,9 +314,10 @@ rejection is undone the same way it was made, by removing a file in a pull reque
 
 A role is a YAML file under `roles/` in your lore repository, and the filename is its name.
 It declares `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`, `commands`,
-`budget_share` and `reviewers`. Roles compose, and a role may narrow what it
-inherits but never widen it — `igor role explain <name>` prints the effective merge with the
-level each value came from.
+`budget_share`, `reserve` (see
+[the reserve as a line](#the-reserve-as-a-line-that-moves-toward-the-reset)) and `reviewers`.
+Roles compose, and a role may narrow what it inherits but never widen it — `igor role explain
+<name>` prints the effective merge with the level each value came from.
 
 `roles/org.yaml` is the base every other role inherits without saying so, and it is where the
 action space is decided for the whole team. `igor init` writes it with the git entries filled
@@ -397,42 +398,111 @@ fixtures in — is what would make that refusal worth building.
 
 ## Budgets
 
-An Igor spends a Claude subscription seat. Where that seat's own token yields a reading it is
-asked how much is left, whenever the answer matters. Where it does not — a `claude setup-token`
-credential resolves no subscription, so the provider reports no windows against it — the seat is
-bounded instead by observations recorded of it and spend recorded against it. Either way there
-is nothing to submit, nothing to keep up to date, and no way to read one seat and charge
-another.
+An Igor spends a Claude subscription seat. Where that seat's own token yields a `/usage` reading
+it is asked how full each window is, whenever the answer matters. Where it does not — `/usage`
+reports no windows to a `claude setup-token` credential — the provider still reports them
+in the output stream of every worker run spent with the seat, and Igor records that reading. A seat
+nothing has run on yet is read by one minimal call on the server that runs the Igors, with the
+seat's own token. Either way there is nothing to submit, nothing to keep up to date, and no way
+to read one seat and charge another.
+
+`igor budget` prints a row for each window of each seat. A window's *line* is how full the seat
+may be before Igors start no new work on it, and every percentage is in points of the window:
 
 ```
 $ igor budget
 seat             window        used  reserve  headroom  resets
-fleet-1          session        17%       0%       83%  Sep 13 at 8pm (America/Los_Angeles)  read live
-fleet-1          week           12%       0%       88%  Sep 18 at 4pm (America/Los_Angeles)  read live
-                 wk:Fable        0%
-adam             session      $1.20      50%     $8.80  2026-09-19T09:19:00.000Z  within its bound — $8.80 left of $10.00; $20.00 capacity observed, from 6% used at 2026-09-19T04:28:55.803Z (usage)
-adam             week             —      50%         —  2026-09-25T22:59:00.000Z  no capacity figure — the week has never been observed, and none is declared. Passed over while a 50% reserve stands against it: run `igor observe adam` on the owner's machine, or declare a capacity_estimate
-                 !  seat "adam" carries no subscription, so no window is reported against it. The rows above are derived, not read.
+fleet-1          session        17%       0%       83%  2026-09-19T08:00:00.000Z  within its line — 17% used at 2026-09-19T06:41:12.000Z (rate-limit event), 83% below its line of 100%; Igors have spent $0.00 in the current session
+fleet-1          week           12%       0%       88%  2026-09-24T16:00:00.000Z  within its line — 12% used at 2026-09-19T06:41:12.000Z (rate-limit event), 88% below its line of 100%; Igors have spent $0.00 in the current week
+adam             session         6%      50%       69%  2026-09-19T09:19:00.000Z  within its line — 6% used at 2026-09-19T04:28:55.803Z (rate-limit event), 69% below its line of 75%; Igors have spent $0.00 in the current session
+adam             week           55%      50%        0%  2026-09-25T22:59:00.000Z  holding back — 55% used at 2026-09-19T04:28:55.803Z (rate-limit event), at or past its line of 52.3313%; the line passes it around 2026-09-19T15:47:00.000Z; Igors have spent $0.00 in the current week
 
-pool engineering: fleet-1 has 83% of the session left
+pool engineering: fleet-1 is 83% below its session line
 ```
 
-- **used** — how much of that window is gone. A seat the provider reports windows for is read
-  live, in percent; a seat it does not is measured in dollars of Igor spend instead.
-- **reserve** — the share of a seat Igors will not touch, so you never sit down to find your
-  capacity spent. Dedicated seats reserve nothing.
-- **headroom** — what is left after the reserve. A seat is usable only when **both** windows
-  have some: the session limit bites first, the weekly one bites longest.
-- **wk:** rows — per-model weekly limits. Igor does not enforce these, and shows them so that a
-  fleet concentrated on one model does not exhaust a limit nothing reported.
-- **the tail of each row** — what state that window is in, and what the figure rests on. A
-  credential that cannot be read, a window nobody has observed, a window observed and still
-  unbounded, a bound with room in it, a bound reached, and a window the provider refused are
-  six different things, fixed by different people: one is a token, one is `igor observe` on the
-  owner's machine, one is a declared `capacity_estimate`, and one is waiting. A derived figure carries
-  the observation it came from and when that observation was taken, because headroom derived
-  from a limit error an hour ago and headroom derived from a month-old reading are not the same
-  claim.
+Each row ends with a note. `rate-limit event` names the reading's source: the provider's report in
+a worker run's output stream. The note states the window's line as it stands now. The line is
+100% less the reserve's share of the time left, so adam's session, with half of its five hours
+left and a reserve of 50%, has a line of 75%. *The line passes it* gives the hour the rising line
+passes the 55% reading, and from then Igors start work on that seat again. The readings count
+every use of the seat. This example was printed from a log of readings with an empty spend
+record, so each note says Igors have spent $0.00. The last line says, for each pool, which seat an
+Igor would take work on now. That seat has headroom in both windows, and the line gives its
+session's.
+
+- **used** — the seat's most recent reading of that window, everything its owner uses included.
+  A seat whose token `/usage` answers with windows is read live; any other seat shows the last
+  reading a worker run or the server's probe reported, which stands until a newer one or
+  the window's reset.
+- **reserve** — what Igors leave for the seat's owner, so you never sit down to find your
+  capacity spent: a share of the window still to come
+  ([below](#the-reserve-as-a-line-that-moves-toward-the-reset)). A seat that declares none
+  reserves nothing.
+- **headroom** — the gap between the reading and the window's line. The line is how full the seat
+  may be before an Igor starts no new work on it. It rises to 100% at the reset, and the note at
+  the end of the row gives its percentage. A seat is usable only when **both**
+  windows have some: the session limit bites first, the weekly one bites longest. A seat on an
+  account with no five-hour limit has no session window, and only its week counts.
+- **wk:** rows — extra rows, one for each model that has a weekly limit of its own, shown for a seat
+  read live. They are for
+  information only, and Igor does not enforce them: they show a fleet that runs mostly on one model
+  how close it is to that model's limit.
+- **rows with no seat name** — a role may declare a reserve larger than the seat's own. Each such
+  role that draws on the seat gets a row under the window, showing the same reading against that
+  role's line, and the row's note starts with the role's name. Roles that declare the same
+  reserve share one row, whose note names each of them.
+- **the tail of each row** — what state that window is in, and what the reading rests on. A
+  credential that cannot be read wants its token fixed. A window nothing has read wants a reading,
+  which the next worker run or the server's probe takes. A window the provider refused wants its
+  reset. A window below its line, or a seat holding back at it, needs nothing from you. The server
+  probes a refused seat, and one holding back, at most once an hour, in case the provider reset
+  its usage early. It makes no probe while the seat is spending extra usage, the paid use past the
+  subscription's limit, because the probe could cost money. A probe that brings back
+  neither a reading nor a refusal has told Igor nothing, so the server waits five hours before
+  probing that seat again and does not repeat the call each hour. A reading that was recorded, as
+  opposed to read live, carries its source and when it was taken, because a reading from an hour ago and one
+  from a day ago are not the same claim. A capacity in dollars, where one has been derived, is
+  shown there as information and decides nothing.
+
+### The reserve as a line that moves toward the reset
+
+**At any moment, an Igor leaves `reserve` × the part of the window still to come.** It starts new
+work on a seat only while the provider's reading of that seat, everything its owner uses included,
+is below `1 − reserve × remaining`, in both windows. At `0.5` that leaves half the window just after
+a reset, a quarter halfway through, and nothing at the reset itself, when anything unused is lost
+anyway:
+
+| reserve | just after a reset | a day into a week | halfway | 10% left | at the reset |
+|---|---|---|---|---|---|
+| 0 | 100% | 100% | 100% | 100% | 100% |
+| 0.3 | 70% | 74% | 85% | 97% | 100% |
+| 0.5 | 50% | 57% | 75% | 95% | 100% |
+| 1 | 0% | 14% | 50% | 90% | 100% |
+
+It needs no figure for what the owner has used and no figure in dollars for the window. An owner who
+uses less leaves the Igor more, and one who uses more leaves it less. It assumes the owner's use is
+spread across the window, since the reserve is a share of the time still to come; an owner who finds
+the Igor takes too much, or who uses the seat late in the window, raises the reserve. The readings
+come from the provider in each run's output: one with the run's first call and, as far as one
+measured run shows, another each time the seat's usage rises by a whole percent. An item already
+running when the seat reaches the line finishes, so each worker can pass the line by about one run. A
+seat with a reserve that nothing has read is not drawn on until the server reads it, and `igor
+budget` says that is why it is idle. No capacity figure in dollars decides anything. A role's
+`budget_share` is a ceiling on the role's part of the reading. That part is the reading multiplied
+by the role's share of the cost Igor recorded for its own runs on the seat in that window, so
+recorded dollars count only as a ratio. The owner's use has no recorded cost, and is spread over
+the roles in the same proportion.
+
+**On a dedicated seat a reserve is pacing.** It holds capacity back for work that arrives later in
+the window, and at `1` Igors spend the window no faster than an even pace. A seat with no `reserve` has `0`, which lets Igors fill the
+whole window, because spending early is not waste when the work is there.
+
+**A role may hold back more than its seat, never less.** A role's own `reserve` applies to every
+seat it draws on, and the larger of the seat's and the role's governs. With `frontend` at `0.3` and
+`generalist` at none on the same seat, `frontend` stops at its line and `generalist` takes what is
+left above it. A child role may raise the reserve it inherits, never lower it. That is a priority,
+not a guaranteed share: a `generalist` that always has work can crowd `frontend` out for most of a
+window, and the remedies are a seat only `frontend` may use, or more seats.
 
 ### Configuring seats
 
@@ -449,7 +519,8 @@ A seat is a Claude subscription, not an Igor: several Igors may use one, and one
 several. `token_env` names the environment variable holding that seat's token —
 the name, never the value, so the config is safe to commit. `token_file` (a path) and
 `token_command` (something to run and take stdout) name a token the same indirect way; a seat
-may set exactly one of the three. Obtaining a token and installing it is
+may set at most one of the three. A seat that sets none is used through the login of the machine
+the Igor runs on. Obtaining a token and installing it is
 [`docs/deployment.md`](docs/deployment.md#adding-a-seat-somebody-has-given-you), and
 [`docs/seats.md`](docs/seats.md) is the page to send whoever's subscription it is.
 
@@ -468,6 +539,8 @@ dedicated seats are spent.
 A role's `budget_share` is a **ceiling**, not a reservation: several roles may declare the same
 one, an idle role holds nothing back, and adding an Igor requires editing no other role. Each
 seat's reserve is enforced separately, so no ceiling however generous reaches a person's floor.
+A role's own `reserve` is the other way to rank roles on a shared seat, as the line
+[above](#the-reserve-as-a-line-that-moves-toward-the-reset) describes.
 
 ## What it costs, and what the numbers actually were
 

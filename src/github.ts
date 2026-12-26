@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { gh, ghPaginated, GhError } from './gh.js'
+import { gh, ghDated, ghPaginated, GhError } from './gh.js'
 
 const run = promisify(execFile)
 
@@ -70,6 +70,8 @@ export async function createBranchWithFiles(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
+  /** Called just before the branch is created. No reader sees what is written earlier. */
+  before?: () => Promise<void>,
 ): Promise<string> {
   const blobs: { path: string; mode: string; sha: string }[] = []
   for (const file of files) {
@@ -97,11 +99,31 @@ export async function createBranchWithFiles(
     JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
   )) as { sha: string }
 
+  await before?.()
   await gh(
     ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
     JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }),
   )
   return commit.sha
+}
+
+/** The pull requests made from a branch of this name, closed and merged ones included. */
+export async function pullRequestsFrom(repo: string, branch: string): Promise<{ state: string; head: { sha: string } }[]> {
+  const head = encodeURIComponent(`${repo.split('/')[0]}:${branch}`)
+  return (await gh(['api', `repos/${repo}/pulls?state=all&per_page=100&head=${head}`])) as { state: string; head: { sha: string } }[]
+}
+
+/**
+ * This branch's newest commit, and how many milliseconds ago it was made. The age is the date of
+ * GitHub's response less the commit's date, so this machine's clock does not matter. It is zero
+ * where either date is missing or the commit's is in the future.
+ */
+export async function branchTip(repo: string, branch: string): Promise<{ sha: string; age: number }> {
+  const { body, date } = await ghDated<{ sha: string; commit: { committer: { date: string } } }>([
+    'api', `repos/${repo}/commits/${encodeURIComponent(`heads/${branch}`)}`,
+  ])
+  const age = (date ?? NaN) - Date.parse(body.commit.committer.date)
+  return { sha: body.sha, age: age > 0 ? age : 0 }
 }
 
 /**
@@ -153,6 +175,8 @@ export async function commitOnBranch(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
+  /** Called just before the branch is moved. No reader sees what is written earlier. */
+  before?: () => Promise<void>,
 ): Promise<string> {
   const first = parents[0]
   if (first === undefined) throw new GitHubError('a commit on an existing branch needs a parent')
@@ -182,6 +206,7 @@ export async function commitOnBranch(
     JSON.stringify({ message, tree: tree.sha, parents: [...parents] }),
   )) as { sha: string }
 
+  await before?.()
   await gh(
     ['api', `repos/${repo}/git/refs/heads/${branch}`, '--method', 'PATCH', '--input', '-'],
     JSON.stringify({ sha: commit.sha }),
@@ -574,7 +599,8 @@ interface RawTree {
   tree: { path: string; type: string; sha: string }[]
 }
 
-async function tree(repo: string, sha: string): Promise<RawTree> {
+/** One tree, by its own sha or a commit's. Refuses one GitHub cut short. */
+export async function tree(repo: string, sha: string): Promise<RawTree> {
   const raw = (await gh([
     'api', `repos/${repo}/git/trees/${sha}`,
     '--jq', '{truncated, tree: [.tree[] | {path, type, sha}]}',
@@ -582,7 +608,7 @@ async function tree(repo: string, sha: string): Promise<RawTree> {
   if (raw.truncated) {
     throw new GitHubError(
       `the tree ${sha} in ${repo} is too large to read in one request — a short read of it would ` +
-        `report a path free that is there`,
+        `report a path absent that is there`,
     )
   }
   return raw

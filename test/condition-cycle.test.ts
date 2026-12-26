@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
-import type { Gate } from '../src/budget.js'
+import { budgetGate, type Gate, type Seat } from '../src/budget.js'
+import { boundsForSeats, type Observation } from '../src/capacity.js'
+import { noCapacity } from '../src/handoff.js'
 import type { Condition } from '../src/conditions.js'
 import type { Role } from '../src/role.js'
 
@@ -146,5 +148,107 @@ describe('an operator tells the four idle reasons apart from the record alone', 
   it('an empty queue writes no record at all', async () => {
     const rows = await record([], { budget: open, stopped: async () => undefined })
     expect(rows).toEqual([])
+  })
+
+  /**
+   * The gate as `igor serve` builds it, over seats whose usage cannot be read live and is taken
+   * from the observations recorded for them. A line is 100% less the reserve times the share
+   * of the window still left. At `NOW` half the week is left, so a reserve of 0.5 puts a week's
+   * line at 75%. `a` and `b` are read at 80%, past that line. `refused` holds a refusal of its
+   * week. Nothing has read `quiet`.
+   */
+  const gateOver = (ids: string[]): Gate => {
+    const seats: Seat[] = ids.map((id) => ({ id, reserve: 0.5, tokenEnv: 'T' }))
+    const resetsAt = new Date(NOW + 3.5 * 24 * 3_600_000).toISOString()
+    const row = (seat: string, window: 'session' | 'week', percentUsed: number, source: 'stream' | 'limit'): Observation => ({
+      at: ago(30), seat, window, percentUsed, source,
+      resetsAt: window === 'week' ? resetsAt : new Date(NOW + 3_600_000).toISOString(),
+    })
+    const observations = [
+      ...['a', 'b'].flatMap((id) => [row(id, 'session', 5, 'stream'), row(id, 'week', 80, 'stream')]),
+      row('refused', 'session', 5, 'stream'), row('refused', 'week', 100, 'limit'),
+    ].filter((o) => ids.includes(o.seat))
+    const now = new Date(NOW).toISOString()
+    return budgetGate(
+      { seats, pools: [{ id: 'p', seats: ids }] },
+      { name: 'web', seat: 'pool:p' },
+      seats.map((seat) => ({ seat, error: 'no subscription', unmeasured: true as const })),
+      [],
+      boundsForSeats(observations, [], seats, now),
+      now,
+    )
+  }
+  const held = async (ids: string[]) => {
+    const gate = gateOver(ids)
+    const rows = await record([candidate(1)], { budget: gate, stopped: async () => undefined })
+    const pool = rows[0]?.['heldPool'] as Parameters<typeof noCapacity>[0]
+    return { gate, pool, sentence: noCapacity(pool, NOW) }
+  }
+
+  // What the record says is which reason the pool is held for: holding back, or run out.
+  // @scenario seat-budget: The record says which
+  it('seats at their lines are a held pool that is holding back, not one that ran out', async () => {
+    const { gate, pool, sentence } = await held(['a', 'b'])
+    expect(pool).toMatchObject({
+      blocked: 'holding',
+      passedOver: [{ seat: 'a', verdict: 'holding' }, { seat: 'b', verdict: 'holding' }],
+    })
+    expect(gate.reason).toBe('every seat in "p" is holding back at its reserve line')
+    expect(sentence).toContain('is holding back its reserve, back around')
+    expect(sentence).not.toContain('used up')
+  })
+
+  // @scenario seat-budget: Seats passed over for different reasons are each named
+  it('a seat at its line and a refused seat are each named with their own reason', async () => {
+    const { gate, pool, sentence } = await held(['a', 'refused'])
+    expect(pool.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'refused', verdict: 'spent' }])
+    expect(sentence).toContain('no seat in the pool can take work — a is holding back its reserve; refused has run out. One is back')
+    expect(sentence).not.toContain('the budget')
+    expect(gate.reason).toMatch(/^no seat in "p" could be used: a — .*; refused — /)
+  })
+
+  // @scenario seat-budget: A seat nothing has read is named as unread
+  it('a seat at its line and a reserved seat nothing has read are each named with their own reason', async () => {
+    const { gate, pool, sentence } = await held(['a', 'quiet'])
+    expect(pool.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'quiet', verdict: 'unread' }])
+    expect(gate.reason).toMatch(/^no seat in "p" could be used: a — .*; quiet — /)
+    expect(sentence).toContain('a is holding back its reserve; nothing has read quiet')
+    expect(sentence).not.toContain('used up')
+  })
+
+  it('orders no seat against the one hour a mixed pool has', () => {
+    // The gate gives a pool one hour, the earliest return it knows. Here `a` ran out and named
+    // no return, so the hour would be `b`'s. Nothing says `a` is back later than that, so the
+    // sentence does not call `b` the first.
+    const sentence = noCapacity({
+      blocked: 'spent', resetAt: new Date(NOW + 17 * 3_600_000).toISOString(), resetApproximate: true,
+      passedOver: [{ seat: 'a', verdict: 'spent' }, { seat: 'b', verdict: 'holding' }],
+    }, NOW)
+    expect(sentence).toBe(
+      'no seat in the pool can take work — a has run out; b is holding back its reserve. ' +
+        'One is back around 2030-01-02 05:00 UTC (in about 17 hours)',
+    )
+    expect(noCapacity({
+      blocked: 'holding', passedOver: [{ seat: 'a', verdict: 'holding' }, { seat: 'b', verdict: 'unread' }],
+    }, NOW)).toBe('no seat in the pool can take work — a is holding back its reserve; nothing has read b. When one returns is not known')
+  })
+
+  it('a seat whose readings have all reset is recorded as unread, not as at its line or refused', async () => {
+    // Both of `a`'s readings are from before `NOW`'s windows began, so neither stands.
+    const seat: Seat = { id: 'a', reserve: 0.5, tokenEnv: 'T' }
+    const now = new Date(NOW).toISOString()
+    const old = (window: 'session' | 'week', percentUsed: number, source: 'stream' | 'limit'): Observation => ({
+      at: ago(60 * 24 * 9), seat: 'a', window, percentUsed, source, resetsAt: ago(60 * 24 * 8),
+    })
+    const gate = budgetGate(
+      { seats: [seat], pools: [{ id: 'p', seats: ['a'] }] },
+      { name: 'web', seat: 'pool:p' },
+      [{ seat, error: 'no subscription', unmeasured: true }],
+      [],
+      boundsForSeats([old('session', 100, 'limit'), old('week', 90, 'stream')], [], [seat], now),
+      now,
+    )
+    const rows = await record([candidate(1)], { budget: gate, stopped: async () => undefined })
+    expect(rows[0]?.['heldPool']).toMatchObject({ blocked: 'unread', passedOver: [{ seat: 'a', verdict: 'unread' }] })
   })
 })

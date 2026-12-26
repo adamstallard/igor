@@ -17,6 +17,12 @@ Type=simple
 User=igor
 WorkingDirectory=/srv/igor/lore
 
+# Igor's state directory, /var/lib/igor, which systemd creates and names in $STATE_DIRECTORY.
+# Seat probes run from directories under it. Mode 0711 lets other users pass through it but
+# not list it; without the second line systemd makes it 0755.
+StateDirectory=igor
+StateDirectoryMode=0711
+
 # Absolute paths, because a service inherits no shell. A version manager that puts node
 # under a per-shell directory will break here the first time it cleans that directory up;
 # point at a stable interpreter instead.
