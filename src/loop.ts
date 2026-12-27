@@ -1753,6 +1753,9 @@ export async function recordDecisions(
     report.condition === undefined &&
     !report.toClaim.some((c) => c.directed === true)
   ) return
+  // Both ages go on every entry, whatever its outcome. A person choosing which of the two an age
+  // limit should read needs both for the items that were let through as well as the rejected ones.
+  const decided = ({ id, ageDays, idleDays }: Candidate) => ({ item: id, ageDays, idleDays })
   await write(
     destination,
     DECISIONS_PATH,
@@ -1787,21 +1790,21 @@ export async function recordDecisions(
       ...(report.triageCostUnreported > 0 ? { triageCostUnreported: report.triageCostUnreported } : {}),
       ...(report.triageSeat === undefined ? {} : { seat: report.triageSeat }),
       decisions: [
-        ...report.skipped.map((s) => ({ item: s.candidate.id, stage: s.stage, outcome: 'skip', reason: s.reason })),
+        ...report.skipped.map((s) => ({ ...decided(s.candidate), stage: s.stage, outcome: 'skip', reason: s.reason })),
         // A catch-up is decided at the universal stage and reaches neither of the other two
         // lists, so without this it is the one decision a cycle makes and never records —
         // and the skip ratio the record exists to make determinable would be short by it.
         ...report.toCatchUp.map((c) => ({
-          item: c.candidate.id, stage: 'catch-up', outcome: 'proceed', reason: c.reason,
+          ...decided(c.candidate), stage: 'catch-up', outcome: 'proceed', reason: c.reason,
         })),
-        ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, reason: v.reason })),
+        ...report.verdicts.map((v) => ({ ...decided(v.candidate), stage: 'model', outcome: v.outcome, reason: v.reason })),
         // A directed item reaches no stage that records it, so it is named here.
         ...report.toClaim
           .filter((c) => c.directed === true)
-          .map((c) => ({ item: c.candidate.id, stage: 'directed', outcome: 'proceed', reason: c.reason })),
+          .map((c) => ({ ...decided(c.candidate), stage: 'directed', outcome: 'proceed', reason: c.reason })),
         // Recorded so the items are named rather than only counted, and as their own outcome:
         // reading one of these back as a skip would say triage decided something about it.
-        ...report.untriaged.map((u) => ({ item: u.candidate.id, stage: 'model', outcome: 'untriaged', reason: u.reason })),
+        ...report.untriaged.map((u) => ({ ...decided(u.candidate), stage: 'model', outcome: 'untriaged', reason: u.reason })),
       ],
       ...(report.failures.length > 0 ? { failures: report.failures.map((f) => f.entry) } : {}),
     },

@@ -581,7 +581,10 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(written['heldPool']).toMatchObject({ blocked: 'spent' })
     const decisions = written['decisions'] as { item: string; outcome: string; stage: string }[]
     expect(decisions).toEqual([
-      { item: 'github:o/r#7', stage: 'model', outcome: 'untriaged', reason: expect.stringContaining('no seat') },
+      {
+        item: 'github:o/r#7', ageDays: 0, idleDays: 0, stage: 'model', outcome: 'untriaged',
+        reason: expect.stringContaining('no seat'),
+      },
     ])
   })
 
