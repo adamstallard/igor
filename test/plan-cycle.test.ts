@@ -132,6 +132,15 @@ describe('a cycle that could not read the tracker', () => {
     const key = sourceKey({ tracker: 'github', repo: 'o/r', query: 'is:issue' })
     expect(stored.get(STATE_PATH)).toEqual({ watermarks: { [key]: { lastSeen: ago(40) } } })
   })
+
+  // @scenario work-discovery: A cold start is distinguishable in the record
+  it('records a first cycle as a cold start, and the next one as not', async () => {
+    stored.clear()
+    recorded.length = 0
+    await planCycle(deps([candidate(7, 40)], none), role(), { now: NOW, identity: 'igor-bot', triage })
+    await planCycle(deps([candidate(7, 40), candidate(8, 30)], none), role(), { now: NOW, identity: 'igor-bot', triage })
+    expect(recorded.map((r) => [r['coldStart'], r['fresh']])).toEqual([[true, 1], [false, 1]])
+  })
 })
 
 describe('one comment fetch per candidate', () => {

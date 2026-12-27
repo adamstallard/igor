@@ -8,7 +8,13 @@ const files = new Map<string, string>()
 const puts: { path: string; content: string; sha?: string }[] = []
 const reads: string[] = []
 
-class FakeGhError extends Error {}
+class FakeGhError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
+/** Set to make every read get no answer. */
+let down = false
 
 function shaOf(path: string): string {
   return `sha-${path}-${files.get(path)?.length ?? 0}`
@@ -16,6 +22,7 @@ function shaOf(path: string): string {
 
 function read(path: string, jq: string | undefined): unknown {
   reads.push(path)
+  if (down) throw new FakeGhError('HTTP 502', 502)
   const content = files.get(path)
   if (content !== undefined) {
     const encoded = Buffer.from(content, 'utf8').toString('base64')
@@ -23,7 +30,7 @@ function read(path: string, jq: string | undefined): unknown {
   }
   const prefix = `${path}/`
   const children = [...files.keys()].filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
-  if (children.length === 0) throw new FakeGhError('404')
+  if (children.length === 0) throw new FakeGhError('404', 404)
   // Returned in an order no reader may rely on.
   return children
     .map((p) => ({ name: p.slice(prefix.length), path: p, type: 'file' }))
@@ -50,7 +57,7 @@ vi.mock('../src/gh.js', () => ({
   },
 }))
 
-const { appendRecord, forgetSettledPartitions, partitionPath, readLog } = await import('../src/state.js')
+const { appendRecord, forgetSettledPartitions, partitionPath, readLog, readState } = await import('../src/state.js')
 const { parseNdjson } = await import('../src/budget.js')
 
 function at(iso: string): void {
@@ -62,8 +69,24 @@ beforeEach(() => {
   puts.length = 0
   reads.length = 0
   forgetSettledPartitions()
+  down = false
   vi.useFakeTimers()
   return () => vi.useRealTimers()
+})
+
+describe('reading a document the caller will write back', () => {
+  it('refuses to take an outage for an absent file, which every other caller may', async () => {
+    files.set('discovery.json', '{"watermarks":{}}')
+    down = true
+    expect(await readState('o/r', 'discovery.json')).toBeUndefined()
+    await expect(readState('o/r', 'discovery.json', undefined, 'refuse')).rejects.toThrow('HTTP 502')
+  })
+
+  it('takes a missing file, or one that is not JSON, for an absent one', async () => {
+    expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
+    files.set('discovery.json', '{"watermarks":')
+    expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
+  })
 })
 
 describe('partition paths', () => {

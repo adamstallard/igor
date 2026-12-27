@@ -194,12 +194,13 @@ interface SearchResult {
  */
 const PAGE_SIZE = 25
 const MIN_PAGE_SIZE = 5
+/** GitHub returns no more of a search than this, however many items match. */
+const SEARCH_LIMIT = 1000
 /**
- * Enough pages to reach GitHub's own 1000-result search cap, so truncation is always the
- * surface's rather than a limit of ours quietly hiding candidates. A query that actually
- * returns a thousand issues is a query needing narrowing, which `dry-run` is what surfaces.
+ * Enough pages to reach that limit at the smallest page size, so only GitHub ever cuts a result
+ * short, never this file.
  */
-const MAX_PAGES = Math.ceil(1000 / MIN_PAGE_SIZE)
+const MAX_PAGES = Math.ceil(SEARCH_LIMIT / MIN_PAGE_SIZE)
 
 export interface RawComment {
   body: string | null
@@ -418,11 +419,12 @@ export class GitHubTracker implements Tracker {
    * tracker's own language; narrowing is the job of predicates, where an org's conventions
    * live and where evaluation is free.
    */
-  async search(source: Source): Promise<Candidate[]> {
+  async search(source: Source, onCutOff?: () => void): Promise<Candidate[]> {
     const q = `repo:${source.repo} ${source.query}`.trim()
     const out: Candidate[] = []
     let after: string | undefined
     let size = PAGE_SIZE
+    let read = 0
     const now = Date.now()
 
     for (let page = 0; page < MAX_PAGES; page++) {
@@ -442,13 +444,19 @@ export class GitHubTracker implements Tracker {
         }
       }
 
+      read += data.search.nodes.length
       for (const node of data.search.nodes) {
         // Search over type ISSUE returns pull requests too; they arrive as empty selections.
         if (node && typeof node.number === 'number') out.push(normalizeIssue(source.repo, node, now))
       }
-      if (!data.search.pageInfo.hasNextPage) return out
+      if (!data.search.pageInfo.hasNextPage) {
+        // At the limit GitHub says there is no next page, whether or not more items match.
+        if (read >= SEARCH_LIMIT) onCutOff?.()
+        return out
+      }
       after = data.search.pageInfo.endCursor
     }
+    onCutOff?.()
     return out
   }
 

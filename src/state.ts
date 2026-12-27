@@ -37,7 +37,8 @@ async function createOrphanBranch(repo: string, branch: string): Promise<void> {
             '# igor state\n\nMachine-written. Watermarks, decisions, transcripts and budget\n' +
             'observations. Shares no history with `main` on purpose.\n\n' +
             'This is a **cache**: the tracker is the source of truth for what is claimed.\n' +
-            'Deleting this branch costs re-examination, never a duplicate claim.\n',
+            'Deleting this branch costs re-examination, and the items waiting for another triage\n' +
+            'call because theirs failed. It never costs a duplicate claim.\n',
         },
       ],
     }),
@@ -77,11 +78,17 @@ export async function readStateRaw(
   }
 }
 
-/** Returns undefined rather than throwing when absent — state is a cache, not a dependency. */
+/**
+ * Returns undefined rather than throwing when absent — state is a cache, not a dependency.
+ *
+ * A read that got no answer looks the same as an absent file, which would lose the file's content
+ * for a caller that writes back what it read. Such a caller passes `refuse`, and gets the error.
+ */
 export async function readState<T>(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
+  unanswered: 'absent' | 'refuse' = 'absent',
 ): Promise<T | undefined> {
   try {
     const file = (await ghJson([
@@ -91,7 +98,10 @@ export async function readState<T>(
       '{content}',
     ])) as { content: string }
     return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T
-  } catch {
+  } catch (error) {
+    // A missing file is a 404. Content that is not JSON holds nothing a caller could keep, so
+    // writing over it loses nothing.
+    if (unanswered === 'refuse' && error instanceof GhError && error.status !== 404) throw error
     return undefined
   }
 }

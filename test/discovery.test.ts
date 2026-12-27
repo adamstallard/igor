@@ -130,7 +130,7 @@ describe('watermark', () => {
 describe('a mark stops short of what nobody looked at', () => {
   const result = (candidates: Candidate[], lastSeen: string) =>
     ({ source, key: sourceKey(source), candidates, returned: candidates.length, fresh: candidates,
-      watermark: { lastSeen }, coldStart: false, at: '' })
+      watermark: { lastSeen }, carrying: [], cutOff: false, coldStart: false, at: '' })
 
   it('pulls the mark just below the oldest unexamined item', () => {
     // Nothing is going to touch that item, so a mark past it drops it from the pool for good.

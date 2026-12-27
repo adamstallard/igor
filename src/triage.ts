@@ -103,6 +103,17 @@ export interface TriageResponse {
 }
 
 /**
+ * The program that makes a call could not be started, so the model was never asked about the item.
+ * Kept apart from a call that failed because the item is treated differently: this failure never makes
+ * the cycle carry it, and it holds its source's mark as it does when no seat can pay.
+ */
+export class CallNotMadeError extends TriageError {
+  constructor(cause: unknown) {
+    super(`claude could not be started: ${messageOf(cause)}`, undefined, { cause })
+  }
+}
+
+/**
  * Where an envelope stops being untrusted text.
  *
  * The CLI's JSON is not a contract — a cost has arrived as a string — and a wrong-typed field
@@ -156,27 +167,31 @@ function runClaude(
   env?: NodeJS.ProcessEnv,
 ): Promise<TriageResponse> {
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      'claude',
-      [
-        '-p',
-        prompt,
-        '--model',
-        model,
-        '--output-format',
-        'json',
-        '--system-prompt',
-        system,
-        // Triage is pure classification. Denying tools removes their definitions from the
-        // preamble and removes any path from a steered classifier to an action.
-        '--allowed-tools',
-        '',
-        '--exclude-dynamic-system-prompt-sections',
-      ],
-      // Written out by the caller rather than inherited, same as the worker: triage spends
-      // whichever seat the budget gate chose, not whatever login is ambient on the machine.
-      { stdio: ['ignore', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) },
-    )
+    const args = [
+      '-p',
+      prompt,
+      '--model',
+      model,
+      '--output-format',
+      'json',
+      '--system-prompt',
+      system,
+      // Triage is pure classification. Denying tools removes their definitions from the
+      // preamble, and an item whose text manipulates the model cannot make it act.
+      '--allowed-tools',
+      '',
+      '--exclude-dynamic-system-prompt-sections',
+    ]
+    let child
+    try {
+      // The environment is written out by the caller rather than inherited, same as the worker:
+      // triage spends whichever seat the budget gate chose, not whatever login is ambient on the
+      // machine.
+      child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) })
+    } catch (error) {
+      // Some reasons a program cannot start are thrown here, and the rest arrive as `error` below.
+      return reject(new CallNotMadeError(error))
+    }
     // A StringDecoder on each pipe, so a multi-byte character split across chunks arrives whole.
     // Decoded per chunk it becomes replacement characters and nothing fails: the envelope still
     // parses, and stderr is read as text either way. A failing call's reason comes from whichever
@@ -189,7 +204,8 @@ function runClaude(
     let err = ''
     child.stdout.on('data', (c) => (out += c))
     child.stderr.on('data', (c) => (err += c))
-    child.on('error', reject)
+    const started = child.pid !== undefined
+    child.on('error', (error) => reject(started ? error : new CallNotMadeError(error)))
     child.on('close', (code, signal) => {
       if (code === 0) {
         try {

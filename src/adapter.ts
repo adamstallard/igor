@@ -170,7 +170,12 @@ export interface Tracker {
   /** Who this Igor is on this surface, for claiming and for reading its own claim back. */
   identity(): Promise<string>
 
-  search(source: Source): Promise<Candidate[]>
+  /**
+   * What the source's query returns now. `onCutOff` is called where more may match than this
+   * returned. Without that call, an item missing from the result no longer matches the query. With
+   * it, the item may still match.
+   */
+  search(source: Source, onCutOff?: () => void): Promise<Candidate[]>
 
   /**
    * Expresses a claim by setting the holder field. Returns what the surface recorded, read back,
