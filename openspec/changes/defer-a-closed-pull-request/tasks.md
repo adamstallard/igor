@@ -9,7 +9,8 @@
       comes with the timeline read triage already makes; each further page is a request of its
       own, made only for an item with more than 20 cross-references
 - [ ] 1.2 Do this only for a candidate, after the skips for a closed item, for an item another
-      party holds and for work in flight
+      party holds and for work in flight, and post no question while a stop directed at the Igor
+      holds on the item
 - [ ] 1.3 Post the question without a claim, and not in a cycle where the budget gate, asked
       whether the role has a seat, names none. Until it
       is posted, the close alone keeps the item from being worked, and a failed post is retried
@@ -40,6 +41,8 @@
         label is not on the issue), or gone, as when it was deleted or moved to another repository.
         While the item has somebody else's open pull request, the close stays stored and nothing is
         asked.
+      - **Where nothing is searched:** a repository whose candidates `visibility-guard` keeps the
+        Igor from working this cycle. Its floor and numbers stay as they were.
       - **With no floor stored,** the scan stops at the look-back window discovery uses on a first
         run.
       - **A `--plan` preview** writes neither the floor nor the numbers.
@@ -158,8 +161,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.8 A question that fails to post every cycle does not stop the search's floor from moving,
       and its item is still considered; a search with no floor stored stops at the look-back window
 
-- [ ] 5.9 A close on an item with somebody else's open pull request is asked about once that pull
-      request closes, and a close whose pull request is reopened before the question is posted is dropped
+- [ ] 5.9 A cycle does not search a repository whose candidates `visibility-guard` keeps the Igor
+      from working, and writes nothing about its closes; a stop holds the question back until it is
+      lifted; a close whose item was deleted or moved is dropped
+- [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
+      pull request is closed without merging, and a close whose pull request is reopened before the question is posted is dropped
 
 ## 6. Docs
 

@@ -5,8 +5,7 @@
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
 merged, the Igor SHALL NOT work the item until a reply or edit that *Only a writer answers a
 deferral* accepts follows the close, and until then SHALL ask on the item what the close meant, once
-per such pull request. It SHALL read both from the item, never from the record of handed-back items.
-A close does not say why, and a retry would re-propose what the reviewer just closed.
+per such pull request. A close does not say why, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -34,12 +33,6 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
   after it other than by naming the Igor in the holder field
 - **THEN** the item goes through triage like any other candidate, and is worked if triage accepts
   it, although the closed pull request is still linked to it
-
-#### Scenario: A lost record does not restart it
-
-- **WHEN** the record of handed-back items, `deferred.json`, is missing or pruned, and nothing
-  has answered the deferral since the close
-- **THEN** the item is not worked again, and the question is not asked again
 
 #### Scenario: A question that could not be posted is posted later
 
@@ -79,6 +72,25 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
 - **WHEN** the item itself is closed
 - **THEN** it leaves discovery, and nothing is asked
 
+### Requirement: The item itself shows whether a close was answered
+
+The Igor SHALL read from the item, never from the record of handed-back items, whether anything has
+answered since its pull request was closed, and whether it has already asked about that pull
+request.
+
+#### Scenario: A lost record does not restart it
+
+- **WHEN** the Igor has asked about the close and nothing has answered since, and the record of
+  handed-back items, `deferred.json`, is then lost or pruned
+- **THEN** the item is not worked again, and the question is not asked again
+
+#### Scenario: A reply before the question leaves nothing to ask
+
+- **WHEN** someone with write access replies on the item after the close, before the Igor has posted
+  its question
+- **THEN** the Igor does not post the question, and the item goes through triage like any other
+  candidate
+
 ### Requirement: A closed pull request brings its item back to triage
 
 Each cycle, the Igor SHALL search for its own pull requests closed without merging that no earlier
@@ -102,6 +114,8 @@ find.
 
 - **WHEN** the Igor's pull request was closed without merging just before a search, but GitHub
   shows the close only after that search has run
+- **AND** the close's timestamp is at most 150 seconds older than the newest update the search saw,
+  a margin well past the longest delay measured on GitHub
 - **THEN** a later search still finds that close, and the Igor asks about it
 
 #### Scenario: A preview leaves the search where it was
@@ -140,6 +154,11 @@ item someone else holds is not claimed* counts it.
 - **WHEN** a close is found, and its item is closed or held by someone else, or its pull request has
   been reopened
 - **THEN** no question is asked, and the close no longer brings the item back to triage
+
+#### Scenario: A close on an item that is gone is dropped
+
+- **WHEN** a close is found, and its item has been deleted or moved to another repository
+- **THEN** no question is asked, and later cycles do not consider that item for the close
 
 #### Scenario: A close waits while somebody else's pull request is open
 
@@ -180,6 +199,39 @@ run does not face the whole backlog* sets.
 - **WHEN** a close from before the look-back window was never asked about, and its item later
   becomes a candidate through discovery
 - **THEN** the item is not worked, and the Igor asks its question
+
+### Requirement: Losing the record of closes may leave one unasked
+
+Where the record of the Igor's searches for closes is lost, the Igor SHALL ask about a close older
+than the look-back window only once the close's item next becomes a candidate. This is an exception to
+`work-discovery`'s *State is a cache and correctness never depends on it*.
+
+#### Scenario: A lost record forgets an old close that was never asked about
+
+- **WHEN** the question about a close older than the look-back window has not been posted, and the
+  record of searches is lost
+- **THEN** the next search does not find that close, and nothing is asked
+- **AND** the item is still not worked, since the item itself shows that nothing answered the close
+
+### Requirement: No search for closes in a repository Igor may not work
+
+In a cycle where `visibility-guard` keeps the Igor from working a repository's candidates, the Igor
+SHALL NOT search that repository for closes or record anything about its closes, because the record
+would show a private repository's activity on the state branch of a public lore store.
+
+#### Scenario: A private repository's closes stay off a public store
+
+- **WHEN** the lore store is made public while the Igor runs, and the Igor's pull request in a
+  private repository is then closed without merging
+- **THEN** no cycle searches that repository or writes that pull request's number to the state
+  branch while the store stays public
+
+#### Scenario: A close passed over is found later
+
+- **WHEN** a pull request was closed without merging while its repository was not searched, and the
+  store is then made private
+- **THEN** the next search of that repository covers the time since its last search, and finds the
+  close
 
 ### Requirement: A restarted item does not publish onto a closed pull request's branch
 
@@ -223,6 +275,20 @@ due, the Igor SHALL consult the gate for the question itself.
 - **WHEN** the closed pull request's item is the cycle's only candidate, so that it is held before
   the model stage and no candidate reaches it, and the budget gate names a seat for the role
 - **THEN** the question is posted
+
+### Requirement: The question about a closed pull request waits out a stop
+
+While a stop directed at the Igor holds on an item, the Igor SHALL NOT post its question about a
+closed pull request there, because a stop tells it to leave the item alone.
+
+#### Scenario: A reviewer says stop and closes the pull request
+
+- **WHEN** someone stops the Igor on an item, and the Igor's pull request for it is closed without
+  merging
+- **THEN** the Igor asks nothing while the stop holds, which `work-claiming`'s *What follows a stop
+  is read from the tracker, not from a second command* decides
+- **AND** once the stop no longer holds, the Igor asks its question, unless a writer's reply or edit
+  since the close, a go-ahead included, has already answered
 
 ### Requirement: Only a writer answers a deferral
 
