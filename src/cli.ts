@@ -36,6 +36,7 @@ import { TriageError } from './triage.js'
 import {
   BudgetError, budgetGate, loadLog, percent, readAllSeats, renderBudget, renderCredentials, runsOf,
 } from './budget.js'
+import { failureLine } from './failure.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
 import { wire } from './wiring.js'
@@ -367,7 +368,7 @@ function conditionLines(report: CycleReport): string[] {
 
 function renderCycle(report: CycleReport, verbose: boolean): string {
   const out: string[] = []
-  for (const f of report.failures) out.push(`  ! ${f}`)
+  for (const f of report.failures) out.push(`  ! ${failureLine(f)}`)
   out.push(
     `${report.returned} returned, ${report.fresh} fresh${report.coldStart ? ' (cold start)' : ''}, ` +
       `${report.skippedUniversal} closed, busy or held, ${report.skippedLane} out of lane, ` +
@@ -657,7 +658,7 @@ program
                 `${e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
             )
             for (const line of [...conditionLines(e.report), ...untriagedLines(e.report)]) say(`  ${line}`)
-            for (const f of e.report.failures) say(`  ! ${f}`)
+            for (const f of e.report.failures) say(`  ! ${failureLine(f)}`)
             break
           }
           case 'working':

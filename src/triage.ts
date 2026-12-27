@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { Candidate } from './adapter.js'
+import { endedAs, messageOf } from './failure.js'
 import type { Verdict } from './predicate.js'
 
 /**
@@ -33,8 +34,12 @@ export class TriageError extends Error {
   constructor(
     message: string,
     readonly response?: TriageResponse,
+    /** All but `cause` become fields of the error, which `failureOf` reads by these names. */
+    more: { cause?: unknown; status?: number; kind?: string; exit?: number; signal?: string } = {},
   ) {
-    super(message)
+    const { cause: _cause, ...identity } = more
+    super(message, more)
+    Object.assign(this, identity)
   }
 }
 
@@ -93,6 +98,8 @@ export interface TriageResponse {
   /** Undefined where the envelope declined to say. Never a zero standing in for silence. */
   costUsd?: number
   isError: boolean
+  /** The HTTP status and the kind of error, where the call was refused and the CLI named them. */
+  refusal?: { status?: number; kind?: string }
 }
 
 /**
@@ -107,20 +114,27 @@ export function parseEnvelope(out: string): TriageResponse {
   let raw: unknown
   try {
     raw = JSON.parse(out)
-  } catch {
-    throw new TriageError(`claude returned unparseable output: ${out.slice(0, 200)}`)
+  } catch (error) {
+    throw new TriageError(`claude returned unparseable output: ${out.slice(0, 200)}`, undefined, { cause: error })
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new TriageError(`claude returned no envelope object: ${out.slice(0, 200)}`)
   }
   const envelope = raw as Record<string, unknown>
   const cost = envelope['total_cost_usd']
+  const status = envelope['api_error_status']
+  const kind = envelope['api_error_type']
+  const refusal = {
+    ...(typeof status === 'number' ? { status } : {}),
+    ...(typeof kind === 'string' ? { kind } : {}),
+  }
   return {
     ...(typeof envelope['result'] === 'string' ? { result: envelope['result'] } : {}),
     ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost } : {}),
     // Truthy, which is what the reader below this already did with the raw flag: a value in a
     // shape this does not recognise is a reason to distrust the envelope it came in.
     isError: Boolean(envelope['is_error']),
+    ...(Object.keys(refusal).length === 0 ? {} : { refusal }),
   }
 }
 
@@ -176,12 +190,12 @@ function runClaude(
     child.stdout.on('data', (c) => (out += c))
     child.stderr.on('data', (c) => (err += c))
     child.on('error', reject)
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       if (code === 0) {
         try {
           return resolve(parseEnvelope(out))
         } catch (error) {
-          return reject(error instanceof Error ? error : new Error(String(error)))
+          return reject(error)
         }
       }
       // A failing call often states why in its own envelope and then exits non-zero — an
@@ -194,7 +208,12 @@ function runClaude(
       } catch {
         // Stdout held no envelope, so stderr and the code are the whole of what was said.
       }
-      reject(new TriageError(envelope?.result?.trim() || err.trim() || `claude exited ${code}`, envelope))
+      reject(
+        new TriageError(envelope?.result?.trim() || err.trim() || `claude exited ${code}`, envelope, {
+          ...envelope?.refusal,
+          ...endedAs({ exit: code, signal }),
+        }),
+      )
     })
   })
 }
@@ -214,7 +233,7 @@ export function parseVerdict(text: string): { inLane: boolean; reason: string } 
 /** The verdict a normalized response carries, or the reason it carries none. */
 function verdictOf(candidate: Candidate, response: TriageResponse): Verdict {
   if (response.isError || response.result === undefined) {
-    throw new TriageError(`triage failed for ${candidate.id}`)
+    throw new TriageError(`triage failed for ${candidate.id}`, undefined, response.refusal)
   }
   const { inLane, reason } = parseVerdict(response.result)
   return { outcome: inLane ? 'proceed' : 'skip', stage: 'model', reason }
@@ -270,7 +289,7 @@ export async function triageBatch(
         if (error.response.costUsd === undefined) costUnreported += 1
         else costUsd += error.response.costUsd
       }
-      failures.push({ candidate, error: error instanceof Error ? error : new Error(String(error)) })
+      failures.push({ candidate, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }
   }
   return { results, costUsd, costUnreported, failures }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, Comment, HolderSetting, Tracker } from '../src/adapter.js'
+import type { CycleFailure } from '../src/failure.js'
 import type { Role } from '../src/role.js'
 import { findDirected } from '../src/loop.js'
 import { claimMessage, inFlightNotice, waitingNotice, takeClaim } from '../src/claiming.js'
@@ -26,7 +27,7 @@ describe('a stop on a handed-over item that no receipt answered', () => {
       { author: 'bob', at: '2026-10-10T10:05:00Z', body: 'stop', accounts: {} },
       { author: ME, at: '2026-10-10T10:05:40Z', body: inFlightNotice(role, '#5', pr.url), accounts: {} },
     ]
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(tracker([item(1, { inFlight: pr } as any)], () => person, () => said), role, ME, holding, report)
     expect(report.failures).toEqual([])
     expect(show(r).stopped).toBe(1)
@@ -36,7 +37,7 @@ describe('a stop on a handed-over item that no receipt answered', () => {
       { author: ME, at: '2026-10-10T10:05:00Z', body: waitingNotice(role, ['igor:backend']), accounts: {} },
       { author: 'bob', at: '2026-10-10T10:05:00Z', body: 'stop', accounts: {} },
     ]
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(tracker([item(1, { holders: ['igor:frontend', 'igor:backend'] })], () => person, () => said), role, ME, holding, report)
     expect(report.failures).toEqual([])
     expect(show(r).stopped).toBe(1)
@@ -58,7 +59,7 @@ describe('a stop on a handed-over item that no receipt answered', () => {
     const claim = await takeClaim(t, item(1), role, ME, { directed: true, now: () => claimAt, wait: async () => {} })
     void claim
     const said = comments.map((c) => ({ author: c.user.login, at: c.created_at, body: c.body, accounts: {} }))
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(tracker([item(1)], () => person, () => said), role, ME, holding, report)
     expect(report.failures).toEqual([])
     expect(show(r).stopped).toBe(1)
@@ -68,7 +69,7 @@ describe('a stop on a handed-over item that no receipt answered', () => {
       { author: ME, at: '2026-10-10T10:01:00Z', body: waitingNotice(role, ['igor:backend']), accounts: {} },
       { author: 'adam', at: '2026-10-10T10:05:00Z', body: 'stop @igor-backend, frontend will take this', accounts: IGORS },
     ]
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(tracker([item(1, { holders: ['igor:frontend', 'igor:backend'] })], () => person, () => said), role, ME, holding, report)
     expect(report.failures).toEqual([])
     expect(show(r).stopped).toBe(0)
@@ -78,7 +79,7 @@ describe('a stop on a handed-over item that no receipt answered', () => {
       { author: ME, at: '2026-10-10T10:01:00Z', body: waitingNotice(role, ['igor:backend']), accounts: {} },
       { author: 'adam', at: '2026-10-10T10:05:00Z', body: 'stop @igor-backend, frontend will take this', accounts: {} },
     ]
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(tracker([item(1, { holders: ['igor:frontend', 'igor:backend'] })], () => person, () => said), role, ME, holding, report)
     expect(report.failures).toEqual([])
     expect(show(r).stopped).toBe(1)

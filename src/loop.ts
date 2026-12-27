@@ -9,12 +9,13 @@ import {
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
+import { failureOf, type CycleFailure } from './failure.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
+  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState, sourceKey,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
@@ -778,6 +779,8 @@ export interface CycleReport {
   skippedStopped: number
   /** Dropped unasked because the tracker stopped answering, which is not a stop. */
   skippedUnreadable: number
+  /** The first error met while reading comments, for the failure entry that counts `skippedUnreadable`. */
+  unreadable?: { fault: unknown }
   triaged: number
   /**
    * Candidates that reached the model stage and were never asked about, because nothing could
@@ -845,7 +848,8 @@ export interface CycleReport {
   triageCostUnreported: number
   /** The seat the cost above was drawn from. Undefined where budget is unenforced or exhausted. */
   triageSeat?: string
-  failures: string[]
+  /** Faults of the cycle's own. Only `entry` of each is written to the state branch. */
+  failures: CycleFailure[]
   coldStart: boolean
 }
 
@@ -954,7 +958,7 @@ export async function planCycle(
   const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
 
   for (const failure of failures) {
-    report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
+    report.failures.push(failureOf(`the query of source ${sourceKey(failure.source)} failed`, failure.error))
   }
 
   const survivors: Candidate[] = []
@@ -1045,7 +1049,9 @@ export async function planCycle(
   // of the oldest rotting artifact and re-read every item newer than it on the next cycle.
   // Holding it buys nothing either way: a stale artifact is found by scanning everything the
   // query returned, which the mark does not bound.
-  const asked: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'> = {
+  const asked: Pick<
+    CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable' | 'unreadable'
+  > = {
     skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0,
   }
   // A catch-up on an item a person handed over since its stop is a go-ahead, so the stop gate is
@@ -1080,6 +1086,7 @@ export async function planCycle(
   report.skippedStopped += asked.skippedStopped
   report.skippedDeferred += asked.skippedDeferred
   report.skippedUnreadable += asked.skippedUnreadable
+  if (asked.unreadable !== undefined) report.unreadable = asked.unreadable
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
@@ -1101,7 +1108,7 @@ export async function planCycle(
   // untriaged, which holds the discovery watermark below them, and the directed ones and the
   // catch-ups are found again next cycle, so dropping them here loses nothing.
   const condition = await options.stopped?.().catch((error: unknown) => {
-    report.failures.push(`could not read conditions: ${error instanceof Error ? error.message : String(error)}`)
+    report.failures.push(failureOf('could not read whether a condition stops this role', error))
     return undefined
   })
   if (condition !== undefined) {
@@ -1131,7 +1138,8 @@ export async function planCycle(
       try {
         env = await workerEnv(gate?.token, process.env, gate?.seat)
       } catch (error) {
-        report.failures.push(`triage: ${error instanceof Error ? error.message : String(error)}`)
+        const seat = gate?.seat === undefined ? 'the chosen seat' : `seat "${gate.seat}"`
+        report.failures.push(failureOf(`could not read the credential of ${seat} before triage`, error))
       }
       if (env === undefined) {
         // A seat was named and its credential did not resolve, so no call is made here either.
@@ -1154,7 +1162,7 @@ export async function planCycle(
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
         }
         for (const { candidate, error } of batch.failures) {
-          report.failures.push(`${candidate.native}: ${error.message.slice(0, 80)}`)
+          report.failures.push(failureOf(`the triage call about ${candidate.id} failed`, error))
         }
       }
     }
@@ -1162,7 +1170,10 @@ export async function planCycle(
 
   if (report.skippedUnreadable > 0) {
     report.failures.push(
-      `${deps.tracker.name}: could not read comments, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
+      failureOf(
+        `could not read comments on ${deps.tracker.name}, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
+        report.unreadable?.fault,
+      ),
     )
   }
 
@@ -1226,9 +1237,7 @@ export async function planCycle(
     // Not worth failing a cycle over, but a write that vanishes silently leaves nobody able to
     // say afterwards what this cycle decided — so it is reported like any other cycle failure.
     await recordDecisions(deps.destination, role, report).catch((error: unknown) => {
-      report.failures.push(
-        `could not record decisions: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      report.failures.push(failureOf("could not write this cycle's record", error))
     })
   }
   return report
@@ -1318,7 +1327,7 @@ export async function dropDeferred(
   survivors: readonly Candidate[],
   deferrals: DeferralState,
   identity: string,
-  report: Pick<CycleReport, 'skipped' | 'skippedDeferred'>,
+  report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'unreadable'>,
   wanted = Infinity,
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
@@ -1332,7 +1341,8 @@ export async function dropDeferred(
     let spoken
     try {
       spoken = await tracker.commentsSince(candidate, entry.at)
-    } catch {
+    } catch (error) {
+      report.unreadable ??= { fault: error }
       kept.push(candidate)
       continue
     }
@@ -1408,7 +1418,7 @@ export async function dropStopped(
   survivors: readonly Candidate[],
   cooldownMinutes: number,
   identity: string,
-  report: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedUnreadable'>,
+  report: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedUnreadable' | 'unreadable'>,
   now: number,
   wanted = Infinity,
   /** How the tracker's holder field shows this Igor, for who else holds an item. */
@@ -1427,7 +1437,8 @@ export async function dropStopped(
     let spoken: Comment[]
     try {
       spoken = await tracker.commentsSince(candidate, window)
-    } catch {
+    } catch (error) {
+      report.unreadable ??= { fault: error }
       // The rest of the cycle goes down with this item, unasked. A tracker that will not
       // answer cannot be claimed on either, so a request apiece would buy nothing — and the
       // likeliest reason it stopped answering is a rate limit these requests are feeding.
@@ -1515,7 +1526,7 @@ export async function findDirected(
     try {
       found = await tracker.directed(repo)
     } catch (error) {
-      report.failures.push(`${repo}: could not look for items handed to ${holding.holder}: ${why(error)}`)
+      report.failures.push(failureOf(`could not look for items handed to ${holding.holder} in ${repo}`, error))
       continue
     }
     for (const candidate of found) {
@@ -1575,7 +1586,7 @@ export async function findDirected(
           candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
         })
       } catch (error) {
-        report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
+        report.failures.push(failureOf(`could not read who handed ${candidate.id} to ${holding.holder}`, error))
       }
     }
   }
@@ -1599,8 +1610,6 @@ export async function honourIdleStop(
   await tracker.report(candidate, stopReceipt(role, verdict, own)).catch(() => undefined)
   if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
 }
-
-const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 export const DECISIONS_PATH = 'decisions.ndjson'
 
@@ -1680,7 +1689,7 @@ export async function recordDecisions(
         // reading one of these back as a skip would say triage decided something about it.
         ...report.untriaged.map((u) => ({ item: u.candidate.id, stage: 'model', outcome: 'untriaged', reason: u.reason })),
       ],
-      ...(report.failures.length > 0 ? { failures: report.failures } : {}),
+      ...(report.failures.length > 0 ? { failures: report.failures.map((f) => f.entry) } : {}),
     },
     `Triage decisions for ${role.name}`,
   )

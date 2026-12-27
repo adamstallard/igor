@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, Comment, HolderSetting, Tracker } from '../src/adapter.js'
+import { failureLine, type CycleFailure } from '../src/failure.js'
 import type { Role } from '../src/role.js'
 import { findDirected, honourIdleStop } from '../src/loop.js'
 import { claimMessage, inFlightNotice, stopReceipt, waitingNotice } from '../src/claiming.js'
@@ -69,10 +70,10 @@ describe('items a person handed to this Igor', () => {
 
   it('reports a source it could not search and carries on', async () => {
     const t = { ...tracker([], () => person), directed: async () => { throw new Error('502') } } as unknown as Tracker
-    const report = { failures: [] as string[] }
+    const report = { failures: [] as CycleFailure[] }
     const r = await findDirected(t, role, ME, holding, report)
     expect(r.directed).toEqual([])
-    expect(report.failures[0]).toMatch(/could not look for items handed to igor:frontend: 502/)
+    expect(failureLine(report.failures[0]!)).toBe('could not look for items handed to igor:frontend in o/r: 502')
   })
 })
 

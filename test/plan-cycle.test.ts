@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, InFlight, Source, Tracker } from '../src/adapter.js'
+import { failureLine } from '../src/failure.js'
+import type { CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 
 /**
@@ -65,6 +67,9 @@ function deps(items: Candidate[], unreadable: (c: Candidate) => boolean) {
   return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
 }
 
+/** What a person watching the cycle would read about its failures. */
+const lines = (report: CycleReport): string => report.failures.map(failureLine).join('\n')
+
 const none = () => false
 const all = () => true
 
@@ -91,7 +96,7 @@ describe('a cycle that could not read the tracker', () => {
     expect(first.skippedUnreadable).toBe(3)
     expect(first.toClaim).toEqual([])
     // Visible, rather than three items quietly missing from a healthy-looking cycle.
-    expect(first.failures.join(' ')).toContain('comments')
+    expect(lines(first)).toContain('comments')
 
     const second = await planCycle(deps(items, none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(second.fresh).toBe(3)
@@ -374,8 +379,8 @@ describe('a cycle whose decisions could not be recorded', () => {
     })
 
     expect(report.toClaim).toHaveLength(1)
-    expect(report.failures.join(' ')).toMatch(/could not record decisions/)
-    expect(report.failures.join(' ')).toContain('state branch is unreachable')
+    expect(lines(report)).toMatch(/could not write this cycle's record/)
+    expect(lines(report)).toContain('state branch is unreachable')
   })
 })
 
@@ -621,7 +626,7 @@ describe('a seat the gate named and nothing could read', () => {
 
     expect(calls).toBe(0)
     expect(report.untriaged.map((u) => u.candidate.id)).toEqual(items.map((i) => i.id))
-    expect(report.failures.join(' ')).toContain('triage:')
+    expect(lines(report)).toContain('could not read the credential of seat "seat-2"')
     expect(mark()).toBe(new Date(NOW - 50 * 60000 - 1).toISOString())
   })
 

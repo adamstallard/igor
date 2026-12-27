@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
+import { messageOf } from './failure.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -141,7 +142,7 @@ export async function discover(
     try {
       results.push(await discoverSource(tracker, source, state, now))
     } catch (error) {
-      failures.push({ source, error: error instanceof Error ? error : new Error(String(error)) })
+      failures.push({ source, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }
   }
   return { results, failures }
