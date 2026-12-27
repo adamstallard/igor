@@ -22,7 +22,7 @@ proposals, which approving the change approves.
    was written leaves it wrong (#91).
 3. **At start, the check covers every repository the role's sources name, and a mismatch refuses
    the start, naming both repositories** (Adam). An `igor run` or `igor serve` process serves
-   one role, so refusing the role refuses the start: `igor serve` exits with status 78, under
+   one role, so refusing the role refuses the start: the process exits with status 78, under
    #82's *A process that refuses to start exits with status 78*.
 4. **A candidate from a private repository, while the store is public, is skipped, and a
    read-cleared condition names both repositories** (Adam). The candidate is skipped before
@@ -31,8 +31,8 @@ proposals, which approving the change approves.
    condition is #171's kind, *A read-cleared condition opens on a failing read and clears on a
    passing one*, with the cure key `repo:<owner>/<name>:visibility` naming the worked
    repository. A candidate's repository is the code-host repository its run works: for a GitHub
-   item, the item's own, which may differ from the one its source names (task 0.2 measures
-   whether a source's query can return such an item).
+   item, the item's own, which may differ from the one its source names, since a source's query
+   can hold a second `repo:` qualifier.
 5. **A visibility change while Igor runs is caught at the next read** (Adam): a repository made
    private, or a store made public. At every cycle the code reads the store's visibility, the
    visibility of each repository a candidate comes from, and that of each repository with an
@@ -89,7 +89,8 @@ guards lore entries only, and trusts a `publicStore` setting that can be out of 
 ## What Changes
 
 - New capability `visibility-guard`: the comparison, the start check, the per-candidate skip and
-  its condition, the read before a state-branch write, and `igor doctor`'s report.
+  its condition, the check of an item a person names, the reads before a run publishes and before
+  text about an item is written to the state branch, and `igor doctor`'s report.
 - `src/github.ts` gains a read of a repository's `visibility` as the App.
 
 ## Capabilities

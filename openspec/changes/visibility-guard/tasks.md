@@ -4,12 +4,10 @@
       lines name, and archive it after they have archived. They are
       `read-seat-windows-from-the-stream` (#143), `check-a-lore-repository` (#113), `seat-files`
       (#171) and `stopped-scope-visible` (#82); each number is the change's pull request.
-- [ ] 0.2 Measure whether a source's query can return an item of a repository other than the
-      source's `repo`: on `main`, `src/github-adapter.ts` prefixes every query with
-      `repo:<source.repo>`, and `normalizeIssue` sets each candidate's repository from the
-      source. Run a query holding a second `repo:` qualifier and record the result in this
-      change's `design.md`. Either way, read the candidate's repository from the item's own URL
-      or repository field, so the check never trusts the source's `repo`
+- [ ] 0.2 In `src/github-adapter.ts`, set each candidate's repository from the item's own
+      `repository` field, not from the source's `repo`. A query can hold a second `repo:`
+      qualifier, and GitHub then returns items of both: on 2026-12-27 the first 100
+      results of such a search held 82 items of `cli/cli` and 18 of `actions/checkout`
 
 ## 1. Reading a visibility
 
@@ -27,10 +25,10 @@
 - [ ] 2.1 In `actAsApp` (`src/cli.ts`), after `startApp`'s check that the App can act on every
       repository the role works, and before discovery, compare the
       store with every repository in `role.sources`. On a mismatch, refuse to start, naming the
-      private repository and the store: through #82's refusal path (exit 78) for `igor serve`,
-      and with a non-zero exit for `igor run`
-- [ ] 2.2 A visibility read GitHub does not answer ends `igor serve`'s start as #82's rule for an
-      unanswered start check says (exit 1), and ends `igor run`'s with a non-zero exit
+      private repository and the store: through #82's refusal path (exit 78), for `igor serve`
+      and `igor run` alike
+- [ ] 2.2 A visibility read GitHub does not answer ends the start of `igor serve` or `igor run` as
+      #82's rule for an unanswered start check says (exit 1)
 
 ## 3. The cycle
 
@@ -49,23 +47,42 @@
 - [ ] 3.5 The condition's report names the repository and the store, and its cure: make the store private
       or the repository public
 
+- [ ] 3.6 On `igor run <role> --claim <id>` (`src/cli.ts`), read the visibility of the store and of
+      the item's repository before the claim. On a mismatch, or a read GitHub does not answer,
+      claim nothing and print why
+- [ ] 3.7 With `--plan`, report the candidates a mismatch would skip, and neither open nor clear a
+      condition
+
 ## 4. The write
 
 - [ ] 4.1 Before writing a run's records to the state branch (`src/execute.ts`), read both
-      visibilities again. On a mismatch, or a read GitHub does not answer, write the records
-      with their structured fields only (item id, cost, outcome, exit code), write no
-      transcript, and open the 3.4 condition where the read found a mismatch
+      visibilities again. On a mismatch, or a read GitHub does not answer, leave
+      out of the records everything that counts as content under the requirement *What a run's
+      content is*, keep every other field, write no transcript, and open the 3.4 condition where the read found a mismatch
 - [ ] 4.2 Read both visibilities just before publishing a pull request, and name a transcript
       path in its body only where that read found no mismatch and was answered. Where 4.1 then
       withholds the transcript, edit the pull request's body to remove the path
 - [ ] 4.3 `recordExecution` writes no transcript where 4.1 withholds content, and still writes the
       run's cost and outcome, as the modified *Transcripts and outcomes are captured to the state
       branch* says
+- [ ] 4.4 Give the reads of 4.1, 4.2 and 4.5 an optional repository beside the store's and the
+      run's: that of the comment that asked for the run, where it is not the run's own. In the
+      tests, pass that repository to the reads directly. A mismatch on it withholds content as 4.1 says and opens no condition
+- [ ] 4.5 `src/cli.ts` and `src/serve.ts` write a handed-back item to `deferred.json`, through
+      `noteHandoff` (`src/deferred.ts`), before `recordExecution` runs. Read the visibilities
+      just before that write too. On a mismatch, or a read GitHub does not answer, write the entry
+      with its `fingerprint` and `at` and no `reason`. Make `reason` optional in `Deferral`, and
+      have `src/loop.ts` print `handed back, unanswered` alone for an entry without one
+- [ ] 4.6 In `recordDecisions` (`src/loop.ts`), read the visibilities of the store and of each
+      repository the decisions name just before the write. Where a repository is a
+      mismatch or its read is unanswered, leave out the `reason` of each decision on its items,
+      and all `failures`. Where the store's read is unanswered, leave out every `reason` and all
+      `failures`
 
 ## 5. igor doctor
 
 - [ ] 5.1 Add the start check of 2.1 to `igor doctor`'s checks, invoked per role, never
-      re-implemented. Without a role's App key, report it unchecked
+      re-implemented, with the role's App key for its reads. Without that key, report it unchecked
 
 ## 6. Tests
 

@@ -1,7 +1,6 @@
 ## Decisions
 
-The proposal's numbered decisions say how the guard works. This file holds what is still open,
-and task 0.2's measurement once it is made.
+The proposal's numbered decisions say how the guard works. This file holds what is still open.
 
 ## Open Questions
 
@@ -30,40 +29,30 @@ and task 0.2's measurement once it is made.
    naming the visibility mismatch. The triage record holds structured fields on the state
    branch, and the notice is posted in the worked repository, so no content reaches the public
    branch.
-3. **For #216's author: where the store's visibility is read.** #216 states its own rule for
-   reading the store's visibility from GitHub, and counts a store whose visibility cannot be read
-   as public. This change withholds the run's content and leaves candidates for the next cycle
-   instead (decisions 7 and 10). *Recommended:* this change owns the reading. #216 cites it, as #188
-   already does, and drops its own rule, so in #216 too a store whose visibility cannot be read
-   withholds content and leaves candidates waiting, rather than counting as public.
-4. **For a later change: `lore-review`'s trust in `publicStore`.** The in-force requirement *A
-   public destination refuses privately-sourced entries* still lets the store's visibility be
-   declared in configuration, which this change does not trust. *Recommended:* a later change
-   has that requirement read GitHub too, as #91 asks.
-5. **For #208's author: this check and `lore-pull`.** #208 fetches the lore repository, which
-   holds the role files, and lets a process whose newest lore commit fails a startup check start
-   on the last commit that passed. *Recommended:* this change's start check is one of #208's
-   startup checks, so where a lore commit adds a private source to a role with a public store, the
-   process starts on the last lore commit that passed, rather than refusing to start.
-6. **For Adam: the watermark passes a skipped mismatch.** The in-force *Watermarks reduce
+3. **For Adam: the watermark passes a skipped mismatch.** A source's *watermark* is the time up to
+   which discovery has seen that source's items. The in-force *Watermarks reduce
    reconsideration without governing it* lets the watermark advance over items a cycle skipped,
    so after the cure a skipped item is seen again only once it is updated. *Recommended:* accept
    it. A mismatch is a setup fault, so it skips few items, and each is seen again once it is
    updated. Holding the mark back would modify that requirement, which #179 and #106 also
    modify. An unanswered read holds the mark back instead (decision 10).
-7. **For Adam: the condition names a private repository on a public branch.** Condition rows are
+4. **For Adam: the condition names a private repository on a public branch.** Condition rows are
    written to the state branch, so decision 4's row names the private repository there. A
    repository a role's sources name is already public where the role files sit in the public
    store. #208 lets them sit in a private lore repository instead, and a repository found only
    through an item is named nowhere else, so the condition row can be the only public place that
-   name appears. *Recommended:* accept it, since a
-   name is not content.
-8. **For Adam: private text from a tracker that is not a repository,** such as a Linear issue,
-   can still reach a public state branch: the guard compares repositories only. #190 left this
-   question to the guard. *Recommended:* a later change, once a non-GitHub tracker is in use.
-9. **For Adam: what the state branch already holds when a store is made public.** The guard stops
-   new writes; it cannot unpublish records written while the store was private. *Recommended:*
-   `docs/architecture.md` warns that making a store public publishes its whole state branch.
-10. **Unmeasured: can a source's query return an item of another repository?** Task 0.2 measures
-    it. Either way the guard reads each candidate's repository from its item, so if sources
-    never return another repository's item, the guard has only made reads it did not need.
+   name appears. An item's id names its repository too. Where a store is made public during a
+   run, the run's row still keeps that id; #212 gives such ids as a reason for its own refusal.
+   *Recommended:* accept the name in the condition row and in the item's id, since a name is not
+   content.
+5. **For Adam: private text from a tracker that is not a repository,** such as a Linear issue,
+   can still become public in two places, since the guard compares repositories only. One is a
+   public state branch, a question #190 left to the guard. The other is what a run publishes in a
+   public work repository, the repository the run works in for its item: a Linear issue's words in
+   a pull request, for one. *Recommended:* a later change covers both, once a non-GitHub tracker
+   is in use.
+6. **For Adam: what the state branch already holds when a store is made public.** The guard stops
+   new writes; it cannot unpublish records written while the store was private. Nor can it remove
+   what a public store holds about a repository that was public and is then made private.
+   *Recommended:* `docs/architecture.md` warns that making a store public publishes its whole state
+   branch, and that making a repository private leaves its earlier records public.
