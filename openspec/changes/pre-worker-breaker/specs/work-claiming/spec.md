@@ -176,8 +176,8 @@ and records no deferral, so a later cycle may take the item again.
 ### Requirement: A stopped run did not fail before the worker
 
 A run ended before its worker started by a person's stop, by a `stuck-conditions` condition that
-stops the role, by an exhausted budget, by a seat nothing has read, so that its usage is
-unknown, or by its process stopping its workers (`role-process`) SHALL NOT count as failing before
+stops the role or its seat, by an exhausted budget, because nothing has read the usage of its
+seat, or by its process stopping its workers (`role-process`) SHALL NOT count as failing before
 the worker, because in each the Igor ends the run on purpose.
 
 #### Scenario: A run a person stops is not a failure before the worker
@@ -317,7 +317,7 @@ failure*), the post SHALL also name what would cure the fault. The post SHALL NO
 As an exception to *A claim that cannot be kept is given back, out loud* and `graceful-handoff`'s
 *An Igor never goes silent on a claimed item*, a run that makes a new claim and fails before it
 sends its claim message SHALL say nothing on the item where a read of the item then finds no claim
-label of the role on it, unless the run sets the item down. Nobody was told of that claim, so there
+by the role on it, unless the run sets the item down. Nobody was told of that claim, so there
 is nothing to withdraw.
 
 #### Scenario: A refused claim label leaves no comment
@@ -781,8 +781,9 @@ set-down.
 ### Requirement: A lifted set-down brings its item back to discovery
 
 Where another role's successful run lifts a set-down, the role that set the item down SHALL consider
-the item in its next cycle whatever discovery's watermark says, because a row in the execution log
-changes nothing on the item that discovery would see.
+the item in each cycle, whatever discovery's watermark says, until it claims the item or skips it for
+a reason other than an open pull request or somebody else's claim. A row in the execution log changes nothing on the
+item that discovery would see.
 
 #### Scenario: The watermark has already passed the item
 
@@ -795,6 +796,18 @@ changes nothing on the item that discovery would see.
 - **WHEN** another role's run has succeeded on an item that a role set down, the role's cycle cannot read
   the execution log and so skips the item, and its next cycle can read the log
 - **THEN** that next cycle considers the item
+
+#### Scenario: The other role's pull request closes without merging
+
+- **WHEN** another role's pull request lifted a role's set-down on an item, the role's cycles skip the
+  item because that pull request is open, and the pull request is then closed without merging
+- **THEN** the role's next cycle considers the item, although the close updated nothing on it
+
+#### Scenario: The budget runs out before the item is claimed
+
+- **WHEN** a cycle considers an item whose set-down another role's run lifted, triage chooses it, and
+  the budget runs out before the role claims it
+- **THEN** the role's next cycle considers the item again
 
 ### Requirement: Two identical failures before the worker on different items end the cycle
 

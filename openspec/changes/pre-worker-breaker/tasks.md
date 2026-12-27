@@ -92,9 +92,15 @@
       It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, or another role's work on it succeeds
       ```
 
-      It may be reworded only to keep it true of *What lifts a set-down*. An undirected handoff's "It
+      It may be reworded only to keep it true of *What lifts a set-down*. Where the Igor has
+      an open pull request for the item under #150's two-phase workflow, "replies here or edits this item" becomes
+      "replies here, edits this item, or approves or requests changes on its pull request", since
+      such a review lifts a deferral too (`work-triage`'s *An actionable review answers a handoff*,
+      from #150). An undirected handoff's "It
       will try again next cycle" becomes this sentence. A directed handoff, whose tail is its
       relabel sentence alone, gets this sentence first and keeps the relabel sentence after it.
+      The post of a refused run that a mention started leaves out "It will try again next cycle",
+      because no later cycle runs for the mention (#257's *A failed work run says so*).
       In place of the raw error message the in-force handoff quotes, a set-down's post names the
       failure from the row's `source` and status, such as "Setting up the working tree failed
       (exit code 128)", and quotes no part of the message. The refused runs
@@ -112,7 +118,7 @@
       does not; the in-force code posts nothing in either case. Test each scenario of *A claim
       nobody was told of is given back silently*. Before a set-down, a claim-window refusal's
       `claimWithdrawn` or `claimStuck` names the failure in the plain words of 3.2 and, unless the
-      claim is directed, says it will try again next cycle. Where the set-down's post fails, refuse
+      claim is directed or was taken for a mention, says it will try again next cycle. Where the set-down's post fails, refuse
       the run instead of deferring it (`design.md`, agents' decision A1). Tests for each case, and
       for a set-down posted where the claim message never landed
 - [ ] 3.4 In `runItem`, on a failure before the worker (a refused claim window, a throw raised
@@ -157,8 +163,10 @@
 - [ ] 3.7a At the start of a cycle, where `deferred.json` holds set-downs by this role, read
       `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
       each to the cycle's candidates, whatever the watermark says. Reading an item by its id needs a
-      new method on `Tracker`, unless another change has added one. Remove the set-down once a cycle
-      has screened the item, whether or not it then takes it. Tests: one per scenario in *A lifted set-down brings its item back to discovery*
+      new method on `Tracker`, unless another change has added one. Delete the set-down's record from
+      `deferred.json` once the role claims the item, or skips it for any reason but an open pull request or somebody else's claim.
+      Until then every cycle adds the item again, for example after the budget runs out before the claim.
+      Tests: one per scenario in *A lifted set-down brings its item back to discovery*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
       handed back, to add that another role's successful run lifts a set-down, and that each role has
       its own deferral of an item
@@ -258,20 +266,27 @@
 
 ## 5. The watermark
 
-- [x] 5.0 `specs/work-discovery/spec.md` adds two requirements: the watermark stays below the items
+- [x] 5.0 `specs/work-discovery/spec.md` adds three requirements: the watermark stays below the items
       a cycle had not reached when either two-in-a-row rule ended it, with a scenario for each rule, and
-      below an item whose claim was refused in a run that records a cure key, with a third scenario (decision 12)
-- [ ] 5.1 Build both: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
+      below an item whose claim was refused in a run that records a cure key, with a third scenario (decision 12). A third requirement says
+      that the watermark never moves back for an item that a cycle considers because its set-down
+      lifted
+- [ ] 5.1 Build all three: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
       not reached; and in `passesMark` (`src/loop.ts`), which passes every claim the tracker refused,
-      keep the mark below an item whose claim was refused in a run that recorded a cure key. One test
-      per scenario
+      keep the mark below an item whose claim was refused in a run that recorded a cure key. Never move
+      the mark back for an item it has already passed that the cycle considers because its set-down
+      lifted (3.7a). One test per scenario of `work-discovery`'s three
+      requirements
 
 ## 6. Close
 
 - [ ] 6.1 `npm test` passes; `openspec validate pre-worker-breaker --strict` passes
-- [ ] 6.2 Before archiving, add to this change's specs the rule that issue #155 lists under *What
-      the change still owes before it archives*: a probe item's run SHALL go on appending #228's
-      keepalive rows, which show other Igors that the run is still alive, until its probe ends
+- [x] 6.2 Check that this change needs no rule of its own to keep a probe row alive. It needs none:
+      `probe-claim`, the change of pull request #228, archives before this one, and its requirement
+      *An Igor keeps its probe row alive until the row ends* has an Igor append keepalive rows for
+      any probe row it wrote, whatever fault the probe tests, until a run row or a void row ends it.
+      A `pre-worker` or `outage` row is neither, as this change's requirement *A breaker row takes no
+      part in a probe* says, so the keepalive rows go on past it
 - [ ] 6.3 The pull request that carries the implementation, gate two, closes #155 when it merges
 - [ ] 6.4 In the commit that archives this change, point
       `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the

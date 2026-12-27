@@ -61,8 +61,9 @@ record turns down the first two.
   throw returns none. With this change every such failure leaves a row, a `pre-worker` row or a run
   row.
 
-The log is read only on a failure before the worker, never on a healthy run, so the breaker costs
-nothing until it is needed. The log is kept on the `igor-state` branch, one file per day.
+The log is read in two cases. The breaker reads it to count a failure before the worker or a refused
+late finish. And at the start of each cycle for which the role has a set-down recorded, the Igor
+reads it to see whether another role's success has lifted the set-down (A19). The log is kept on the `igor-state` branch, one file per day.
 The breaker's read bypasses `readLog`'s cache for every day file dated from the day before the
 reading host's own date onward, including a file dated later still that a host whose clock runs
 ahead wrote. A row can land late in yesterday's file, so only older files come from the cache.
@@ -586,7 +587,10 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A19. A set-down lifted by another role's run brings its item back whatever the watermark says.**
   A person's reply or edit updates the item, so discovery finds it again. Another role's run row
   does not, so without *A lifted set-down brings its item back to discovery* the item would wait
-  until something else updated it. The cost is one read of the execution log in each cycle for which
+  until something else updated it. The run that lifts a set-down
+  usually leaves a pull request open, and triage skips the item while that is so. So each cycle
+  considers the item until the role claims it, or skips it for a reason other than an open pull
+  request or somebody else's claim. The cost is one read of the execution log in each cycle for which
   the role has a set-down recorded.
 
 - **A20. The third identical refusal ends a late finish and does not defer its item.** Deferring the

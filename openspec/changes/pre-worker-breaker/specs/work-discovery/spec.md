@@ -32,3 +32,17 @@ watermark, and curing a fault in the Igor's own setup updates no item.
 - **WHEN** a cycle decides to work an item, and its claim is refused with a 403 for a permission
   the App lacks, whose run records a cure key
 - **THEN** the watermark does not pass the item, and a later cycle reconsiders it
+
+### Requirement: An item offered past the watermark never moves it back
+
+As an exception to *A cycle ended early holds the watermark below items it left*, *A claim refused
+with a cure key holds the watermark* and *Watermarks reduce reconsideration without governing it*,
+the watermark SHALL NOT move back for an item it has already passed that a cycle considers because
+`work-claiming`'s *A lifted set-down brings its item back to discovery* has it do so. That
+requirement brings the item to the next cycle too, wherever the watermark is.
+
+#### Scenario: An item whose set-down lifted is chosen and never reached
+
+- **WHEN** a cycle considers an item that the watermark passed while the item was set down, triage
+  chooses it, and a two-in-a-row rule ends the cycle before the role claims it
+- **THEN** the watermark does not move back below the item, and the next cycle considers the item
