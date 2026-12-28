@@ -32,11 +32,15 @@
         this cycle by that code's answer, as where a read got no answer. The record of a repository
         left out stays as it was.
       - **What is stored:** the state branch holds, per role and repository, a mark and, for each
-        close found but not yet handled, its pull request's number and its item's. Keep the
-        mark and the closes in the file that holds discovery's watermarks
-        (`src/discovery.ts`), so that the write that saves the watermarks at the cycle's end
-        saves them too, and no write saves one without the others. The mark is the newest
-        `updated_at` seen, GitHub's time, so a wrong local clock cannot skip a close.
+        close found but not yet handled, its pull request's number and its item's. Keep the mark and
+        the closes in the file that holds discovery's watermarks (`src/discovery.ts`), so that the
+        write that saves the watermarks at the cycle's end saves them too, and no write saves one
+        without the others. Store each repository's part, and look it up, under the repository's
+        name as `redact` returns it, as the change `redact-state-branch`, built first, has
+        `sourceKey` do for a watermark: every key written to the state branch is redacted, so a
+        lookup under a name that redaction changes would find nothing. The mark is the newest
+        `updated_at` among all the closed pull requests the scan read, before it keeps only this
+        Igor's. It is GitHub's time, so a wrong local clock cannot skip a close.
       - **What each search reads:** back to 150 seconds before the mark (`work-triage`'s decision
         record has the measurements). Page by `updated_at`, which is never earlier than `closed_at`,
         and keep only pull requests whose `closed_at` is in that range, so a comment on an old closed
@@ -72,9 +76,10 @@
         in the file with what the cycle read at its start. Where they are the same, write the
         cycle's own. Where they differ, or that read got no answer, write the union of the file's
         closes and the cycle's, and for each repository the earlier of the two marks, or the only
-        one there is. In both cases save the watermarks as `settle` does there, and leave every
-        other role's entries, and the closes and mark of a repository this cycle did not search, as
-        the file holds them.
+        one there is. Whether or not the file has changed, save the watermarks as `settle` in the
+        change `structured-failure-record` does, which leaves the watermark of a source whose query
+        failed as the file holds it. Leave every other role's entries, and the record of each
+        repository that the visibility reads left out, as the file holds them too.
       - **A `--plan` preview** writes nothing to the record.
       - **A run with `--since`** makes no search, reads no stored close and writes nothing to the
         record. `src/loop.ts` already skips the watermarks for it (`sinceDays`). It still applies 1.1 to each
@@ -194,14 +199,19 @@
         started from a person's label, even where the item carries one. Where it defers the item,
         its handoff's reason ends with the whole sentence in the block above
 
-- [ ] 3.5 *An answer that could not be read is looked for again* and *An answer that could not be
-      read starts nothing*: where no answer was found and a read that could have shown one failed
-      (the item's comments, its edit history or events, or a commenter's or editor's permission),
-      skip the item with `held: true`, as `dropStopped` in `src/loop.ts` does for comments it cannot
-      read, so the source's watermark stays below it. `dropDeferred` works an item whose comments it
-      cannot read; change that. Set `held` only on an item discovery returned as new since the
-      watermark. An item that only a stored close brought in needs none, since that close brings it
-      in again next cycle, and holding the watermark for it would move the watermark back
+- [ ] 3.5 *An answer that could not be read is looked for again*, *An answer that could not be read
+      keeps a carried item carried* and *An answer that could not be read starts nothing*: where no
+      answer was found and a read that could have shown one failed (the item's comments, its edit
+      history or events, or a commenter's or editor's permission), skip the item with `held: true`,
+      as `dropStopped` in `src/loop.ts` does for comments it cannot read, so the source's watermark
+      stays below it. `dropDeferred` works an item whose comments it cannot read; change that. Set
+      `held` on an item discovery returned as new since the watermark, which keeps the watermark
+      below it. Set it too on an item that the change `structured-failure-record` carries by its id
+      because its triage call failed. There `held` only keeps the item carried, since that change's
+      save stops carrying an item skipped without it, and never holds the watermark for a carried
+      one. An item that only a stored close brought in needs no `held`, since that close brings it
+      in again next cycle. Its last update can be older than the watermark, so holding the watermark
+      for it would move the watermark back
 
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
@@ -252,16 +262,18 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       its item is still considered. A search with no mark stored finds only closes within the
       look-back window, not an older one commented on since. A first search that saw no closed pull
       request stores the start of the look-back window as the mark. A search that fails partway, or
-      during which a closed pull request was reopened, leaves the mark as it was. A close from before
-      the look-back window, is found on an item that an update made a candidate, and its question fails
-      to post: a later cycle posts it. One write saves the marks, the closes and the
-      watermarks, and where it fails, the next cycle finds the close again. Where another process
-      saved a close after the cycle read the file, the cycle's save keeps that close. A cycle whose
-      read of the file at its start got no answer keeps the closes in it and the earlier search
-      mark. A close kept though its question was posted is dropped next cycle and not asked about
-      again. A run with `--since` makes no search, asks about an unanswered close on an item it
-      considers, and leaves the closes, the marks and the watermarks as they were, also where the
-      question fails to post. Two roles that search one repository keep separate marks
+      during which a closed pull request was reopened, leaves the mark as it was. Where an update
+      makes an item a candidate, the Igor finds on it a close from before the look-back window, and
+      the question fails to post, a later cycle posts it. One write saves the marks, the closes and
+      the watermarks, and where it fails, the next cycle finds the close again. Where another
+      process saved a close after the cycle read the file, the cycle's save keeps that close. A
+      cycle whose read of the file at its start got no answer keeps the closes in it and the earlier
+      search mark. A close that such a save kept, although its question was posted, is dropped next
+      cycle and not asked about again. A run with `--since` makes no search, asks about an
+      unanswered close on an item it considers, and leaves the closes, the marks and the watermarks
+      as they were, also where the question fails to post. Where redaction alters a repository's
+      name, the next cycle still finds the repository's mark and closes. Two roles that search one
+      repository keep separate marks
 - [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
       repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the
       Igor from working or whose visibility read fails, and writes nothing about its closes. A
@@ -295,7 +307,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       holds the source's watermark below it, and lifts the deferral in the next cycle whose read
       succeeds. Where another reply's author was read as a writer, the item goes through triage at
       once. A failed read of the item's comments, or of its edit history, does the same as a failed
-      permission read
+      permission read. An item carried since its triage call failed is still carried after a cycle in
+      which one of these reads fails, and the watermark does not move back for it
 
 ## 6. Docs
 

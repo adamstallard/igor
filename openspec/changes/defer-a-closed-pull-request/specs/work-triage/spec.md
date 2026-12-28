@@ -129,14 +129,16 @@ candidates `visibility-guard` keeps the Igor from working.
 
 #### Scenario: A close in a repository no source names is found
 
-- **WHEN** a source's query returns items of `acme/api`, which no source names, and the Igor's pull
-  request in `acme/api` is closed without merging
+- **WHEN** no source names `acme/api`, an earlier cycle searched it because a source's query
+  returned its items, that search left a search mark, and the Igor's pull request there is then
+  closed without merging
 - **THEN** the next cycle whose query returns an item of `acme/api` finds the close
 
 #### Scenario: A close passed over is found later
 
-- **WHEN** the Igor's pull request in a private repository was closed without merging while that
-  repository went unsearched because the store was public, and the store is then made private
+- **WHEN** a search of a private repository left a search mark, the store, which holds the state
+  branch, was then made public, so that the repository went unsearched, the Igor's pull request
+  there was closed without merging, and the store is made private again
 - **THEN** the next search of that repository finds the close
 
 ### Requirement: Visibility is read before a search for closes
@@ -316,10 +318,10 @@ handled*.
 ### Requirement: A save over a changed record drops no close
 
 Where the role's closes, search marks or watermarks on the state branch at a cycle's save are not
-those the cycle read at its start, the save SHALL keep every close there and add the cycle's own,
-because another process may have saved a close this cycle missed or dropped. It SHALL save the
-cycle's watermarks as any save does. A close kept this way may already be handled, an exception to
-*A close is considered each cycle until it is handled*.
+those the cycle read at its start, or that read got no answer, the save SHALL keep every close there
+and add the cycle's own, because another process may have saved a close this cycle missed or
+dropped. A kept close already handled is considered again next cycle, an exception to *A close is
+considered each cycle until it is handled*.
 
 #### Scenario: Another process saved a close this cycle dropped
 
@@ -513,6 +515,21 @@ the item, because an answer passed over would never be read. This is an exceptio
 - **WHEN** a writer replies on a deferred item, the read of the writer's access fails that cycle, and
   nothing touches the item afterwards
 - **THEN** the next cycle reads the reply and the writer's access again
+
+### Requirement: An answer that could not be read keeps a carried item carried
+
+Where an item is carried by its id, as `work-discovery`'s *A failed candidate is carried by its id*
+has it, and the Igor cannot tell whether something answered the item's deferral, it SHALL keep
+carrying the item, unless it is dropped as *The number of carried candidates is bounded* has it. It
+SHALL NOT hold the source's watermark back for it, since carrying it already brings it back, an
+exception to *An answer that could not be read is looked for again*.
+
+#### Scenario: A reply is read again after a failed triage call
+
+- **WHEN** a writer's reply sends a deferred item back to triage, the triage call fails, so that the
+  item is carried, and the next cycle's read of the writer's access fails
+- **THEN** the item is still carried, and the cycle after that reads the reply and the writer's
+  access again
 
 ### Requirement: An answer that could not be read starts nothing
 
