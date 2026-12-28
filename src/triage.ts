@@ -163,6 +163,7 @@ const LISTED: Listed = {
   is_error: true,
   subtype: true,
   api_error_status: true,
+  api_error_type: true,
   terminal_reason: true,
   stop_reason: true,
   rate_limit_info: LISTED_LIMIT,

@@ -445,12 +445,17 @@ describe('the triage refusal record', () => {
   // @scenario seat-budget: The evidence is kept and nothing else is
   it('holds the listed fields and the exit code, and nothing else the call returned', async () => {
     await cycle([issue(1)], [refused({
-      terminal_reason: 'api_error', subtype: 'success', stop_reason: 'stop_sequence', result: 'some text', session_id: 'abc',
+      api_error_type: 'rate_limit_error', terminal_reason: 'api_error', subtype: 'success', stop_reason: 'stop_sequence',
+      result: 'some text', session_id: 'abc',
       a_field_added_later: 'word',
     })])
     expect(record()['envelope']).toEqual({
-      is_error: true, api_error_status: 429, terminal_reason: 'api_error', subtype: 'success', stop_reason: 'stop_sequence',
+      is_error: true, api_error_status: 429, api_error_type: 'rate_limit_error', terminal_reason: 'api_error',
+      subtype: 'success', stop_reason: 'stop_sequence',
     })
+    // `matched` names the fields that showed the limit. `api_error_type` is never one of them: Igor only copies
+    // it into the record, for a person to read.
+    expect(record()['matched']).toEqual(['api_error_status'])
     expect(record()['exit']).toBe(1)
     expect(Object.keys(record()).sort()).toEqual([
       'at', 'envelope', 'exit', 'item', 'leftOut', 'matched', 'returned', 'role', 'seat', 'stage', 'unlistedLimitFields',
@@ -483,7 +488,7 @@ describe('the triage refusal record', () => {
   it('names a listed field whose value could be prose, and leaves the value out', async () => {
     const sentence = 'You have hit your usage limit'
     await cycle([issue(1)], [refused({
-      terminal_reason: sentence, stop_reason: { why: sentence }, subtype: 'a'.repeat(65),
+      api_error_type: sentence, terminal_reason: sentence, stop_reason: { why: sentence }, subtype: 'a'.repeat(65),
       rate_limit_info: { status: sentence, resetsAt: '2026-12-25T10:00:00Z', unifiedWindows: { five_hour: sentence, seven_day: { status: sentence } } },
     })])
     expect(JSON.stringify(record())).not.toContain('hit your')
@@ -492,8 +497,8 @@ describe('the triage refusal record', () => {
       rate_limit_info: { resetsAt: '2026-12-25T10:00:00Z', unifiedWindows: { seven_day: {} } },
     })
     expect(record()['leftOut']).toEqual([
-      'subtype', 'terminal_reason', 'stop_reason', 'rate_limit_info.status', 'rate_limit_info.unifiedWindows.five_hour',
-      'rate_limit_info.unifiedWindows.seven_day.status',
+      'subtype', 'api_error_type', 'terminal_reason', 'stop_reason', 'rate_limit_info.status',
+      'rate_limit_info.unifiedWindows.five_hour', 'rate_limit_info.unifiedWindows.seven_day.status',
     ])
     expect(record()['matched']).toEqual(['api_error_status', 'terminal_reason', 'rate_limit_info'])
   })
