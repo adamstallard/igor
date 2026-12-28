@@ -34,6 +34,13 @@
   when its tasks are ticked.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
   Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
+- **Rationale: A merged specification brings its item back as a close does.**
+  A specification's pull request only mentions its item, as `Answers #n` does, and its merge leaves
+  the item's `updatedAt` as it was. Discovery returns only items updated since it last looked, so it
+  does not see the merge. If the search for closed pull requests did not find merged specifications
+  too, an approved one would wait unbuilt, and one merged without an approval would wait unasked,
+  until somebody touched the issue.
+  Evidence: GitHub's API, read on 2026-12-28, showed in five cases an issue last updated before the merge into `main` of a pull request that mentions it, each reference with `willCloseTarget: false`, as `Answers #n` has: [issue #131](https://github.com/adamstallard/igor/issues/131) last updated on 2026-09-25, [pull request #103](https://github.com/adamstallard/igor/pull/103) merged on 2026-10-11; [issue #147](https://github.com/adamstallard/igor/issues/147) last updated on 2026-10-05, [pull request #74](https://github.com/adamstallard/igor/pull/74) merged on 2026-10-10; [issue #160](https://github.com/adamstallard/igor/issues/160) last updated on 2026-10-11, [pull request #156](https://github.com/adamstallard/igor/pull/156) merged on 2026-10-13; [issue #161](https://github.com/adamstallard/igor/issues/161) last updated on 2026-10-06, [pull request #156](https://github.com/adamstallard/igor/pull/156) merged on 2026-10-13; [issue #160](https://github.com/adamstallard/igor/issues/160) last updated on 2026-10-11, before the merge on 2026-12-22 of [pull request #260](https://github.com/adamstallard/igor/pull/260)
 - **Rationale: A spec pull request merged with its approval is built unasked.**
   The two-phase workflow ends phase one when a person approves the spec, and lets the spec's
   pull request merge before its code as an exception, for which it names no second approval.

@@ -1678,6 +1678,110 @@ the place that requirement now sits on the artifact's branch, under `openspec/sp
 - **THEN** the revision edits that requirement under `openspec/specs/`, as a commit on the same
   branch
 
+### Requirement: A merged specification brings its item back as a close does
+
+Each cycle, the search that `work-triage`'s *A closed pull request brings its item back to triage*
+requires SHALL also find the merges of the Igor's own phase-one artifacts, and SHALL make each one's
+item a candidate, because merging a pull request that only mentions its item leaves the item's
+`updatedAt` unchanged. *A first search for closes looks back only so far* and *Losing the record of
+closes may leave one unasked* SHALL hold for these merges too.
+
+#### Scenario: An approved specification is built though nobody touches the issue
+
+- **WHEN** the Igor's phase-one artifact says `Answers #31` and is merged while it carries an
+  actionable approval, and nothing else moves #31's `updatedAt`
+- **THEN** the next cycle considers #31, and phase two starts on it as *A resumed item passes the
+  stop gate and the deferral gate* allows
+
+#### Scenario: A specification merged unapproved is asked about though nobody touches the issue
+
+- **WHEN** the Igor's phase-one artifact says `Answers #31` and is merged carrying no actionable
+  approval, and nothing else moves #31's `updatedAt`
+- **THEN** the next cycle considers #31, and the Igor asks on #31 whether to build it
+
+#### Scenario: An implementation's merge brings nothing back
+
+- **WHEN** the search reads a merged pull request of the Igor's that is past phase one, or that a
+  one-phase run opened
+- **THEN** it makes no item a candidate for that merge
+
+#### Scenario: A merge from while the Igor was stopped is found
+
+- **WHEN** the Igor's phase-one artifact is merged just after the Igor stops, and the Igor starts
+  again after longer than the look-back window
+- **THEN** the first cycle after it starts again considers the artifact's item
+- **AND** it does so even where no search before the stop had seen a closed or merged pull request,
+  since such a search too leaves a point that the next one reads back to
+
+### Requirement: A merge the search cannot classify is read again
+
+Where a cycle cannot tell whether a merged pull request of the Igor's is a phase-one artifact, as
+when it cannot read the run records, its search SHALL NOT move the point that later searches start
+from, so that a later search reads that pull request again.
+
+#### Scenario: An unreadable log loses no merge
+
+- **WHEN** the Igor's phase-one artifact is merged, and the read of the execution log fails in the
+  next cycle
+- **THEN** the first later cycle that reads the log finds the merge and considers its item
+
+### Requirement: A merge is considered each cycle until it is handled
+
+Once a cycle finds a merged specification, by the search or on an item that discovery returned, every
+later cycle SHALL consider its item until the merge is handled. It is handled once its build has
+opened a pull request, the question about it waits for an answer, a handoff made since the merge
+defers the item, the role's lane excludes the item after the build was approved or asked for, or the
+item is closed, gone or held by someone else.
+
+#### Scenario: An approved build that found no seat is tried again
+
+- **WHEN** a cycle finds an approved specification merged, and the budget gate names no seat for the
+  role
+- **THEN** each later cycle considers the item again, until its build has opened a pull request
+
+#### Scenario: A question that could not be posted is posted later
+
+- **WHEN** a cycle finds a specification merged unapproved, and posting its question fails
+- **THEN** the next cycle considers the item again and posts the question
+
+#### Scenario: A stop delays the build and does not lose it
+
+- **WHEN** an approved specification is merged while a stop directed at the Igor holds on its item
+- **THEN** no phase two starts while the stop holds
+- **AND** the first cycle after the stop no longer holds considers the item, though nothing has
+  touched it since
+
+#### Scenario: An item the lane excludes is dropped
+
+- **WHEN** an approved specification is merged, and its item carries a label that the role's lane
+  excludes
+- **THEN** no phase two starts, and later cycles do not consider the item for the merge
+
+#### Scenario: A built specification is no longer considered
+
+- **WHEN** the build of a merged specification has opened its pull request
+- **THEN** no later cycle considers the item for the specification's merge
+
+### Requirement: A handled merge is found again when its item changes
+
+Where a merge was handled without a build, and the reason it counted as handled no longer holds, the
+merge SHALL count as found again once discovery returns its item. What ends such a reason, for
+example a reply, a hand-over, or a label or assignee taken off, moves the item's `updatedAt`.
+
+#### Scenario: An item another party holds is built once it is given up
+
+- **WHEN** an approved specification is merged while another party holds its item, and that party
+  later takes its label or assignment off the item with nothing built
+- **THEN** no cycle considers the item for the merge while it is held
+- **AND** discovery returns the item once it is given up, and phase two starts on it
+
+#### Scenario: An answer found in a cycle with no seat still starts the build
+
+- **WHEN** the Igor has asked whether to build a specification merged unapproved, a person with
+  write access replies, and the budget gate names no seat for the role in the cycle that finds the
+  reply
+- **THEN** each later cycle considers the item again, until its build has opened a pull request
+
 ### Requirement: A spec pull request merged with its approval is built unasked
 
 Where the Igor's own phase-one artifact is merged before phase two published, the Igor SHALL NOT
@@ -1974,8 +2078,6 @@ is open or merged. An artifact closed without merging SHALL NOT count.
 
 Where a run of the Igor pushed a branch for an item and no pull request was ever opened from it,
 the item's next run that is a first run or a build SHALL start a fresh branch from the item's base.
-Such a branch is left where the code host refused to open the pull request, or the run handed off
-for an error in the change or its follow-up file, or was killed before the opening.
 The cycle report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 #### Scenario: A run killed before its pull request opened leaves its branch behind
