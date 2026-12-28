@@ -34,28 +34,15 @@
   when its tasks are ticked.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
   Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
-- **Rationale: A merged specification brings its item back as a close does.**
+- **Rationale: The Igor finds a merged specification's item on the tracker.**
   A specification's pull request only mentions its item, as `Answers #n` does, and its merge leaves
   the item's `updatedAt` as it was. Discovery returns only items updated since it last looked, so it
-  does not see the merge. If the search for closed pull requests did not find merged specifications
-  too, an approved one would wait unbuilt, and one merged without an approval would wait unasked,
-  until somebody touched the issue.
+  does not see the merge. If only discovery looked, an approved specification would wait unbuilt,
+  and one merged without an approval would wait unasked, until somebody touched the issue. The item
+  and its pull requests show whether a merged specification still waits, so the Igor looks each cycle
+  and stores no list of merges. A stored list could miss a merge after a failed read, a late write or
+  the loss of the list.
   Evidence: GitHub's API, read on 2026-12-28, showed in five cases an issue last updated before the merge into `main` of a pull request that mentions it, each reference with `willCloseTarget: false`, as `Answers #n` has: [issue #131](https://github.com/adamstallard/igor/issues/131) last updated on 2026-09-25, [pull request #103](https://github.com/adamstallard/igor/pull/103) merged on 2026-10-11; [issue #147](https://github.com/adamstallard/igor/issues/147) last updated on 2026-10-05, [pull request #74](https://github.com/adamstallard/igor/pull/74) merged on 2026-10-10; [issue #160](https://github.com/adamstallard/igor/issues/160) last updated on 2026-10-11, [pull request #156](https://github.com/adamstallard/igor/pull/156) merged on 2026-10-13; [issue #161](https://github.com/adamstallard/igor/issues/161) last updated on 2026-10-06, [pull request #156](https://github.com/adamstallard/igor/pull/156) merged on 2026-10-13; [issue #160](https://github.com/adamstallard/igor/issues/160) last updated on 2026-10-11, before the merge on 2026-12-22 of [pull request #260](https://github.com/adamstallard/igor/pull/260)
-- **Rationale: The record keeps its merged specs under a one-phase role.**
-  Once the search mark is past a merge, only the record brings its item back while nothing changes the
-  item. A record emptied while
-  the role was `one-phase` would leave an approved specification unbuilt after the role is
-  `two-phase` again.
-  Evidence: the model `MergedSpecs.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a merge that is never built with `KeepWhileOnePhase` switched off.
-- **Rationale: A merge is considered each cycle until it is handled.**
-  A build that finds no seat, or a question that fails to post, leaves nothing on the item for
-  discovery to see, so the merge has to stay in the record until one of them succeeds.
-  Evidence: the model `MergedSpecs.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a merge that is never built or asked about with `KeepUntilHandled` or `KeepFoundOnItem` switched off.
-- **Rationale: An item left unread for a merge holds the watermark back.**
-  A handled merge has left the record. When its item changes, only that change brings the merge back.
-  If the cycle that sees the change cannot read the run records or the item, and the watermark passes
-  the item, no later cycle looks at it.
-  Evidence: the model `MergedSpecs.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a merge that is never built with `UnreadLogHolds` or `UnreadItemHolds` switched off.
 - **Rationale: A spec pull request merged with its approval is built unasked.**
   The two-phase workflow ends phase one when a person approves the spec, and lets the spec's
   pull request merge before its code as an exception, for which it names no second approval.

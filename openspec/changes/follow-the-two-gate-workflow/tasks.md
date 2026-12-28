@@ -140,8 +140,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 5.10 *What answers the question about a merged specification*
       (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the question
       of task 10.3 until a person whom task 4.1's permission read finds to have write access
-      comments on the item, other than with a stop (10.4), or any person hands the item to the
-      Igor as 10.3 reads a hand-over. No other comment and no other edit lifts that deferral.
+      comments on the item, other than with a stop (10.4), any person hands the item to the Igor as
+      10.3 reads a hand-over, or a run of `igor run --claim` claims the item as 10.4 reads it. No other comment lifts that deferral, and no
+      edit does except the label that hands the item over.
       Tests for each of the requirement's scenarios
 
 ## 6. Phase one
@@ -361,12 +362,16 @@ Code is cited by file and name; line numbers drift.
       the timeline dates the hand-over after the artifact's merge (before the Igor's question or after it),
       nothing more is asked and the item is not deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
-      approval and there is no such hand-over, as where the label is older than the merge,
-      defer the item and post the question of task 14.4. Reuse #141's code for deferring and asking, and build this after that code is on `main`.
-      *The question about a merged specification can be held back*: before posting, make the same
+      approval, look for such a hand-over (a label older than the merge is none) and for a claim that
+      answers the question (10.4). Where there is neither, defer the item and post the question of task
+      14.4. Reuse #141's code for deferring and asking, and build this after that code is on `main`.
+      *The merged-spec question takes no claim and can be held back*: post
+      the question without a claim. Before posting, read the item, its pull requests and its comments
+      again, as task 1.5 of #141's change does, and make the same
       checks that tasks 1.2 and 1.3 of #141's change make before #141's question. Those look for a
       stop, another holder, somebody else's open pull request, and a budget gate that names no
-      seat. Where one of these holds the question back, the item is not worked either. The loop writes a fixed, machine-readable line in the
+      seat. Where one of these holds the question back, the item is not worked either. The role's lane
+      does not hold the question back. The loop writes a fixed, machine-readable line in the
       question. Before asking, look for that line among the item's comments authored by this
       Igor's own App account. Where it is found, post no second question; the item is still
       deferred. So that text a worker wrote cannot carry the line, remove it from every other
@@ -381,7 +386,13 @@ Code is cited by file and name; line numbers drift.
       left to that check, which stops the item, and is never counted as the restarting
       comment. An edit to the item's title or body restarts nothing. A label edit restarts
       the item only where it is the hand-over that 10.3 reads. A comment from
-      anyone else leaves the item deferred
+      anyone else leaves the item deferred. *`igor run --claim` is the go for a spec merged
+      unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers the
+      question, read with the code #141's change builds for its *A run of `igor run --claim` answers
+      its item's close*, with one difference: only a claim that `igor run --claim` posted counts, so
+      have that command mark its claim comment. The mark is needed because a run that revises the
+      artifact can claim the item just after a person merges the artifact, and that claim must not
+      start a build
 - [ ] 10.5 Tests for each scenario of the requirements that 10.2 to 10.4 name, and for
       the scenario *A review on a merged artifact is judged as it stood at the merge*
 - [ ] 10.6 *A phase two on a fresh branch that implements nothing hands off on the item*: where
@@ -391,53 +402,31 @@ Code is cited by file and name; line numbers drift.
       item. That record holds back each way phase two starts on that branch (10.2, 10.3 and
       10.4) until the handoff is answered
 - [ ] 10.7 Tests for the scenario of the requirement that 10.6 names
-- [ ] 10.8 *A merged specification brings its item back as a close does*, *The record of closes holds
-      merged specifications too*, *A merge the search cannot classify is read again*, *A search under
-      a one-phase role passes over merged specs*, *Discovery under a one-phase role passes over merged
-      specs*, *The record keeps its merged specs under a one-phase role*, *A merge is considered each
-      cycle until it is handled* and *A handled merge is found again when its item changes*: extend the
-      search that task 1.5 of #141's change builds, and add no second one. Build this after #141's code
-      is on `main`.
-      - **No listing of its own.** The search already lists every closed pull request the Igor's
-        account opened on the role's branches, merged ones included. #141's code passes over the
-        merged ones; have it test them as follows.
-      - **Which merges count.** Test only while the role's effective `workflow` is `two-phase`. Task
-        13.25 builds both tests used here, and both use the run records the cycle has already read.
-        The first says whether a commit that a run record names has reached the pull request. Drop a
-        pull request that no such commit reached: a two-phase run records its commit before it pushes
-        and a one-phase run records none, so only one-phase runs worked on it. The second gives the
-        phase. Drop a pull request past phase one, since it is an implementation, and keep the rest.
-        The first test asks the code host nothing where the log already holds a row saying that a
-        commit has reached that pull request. Where the log or
-        the code host cannot be read, treat the search as #141's code treats an incomplete one, which
-        leaves the search mark where it was.
-      - **What is stored.** Keep each merge found and not yet handled in #141's record as a close is
-        kept, by its pull request's number and its item's, saved in the same write as the search mark
-        and discovery's watermarks. A merge that 10.2 finds on a candidate item is stored too, unless
-        the cycle finds it handled or posts its question. One whose build has started stays stored until
-        the build has opened its pull request. The items of the stored merges join the cycle's
-        candidates while the role is `two-phase`. A cycle under a `one-phase` role writes the stored
-        merges back as it read them.
-      - **When a merge is dropped and stored again.** Drop it when a cycle finds it handled, as *A
-        merge is considered each cycle until it is handled* lists it. A later reply, hand-over,
-        reopening, or label or assignee taken off moves the item's `updatedAt`, so discovery returns
-        the item. Where 10.2 then finds the merged specification on the item's timeline, and none of
-        the cases in that requirement holds any more, store the merge again.
-- [ ] 10.9 Tests for each scenario of the eight requirements that 10.8 names. Test also that the search
-      makes no request beyond the listing for a merged pull request on which the log already says a
-      record's commit has landed
-- [ ] 10.10 *An unread answer holds back the merged-spec question*: where a read that 10.3
-      or 10.4 needs to tell whether the item was answered fails (the item's comments, its timeline, or
-      a commenter's permission) and no answer was found, post nothing and start nothing. As task 3.5 of
-      #141's change does, skip the item with `held: true`, which keeps the source's watermark below it
-      so that the next cycle considers it again. Tests for each scenario of that requirement
-- [ ] 10.11 *An item left unread for a merge holds the watermark back*: where the role's effective
-      `workflow` is `two-phase` and a cycle cannot read the run records, skip each item
-      that discovery returned, and mark the skip `held: true`, as 10.10 does. Do the same for an item where a read that 10.2 needs fails: the item, its timeline, or the merged pull request
-      with its reviews. An item only the record brought in needs no `held`, since the record brings it
-      in again. Tests for each scenario of that requirement
-- [ ] 10.12 *Two cycles at once may each ask about a merged spec* needs no code: 10.3 posts the question
-      without a claim. A test for its scenario
+- [ ] 10.8 *The Igor finds a merged specification's item on the tracker*: extend the search that task 1.5
+      of #141's change builds, and add no second one. Build this after #141's code is on `main`.
+      - **Which results count.** #141's code keeps an item whose newest pull request of the role is
+        closed and unmerged, and passes over one whose newest was merged. Add a second filter on the
+        same results: while the role's effective `workflow` is `two-phase`, keep each item whose
+        newest pull request of the role is a merged specification. The rest of task 1.5 then holds
+        for these items as for the others, save what the last bullet below says.
+      - **What a merged specification is.** Task 13.25 builds both tests used here, and both use the
+        run records the cycle has already read. The first says whether a commit that a run record
+        names has reached the pull request. Pass over a merged pull request that no such commit
+        reached. Only one-phase runs worked on that one, because a two-phase run records its commit
+        before it pushes, and a one-phase run records none. The second gives the phase. Pass over a pull request past
+        phase one, since it is an implementation. The first test asks the code host nothing where the
+        log already holds a row saying that a commit has reached that pull request.
+      - **Each cycle.** Offer these items whatever the watermark says, as #141's code offers an
+        item whose close the Igor has not asked about. Offer them also while the question or a handoff waits for an answer: 10.2 to 10.4
+        and 10.6 tell whether something calls for the build. Store nothing about the merge
+- [ ] 10.9 Tests for each scenario of the requirement that 10.8 names. Test also that the search
+      makes no request to classify a merged pull request on which the log already says a record's
+      commit has landed
+- [ ] 10.10 *What could not be read about a merged specification starts nothing*: where a read that 10.2 to
+      10.4 or 10.8 needs fails (the run records, the item, its comments, its timeline, the merged pull
+      request with its reviews, or a commenter's permission) and what was read does not already settle
+      whether to build or to ask, post nothing and start nothing. 10.8 offers the item
+      again in the next cycle. Tests for each scenario of that requirement
 
 ## 11. Phase-two change requests
 
@@ -1325,7 +1314,7 @@ when phase two starts.
       10.3 looks for and is not open to rewording:
 
       ```text
-      The specification for this issue was merged in #<number> before any of it was built, and without an approving review. Should I build it?
+      The specification for this issue was merged in #<number> before any of it was built, and without an approving review of its last version. Should I build it?
 
       Any reply here from a person with write access starts the build, whatever it says, unless it opens with "stop". To have nothing built, close this issue.
       ```
@@ -1535,7 +1524,7 @@ when phase two starts.
       find a violation, and each invariant's comment names the requirement it checks. The task is to
       build 13.2, 13.16, 13.59, 13.60 and 13.63 so that each constant of `RunLifecycle.tla` holds in the
       code, and 13.25 so that each constant of `RunRecord.tla` does. In 13.25, write the function that
-      picks a run's writes to match the operator `Makes` in `RunRecord.tla`. Build 10.2 to 10.11 so that
+      picks a run's writes to match the operator `Makes` in `RunRecord.tla`. Build 10.2 to 10.10 so that
       the code keeps each rule that a constant of `MergedSpecs.tla` switches. Where the build has to depart from a rule, change the model and its
       configurations first and run TLC. The workflow runs every configuration; when a configuration
       that must pass is added under `model/`, it is added to the workflow's list, while each one under

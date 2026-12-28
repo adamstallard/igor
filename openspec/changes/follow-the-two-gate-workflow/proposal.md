@@ -169,7 +169,7 @@ body, since a late finish makes that rewrite; and
 no phase-one run starts on a commit a phase two pushed, whether it was killed after its push or
 lost its claim.
 A third model, `model/MergedSpecs.tla`, follows a merged specification from its merge until it is
-built or asked about, through failed reads, crashes, a lost record and a role switched to `one-phase`
+built or asked about, through failed reads, crashes and a role switched to `one-phase`
 and back. TLC checks that no merge is lost, that no build starts unless a person called for it, and
 that the question is asked at most once, and never about a merge that carried an approval.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a

@@ -1,13 +1,13 @@
 # Runs TLC on the three TLA+ models of the OpenSpec change
 # follow-the-two-gate-workflow. RunLifecycle.tla: two-phase runs on one item,
 # each worked from its worker to its review request in the process that claimed
-# the item, with kills between any two steps, runs that stop waiting for a
-# refused read, and later runs by either of two processes. RunRecord.tla: the
+# the item, with kills between any two steps, runs that stop waiting for
+# the budget gate to admit a consistency read, and later runs by either of two processes. RunRecord.tla: the
 # writes a run owes after its push, made one by one by the run or, after it
 # ended, by a later pass of the Igor's loop, with kills between any two and a
 # person merging, closing or rebasing. MergedSpecs.tla: how a specification
 # merged before phase two is found, then built or asked about, with failed
-# reads, kills, a lost record and a role switched to one-phase and back.
+# reads, kills and a role switched to one-phase and back.
 #
 # - "TLC <configuration>": the change as specified. It must pass, so a
 #   failure is a regression in the spec or the model. A configuration runs the
@@ -66,9 +66,7 @@ jobs:
           - {config: RunRecord.cfg, module: RunRecord}
           - {config: RunRecordLive.cfg, module: RunRecord}
           - {config: MergedSpecs.cfg, module: MergedSpecs}
-          - {config: MergedSpecsCrash.cfg, module: MergedSpecs}
-          - {config: MergedSpecsLost.cfg, module: MergedSpecs}
-          - {config: MergedSpecsOnePhase.cfg, module: MergedSpecs}
+          - {config: MergedSpecsTwoProcesses.cfg, module: MergedSpecs}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1

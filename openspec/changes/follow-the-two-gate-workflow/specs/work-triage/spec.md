@@ -45,11 +45,11 @@ holds for every handoff that defers the item, whatever failure caused it.
 
 ### Requirement: What answers the question about a merged specification
 
-Where an item is deferred by the Igor's question whether to build a specification merged without
-an approval, three requirements of `two-phase-workflow` SHALL say what lifts it: *A reply to
-the merged-spec question needs write access*, *Neither a stop nor an edit restarts an item whose
-spec merged unapproved* and *A hand-over is the go for a spec merged unapproved*. A writer's edit
-does not, although *Only a writer answers a deferral* lets it answer others.
+Where the Igor's question whether to build a merged specification defers an item, only what these
+requirements of `two-phase-workflow` name SHALL lift the deferral: *A reply to the merged-spec
+question needs write access*, *A hand-over is the go for a spec merged unapproved* and
+*`igor run --claim` is the go for a spec merged unapproved*. A writer's edit does not, an exception
+to *Only a writer answers a deferral*.
 
 #### Scenario: An edit to the item leaves the question standing
 
