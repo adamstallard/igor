@@ -542,7 +542,7 @@ program
       identity,
       limit: Number(opts.limit),
       ...(opts.since === undefined ? {} : { sinceDays: Number(opts.since) }),
-      // A preview stops before the cycle's two writes, so looking at the backlog does not mark
+      // A preview makes none of the cycle's writes, so looking at the backlog does not mark
       // its candidates seen and cost them the cycle that would have worked them.
       preview: opts.plan === true,
       // The seat triage spends from and records against is the same one a worker would choose —

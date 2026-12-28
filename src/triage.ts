@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { Candidate } from './adapter.js'
+import type { Window } from './budget.js'
+import { limitSignals, limitWindow, usageLimit } from './execute.js'
 import { endedAs, messageOf } from './failure.js'
 import type { Verdict } from './predicate.js'
 
@@ -27,6 +29,9 @@ import type { Verdict } from './predicate.js'
 export const TRIAGE_MODEL = 'claude-haiku-4-5-20251001'
 
 export class TriageError extends Error {
+  /** The status the program that made the call exited with, where the call got that far. */
+  readonly exit?: number
+
   /**
    * What the call stated before it failed, where it produced an envelope at all. The exit code
    * alone cannot say what a failing call cost, and the figure is otherwise dropped at the reject.
@@ -98,6 +103,20 @@ export interface TriageResponse {
   /** Undefined where the envelope declined to say. Never a zero standing in for silence. */
   costUsd?: number
   isError: boolean
+  /**
+   * `is_error` as the envelope held it, which `isError` does not say: that one is `false` for an
+   * envelope without the field, and `usageLimit` finds no limit in an envelope whose flag is `false`.
+   */
+  is_error?: boolean
+  /** This field and the three below can show `usageLimit` a limit. They keep the envelope's own names. */
+  api_error_status?: number | string
+  terminal_reason?: string
+  stop_reason?: string
+  rate_limit_info?: object
+  /** The part of the envelope that a triage refusal record may hold, where the envelope had any of it. */
+  evidence?: Evidence
+  /** The program printed something to its error output. */
+  errorOutput?: true
   /** The HTTP status and the kind of error, where the call was refused and the CLI named them. */
   refusal?: { status?: number; kind?: string }
 }
@@ -114,12 +133,85 @@ export class CallNotMadeError extends TriageError {
 }
 
 /**
+ * What a refused call's envelope may leave on the state branch, which can be public.
+ *
+ * The envelope can quote the item, so `kept` is built from a list of fields. Don't build it by
+ * copying the envelope and deleting from the copy: a field Claude Code adds later would be published.
+ */
+export interface Evidence {
+  /** The listed fields whose value cannot hold a sentence, nested as the envelope nested them. */
+  kept: Record<string, unknown>
+  /** The path, such as `rate_limit_info.status`, of each listed field left out because its value could hold a sentence. */
+  leftOut: string[]
+  /** How many fields `rate_limit_info` held that are not listed. */
+  unlisted: number
+}
+
+/** The fields to keep. `true` keeps the field's value, and a nested list keeps those fields of the object it holds. */
+interface Listed {
+  readonly [field: string]: true | Listed
+}
+
+const LISTED_WINDOW: Listed = { status: true, utilization: true, resetsAt: true }
+const LISTED_LIMIT: Listed = {
+  status: true,
+  rateLimitType: true,
+  resetsAt: true,
+  unifiedWindows: { five_hour: LISTED_WINDOW, seven_day: LISTED_WINDOW },
+}
+const LISTED: Listed = {
+  is_error: true,
+  subtype: true,
+  api_error_status: true,
+  terminal_reason: true,
+  stop_reason: true,
+  rate_limit_info: LISTED_LIMIT,
+}
+
+const WORD = /^[A-Za-z0-9_-]{1,64}$/
+const DATE_AND_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?$/
+
+/** Whether a value is of a kind that cannot hold a sentence. */
+function cannotBeProse(value: unknown): boolean {
+  if (typeof value === 'string') return WORD.test(value) || DATE_AND_TIME.test(value)
+  return value === null || typeof value === 'boolean' || Number.isFinite(value)
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function evidenceOf(envelope: Record<string, unknown>): Evidence {
+  const leftOut: string[] = []
+  const keep = (held: Record<string, unknown>, listed: Listed, within: string): Record<string, unknown> => {
+    const kept: Record<string, unknown> = {}
+    for (const [field, inner] of Object.entries(listed)) {
+      if (!Object.hasOwn(held, field)) continue
+      const value = held[field]
+      if (inner === true && cannotBeProse(value)) kept[field] = value
+      else if (inner !== true && isObject(value)) kept[field] = keep(value, inner, `${within}${field}.`)
+      // Null can't hold a sentence, so null in place of an object is not named as left out.
+      else if (value !== null) leftOut.push(`${within}${field}`)
+    }
+    return kept
+  }
+  const kept = keep(envelope, LISTED, '')
+  const info = envelope['rate_limit_info']
+  const unlisted = isObject(info) ? Object.keys(info).filter((field) => !Object.hasOwn(LISTED_LIMIT, field)).length : 0
+  return { kept, leftOut, unlisted }
+}
+
+/**
  * Where an envelope stops being untrusted text.
  *
  * The CLI's JSON is not a contract — a cost has arrived as a string — and a wrong-typed field
  * admitted here is arithmetic nobody checks again: `0 + "0.02"` is `"00.02"`, and a cycle's
  * whole cost becomes concatenated garbage. So each field is either the type it claims or
  * absent, and an envelope that is not an object is rejected rather than read through.
+ *
+ * The fields `usageLimit` reads pass through here too, under the same rule. They decide whether the
+ * call was refused, so one of the wrong type is absent and shows no limit. `evidence` decides nothing.
+ * It is for a person to read, so it may hold a field whose type is wrong.
  */
 export function parseEnvelope(out: string): TriageResponse {
   let raw: unknown
@@ -135,6 +227,11 @@ export function parseEnvelope(out: string): TriageResponse {
   const cost = envelope['total_cost_usd']
   const status = envelope['api_error_status']
   const kind = envelope['api_error_type']
+  const errored = envelope['is_error']
+  const ended = envelope['terminal_reason']
+  const stopped = envelope['stop_reason']
+  const limit = envelope['rate_limit_info']
+  const evidence = evidenceOf(envelope)
   const refusal = {
     ...(typeof status === 'number' ? { status } : {}),
     ...(typeof kind === 'string' ? { kind } : {}),
@@ -144,7 +241,13 @@ export function parseEnvelope(out: string): TriageResponse {
     ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost } : {}),
     // Truthy, which is what the reader below this already did with the raw flag: a value in a
     // shape this does not recognise is a reason to distrust the envelope it came in.
-    isError: Boolean(envelope['is_error']),
+    isError: Boolean(errored),
+    ...(typeof errored === 'boolean' ? { is_error: errored } : {}),
+    ...(typeof status === 'number' || typeof status === 'string' ? { api_error_status: status } : {}),
+    ...(typeof ended === 'string' ? { terminal_reason: ended } : {}),
+    ...(typeof stopped === 'string' ? { stop_reason: stopped } : {}),
+    ...(isObject(limit) ? { rate_limit_info: limit } : {}),
+    ...(Object.keys(evidence.kept).length + evidence.leftOut.length === 0 ? {} : { evidence }),
     ...(Object.keys(refusal).length === 0 ? {} : { refusal }),
   }
 }
@@ -152,6 +255,9 @@ export function parseEnvelope(out: string): TriageResponse {
 /**
  * The subprocess seam. Injected so that what a triage call hands the child — the chosen seat's
  * token, and nothing else the machine is holding — can be asserted without spawning anything.
+ *
+ * It resolves only where the program exited 0. Otherwise it rejects, with a `TriageError` that holds
+ * the envelope where there was one.
  */
 export type TriageRunner = (
   system: string,
@@ -204,12 +310,16 @@ function runClaude(
     let err = ''
     child.stdout.on('data', (c) => (out += c))
     child.stderr.on('data', (c) => (err += c))
+    const read = (): TriageResponse => ({
+      ...parseEnvelope(out),
+      ...(err.trim() === '' ? {} : { errorOutput: true as const }),
+    })
     const started = child.pid !== undefined
     child.on('error', (error) => reject(started ? error : new CallNotMadeError(error)))
     child.on('close', (code, signal) => {
       if (code === 0) {
         try {
-          return resolve(parseEnvelope(out))
+          return resolve(read())
         } catch (error) {
           return reject(error)
         }
@@ -220,7 +330,7 @@ function runClaude(
       // beside it, leaving "claude exited 1" for a cause the output named.
       let envelope: TriageResponse | undefined
       try {
-        envelope = parseEnvelope(out)
+        envelope = read()
       } catch {
         // Stdout held no envelope, so stderr and the code are the whole of what was said.
       }
@@ -265,12 +375,53 @@ export interface TriageBatch {
    * it is named in `failures`, and there is no figure it could be uncertain about.
    */
   costUnreported: number
+  /** Does not hold the refused call: a refusal is about the seat, and says nothing about the item. */
   failures: { candidate: Candidate; error: Error }[]
+  /** The call the provider refused for a usage limit, where one was. The batch made none after it. */
+  refusal?: TriageRefusal
+}
+
+/** A refused call, and what Igor concluded from it. Holds none of what the call said in words. */
+export interface TriageRefusal {
+  candidate: Candidate
+  /** The candidates after it, about which no call was made. */
+  unreached: Candidate[]
+  /** When it was refused, as an ISO instant. `window` was worked out against it. */
+  at: string
+  window: Window
+  /** Absent where the envelope's `rate_limit_info` named no reset still to come. */
+  resetsAt?: string
+  /** Which of the envelope's fields showed the limit. */
+  matched: string[]
+  exit?: number
+  /** Whether the call returned a result text, and whether it printed any error output. */
+  returned: { result: boolean; errorOutput: boolean }
+  evidence: Evidence
+}
+
+/** For a call that gave no verdict: the refusal, or `undefined` where the provider did not refuse the call for a usage limit. */
+function refusalOf(response: TriageResponse): Omit<TriageRefusal, 'candidate' | 'unreached' | 'exit'> | undefined {
+  // `usageLimit` gets the response without `result`, because an item's text must not be able to make a
+  // seat look full. `result` can quote the item, and `usageLimit` would read a limit in it. It would
+  // read a reset in it too, so a date quoted from an item could keep Igor off the seat until that date.
+  const { result, ...filled } = response
+  const now = Date.now()
+  const limit = usageLimit(filled, now)
+  if (limit === undefined) return undefined
+  return {
+    at: new Date(now).toISOString(),
+    window: limitWindow(limit.resetsAt, now),
+    ...limit,
+    matched: limitSignals(filled),
+    returned: { result: (result ?? '').trim() !== '', errorOutput: response.errorOutput === true },
+    evidence: response.evidence ?? { kept: {}, leftOut: [], unlisted: 0 },
+  }
 }
 
 /**
  * Sequential on purpose — see the note at the top of this file. A failure is recorded and the
  * batch continues, because one unparseable verdict should not cost a cycle its other decisions.
+ * A refusal ends it, because the used-up window would refuse every later call too.
  */
 export async function triageBatch(
   candidates: readonly Candidate[],
@@ -284,9 +435,10 @@ export async function triageBatch(
   let costUsd = 0
   let costUnreported = 0
 
-  for (const candidate of candidates) {
+  for (const [index, candidate] of candidates.entries()) {
+    let response: TriageResponse | undefined
     try {
-      const response = await run(system, itemPrompt(candidate), model, env)
+      response = await run(system, itemPrompt(candidate), model, env)
       // Counted off the envelope before the verdict can throw: an errored call is billed like
       // any other, and dropping its cost understates the cycle by real money. The envelope is
       // also the only evidence of spend there is — what a call that produced none cost is a
@@ -301,9 +453,21 @@ export async function triageBatch(
       // A call that failed can still have stated an envelope, and that envelope is the same
       // only evidence of spend. Only `runClaude` attaches one, and only where `run` rejected,
       // so nothing counted above can be counted again here.
-      if (error instanceof TriageError && error.response !== undefined) {
-        if (error.response.costUsd === undefined) costUnreported += 1
-        else costUsd += error.response.costUsd
+      const failed = error instanceof TriageError ? error : undefined
+      if (failed?.response !== undefined) {
+        if (failed.response.costUsd === undefined) costUnreported += 1
+        else costUsd += failed.response.costUsd
+      }
+      // The provider can refuse a call that exits 0. The error then holds no envelope, so the one the
+      // call returned is read instead.
+      const stated = response ?? failed?.response
+      const refused = stated === undefined ? undefined : refusalOf(stated)
+      if (refused !== undefined) {
+        const exit = response === undefined ? failed?.exit : 0
+        const refusal = {
+          candidate, unreached: candidates.slice(index + 1), ...refused, ...(exit === undefined ? {} : { exit }),
+        }
+        return { results, costUsd, costUnreported, failures, refusal }
       }
       failures.push({ candidate, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }

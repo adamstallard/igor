@@ -4,16 +4,16 @@
 
 Where the provider refuses a triage call on a seat the budget gate named, an observation at 100%
 SHALL be recorded for that seat from the call's envelope, the JSON result it prints on exit, with
-source `limit`. It SHALL name no model: the limit is taken to cover every model on the seat, because
-the only single-model limit seen is on Fable, which Igor does not run. A preview, a cycle run only
-to show what it would do, SHALL record none. Failing to write the observation SHALL NOT stop the
-cycle.
+source `limit`. It SHALL name no model: the limit is taken to cover every model on the seat. A
+preview, a cycle run only to show what it would do, SHALL record none. If the write fails, the cycle
+SHALL go on, and its report SHALL say that the observation was not written.
 
 #### Scenario: A refused triage call records the observation
 
 - **WHEN** the provider refuses a triage call on a seat the gate named, and the call's
   `rate_limit_info` names a reset still to come
-- **THEN** an observation is recorded at 100% for that seat and window, with source `limit`
+- **THEN** an observation is recorded at 100% for that seat, with source `limit` and the window worked
+  out from the reset
 - **AND** that reset is recorded with it
 - **AND** the observation names no model
 
@@ -111,10 +111,9 @@ envelope whose `is_error` is `false`.
 ### Requirement: One refusal is one observation, however many calls met it
 
 A cycle's model stage SHALL make no further triage call once one is refused, whether or not a seat
-was named for it. Where another seat has room, this delays the remaining candidates by one cycle,
-since the next cycle chooses a seat again. The stage SHALL record at most one observation of the
-refusal, without reading the log first. After a call that fails for any other reason, the stage
-SHALL go on to the next candidate.
+was named for it. The stage SHALL record at most one observation of the refusal, without first
+reading the log of observations. After a call that fails for any other reason, the stage SHALL go on
+to the next candidate.
 
 #### Scenario: Many refused calls record one row
 
@@ -186,12 +185,14 @@ recorded for the candidate SHALL name the refusal.
 Where a triage call counts as refused, Igor SHALL write one *triage refusal record*, a file under
 `refusals/` on the state branch, whether or not a seat was named for the call. The record SHALL give
 `triage` as its stage, and name the candidate by its id and the seat where one was named. A preview
-SHALL write none. A write that fails SHALL stop neither the observation nor the cycle.
+SHALL write none. If the record cannot be written, the observation SHALL still be recorded, the cycle
+SHALL go on, and its report SHALL say that the record was not written.
 
 #### Scenario: A refusal with a seat
 
-- **WHEN** the provider refuses the triage call about `acme/web#7` on seat `s1`
-- **THEN** one file is written under `refusals/`, naming the stage `triage`, `acme/web#7` and `s1`
+- **WHEN** the provider refuses the triage call about `github:acme/web#7` on seat `s1`
+- **THEN** one file is written under `refusals/`, naming the stage `triage`, `github:acme/web#7` and
+  `s1`
 
 #### Scenario: A refusal with no seat is still kept
 
@@ -214,7 +215,7 @@ SHALL write none. A write that fails SHALL stop neither the observation nor the 
 A triage refusal record SHALL copy nothing from what the refused call returned except the exit code,
 five fields of the envelope (`is_error`, `subtype`, `api_error_status`, `terminal_reason` and
 `stop_reason`) and the part of `rate_limit_info` that *A triage refusal record keeps part of the
-limit's state* lists. A field that is absent SHALL be left out.
+limit's state* lists. The record SHALL NOT mention a listed field that is absent.
 
 #### Scenario: The evidence is kept and nothing else is
 

@@ -45,9 +45,12 @@
   A source's watermark marks how far discovery has read, and a candidate it has passed is not seen
   again unless the candidate changes. The refusal came from the seat, so nothing about the candidate
   will change to bring it back. Igor can hold the mark for a candidate recorded as untriaged. If the
-  refused candidate were recorded as a failure instead, the mark could pass it.
+  refused candidate were recorded as a failure instead, the mark could pass it. Igor would then keep
+  it by its id, in a list that holds only a few candidates for each source. When the list is full,
+  Igor drops the candidate that has been on it longest. So a refusal, which says nothing about its own
+  candidate, could make Igor drop another.
   Evidence: on `main` at `841e0e0b`, `triageBatch` was given nine candidates and a stub that refuses every call with a 429, and it returned all nine as failures, run on 2026-12-25, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L240-L276)
-  Evidence: on `main` at `841e0e0b`, a failed triage call goes into the cycle's `failures`, and the mark is held only for skipped, untaken and untriaged candidates, [src/loop.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L1156-L1217)
+  Evidence: `MAX_CARRIED`, the number of failed candidates a source keeps by id once its mark has passed them, is 3, [src/discovery.ts](https://github.com/adamstallard/igor/blob/b9cbc4949a96e505967730e3c7df2d953f90e8cd/src/discovery.ts#L39-L50)
 - **Rationale: No message of a refused triage call is published.**
   The state branch is a branch of the lore repository, where an organization keeps its Igor's
   configuration, so it is public if that repository is. A message can quote the item, whether the

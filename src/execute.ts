@@ -528,12 +528,12 @@ export function structuralLimit(envelope: WorkerOutput): boolean {
 }
 
 /**
- * Whether the terminal envelope is a seat with no capacity left, and when capacity returns.
+ * Whether the terminal envelope shows a seat with no capacity left, and when capacity returns.
  *
- * **These patterns are unverified against a live usage-limit error.** Nobody has captured one
- * from this provider, so they guess across every field that might carry it. Correct them here
- * and nowhere else once one is seen: every envelope this fires on is written whole to
- * `refusals/` on the state branch.
+ * **The patterns in `limitSignals` and `resetFrom` are unverified against a live usage-limit
+ * error.** Nobody has captured one from this provider, so they guess across every field that might
+ * carry it. Correct them there and nowhere else once one is seen. For every worker run this fires on,
+ * `refusals/` on the state branch holds the whole envelope.
  *
  * It errs toward calling an ambiguous envelope an ordinary failure. A crash reported as "out of
  * budget" hides a bug behind a reason nobody questions, while a budget stop reported as a
@@ -1129,8 +1129,9 @@ export function transcriptPath(candidate: Candidate): string {
 }
 
 /**
- * The directory on the state branch, beside `capacity.ndjson`, that keeps the worker's final
- * envelope each time a seat refuses a run for an exhausted usage limit.
+ * The directory on the state branch, beside `capacity.ndjson`, that keeps the final envelope of a
+ * worker run that met a usage limit: `recordExecution` says which. When the provider refuses a triage
+ * call, all it keeps of that call's envelope is the fields that `Evidence` in `triage.ts` describes.
  */
 export const REFUSALS_DIR = 'refusals'
 
