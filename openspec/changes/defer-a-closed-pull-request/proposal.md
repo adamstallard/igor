@@ -12,9 +12,10 @@ item an Igor handed back, so on a public repository anyone can restart work the 
 ## What Changes
 
 - In `work-triage`, an Igor defers an item whose pull request it opened was closed unmerged,
-  asks why, and works the item again, on a new branch, once someone with write access answers;
-  only such a person answers any deferral. In `work-claiming`, a hand-over made before the close
-  does not restart the item. In `graceful-handoff`, where an Igor hands an item back
+  and asks why. A reply or an edit from someone with write access sends any deferred item back
+  through triage. Anyone who can add the Igor's label can hand the item over again, which starts
+  work without triage. The new run publishes on a new branch. In `work-claiming`, a hand-over
+  made before the close does not restart the item. In `graceful-handoff`, where an Igor hands an item back
   and leaves it on hold, its message says how to restart it. After a run started by a person adding
   the Igor's label, that is to add the label again. After any other run, it is a reply from someone
   with write access.

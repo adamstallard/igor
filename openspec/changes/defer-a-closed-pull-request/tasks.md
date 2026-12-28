@@ -34,8 +34,8 @@
       - **Candidates:** the item of each unmerged close found, and of each stored number, joins the
         cycle's candidates whatever the watermark says. The item is the one whose number is in the
         branch name, as in 1.1.
-      - **When a stored close is dropped:** once its question is posted; once a writer's reply, edit or hand-over made after the close answers it
-        (sections 2 and 3); once its pull request
+      - **When a stored close is dropped:** once its question is posted; once a writer's reply or edit, or any person's hand-over, made after the
+        close answers it (sections 2 and 3); once its pull request
         is open again or merged; or once triage finds the item closed, held by someone else
         (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the Igor's
         label is not on the issue), or gone, as when it was deleted or moved to another repository.
@@ -56,11 +56,12 @@
 
       ```
       **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
-      working on this. Should it try a different approach? Someone with write access can:
-      - reply here, and **<role>** works on this again if it fits the role;
-      - add the label `igor:<role>`, after removing it if it is already there, and **<role>**
-        starts work whether or not this fits the role;
-      - close this issue to drop it.
+      working on this. Should it try a different approach?
+      - Any reply here from someone with write access has **<role>** work on this again, if it
+        fits the role.
+      - Anyone who can add labels here can add `igor:<role>`, after removing it if it is already
+        there, and **<role>** starts work whether or not this fits the role.
+      - Closing this issue drops it.
       ```
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
@@ -68,11 +69,12 @@
       2.1), and the question is posted only where the Igor has not yet asked about that pull
       request and nothing has answered. A pruned or lost record then changes nothing
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
-      question instead. A writer who, after the close, removes the Igor's `igor:<role>` label
+      question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
       the question is then not posted. The removal is a stop and answers nothing (task 3.2); the
       addition is a new hand-over made after the close, so it starts work as *A hand-over from
-      before a close does not restart a closed pull request's item* allows
+      before a close does not restart a closed pull request's item* allows. Make no
+      permission read for a hand-over, whether it follows a close or is on a handed-back item
 - [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
       hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
@@ -111,7 +113,8 @@
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
       A null editor or actor, which no record attributes, and a bot editor or actor, by 3.1's
       test, answer nothing. An `UnlabeledEvent` removing the
-      Igor's own label is a stop (`work-claiming`), which answers nothing
+      Igor's own label is a stop (`work-claiming`), which answers nothing. A `LabeledEvent` by which
+      a person adds the Igor's own label is a hand-over, which task 2.3 covers and this task does not
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
 - [ ] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
@@ -179,9 +182,10 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       attributes, leaves any deferral in place; one by a writer lifts it
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
-      pull request closes unmerged; a writer who removes the label and adds it again
-      after the close restarts the item, before or after the question, and the close is then
-      handled; someone without write access who does the same does not restart it
+      pull request closes unmerged; a person who removes the label and adds it again
+      after the close restarts the item, before or after the question, with or without write
+      access, and the stored close is then dropped (1.5). On an item handed back with no close, a label added
+      by someone without write access starts work too
 - [ ] 5.8 A question that fails to post every cycle does not stop the search's floor from moving,
       and its item is still considered; a search with no floor stored stops at the look-back window
 
@@ -207,7 +211,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 ## 6. Docs
 
 - [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" to
-      say a reply or an edit from someone with write access
+      say a reply or an edit from someone with write access, or a person's hand-over
 - [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
-      until "answered by anyone", to say a writer answers, and to name the deferral of an item whose
+      until "answered by anyone", to say that a writer's reply or edit, or a
+      person's hand-over, answers, and to name the deferral of an item whose
       Igor pull request was closed unmerged

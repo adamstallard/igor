@@ -3,9 +3,10 @@
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
-merged, the Igor SHALL NOT work the item until a reply or edit that *Only a writer answers a
-deferral* accepts follows the close, and until then SHALL ask on the item what the close meant, once
-per such pull request. A close does not say why, and a retry could propose the same change again.
+merged, the Igor SHALL NOT work the item until something answers the deferral after the close: a
+reply or edit that *Only a writer answers a deferral* accepts, or a hand-over. Until then it SHALL
+ask on the item what the close meant, once per such pull request. A close does not say why, and a
+retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -22,9 +23,10 @@ per such pull request. A close does not say why, and a retry could propose the s
 #### Scenario: The Igor asks what the close meant, once
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
-- **THEN** it says on the item that it has stopped, asks whether to try another approach, and
-  says that someone with write access can reply to have it triage the item again, name the Igor in the holder field anew (on GitHub, add its `igor:<role>` label
-  again) to have it start work without triage, or close the item to drop it
+- **THEN** it says on the item that it has stopped, and asks whether to try another approach
+- **AND** it says that a reply from someone with write access has it triage the item again, that
+  anyone who can name the Igor in the holder field anew (on GitHub, add its `igor:<role>` label
+  again) can have it start work without triage, and that closing the item drops it
 - **AND** it does not ask about that pull request again, on any later cycle
 
 #### Scenario: An answer restarts it
@@ -132,9 +134,9 @@ find.
 ### Requirement: A close is considered each cycle until it is handled
 
 Once a search has found a close, every later cycle SHALL consider its item until the close is
-handled. A close is handled once its question is posted, someone with write access answers, its pull
-request is reopened, or its item is closed, gone, or held by someone else, as `work-claiming`'s *An
-item someone else holds is not claimed* counts it.
+handled. A close is handled once its question is posted, a writer's reply or edit or a hand-over
+answers it, its pull request is reopened, or its item is closed, gone, or held by someone else, as
+`work-claiming`'s *An item someone else holds is not claimed* counts it.
 
 #### Scenario: A close whose question was not posted is considered again
 
@@ -180,7 +182,7 @@ item someone else holds is not claimed* counts it.
 - **THEN** the Igor asks its question on the item, although triage would not choose an item outside
   the lane by itself
 - **AND** after a writer's reply the item is still not worked, since triage finds it outside the lane
-- **AND** a writer adding the Igor's label again does start work on it
+- **AND** a person adding the Igor's label again does start work on it
 
 ### Requirement: A first search for closes looks back only so far
 
@@ -287,8 +289,9 @@ closed pull request there, because a stop tells it to leave the item alone.
   merging
 - **THEN** the Igor asks nothing while the stop holds, which `work-claiming`'s *What follows a stop
   is read from the tracker, not from a second command* decides
-- **AND** once the stop no longer holds, the Igor asks its question, unless a writer's reply or edit
-  since the close, a go-ahead included, has already answered
+- **AND** once the stop no longer holds, the Igor asks its question, unless something has already
+  answered since the close: a writer's reply or edit, such as a comment that work may resume, or a
+  hand-over the stop did not cancel
 
 ### Requirement: Only a writer answers a deferral
 
@@ -306,8 +309,8 @@ one.
 
 #### Scenario: An edit by someone without write access does not
 
-- **WHEN** the only change to a deferred item is an edit by someone without write access, such
-  as its own author rewriting it
+- **WHEN** the only change to a deferred item is that someone without write access, such as the
+  item's author, edits it in some way other than naming the Igor in the holder field
 - **THEN** it is not worked again
 
 #### Scenario: An edit no record attributes does not
@@ -332,15 +335,28 @@ one.
 - **THEN** the stop does not answer the deferral, so the item stays deferred once the stop's
   cooldown ends
 
+### Requirement: A hand-over needs no write access to answer a deferral
+
+Where a person's hand-over of a deferred item starts work by `work-claiming`'s rules, the deferral
+SHALL NOT hold that work back, and the hand-over SHALL answer the deferral. As an exception to
+*Only a writer answers a deferral*, the person needs no write access, because GitHub lets only
+people with the triage role or higher add a label, while anyone can comment on a public repository.
+
+#### Scenario: A label from someone with only the triage role restarts a handed-back item
+
+- **WHEN** an Igor handed an item back, and someone with the triage role but no write access then
+  adds the Igor's `igor:<role>` label, removing it first if it was still there
+- **THEN** the Igor starts work on the item without triage
+
 ## MODIFIED Requirements
 
 ### Requirement: An item handed back is not re-worked until something answers
 
 An item an Igor handed back rather than producing something SHALL be recorded, and SHALL NOT be
 worked again until something answers it: a reply or an edit that *Only a writer answers a
-deferral* accepts. The item SHALL NOT be suppressed where the cause was a fact about the Igor
-rather than the item, such as a seat whose token is unset, a command its allowlist refuses, a
-seat nothing has read, so that its usage is unknown, or an exhausted budget.
+deferral* accepts, or a hand-over. The item SHALL NOT be suppressed where the reason it was handed
+back was a fact about the Igor rather than the item, such as a seat whose token is unset, a command
+its allowlist refuses, a seat nothing has read, so that its usage is unknown, or an exhausted budget.
 
 #### Scenario: A handed-back item does not return unanswered
 

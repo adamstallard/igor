@@ -3,9 +3,8 @@
 ### Requirement: A hand-over from before a close does not restart a closed pull request's item
 
 Where the Igor's own pull request for an item was closed without being merged, a hand-over of the
-item SHALL start work only where a writer, as `work-triage`'s *Only a writer answers a deferral*
-counts one, made it after the close. This holds whatever any other requirement, or a handoff the
-Igor has posted, says about when a hand-over starts work.
+item SHALL start work only where it was made after the close. This holds whatever any other
+requirement, or a message the Igor has posted, says about when a hand-over starts work.
 
 #### Scenario: A label that waited for the Igor's pull request does not restart the item
 
@@ -14,33 +13,17 @@ Igor has posted, says about when a hand-over starts work.
 - **THEN** the Igor does not start work, though the holder-field and waited-for-work
   requirements alone would have it start, and asks its question on the item instead
 
-#### Scenario: A writer's hand-over after the close starts work before any question
+#### Scenario: A hand-over after the close leaves no question to ask
 
-- **WHEN** the Igor's own pull request was closed without merging, and someone with write access
-  removes the Igor's label and adds it again before the Igor has asked its question
-- **THEN** the Igor works the item and does not ask its question, as the handoff that
-  *A handed-over run that published and then failed says how to try again* posts tells the
-  writer it will
+- **WHEN** the Igor's own pull request was closed without merging, and a person removes the Igor's
+  label and adds it again before the Igor has asked its question
+- **THEN** the Igor works the item and does not ask its question
 
 #### Scenario: Adding the label anew answers the question
 
-- **WHEN** after the question, someone with write access removes the Igor's label and adds it
-  again
+- **WHEN** after the question, a person, with or without write access, removes the Igor's label
+  and adds it again
 - **THEN** the Igor works the item
-
-#### Scenario: A label re-added without write access does not start work
-
-- **WHEN** after the question, someone without write access removes the Igor's label and adds it
-  again
-- **THEN** the Igor does not start work, and the item stays deferred, though *A stop cancels a
-  hand-over* calls a label re-added after a stop a go-ahead
-
-#### Scenario: Handing over again without write access draws the question
-
-- **WHEN** the Igor's own pull request was closed without merging, and someone without write
-  access removes the Igor's label and adds it again before the Igor has asked its question
-- **THEN** the Igor does not start work, and asks its question, which says that someone with write
-  access can restart it
 
 #### Scenario: A writer's reply under an old label makes the item an ordinary candidate
 

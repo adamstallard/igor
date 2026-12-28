@@ -19,6 +19,14 @@
   Evidence: one GitHub App's approval of another App's pull request showed in `issues?since=` 14 seconds late, one sample accurate to about 1.5 seconds either way (measured 2026-12-12), [igor-throwaway-tests#51](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 
+- **Rationale: A hand-over needs no write access to answer a deferral.**
+  A stranger can comment on a public repository but cannot add a label there, so a reply needs a
+  check of write access and a hand-over does not. Someone with only the triage role can therefore
+  restart work after a maintainer closed the Igor's pull request, which costs one run whose result
+  is still reviewed.
+  Evidence: in GitHub's table of repository roles, the row "Apply/dismiss labels" is allowed to the triage role and each role listed after it, and not to the read role (read 2026-12-28), [Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+  Evidence: on a repository owned by a personal account, everyone who can add a label already has write access, since its only permission levels are the owner and collaborators, and collaborators can push (read 2026-12-28), [Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)
+
 - **Rationale: A restarted item does not publish onto a closed pull request's branch.**
   The loop names an item's branch from the Igor's role and the item's number and title, so a
   restarted run whose item keeps its title asks for the closed pull request's branch name, and
