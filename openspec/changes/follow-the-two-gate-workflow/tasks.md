@@ -815,10 +815,12 @@ Code is cited by file and name; line numbers drift.
       the loop parses the answer line of task 14.5 from the worker's final message; the fix round's
       prompt (13.14) asks for the same line only where the run's worker was asked for that line. A message that ends with neither line of
       14.5 answers not met. 9.3 decides on the newest answer the run's own worker or fix round gave.
-      *A branch name already taken gets a number*: where `branchFor`'s name, or the `-build`
-      name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
-      `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
-      it matches a numbered name as it stands. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
+      *A branch pushed with no pull request takes a free name*: a first run or a build creates its
+      new branch, under `branchFor`'s name or the `-build` name of 10.2, with the numbering of taken
+      names that task 2.4 of #141's change builds. It does so where it opens a pull request, as
+      #141 has it, and where it opens none. Build this after #141's code is on `main`. 3.7's
+      pattern needs no change to match a numbered name, since it compares nothing after the hyphen
+      that follows the item's number. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
       the script cannot run at the worker's commit, the loop writes 13.11's execution-log
       entry then and starts no read. *A path a run changed is shown as code*: 13.7's
       code span is used for each path a run changed, wherever a body, a reply or a handoff
@@ -1118,7 +1120,7 @@ Code is cited by file and name; line numbers drift.
       The item is then a candidate for any process serving the role, through the gates its
       kind of run passes (a new run's for a first run or build, *A resumed item passes the stop
       gate and the deferral gate* for a revision or phase two), on the artifact's head where its pull request is open
-      and otherwise on a fresh branch (13.32's numbering). Under *A first run starts a fresh branch where a pushed branch has no
+      and otherwise on a fresh branch, numbered as 13.32 says where its name is taken. Under *A first run starts a fresh branch where a pushed branch has no
       pull request*, the cycle report names each old branch, which `planCycle` finds on the
       code host as each branch from which no pull request was ever opened and whose name begins
       `<prefix>/<role>/<n>-`, where `<role>` is this role's name and no other's, and nothing deletes it; tests for that

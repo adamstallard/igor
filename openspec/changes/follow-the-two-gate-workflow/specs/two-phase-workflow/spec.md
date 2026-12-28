@@ -1613,8 +1613,8 @@ new phase two SHALL run.
 
 - **WHEN** the Igor's phase-two pull request on a `-build` branch was closed without merging,
   and the merged specification carried an actionable approval
-- **THEN** no later cycle starts phase two for the item until a writer answers the deferral
-  after the close, as `work-triage`'s *A pull request closed without merging defers its item,
+- **THEN** no later cycle starts phase two for the item until a reply, an edit or a hand-over
+  answers the deferral after the close, as `work-triage`'s *A pull request closed without merging defers its item,
   and asks why* has it
 
 #### Scenario: The answer to a closed build is triaged
@@ -1683,24 +1683,27 @@ merged artifact's base branch. The branch is named as the loop names an item's b
 - **AND** the new artifact is opened with the title and body that *Phase two rewrites the
   artifact's title and body* requires of an artifact after phase two
 
-### Requirement: A branch name already taken gets a number
-
-Where a first run or a build would push a new branch whose name the repository
-already holds, whoever left it there, the loop SHALL add `-2` to the name, or the lowest
-higher number that is free. This is how the loop meets `work-triage`'s *A restarted item does
-not publish onto a closed pull request's branch*.
-
 #### Scenario: A second build after a closed one opens on a numbered branch
 
 - **WHEN** the Igor's `-build` pull request was closed without merging, its branch is still in
   the repository, and the item may be worked again
-- **THEN** the next phase two opens its pull request on that branch's name with `-2` added
+- **THEN** the next phase two opens its pull request from that branch's name with `-2` added, as
+  `work-triage`'s *A run opens its pull request on a new branch* has it
 
-#### Scenario: A new first run after a merged implementation does the same
+### Requirement: A branch pushed with no pull request takes a free name
 
-- **WHEN** a hand-over after a merged implementation starts a new first run, and the merged
-  pull request's branch is still in the repository
-- **THEN** the new specification's pull request opens on that branch's name with `-2` added
+Where a first run or a build is to push a new branch and open no pull request from it, and the
+repository already holds a branch of that name, the loop SHALL number the new branch's name as
+`work-triage`'s *A run opens its pull request on a new branch* does for a run that opens one. It
+SHALL leave the older branch as it is.
+
+#### Scenario: A first run with an error in its change pushes past a taken name
+
+- **WHEN** spec-check's script reports an error in the change of a first run, and the repository
+  already holds a branch of the name the run would push
+- **THEN** the run pushes its commit to that name with `-2` added, and the older branch still points
+  at the commit it had
+- **AND** the handoff about the error names the numbered branch
 
 ### Requirement: A spec pull request merged without an approval defers its item
 
@@ -1918,9 +1921,10 @@ is open or merged. An artifact closed without merging SHALL NOT count.
 
 ### Requirement: A first run starts a fresh branch where a pushed branch has no pull request
 
-Where a run of the Igor pushed a branch for an item and no pull request was ever opened from it, as where the
-code host refused to open one, or the run handed off for an error in the change or its follow-up
-file, or was killed before the opening, the item's next first run or build SHALL start a fresh branch from the item's base, named under *A branch name already taken gets a number*.
+Where a run of the Igor pushed a branch for an item and no pull request was ever opened from it,
+the item's next run that is a first run or a build SHALL start a fresh branch from the item's base.
+Such a branch is left where the code host refused to open the pull request, or the run handed off
+for an error in the change or its follow-up file, or was killed before the opening.
 The cycle report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 #### Scenario: A run killed before its pull request opened leaves its branch behind
@@ -1931,6 +1935,8 @@ The cycle report SHALL name the old branch, which the Igor SHALL NOT delete.
 - **AND** the new first run works on a fresh branch from the base, the old branch is left as it
   is, and that cycle's report names the old branch, which the loop finds on the code host by the item's
   number in the branch's name
+- **AND** where the new branch would have the old one's name, it is numbered as `work-triage`'s *A
+  run opens its pull request on a new branch* has it
 
 #### Scenario: A refused pull request leaves its branch behind
 
