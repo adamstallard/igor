@@ -393,35 +393,40 @@ Code is cited by file and name; line numbers drift.
       item. That record holds back each way phase two starts on that branch (10.2, 10.3 and
       10.4) until the handoff is answered
 - [ ] 10.7 Tests for the scenario of the requirement that 10.6 names
-- [ ] 10.8 *A merged specification brings its item back as a close does*, *A merge the search cannot
-      classify is read again*, *A merge is considered each cycle until it is handled* and *A handled
-      merge is found again when its item changes*: extend the search that task 1.5 of #141's change
-      builds, and add no second one. Build this after #141's code is on `main`.
-      - **No request of its own.** The listing that search reads, `pulls?state=closed`, returns merged
-        pull requests beside those closed without merging, so finding a merge adds no request.
-      - **Which merges count.** Take each merged pull request the Igor's App opened on a branch 3.7
-        matches to an item of the role. Using the run records the cycle has already read, drop it where
-        13.25's landed function finds no record's commit on it: every two-phase run logs a record and a
-        one-phase run logs none, so a one-phase run opened it. Drop it too where 13.25's phase test puts
-        it past phase one, since it is then an implementation. Keep the rest. The landed function asks
-        the code host nothing where the log already has its row for that pull request. Where the log or
-        the code host cannot be read, leave the floor, the time from which the next search reads, where
-        it was.
-      - **What is stored.** Keep the numbers of the merges found and not yet handled beside the numbers
-        of the closes, saved in the same write as the floor. The item of each stored number joins the
-        cycle's candidates.
-      - **When a number is dropped and stored again.** Drop it when a cycle finds the merge handled, as
-        the third of those requirements lists it. A later reply, hand-over, reopening, or label or
-        assignee taken off moves the item's `updatedAt`, so discovery returns the item. Where 10.2 then
-        finds the merged specification on the item's timeline and the list no longer applies, store its
-        number again.
-      - **A search that saw nothing.** Where no floor is stored and the search sees no closed or merged
-        pull request, store as the floor the start of the look-back window it read back to. Task 1.5
-        of #141's change stores none there, so after a long stop its next search would look back only
-        over the window, and miss an older close or merge.
-- [ ] 10.9 Tests for each scenario of the four requirements that 10.8 names. Test also that the search
+- [ ] 10.8 *A merged specification brings its item back as a close does*, *The record of closes holds
+      merged specifications too*, *A merge the search cannot classify is read again*, *A search under
+      a one-phase role passes over merged specs*, *A merge is considered each cycle until it is
+      handled* and *A handled merge is found again when its item changes*: extend the search that task
+      1.5 of #141's change builds, and add no second one. Build this after #141's code is on `main`.
+      - **No listing of its own.** The search already lists every closed pull request the Igor's
+        account opened on the role's branches, merged ones included. #141's code passes over the
+        merged ones; have it test them as follows.
+      - **Which merges count.** Test only while the role's effective `workflow` is `two-phase`. Task
+        13.25 builds both tests used here, and both use the run records the cycle has already read.
+        The first says whether a commit that a run record names has reached the pull request. Drop a
+        pull request that no such commit reached: a two-phase run records its commit before it pushes
+        and a one-phase run records none, so only one-phase runs worked on it. The second gives the
+        phase. Drop a pull request past phase one, since it is an implementation, and keep the rest.
+        The first test asks the code host nothing where the log already holds a row saying that a
+        commit has reached that pull request. Where the log or
+        the code host cannot be read, treat the search as #141's code treats an incomplete one, which
+        leaves the search mark where it was.
+      - **What is stored.** Keep each merge found and not yet handled in #141's record as a close is
+        kept, by its pull request's number and its item's, saved in the same write as the search mark.
+        The items of the stored merges join the cycle's candidates while the role is `two-phase`.
+      - **When a merge is dropped and stored again.** Drop it when a cycle finds it handled, as *A
+        merge is considered each cycle until it is handled* lists it. A later reply, hand-over,
+        reopening, or label or assignee taken off moves the item's `updatedAt`, so discovery returns
+        the item. Where 10.2 then finds the merged specification on the item's timeline, and none of
+        the cases in that requirement holds any more, store the merge again.
+- [ ] 10.9 Tests for each scenario of the six requirements that 10.8 names. Test also that the search
       makes no request beyond the listing for a merged pull request on which the log already says a
       record's commit has landed
+- [ ] 10.10 *An unread answer holds back the merged-spec question*: where a read that 10.3
+      or 10.4 needs to tell whether the item was answered fails (the item's comments, its timeline, or
+      a commenter's permission) and no answer was found, post nothing and start nothing. As task 3.5 of
+      #141's change does, skip the item with `held: true`, which keeps the source's watermark below it
+      so that the next cycle considers it again. Tests for each scenario of that requirement
 
 ## 11. Phase-two change requests
 

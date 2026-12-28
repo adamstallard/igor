@@ -1681,10 +1681,9 @@ the place that requirement now sits on the artifact's branch, under `openspec/sp
 ### Requirement: A merged specification brings its item back as a close does
 
 Each cycle, the search that `work-triage`'s *A closed pull request brings its item back to triage*
-requires SHALL also find the merges of the Igor's own phase-one artifacts, and SHALL make each one's
-item a candidate, because merging a pull request that only mentions its item leaves the item's
-`updatedAt` unchanged. *A first search for closes looks back only so far* and *Losing the record of
-closes may leave one unasked* SHALL hold for these merges too.
+requires SHALL also look for *merged specifications*, the Igor's own phase-one artifacts that were
+merged. The item of each one it finds SHALL be a candidate, because discovery looks for items whose
+`updatedAt` has changed, and merging a pull request that only mentions its item does not change it.
 
 #### Scenario: An approved specification is built though nobody touches the issue
 
@@ -1705,25 +1704,47 @@ closes may leave one unasked* SHALL hold for these merges too.
   one-phase run opened
 - **THEN** it makes no item a candidate for that merge
 
+### Requirement: The record of closes holds merged specifications too
+
+The search SHALL find each merged specification as it finds a close, and SHALL keep it in the record
+of closes until it is handled, as *A merge is considered each cycle until it is handled* defines
+that. `work-triage`'s *The record of searches for closes*, *A search for closes starts just before the
+search mark*, *Only a complete search moves the search mark* and *Losing the record of closes may
+leave one unasked* SHALL hold for it.
+
 #### Scenario: A merge from while the Igor was stopped is found
 
-- **WHEN** the Igor's phase-one artifact is merged just after the Igor stops, and the Igor starts
-  again after longer than the look-back window
-- **THEN** the first cycle after it starts again considers the artifact's item
-- **AND** it does so even where no search before the stop had seen a closed or merged pull request,
-  since such a search too leaves a point that the next one reads back to
+- **WHEN** the Igor has searched a repository, is then stopped for longer than the look-back window
+  of a first search, and its phase-one artifact there is merged during the stop
+- **THEN** the first cycle after the Igor starts again considers the artifact's item
 
 ### Requirement: A merge the search cannot classify is read again
 
-Where a cycle cannot tell whether a merged pull request of the Igor's is a phase-one artifact, as
-when it cannot read the run records, its search SHALL NOT move the point that later searches start
-from, so that a later search reads that pull request again.
+Where a search cannot tell whether a merged pull request of the Igor's is a phase-one artifact, as
+when the run records cannot be read, it SHALL leave the search mark as it was, so that a later search
+reads that pull request again. *Only a complete search moves the search mark* has the same rule for a
+search that may have missed a close.
 
 #### Scenario: An unreadable log loses no merge
 
 - **WHEN** the Igor's phase-one artifact is merged, and the read of the execution log fails in the
   next cycle
 - **THEN** the first later cycle that reads the log finds the merge and considers its item
+
+### Requirement: A search under a one-phase role passes over merged specs
+
+A search made while the role's effective `workflow` is `one-phase` SHALL pass over a merged
+specification and SHALL move the search mark past it, because no pull request counts as a two-phase
+artifact while its role is `one-phase`. Once the role is `two-phase` again, the Igor SHALL act on
+that merge only after something changes the item, so that discovery returns it.
+
+#### Scenario: A specification merged while the role was one-phase waits for its item to change
+
+- **WHEN** a role's `workflow` is set to `one-phase` while its phase-one artifact is open, the
+  artifact is merged with an actionable approval, a search runs, and the role is then set back to
+  `two-phase`
+- **THEN** no later search finds the merge, and no build starts while nothing changes the item
+- **AND** once something changes the item, discovery returns it, and phase two starts on it
 
 ### Requirement: A merge is considered each cycle until it is handled
 
@@ -1881,6 +1902,28 @@ seat for the role. `work-triage`'s *The question about a closed pull request wai
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the budget
   gate names no seat for the role
 - **THEN** no question is posted that cycle, and the item is not worked
+
+### Requirement: An unread answer holds back the merged-spec question
+
+`work-triage`'s *An answer that could not be read is looked for again* and *An answer that could not
+be read starts nothing* SHALL hold for an item whose specification merged with no actionable
+approval. Where the Igor cannot tell in a cycle whether a reply to its question or a hand-over calls
+for the build, it SHALL neither ask whether to build the specification nor start the build.
+
+#### Scenario: Comments that could not be read hold the merged-spec question back
+
+- **WHEN** the Igor has yet to ask whether to build a merged specification, and the read of the
+  item's comments fails
+- **THEN** the Igor posts no question and starts no build that cycle
+- **AND** the next cycle considers the item again
+
+#### Scenario: A reply whose author's access could not be read starts no build yet
+
+- **WHEN** a person with write access replies to the question, the read of that person's access
+  fails, and nothing touches the item afterwards
+- **THEN** no build starts that cycle
+- **AND** each later cycle reads the reply and the person's access again, and the first whose read
+  shows write access starts phase two
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
