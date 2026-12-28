@@ -65,7 +65,10 @@ change at all.
 - **One refusal is one observation, and the stage stops.** The model stage makes no further call
   after the first recognised refusal, and writes one row, without reading the log first.
 - **Nothing triage decided is lost.** Verdicts reached before the refusal stand. The refused
-  candidate and those not reached are left untriaged and hold their source's watermark back.
+  candidate and those not reached are left untriaged. Each holds its source's watermark back, so
+  that a later cycle sees it again, unless it is already *carried*: an earlier triage call about it
+  failed, and Igor kept its id to retry it. A carried candidate stays carried when its call is
+  refused, and never holds the watermark back.
 - **The envelope boundary widens.** `TriageResponse` carries the fields `usageLimit` reads, so
   triage can call it.
 
@@ -103,10 +106,10 @@ pass them: nothing about those items produced this outcome and nothing about the
 lift them, so a watermark allowed past them drops them for good. #70, now merged, holds the mark
 for such candidates under work-triage's *A candidate left untriaged is not a candidate triage
 decided about*, and this change's requirement leaves the refused candidate and those it did not reach untriaged
-under that rule. On `main` the refused candidate lands in `report.failures`, and
-only a candidate recorded as untriaged holds the mark, so the mark passes it; leaving it untriaged here keeps it without waiting for
+under that rule. A refusal is not a failed call under
 [#99](https://github.com/adamstallard/igor/pull/99)'s *A failed triage call leaves the candidate in
-the pool*.
+the pool*, because the seat is at fault and not the candidate. So a refusal adds no
+candidate to those whose ids Igor keeps to retry.
 
 ## Capabilities
 

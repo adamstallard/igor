@@ -45,8 +45,8 @@
 - **Rationale: A candidate whose triage call was refused is left untriaged.**
   A source's watermark marks how far discovery has read, and a candidate it has passed is not seen
   again unless the candidate changes. The refusal came from the seat, so nothing about the candidate
-  will change to bring it back. A candidate recorded as untriaged holds the mark, and one recorded
-  as a failure does not.
+  will change to bring it back. Igor can hold the mark for a candidate recorded as untriaged. If the
+  refused candidate were recorded as a failure instead, the mark could pass it.
   Evidence: on `main` at `841e0e0b`, `triageBatch` was given nine candidates and a stub that refuses every call with a 429, and it returned all nine as failures, run on 2026-12-25, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L240-L276)
   Evidence: on `main` at `841e0e0b`, a failed triage call goes into the cycle's `failures`, and the mark is held only for skipped, untaken and untriaged candidates, [src/loop.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L1156-L1217)
 - **Rationale: No message of a refused triage call is published.**
