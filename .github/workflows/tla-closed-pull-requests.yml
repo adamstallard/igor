@@ -6,11 +6,11 @@
 #
 # - "TLC <configuration>": the change as specified. It must pass, so a failure
 #   is a regression in the spec or the model. A configuration added to model/
-#   runs only once it is listed below.
+#   does not run until it is listed below.
 # - "TLC negative configurations": every file in model/negative/. Each turns
-#   off one rule of the change, or in TwoProcesses.cfg runs a second process
-#   of the role. TLC must violate the property the file's comment names, or
-#   the job fails.
+#   off one rule of the change, runs a second process of the role
+#   (TwoProcesses.cfg), or does both (NoKeepOthersCloses.cfg). TLC must report
+#   the property the file's comment names as violated, or the job fails.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
@@ -48,6 +48,7 @@ jobs:
           - ClosedPullRequestsCrash.cfg
           - ClosedPullRequestsLost.cfg
           - ClosedPullRequestsItemClosed.cfg
+          - ClosedPullRequestsTwoProcesses.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1

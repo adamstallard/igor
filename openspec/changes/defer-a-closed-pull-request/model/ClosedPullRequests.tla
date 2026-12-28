@@ -7,8 +7,8 @@
 (*                                                                         *)
 (* One process runs the role's cycles, as the change `one-process-per-     *)
 (* role` (#242) has it for `igor serve`; this change builds on that one. A *)
-(* person can still run `igor run` beside it, which TwoProcesses.cfg       *)
-(* covers.                                                                 *)
+(* person can still run `igor run` beside it, which the configurations     *)
+(* with two processes cover.                                               *)
 (*                                                                         *)
 (* One repository holds two items, i1 and i2, each with one pull request   *)
 (* of the Igor's. A pull request can be closed without merging, then       *)
@@ -46,8 +46,9 @@
 (* Each rule the properties depend on is a constant: TRUE in the change as *)
 (* specified, "nothing" for SavedApart, or a number for Margin. Each file  *)
 (* in negative/ must make TLC find the violation its comment names.        *)
-(* TwoProcesses.cfg does it by running a second process, and each of the   *)
-(* others by turning off one rule or setting Margin to 0.                  *)
+(* TwoProcesses.cfg does it by running a second process,                   *)
+(* NoKeepOthersCloses.cfg by a second process with one rule off, and each  *)
+(* of the others by turning off one rule or setting Margin to 0.           *)
 (*                                                                         *)
 (* Left out:                                                               *)
 (*  - Who may answer. Answer stands for a writer's reply or edit, or a     *)
@@ -61,6 +62,8 @@
 (*    item.                                                                *)
 (*  - Two events GitHub stamps with the same second. The model always      *)
 (*    knows whether an answer or a question came after a close.            *)
+(*  - A read of the state branch that gets no answer.                      *)
+(*  - A source whose query fails, so that its watermark stays as stored.   *)
 (*  - A `--plan` preview, which writes nothing.                            *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
@@ -83,6 +86,7 @@ CONSTANTS
     ReadFromItem,   \* whether a close was asked about is read from the item, not from a record
     KeepUntilHandled, \* a close a search found stays in the record until it is handled
     KeepFoundOnItem, \* a close first found on a candidate's item enters the record too
+    KeepOthersCloses, \* where the record has changed since a cycle read it, its save drops no close
     SavedApart      \* "nothing": one write saves the search mark, the closes found and the
                     \* watermark; "closes": the closes are saved after the other two;
                     \* "watermark": the watermark is saved before the other two
@@ -91,6 +95,8 @@ Items == {"i1", "i2"}
 \* The items whose pull request says `Closes #n`, so that closing it moves
 \* the item's `updatedAt`.
 Closing == {"i2"}
+\* One item, for a configuration whose states would otherwise be too many.
+OneItem == {"i1"}
 None == MaxTime + 1     \* no search mark, or no watermark, is stored
 
 VARIABLES
@@ -118,7 +124,9 @@ vars == <<now, pr, closedAt, shown, asked, ans, item, upd, mark, found, askedRec
           pc, mem, excused, lostAns, badWork, closes, fails, crashes, losses, touches,
           itemCloses>>
 
-NoMem == [todo |-> {}, disc |-> {}, keep |-> {}, mark |-> None, held |-> {}, cur |-> "", at |-> 0]
+\* `read` is the search mark, closes and watermark the cycle read at its start.
+NoMem == [todo |-> {}, disc |-> {}, keep |-> {}, mark |-> None, held |-> {}, cur |-> "", at |-> 0,
+          read |-> <<None, {}, None>>]
 
 Init ==
     /\ now = 0
@@ -233,7 +241,7 @@ Begin(p) ==
                /\ mem' = [mem EXCEPT ![p] =
                      [todo |-> disc \cup stored \cup got, disc |-> disc,
                       keep |-> stored \cup got, mark |-> newMark, held |-> {}, cur |-> "",
-                      at |-> now]]
+                      at |-> now, read |-> <<mark, found, wm>>]]
                /\ pc' = [pc EXCEPT ![p] = "consider"]
                /\ lostAns' = IF wm = None
                              THEN lostAns \cup {i \in Items \ (disc \cup stored \cup got) :
@@ -316,16 +324,32 @@ Writes ==
       [] SavedApart = "closes" -> <<{"mark", "wm"}, {"found"}>>
       [] SavedApart = "watermark" -> <<{"wm"}, {"mark", "found"}>>
 
+\* What process memory `m` saves. Where the record is no longer the one the
+\* cycle read, another process has saved or the state branch was lost. The save
+\* then keeps the stored closes beside its own, and the earlier search mark. It
+\* writes its own watermark, since a close that this passes is in the closes or
+\* after the search mark. Without KeepOthersCloses it writes only its own closes,
+\* and sets the search mark and the watermark each to the later of its own value
+\* and the stored one.
+Saved(m, ownWm) ==
+    LET pick(own, stored, F(_)) ==
+            IF stored = None THEN own ELSE IF own = None THEN stored ELSE F({own, stored})
+    IN IF ~KeepOthersCloses
+       THEN [mark |-> pick(m.mark, mark, Max), found |-> m.keep, wm |-> pick(ownWm, wm, Max)]
+       ELSE IF m.read = <<mark, found, wm>>
+       THEN [mark |-> m.mark, found |-> m.keep, wm |-> ownWm]
+       ELSE [mark |-> pick(m.mark, mark, Min), found |-> found \cup m.keep, wm |-> ownWm]
+
 Save(p) ==
     /\ \/ pc[p] = "consider" /\ mem[p].todo = {}
        \/ pc[p] = "second write"
     /\ LET n == IF pc[p] = "consider" THEN 1 ELSE 2
            last == n = Len(Writes)
-       IN /\ mark' = IF "mark" \in Writes[n] THEN mem[p].mark ELSE mark
-          /\ found' = IF "found" \in Writes[n] THEN mem[p].keep ELSE found
-          \* An item whose read failed keeps the watermark from passing it.
-          /\ wm' = IF "wm" \in Writes[n]
-                   THEN Min({mem[p].at} \cup {upd[i] : i \in mem[p].held}) ELSE wm
+           \* An item whose read failed keeps the watermark from passing it.
+           new == Saved(mem[p], Min({mem[p].at} \cup {upd[i] : i \in mem[p].held}))
+       IN /\ mark' = IF "mark" \in Writes[n] THEN new.mark ELSE mark
+          /\ found' = IF "found" \in Writes[n] THEN new.found ELSE found
+          /\ wm' = IF "wm" \in Writes[n] THEN new.wm ELSE wm
           /\ pc' = [pc EXCEPT ![p] = IF last THEN "idle" ELSE "second write"]
           /\ mem' = IF last THEN [mem EXCEPT ![p] = NoMem] ELSE mem
     /\ UNCHANGED still /\ UNCHANGED prVars
@@ -393,6 +417,17 @@ Due(i) == Unanswered(i) /\ asked[i] = 0 /\ item[i] = "open" /\ i \notin excused
 \* and *Losing the record of closes may leave one unasked*. An excused close
 \* counts again once its item is a candidate.
 EveryCloseHandled == \A i \in Items : <>[]~Due(i)
+
+\* While no cycle runs, and a search mark and a watermark are both stored, the
+\* saved state is enough to find each close that still needs a question: the
+\* record holds the close, or the next search or discovery reaches it. *A save
+\* over a changed record drops no close*, with *One write saves a cycle's closes
+\* and watermark*.
+DueCloseInReach ==
+    (\A p \in Procs : pc[p] = "idle") /\ mark # None /\ wm # None =>
+        \A i \in Items : Due(i) => \/ i \in found
+                                    \/ closedAt[i] >= Less(mark, Margin)
+                                    \/ upd[i] >= wm
 
 \* Every answer to a close reaches triage: *An answer that could not be read
 \* is looked for again*. `lostAns` holds the answers older than the window

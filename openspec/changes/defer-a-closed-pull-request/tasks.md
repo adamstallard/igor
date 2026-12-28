@@ -4,7 +4,8 @@
       answers, `model/ClosedPullRequests.tla`, run in CI by
       `.github/workflows/tla-closed-pull-requests.yml`. Its opening comment says what it leaves out.
       TLC must find a violation in each file in `model/negative/`: `TwoProcesses.cfg` runs a second
-      process, and each of the others turns off one rule. Keep the model passing as the rules change
+      process, `NoKeepOthersCloses.cfg` does too and turns off one rule, and each of the others turns
+      off one rule. Keep the model passing as the rules change
 - [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
       pull request that is closed, unmerged, authored by the Igor's account, and on a branch whose
       name starts with the loop's branch prefix, the role and the item's number
@@ -62,6 +63,18 @@
         Igor's label is not on the issue), or gone, as when it was deleted or moved to another
         repository. While the item has somebody else's open pull request, the close stays stored and
         nothing is asked.
+      - **What the save does to the file as it stands** (*A save over a changed record drops no
+        close* and *A save over a changed record keeps the earlier search mark*): other roles and
+        other processes write this file too, so build the new content from what the file holds at
+        the save, and again from the newer content where another process writes first, as
+        `updateDiscoveryState` and `settle` (`src/discovery.ts`) do in the change
+        `structured-failure-record`. Compare the role's closes and marks and its sources' watermarks
+        in the file with what the cycle read at its start. Where they are the same, write the
+        cycle's own. Where they differ, or that read got no answer, write the union of the file's
+        closes and the cycle's, and for each repository the earlier of the two marks, or the only
+        one there is. In both cases save the watermarks as `settle` does there, and leave every
+        other role's entries, and the closes and mark of a repository this cycle did not search, as
+        the file holds them.
       - **A `--plan` preview** writes nothing to the record.
 
       Most cycles make one request per repository, besides the visibility reads
@@ -237,7 +250,10 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       during which a closed pull request was reopened, leaves the mark as it was. A close from before
       the look-back window, is found on an item that an update made a candidate, and its question fails
       to post: a later cycle posts it. One write saves the marks, the closes and the
-      watermarks, and where it fails, the next cycle finds the close again. Two roles that search one
+      watermarks, and where it fails, the next cycle finds the close again. Where another process saved a close after the cycle read the
+      file, the cycle's save keeps that close. A cycle whose first read of the file got no answer
+      keeps the closes in it and the earlier search mark. A close kept though its question was posted
+      is dropped next cycle and not asked about again. Two roles that search one
       repository keep separate marks
 - [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
       repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the

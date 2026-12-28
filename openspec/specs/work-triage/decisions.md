@@ -51,3 +51,12 @@
   record of the close brings its item back.
   Evidence: with the closes saved after the search mark, TLC finds a close that is never asked about after a crash between the two writes, [NoOneWriteCloses.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteCloses.cfg)
   Evidence: with the watermark saved first, TLC finds a close that is never asked about after a crash between those two writes, [NoOneWriteWatermark.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteWatermark.cfg)
+
+- **Rationale: A save over a changed record drops no close.**
+  A person can run `igor run` beside the serving process, so one process can save between another's
+  read and its save. Suppose the first process saved a close with a search mark and a watermark past
+  it. If the second then replaced only the closes, no record would hold that close, and no later
+  search or discovery would reach it. Replacing the marks too would not be safe either: a cycle whose
+  first read of the state branch got no answer would erase every close waiting there.
+  Evidence: with the cycle's own closes saved, and each mark set to the later of its own and the stored one, TLC finds a close in no record that no later search or discovery reaches, [NoKeepOthersCloses.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoKeepOthersCloses.cfg)
+  Evidence: `readState` returns nothing for a read that failed, the same as for a file that is not there, so a cycle goes on as if the record were empty, [src/state.ts](../../../src/state.ts)

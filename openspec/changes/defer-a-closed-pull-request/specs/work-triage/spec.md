@@ -301,6 +301,50 @@ watermark saved alone would pass a close that nothing records.
 - **THEN** the search marks and the watermarks are as they were before the cycle, and the next cycle
   finds the close again
 
+### Requirement: A save over a changed record drops no close
+
+Where the role's closes, search marks or watermarks on the state branch at a cycle's save are not
+those the cycle read at its start, the save SHALL keep every close there and add the cycle's own,
+because another process may have saved a close this cycle missed or dropped. It SHALL save the
+cycle's watermarks as any save does. A close kept this way may already be handled, an exception to
+*A close is considered each cycle until it is handled*.
+
+#### Scenario: Another process saved a close this cycle dropped
+
+- **WHEN** a person runs `igor run` beside the serving process, one of the two drops a close because
+  its item is closed, the item is then reopened, and the other process finds the close due, fails to
+  post its question, and saves the close with a watermark past the reopening, all before the first
+  process saves
+- **THEN** the first process's save keeps the close, and a later cycle asks its question
+
+#### Scenario: A cycle that could not read the record keeps its closes
+
+- **WHEN** a cycle's read of the record at its start gets no answer, and the state branch holds a
+  close from before the look-back window whose question was never posted
+- **THEN** the close is still on the state branch after the cycle's save, and a later cycle asks its
+  question
+
+#### Scenario: A handled close is considered once more
+
+- **WHEN** a cycle posts a close's question, and another process has saved since the cycle read the
+  record, which still holds that close
+- **THEN** the save keeps the close, and a later cycle drops it without asking again, since the item
+  shows the question
+
+### Requirement: A save over a changed record keeps the earlier search mark
+
+Where *A save over a changed record drops no close* has a save keep the closes on the state branch,
+the save SHALL also keep, for each repository, the earlier of the search mark there and the cycle's
+own, because a cycle that could not read the record may have started its search later than the mark
+there. This is an exception to *Only a complete search moves the search mark*.
+
+#### Scenario: A cycle that could not read the record hides no close
+
+- **WHEN** the Igor's pull request is closed without merging while the Igor is stopped for longer than
+  the look-back window, and the first cycle afterwards gets no answer to its read of the record, so
+  that its search starts after the close
+- **THEN** the save keeps the search mark from before the stop, and the next cycle finds the close
+
 ### Requirement: Losing the record of closes may leave one unasked
 
 Where the record of searches for closes is lost, the Igor SHALL ask about a close older than the
