@@ -35,11 +35,11 @@
       refusal; an errored envelope from a call that exited zero recognised as a refusal; an envelope
       from such a call with a 429 status, no `is_error` and no readable verdict recognised as one
       too
-- [ ] 2.5 One test for each scenario of *A triage refusal's reset comes only from `rate_limit_info`*
-      and of *A triage refusal's window is inferred only from its reset*. In *A date in the
-      refusal's text does not keep Igor off the seat*, the `result` holds `until` and an ISO instant
-      three months after the test's clock. Given the whole envelope, `usageLimit` reads that instant
-      as the reset, so the test fails if `result` is passed on
+- [ ] 2.5 One test for each scenario of *A triage refusal's reset comes only from
+      `rate_limit_info`*. In *A date in the refusal's text does not keep Igor off the seat*, the
+      `result` holds `until` and an ISO instant three months after the test's clock. Given the whole
+      envelope, `usageLimit` reads that instant as the reset, so the test fails if `result` is
+      passed on
 
 ## 3. The stage stops, and the batch reports one refusal
 
@@ -72,10 +72,10 @@
       be written leaves the cycle running and is named in its report; the refused candidate holds
       the mark; if #99 is built, a candidate it already carries, meaning one whose earlier triage
       call failed and whose id is kept, stays carried when its call is refused, and holds no mark
-- [ ] 4.6 If [#143](https://github.com/adamstallard/igor/pull/143)'s gate is built first, check that
-      it reads the row this change writes as a 100% reading until the window the row
-      names resets or a newer reading shows room, and that #143's hourly probe is made of a seat
-      held by the row
+- [ ] 4.6 Check that the gate [#143](https://github.com/adamstallard/igor/pull/143) builds reads the
+      row this change writes as a 100% reading, until the row's window resets or a newer reading
+      shows room. Check too that while the row holds a seat, #143's hourly seat probe, a small model
+      call that reads the seat's usage, still runs on it
 - [ ] 4.7 Write the triage refusal record in `planCycle` (`src/loop.ts`), naming the file with
       `refusalPath` and writing it with `writeState`. `recordExecution` (`src/execute.ts`) writes a
       refused run's file that way. Build it from the fields that seat-budget's *A triage refusal
@@ -110,9 +110,9 @@
 
 ## 6. At archive
 
-- [ ] 6.1 Archive this change after [#99](https://github.com/adamstallard/igor/pull/99), because
-  this change cites #99's requirement *A failed triage call leaves the candidate in the pool*. This
-  change, [#143](https://github.com/adamstallard/igor/pull/143) and
-  [#82](https://github.com/adamstallard/igor/pull/82) each create
-  `openspec/specs/seat-budget/decisions.md`. If #143 or #82 is on `main` first, keep its entries and
-  add this change's
+- [ ] 6.1 Archive this change once the changes in [#99](https://github.com/adamstallard/igor/pull/99)
+  and [#143](https://github.com/adamstallard/igor/pull/143) are archived, because it cites #99's
+  requirement *A failed triage call leaves the candidate in the pool* and #143's *A refusal from an
+  envelope is assigned a window by its reset*. This change, #143 and [#82](https://github.com/adamstallard/igor/pull/82)
+  each create `openspec/specs/seat-budget/decisions.md`. Keep #143's entries there, and #82's if it
+  is on `main` first, and add this change's

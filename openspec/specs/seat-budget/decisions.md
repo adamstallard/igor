@@ -5,9 +5,8 @@
   Triage makes the first model calls of a cycle, so a used-up window is likely to be met there
   first. The observation comes from the call's envelope, because a triage call prints no stream and
   so gets no `rate_limit_event`, the event in which a worker run's stream reports the seat's usage.
-  A refusal does not say which window was full, so Igor infers the session or the week from the
-  reset time, as it does for a refused run. The observation names no model, because the only limit
-  seen that covers a single model is on Fable, which Igor does not run.
+  The observation names no model, because the only limit seen that covers a single model is on Fable,
+  which Igor does not run.
   Evidence: on `main` at `841e0e0b`, a provider refusal met during triage is recorded nowhere as a reading of the seat, [#55](https://github.com/adamstallard/igor/issues/55)
   Evidence: the JSON envelope of a `claude -p --output-format json` call that was not refused carried no `rate_limit_info` or other reading, measured on Claude Code 2.1.358 on 2026-12-25; a refused call's envelope has not been captured, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a call with `--model fable` listed a limit of its own under `claimed` in its event, and a haiku call listed the same limit under `others`, captured on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)

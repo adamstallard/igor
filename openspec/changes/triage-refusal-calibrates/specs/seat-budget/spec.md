@@ -43,7 +43,8 @@ would do, SHALL record none. A write that fails SHALL NOT stop the cycle.
 The reset recorded for a triage refusal SHALL be read only from its envelope's `rate_limit_info`,
 never from its result text or error output, because that text can quote the item, and an item must
 not be able to keep Igor off a seat. Where `rate_limit_info` names no reset, or one already past,
-the refusal SHALL be recorded without a reset.
+the refusal SHALL be recorded without a reset. With or without one, its window is the one given by
+this spec's requirement *A refusal from an envelope is assigned a window by its reset*.
 
 #### Scenario: A date in the refusal's text does not keep Igor off the seat
 
@@ -64,25 +65,6 @@ the refusal SHALL be recorded without a reset.
 
 - **WHEN** a refused triage call's `rate_limit_info` names a reset already past
 - **THEN** the observation is recorded without a reset
-
-### Requirement: A triage refusal's window is inferred only from its reset
-
-A triage refusal SHALL be recorded for the week where its recorded reset is more than five hours
-away, and otherwise for the session. A refusal recorded without a reset SHALL be recorded for the
-session, the shorter hold, since no field Igor trusts says which window was full. The window SHALL
-NOT be read from the call's result text or error output.
-
-#### Scenario: A reset days ahead means the week
-
-- **WHEN** a refused triage call's `rate_limit_info` names a reset three days ahead
-- **THEN** the observation is recorded for the week, with that reset
-
-#### Scenario: A week about to reset is recorded as the session
-
-- **WHEN** the week is full, and a refused triage call's `rate_limit_info` names its reset, two hours
-  ahead
-- **THEN** the observation is recorded for the session, with that reset
-- **AND** the seat is held until that reset, as it would be had the week been recorded
 
 #### Scenario: A window named only in the text is not used
 
