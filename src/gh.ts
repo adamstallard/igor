@@ -68,7 +68,23 @@ export function ghEnv(base: NodeJS.ProcessEnv, token: string): NodeJS.ProcessEnv
   return env
 }
 
-export async function ghRaw(args: readonly string[], input?: string): Promise<string> {
+/**
+ * How long one `gh` call may run by default. All the pages of a paged read are one call. The
+ * slowest real call measured, a paged read of 37 MB, took 16 seconds.
+ */
+export const GH_LIMIT_MS = 120_000
+
+/**
+ * Runs `gh` and returns its stdout. If `gh` has not finished after `limitMs`, it is killed and the
+ * call rejects with a `GhError` that has no status, as when GitHub does not answer. GitHub may still
+ * have carried out a write that was cut off this way, so a caller that writes again must allow for
+ * the first write being there.
+ */
+export async function ghRaw(
+  args: readonly string[],
+  input?: string,
+  limitMs: number = GH_LIMIT_MS,
+): Promise<string> {
   let env: NodeJS.ProcessEnv | undefined
   if (credential !== undefined) {
     try {
@@ -91,6 +107,24 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
     let stderr = ''
     child.stdout.on('data', (chunk) => (stdout += chunk))
     child.stderr.on('data', (chunk) => (stderr += chunk))
+    const limit = setTimeout(() => {
+      reject(
+        new GhError(
+          `gh ${args.slice(0, 2).join(' ')} was stopped after ${limitMs / 1000}s without finishing; ` +
+            `if it was a write, it may still have landed`,
+        ),
+      )
+      // The rejection does not wait for `close`, because `close` waits for every process that holds
+      // the pipes, and a process that `gh` started can outlive `gh`. The pipes are destroyed for two
+      // reasons: left open, they would keep Igor from exiting until that process ends, and input that
+      // `gh` had not read when it was killed would raise an EPIPE error that nothing handles, ending
+      // Igor.
+      for (const pipe of [child.stdin, child.stdout, child.stderr]) pipe.destroy()
+      // Not SIGTERM, which a process can ignore.
+      child.kill('SIGKILL')
+    }, limitMs)
+    child.on('error', () => clearTimeout(limit))
+    child.on('close', () => clearTimeout(limit))
     // Wrapped, because `gh` missing from PATH rejects with a raw ENOENT, and a caller that
     // discriminates on GhError to tell a read that did not happen from a fault of its own
     // cannot see one through that.
@@ -109,8 +143,12 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
   })
 }
 
-export async function gh<T = unknown>(args: readonly string[], input?: string): Promise<T> {
-  const stdout = await ghRaw(args, input)
+export async function gh<T = unknown>(
+  args: readonly string[],
+  input?: string,
+  limitMs?: number,
+): Promise<T> {
+  const stdout = await ghRaw(args, input, limitMs)
   if (stdout.trim() === '') return null as T
   try {
     return JSON.parse(stdout) as T
@@ -130,8 +168,8 @@ export async function gh<T = unknown>(args: readonly string[], input?: string): 
  * incomplete. GitHub returns issue comments oldest-first, so a single capped page drops the
  * *newest* — which is where a stop lives.
  */
-export async function ghPaginated<T>(args: readonly string[]): Promise<T[]> {
-  const pages = await gh<T[][] | null>([...args, '--paginate', '--slurp'])
+export async function ghPaginated<T>(args: readonly string[], limitMs?: number): Promise<T[]> {
+  const pages = await gh<T[][] | null>([...args, '--paginate', '--slurp'], undefined, limitMs)
   return (pages ?? []).flat()
 }
 
