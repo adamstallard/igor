@@ -142,6 +142,8 @@ back leaves carrying alone* limit it.
 #### Scenario: A call that was never made is not a failed call
 
 - **WHEN** a fault stops a triage call about a candidate being made at all
+- **AND** no earlier failed call left that candidate carried, a case *A carried candidate never holds the
+  source mark* covers
 - **THEN** the candidate is not carried
 - **AND** it is recorded as untriaged and holds its source's mark back, as *A candidate left untriaged
   is not a candidate triage decided about* requires
