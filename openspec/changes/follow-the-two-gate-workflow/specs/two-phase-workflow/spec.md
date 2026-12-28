@@ -142,7 +142,7 @@ Where a mention by a person with write access has the Igor do work on its own tw
 artifact at phase one, which #257 allows, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
 the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply
-to the mention. The loop SHALL request no review from the role's reviewers for that run.
+to the mention.
 
 #### Scenario: A mention asking for code on a spec pull request changes no code
 
@@ -163,8 +163,8 @@ to the mention. The loop SHALL request no review from the role's reviewers for t
 Where a mention by a person with write access gets work on the Igor's own two-phase
 artifact past phase one, the loop SHALL treat the run as a revision of that artifact: the
 worker says whether every requirement is met and the loop records it, a consistency read
-follows where one is due, and the archive step follows as after any such revision. The Igor SHALL reply to the mention once any read
-due is recorded, and the loop SHALL request no review from the role's reviewers for that run.
+follows where one is due, and the archive step follows as after any such revision. The Igor SHALL reply to the mention once any
+read due is recorded.
 
 #### Scenario: A mention after the build is handled as a revision
 
@@ -418,10 +418,8 @@ ready for review.
 
 Where the Igor's own open phase-one artifact carries an actionable change request, the Igor
 SHALL take a claim on the item, provision a tree at the artifact's branch, and give the worker
-the review's body and inline comments, delimited as untrusted data. It SHALL publish the
-revision as a commit on the existing branch, confined as phase one is, then reply on the artifact
-naming each change request it answers and saying what changed, ask each one's author to review
-again, and release the claim.
+the review's body and inline comments, delimited as untrusted data. It SHALL publish the revision as a commit on that branch, confined as phase one is, then reply on the artifact
+naming each change request it answers and saying what changed, request review (*Whom a run asks to review*), and release the claim.
 
 #### Scenario: A revision takes a claim people can see
 
@@ -917,29 +915,22 @@ nothing* has a dropped path shown.
 - **WHEN** phase two's worker edits a file named `fixes #999 @alice.md`, and a reply names it
 - **THEN** the reply shows the name as code, and mentions nobody and closes nothing
 
-### Requirement: Phase two asks the role's reviewers for review
+### Requirement: Whom a run asks to review
 
-Once phase two's last due read is recorded, its title and body are in place, and each follow-up
-issue its run record lists is filed and linked, the Igor SHALL request review once, as *Review is
-requested only from those whose review counts* says. Where a filing fails, the run SHALL request none and leave that to a late finish, since the link commit, pushed
-after the filing, would end a review given before it. Either way it SHALL then release the claim.
+A two-phase run SHALL ask the people below to review, but only those with authority. It SHALL ask nobody
+where it lost its claim, pushed nothing or its change fails spec-check's script.
 
-#### Scenario: Phase two asks for review once
-
-- **WHEN** no read is due any longer for phase two, and the title and body are replaced
-- **THEN** review is requested once, from each of the role's `reviewers` who has authority, and
-  the claim is released
-
-### Requirement: Review is requested only from those whose review counts
-
-Where a first run or phase two requests review, the loop SHALL request it from each person the
-role's `reviewers` setting names who has authority (*Authority is read from the code host and
-fails closed*), and from nobody else but a person whom *A review that a run's own commit ended is requested again* adds. Where none of the role's reviewers has authority, it SHALL request review from no one but
-such a person.
+|run|asks|
+|-|-|
+|every run|whoever's decisive review its commits ended, save one it answers; whoever a lapsed earlier request named|
+|first run, phase two, run made only for a read|also the role's `reviewers`|
+|revision for change requests|also those requests' authors|
+|mention's run, catch-up|nobody else|
 
 #### Scenario: A role reviewer without authority is not asked
 
-- **WHEN** the role's `reviewers` setting names a person who has no write access
+- **WHEN** the role's `reviewers` setting names a person who has no write access, and so no authority
+  (*Authority is read from the code host and fails closed*)
 - **THEN** the loop requests no review from that person
 
 #### Scenario: A role whose reviewers all lack write access gets no request
@@ -947,6 +938,44 @@ such a person.
 - **WHEN** none of the people the role's `reviewers` names has write access
 - **THEN** the loop requests no review; it still opens the pull request where the run opens one,
   and releases the claim
+
+#### Scenario: Phase two asks for review once
+
+- **WHEN** no read is due any longer for phase two, and the title and body are replaced
+- **THEN** the loop requests review once, after those writes, from everyone the table gives, and
+  releases the claim
+
+#### Scenario: An approver whose approval a revision ended is asked too
+
+- **WHEN** one person with authority approved an artifact, another requested changes, both reviews are
+  current, and the revision for the change request pushes
+- **THEN** the loop requests review from both people
+
+#### Scenario: Phase two does not ask the approver it answers
+
+- **WHEN** a person whom the role's `reviewers` does not name approves a phase-one artifact, and the phase
+  two that this approval starts pushes
+- **THEN** the loop requests review from the role's reviewers with authority, and not from that approver
+
+#### Scenario: A change request that phase two's push ended is not lost
+
+- **WHEN** a person whose review counts requested changes while phase two's run was under way,
+  and the run then pushed
+- **THEN** that person is asked to review again and the body says why
+- **AND** the change request, being no longer current, starts no revision; a new review of
+  theirs is acted on as any review is
+
+#### Scenario: A mention's run asks an approver to review again
+
+- **WHEN** a person with authority has approved an artifact past phase one, and a run for a later mention
+  pushes a commit onto it
+- **THEN** the run posts its reply, and then requests review from the approver and from nobody else
+
+#### Scenario: A mention's run asks only the reviewer whose review it ended
+
+- **WHEN** a person whose review counts approves or requests changes while a mention's run is under way,
+  and the run then pushes a commit
+- **THEN** the run posts its reply, and then requests review from that person and from nobody else
 
 ### Requirement: Just before its push a run checks its pull request and logs its record
 
@@ -1297,11 +1326,10 @@ make no write of a closed record, so a person's edit of the title or body after 
 
 ### Requirement: The review request is a record's last write
 
-The loop SHALL request review only once the record's other writes are made, and only
-while no read is due, no review is actionable, and the artifact's head is the record's commit or the
-link commit made on it. Otherwise, as where a base merge moved the head, the request SHALL lapse. The
-next run of any kind that holds its claim and pushes a change with no error in it SHALL then ask each person the lapsed request named,
-besides anyone that run asks for its own reasons.
+The loop SHALL request review only once the record's other writes are made. Where by then a read is due, a
+review is actionable, or the artifact's head is neither the record's commit nor the one commit on it that links the filed
+follow-up issues, the request SHALL lapse: it is never made, and *Whom a run asks to review* has a later run ask the
+people whom the request named.
 
 #### Scenario: A run killed after its push gets its review requested later
 
@@ -1326,10 +1354,9 @@ besides anyone that run asks for its own reasons.
 
 ### Requirement: A review request asks each person not yet asked
 
-Of the people with authority that the run record names, the loop SHALL ask each one, except a person
-who since the run's push was asked, has reviewed or was logged as refused by the code host. It SHALL
-also ask each person whom *A review that a run's own commit ended is requested again* adds. Where a person's
-permission cannot be read, the request SHALL count as not yet made.
+The loop SHALL ask each person whom *Whom a run asks to review* gives, except one who since the run's push
+was asked, was logged as refused by the code host, or reviewed the artifact's present head. Where a person's
+permission cannot be read, the request to that person SHALL count as not yet made.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -1341,8 +1368,7 @@ permission cannot be read, the request SHALL count as not yet made.
 #### Scenario: A run that asked nobody leaves nobody to ask later
 
 - **WHEN** a run that a mention started on a phase-one artifact has recorded its read, and its
-  run record names nobody to ask, as *A mention on a phase-one artifact gets work
-  that changes only the specification* has it
+  run record names nobody to ask, since its commits ended no review and no earlier request lapsed
 - **THEN** a later cycle requests review from nobody
 
 #### Scenario: A reviewer already asked is not asked again
@@ -2342,8 +2368,7 @@ the worker's removals as well as its edits.
 
 ### Requirement: Each review request follows a consistency read
 
-Before each review request, that is each time the Igor asks a person to review, at phase one, after each
-revision and at phase two, the loop SHALL make sure spec-check's consistency read has covered
+Before each review request, that is each time the Igor asks a person to review, the loop SHALL make sure spec-check's consistency read has covered
 the change on the branch. The read SHALL be recorded by a commit of its own carrying its `Spec-check:`
 trailer. The loop SHALL request no review while a read is due, as *A change its last read still covers
 gets no new read* defines it.
@@ -2385,10 +2410,9 @@ failed.
 
 ### Requirement: A catch-up that resolved a conflict asks again
 
-Where a catch-up of an Igor's own two-phase artifact had a worker resolve a conflict, the loop SHALL treat it as a
-two-phase run. It SHALL make any read that is then due, and only then push. After the push it SHALL request
-review from each person with authority whose approval or change request that resolution ended, and the pull request's body SHALL say that the merge ended their review. A catch-up that needed no
-worker is no two-phase run.
+Where a catch-up of an Igor's own two-phase artifact had a worker resolve a conflict, the loop SHALL
+treat it as a two-phase run. It SHALL make any read that is then due, and only then push and request
+review. A catch-up that needed no worker is no two-phase run.
 
 #### Scenario: An approver is asked again after a resolved conflict
 
@@ -2426,8 +2450,9 @@ publishes a specification and nothing else*, which still drops every other chang
 
 An upkeep run SHALL start no archive step, and neither its worker nor its fix round SHALL be asked
 whether every requirement is met. No review or mention asked for the run, so it posts no reply. In place of
-a reply, the pull request's body SHALL name each path the run dropped at phase one, and SHALL say, where
-the run edited a requirement after the archive, that no consistency read covers the edit.
+a reply, the pull request's body SHALL name each path the run dropped at phase one and, where the run was
+made only for a read, SHALL say what made the read due. Where the run edited a requirement after the
+archive, the body SHALL say that no consistency read covers the edit.
 
 #### Scenario: A catch-up archives nothing
 
@@ -2449,6 +2474,13 @@ the run edited a requirement after the archive, that no consistency read covers 
 
 - **WHEN** a catch-up's worker resolves a conflict in a requirement under `openspec/specs/` after the archive
 - **THEN** the body says that no consistency read covers that edit
+
+#### Scenario: With no approval to end, the body says only why the read ran
+
+- **WHEN** a merge of the base makes a read due on an artifact that carries no current approval or change
+  request, and the read is recorded
+- **THEN** the loop requests review from the role's reviewers with authority, and the body
+  says what made the read due
 
 ### Requirement: A catch-up whose change holds an error says so in its handoff
 
@@ -2486,40 +2518,42 @@ it*.
 - **WHEN** a run made only for a read finds its claim lost after the read
 - **THEN** nothing is pushed, and once the item is free a later cycle runs the read again
 
-### Requirement: A review that a run's own commit ended is requested again
+### Requirement: The body says which reviews a run's push ended
 
-Where a person whose review counts reviewed during a run, after the review the run answers, and
-the run's push or a late finish's link commit ended that review, the review
-request SHALL go to them too. Where the push ended it, the pull request's body SHALL say commits
-landed after their review. A mention's run SHALL make that request after it
-posts its reply.
-
-#### Scenario: A change request overtaken by the archive is not lost
-
-- **WHEN** a person whose review counts requested changes while phase two's run was under way,
-  and the run's push carried the archive
-- **THEN** that person is asked to review again and the body says why
-- **AND** the change request, being no longer current, starts no revision; a new review of
-  theirs is acted on as any review is
+Where a run asks a person to review again because its push ended their review, the pull request's body
+SHALL say that the push ended it, and whether by the run's work, a merge or a read. Where a late finish's
+link commit ended a review, the late finish SHALL NOT edit the body to say so, because a late finish adds only fixed words to a body, and none of them tells of an ended review.
 
 #### Scenario: A review submitted during a revision is not lost
 
-- **WHEN** a person whose review counts, and who is not one of the role's reviewers, submits
-  a review while a revision's read runs
-- **THEN** the run's review request goes to that person as well, and the body says that the
-  run's commits landed after their review
+- **WHEN** a person whose review counts, and who is not one of the role's reviewers, approves or
+  requests changes while a revision's read runs
+- **THEN** the run requests review from that person and from the authors of the change requests it
+  answers, and the body says that the run's commits landed after that person's review
 
 #### Scenario: A review that a link commit ended leaves the body as it is
 
 - **WHEN** a person whose review counts reviews the head a phase two pushed, before a late finish
   pushes the commit linking the follow-up issues
 - **THEN** the late finish asks that person to review again
-- **AND** the body says nothing of it, since the run settled the body's text before its push
+- **AND** the body says nothing of it
 
-#### Scenario: A mention's run asks only the reviewer whose review it ended
+#### Scenario: A person whose change request a read ended is asked again
 
-- **WHEN** a person whose review counts submits a review while a mention's run is under way
-- **THEN** the run posts its reply, and then requests review from that person and from nobody else
+- **WHEN** a merge of the base makes a read due on an artifact that carries a change
+  request no revision has answered, from a person with authority, and the read is recorded
+- **THEN** the loop requests review from that person and from the role's reviewers with authority, and the
+  body says that the read's commit ended that person's review
+
+#### Scenario: An approver whose approval a read ended is asked again
+
+- **WHEN** a person merges the base into an approved phase-one artifact's branch with no
+  conflict, the merge carries an edit to a decision record that the artifact's change also
+  edits, and a later cycle records the read that falls due
+- **THEN** the loop requests review from the approver and from the role's reviewers, asking only those
+  with authority
+- **AND** the body says that the decision record's edit made a read due, and that the read's
+  commit ended the earlier approval
 
 ### Requirement: A two-phase run holds back its texts until its last model step
 
@@ -3253,9 +3287,8 @@ last read that is due is recorded, with the read's commit and any archive commit
 
 A run that opens a pull request SHALL open it right after its push, before any write its run
 record lists. It SHALL open it as a draft where the role's `allow` lacks `pr` or another
-rule in force makes it a draft, as a lost claim does, and otherwise ready for review. Except on a
-lost claim's draft or after a failed filing, it SHALL then request review (*Review is requested
-only from those whose review counts*).
+rule in force makes it a draft, as a lost claim does, and otherwise ready for review. It SHALL then request review as *Whom a run asks to review* and *The review request is a record's last
+write* have it.
 
 #### Scenario: A recorded read opens the pull request ready
 
@@ -3478,37 +3511,6 @@ review stays current through merges of the base and is answered only by name*).
   recorded
 - **THEN** the loop starts no revision and no phase two on that review
 - **AND** a review submitted after the read's commit is acted on as any review is
-
-### Requirement: A read that no run caused is followed by a new review request
-
-Where a read is due on an open two-phase artifact with no run under way on it, as after a merge
-of the base, the loop SHALL, in the run that records the read, request review from each of the
-role's reviewers with authority, and from each person with authority whose approval or change
-request was current until the read's commit. In that run it SHALL add to the pull request's body
-what made the read due and, where the commit ended such a review, that it did.
-
-#### Scenario: A person whose change request a read ended is asked again
-
-- **WHEN** a merge of the base makes a read due on an artifact that carries a change
-  request no revision has answered, from a person with authority, and the read is recorded
-- **THEN** the loop requests review from that person, and the body says that the read's
-  commit ended their review
-
-#### Scenario: An approver whose approval a read ended is asked again
-
-- **WHEN** a person merges the base into an approved phase-one artifact's branch with no
-  conflict, the merge carries an edit to a decision record that the artifact's change also
-  edits, and a later cycle records the read that falls due
-- **THEN** the loop requests review from the approver and from each of the role's reviewers,
-  where each has authority
-- **AND** the body says that the decision record's edit made a read due, and that the read's
-  commit ended the earlier approval
-
-#### Scenario: With no approval to end, the body says only why the read ran
-
-- **WHEN** such a merge makes a read due on an artifact that carries no current approval or change request
-- **THEN** the loop requests review from the role's reviewers with authority, and the body
-  says what made the read due
 
 ### Requirement: A change request can start the revision that fixes an error the script found
 
@@ -3802,8 +3804,7 @@ Each cycle, the loop SHALL resume its own open two-phase artifact where a read i
 the gates of *A resume for a read and a late finish pass the item's gates*. It
 SHALL ask the budget gate first, and where refused SHALL claim and post nothing. Otherwise it
 SHALL claim the item, act as a run does from its read on, with no fix round once the change is
-archived, and request review as *A read that no run caused is followed by a new review
-request* says.
+archived, and request review.
 
 #### Scenario: The read runs when the budget returns
 

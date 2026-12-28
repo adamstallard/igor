@@ -129,14 +129,18 @@
   approver is not left waiting: a handoff on the item says that the merge is there and what is wrong with it.
   Rejected: pushing the resolution, as `main` does for any role, to help whoever took the item.
   Evidence: a read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at fb0478a0 found that `main`'s push after a lost claim ends the approval with nobody asked.
-- **Rationale: A review that a run's own commit ended is requested again.**
-  A run's push carries its read's commit and, at phase two, the archive's. Any commit but a
-  clean merge of the base makes a review submitted before it no longer current, so a review a
-  person submits while the run is under way is ended by the run's push. Unless the loop asked again, a change request would
-  then start no revision, and nobody would be told. The loop asks the reviewer again and says why, as it does for an approval
-  that a read's commit ended.
-  Rejected: acting on the review first, which needs a second run beside the one under way.
+- **Rationale: Whom a run asks to review.**
+  Any commit but a clean merge of the base makes a review given before it no longer current. So a run's
+  push ends an approval already on the pull request, and a review a person submits while the run is under
+  way. A change request so ended starts no revision. Unless the loop asked for a new review, the change request's
+  author would wait for a revision that never comes, and an approver would believe the approval still
+  stood. A review the run answers is no such case: its author sees the answer. The author of an answered
+  change request is still asked, to judge the answer.
+  The requirement holds one table for every kind of run, because separate lists each left out people whom
+  another rule added.
+  Rejected: having the run act on a review given while it is under way before it pushes, which needs a second run beside the one under way.
   Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-05, whose report is not published, found that a run's archive commit lands after a review submitted meanwhile, and that a change request so ended starts no revision.
+  Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-28, whose report is not published, found three contradictions among six requirements that each listed whom one kind of run asks.
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
   up to the run's end.

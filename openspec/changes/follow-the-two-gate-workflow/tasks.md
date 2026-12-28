@@ -222,8 +222,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 8.2 The worker is given the review body and inline comments inside the untrusted-data
       delimiters, and phase one's filter applies
 - [ ] 8.3 After a commit: reply on the pull request naming the change requests answered and
-      saying what changed, re-request review from each author of an answered change request,
-      and release
+      saying what changed, request review as 13.25 has it, and release
 - [ ] 8.4 With nothing to commit: a reply on the pull request naming the change requests it
       answers, and only those, saying why (the reply is what marks them answered), and a release
       that does not defer the item (`graceful-handoff`'s *A two-phase run with nothing to publish
@@ -323,15 +322,14 @@ Code is cited by file and name; line numbers drift.
       unlike a handoff on the item, defers nothing
       (`graceful-handoff`'s *A two-phase run with nothing to publish hands off on its pull
       request*)
-- [ ] 9.5 *Phase two rewrites the artifact's title and body* and *Phase two asks the role's reviewers for review*: after the commit and any read that is due (13.3), update the title (drop the marker) and the body (the code and the
-      spec, and `linkage`). Every check of
+- [ ] 9.5 *Phase two rewrites the artifact's title and body*: after the commit and any read that is due (13.3), drop the specification marker from
+      the title and rewrite the body to describe the code and the spec, with `linkage`. Every check of
       an artifact's phase in this change uses 13.25's phase test. Note a change to the item's title, body or labels after the approval
-      (3.3). Request review from the role's `reviewers`, and release
+      (3.3). Request review as 13.25 has it, and release
 - [ ] 9.6 The budget gate is consulted exactly as `runItem` does. No seat means no claim, and
       the item is not deferred
 - [ ] 9.7 Tests for each scenario of the requirements that 9.2, 9.4 and 9.5 build: *Phase two
-      implements on the same branch*, *Phase two asks the role's
-      reviewers for review*, *Phase two rewrites the artifact's title
+      implements on the same branch*, *Phase two rewrites the artifact's title
       and body*, *A phase two that implements nothing hands off* and *A phase two that implements
       nothing replies only once its record is logged*
 - [ ] 9.8 *A change request after the archive is answered where the requirements now sit*: where
@@ -628,16 +626,14 @@ Code is cited by file and name; line numbers drift.
       its claim, and where the gate refuses it claims nothing and posts no handoff. Otherwise it
       does not run any worker's work again: it runs the read, and the fix round where the read
       reports findings and the change is not archived, on whichever of the role's seats the gate admits, records the read
-      (13.10), pushes, and requests review as 13.35 has it
+      (13.10), pushes, and requests review as 13.25 has it
 
 - [ ] 13.16 *The worker's work is pushed after its read*, *A run's pull request opens after its
-      push*, *A two-phase run holds back its texts
-      until its last model step* and *Review is requested only from those whose review counts*:
-      for a two-phase role only, `src/execute.ts` pushes the run's branch once, after its last read that is due is recorded, carrying the worker's, the read's and any
+      push* and *A two-phase run holds back its texts
+      until its last model step*: for a two-phase role only, `src/execute.ts` pushes the run's branch once, after its last read that is due is recorded, carrying the worker's, the read's and any
       archive commit, and calls `codeHost.produce`, which opens the pull request (10.2's `-build` pull request too)
       right after the push, before 9.10's filing, with `draft: true` where `allow` lacks `pr`
-      and with no reviewers; review is then requested separately, through 7.3, from the people
-      tasks 4.0 to 4.3 accept. `runItem` makes its held writes (13.63) after its last model step
+      and with no reviewers; review is then requested separately, through 7.3, as 13.25 has it. `runItem` makes its held writes (13.63) after its last model step
       and before its push. At an earlier end it makes them at a stop; at a lost claim, where its pull
       request is not yet open pushing its commits and opening the pull request as `main`'s
       lost-claim rule publishes work; at a handoff that ends it; or as it ends without
@@ -646,9 +642,7 @@ Code is cited by file and name; line numbers drift.
       request as a draft with no reviewers, even where a read is due or `allow` lists `pr`, with
       a body built from the held store; tests for its scenarios. *A lost claim's draft carries
       only text that passed its steps*: the code writes that body as any body is built, taking the worker's words only from the passed
-      texts the held store keeps where the role has a step, and from the transcript where it has
-      none; a test for its scenario. Phase two's review request (9.5) goes to the people tasks
-      4.0 to 4.3 accept too
+      texts the held store keeps where the role has a step, and from the transcript where it has none; a test for each of its scenarios
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it, save the revision 13.31 lets a change
@@ -691,7 +685,7 @@ Code is cited by file and name; line numbers drift.
       back the record's late finish, or leave the item deferred after a run that ended without publishing. Build this after #175's code is on `main`. Tests
       for every scenario of those two requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
-      name, and of *Review is requested only from those whose review counts*. Task 13.12 tests
+      name. Task 13.12 tests
       the requirements that 13.16 names, and 13.19 its own
 - [ ] 13.24 Tests for each scenario of *The loop's own checks run nothing from the worker's
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
@@ -705,8 +699,8 @@ Code is cited by file and name; line numbers drift.
       request*, *No run starts on an item whose run record is open*, *Each write a run record lists is
       made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
       finds*, *A left claim waits for its item's late finish*, *A claim keeps open the record of a run with no pull request*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
-      end the run*, *The review request is a record's last write*, *A review request asks each person not
-      yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
+      end the run*, *Whom a run asks to review*, *The review request is a record's last write*, *A review request asks each
+      person not yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
       on no two-phase item* and *An artifact is at phase one until phase two has published on it*.
       Every two-phase run that pushes takes one path through this task, whatever its kind and whether or not it
       holds its claim. A test for each scenario.
@@ -726,11 +720,26 @@ Code is cited by file and name; line numbers drift.
       branch's name either, since `branchFor` builds that from the item's title. So #220's *Nothing from a private
       repository is written to a public state branch* takes nothing out of the record. The run
       makes its own writes from the texts in its held store (13.63). 9.4's record names the head the run
-      started on and no push. The people to ask are the role's `reviewers` after a first run or
-      phase two, and the answered reviews' authors after a revision; after every run that requests
-      review, also each person whose review the run's push leaves no longer current (13.38); after a mention's run, only the people whose review its push ended;
-      and nobody after a lost claim, an error in the change or 9.4's run.
-      Where the write fails after the tries *A state-branch write that lost a race is made again*
+      started on and no push.
+      **The people to ask.** One function applies the table of *Whom a run asks to review*, and no other
+      code decides whom to ask. It takes the run's kind, the ids of the reviews the run answers, the pull
+      request's decisive reviews and the role's record rows. It returns only people whom tasks 4.0 to 4.3
+      accept, and nobody after a lost claim, an error in the change, or a phase two that implemented
+      nothing (9.4). It returns:
+      - for every run, the author of each decisive review that is current before the push and that the run's
+        commits end, even one given before the run started, save a review the run answers;
+      - for every run, the people whom a lapsed request named. A record whose request was made has a row
+        saying so. The function takes each closed record that is newer than the last one with that row and
+        whose list of writes holds `request`. In each of them the request was due and never made, whether it
+        lapsed or was handed off. The function returns the people they name. It needs no older record, since
+        the request last made already asked for those;
+      - the people the run's own row of the table adds, such as the authors of the change requests a revision
+        answers.
+
+      The run calls the function to fill its record. At the review request, the run or a late finish calls it
+      again, to add each person who reviewed between the record and the push, or whose review the link commit
+      ended.
+      **A failed write.** Where the write of the record fails after the tries *A state-branch write that lost a race is made again*
       allows, a refusal included, the run pushes nothing, ends without publishing (13.59) and counts
       as failed in the cycle's report; where #173's code is on `main` and the last try got no answer,
       it also counts toward #173's *Two runs in a row that the surface failed stop a cycle*.
@@ -798,9 +807,8 @@ Code is cited by file and name; line numbers drift.
       other writes that can be made, post 14.18's handoff on the artifact, log its row and close the
       record. Where that handoff is still unmade 24 hours after the first row of its own failure, name the
       writes left in the cycle's report and close the record.
-      **The review request.** Take as the people to ask each person the record names whom no row lists
-      as refused (7.3) and for whom the timeline shows, after the record's commit, neither a review
-      request nor a review; and each person whose review the link commit ended (13.38). Read each
+      **The review request.** The people to ask are those the record names and those whom **The people to ask**'s
+      function adds. Leave out each one whom a row lists as refused (7.3), and each one for whom the timeline shows, after the push of the record's commit, a review request or a review of the pull request's present head. Read each
       one's permission (4.1), and request review from each whom tasks 4.0 to 4.3 accept, one login to a
       call. For each login the code host refuses, log a row of the record's kind, which run-counting
       code skips. The row names the record's commit and, where #99 is on `main`, carries the refusal's
@@ -860,8 +868,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
       specification*: where #257's code starts a run from a mention on the Igor's own
       two-phase pull request at phase one (by 13.25's phase test), `runItem` publishes the run's work through the phase-one path filter of
-      6.2, runs the read of 13.10, then posts the reply to the mention, which names each
-      dropped path. It requests no review and never starts phase two. The mention's run takes every step in its process; where it ends without
+      6.2, runs the read of 13.10, then posts the reply to the mention, which names each dropped path. It never starts phase two. The mention's run takes every step in its process; where it ends without
       publishing (13.59), it posts no reply, and #140's mentions source offers the mention again
       as unanswered. Build this after #257's code is on `main`. Tests for the
       scenarios of the requirements this task names
@@ -908,16 +915,13 @@ Code is cited by file and name; line numbers drift.
       scenarios
 - [ ] 13.35 *A two-phase role allows a pull request or a draft* (`role-config`): the role
       loader refuses a two-phase role whose effective `allow` holds neither `pr` nor
-      `draft-pr`, in a message that names `allow`, `pr` and `draft-pr`. *A read that no run caused is followed by a new review
-      request*: where 13.15 resumes an artifact for a read, the cycle collects in memory, before
-      it makes the read's commit, each approval or unanswered change request then current. It
-      then writes 13.25's execution-log entry naming the role's reviewers and the people who
-      wrote those reviews, pushes, and requests review from them through tasks 4.0 to 4.3, and has `prBody` add one
-      sentence saying what made the read due and, where such a review ended, that the read's
-      commit ended it. Tests for each scenario of the two requirements
+      `draft-pr`, in a message that names `allow`, `pr` and `draft-pr`. *The body says which reviews
+      a run's push ended*: `prBody` adds 14.9's line for each person whom 13.25 has the run ask because its
+      push ended their review; 13.38 says where in the body the line goes. Where 13.15 resumes an artifact for a read, `prBody` also
+      adds one sentence saying what made the read due. Tests for each scenario of the two requirements, and for the
+      scenario *With no approval to end, the body says only why the read ran*
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
-      where #257's code starts a run from a mention on an own artifact past phase one by 13.25's phase test, `runItem` runs it as the revision 11.2 performs, with the reply going to the
-      mention and no review requested. *The read's run is a worker's run whose prompt is the
+      where #257's code starts a run from a mention on an own artifact past phase one by 13.25's phase test, `runItem` runs it as the revision 11.2 performs, with the reply going to the mention. *The read's run is a worker's run whose prompt is the
       read's brief alone*: 13.31 builds the prompt; the run goes through `budgetGate` and a
       seat as a worker's does. *A resumed run claims the item and publishes on the same pull
       request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
@@ -948,22 +952,21 @@ Code is cited by file and name; line numbers drift.
       `budgetGate` judges each step after the worker as it judges a new run, and on a seat at or
       past its reserve line admits only the calls that 13.38's **Admissions** let through. Tests
       for each scenario of the five requirements
-- [ ] 13.38 Build thirteen requirements of `two-phase-workflow`. The first three say which later
-      calls of a run `budgetGate` admits on an earlier step's seat, as **Admissions** below builds it. Where the gate
+- [ ] 13.38 Build twelve requirements of `two-phase-workflow`, and the six that **Upkeep runs** below names. Three of the twelve, *A call admitted with the
+      run before it may spend into the reserve*, *Some seats refuse even a call admitted with the
+      run before it* and *An admitted call is excepted from the ceiling and the line*, say which later calls of a run `budgetGate` admits on an earlier step's seat, as **Admissions** below builds it. Where the gate
       picks no seat of its own, a fix round and the read after it go on the seat of the read that reported the findings,
       and the archive step, the read after the archive, and a call of a step another change adds before the push go on
-      the seat of the model run before each. The three are *A call admitted with the
-      run before it may spend into the reserve*, *Some seats refuse even a call admitted with the
-      run before it* and *An admitted call is excepted from the ceiling and the line* (the ceiling is
-      a role's `budget_share`, the line a reserve line, the seat's or the role's). The other ten: *A write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
+      the seat of the model run before each. In
+      the third title, the ceiling is a role's `budget_share`, and the line is a reserve line, the seat's or
+      the role's. The other nine: *A write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
       lost a race is made again*, *A step the gate still refuses costs the run and not the
       item*,  *A refused text
       of a worker's second work leaves the first work to be published*, *A read that a mention's
       bounds admit is admitted with its fix round*, *A run whose text its step refuses has
       failed before it published*, *The steps that follow a mention's run are answering too*,
-      *Text that must pass a step is passed before the push and stored*, *A two-phase run holds
-      back its texts until its last model step* and *A review that a run's own commit ended is
-      requested again*.
+      *Text that must pass a step is passed before the push and stored* and *A two-phase run holds
+      back its texts until its last model step*.
       **The run's order.** `runItem` runs the worker, commits in the run's tree (where #153 is on
       `main`, each commit is signed as it is made), then runs each read due with its fix round and, at phase two,
       the archive step and the reads after it, then passes its texts through the pre-publish
@@ -1052,18 +1055,11 @@ Code is cited by file and name; line numbers drift.
       change that starts the worker again in one run (pull request #189) supplies the second
       start; this task's tests reach that path with a test step and a second start injected
       into `runItem`. The tests give the function a stand-in step.
-      **A review the run's own push ended.** At its review request, every run adds each person
-      whose review counts (4.0 to 4.3) and whose review the run's push ended, where that review was submitted while the run
-      was under way and after the one the run answers. A mention's run requests review after its reply, from
-      those people and the ones the next sentence adds, and from nobody else. Every run that requests review, and a mention's run, also asks each person
-      whom a lapsed request named. To find them, take the item's closed records logged after the
-      newest record that has a row for its review request, and of those each one that lists a request; the people to ask are the ones it names.
-      *A catch-up that resolved a conflict asks again*: on an own two-phase artifact, a catch-up whose worker
+      **Upkeep runs.** *A catch-up that resolved a conflict asks again*: on an own two-phase artifact, a catch-up whose worker
       resolved a conflict makes any read that is then due, and only then goes through 13.25 and pushes
-      (13.16). Its record names as the people to ask each person whom 4.0 to 4.3 accept and whose approval
-      or change request the resolution ended. After its push, `main` calls `catchUp` to check that the
-      conflict is gone, and reports a failed run where it is not. Make that check here by reading from the
-      host whether the pull request can be merged: `catchUp` would merge the base again, move the head and so
+      (13.16). After the push, check that the conflict is gone by reading from the host whether the pull request can
+      be merged, and report a failed run where it cannot. The code on
+      `main` makes this check with `catchUp`; replace that, since `catchUp` would merge the base again, move the head and so
       lapse the review request. A catch-up that needed no worker, or
       one on a one-phase role's pull request, stays as on `main`: it makes no read, asks nobody and logs no
       run record; any other run on a pull request that is not a two-phase
@@ -1077,10 +1073,10 @@ Code is cited by file and name; line numbers drift.
       review, leaves the body alone and adds 14.27 to the handoff. *An upkeep run that lost its claim pushes nothing*:
       in place of the push `main` makes, the run writes no record, posts its message (13.2) and records no deferral for
       it. Tests for each scenario of the six requirements this paragraph names in italics.
-      The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
+      14.9's lines (13.35) come directly beneath
       the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
       where the body opens with it, and otherwise before every other line but HTML comments.
-      Tests for each scenario of the ten requirements this task lists after its first three, and for two
+      Tests for each scenario of the nine requirements this task lists after its first three, and for two
       scenarios of requirements that 13.27 builds, since they need this task's admissions: *A run still
       going is not resumed beside itself* and *A read that waits for budget holds no watermark back*. Tests for each scenario of the first three requirements, save *A fix round does not run on a seat whose file was removed*, which 13.49 tests.
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
@@ -1365,7 +1361,8 @@ when phase two starts.
       ```text
       <!-- igor:spec-moved-on -->
       ```
-- [ ] 14.9 The line a run adds to the body where its push ended a review (13.38), with the reviewer's login where `<login>` stands and
+- [ ] 14.9 The line a run adds to the body for each person it asks again because its push ended their review
+      (13.35), with the reviewer's login where `<login>` stands and
       the commit's short id where `<commit>` stands. The wording is a
       first version for the repository's owner to review, and may be reworded:
 
