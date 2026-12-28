@@ -16,38 +16,45 @@
       is posted, the close alone keeps the item from being worked, and a failed post is retried
       on a later cycle
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
-- [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests the
-      Igor's account opened on `igor/<role>/` branches, reusing the closed half of the scan
-      `reconcile` makes (`src/github.ts`), which reads them newest update first.
-      - **What is stored:** the state branch holds, per role and repository, a floor and the
-        numbers of the closes found but not yet handled. The floor is the newest `updated_at` seen.
-        It is GitHub's time, never this machine's, so a wrong local clock cannot skip a close.
-      - **What each search reads:** back to 150 seconds before the floor, because GitHub may not
-        show a change until some seconds after the time stamped on it (`work-triage`'s decision record has the
-        measurements). A close read twice needs no record of the first time: the item's own comments
-        show whether it was asked about or answered (task 2.2).
-      - **Moving the floor:** a scan moves it even while some closes are still unhandled, and saves
-        their numbers with it. The one exception is a scan of several pages during which a closed
-        pull request was reopened, since the reopening can hide another pull request behind a page
-        boundary. That scan leaves the floor where it was. `listPullRequests` already detects this
-        for `reconcile`, and reports it as `complete: false`.
-      - **Candidates:** the item of each unmerged close found, and of each stored number, joins the
+- [ ] 1.5 Each cycle, in each repository of *Which repositories are searched for closes*, list the
+      closed pull requests the Igor's account opened on `igor/<role>/` branches, reusing the closed
+      half of the scan `reconcile` makes (`src/github.ts`), which reads them newest update first.
+      "Mark" below is the spec's search mark.
+      - **Which repositories:** those the role's sources name, and those of the items their queries
+        returned this cycle. First read the visibility of the store and of each with the code of the
+        change `visibility-guard`, built first, and leave out each repository the Igor may not work
+        this cycle by that code's answer, as where a read got no answer. The record of a repository
+        left out stays as it was.
+      - **What is stored:** the state branch holds, per role and repository, a mark and, for each
+        close found but not yet handled, its pull request's number and its item's, saved together in
+        one write. The mark is the newest `updated_at` seen, GitHub's time, so a wrong local clock
+        cannot skip a close.
+      - **What each search reads:** back to 150 seconds before the mark (`work-triage`'s decision
+        record has the measurements). Page by `updated_at`, which is never earlier than `closed_at`,
+        and keep only pull requests whose `closed_at` is in that range, so a comment on an old closed
+        pull request does not bring it in. A close read twice needs no record of the first time: the
+        item's own comments show whether it was asked about or answered (task 2.2).
+      - **Moving the mark:** a search moves it even while some closes are still unhandled. It leaves
+        the mark where it was when a request fails, or when a search of several pages had a closed
+        pull request reopened during it, since the reopening can hide another pull request behind a
+        page boundary. `listPullRequests` already detects the second case for `reconcile`, and
+        reports it as `complete: false`.
+      - **With no mark stored,** the search starts at the beginning of the look-back window
+        discovery uses on a first run. Store that time as the mark where the search saw no newer
+        update, so that the next search starts there and not at a later window.
+      - **Candidates:** the item of each unmerged close found, and of each stored close, joins the
         cycle's candidates whatever the watermark says. The item is the one whose number is in the
         branch name, as in 1.1.
-      - **When a stored close is dropped:** once its question is posted; once a writer's reply or edit, or any person's hand-over, made after the
-        close answers it (sections 2 and 3); once its pull request
-        is open again or merged; or once triage finds the item closed, held by someone else
-        (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the Igor's
-        label is not on the issue), or gone, as when it was deleted or moved to another repository.
-        While the item has somebody else's open pull request, the close stays stored and nothing is
-        asked.
-      - **Where nothing is searched:** a repository whose candidates `visibility-guard` keeps the
-        Igor from working this cycle. Its floor and numbers stay as they were.
-      - **With no floor stored,** the scan stops at the look-back window discovery uses on a first
-        run.
-      - **A `--plan` preview** writes neither the floor nor the numbers.
+      - **When a stored close is dropped:** once its question is posted; once a writer's reply or
+        edit, or any person's hand-over, made after the close answers it (sections 2 and 3); once its
+        pull request is open again or merged; or once triage finds the item closed, held by someone
+        else (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the
+        Igor's label is not on the issue), or gone, as when it was deleted or moved to another
+        repository. While the item has somebody else's open pull request, the close stays stored and
+        nothing is asked.
+      - **A `--plan` preview** writes nothing to the record.
 
-      Most cycles make one request per repository
+      Most cycles make one request per repository, besides the visibility reads
 
 ## 2. Asking, and deferring
 
@@ -65,9 +72,9 @@
       ```
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
-      deferred while nothing on the item answers after the close of the Igor's pull request (task
-      2.1), and the question is posted only where the Igor has not yet asked about that pull
-      request and nothing has answered. A pruned or lost record then changes nothing
+      deferred while nothing on the item answers after the close of the Igor's pull request,
+      and the question is posted only where the Igor has not asked about that pull
+      request since that close and nothing has answered. A pruned or lost record then changes nothing
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -114,7 +121,8 @@
       `user.type` `Bot`, GraphQL `__typename` `Bot`, as `directed-interaction`'s task 2.7 reads
       it), and the
       permission read that the change `directed-interaction`, built first, provides (`surface-adapter`'s *A tracker adapter reads
-      whether a party may write to a repository*) reports write access. A failed read is no write access
+      whether a party may write to a repository*) reports write access. A failed read is neither an
+      answer nor the lack of one: task 3.5 has the item wait
 - [ ] 3.2 An edit answers only where a record names a writer as its editor: GraphQL's
       `userContentEdits { editor editedAt }` for the body, and the `actor` of `RenamedTitleEvent`,
       `LabeledEvent`, `UnlabeledEvent`, `AssignedEvent` and `UnassignedEvent` for the rest. Two
@@ -158,6 +166,15 @@
         started from a person's label, even where the item carries one. Where it defers the item,
         its handoff's reason ends with the whole sentence in the block above
 
+- [ ] 3.5 *An answer that could not be read is looked for again* and *An answer that could not be
+      read starts nothing*: where no answer was found and a read that could have shown one failed
+      (the item's comments, its edit history or events, or a commenter's or editor's permission),
+      skip the item with `held: true`, as `dropStopped` in `src/loop.ts` does for comments it cannot
+      read, so the source's watermark stays below it. `dropDeferred` works an item whose comments it
+      cannot read; change that. Set `held` only on an item discovery returned as new since the
+      watermark. An item that only a stored close brought in needs none, since that close brings it
+      in again next cycle, and holding the watermark for it would move the watermark back
+
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
 
@@ -178,7 +195,7 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       Each appeared 0.69 to 2.07 seconds after, upper bounds given a poll every 2 seconds and a
       `closed_at` truncated to the second, with `updated_at` equal to `closed_at`. GitHub's issue
       search, which 1.5 does not use, trailed by up to 6.90 seconds (measured 2026-12-05,
-      igor-throwaway-tests #36 to #45). These delays are far inside task 1.5's 150-second overlap
+      igor-throwaway-tests #36 to #45). These delays are far inside the 150 seconds of task 1.5
 
 ## 5. Tests
 
@@ -187,12 +204,13 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.1 A closed, unmerged Igor pull request defers its item and posts the question once, and
       a lost record neither restarts it nor asks again
 - [ ] 5.2 A writer's answer restarts it although the close is still linked, the restarted run
-      publishes on a new branch, and a second close asks again
+      publishes on a new branch, and after a second close, of another pull request or of the same
+      one reopened, the Igor asks again
 - [ ] 5.3 A merged one, one opened by somebody else, one on an item another party holds, and one
       on an item with somebody else's open pull request, do nothing; a cycle with no seat to pay for triage posts no question
       and a failed post is retried
-- [ ] 5.4 A reply from someone without write access, from a bot, or whose permission read fails,
-      and a writer's stop, leave any deferral in place; a writer's reply lifts it, and an item outside
+- [ ] 5.4 A reply from someone without write access or from a bot, and a writer's stop, leave any
+      deferral in place; a writer's reply lifts it, and an item outside
       the role's lane is then still skipped by triage
 - [ ] 5.5 An edit by an item's own author without write access, by a bot, or one no record
       attributes, leaves any deferral in place; one by a writer lifts it
@@ -202,12 +220,17 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       after the close restarts the item, before or after the question, with or without write
       access, and the stored close is then dropped (1.5). On an item handed back with no close, a label added
       by someone without write access starts work too
-- [ ] 5.8 A question that fails to post every cycle does not stop the search's floor from moving,
-      and its item is still considered; a search with no floor stored stops at the look-back window
-
-- [ ] 5.9 A cycle does not search a repository whose candidates `visibility-guard` keeps the Igor
-      from working, and writes nothing about its closes; a stop holds the question back until it is
-      lifted; a close whose item was deleted or moved is dropped
+- [ ] 5.8 A question that fails to post every cycle does not stop the search's mark from moving, and
+      its item is still considered. A search with no mark stored finds only closes within the
+      look-back window, not an older one commented on since. A first search that saw no closed pull
+      request stores the start of the look-back window as the mark. A search that fails partway, or
+      during which a closed pull request was reopened, leaves the mark as it was
+- [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
+      repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the
+      Igor from working or whose visibility read fails, and writes nothing about its closes. A
+      repository no source names is searched in a cycle where a query returned an item of it. A stop
+      holds the question back for as long as the stop holds; a close whose item was deleted or moved
+      is dropped
 - [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
       pull request is closed without merging, and a close whose pull request is reopened before the question is posted is dropped
 - [ ] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
@@ -231,6 +254,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       after the branch was created, the loop gets the name that was created. An item whose pull
       request was opened though the answer was lost is skipped as work in flight, also when it is
       handed over by label
+- [ ] 5.14 A writer's reply whose permission read fails leaves the item unworked and unasked about,
+      holds the source's watermark below it, and lifts the deferral in the next cycle whose read
+      succeeds. Where another reply's author was read as a writer, the item goes through triage at
+      once. A failed read of the item's comments, or of its edit history, does the same as a failed
+      permission read
 
 ## 6. Docs
 

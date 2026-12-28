@@ -46,6 +46,4 @@ as the way to restart the item.
 
 - **WHEN** a run that no person's label started publishes its pull request and then cannot finish,
   and its handoff defers nothing
-- **THEN** the handoff says that what the run published stands, and that the Igor brings the
-  pull request up to date if that pull request can no longer merge
-- **AND** it does not say that someone can reply to have the Igor try again
+- **THEN** the handoff does not say that someone can reply to have the Igor try again

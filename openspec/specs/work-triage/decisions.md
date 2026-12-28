@@ -6,15 +6,17 @@
   Discovery brings an item back only when its `updatedAt` moves past the watermark, and closing a
   pull request moves its item's `updatedAt` only when the pull request says it closes the item.
   The close of a pull request that only mentions its item, as `Answers #n` does, would go unseen
-  until something else touched the item. The search for closes starts 150 seconds before the
-  newest update it has seen, because GitHub may not show a change until some seconds after the
-  time stamped on it, so a search that started exactly there could skip a change that shows up late.
-  A close showed at most about 2 seconds late, but in only ten trials in a quiet repository, so the
-  margin is sized from the longest delay measured on any kind of change: 14 seconds, on a review.
-  Ten times that, rounded up, leaves room for delays longer than the few measured. The wide margin costs only a second read of items
-  whose close was already handled.
+  until something else touched the item.
   Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+
+- **Rationale: A search for closes starts just before the search mark.**
+  GitHub may not show a change until some seconds after the time stamped on it, so a search that
+  started exactly at the search mark could skip a close that shows up late. A close showed at most about 2
+  seconds late, but in only ten trials in a quiet repository, so the margin is sized from the longest
+  delay measured on any kind of change: 14 seconds, on a review. Ten times that, rounded up to 150 seconds,
+  leaves room for delays longer than the few measured. The wide margin costs only that a search lists
+  again some closes already handled.
   Evidence: a review's `updated_at` became visible 10 to 12 seconds after the review, stamped with the earlier `submitted_at` (measured 2026-12-05), [#252](https://github.com/adamstallard/igor/issues/252)
   Evidence: one GitHub App's approval of another App's pull request showed in `issues?since=` 14 seconds late, one sample accurate to about 1.5 seconds either way (measured 2026-12-12), [igor-throwaway-tests#51](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
