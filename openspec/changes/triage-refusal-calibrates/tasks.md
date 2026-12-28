@@ -9,11 +9,12 @@
       provider reports as successful still never counts as a refusal
 - [ ] 1.2 `parseEnvelope` admits each under the discipline already stated there — the type it
       claims or absent, never coerced — and its doc comment says the boundary now passes
-      classification inputs as well as the arithmetic it was written about
+      classification inputs as well as the arithmetic it was written about. These typed fields are
+      for `usageLimit`. The triage refusal record doesn't copy its values from them (task 4.8)
 - [ ] 1.3 Tests: an `api_error_status` that is a number or a string is admitted as it is, so a 429
-      held as text counts, and one of any other type is dropped; a call with a 429 status,
-      `is_error: false` and no verdict is not counted as a refusal; the existing `result` /
-      `costUsd` / `isError` behaviour is unchanged; a successful call carrying a limit in a
+      held as text counts as a refusal, and one of any other type is absent from the typed field; a
+      call with a 429 status, `is_error: false` and no verdict is not counted as a refusal; the
+      existing `result` / `costUsd` / `isError` behaviour is unchanged; a successful call carrying a limit in a
       provider-filled field records nothing; a call with a 429 status, no `is_error` and no verdict
       counts as refused
 
@@ -81,20 +82,26 @@
       refused run's file that way. Build it from the fields that seat-budget's *A triage refusal
       record keeps only listed fields* and *A triage refusal record keeps part of the limit's state*
       list, never by copying the envelope and deleting from it, so that a field Claude Code adds
-      later is left out. `TriageResponse` gains `subtype`, and `TriageError` the exit code. The
-      existing `limitSignals` returns which fields showed the limit. Give the write its own `catch`,
-      as `recordExecution` does
+      later is left out. `TriageError` gains the exit code, which the record holds. To name the fields
+      that showed the limit, call the existing `limitSignals` on the copy that task 2.1 makes. Give
+      the write its own `catch`, as `recordExecution` does
 - [ ] 4.8 Build *A triage refusal record keeps no value that could be prose* in one function that
-  every value copied into the record passes through. It leaves out text that is not one word or a
-  date. `parseEnvelope` drops a value of the wrong type before that function sees it (task 1.2), so
-  have `parseEnvelope` also return the names of the fields it dropped, and name those in the record
-  too
+      every value copied into the record passes through. `parseEnvelope` calls it on each field that
+      the two requirements named in task 4.7 list, where the envelope holds that field, and passes
+      the value as the envelope held it, not as task 1.2 types it. So a null `api_error_status` or a
+      number in `terminal_reason` is kept. Only a value of a kind that *A triage refusal record keeps
+      no value that could be prose* doesn't allow, such as a sentence or an object, is left out and
+      its field named as left out. `TriageResponse` gains one field for the record, holding the
+      values kept and the names of the fields left out. The record copies the envelope's values only
+      from there, never from the raw envelope
 - [ ] 4.9 Make the reason recorded for the refused candidate a fixed text of Igor's own.
       `recordDecisions` writes that reason to the state branch
 - [ ] 4.10 One test for each scenario of *No message of a refused triage call is published* and of
-      the five requirements about a triage refusal record. One of these tests puts a marker text in
-      the item's title, in the `result` and in stderr, and finds it in no file written for the
-      refusal
+      the five `seat-budget` requirements whose titles name the triage refusal record. One of these
+      tests puts a marker text in the item's title, in the `result` and in stderr, and finds it in no
+      file written to the state branch for the refusal. Add a test of a refusal that
+      `rate_limit_info`'s `status` shows, with a null `api_error_status` and a number in
+      `terminal_reason`: the record holds both values and names neither field as left out
 - [ ] 4.11 `docs/deployment.md` describes every file in `refusals/` as a refused run's: the whole
   envelope, with `outcome`, how the run ended, and `matched`, the fields that named the limit. Limit
   that description to runs, and say what a refused triage call's file holds
