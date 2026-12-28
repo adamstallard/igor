@@ -1000,70 +1000,57 @@ export async function planCycle(
     report.failures.push(failureOf(`the query of source ${sourceKey(failure.source)} failed`, failure.error))
   }
 
-  const survivors: Candidate[] = []
-  // Survivors here only because an earlier cycle's call about them failed. They get a limited share
-  // of the calls, and new candidates get the rest. An item one source carries and another offers as new
-  // is new, since the second source's mark still has to wait for it.
-  const carriedOnly = new Set<string>()
-  // The copy of each item that everything below judges. An item can match two of the role's queries,
-  // which run one after another, so an edit between them leaves two versions. Of two copies with the
-  // same `updatedAt` the one read later is used. They can differ: two edits can fall in one second, and
-  // GitHub working out whether an item's pull request merges does not change `updatedAt`.
-  const latest = new Map<string, Candidate>()
-  for (const c of results.flatMap((result) => result.candidates)) {
-    const other = latest.get(c.id)
-    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) latest.set(c.id, c)
-  }
-  /** Swaps each candidate for the copy in `latest`, and drops it where that copy is of a later version, which the source that returned it offers. */
-  const current = (offered: readonly Candidate[]): Candidate[] =>
-    offered.flatMap((c) => {
-      const last = latest.get(c.id)
-      return last !== undefined && instant(c.updatedAt) === instant(last.updatedAt) ? [last] : []
-    })
-  // The search for this Igor's pull requests that stopped merging covers everything the queries
-  // returned, not only what the watermark let through. A pull request stops merging when its base
-  // moves, which does not change its issue's `updatedAt` — `main` advanced eight commits under #21 and
-  // the issue's never moved — so the mark has usually passed the issue. The mark exists to avoid paying
-  // for a model call again, and this makes none.
-  //
-  // Done for every source before any is screened, because an item being caught up is not offered to triage.
-  const catchingUp = new Set<string>()
-  for (const candidate of latest.values()) {
-    const artifact = staleOwnArtifact(candidate, options.identity)
-    if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
-    catchingUp.add(candidate.id)
-    report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
-  }
+  // What the cycle may ask triage about: the items updated after their source's mark, or within the last
+  // `sinceDays` where that is set, and the items carried since an earlier cycle's call about them failed. Every source that returned an item holds the same
+  // object, so each set holds an item once.
+  const fresh = new Set<Candidate>()
+  const carried = new Set<Candidate>()
+  // The items that some source offers as new and does not carry. The rest are offered only because an
+  // earlier call about them failed, and get a limited share of the calls. An item that one source carries
+  // and another offers as new counts as new, since the second source's mark still has to wait for it.
+  const offeredAsNew = new Set<string>()
   for (const result of results) {
     const offered =
       options.sinceDays === undefined
         ? result.fresh
         : freshCandidates(result.candidates, undefined, now, options.sinceDays)
-    const fresh = current(offered)
-    // Offered although the mark has passed them, and screened like the rest: the lane or the item's
-    // state may have changed since the call failed. An edited one is in `offered` already.
-    const seen = new Set(offered.map((c) => c.id))
-    const carried = current(result.candidates.filter((c) => result.carrying.includes(c.id) && !seen.has(c.id)))
-    report.carried += carried.length
-
-    const screened = screen(role.lane, [...fresh, ...carried], options.identity, holding)
-    const counts = countStages(screened)
-    report.returned += result.returned
-    report.fresh += fresh.length
-    report.skippedUniversal += counts.universal
-    report.skippedLane += counts.predicate
-    report.coldStart ||= result.coldStart
-    for (const t of screened) {
-      if (t.verdict.outcome === 'skip') {
-        report.skipped.push({ candidate: t.candidate, reason: t.verdict.reason, stage: t.verdict.stage })
-      } else if (!catchingUp.has(t.candidate.id)) {
-        const { id } = t.candidate
-        const known = survivors.some((c) => c.id === id)
-        if (!known) survivors.push(t.candidate)
-        if (!result.carrying.includes(id)) carriedOnly.delete(id)
-        else if (!known) carriedOnly.add(id)
-      }
+    for (const c of offered) {
+      fresh.add(c)
+      if (!result.carrying.includes(c.id)) offeredAsNew.add(c.id)
     }
+    for (const c of result.candidates) if (result.carrying.includes(c.id)) carried.add(c)
+    report.returned += result.returned
+    report.coldStart ||= result.coldStart
+  }
+  const carriedOnly = (c: Candidate): boolean => !offeredAsNew.has(c.id)
+  const offered = new Set([...fresh, ...carried])
+  report.fresh = fresh.size
+  report.carried = offered.size - fresh.size
+
+  // The search for this Igor's pull requests that stopped merging covers everything the queries
+  // returned, not only what the watermark let through. A pull request stops merging when its base
+  // moves, which does not change its issue's `updatedAt` — `main` advanced eight commits under #21 and
+  // the issue's never moved — so the mark has usually passed the issue. The mark exists to avoid paying
+  // for a model call again, and this makes none.
+  const catchingUp = new Set<string>()
+  for (const candidate of new Set(results.flatMap((result) => result.candidates))) {
+    const artifact = staleOwnArtifact(candidate, options.identity)
+    if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
+    catchingUp.add(candidate.id)
+    report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
+  }
+
+  // Carried items are screened like the rest: the lane or the item's state may have changed since the
+  // call failed.
+  const screened = screen(role.lane, [...offered], options.identity, holding)
+  const counts = countStages(screened)
+  report.skippedUniversal = counts.universal
+  report.skippedLane = counts.predicate
+  const survivors: Candidate[] = []
+  for (const { candidate, verdict } of screened) {
+    if (verdict.outcome === 'skip') report.skipped.push({ candidate, reason: verdict.reason, stage: verdict.stage })
+    // An item being caught up is not offered to triage.
+    else if (!catchingUp.has(candidate.id)) survivors.push(candidate)
   }
 
   // Items a person handed to this Igor go ahead of everything the model would decide about,
@@ -1164,16 +1151,15 @@ export async function planCycle(
     )
     return dropDeferred(comments, awake, quiet, options.identity ?? '', report, wanted)
   }
-  const fresh = survivors.filter((c) => !carriedOnly.has(c.id))
   // In a random order, because only some of them get a call (`CARRIED_SHARE`). Taken oldest first,
   // the same items could fail and use those calls every cycle, and the rest would never get one.
-  const carried = shuffled(survivors.filter((c) => carriedOnly.has(c.id)))
+  const failedBefore = shuffled(survivors.filter(carriedOnly))
   // Carried ones first, up to their share, so that new ones take every call left over. Where the
   // share is less than one call, a carried one gets the call only if no new one wants it.
   const share = Math.floor(limit * CARRIED_SHARE)
-  const again = await examine(carried, share)
-  const considered = await examine(fresh, limit - again.length)
-  if (share === 0 && considered.length === 0) again.push(...await examine(carried, limit))
+  const again = await examine(failedBefore, share)
+  const considered = await examine(survivors.filter((c) => !carriedOnly(c)), limit - again.length)
+  if (share === 0 && considered.length === 0) again.push(...await examine(failedBefore, limit))
   considered.push(...again)
   considered.sort(byAge)
   // Survivors the cap never reached. Nothing examined them and nothing decided about them, so
@@ -1184,7 +1170,7 @@ export async function planCycle(
   ])
   for (const candidate of survivors) {
     if (examined.has(candidate.id)) continue
-    report.untriaged.push({ candidate, reason: carriedOnly.has(candidate.id) ? CARRIED_OVER_SHARE : OVER_LIMIT })
+    report.untriaged.push({ candidate, reason: carriedOnly(candidate) ? CARRIED_OVER_SHARE : OVER_LIMIT })
   }
   // The candidates whose triage call was made and failed, by id.
   const failed = new Set<string>()
@@ -1312,7 +1298,7 @@ export async function planCycle(
           // cooldown ends, and the entry of that skip has no `held` to say it is temporary.
           ...ids(report.skipped.filter((s) => s.held !== true && !catchingUp.has(s.candidate.id))),
         ]),
-        decided: new Map(report.verdicts.map((v) => [v.candidate.id, v.candidate.updatedAt])),
+        decided: new Set(ids(report.verdicts)),
         failed,
         unasked: new Set(ids(report.untriaged).filter((id) => !failed.has(id))),
       }

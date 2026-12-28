@@ -718,6 +718,34 @@ describe('the share of triage calls carried candidates take', () => {
     expect((await cycle(found)).asked).toContain(2)
   })
 
+  it('is asked about again where it ties with a version that only a later query returned', async () => {
+    // #1 is edited after the first query, which gives it the same `updatedAt` as #2. #2's call is never made.
+    await cycle({ [ONE.query]: [issue(1, 50), issue(2, 5)], [TWO.query]: [issue(1, 5)] }, { 2: 'unmade' })
+    expect((await cycle({ [ONE.query]: [issue(1, 5), issue(2, 5)], [TWO.query]: [issue(1, 5)] })).asked).toContain(2)
+  })
+
+  it('gives up no failed one because of a verdict on a version that only a later query returned', async () => {
+    const outage = { 2: 'fail', 3: 'fail', 4: 'fail', 5: 'fail' } as const
+    const rest = [issue(2, 38), issue(3, 37), issue(4, 36), issue(5, 35)]
+    const { report } = await cycle({ [ONE.query]: [issue(1, 50), ...rest], [TWO.query]: [issue(1, 5)] }, outage)
+    expect(report.settled?.shed).toEqual([])
+    expect(carriedOf()).toEqual([])
+    expect((await cycle({ [ONE.query]: rest, [TWO.query]: [] })).asked).toEqual([2, 3, 4, 5])
+  })
+
+  it('moves no mark past an item edited between two queries that only the first one matches', async () => {
+    await cycle({ [ONE.query]: [issue(1, 50), issue(2, 60)], [TWO.query]: [issue(1, 5)] }, 'skip')
+    // Only the first query matches #2. #2 was edited after that query ran, so its new version has not been returned yet.
+    expect((await cycle({ [ONE.query]: [issue(1, 5), issue(2, 10)], [TWO.query]: [issue(1, 5)] })).asked).toContain(2)
+  })
+
+  it('is screened and recorded once where two queries return it', async () => {
+    const closed = issue(1, 20, { state: 'closed' })
+    const { report } = await cycle({ [ONE.query]: [closed], [TWO.query]: [closed] })
+    expect(report).toMatchObject({ returned: 2, fresh: 1, skippedUniversal: 1, skippedLane: 0 })
+    expect(report.skipped).toHaveLength(1)
+  })
+
   it('gives an item two queries return one call, and counts it as new where one of them never carried it', async () => {
     carrying(1)
     const both = issue(1, 20)

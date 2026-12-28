@@ -123,10 +123,14 @@ export interface SourceResult {
   source: Source
   key: string
   /**
-   * Everything the query returned, whether or not the watermark lets it through, so no caller re-runs
-   * the search. Each item is here once, at its latest version.
+   * Every item the query returned, whether or not the watermark lets it through, so no caller re-runs
+   * the search. Each is here once, as the copy `latestVersions` chose from all the cycle's reads.
+   * Sources that returned the same item hold the same object, which can be a later version than this
+   * source's own search returned.
    */
   candidates: Candidate[]
+  /** The ids of the items that `candidates` holds at a later version than this source's own search returned. */
+  updatedSince: ReadonlySet<string>
   returned: number
   /** What the watermark let through, and what triage will therefore consider. */
   fresh: Candidate[]
@@ -139,40 +143,53 @@ export interface SourceResult {
   at: string
 }
 
+/** What one source's search returned, before one copy of each item is chosen. */
+interface Searched {
+  source: Source
+  returned: readonly Candidate[]
+  cutOff: boolean
+}
+
 /**
- * One copy of each item: its latest version. A search reads its pages one after another, so an item
- * edited meanwhile can be on two of them, in two versions. Of two copies with the same `updatedAt` the
- * one read later is kept: two edits within one second get the same `updatedAt`, so the copies can differ.
+ * The latest version of each item in `candidates`, which are in the order they were read. `discover` passes
+ * everything the cycle read, and the whole cycle uses the copies that this returns.
+ *
+ * A cycle can read an item more than once: a search reads its pages one after another, and an item can
+ * match two of a role's queries. An edit between two reads leaves two versions. Of two copies with the same `updatedAt` the one read later is kept. They
+ * can differ: two edits can fall in one second, and `updatedAt` does not change when GitHub works out
+ * whether an item's pull request merges.
  */
-function latestVersions(candidates: readonly Candidate[]): Candidate[] {
+function latestVersions(candidates: readonly Candidate[]): Map<string, Candidate> {
   const latest = new Map<string, Candidate>()
   for (const c of candidates) {
     const other = latest.get(c.id)
     if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) latest.set(c.id, c)
   }
-  return [...latest.values()]
+  return latest
 }
 
-export async function discoverSource(
-  tracker: Tracker,
-  source: Source,
+function resultOf(
+  { source, returned, cutOff }: Searched,
+  latest: ReadonlyMap<string, Candidate>,
   state: DiscoveryState,
-  now: number = Date.now(),
-): Promise<SourceResult> {
+  now: number,
+): SourceResult {
   const key = sourceKey(source)
   const previous = state.watermarks[key]
-  let cutOff = false
-  const returned = await tracker.search(source, () => {
-    cutOff = true
-  })
-  const candidates = latestVersions(returned)
+  const own = latestVersions(returned)
+  const candidates = [...own].map(([id, c]) => latest.get(id) ?? c)
   return {
     source,
     key,
     candidates,
+    updatedSince: new Set(
+      [...own].filter(([id, c]) => instant(latest.get(id)?.updatedAt ?? '') > instant(c.updatedAt)).map(([id]) => id)),
     returned: returned.length,
     fresh: freshCandidates(candidates, previous, now),
-    watermark: nextWatermark(candidates, previous, now),
+    // From the versions this search returned, not from `candidates`. A later version there comes from another
+    // read. It would move the mark past any item edited after this search and before that read, although this
+    // source has not returned that item's new version.
+    watermark: nextWatermark(returned, previous, now),
     carrying: state.carried?.[key] ?? [],
     cutOff,
     coldStart: previous === undefined,
@@ -191,7 +208,7 @@ export async function discover(
   state: DiscoveryState,
   now: number = Date.now(),
 ): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[] }> {
-  const results: SourceResult[] = []
+  const searches: Searched[] = []
   const failures: { source: Source; error: Error }[] = []
 
   for (const source of sources) {
@@ -200,13 +217,18 @@ export async function discover(
       failures.push({ source, error: new Error(`no adapter for tracker "${source.tracker}"`) })
       continue
     }
+    let cutOff = false
     try {
-      results.push(await discoverSource(tracker, source, state, now))
+      const returned = await tracker.search(source, () => {
+        cutOff = true
+      })
+      searches.push({ source, returned, cutOff })
     } catch (error) {
       failures.push({ source, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }
   }
-  return { results, failures }
+  const latest = latestVersions(searches.flatMap((s) => s.returned))
+  return { results: searches.map((s) => resultOf(s, latest, state, now)), failures }
 }
 
 /**
@@ -254,8 +276,8 @@ export interface Outcomes {
    * change to the item can end, such as being closed.
    */
   finished: ReadonlySet<string>
-  /** Triage gave a verdict, whichever it was. Each id has the `updatedAt` of the version it was about. */
-  decided: ReadonlyMap<string, string>
+  /** Triage gave a verdict, whichever it was. */
+  decided: ReadonlySet<string>
   /** A triage call was made and failed. */
   failed: ReadonlySet<string>
   /** Reached the model stage, and no call was made. */
@@ -329,10 +351,11 @@ function settleSource(
     ? result.candidates.filter((c) => !listed.includes(c.id) && !fresh.has(c.id) && instant(c.updatedAt) > passed)
     : []
 
-  // Compared by version, because an item edited between two of the role's queries was judged on the
-  // version the second one returned. This source may hold the older version, which nobody decided about.
+  // The `updatedAt` of each item that got a verdict. An item in `updatedSince` is left out: its version is
+  // usually above this source's mark, so the next cycle asks about it again anyway, and counting it here would
+  // let the mark pass candidates that nobody decided about.
   const decided = new Set(result.candidates
-    .filter((c) => outcomes.decided.get(c.id) === c.updatedAt)
+    .filter((c) => outcomes.decided.has(c.id) && !result.updatedSince.has(c.id))
     .map((c) => instant(c.updatedAt)))
   const newestDecided = Math.max(-Infinity, ...decided)
   const holds = (c: Candidate): boolean =>
