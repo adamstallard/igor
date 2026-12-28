@@ -76,6 +76,11 @@
         other role's entries, and the closes and mark of a repository this cycle did not search, as
         the file holds them.
       - **A `--plan` preview** writes nothing to the record.
+      - **A run with `--since`** makes no search, reads no stored close and writes nothing to the
+        record. `src/loop.ts` already skips the watermarks for it (`sinceDays`). It still applies 1.1 to each
+        item it considers, so an unanswered close there is asked about and the item is not worked.
+        Where that question fails to post, nothing new is stored for it.
+      - **A run with `--claim`** runs no cycle, so it makes no search and never reaches the save.
 
       Most cycles make one request per repository, besides the visibility reads
 
@@ -250,11 +255,13 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       during which a closed pull request was reopened, leaves the mark as it was. A close from before
       the look-back window, is found on an item that an update made a candidate, and its question fails
       to post: a later cycle posts it. One write saves the marks, the closes and the
-      watermarks, and where it fails, the next cycle finds the close again. Where another process saved a close after the cycle read the
-      file, the cycle's save keeps that close. A cycle whose first read of the file got no answer
-      keeps the closes in it and the earlier search mark. A close kept though its question was posted
-      is dropped next cycle and not asked about again. Two roles that search one
-      repository keep separate marks
+      watermarks, and where it fails, the next cycle finds the close again. Where another process
+      saved a close after the cycle read the file, the cycle's save keeps that close. A cycle whose
+      read of the file at its start got no answer keeps the closes in it and the earlier search
+      mark. A close kept though its question was posted is dropped next cycle and not asked about
+      again. A run with `--since` makes no search, asks about an unanswered close on an item it
+      considers, and leaves the closes, the marks and the watermarks as they were, also where the
+      question fails to post. Two roles that search one repository keep separate marks
 - [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
       repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the
       Igor from working or whose visibility read fails, and writes nothing about its closes. A

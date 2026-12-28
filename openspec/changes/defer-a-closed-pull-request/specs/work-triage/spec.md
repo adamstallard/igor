@@ -287,7 +287,10 @@ claimed* defines holding.
 
 At a cycle's end, the Igor SHALL save the closes found and not yet handled, the search marks and
 discovery's watermarks in one write, because a process can die between two writes, and a mark or a
-watermark saved alone would pass a close that nothing records.
+watermark saved alone would pass a close that nothing records. Since `igor run --since` moves no
+watermark, it SHALL save none of them and SHALL NOT search for closes, an exception to *A closed
+pull request brings its item back to triage* and *A close is considered each cycle until it is
+handled*.
 
 #### Scenario: A process that dies before the write loses no close
 
@@ -300,6 +303,15 @@ watermark saved alone would pass a close that nothing records.
 - **WHEN** a cycle finds a close and cannot post its question, and the write fails
 - **THEN** the search marks and the watermarks are as they were before the cycle, and the next cycle
   finds the close again
+
+#### Scenario: A run that looks back leaves the record of closes alone
+
+- **WHEN** `igor run --since 30` considers an item last updated 20 days ago, whose pull request by
+  the Igor was closed without merging before then and never asked about
+- **THEN** the run does not work the item, and asks on it what the close meant
+- **AND** if the question cannot be posted, the run does not store the close
+- **AND** it does not look for the Igor's closed pull requests on items it does not consider
+- **AND** the closes and the search marks on the state branch are as they were before the run
 
 ### Requirement: A save over a changed record drops no close
 

@@ -64,7 +64,8 @@
 (*    knows whether an answer or a question came after a close.            *)
 (*  - A read of the state branch that gets no answer.                      *)
 (*  - A source whose query fails, so that its watermark stays as stored.   *)
-(*  - A `--plan` preview, which writes nothing.                            *)
+(*  - A `--plan` preview, and a run with `--since`. Neither changes the    *)
+(*    closes, search marks or watermarks that the state branch holds.      *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
