@@ -1,5 +1,10 @@
 ## 1. Finding the close
 
+- [x] 1.0 A TLA+ model of the search for closes, the record of closes, the question and the
+      answers, `model/ClosedPullRequests.tla`, run in CI by
+      `.github/workflows/tla-closed-pull-requests.yml`. Its opening comment says what it leaves out.
+      TLC must find a violation in each file in `model/negative/`: `TwoProcesses.cfg` runs a second
+      process, and each of the others turns off one rule. Keep the model passing as the rules change
 - [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
       pull request that is closed, unmerged, authored by the Igor's account, and on a branch whose
       name starts with the loop's branch prefix, the role and the item's number
@@ -26,9 +31,11 @@
         this cycle by that code's answer, as where a read got no answer. The record of a repository
         left out stays as it was.
       - **What is stored:** the state branch holds, per role and repository, a mark and, for each
-        close found but not yet handled, its pull request's number and its item's, saved together in
-        one write. The mark is the newest `updated_at` seen, GitHub's time, so a wrong local clock
-        cannot skip a close.
+        close found but not yet handled, its pull request's number and its item's. Keep the
+        mark and the closes in the file that holds discovery's watermarks
+        (`src/discovery.ts`), so that the write that saves the watermarks at the cycle's end
+        saves them too, and no write saves one without the others. The mark is the newest
+        `updated_at` seen, GitHub's time, so a wrong local clock cannot skip a close.
       - **What each search reads:** back to 150 seconds before the mark (`work-triage`'s decision
         record has the measurements). Page by `updated_at`, which is never earlier than `closed_at`,
         and keep only pull requests whose `closed_at` is in that range, so a comment on an old closed
@@ -45,6 +52,9 @@
       - **Candidates:** the item of each unmerged close found, and of each stored close, joins the
         cycle's candidates whatever the watermark says. The item is the one whose number is in the
         branch name, as in 1.1.
+      - **A close found on a candidate item** (1.1) whose question was not posted this cycle, for any
+        reason, is stored too. A search doesn't find one from before its start, and once the
+        watermark passes the item, only the stored close brings it back.
       - **When a stored close is dropped:** once its question is posted; once a writer's reply or
         edit, or any person's hand-over, made after the close answers it (sections 2 and 3); once its
         pull request is open again or merged; or once triage finds the item closed, held by someone
@@ -224,7 +234,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       its item is still considered. A search with no mark stored finds only closes within the
       look-back window, not an older one commented on since. A first search that saw no closed pull
       request stores the start of the look-back window as the mark. A search that fails partway, or
-      during which a closed pull request was reopened, leaves the mark as it was
+      during which a closed pull request was reopened, leaves the mark as it was. A close from before
+      the look-back window, is found on an item that an update made a candidate, and its question fails
+      to post: a later cycle posts it. One write saves the marks, the closes and the
+      watermarks, and where it fails, the next cycle finds the close again. Two roles that search one
+      repository keep separate marks
 - [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
       repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the
       Igor from working or whose visibility read fails, and writes nothing about its closes. A
@@ -262,9 +276,14 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 
 ## 6. Docs
 
-- [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" to
-      say a reply or an edit from someone with write access, or a person's hand-over
+- [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" and
+      `README.md`'s "left quiet until somebody answers" to say a reply or an edit from someone with
+      write access, or a person's hand-over
 - [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
       until "answered by anyone", to say that a writer's reply or edit, or a
       person's hand-over, answers, and to name the deferral of an item whose
       Igor pull request was closed unmerged
+- [ ] 6.3 In the commit that archives this change, move its `model/` directory to
+      `openspec/specs/work-triage/model/`, where spec-check keeps a capability's models. Change
+      `.github/workflows/tla-closed-pull-requests.yml` to match: its two `paths` lists, `MODEL` and its
+      opening comment. In `openspec/specs/work-triage/decisions.md`, repoint each link to the model

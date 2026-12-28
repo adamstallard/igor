@@ -161,11 +161,11 @@ record of searches would show a private repository's activity on a public store'
 
 ### Requirement: The record of searches for closes
 
-For each repository it searches for closes, the Igor SHALL keep a record on the state branch: the
-closes found and not yet handled, and a *search mark*, the time its next search there counts back
-from. Where a repository has no record, as before its first search or after the record is lost, its
-search mark SHALL be the start of the look-back window that `work-discovery`'s *A first run does not
-face the whole backlog* sets.
+For each repository it searches for closes, the Igor SHALL keep a record for its role on the state
+branch: the closes found and not yet handled, and a *search mark*, the time its next search there
+counts back from. Where the record holds no search mark, as before a first search or after the
+record is lost, the search mark SHALL be the start of the look-back window that `work-discovery`'s
+*A first run does not face the whole backlog* sets.
 
 #### Scenario: A first search does not ask about every old close
 
@@ -173,6 +173,12 @@ face the whole backlog* sets.
   closed without merging within the look-back window and others a month before it, and one of the
   older ones has a comment from within the window
 - **THEN** the search finds only those closed within the window
+
+#### Scenario: Two roles search one repository
+
+- **WHEN** two roles search the same repository, and one role's search moves its search mark past the
+  close of the other role's pull request
+- **THEN** the other role's search mark stays as it was, and its next search finds the close
 
 #### Scenario: A search that read no closed pull request still leaves a search mark
 
@@ -203,9 +209,10 @@ closed without merging since that start, and none closed earlier, whatever else 
 
 #### Scenario: A close missed while the Igor was stopped is found
 
-- **WHEN** the Igor's pull request was closed without merging while the Igor was not running
-- **THEN** the first cycle after the Igor starts again considers the pull request's item, however
-  long the Igor was stopped
+- **WHEN** the Igor's pull request was closed without merging while the Igor was not running, and an
+  earlier search left a search mark for its repository
+- **THEN** the first cycle that searches the repository after the Igor starts again considers the
+  pull request's item, however long the Igor was stopped
 
 ### Requirement: Only a complete search moves the search mark
 
@@ -231,10 +238,11 @@ missed a close, SHALL leave the search mark as it was, and so SHALL a `--plan` p
 
 ### Requirement: A close is considered each cycle until it is handled
 
-Once a search has found a close, every later cycle SHALL consider its item until the close is
-handled. A close is handled once its question is posted, a writer's reply or edit or a hand-over
-answers it, its pull request is reopened, or its item is closed, gone, or held by someone else, as
-`work-claiming`'s *An item someone else holds is not claimed* counts it.
+Once the Igor has found a close, by a search or on a candidate item, every later cycle SHALL
+consider its item until the close is handled. A close is handled once its question is posted, a
+writer's reply or edit or a hand-over answers it, its pull request is reopened, or its item is
+closed, gone, or held by someone else, as `work-claiming`'s *An item someone else holds is not
+claimed* defines holding.
 
 #### Scenario: One close that cannot be asked about does not hold up the search
 
@@ -264,8 +272,34 @@ answers it, its pull request is reopened, or its item is closed, gone, or held b
 #### Scenario: An item reopened later is asked about
 
 - **WHEN** a close was dropped, its question never asked, because its item was closed, and the item
-  is later reopened with nothing having answered since the close
+  is later reopened with nothing having answered since its pull request was closed, and a source's
+  query returns it
 - **THEN** discovery finds the item again, and the Igor asks its question
+
+#### Scenario: An older close whose question could not be posted is asked about later
+
+- **WHEN** an update to an item makes it a candidate, the Igor finds on it a close from before the
+  look-back window, the question is not posted that cycle, because posting it fails or the budget
+  gate names no seat, and nothing touches the item afterwards
+- **THEN** each later cycle considers the item until one posts the question
+
+### Requirement: One write saves a cycle's closes and watermark
+
+At a cycle's end, the Igor SHALL save the closes found and not yet handled, the search marks and
+discovery's watermarks in one write, because a process can die between two writes, and a mark or a
+watermark saved alone would pass a close that nothing records.
+
+#### Scenario: A process that dies before the write loses no close
+
+- **WHEN** a cycle finds a close and cannot post its question, and the process dies before the write
+- **THEN** the search marks and the watermarks are as they were before the cycle, and the next cycle
+  finds the close again
+
+#### Scenario: A write that fails loses no close
+
+- **WHEN** a cycle finds a close and cannot post its question, and the write fails
+- **THEN** the search marks and the watermarks are as they were before the cycle, and the next cycle
+  finds the close again
 
 ### Requirement: Losing the record of closes may leave one unasked
 
@@ -324,12 +358,20 @@ because it can hold an earlier run's work that no pull request shows.
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
 asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
-because posting it starts no work.
+because posting it starts no work. Where two processes of the role run cycles at once, as when a
+person runs `igor run` beside a serving process, each MAY post it once, as an exception to asking
+once per close.
 
 #### Scenario: The question is posted without a claim
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
 - **THEN** it posts the question with no claim comment before it and no release after it
+
+#### Scenario: Two cycles at once may each ask
+
+- **WHEN** a person runs `igor run` for a role while a process serves it, and both read the item of a
+  closed pull request before either posts the question
+- **THEN** both may post it, and no later cycle asks about that close again
 
 ### Requirement: The question about a closed pull request waits for a seat
 

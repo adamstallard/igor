@@ -39,3 +39,15 @@
   Evidence: `branchFor` builds the name from the role, the item's number and a slug of its title, [src/execute.ts](../../../src/execute.ts)
   Evidence: GitHub deletes a head branch automatically only after its pull request is merged, [Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
   Evidence: publishing on a branch left over from an earlier run fails every time with GitHub's `422 Reference already exists`, [release-a-claim-that-cannot-be-kept's design](../../changes/archive/2026-10-10-release-a-claim-that-cannot-be-kept/design.md)
+
+- **Rationale: A close is considered each cycle until it is handled.**
+  A search never finds a close from before its own start. The Igor finds such a close only when an
+  update brings its item up. If the question then fails to post, the watermark passes the item, and
+  nothing would bring the close back unless the record held it.
+  Evidence: with only the closes a search found kept in the record, TLC finds such a close that is never asked about, [NoKeepFoundOnItem.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoKeepFoundOnItem.cfg)
+
+- **Rationale: One write saves a cycle's closes and watermark.**
+  A process can die between two writes. Once a search mark or a watermark is past a close, only a
+  record of the close brings its item back.
+  Evidence: with the closes saved after the search mark, TLC finds a close that is never asked about after a crash between the two writes, [NoOneWriteCloses.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteCloses.cfg)
+  Evidence: with the watermark saved first, TLC finds a close that is never asked about after a crash between those two writes, [NoOneWriteWatermark.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteWatermark.cfg)
