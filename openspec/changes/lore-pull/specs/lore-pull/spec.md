@@ -628,8 +628,9 @@ lore read SHALL make that check. Where it fails at start, the process SHALL NOT 
 
 - **WHEN** a running process applies a commit that adds a private repository to the role's
   sources, the lore repository is public, and the process then restarts
-- **THEN** the restarted process refuses to start, as `visibility-guard`'s *A role whose sources
-  name a private repository does not start against a public store* says, and does not fall back
+- **THEN** the restarted process refuses to start, as `visibility-guard`'s *No start with a store
+  more visible than a source's repository* says, where the store is the lore repository
+- **AND** it does not fall back to its applied commit
 
 ### Requirement: A raised `workers` adds slots only at the next start
 
