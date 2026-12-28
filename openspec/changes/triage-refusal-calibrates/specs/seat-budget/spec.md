@@ -4,8 +4,10 @@
 
 Where the provider refuses a triage call on a seat the budget gate named, an observation at 100%
 SHALL be recorded for that seat from the call's envelope, the JSON result it prints on exit, with
-source `limit`. The observation SHALL name no model. A preview, a cycle run only to show what it
-would do, SHALL record none. A write that fails SHALL NOT stop the cycle.
+source `limit`. It SHALL name no model: the limit is taken to cover every model on the seat, because
+the only single-model limit seen is on Fable, which Igor does not run. A preview, a cycle run only
+to show what it would do, SHALL record none. Failing to write the observation SHALL NOT stop the
+cycle.
 
 #### Scenario: A refused triage call records the observation
 
@@ -13,6 +15,7 @@ would do, SHALL record none. A write that fails SHALL NOT stop the cycle.
   `rate_limit_info` names a reset still to come
 - **THEN** an observation is recorded at 100% for that seat and window, with source `limit`
 - **AND** that reset is recorded with it
+- **AND** the observation names no model
 
 #### Scenario: A preview records no refusal
 
