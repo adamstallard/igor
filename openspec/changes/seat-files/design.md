@@ -84,7 +84,8 @@ operator must get right:
   picked causes no handoff, and the probe skips it, so neither path reaches it. Instead Igor
   opens the condition when a lore read (loading the configuration and seat files from one
   commit, at start and at each cycle start) fails to decrypt the seat's file, and clears it when a later lore read decrypts
-  the file, as when the lender re-lends. The condition stops no role: a role with no other
+  the file, as when the lender re-lends. Removing the file clears it too, as *Removing a broken seat file
+  clears its condition* says. The condition stops no role: a role with no other
   usable seat hands off rather than stops. Its handoff is a condition handoff, naming the
   condition and its cure, with no return time, since no reset brings the seat back. A condition handoff is not a budget handoff, so graceful-handoff's rule that a
   budget handoff states when capacity returns does not reach it. In the
@@ -673,13 +674,13 @@ reading of one, and its own seat, at reserve 0, may be spent with no reading (*N
 token as an implicit local seat*, *A lent seat is decrypted only where the worker has a user of its
 own*).
 
-**A seat whose file Igor cannot use is not probed.** Only a later lore read of the file clears its
-condition, and until then seat choice never picks the seat, so a probe would read a seat nothing can spend.
+**A seat whose file Igor cannot use is not probed.** Only a later lore read clears its condition, by finding
+the file good or as *Removing a broken seat file clears its condition* says, and until then seat choice never picks the seat, so a probe would read a seat nothing can spend.
 
 **A read-cleared condition opens on a failing read and clears on a passing one.** A read is its
 own observation of the cure. A probe item takes work to find out whether a fault recurs; a file
 that reads cleanly has already shown it. A seat under such a condition is never chosen and never
-probed, so reading its file again is the only observation there is.
+probed, so reading its file again, or finding it removed, is the only observation there is.
 
 **A condition that recurs stops the affected scope from taking new work.** An Igor stuck on its
 own configuration is not stuck on anything an item can fix: the loop claims, spends a worker and

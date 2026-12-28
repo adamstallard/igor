@@ -142,7 +142,8 @@ The specs of the changes named above archive before this one's. The code of #175
     included, fails the release until someone adds it to the list on purpose.
 31. **An undecryptable seat's condition is tied to reading seat files**. Igor
     opens the condition when it fails to decrypt a seat file, at start and at each cycle start where
-    #208 makes its lore read, and clears it when a later read decrypts the file.
+    #208 makes its lore read, and clears it when a later lore read decrypts the file, or as
+    *Removing a broken seat file clears its condition* says.
     A role with no other usable seat hands off rather than stops, and the handoff names the
     condition. It states no moment when the seat's reserve line will cross its usage reading,
     since the seat may have no reading (decision 63). Being read-cleared, such a condition never
@@ -373,7 +374,8 @@ More smaller choices:
     commit than the other, which lasts until the other's next cycle.
 72. **How a malformed seat file is keyed and reported** (decision 67). Its condition is
     `seat:<id>:file`; every file whose name is not a seat id shares one condition,
-    `seats:filename`. A condition report names the file and says it is malformed, with no other
+    `seats:filename`. *Removing a broken seat file clears its condition* says how a removal clears
+    these two and `seat:<id>:decrypt`. A condition report names the file and says it is malformed, with no other
     text from it. The refusal's own text, naming the key or value at fault, is shown by the
     validation, so by `igor doctor`, and by `igor budget`. Where a malformed file's `roles` cannot
     be read, Igor cannot tell which roles it serves, so while one is present a role that no other
@@ -635,7 +637,7 @@ it archives first.
 - `stuck-conditions` (#101's, in force first): a new requirement defines the read-cleared
   condition, opened by a failing read and cleared by a passing one (decision 38); a seat file Igor
   fails to decrypt opens such a condition on its first occurrence, beside #101's refused GitHub App credential, and the
-  condition clears on a good read and stops no role (decisions 31 and 32); an unreadable seat
+  condition clears on a good read, or one that finds the file removed, and stops no role (decisions 31 and 32); an unreadable seat
   is passed over by a role with another eligible seat; a lent seat's credential is its decrypted token, and no credential is a stored login; the report's remedy
   names the seat's `IGOR_SEAT_<ID>` variable or the private key file that `seatKey` names. A seat
   whose credential was refused and whose file cannot be read is reported as both.

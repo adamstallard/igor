@@ -61,7 +61,10 @@ contradicts it, and then `design.md` records the measurement.
       file takes only its own seat out*). The configuration loads; the seat is ineligible and
       skipped by #143's probe, under the read-cleared condition `seat:<id>:file`, which a later
       lore read finding the file well formed clears. Every file whose name is not a seat id
-      shares one condition, `seats:filename`. 3.2's plain-token refusal still fails the
+      shares one condition, `seats:filename`. Where a lore read's commit passes
+      the checks a starting process makes, the read also clears `seat:<id>:file` where that commit
+      lacks the seat's file, and `seats:filename` where every `*.yaml` file in
+      `seats/` is named for a seat id (*Removing a broken seat file clears its condition*). 3.2's plain-token refusal still fails the
       configuration. The refusal's own text goes to the configuration's validation, and so to
       `igor doctor`, and to `igor budget`. The condition's report quotes nothing from the file but
       its name, worded so (may be reworded; it must name no key, value or owner from the file):
@@ -75,7 +78,9 @@ contradicts it, and then `design.md` records the measurement.
       file whose `roles` cannot be read, or whose name is not a seat id, may be meant for any role.
       So as long as one is present, a role that no seat file is known to list is not refused at
       load, and hands off naming the open conditions. A role whose `seat:` names a malformed file's
-      seat is not refused. Tests: the scenarios of the requirement
+      seat is not refused. Tests: the scenarios of *A malformed seat file takes only its own seat
+      out* and of *Removing a broken seat file clears its condition*, except the one on
+      `seat:<id>:decrypt`, which task 3.9 tests
 - [ ] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
       lore checkout is refused at load, worded so:
@@ -225,7 +230,8 @@ contradicts it, and then `design.md` records the measurement.
       a seat, so the tests of decryption under `serve`, such as task 3.9's, stand in a fake
       worker-user setup for #175's, passed to the code under test.
 - [ ] 3.9 A seat whose file Igor fails to decrypt, for any reason, on a lore read, opens a condition on the seat, and a later read that decrypts it
-      clears the condition. The seat is ineligible, #143's probe skips it,
+      clears the condition, as does a lore read whose commit lacks the file and passes the checks a starting process makes
+      (*Removing a broken seat file clears its condition*). The seat is ineligible, #143's probe skips it,
       and its condition stops no role: a role with no other
       usable seat hands off rather than stops, with a condition handoff naming the condition and
       its cure and stating no return time (proposal, decision 63). Where the key is read but the
@@ -245,7 +251,8 @@ contradicts it, and then `design.md` records the measurement.
 
       Tests: the scenarios *A lent seat that does not decrypt is skipped, and its lender named
       only to the operator*, *`igor budget` shows an owner only in a login's form*, *A failed
-      decryption opens the condition, and a good read clears it*, *A role whose only seat is
+      decryption opens the condition, and a good read clears it*, *Removing a seat file Igor cannot
+      decrypt clears its condition*, *A role whose only seat is
       undecryptable hands off rather than stops*, and `stuck-conditions`' *An undecryptable
       seat's condition stops no role*. Until `lore-pull` (#208) pulls the checkout, the test of a
       good read updates the seat file in the checkout by hand, then waits for the next cycle start
@@ -259,7 +266,8 @@ contradicts it, and then `design.md` records the measurement.
 
 - [ ] 3.9b *A failing process does not reopen a condition another cleared*: the process keeps in
       memory, for each seat, whether its last read failed. When another process's read clears the condition,
-      a process whose last read failed opens nothing until one of its own reads passes. Tests: its two scenarios
+      a process whose last read failed opens nothing until one of its own reads passes. A lore
+      read of a commit that lacks the seat's file resets that memory, as a pass does. Tests: the requirement's three scenarios
 
 - [ ] 3.10 No model call Igor makes, under `igor serve` or `igor run`, is given a stored Claude
       login in place of a seat's token (proposal, decision 36; *A spend with no seat behind it is
@@ -888,7 +896,7 @@ its requirements and adds requirements that except four others. Build each again
 - [ ] 11.4 *A condition that recurs stops the affected scope from taking new work*, in the
       exception to recurrence it states: a seat file Igor fails to decrypt opens the seat's
       condition on its first occurrence, and a later read
-      that decrypts the file clears it, with no cooldown and no probe item (proposal, decision
+      that decrypts the file clears it, as does its removal under `seat-budget`'s *Removing a broken seat file clears its condition*, with no cooldown and no probe item (proposal, decision
       31; task 3.9). It is a read-cleared condition, built once as *A read-cleared condition opens
       on a failing read and clears on a passing one* states, so the condition #208 opens
       on a refused configuration reuses the same code (proposal, decision 38). The code takes, from the rule using

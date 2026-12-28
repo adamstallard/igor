@@ -115,6 +115,49 @@ id.
 - **THEN** the configuration is refused at load, and the refusal tells the holder to revoke the
   token
 
+### Requirement: Removing a broken seat file clears its condition
+
+As `stuck-conditions`' *A rule may name the reads that clear its read-cleared condition* allows, a
+lore read SHALL also clear `seat:<id>:file` and `seat:<id>:decrypt` where its commit lacks the seat's
+file, because no read can find a removed file good, and `seats:filename` where every `*.yaml` file in
+`seats/` is named for a seat id. A commit that fails the checks a starting process makes SHALL clear
+none of them, because Igor keeps the last configuration that passed.
+
+#### Scenario: Removing a malformed seat file clears its condition
+
+- **WHEN** `seat:bob:file` is open, and a later lore read's commit lacks `seats/bob.yaml` and
+  passes the checks a starting process makes
+- **THEN** `seat:bob:file` clears on that read
+
+#### Scenario: Removing a seat file Igor cannot decrypt clears its condition
+
+- **WHEN** `seat:bob:decrypt` is open, and a later lore read's commit lacks `seats/bob.yaml` and
+  passes the checks a starting process makes
+- **THEN** `seat:bob:decrypt` clears on that read
+
+#### Scenario: The filename condition clears with the last badly named file
+
+- **WHEN** `seats:filename` is open for `seats/Bob_1.yaml` and `seats/Eve_1.yaml`, and a commit
+  that passes the checks a starting process makes removes the first and leaves the second
+- **THEN** `seats:filename` stays open after the lore read of that commit
+- **AND** it clears on the lore read of a later commit that passes those checks and renames the
+  second to `seats/eve.yaml`
+
+#### Scenario: A removed file that comes back broken opens its condition again
+
+- **WHEN** `seat:bob:file` has cleared because a commit removed `seats/bob.yaml`, and a later commit
+  adds the file back, still malformed
+- **THEN** `seat:bob:file` opens on the first lore read that finds it malformed
+
+#### Scenario: A removal in a refused commit does not yet clear the condition
+
+- **WHEN** `seat:bob:file` is open, and a lore read refuses a commit that removes `seats/bob.yaml`
+  and breaks `igor.config.yaml`
+- **THEN** `seat:bob:file` stays open, although *A removed seat file always takes effect* already
+  keeps `bob` out of use
+- **AND** it clears on the first later lore read whose commit lacks the file and passes the checks a
+  starting process makes
+
 ### Requirement: A seat's token travels as ciphertext in its file
 
 A seat file's `encrypted_token` SHALL be an age ciphertext, encrypted to the public key committed as
@@ -962,6 +1005,14 @@ the fault is on its own host.
 
 - **WHEN** a process has decrypted `seats/bob.yaml`, and its next lore read cannot
 - **THEN** `seat:bob:decrypt` opens
+
+#### Scenario: A file removed and brought back undecryptable opens the condition
+
+- **WHEN** neither host A's process nor host B's can decrypt `seats/bob.yaml`, a commit removes the
+  file, B's lore read of that commit clears `seat:bob:decrypt`, and A then reads that commit too
+- **AND** a later commit adds the file back, and A's lore read of it cannot decrypt the file
+- **THEN** A's read opens `seat:bob:decrypt`: a read of a commit without the file is not a failed
+  read, so not every read A made since the clear has failed
 
 ### Requirement: A seat Igor cannot decrypt is unreadable and passed over
 
