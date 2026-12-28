@@ -43,7 +43,10 @@
 - [ ] 3.1 At each cycle, before triage, read the store's visibility once. Read once each
       repository that a candidate comes from, and each repository with an open
       `repo:<owner>/<name>:visibility` condition
-- [ ] 3.2 Skip each candidate whose repository is a mismatch: no triage, no claim, no record
+- [ ] 3.2 Skip each candidate whose repository is a mismatch: no triage, no claim. Add it to the
+      `skipped` list of `CycleReport` (`src/loop.ts`) with the stage `visibility`, and have
+      `recordDecisions` write it with its item id, stage and outcome and no `reason`. Such a skip
+      does not hold the source's watermark back
 - [ ] 3.3 A read GitHub does not answer leaves that repository's candidates unworked for the
       cycle, or every candidate where it is the store's read. It opens and clears no condition,
       holds each such candidate's source watermark back as an untriaged candidate's is, and is
@@ -61,12 +64,46 @@
 - [ ] 3.6 On `igor run <role> --claim <id>` (`src/cli.ts`), read the visibility of the store and of
       the item's repository before the claim. On a mismatch, or a read GitHub does not answer,
       claim nothing and print why
-- [ ] 3.7 With `--plan`, report the candidates a mismatch would skip, and neither open nor clear a
-      condition
+- [ ] 3.7 With `--plan`, report the candidates a mismatch would skip and the items 3.9 would let go.
+      Open and clear no condition, post nothing, release nothing, and write no triage record
 - [ ] 3.8 Clear an open visibility condition in two more cases. At a cycle, where the role is the one
       the opening row records and GitHub answers the repository's read with a 404. At a start whose
       start check passed, where every role's file loads and no role has the source the opening row
       records, or the row records none
+- [ ] 3.9 Each cycle, let go of each open item of a mismatched repository that carries the Igor's
+      label while no run of the Igor is active on it. Find them with `tracker.directed`, which reads
+      no watermark, in each repository the role's sources name and each with an open visibility
+      condition. Include an item waiting for another holder or for work in flight, and one whose
+      label the Igor set itself, which is a claim a stopped process left. Record each as 3.2 does.
+
+      Take the steps of `handOff` (`src/handoff.ts`): post the text of 3.10, release, and post
+      `stillHeld` where the release did not take. Two things differ from `handOff`:
+
+      - The text ends in an HTML comment that marks it. Where a comment of this Igor's holding that
+        marker was created since the holder field was last set, post nothing and only try the
+        release.
+      - Release only once that comment is on the item.
+
+      Write no `deferred.json` entry, since the cause is Igor's setup and not the item.
+
+      An item with an unanswered stop gets a stop receipt instead: `findDirected` (`src/loop.ts`)
+      returns it as `stopped`, and `honourIdleStop` answers it, whatever the visibility reads say.
+      Have `findDirected` search the repositories with an open visibility condition too
+- [ ] 3.10 The handoff's text, which review may reword. `<role>` is the role's name and
+      `<owner>/<name>` the worked repository. The `Partial work` line stands only where an open pull
+      request of the Igor's own is in flight for the item. The text does not name the store:
+
+      ```text
+      **<role>** released this — `<owner>/<name>` is less visible than the repository where **<role>** keeps its records, so **<role>** does not work here.
+
+      **Done:** nothing beyond what this item already shows.
+      **Left:** whatever this item still asks for. Anyone else can pick it up.
+      **Partial work:** <url> — continue from it rather than starting over.
+
+      Once `<owner>/<name>` is at least as visible as that repository, add the `igor:<role>` label again to have **<role>** try again.
+
+      <!-- igor:visibility-mismatch -->
+      ```
 
 ## 4. The write
 
@@ -83,8 +120,10 @@
       any of the item's repositories, leave out of the records everything that counts as content
       under the requirement *What a run's content is*. `recordExecution` then writes no transcript,
       and leaves the `transcript` path out of the ledger row and out of the file it writes under
-      `refusals/` when a provider refuses the run over a usage limit. It still writes every other
-      field, the run's cost and outcome among them
+      `refusals/` when a provider refuses the run over a usage limit. It also leaves out the ledger
+      row's `reason`, `changed`, `reverts` and `denials`, and the refusal file's `envelope`. It still
+      writes every structured field, the run's cost, its outcome and its `cures` (the keys of the
+      settings that would cure what stopped it) among them
 - [ ] 4.3 Just before publishing a pull request, read the visibilities of the store and of the
       item's repositories, without 4.1's function, since this read opens no condition. Name a
       transcript path in its body only where that read found no mismatch and was answered. Where 4.2

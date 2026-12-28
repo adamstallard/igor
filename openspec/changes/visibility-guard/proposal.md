@@ -30,8 +30,10 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
    repository, compares its exact visibility.
 4. **A candidate from a repository less visible than the store is skipped, and a
    condition names both repositories.** A condition is Igor's record of a fault and its cure. The
-   candidate is skipped before triage and before any claim, so nothing is posted on it, and the only record written is the
-   condition. The
+   candidate is skipped before triage and before any claim. The cycle's triage decisions record the
+   skip without content. Igor posts nothing on the item, unless it holds the item or was handed it:
+   it then posts a handoff that gives the visibility mismatch as the reason, and after that releases
+   the item. The
    condition is #171's kind, *A read-cleared condition opens on a failing read and clears on a
    passing one*, with the cure key `repo:<owner>/<name>:visibility` naming the worked
    repository. A candidate's repository is the code-host repository its run works: for a GitHub
@@ -85,8 +87,6 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
     public, since only then can the pull request's readers open it. Where a store turns public
     during a run on a private repository, decision 7 writes no transcript, so the link would
     point at nothing. Decision 7 says how the body is kept from naming one.
-
-The questions still open are in `design.md`.
 
 ## Why
 

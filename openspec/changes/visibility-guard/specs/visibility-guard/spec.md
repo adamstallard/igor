@@ -2,7 +2,10 @@
 
 Keep a repository's content out of a more visible lore store: Igor never works a repository less
 visible than its lore store, and never writes such a repository's content to the store's state
-branch. The guard compares visibility levels, not who may read each repository.
+branch. The guard compares visibility levels, not who may read each repository. It compares
+repositories only, so it does not cover private text from a tracker that is not a repository, such
+as a Linear issue. It covers new writes only: what the branch already holds stays there when the
+store is made more visible, or a worked repository less visible.
 
 ## ADDED Requirements
 
@@ -92,6 +95,14 @@ exits with status 78* covers this check, its exception for an outage included.
 - **WHEN** `igor serve web` starts, every source of `web` names a public repository, a source of
   the role `billing` names `acme/billing`, which is private, and the store is public
 - **THEN** the process refuses to start, naming `acme/billing` and the store
+
+#### Scenario: A mismatch beside an unanswered read exits 78
+
+- **WHEN** `igor serve web` starts, the store is public, a source of `web` names a repository GitHub
+  answers is private, and GitHub does not answer the visibility read of another repository that a
+  source of `web` names
+- **THEN** the process refuses to start, naming the private repository and the store, and exits with
+  status 78, since starting again cannot cure that mismatch
 
 #### Scenario: igor run exits 1 on an unanswered visibility read
 
@@ -194,18 +205,151 @@ source's.
 - **THEN** Igor skips that repository's candidates from the first cycle read of its visibility
   after the change
 
-### Requirement: A candidate from a less visible repository is skipped
+### Requirement: A candidate less visible than the lore store is skipped
 
-A candidate whose repository and the store are a mismatch SHALL be skipped before triage and any
-claim: Igor posts nothing on it, runs no model step on it, and writes no record of it but its
-repository's condition.
+A candidate whose repository is less visible than the store SHALL be skipped before triage and any
+claim, with no model step run on it. A cycle that is not a preview SHALL record the skip among its
+triage decisions, without content, and name the visibility check as the stage that decided it. Where
+the item's holder field (on GitHub, its `igor:<role>` label) does not name the Igor, Igor SHALL post
+nothing on the item.
 
-#### Scenario: A skipped candidate leaves no record but the condition
+#### Scenario: A skipped candidate's record holds no content
 
-- **WHEN** a candidate is skipped for a mismatch
-- **THEN** no triage decision, claim, transcript or other record of it is written
-- **AND** the only row the skip writes is its repository's condition, and only where the skip
-  opens that condition
+- **WHEN** a cycle skips `acme/payroll#12` for a mismatch, and the item's holder field is empty
+- **THEN** the cycle's triage decisions record `acme/payroll#12` as skipped at the visibility check,
+  with no reason text and no other text of the item
+- **AND** nothing is posted on the item, and no claim or transcript of it is written
+
+#### Scenario: The watermark passes a skipped candidate
+
+- **WHEN** a cycle skips an item for a mismatch, the store is then made private, and nobody has
+  updated the item since the skip or handed it to the Igor
+- **THEN** later cycles do not consider the item until somebody updates it or hands it to the Igor
+
+### Requirement: Igor lets go of an item less visible than the store
+
+Where a cycle finds an open item whose repository is less visible than the store and whose holder
+field names the Igor, and no run of the Igor is active on it, Igor SHALL post a handoff on the item
+saying that this mismatch is why, and SHALL then remove itself from the holder field.
+`graceful-handoff`'s *A handoff states what was done, what remains, and who could continue* says
+what else the handoff holds.
+
+#### Scenario: An item a person handed over
+
+- **WHEN** a person adds the label `igor:web` to an issue of `acme/payroll`, which is private, while
+  the store is public
+- **THEN** at its next cycle the `web` Igor posts the handoff on the issue and removes the label
+- **AND** it posts no claim message
+
+#### Scenario: A claim left by a process that stopped
+
+- **WHEN** a process of the `web` Igor stopped while it held an issue, and a later cycle finds the
+  issue as a candidate whose repository is now less visible than the store
+- **THEN** the Igor posts the handoff on the issue and removes its label
+
+#### Scenario: A run is under way on the item
+
+- **WHEN** a cycle finds an issue at a mismatch while a run of the Igor is active on it
+- **THEN** the cycle posts no handoff on the issue and leaves its label on
+
+#### Scenario: A released item handed over after the cure
+
+- **WHEN** the Igor let go of an issue for a mismatch, the store is then made private, and a person
+  adds the label `igor:web` again
+- **THEN** the `web` Igor claims the issue at its next cycle, as it does any hand-over
+
+#### Scenario: A preview lets go of nothing
+
+- **WHEN** a preview, `igor run web --plan`, finds an issue labelled `igor:web` in a repository less
+  visible than the store
+- **THEN** it reports that it would let the issue go, posts nothing, leaves the label on, and writes
+  no triage record
+
+### Requirement: The mismatch handoff does not name the store
+
+The handoff of *Igor lets go of an item less visible than the store* SHALL name the worked
+repository, and SHALL NOT name the store, because a person given access to one private repository may
+have none to an internal store.
+
+#### Scenario: A private repository and an internal store
+
+- **WHEN** Igor lets go of an issue of `acme/payroll`, which is private, and the store `acme/lore` is
+  internal
+- **THEN** the handoff names `acme/payroll`, says that it is less visible than the repository where
+  the Igor keeps its records, and does not name `acme/lore`
+
+### Requirement: The mismatch handoff is posted once per hand-over
+
+Igor SHALL post the handoff of *Igor lets go of an item less visible than the store* once each time
+the holder field is set to name the Igor, and SHALL remove itself only once the handoff is on the item.
+Where the removal fails, Igor SHALL say so as `work-claiming`'s *A claim that cannot be kept is
+given back, out loud* says, and later cycles SHALL try the removal again and post nothing.
+
+#### Scenario: The label could not be removed
+
+- **WHEN** the `web` Igor posted the handoff on an issue, and GitHub refused the removal of the
+  label `igor:web`
+- **THEN** the Igor says on the issue that it still carries the label, and that removing the label
+  frees it
+- **AND** the next cycle tries the removal again, and posts nothing
+
+#### Scenario: The handoff could not be posted
+
+- **WHEN** the `web` Igor's post of the handoff fails, and no handoff appears on the issue
+- **THEN** the label stays on, and the next cycle posts the handoff and then removes the label
+
+#### Scenario: An issue the watermark has passed is still let go
+
+- **WHEN** GitHub does not take the handoff on an issue the Igor holds, and the source's watermark
+  then passes the issue
+- **THEN** the next cycle still finds the issue by its label, posts the handoff and removes the label
+
+#### Scenario: The issue is handed over again before the cure
+
+- **WHEN** the Igor let go of an issue, and a person adds its label again while the repository is
+  still less visible than the store
+- **THEN** the next cycle posts the handoff again, once, and removes the label
+
+### Requirement: Letting go at a mismatch is an exception to hand-over rules
+
+*Igor lets go of an item less visible than the store* SHALL be an exception to each `work-claiming`
+requirement that has the Igor claim a handed-over item, or comment that the item waits: *A person
+can direct an Igor through the holder field*, *An item handed to an Igor waits for work already in
+flight* and *A person reassigns an issue by removing the holding Igor's label first*.
+
+#### Scenario: A handed-over item with a pull request open
+
+- **WHEN** a person adds the label `igor:web` to an issue that an open pull request references, and
+  the issue's repository is less visible than the store
+- **THEN** the `web` Igor posts the handoff and removes its label
+- **AND** it posts no comment saying that it takes the issue up once the pull request closes
+
+#### Scenario: A handed-over item another Igor holds
+
+- **WHEN** a person adds the label `igor:web` to an issue the `backend` Igor holds by its
+  `igor:backend` label, and the issue's repository is less visible than the store
+- **THEN** the `web` Igor posts the handoff, removes `igor:web` and leaves `igor:backend` on
+- **AND** it posts no comment saying that removing `igor:backend` hands the issue over
+
+### Requirement: A stop is answered whatever the visibility check finds
+
+Neither a mismatch nor an unanswered visibility read SHALL keep the Igor from answering a stop as
+`work-claiming`'s *A stop cancels a hand-over* says. On an item so stopped, Igor SHALL NOT post the
+handoff of *Igor lets go of an item less visible than the store*, because the stop receipt already
+says that the Igor released the item.
+
+#### Scenario: A stop on a handed-over item at a mismatch
+
+- **WHEN** a person hands an issue to the Igor, somebody says stop on it before any run starts, and
+  the issue's repository is less visible than the store
+- **THEN** at its next cycle the Igor removes its label and posts a stop receipt
+- **AND** it posts no handoff
+
+#### Scenario: A stop on a handed-over item whose repository gives no answer
+
+- **WHEN** a person hands an issue to the Igor, somebody says stop on it before any run starts, and
+  GitHub does not answer the read of the visibility of the issue's repository
+- **THEN** at its next cycle the Igor removes its label and posts a stop receipt
 
 ### Requirement: An item a person names is checked before its claim
 
@@ -275,11 +419,9 @@ the reads that clear its read-cleared condition* allows this.
 
 ### Requirement: A removed source's visibility condition clears
 
-A visibility condition SHALL clear when `igor run` or `igor serve` starts, passes the start check of
-*No start with a store more visible than a source's repository*, loads every role's file, and finds
-that no role has the source that returned the item that opened the condition. The same holds where
-no source returned that item. This is an exception to #171's *A read-cleared condition opens on a
-failing read and clears on a passing one*.
+Where a source returned the item that opened a visibility condition, the condition SHALL clear when
+`igor run` or `igor serve` starts, passes the start check of *No start with a store more visible
+than a source's repository*, loads every role's file, and finds that source in none of them.
 
 #### Scenario: The source is removed
 
@@ -288,17 +430,43 @@ failing read and clears on a passing one*.
   starts again with every role's file loading
 - **THEN** the condition clears
 
+#### Scenario: A restart with the source in place clears nothing
+
+- **WHEN** an item of `acme/payroll` that a source of `web` returned opened the condition on
+  `repo:acme/payroll:visibility`, and `igor serve web` starts again with that source unchanged
+- **THEN** the start does not clear the condition
+
+#### Scenario: A role's file does not load
+
+- **WHEN** an item a source of `web` returned opened a visibility condition, that source is removed
+  from `web`, and `igor serve web` then starts while the file of the role `billing` does not load
+- **THEN** the start does not clear the condition, since `billing` may name the same source
+
+### Requirement: A named item's visibility condition clears at a start
+
+Where no source returned the item that opened a visibility condition, as where a person named the
+item with `--claim`, the condition SHALL clear when `igor run` or `igor serve` starts, passes the
+start check of *No start with a store more visible than a source's repository*, and loads every
+role's file, because the condition has no source whose removal could clear it.
+
 #### Scenario: An item a person named
 
 - **WHEN** an item that `igor run web --claim` named, and no source returned, opened a visibility
   condition, and `igor serve web` then starts with every role's file loading
 - **THEN** the condition clears
 
-#### Scenario: A restart with the source in place clears nothing
+### Requirement: Clearing at a start is an exception to read-cleared rules
 
-- **WHEN** an item of `acme/payroll` that a source of `web` returned opened the condition on
-  `repo:acme/payroll:visibility`, and `igor serve web` starts again with that source unchanged
-- **THEN** the start does not clear the condition
+A clear under *A removed source's visibility condition clears* or *A named item's visibility
+condition clears at a start* SHALL be an exception to #171's (`seat-files`) *A read-cleared condition
+opens on a failing read and clears on a passing one* and *A rule may name the reads that clear its
+read-cleared condition*, because it follows no read of the condition's repository.
+
+#### Scenario: A clear with no read of the repository
+
+- **WHEN** a start clears the condition on `repo:acme/payroll:visibility` because the source that
+  returned the item is in no role's file
+- **THEN** it does so without reading the visibility of `acme/payroll`
 
 ### Requirement: The visibility condition names its cure
 
@@ -323,9 +491,8 @@ the repository at least as visible as the store.
 
 A visibility read at a cycle that GitHub does not answer SHALL leave unworked for the cycle every
 candidate of that repository, or of every repository where the unanswered read is the store's. It
-SHALL NOT open or clear the visibility condition, except that a 404 clears it where *A gone
-repository's visibility condition clears* says so. It SHALL hold each such candidate's source
-watermark back, as an untriaged candidate's is. The cycle's report SHALL say which read failed.
+SHALL hold each such candidate's source watermark back, as an untriaged candidate's is. The cycle's
+report SHALL say which read failed.
 
 #### Scenario: A visibility read GitHub does not answer
 
@@ -339,6 +506,18 @@ watermark back, as an untriaged candidate's is. The cycle's report SHALL say whi
 - **THEN** Igor works no candidate in that cycle, from any repository
 - **AND** at the next cycle whose store read is answered, those candidates are considered again, though
   none of them was updated
+
+### Requirement: An unanswered visibility read changes no condition
+
+A visibility read at a cycle that GitHub does not answer SHALL neither open nor clear a visibility
+condition, because it shows neither a mismatch nor a cure. A 404 counts as unanswered too, and *A
+gone repository's visibility condition clears* says when one clears a condition all the same.
+
+#### Scenario: An unanswered store read leaves an open condition open
+
+- **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle GitHub answers the read
+  of `acme/web` and not the read of the store
+- **THEN** the condition stays open
 
 ### Requirement: A read that returns no visibility is unanswered
 
@@ -395,9 +574,10 @@ SHALL leave that content out, write no transcript file of it, and name no transc
 
 Where Igor leaves content out of a record, that SHALL be an exception to each requirement that has
 the record hold it. For a decision's reason, that is `work-triage`'s *Every decision records its
-reason, including skips*. For a run's reason or the files it changed, it is `task-execution`'s *A
-killed worker's failure names the limit it breached*, *A limit does not destroy what the worker
-already produced* and *A change is not published under a name that is not text*.
+reason, including skips*. For why a run failed or which files it changed, examples are
+`task-execution`'s *A killed worker's failure names the limit it breached*, *A limit does not
+destroy what the worker already produced* and *A change is not published under a name that is not
+text*.
 
 #### Scenario: A killed run whose content is withheld
 
@@ -481,6 +661,14 @@ read only for a comment or a failure message.
   private and the store public
 - **THEN** a condition naming the repository and the store opens
 
+#### Scenario: A mismatch of a repository read for a failure message opens nothing
+
+- **WHEN** a cycle's search of the private `acme/billing` fails, so that no candidate comes from it,
+  the failure message quotes GitHub's error, and the store is made public before the cycle's triage
+  decisions are written
+- **THEN** the write leaves the message out, and opens no condition on
+  `repo:acme/billing:visibility`
+
 #### Scenario: An unanswered read before a write opens nothing
 
 - **WHEN** GitHub does not answer a visibility read just before a run's records are written
@@ -553,6 +741,14 @@ none of the run's content.
   written
 - **AND** the run's records are written without their content, with the outcome the run had
 
+#### Scenario: GitHub does not take the edit for an item a person named
+
+- **WHEN** a run that `igor run web --claim` started published its pull request naming a transcript,
+  the read before its records are written withholds the transcript, and the edit that removes the
+  path fails
+- **THEN** the command prints the pull request's URL, and says that the transcript the pull request
+  names was not written
+
 ### Requirement: What a run's content is
 
 Igor SHALL count as a run's *content* any text the run produced or read: its transcript, the log of
@@ -567,6 +763,22 @@ id, the run's cost, its outcome and its exit code, SHALL NOT count as content.
   seat, the time, the run's cost, its outcome or its exit code
 - **AND** they hold no transcript, no log of the run's tool calls, no path of a changed file, no
   command the worker ran or was refused, and no text of a failure or from the worker
+
+### Requirement: A repository's name is not content
+
+A repository's name SHALL NOT count as content, whether it stands in a visibility condition's row or
+in an item's id, because a condition is about a named repository, and a record is about a named item.
+
+#### Scenario: A condition on a public state branch names a private repository
+
+- **WHEN** a mismatch opens a condition on `repo:acme/payroll:visibility`, `acme/payroll` is private
+  and the store is public
+- **THEN** the condition's row on the state branch names `acme/payroll`
+
+#### Scenario: A withheld run's row keeps its item's id
+
+- **WHEN** Igor writes the ledger row of a run on `acme/payroll#12` without the run's content
+- **THEN** the row's item id is `acme/payroll#12`
 
 ### Requirement: igor doctor reports a mismatch through the start check
 
