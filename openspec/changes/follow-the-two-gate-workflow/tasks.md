@@ -395,9 +395,11 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.7 Tests for the scenario of the requirement that 10.6 names
 - [ ] 10.8 *A merged specification brings its item back as a close does*, *The record of closes holds
       merged specifications too*, *A merge the search cannot classify is read again*, *A search under
-      a one-phase role passes over merged specs*, *A merge is considered each cycle until it is
-      handled* and *A handled merge is found again when its item changes*: extend the search that task
-      1.5 of #141's change builds, and add no second one. Build this after #141's code is on `main`.
+      a one-phase role passes over merged specs*, *Discovery under a one-phase role passes over merged
+      specs*, *The record keeps its merged specs under a one-phase role*, *A merge is considered each
+      cycle until it is handled* and *A handled merge is found again when its item changes*: extend the
+      search that task 1.5 of #141's change builds, and add no second one. Build this after #141's code
+      is on `main`.
       - **No listing of its own.** The search already lists every closed pull request the Igor's
         account opened on the role's branches, merged ones included. #141's code passes over the
         merged ones; have it test them as follows.
@@ -412,14 +414,18 @@ Code is cited by file and name; line numbers drift.
         the code host cannot be read, treat the search as #141's code treats an incomplete one, which
         leaves the search mark where it was.
       - **What is stored.** Keep each merge found and not yet handled in #141's record as a close is
-        kept, by its pull request's number and its item's, saved in the same write as the search mark.
-        The items of the stored merges join the cycle's candidates while the role is `two-phase`.
+        kept, by its pull request's number and its item's, saved in the same write as the search mark
+        and discovery's watermarks. A merge that 10.2 finds on a candidate item is stored too, unless
+        the cycle finds it handled or posts its question. One whose build has started stays stored until
+        the build has opened its pull request. The items of the stored merges join the cycle's
+        candidates while the role is `two-phase`. A cycle under a `one-phase` role writes the stored
+        merges back as it read them.
       - **When a merge is dropped and stored again.** Drop it when a cycle finds it handled, as *A
         merge is considered each cycle until it is handled* lists it. A later reply, hand-over,
         reopening, or label or assignee taken off moves the item's `updatedAt`, so discovery returns
         the item. Where 10.2 then finds the merged specification on the item's timeline, and none of
         the cases in that requirement holds any more, store the merge again.
-- [ ] 10.9 Tests for each scenario of the six requirements that 10.8 names. Test also that the search
+- [ ] 10.9 Tests for each scenario of the eight requirements that 10.8 names. Test also that the search
       makes no request beyond the listing for a merged pull request on which the log already says a
       record's commit has landed
 - [ ] 10.10 *An unread answer holds back the merged-spec question*: where a read that 10.3
@@ -427,6 +433,13 @@ Code is cited by file and name; line numbers drift.
       a commenter's permission) and no answer was found, post nothing and start nothing. As task 3.5 of
       #141's change does, skip the item with `held: true`, which keeps the source's watermark below it
       so that the next cycle considers it again. Tests for each scenario of that requirement
+- [ ] 10.11 *An item left unread for a merge holds the watermark back*: where the role's effective
+      `workflow` is `two-phase` and a cycle cannot read the run records, skip each item
+      that discovery returned, and mark the skip `held: true`, as 10.10 does. Do the same for an item where a read that 10.2 needs fails: the item, its timeline, or the merged pull request
+      with its reviews. An item only the record brought in needs no `held`, since the record brings it
+      in again. Tests for each scenario of that requirement
+- [ ] 10.12 *Two cycles at once may each ask about a merged spec* needs no code: 10.3 posts the question
+      without a claim. A test for its scenario
 
 ## 11. Phase-two change requests
 
@@ -1517,18 +1530,21 @@ when phase two starts.
 
 ## 16. The model
 
-- [ ] 16.1 The two models `model/RunLifecycle.tla` and `model/RunRecord.tla`, their configurations
-      and negative configurations, and the workflow `.github/workflows/tla-two-phase-lifecycle.yml`
+- [ ] 16.1 The three models `model/RunLifecycle.tla`, `model/RunRecord.tla` and
+      `model/MergedSpecs.tla`, their configurations and negative configurations, and the workflow `.github/workflows/tla-two-phase-lifecycle.yml`
       ship with this change; this task writes none of them. Each model's opening comment says what
       it covers and what it leaves out. Each rule that a model checks is one of its constants,
       described where the module declares it; under that constant's negative configuration TLC must
       find a violation, and each invariant's comment names the requirement it checks. The task is to
       build 13.2, 13.16, 13.59, 13.60 and 13.63 so that each constant of `RunLifecycle.tla` holds in the
-      code, and 13.25 so that each constant of `RunRecord.tla` does; 13.25's function for the writes is
-      that model's `Makes`. Where the build has to depart from a rule, change the model and its
+      code, and 13.25 so that each constant of `RunRecord.tla` does. In 13.25, write the function that
+      picks a run's writes to match the operator `Makes` in `RunRecord.tla`. Build 10.2 to 10.11 so that
+      the code keeps each rule that a constant of `MergedSpecs.tla` switches. Where the build has to depart from a rule, change the model and its
       configurations first and run TLC. The workflow runs every configuration; when a configuration
       that must pass is added under `model/`, it is added to the workflow's list, while each one under
-      `model/negative/lifecycle/` and `model/negative/record/` runs by glob
+      `model/negative/lifecycle/`, `model/negative/record/` and `model/negative/merged/` runs by glob.
+      The comment of each file in `model/negative/merged/` names the property TLC must break, and
+      `model/check_negative.py` checks that it broke that one
 - [ ] 16.2 `openspec archive` moves this change's directory, `model/` with it, under
       `openspec/changes/archive/`, where the workflow still finds it. In the same commit as
       the archive, move `model/` on to `openspec/specs/two-phase-workflow/model/`, where
