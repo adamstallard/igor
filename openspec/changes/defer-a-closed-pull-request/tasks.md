@@ -1,11 +1,10 @@
 ## 1. Finding the close
 
-- [x] 1.0 A TLA+ model of the search for closes, the record of closes, the question and the
-      answers, `model/ClosedPullRequests.tla`, run in CI by
-      `.github/workflows/tla-closed-pull-requests.yml`. Its opening comment says what it leaves out.
-      TLC must find a violation in each file in `model/negative/`: `TwoProcesses.cfg` runs a second
-      process, `NoKeepOthersCloses.cfg` does too and turns off one rule, and each of the others turns
-      off one rule. Keep the model passing as the rules change
+- [x] 1.0 A TLA+ model of the search for waiting items, the question and the answers,
+      `model/ClosedPullRequests.tla`, run in CI by `.github/workflows/tla-closed-pull-requests.yml`.
+      Its opening comment says what it leaves out. TLC must find a violation in each file in
+      `model/negative/`: `TwoProcesses.cfg` runs a second process, and each of the others turns off
+      one rule. Keep the model passing as the rules change
 - [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
       pull request that is closed, unmerged, authored by the Igor's account, and on a branch whose
       name starts with the loop's branch prefix, the role and the item's number
@@ -18,77 +17,39 @@
       party holds and for work in flight, and post no question while a stop directed at the Igor
       holds on the item
 - [ ] 1.3 Post the question without a claim, and not in a cycle where the budget gate, asked
-      whether the role has a seat, names none. Until it
-      is posted, the close alone keeps the item from being worked, and a failed post is retried
-      on a later cycle
+      whether the role has a seat, names none. Until it is posted, the close alone keeps the item
+      from being worked. Store nothing about a post that failed: the next cycle finds the close
+      again
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
-- [ ] 1.5 Each cycle, in each repository of *Which repositories are searched for closes*, list the
-      closed pull requests the Igor's account opened on `igor/<role>/` branches, reusing the closed
-      half of the scan `reconcile` makes (`src/github.ts`), which reads them newest update first.
-      "Mark" below is the spec's search mark.
-      - **Which repositories:** those the role's sources name, and those of the items their queries
-        returned this cycle. First read the visibility of the store and of each with the code of the
-        change `visibility-guard`, built first, and leave out each repository the Igor may not work
-        this cycle by that code's answer, as where a read got no answer. The record of a repository
-        left out stays as it was.
-      - **What is stored:** the state branch holds, per role and repository, a mark and, for each
-        close found but not yet handled, its pull request's number and its item's. Keep the mark and
-        the closes in the file that holds discovery's watermarks (`src/discovery.ts`), so that the
-        write that saves the watermarks at the cycle's end saves them too, and no write saves one
-        without the others. Store each repository's part, and look it up, under the repository's
-        name as `redact` returns it, as the change `redact-state-branch`, built first, has
-        `sourceKey` do for a watermark: every key written to the state branch is redacted, so a
-        lookup under a name that redaction changes would find nothing. The mark is the newest
-        `updated_at` among all the closed pull requests the scan read, before it keeps only this
-        Igor's. It is GitHub's time, so a wrong local clock cannot skip a close.
-      - **What each search reads:** back to 150 seconds before the mark (`work-triage`'s decision
-        record has the measurements). Page by `updated_at`, which is never earlier than `closed_at`,
-        and keep only pull requests whose `closed_at` is in that range, so a comment on an old closed
-        pull request does not bring it in. A close read twice needs no record of the first time: the
-        item's own comments show whether it was asked about or answered (task 2.2).
-      - **Moving the mark:** a search moves it even while some closes are still unhandled. It leaves
-        the mark where it was when a request fails, or when a search of several pages had a closed
-        pull request reopened during it, since the reopening can hide another pull request behind a
-        page boundary. `listPullRequests` already detects the second case for `reconcile`, and
-        reports it as `complete: false`.
-      - **With no mark stored,** the search starts at the beginning of the look-back window
-        discovery uses on a first run. Store that time as the mark where the search saw no newer
-        update, so that the next search starts there and not at a later window.
-      - **Candidates:** the item of each unmerged close found, and of each stored close, joins the
-        cycle's candidates whatever the watermark says. The item is the one whose number is in the
-        branch name, as in 1.1.
-      - **A close found on a candidate item** (1.1) whose question was not posted this cycle, for any
-        reason, is stored too. A search doesn't find one from before its start, and once the
-        watermark passes the item, only the stored close brings it back.
-      - **When a stored close is dropped:** once its question is posted; once a writer's reply or
-        edit, or any person's hand-over, made after the close answers it, or once a run of `igor run
-        --claim`, its claim posted after the close, ends without a stop (task 2.6); once its pull
-        request is open again or merged; or once triage finds the item closed, held by someone else
-        (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the Igor's
-        label is not on the issue), or gone, as when it was deleted or moved to another repository.
-        While the item has somebody else's open pull request, the close stays stored and nothing is
-        asked.
-      - **What the save does to the file as it stands** (*A save over a changed record drops no
-        close* and *A save over a changed record keeps the earlier search mark*): other roles and
-        other processes write this file too, so build the new content from what the file holds at
-        the save, and again from the newer content where another process writes first, as
-        `updateDiscoveryState` and `settle` (`src/discovery.ts`) do in the change
-        `structured-failure-record`. Compare the role's closes and marks and its sources' watermarks
-        in the file with what the cycle read at its start. Where they are the same, write the
-        cycle's own. Where they differ, or that read got no answer, write the union of the file's
-        closes and the cycle's, and for each repository the earlier of the two marks, or the only
-        one there is. Whether or not the file has changed, save the watermarks as `settle` in the
-        change `structured-failure-record` does, which leaves the watermark of a source whose query
-        failed as the file holds it. Leave every other role's entries, and the record of each
-        repository that the visibility reads left out, as the file holds them too.
-      - **A `--plan` preview** writes nothing to the record.
-      - **A run with `--since`** makes no search, reads no stored close and writes nothing to the
-        record. `src/loop.ts` already skips the watermarks for it (`sinceDays`). It still applies 1.1 to each
-        item it considers, so an unanswered close there is asked about and the item is not worked.
-        Where that question fails to post, nothing new is stored for it.
-      - **A run with `--claim`** runs no cycle, so it makes no search and never reaches the save.
-
-      Most cycles make one request per repository, besides the visibility reads
+- [ ] 1.5 *The Igor finds its waiting items on the tracker* and *A waiting item is watched as a
+      source's items are*: in each cycle that has the App's identity, run one more search beside the
+      role's sources.
+      - **The query** is `is:issue is:open archived:false commenter:app/<slug>`, where `<slug>` is
+        the App's login without `[bot]`. It names no `repo:`. Every run posts its claim
+        comment before its worker starts, so this query finds each item the Igor ran on. Run it once
+        with the token of each of the App's installations (`GET /app/installations`), and keep a
+        result only where that installation covers its repository, since the search also returns
+        public issues in repositories the App was removed from. Reuse the search
+        `src/github-adapter.ts` makes for a source, with its page size and its limit of 1,000
+        results. Each result's own repository is the item's.
+      - **Which results are waiting items:** those whose newest pull request recognised as in 1.1,
+        merged and open ones included, is closed and unmerged. Drop the rest before anything else
+        reads them.
+      - **As a source.** Give the waiting items to `discover` (`src/discovery.ts`) as one more
+        `SourceResult` for each installation, with a key of its own. The watermark, what holds it,
+        the carrying of a failed candidate (the change `structured-failure-record`), a failed
+        search, `--plan` and `--since` then work as they do for a source. An item that a source
+        returned too is one candidate. Where its triage call fails, carry it under this search's key
+        as well as the source's: `structured-failure-record` stops carrying an item under a source's
+        key once that source's query no longer returns it.
+      - **Unasked closes.** Also offer each waiting item with a close that is neither asked about
+        nor answered, whatever the watermark says, as `toCatchUp` in `src/loop.ts` scans everything
+        the queries returned. Such an item never holds the watermark.
+      - **Hand-overs.** Add the waiting items that carry the Igor's label to those `findDirected`
+        (`src/loop.ts`) judges.
+      - **Read before acting.** Before posting the question, read the item, its pull requests and
+        its comments again, by number, and post only if they still call for it. An item to be worked
+        is read again by its claim
 
 ## 2. Asking, and deferring
 
@@ -104,35 +65,6 @@
         there, and **<role>** starts work whether or not this fits the role.
       - Closing this issue drops it.
       ```
-
-      That text is for an item that a source's query returned this cycle. *The question offers only
-      an answer the Igor would see* gives every other item one of the next two texts, in place of
-      the one above. A query that failed this cycle returned nothing. **Post each exactly; review
-      may reword it.** Where a source names the item's repository:
-
-      ```
-      **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
-      working on this. Should it try a different approach? A reply here won't restart the work, because
-      **<role>** doesn't watch this issue for replies. Instead:
-      - Anyone who can add labels here can add `igor:<role>`, after removing it if it is already
-        there, and **<role>** starts work whether or not this fits the role.
-      - Closing this issue drops it.
-      ```
-
-      Where no source names it, `<item>` being the item's id, such as `github:acme/api#12`:
-
-      ```
-      **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
-      working on this. Should it try a different approach? A reply or a label here won't restart the
-      work, because **<role>** doesn't watch this issue. Instead:
-      - Whoever runs **<role>** can have it work on this again with
-        `igor run <role> --claim <item>`.
-      - Closing this issue drops it.
-      ```
-
-      Whether a query returned the item is read from the results of the sources' own queries, never
-      from the search for items with the Igor's label (`findDirected` in `src/loop.ts`) or from a
-      stored close.
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while nothing on the item answers after the close of the Igor's pull request,
@@ -177,20 +109,14 @@
 
       Test: *Handed over while the Igor's own pull request is open*
 
-- [ ] 2.6 *A run of `igor run --claim` answers its item's close* and *Two kinds of `igor run
-      --claim` runs answer no close*: `igor run --claim` (`src/cli.ts`) claims the item without
-      looking for an unanswered close. Wherever the Igor reads whether something answered a close,
-      count its own claim comment, the one that holds `CLAIM_MARKER` (`src/claiming.ts`), posted
-      after the close unless a stop of that run followed it: a stop receipt (`RECEIPT_MARKER`), or
-      somebody other than the Igor removing the Igor's label while the run was at work. The claim
-      need not show that `--claim` made it. A cycle claims an item only after something else has
-      answered the close, so its claim counts too and changes nothing. The claim of a catch-up holds
-      `CATCH_UP_MARKER` instead and answers nothing. The run stores nothing about the close. A cycle
-      that finds the claim asks nothing. A stop can cancel the answer while the run is at work, so
-      until the run has ended the cycle keeps the close stored. The run has ended once the item no
-      longer carries the Igor's label, which a run takes off when it hands the item back or fails,
-      or once the Igor's new pull request for the item is open. The cycle then drops the close,
-      unless a stop ended the run
+- [ ] 2.6 *A run of `igor run --claim` answers its item's close*: `igor run --claim` (`src/cli.ts`)
+      claims the item without looking for an unanswered close. Wherever the Igor reads whether
+      something answered a close, count its own claim comment, the one that holds `CLAIM_MARKER`
+      (`src/claiming.ts`), posted after the close unless a stop of that run followed it: a stop
+      receipt (`RECEIPT_MARKER`), or somebody other than the Igor removing the Igor's label while
+      the run was at work. The claim need not show that `--claim` made it. The claim of a cycle
+      counts too, which is harmless: a cycle claims an item only once something else has answered
+      the close. The claim of a catch-up holds `CATCH_UP_MARKER` instead and answers nothing
 
 ## 3. Who answers a deferral
 
@@ -254,9 +180,9 @@
       below it. Set it too on an item that the change `structured-failure-record` carries by its id
       because its triage call failed. There `held` only keeps the item carried, since that change's
       save stops carrying an item skipped without it, and never holds the watermark for a carried
-      one. An item that only a stored close brought in needs no `held`, since that close brings it
-      in again next cycle. Its last update can be older than the watermark, so holding the watermark
-      for it would move the watermark back
+      one. An item offered only because its close is unasked needs no `held`: the next cycle finds
+      it again. The item's `updatedAt` can be older than the watermark, so holding the watermark
+      below it would move the watermark back
 
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
@@ -270,15 +196,18 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       timeline event to the issue, so the close cannot be found from the issue's own events: the
       `CrossReferencedEvent` already there only changes its `source.state` to `CLOSED` (measured 2026-12-05,
       [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30),
-      [#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)). Task 1.5 is the
-      trigger this result calls for
+      [#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)). So task 1.5 offers an
+      unasked close whatever the watermark says
 
-- [x] 4.2 Close ten unmerged pull requests and poll task 1.5's listing of closed pull requests,
-      sorted by update time, to measure how long after each `closed_at` the close appears in it.
-      Each appeared 0.69 to 2.07 seconds after, upper bounds given a poll every 2 seconds and a
-      `closed_at` truncated to the second, with `updated_at` equal to `closed_at`. GitHub's issue
-      search, which 1.5 does not use, trailed by up to 6.90 seconds (measured 2026-12-05,
-      igor-throwaway-tests #36 to #45). These delays are far inside the 150 seconds of task 1.5
+- [x] 4.2 Check that task 1.5's search finds the issues an App commented on, in private repositories
+      too, and what it costs. `commenter:app/<slug>` with no `repo:` returned both issues the App
+      had commented on, in a private repository. A search reading 13 open issues whole, with their
+      comments and pull requests, cost 1 point of GitHub's 5,000 an hour and took 1.6 seconds
+      (measured 2026-12-28 with a person's token; `work-triage`'s decision record has the details)
+- [ ] 4.3 Before building 1.5, run its search with an App's installation token on a private
+      repository. If it leaves out an issue the App commented on, add a `repo:` to the query for
+      each repository of the installation. Either result answers the open question in `design.md`,
+      the only one there, so delete that file
 
 ## 5. Tests
 
@@ -301,32 +230,23 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; a person who removes the label and adds it again
       after the close restarts the item, before or after the question, with or without write
-      access, and the stored close is then dropped (1.5). On an item handed back with no close, a label added
+      access. On an item handed back with no close, a label added
       by someone without write access starts work too
-- [ ] 5.8 A question that fails to post every cycle does not stop the search's mark from moving, and
-      its item is still considered. A search with no mark stored finds only closes within the
-      look-back window, not an older one commented on since. A first search that saw no closed pull
-      request stores the start of the look-back window as the mark. A search that fails partway, or
-      during which a closed pull request was reopened, leaves the mark as it was. Where an update
-      makes an item a candidate, the Igor finds on it a close from before the look-back window, and
-      the question fails to post, a later cycle posts it. One write saves the marks, the closes and
-      the watermarks, and where it fails, the next cycle finds the close again. Where another
-      process saved a close after the cycle read the file, the cycle's save keeps that close. A
-      cycle whose read of the file at its start got no answer keeps the closes in it and the earlier
-      search mark. A close that such a save kept, although its question was posted, is dropped next
-      cycle and not asked about again. A run with `--since` makes no search, asks about an
-      unanswered close on an item it considers, and leaves the closes, the marks and the watermarks
-      as they were, also where the question fails to post. Where redaction alters a repository's
-      name, the next cycle still finds the repository's mark and closes. Two roles that search one
-      repository keep separate marks
-- [ ] 5.9 Both visibilities are read before each search, also where no query returned an item of the
-      repository. A cycle does not search a repository whose candidates `visibility-guard` keeps the
-      Igor from working or whose visibility read fails, and writes nothing about its closes. A
-      repository no source names is searched in a cycle where a query returned an item of it. A stop
-      holds the question back for as long as the stop holds; a close whose item was deleted or moved
-      is dropped
+- [ ] 5.8 A question that fails to post is posted by a later cycle, though nothing changes the item.
+      A close from months ago is asked about, also on a role's first cycle. An item closed before
+      the question and reopened later is asked about. A run with `--since` or `--plan` leaves the
+      watermark of the search for waiting items as it was
+- [ ] 5.9 The search has no `repo:`. An item in a repository no source names is asked about, a
+      writer's reply there sends it to triage, and the Igor's label there starts work. A result in a
+      repository the App's installation does not cover is dropped. An item whose newest pull request
+      by the Igor was merged, or is open, is not a waiting item, and neither is an issue where the
+      Igor commented and opened no pull request. A private repository's item is not asked about
+      while the store is public, and is once the store is private. A stop holds the question back
+      for as long as the stop holds
 - [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
-      pull request is closed without merging, and a close whose pull request is reopened before the question is posted is dropped
+      pull request is closed without merging. An item whose search result showed an unanswered close
+      gets no question where the read before posting shows a writer's reply, a reopened pull request
+      or a closed item. A waiting item one cycle's search left out is asked about by the next
 - [ ] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
       word, for each of these: a failed run and a run that found nothing to do, neither started from
       a person's label; and a catch-up that could not resolve a conflict, once on an item with a
@@ -357,19 +277,15 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 
 - [ ] 5.15 `igor run --claim` works an item whose close nobody has answered. A cycle that reads the
       item after the claim, while the run works or after it ended with a pull request, a handoff or
-      a failure, posts no question about that close. It keeps a stored close while the run works and
-      drops it once the run has ended. After a run that was stopped, the question is posted once the
-      stop no longer holds, also where a cycle read the item while the run worked. After a run that
-      ended before its claim comment was posted, and after a catch-up's claim, the close is still
-      unanswered. A second close, made after the claim, is asked about
+      a failure, posts no question about that close. After a run that was stopped, the question is
+      posted once the stop no longer holds. After a run that ended before its claim comment was
+      posted, and after a catch-up's claim, the close is still unanswered. A second close, made
+      after the claim, is asked about
 
-- [ ] 5.16 The question carries task 2.1's first text where a source's query returned the item that
-      cycle, its second where none did, also where the query failed, and its third where no source
-      names the item's repository either. An item that only the label search or a stored close
-      brought in gets the second or the third. After the second text, the Igor's label, removed and
-      added again, starts work. An item that leaves the query after the first text is asked nothing
-      more, and a writer's reply on it starts no work, but the Igor's label, removed and added
-      again, starts work
+- [ ] 5.16 On an item no query returns, a writer replies before the question, in a cycle with no
+      seat: a later cycle that has a seat sends the item to triage. An answered item whose triage
+      call failed is offered again after it stops matching its source's query. Two roles that have
+      waiting items in one repository keep separate watermarks
 
 ## 6. Docs
 

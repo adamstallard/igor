@@ -8,9 +8,9 @@
 #   is a regression in the spec or the model. A configuration added to model/
 #   does not run until it is listed below.
 # - "TLC negative configurations": every file in model/negative/. Each turns
-#   off one rule of the change, runs a second process of the role
-#   (TwoProcesses.cfg), or does both (NoKeepOthersCloses.cfg). TLC must report
-#   the property the file's comment names as violated, or the job fails.
+#   off one rule of the change, or runs a second copy of the same Igor
+#   (TwoProcesses.cfg). TLC must report the property the file's comment names
+#   as violated, or the job fails.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
@@ -48,6 +48,7 @@ jobs:
           - ClosedPullRequestsCrash.cfg
           - ClosedPullRequestsLost.cfg
           - ClosedPullRequestsItemClosed.cfg
+          - ClosedPullRequestsTwoRoles.cfg
           - ClosedPullRequestsTwoProcesses.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

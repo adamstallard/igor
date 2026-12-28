@@ -10,16 +10,26 @@
   Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 
-- **Rationale: A search for closes starts just before the search mark.**
-  GitHub may not show a change until some seconds after the time stamped on it, so a search that
-  started exactly at the search mark could skip a close that shows up late. A close showed at most about 2
-  seconds late, but in only ten trials in a quiet repository, so the margin is sized from the longest
-  delay measured on any kind of change: 14 seconds, on a review. Ten times that, rounded up to 150 seconds,
-  leaves room for delays longer than the few measured. The wide margin costs only that a search lists
-  again some closes already handled.
-  Evidence: a review's `updated_at` became visible 10 to 12 seconds after the review, stamped with the earlier `submitted_at` (measured 2026-12-05), [#252](https://github.com/adamstallard/igor/issues/252)
-  Evidence: one GitHub App's approval of another App's pull request showed in `issues?since=` 14 seconds late, one sample accurate to about 1.5 seconds either way (measured 2026-12-12), [igor-throwaway-tests#51](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
-  Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+- **Rationale: The Igor finds its waiting items on the tracker.**
+  Every run comments on its item before its worker starts, so one search for the open issues the
+  Igor commented on finds every item where a close can wait for an answer. It returns the item's
+  comments and pull requests too, so nothing about a close needs storing. A stored list of closes
+  would need rules for where each search starts, for saving the list beside other data, for two
+  processes writing it and for losing it. It would hold closes and not replies, so a reply on an item
+  that no source's query returns would still go unseen. The search returns only open issues, so its cost grows with
+  the open ones the Igor worked on, not with every pull request it ever opened.
+  A search for the pull requests themselves, by the start of their branch name, would also return
+  every one ever closed, and without the author it returns strangers' pull requests.
+  Evidence: a run posts the claim comment before its worker starts, [src/loop.ts](../../../src/loop.ts)
+  Evidence: `is:issue commenter:app/<slug>` with no `repo:` returned the two issues an App had commented on, both in a private repository; GraphQL, a person's token (measured 2026-12-28), [igor-throwaway-tests#27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: a GraphQL search returning 13 open issues of adamstallard/igor whole, each with up to 50 comments and 100 references from pull requests, cost 1 point of the 5,000 an hour and took 1.6 seconds; reading 25 issues that way with their label events and edits cost 1 point and 2.2 seconds, and 50 cost 2 points and 3.4 seconds (measured 2026-12-28, one run each), [GitHub's GraphQL rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)
+  Evidence: `head:igor/` matched the start of a branch name, and with no author it returned 827 closed, unmerged pull requests, the first ten all from other projects (measured 2026-12-28), [GitHub's search by branch name](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-branch-name)
+
+- **Rationale: A search result alone starts nothing.**
+  GitHub's issue search runs on an index that trails its database, so a result can be some seconds
+  old, or miss an item.
+  Evidence: after each of ten closes, GitHub's issue search trailed by up to 6.90 seconds; polled about every 2 seconds in a quiet repository (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: with a cycle acting on the search's result, TLC finds work started on an unanswered close, [NoReadsItemFirst.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoReadsItemFirst.cfg)
 
 - **Rationale: A hand-over needs no write access to answer a deferral.**
   A stranger can comment on a public repository but cannot add a label there, so a reply needs a
@@ -39,24 +49,3 @@
   Evidence: `branchFor` builds the name from the role, the item's number and a slug of its title, [src/execute.ts](../../../src/execute.ts)
   Evidence: GitHub deletes a head branch automatically only after its pull request is merged, [Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
   Evidence: publishing on a branch left over from an earlier run fails every time with GitHub's `422 Reference already exists`, [release-a-claim-that-cannot-be-kept's design](../../changes/archive/2026-10-10-release-a-claim-that-cannot-be-kept/design.md)
-
-- **Rationale: A close is considered each cycle until it is handled.**
-  A search never finds a close from before its own start. The Igor finds such a close only when an
-  update brings its item up. If the question then fails to post, the watermark passes the item, and
-  nothing would bring the close back unless the record held it.
-  Evidence: with only the closes a search found kept in the record, TLC finds such a close that is never asked about, [NoKeepFoundOnItem.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoKeepFoundOnItem.cfg)
-
-- **Rationale: One write saves a cycle's closes and watermark.**
-  A process can die between two writes. Once a search mark or a watermark is past a close, only a
-  record of the close brings its item back.
-  Evidence: with the closes saved after the search mark, TLC finds a close that is never asked about after a crash between the two writes, [NoOneWriteCloses.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteCloses.cfg)
-  Evidence: with the watermark saved first, TLC finds a close that is never asked about after a crash between those two writes, [NoOneWriteWatermark.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoOneWriteWatermark.cfg)
-
-- **Rationale: A save over a changed record drops no close.**
-  A person can run `igor run` beside the serving process, so one process can save between another's
-  read and its save. Suppose the first process saved a close with a search mark and a watermark past
-  it. If the second then replaced only the closes, no record would hold that close, and no later
-  search or discovery would reach it. Replacing the marks too would not be safe either: a cycle whose
-  first read of the state branch got no answer would erase every close waiting there.
-  Evidence: with the cycle's own closes saved, and each mark set to the later of its own and the stored one, TLC finds a close in no record that no later search or discovery reaches, [NoKeepOthersCloses.cfg](../../changes/defer-a-closed-pull-request/model/negative/NoKeepOthersCloses.cfg)
-  Evidence: `readState` returns nothing for a read that failed, the same as for a file that is not there, so a cycle goes on as if the record were empty, [src/state.ts](../../../src/state.ts)
