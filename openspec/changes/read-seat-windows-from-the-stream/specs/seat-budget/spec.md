@@ -202,26 +202,33 @@ week, the refusal SHALL be recorded from the envelope.
 
 ### Requirement: A refusal from an envelope is assigned a window by its reset
 
-Where an envelope gives a reset more than five hours after its refusal is recorded, the refusal SHALL
-be recorded against the seat's week. Otherwise it SHALL be recorded against the seat's session, even
-where the envelope gives no reset or one that Igor cannot read. Igor reads no window's name from an
-envelope, and a session's reset is never more than five hours away.
+Where a refusal is recorded from an envelope, whether a worker run's, a seat probe's or a triage
+call's, Igor SHALL infer its window only from the reset recorded with it, never from a window named
+in the envelope or in error output, since their text can quote the item. Where that reset is more
+than five hours away when the refusal is recorded, the window SHALL be the seat's week, because a
+session lasts only five hours. Otherwise, even where no reset is recorded, it SHALL be the seat's
+session.
 
 #### Scenario: A reset more than five hours away is the week's
 
-- **WHEN** a refusal is recorded from an envelope at 10:00, and the envelope gives a reset at 15:01
-  that day
+- **WHEN** a refusal is recorded from an envelope at 10:00, with a reset at 15:01 that day
 - **THEN** the refusal is recorded against the seat's week
 
 #### Scenario: A reset within five hours is taken for the session's
 
-- **WHEN** a refusal is recorded from an envelope at 10:00, and the envelope gives a reset at 15:00
-  that day
+- **WHEN** a refusal is recorded from an envelope at 10:00, with a reset at 15:00 that day
 - **THEN** the refusal is recorded against the seat's session
 
 #### Scenario: A refusal with no readable reset is taken for the session's
 
-- **WHEN** a refusal is recorded from an envelope that gives no reset, or one that Igor cannot read
+- **WHEN** a refusal is recorded from an envelope, and no reset is recorded with it, because the
+  envelope gives none, or one that Igor cannot read
+- **THEN** the refusal is recorded against the seat's session
+
+#### Scenario: A window named in the envelope is not used
+
+- **WHEN** a refusal is recorded from an envelope that names the seat's week as the window used up,
+  with a reset two hours away
 - **THEN** the refusal is recorded against the seat's session
 
 ### Requirement: The provider's warning is shown and decides nothing

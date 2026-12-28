@@ -2390,6 +2390,31 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     expect(limitWindow('whenever', NOW)).toBe('session')
   })
 
+  // @scenario seat-budget: A window named in the envelope is not used
+  it('takes the window from the reset where the envelope names the other one', async () => {
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const resetsAt = Math.floor((Date.now() + 2 * HOUR) / 1000)
+
+    const r = await execute(provider, t, host, item, role(), {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1', {
+          is_error: true,
+          result: 'You have reached your weekly usage limit',
+          api_error_status: 429,
+          rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt },
+        })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), r, 'fleet-1')
+
+    expect(observations()).toMatchObject([
+      { window: 'session', percentUsed: 100, resetsAt: new Date(resetsAt * 1000).toISOString(), source: 'limit' },
+    ])
+  })
+
   it('leaves the transcript written when the capacity log is the write that fails', async () => {
     // The observation is the newest of the three writes this makes and the least missed. A
     // budget stop's transcript is the worker's own account of the refusal, and a state branch
