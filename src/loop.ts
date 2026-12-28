@@ -1298,9 +1298,11 @@ export async function planCycle(
         finished: new Set([
           ...ids(report.toClaim.filter((c) => !left.has(c.candidate.id))),
           ...ids(report.verdicts.filter((v) => v.outcome === 'skip')),
-          // Items being caught up are left out. A stop on such an item skips it only until the stop's
-          // cooldown ends, and the entry of that skip has no `held` to say it is temporary.
-          ...ids(report.skipped.filter((s) => s.held !== true && !catchingUp.has(s.candidate.id))),
+          // The skips that settle an item, so that no source goes on carrying it. A skip with `held` set is
+          // temporary and settles nothing. For an item in `catchingUp`, only a skip from the role's lane, whose
+          // stage is `predicate`, settles it. The search for catch-ups drops `held` from the skips it records,
+          // so there a temporary one, such as for an item somebody told this Igor to stop, looks like the rest.
+          ...ids(report.skipped.filter((s) => s.held !== true && (s.stage === 'predicate' || !catchingUp.has(s.candidate.id)))),
         ]),
         decided: new Set(ids(report.verdicts)),
         failed,

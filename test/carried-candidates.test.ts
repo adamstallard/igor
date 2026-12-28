@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
 import type { CycleOptions, CycleReport } from '../src/loop.js'
-import type { Role } from '../src/role.js'
+import type { Lane, Role } from '../src/role.js'
 import type { ServeEvent } from '../src/serve.js'
 
 /**
@@ -79,7 +79,7 @@ async function cycle(
   found: Tracked,
   answers: Record<number, Answer> | Answer = 'skip',
   more: {
-    options?: Partial<CycleOptions>; tracker?: Partial<Tracker>; cutOff?: boolean; sources?: Source[]; untaken?: number[]
+    options?: Partial<CycleOptions>; tracker?: Partial<Tracker>; cutOff?: boolean; sources?: Source[]; untaken?: number[]; lane?: Lane
   } = {},
 ): Promise<{ asked: number[]; report: CycleReport; row: Record<string, unknown> }> {
   const asked: number[] = []
@@ -100,7 +100,7 @@ async function cycle(
   const sources = more.sources ?? (Object.keys(found).length > 1 ? [ONE, TWO] : [ONE])
   const deps = { tracker: tracker(found, more.tracker, more.cutOff), codeHost: {}, trees: {}, destination: 'o/lore' } as never
   const before = rows.length
-  const report = await planCycle(deps, role(sources), {
+  const report = await planCycle(deps, { ...role(sources), lane: more.lane ?? {} }, {
     identity: 'igor-bot', triage, markAfterWork: more.untaken !== undefined, ...more.options,
   })
   if (more.untaken !== undefined) report.settled = await report.settle!(more.untaken.map(id))
@@ -288,6 +288,17 @@ describe('when a carried candidate stops being carried', () => {
     await carryOne()
     await cycle(one(issue(1, 50)), 'proceed', { untaken: [1] })
     expect((await cycle(one(issue(1, 50)), 'skip')).asked).toEqual([1])
+  })
+
+  it('clears once it is out of lane, though its pull request is being caught up', async () => {
+    await carryOne()
+    const old = issue(1, 50, { ageDays: 40, inFlight: {
+      ref: 'o/r#9', branch: 'igor/1', base: 'main', author: 'igor-bot', state: 'open', mergeable: 'conflicting',
+    } } as never)
+    const { report } = await cycle(one(old), 'skip', { lane: { age: { maxDays: 30 } } })
+    expect(report.toCatchUp.map((c) => c.candidate.native)).toEqual(['1'])
+    expect(report.skippedLane).toBe(1)
+    expect(carriedOf()).toEqual([])
   })
 
   // @scenario work-discovery: A skip that only waits
