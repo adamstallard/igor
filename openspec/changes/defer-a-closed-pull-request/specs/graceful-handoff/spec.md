@@ -47,3 +47,24 @@ as the way to restart the item.
 - **WHEN** a run that no person's label started publishes its pull request and then cannot finish,
   and its handoff defers nothing
 - **THEN** the handoff does not say that someone can reply to have the Igor try again
+
+### Requirement: A handoff after `igor run --claim` names the command
+
+Where a person started the run with `igor run --claim` and the run published nothing, its handoff
+SHALL say to run that command on the item again. It SHALL NOT say that a reply restarts the item or
+that the Igor tries again by itself, because neither happens where no source of the role returns the
+item. This is an exception to *A handoff that defers its item says how to restart it*.
+
+#### Scenario: A named item's handoff asks for the command, not a reply
+
+- **WHEN** a run that `igor run --claim` started fails or finds nothing to do, and its handoff defers
+  the item
+- **THEN** the handoff gives the reason, then says to run the command on the item again
+- **AND** it does not say that someone can reply to have the Igor try again
+
+#### Scenario: A named item's early failure promises no next cycle
+
+- **WHEN** a run that `igor run --claim` started fails before its worker starts, a failure that
+  defers nothing because it cost no model call
+- **THEN** the handoff says to run the command on the item again
+- **AND** it does not say that the Igor tries again next cycle

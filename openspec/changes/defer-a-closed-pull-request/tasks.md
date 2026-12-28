@@ -168,7 +168,8 @@
         already never says "It will not retry".
       - **A catch-up,** a run that brings the Igor's own pull request up to date, never counts as
         started from a person's label, even where the item carries one. Where it defers the item,
-        its handoff's reason ends with the whole sentence in the block above
+        its handoff's reason ends with the whole sentence in the block above. A catch-up that
+        `igor run --claim` started ends with task 3.6's sentence instead
 
 - [ ] 3.5 *An answer that could not be read is looked for again*, *An answer that could not be read
       keeps a carried item carried* and *An answer that could not be read starts nothing*: where no
@@ -183,6 +184,25 @@
       one. An item offered only because its close is unasked needs no `held`: the next cycle finds
       it again. The item's `updatedAt` can be older than the watermark, so holding the watermark
       below it would move the watermark back
+- [ ] 3.6 *A handoff after `igor run --claim` names the command*: where `igor run --claim` started the
+      run, a catch-up included, and the run published nothing, the handoff's reason ends with this
+      sentence. Review may reword it; the implementer may not:
+
+      ```
+      To have **<role>** try again, run `igor run <role> --claim <item>` again.
+      ```
+
+      - `<item>` is the candidate's id, such as `github:acme/api#12`, the form `--claim` takes.
+      - Pass `composeHandoff` that a person named the item. A run started from a person's label has
+        its handoff end with what `relabelSentence` (`src/claiming.ts`) returns; put this sentence in
+        the same places: after a failure, a run that found nothing to do, a spent budget and a failure
+        that names a cure key. It replaces task 3.4's sentence and "It will try again next cycle".
+        After a cure key it replaces " — so it comes back to this rather than waiting for a reply",
+        as the relabel sentence does.
+      - Use this sentence also where a source returns the item, since the command works there too.
+        Telling the cases apart would take a search per source: `--claim` reads the item by its
+        number and runs no source's query
+      - A run that published its pull request keeps the present wording
 
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
@@ -252,14 +272,18 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       a person's label; and a catch-up that could not resolve a conflict, once on an item with a
       person's label and once without. The existing tests in `test/handoff.test.ts` and
       `test/loop.test.ts` that expect "It will not retry" all concern deferred items and
-      runs not started from a person's label; they expect task 3.4's sentence instead. A failure that defers nothing, publishes nothing and names no cure key says
-      "It will try again next cycle", where the run did not start from a person's label
+      runs not started from a person's label; they expect task 3.4's sentence instead. A failure that
+      defers nothing, publishes nothing and names no cure key says "It will try again next cycle",
+      where the run started neither from a person's label nor from `igor run --claim`. A run that
+      `igor run --claim` started ends its handoff's reason with task 3.6's sentence, word for word,
+      for each kind of reason 3.6 lists, and holds neither task 3.4's sentence nor "It will try again
+      next cycle"
 - [ ] 5.12 Task 3.4 leaves the wording of these handoffs unchanged: that of a run started from a
       person's label, of a spent budget, of a failure whose message names a cure key, of a run that
       found nothing to do and recorded a cure key, and of a run that published its pull request and
-      then could not finish. Where a run did not start from a person's label, task 3.4's
-      sentence appears exactly where `shouldDefer` answers true, for every kind of reason, with and
-      without a cure key
+      then could not finish. Where a run started neither from a person's label nor from
+      `igor run --claim`, the handoff holds task 3.4's sentence if `shouldDefer` answers true, and not
+      otherwise, for every kind of reason, with and without a cure key
 
 - [ ] 5.13 Where the name `branchFor` gives is taken, a run opens its pull request from the name with
       `-2`, and from `-3` where that is taken too. This holds whether a closed pull request's branch
