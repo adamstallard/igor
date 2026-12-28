@@ -79,6 +79,30 @@ export async function readStateRaw(
 }
 
 /**
+ * A file's parsed content and its sha, which GitHub requires of a write that replaces the file. Both
+ * come from one request, so they belong to one version. `value` is `undefined` where the content cannot
+ * be parsed as JSON, and the whole result is `undefined` where there is no file.
+ */
+async function readWithSha(
+  repo: string,
+  path: string,
+  branch: string,
+): Promise<{ value: unknown; sha: string } | undefined> {
+  let file: { content: string; sha: string }
+  try {
+    file = await ghJson(['api', `repos/${repo}/contents/${path}?ref=${branch}`, '--jq', '{content, sha}'])
+  } catch (error) {
+    if (error instanceof GhError && error.status === 404) return undefined
+    throw error
+  }
+  try {
+    return { value: JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as unknown, sha: file.sha }
+  } catch {
+    return { value: undefined, sha: file.sha }
+  }
+}
+
+/**
  * Returns undefined rather than throwing when absent — state is a cache, not a dependency.
  *
  * A read that got no answer looks the same as an absent file, which would lose the file's content
@@ -91,38 +115,22 @@ export async function readState<T>(
   unanswered: 'absent' | 'refuse' = 'absent',
 ): Promise<T | undefined> {
   try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{content}',
-    ])) as { content: string }
-    return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T
+    return (await readWithSha(repo, path, branch))?.value as T | undefined
   } catch (error) {
-    // A missing file is a 404. Content that is not JSON holds nothing a caller could keep, so
-    // writing over it loses nothing.
-    if (unanswered === 'refuse' && error instanceof GhError && error.status !== 404) throw error
+    if (unanswered === 'refuse') throw error
     return undefined
   }
 }
 
-async function currentSha(repo: string, path: string, branch: string): Promise<string | undefined> {
-  try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{sha}',
-    ])) as { sha: string }
-    return file.sha
-  } catch {
-    return undefined
-  }
-}
+const asText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`
 
 /**
  * Writes only when the content actually differs. Discovery runs on an interval and most
  * cycles change nothing; writing regardless would fill the branch with empty commits.
+ *
+ * A caller that worked `value` out from the file's content passes that content as `madeFrom`. If the
+ * file holds neither that nor `value` by now, another process has written it since the caller read it,
+ * and this throws a 409 rather than undo that. GitHub answers a write with an outdated sha the same way.
  */
 export async function writeState(
   repo: string,
@@ -130,20 +138,26 @@ export async function writeState(
   value: unknown,
   message: string,
   branch = STATE_BRANCH,
+  madeFrom?: { content: unknown },
 ): Promise<boolean> {
   await ensureStateBranch(repo, branch)
-  const next = `${JSON.stringify(value, null, 2)}\n`
-  const existing = await readState<unknown>(repo, path, branch)
-  if (existing !== undefined && `${JSON.stringify(existing, null, 2)}\n` === next) return false
+  const next = asText(value)
+  const existing = await readWithSha(repo, path, branch).catch((error: unknown) => {
+    if (madeFrom !== undefined) throw error
+    return undefined
+  })
+  if (existing !== undefined && asText(existing.value) === next) return false
+  if (madeFrom !== undefined && asText(existing?.value) !== asText(madeFrom.content)) {
+    throw new StateError(`${path} on ${branch} changed since it was read`, 409)
+  }
 
-  const sha = await currentSha(repo, path, branch)
   await ghJson(
     ['api', `repos/${repo}/contents/${path}`, '--method', 'PUT', '--input', '-'],
     JSON.stringify({
       message,
       branch,
       content: Buffer.from(next, 'utf8').toString('base64'),
-      ...(sha === undefined ? {} : { sha }),
+      ...(existing === undefined ? {} : { sha: existing.sha }),
     }),
   )
   return true

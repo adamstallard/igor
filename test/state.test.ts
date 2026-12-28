@@ -15,6 +15,8 @@ class FakeGhError extends Error {
 }
 /** Set to make every read get no answer. */
 let down = false
+/** Whether the state branch exists. */
+let branched = true
 
 function shaOf(path: string): string {
   return `sha-${path}-${files.get(path)?.length ?? 0}`
@@ -41,11 +43,20 @@ vi.mock('../src/gh.js', () => ({
   GhError: FakeGhError,
   gh: async (args: readonly string[], input?: string) => {
     const endpoint = args[1] ?? ''
-    if (endpoint.includes('/git/ref/heads/')) return { ref: 'refs/heads/igor-state' }
+    if (endpoint.includes('/git/ref/heads/')) {
+      if (branched) return { ref: 'refs/heads/igor-state' }
+      throw new FakeGhError('404', 404)
+    }
+    if (endpoint.endsWith('/git/trees') || endpoint.endsWith('/git/commits')) return { sha: 'made' }
+    if (endpoint.endsWith('/git/refs')) {
+      branched = true
+      return {}
+    }
     const contents = /^repos\/[^/]+\/[^/]+\/contents\/(.+?)(?:\?ref=.+)?$/.exec(endpoint)
     if (contents === null) throw new FakeGhError(`unexpected endpoint: ${endpoint}`)
     const path = decodeURIComponent(contents[1] as string)
     if (args.includes('PUT')) {
+      if (!branched) throw new FakeGhError('404', 404)
       const body = JSON.parse(input ?? '{}') as { content: string; sha?: string }
       const content = Buffer.from(body.content, 'base64').toString('utf8')
       puts.push({ path, content, ...(body.sha === undefined ? {} : { sha: body.sha }) })
@@ -57,7 +68,7 @@ vi.mock('../src/gh.js', () => ({
   },
 }))
 
-const { appendRecord, forgetSettledPartitions, partitionPath, readLog, readState } = await import('../src/state.js')
+const { appendRecord, forgetSettledPartitions, partitionPath, readLog, readState, writeState } = await import('../src/state.js')
 const { parseNdjson } = await import('../src/budget.js')
 
 function at(iso: string): void {
@@ -70,6 +81,7 @@ beforeEach(() => {
   reads.length = 0
   forgetSettledPartitions()
   down = false
+  branched = true
   vi.useFakeTimers()
   return () => vi.useRealTimers()
 })
@@ -86,6 +98,43 @@ describe('reading a document the caller will write back', () => {
     expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
     files.set('discovery.json', '{"watermarks":')
     expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
+  })
+})
+
+describe('writing a document', () => {
+  it('makes no commit where nothing changed', async () => {
+    files.set('discovery.json', '{"watermarks":{}}')
+    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm')
+    expect(puts).toEqual([])
+    await writeState('o/r', 'discovery.json', { watermarks: { a: 1 } }, 'm')
+    expect(puts).toHaveLength(1)
+  })
+
+  it('replaces a file that is not JSON, naming the sha GitHub requires of a replacement', async () => {
+    files.set('discovery.json', '{"watermarks":')
+    const sha = shaOf('discovery.json')
+    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm', undefined, { content: undefined })
+    expect(puts).toEqual([expect.objectContaining({ path: 'discovery.json', sha })])
+  })
+
+  it('creates the state branch where there is none', async () => {
+    branched = false
+    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm')
+    expect(files.has('discovery.json')).toBe(true)
+  })
+
+  it('gives the error where it cannot tell whether the content it was made from is still there', async () => {
+    files.set('discovery.json', '{"watermarks":{}}')
+    down = true
+    await expect(writeState('o/r', 'discovery.json', { watermarks: { a: 1 } }, 'm', undefined, { content: { watermarks: {} } }))
+      .rejects.toThrow('HTTP 502')
+    expect(puts).toEqual([])
+  })
+
+  it('still writes what was made from no earlier content where the read got no answer', async () => {
+    down = true
+    await writeState('o/r', 'transcripts/new.json', { kept: true }, 'm')
+    expect(puts.map((p) => p.path)).toEqual(['transcripts/new.json'])
   })
 })
 
