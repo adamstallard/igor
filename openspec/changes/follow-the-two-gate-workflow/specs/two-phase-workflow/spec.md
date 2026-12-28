@@ -1190,9 +1190,9 @@ with no row, and the record's state after:
 
 A late finish SHALL call no model. Its reply, handoff and
 addition to the body SHALL be fixed words that name the record's commit and say that the run ended
-before it could write its own, an exception to every requirement on what one of those texts
-holds. A check that another change makes on a text before it is published SHALL NOT apply to a late
-finish's texts, which are fixed words or, in a follow-up issue, words the push already published. A reply SHALL name each review or mention it answers.
+before it could write its own, in place of anything else a requirement calls for in such a text. A
+reply SHALL name each review or mention it answers. Whatever a requirement in force, such as #217's
+on redaction, has the Igor remove from the texts it posts SHALL be removed from a late finish's too.
 
 #### Scenario: A late reply sends the reviewer to the commit
 
@@ -1206,6 +1206,12 @@ finish's texts, which are fixed words or, in a follow-up issue, words the push a
   its handoff
 - **THEN** the late finish posts on the item a handoff saying that spec-check's script reported an
   error in that commit, and how to have the script name it
+
+#### Scenario: A late text is redacted like any other post
+
+- **WHEN** a late finish files a follow-up issue, whose title and body hold a task's words, and a
+  requirement in force has the Igor redact the issues it files
+- **THEN** the title and body are redacted before they are sent
 
 ### Requirement: A late finish keeps the title and body it finds
 
@@ -1605,9 +1611,7 @@ its item, and asks why* SHALL apply to it unchanged.
 A build's pull request is the phase-two artifact on a `-build` branch that follows a merged
 specification. One closed without merging SHALL NOT be resumed,
 and `work-triage`'s *A pull request closed without merging defers its item, and asks why* SHALL
-apply to it unchanged. A person's answer SHALL send the item through triage, an exception to
-*A resumed item gets no triage call*, since the person may want nothing built. Where triage takes it, a
-new phase two SHALL run.
+apply to it unchanged.
 
 #### Scenario: A closed build is not started again unanswered
 
@@ -1617,12 +1621,25 @@ new phase two SHALL run.
   answers the deferral after the close, as `work-triage`'s *A pull request closed without merging defers its item,
   and asks why* has it
 
+### Requirement: The answer to a closed build starts a new phase two
+
+A writer's reply or edit that answers the deferral of a closed build SHALL send the item through
+triage, an exception to *A resumed item gets no triage call*, since the writer may want nothing
+built. A hand-over made after the close SHALL start work without triage. The run that starts by triage or
+by hand-over SHALL be a new phase two.
+
 #### Scenario: The answer to a closed build is triaged
 
-- **WHEN** a writer answers the deferral of a closed build
+- **WHEN** a writer's reply or edit answers the deferral of a closed build
 - **THEN** the item goes through triage, and where triage takes it, its next run is phase two on a new
   branch
 - **AND** where triage declines it, nothing is built
+
+#### Scenario: A hand-over after a closed build starts the next one
+
+- **WHEN** a build's pull request was closed without merging, and a person, with or without write
+  access, then hands the item to the Igor by `work-claiming`'s rules
+- **THEN** no triage call is made for the item, and its next run is phase two on a new branch
 
 ### Requirement: A change request at phase two is answered on the same branch
 
@@ -1708,10 +1725,9 @@ SHALL leave the older branch as it is.
 ### Requirement: A spec pull request merged without an approval defers its item
 
 Where the Igor's own phase-one artifact merged before phase two published and carried no actionable approval at its merge, the Igor SHALL ask once on the item whether to build it, saying that
-nothing is built and that a reply from a person with write access starts the build. The item SHALL
-then wait. As an unprompted question can wait, the Igor SHALL ask only when a seat has room for a
-triage call (#141). The loop SHALL find the wait from its question
-on the item, not from a stored record.
+nothing is built and that a reply from a person with write access starts the build. From the merge
+on, the item SHALL wait for a hand-over or, once the question is posted, for that reply. The loop
+SHALL tell from the item, and not from a stored record, whether it has asked and been answered.
 
 #### Scenario: A spec merged without an approval is asked about once
 
@@ -1726,6 +1742,41 @@ on the item, not from a stored record.
 - **THEN** the Igor posts no second question
 - **AND** the item stays unworked until a person with write access replies on it, other than with
   a stop, or a person hands it to the Igor
+
+### Requirement: The question about a merged specification can be held back
+
+The Igor SHALL hold back its question whether to build a merged specification, as it does its
+question about a closed pull request, while a stop directed at the Igor holds on the item, while
+somebody else holds the item or has an open pull request for it, and while the budget gate names no
+seat for the role. `work-triage`'s *The question about a closed pull request waits out a stop* and
+*The question about a closed pull request waits for a seat* SHALL apply to it.
+
+#### Scenario: No question while a stop holds
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and a stop
+  directed at the Igor holds on the item
+- **THEN** the Igor asks nothing on the item, and starts no run on it
+- **AND** once the stop no longer holds, it asks its question, unless a hand-over has started the
+  build
+
+#### Scenario: No question on an item somebody else holds
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the issue
+  carries another Igor's `igor:` label, or is assigned to a person and carries no `igor:` label
+- **THEN** the Igor asks nothing on the item
+
+#### Scenario: No question beside somebody else's pull request
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and somebody
+  else has a pull request open for the item
+- **THEN** the Igor asks nothing while that pull request is open
+- **AND** it asks after that pull request is closed without merging, if the item is still open
+
+#### Scenario: No question in a cycle with no seat for the role
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the budget
+  gate names no seat for the role
+- **THEN** no question is posted that cycle, and the item is not worked
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 

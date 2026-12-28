@@ -364,7 +364,11 @@ Code is cited by file and name; line numbers drift.
       nothing more is asked and the item is not deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
       approval and there is no such hand-over, as where the label is older than the merge,
-      defer the item and post the question of task 14.4. Reuse #141's code for deferring and asking, and build this after that code is on `main`. The loop writes a fixed, machine-readable line in the
+      defer the item and post the question of task 14.4. Reuse #141's code for deferring and asking, and build this after that code is on `main`.
+      *The question about a merged specification can be held back*: before posting, make the same
+      checks that tasks 1.2 and 1.3 of #141's change make before #141's question. Those look for a
+      stop, another holder, somebody else's open pull request, and a budget gate that names no
+      seat. Where one of these holds the question back, the item is not worked either. The loop writes a fixed, machine-readable line in the
       question. Before asking, look for that line among the item's comments authored by this
       Igor's own App account. Where it is found, post no second question; the item is still
       deferred. So that text a worker wrote cannot carry the line, remove it from every other
@@ -741,6 +745,7 @@ Code is cited by file and name; line numbers drift.
       otherwise stays. The body keeps its text and gains 14.23's, with `linkage` after a phase two.
       The reply is 14.24's, an error's handoff 14.26's, and an issue's body 14.25's. The lost claim's message and the opening line
       are the same whether the run or a late finish writes them, since they hold nothing but fixed words, names and links.
+      Each text a late finish posts passes, where #217 is on `main`, through #217's `redact`, as any post does.
       **What cannot be written.** Where a write fails, log a row of the failure. Where a write
       is still unmade 24 hours after its first such row, make the
       other writes that can be made, post 14.18's handoff on the artifact, log its row and close the
@@ -784,12 +789,14 @@ Code is cited by file and name; line numbers drift.
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
-      implementation merged starts again only on a new hand-over* and *A closed build is not started again unanswered*: `planCycle` starts no two-phase run on an item whose phase-two pull
+      implementation merged starts again only on a new hand-over*: `planCycle` starts no two-phase run on an item whose phase-two pull
       request merged, unless the item's timeline dates a hand-over after that merge. Such a
       hand-over starts a first run, and the phase and review checks that tasks 3.5 and 5.1 build then ignore
-      every pull request of the Igor's for the item that was opened before it. This rule on a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. `planCycle` starts no second build after a `-build` pull
-      request closed unmerged. For that closed build, #141's code defers the item and asks, and the item is
-      worked again when #141's requirement says, through triage as #141 has it; the next run is then phase two. Tests
+      every pull request of the Igor's for the item that was opened before it. This rule on a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. *A closed build is not
+      started again unanswered* and *The answer to a closed build starts a new phase two*: where a `-build` pull request
+      was closed unmerged, #141's code defers the item, asks, and tells an answer: a writer's reply or edit goes
+      through triage, and a hand-over made after the close starts work without it. This task adds that `planCycle` starts no
+      build of its own before such an answer, and that the run which then starts is phase two. Tests
       for each scenario of the requirements of `two-phase-workflow` this task names. Task 13.5 tests each requirement this
       change adds to `work-claiming`
 - [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
