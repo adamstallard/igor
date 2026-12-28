@@ -258,7 +258,7 @@ describe('the working-tree seam', () => {
 describe('the action space is enforced at the loop', () => {
   it('permits only what the role lists', () => {
     expect(permits(role(), 'draft-pr')).toBe(true)
-    expect(permits(role(), 'merge')).toBe(false)
+    expect(permits(role(), 'pr')).toBe(false)
   })
 
   it('tells the worker what is available without relying on it to comply', () => {
@@ -625,6 +625,22 @@ describe('the pull request and the ledger point at one transcript', () => {
     expect(typeof recorded).toBe('string')
     expect(seen[0]?.body).toContain(recorded as string)
     expect(ledger.files).toEqual([recorded])
+  })
+
+  // @scenario work-discovery: An execution's outcome record is unchanged
+  // A run's record keeps its own form: only failures of the cycle itself become failure entries.
+  it('gives a failed run its message as the reason, and no failure entry', async () => {
+    const { item, result } = await run({}, {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1: out of memory', undefined, undefined, { cause: new Error('ENOMEM') })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result)
+
+    expect(ledger.records[0]).toMatchObject({ outcome: 'failed', reason: 'worker exited 1: out of memory' })
+    expect(Object.keys(ledger.records[0]!).sort()).toEqual(
+      ['at', 'changed', 'item', 'outcome', 'reason', 'refusals', 'role', 'transcript', 'usage'],
+    )
   })
 
   it('leaves the cost out of the ledger rather than writing a zero', async () => {

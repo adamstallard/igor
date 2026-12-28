@@ -700,6 +700,7 @@ describe('what triage decided is written down, skips included', () => {
     role: 'triage',
     returned: 100,
     fresh: 10,
+    carried: 0,
     coldStart: false,
     skippedUniversal: 2,
     skippedLane: 5,

@@ -4,7 +4,6 @@ import {
   advance,
   COLD_START_DAYS,
   discover,
-  discoverSource,
   EMPTY_STATE,
   freshCandidates,
   heldBelow,
@@ -43,6 +42,13 @@ function fakeTracker(candidates: Candidate[], onSearch?: () => void): Tracker {
   }
 }
 
+/** What a role with this one source finds. */
+async function discoverOne(tracker: Tracker, only: Source, state: DiscoveryState, now: number) {
+  const { results: [result] } = await discover({ github: tracker }, [only], state, now)
+  if (result === undefined) throw new Error('the search failed')
+  return result
+}
+
 describe('source keys', () => {
   it('is stable for the same source', () => {
     expect(sourceKey(source)).toBe(sourceKey({ ...source }))
@@ -68,14 +74,14 @@ describe('cold start', () => {
   })
 
   it('reports that a run was a cold start, so the count can be read in context', async () => {
-    const result = await discoverSource(fakeTracker([at('2026-09-12T00:00:00Z')]), source, EMPTY_STATE, NOW)
+    const result = await discoverOne(fakeTracker([at('2026-09-12T00:00:00Z')]), source, EMPTY_STATE, NOW)
     expect(result.coldStart).toBe(true)
     expect(result.returned).toBe(1)
   })
 
   it('is not a cold start once a watermark exists', async () => {
     const state: DiscoveryState = { watermarks: { [sourceKey(source)]: { lastSeen: '2026-09-01T00:00:00Z' } } }
-    expect((await discoverSource(fakeTracker([]), source, state, NOW)).coldStart).toBe(false)
+    expect((await discoverOne(fakeTracker([]), source, state, NOW)).coldStart).toBe(false)
   })
 
   it('bounds the look-back to the documented window', () => {
@@ -130,7 +136,7 @@ describe('watermark', () => {
 describe('a mark stops short of what nobody looked at', () => {
   const result = (candidates: Candidate[], lastSeen: string) =>
     ({ source, key: sourceKey(source), candidates, returned: candidates.length, fresh: candidates,
-      watermark: { lastSeen }, coldStart: false, at: '' })
+      watermark: { lastSeen }, updatedSince: new Set<string>(), carrying: [], cutOff: false, coldStart: false, at: '' })
 
   it('pulls the mark just below the oldest unexamined item', () => {
     // Nothing is going to touch that item, so a mark past it drops it from the pool for good.
@@ -159,8 +165,8 @@ describe('losing state costs re-examination, never a duplicate claim', () => {
     // The tracker is the source of truth for what is claimed; the watermark only saves calls.
     const candidates = [at('2026-09-12T00:00:00Z')]
     const withState = { watermarks: { [sourceKey(source)]: nextWatermark(candidates, undefined, NOW) } }
-    expect((await discoverSource(fakeTracker(candidates), source, withState, NOW)).fresh).toEqual([])
-    expect((await discoverSource(fakeTracker(candidates), source, EMPTY_STATE, NOW)).fresh).toHaveLength(1)
+    expect((await discoverOne(fakeTracker(candidates), source, withState, NOW)).fresh).toEqual([])
+    expect((await discoverOne(fakeTracker(candidates), source, EMPTY_STATE, NOW)).fresh).toHaveLength(1)
   })
 })
 

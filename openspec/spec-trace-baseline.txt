@@ -9,28 +9,17 @@
 # scenario is left in it: it records that this repository adopted spec-trace.
 graceful-handoff: A directed stop names partial work
 graceful-handoff: A directed stop posts no handoff
-graceful-handoff: Artifact referenced in the handoff
 graceful-handoff: Busy is not a reason
-graceful-handoff: Handoff content complete
 graceful-handoff: Handoff posted after an unrecoverable failure
 graceful-handoff: Handoff posted after the budget is exhausted
-graceful-handoff: Handoff posted on exhaustion
-graceful-handoff: Handoff posted on unrecoverable failure
-graceful-handoff: Reset time included
 lore-firing: An item cannot introduce lore
-lore-firing: Conditions travel with the claim
-lore-firing: Deprecated entries do not fire
 lore-firing: Entries present without being requested
-lore-firing: Everything in scope reaches the worker
 lore-firing: Fire counts derivable from the record
 lore-firing: Firing recorded off the curated branch
 lore-firing: Lore and item are distinguishable
 lore-firing: No search affordance offered
-lore-firing: No silent truncation
 lore-firing: Out-of-scope entries do not fire
 lore-firing: Overage reported with its numbers
-lore-firing: Provisional entries do not fire
-lore-firing: Support accompanies the entry
 lore-firing: Two contradictory entries both reach the worker
 lore-review: A candidate whose id is already an entry on the default branch
 lore-review: A candidate whose id the default branch records as rejected
@@ -413,7 +402,6 @@ work-claiming: Item assigned to a person, on Linear
 work-claiming: Item delegated to another agent, on Linear
 work-claiming: Item handed to this Igor, on GitHub
 work-claiming: Item handed to this Igor, on Linear
-work-claiming: Item labelled for another Igor, on GitHub
 work-claiming: Labelled by a person
 work-claiming: Later write holds a single-valued field
 work-claiming: Losing Igor leaves a single-valued field alone
@@ -434,7 +422,6 @@ work-claiming: The pull request closes
 work-claiming: Unassigned item, on GitHub
 work-claiming: Unassigned item, on Linear
 work-claiming: Unclaimed work refused
-work-discovery: A cold start is distinguishable in the record
 work-discovery: A failing cycle does not end the process
 work-discovery: A preview leaves the mark where it found it
 work-discovery: A preview of a first run leaves it a first run

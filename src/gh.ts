@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { endedAs, messageOf } from './failure.js'
 
 /**
  * One wrapper around the `gh` CLI, so every call goes through one place.
@@ -20,8 +21,12 @@ export class GhError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** All but `cause` become fields of the error, which `failureOf` reads by these names. */
+    more: { cause?: unknown; code?: string; exit?: number; signal?: string } = {},
   ) {
-    super(message)
+    const { cause: _cause, ...identity } = more
+    super(message, more)
+    Object.assign(this, identity)
   }
 }
 
@@ -76,7 +81,7 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
     } catch (error) {
       // A GhError like any failed call, because callers tell a read that did not happen from a
       // fault of their own by that class. Never falls through to the ambient login.
-      throw new GhError(`gh ${args.slice(0, 2).join(' ')} was not run: ${(error as Error).message}`)
+      throw new GhError(`gh ${args.slice(0, 2).join(' ')} was not run: ${messageOf(error)}`, undefined, { cause: error })
     }
   }
   return new Promise((resolve, reject) => {
@@ -94,14 +99,22 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
     // Wrapped, because `gh` missing from PATH rejects with a raw ENOENT, and a caller that
     // discriminates on GhError to tell a read that did not happen from a fault of its own
     // cannot see one through that.
-    child.on('error', (error) => reject(new GhError(`gh could not be run: ${error.message}`)))
-    child.on('close', (code) => {
+    child.on('error', (error: NodeJS.ErrnoException) =>
+      reject(
+        new GhError(`gh could not be run: ${error.message}`, undefined, {
+          cause: error,
+          ...(error.code === undefined ? {} : { code: error.code }),
+        }),
+      ),
+    )
+    child.on('close', (code, signal) => {
       if (code === 0) resolve(stdout)
       else
         reject(
           new GhError(
             `gh ${args.slice(0, 2).join(' ')} failed: ${stderr.trim() || `exited ${code}`}`,
             statusFrom(stderr),
+            endedAs({ exit: code, signal }),
           ),
         )
     })
@@ -114,8 +127,8 @@ export async function gh<T = unknown>(args: readonly string[], input?: string): 
   if (stdout.trim() === '') return null as T
   try {
     return JSON.parse(stdout) as T
-  } catch {
-    throw new GhError(`gh returned unparseable output: ${stdout.slice(0, 200)}`)
+  } catch (error) {
+    throw new GhError(`gh returned unparseable output: ${stdout.slice(0, 200)}`, undefined, { cause: error })
   }
 }
 
