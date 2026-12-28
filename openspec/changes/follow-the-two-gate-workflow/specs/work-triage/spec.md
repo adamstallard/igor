@@ -40,15 +40,16 @@ holds for every handoff that defers the item, whatever failure caused it.
   nothing and replied to nothing on the artifact, so that the approval that started it is still
   actionable
 - **THEN** the item stays deferred until a person with write access replies on the item or
-  edits it, or someone submits an actionable review on the artifact after the handoff
+  edits it, a person hands it to the Igor, or someone submits an actionable review on the
+  artifact after the handoff
 
-### Requirement: The question about a merged specification is answered only with write access
+### Requirement: What answers the question about a merged specification
 
 Where an item is deferred by the Igor's question whether to build a specification merged without
-an approval, three requirements of `two-phase-workflow` SHALL say what lifts the deferral: *Only
-a person with write access restarts an item whose spec merged unapproved*, *Neither a stop nor
-an edit restarts an item whose spec merged unapproved* and *A hand-over is the go for a spec
-merged unapproved*. They hold whatever *Only a writer answers a deferral* says of an edit.
+an approval, three requirements of `two-phase-workflow` SHALL say what lifts it: *A reply to
+the merged-spec question needs write access*, *Neither a stop nor an edit restarts an item whose
+spec merged unapproved* and *A hand-over is the go for a spec merged unapproved*. A writer's edit
+does not, although *Only a writer answers a deferral* lets it answer others.
 
 #### Scenario: An edit to the item leaves the question standing
 

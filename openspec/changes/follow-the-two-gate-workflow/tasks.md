@@ -137,11 +137,12 @@ Code is cited by file and name; line numbers drift.
       `actionableReview` returns nothing. `universalSkip` (5.2) then lets no item through on
       account of a review, and the deferral lift of 5.7 never applies. Do not change
       `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
-- [ ] 5.10 *The question about a merged specification is answered only with write access*
+- [ ] 5.10 *What answers the question about a merged specification*
       (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the question
       of task 10.3 until a person whom task 4.1's permission read finds to have write access
-      comments on the item, or hands the item to the Igor as 10.3 reads a hand-over. No other
-      comment and no edit lifts that deferral. Tests for each of the requirement's scenarios
+      comments on the item, other than with a stop (10.4), or any person hands the item to the
+      Igor as 10.3 reads a hand-over. No other comment and no other edit lifts that deferral.
+      Tests for each of the requirement's scenarios
 
 ## 6. Phase one
 
@@ -357,9 +358,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.3 *A spec pull request merged without an approval defers its item* and *A hand-over
       is the go for a spec merged unapproved*: where the merged artifact carried no actionable
       approval, read the item's holder field as `work-claiming`'s hand-over check reads it,
-      and read who made the hand-over from the item's timeline. Where the field names the Igor,
-      task 4.1 finds that the person who put it there has write access, and the timeline dates
-      the hand-over after the artifact's merge (before the Igor's question or after it),
+      and read who made the hand-over, and when, from the item's timeline. Do not check whether
+      that person has write access. Where the field names the Igor, a person put it there, and
+      the timeline dates the hand-over after the artifact's merge (before the Igor's question or after it),
       nothing more is asked and the item is not deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
       approval and there is no such hand-over, as where the label is older than the merge,
@@ -369,7 +370,7 @@ Code is cited by file and name; line numbers drift.
       deferred. So that text a worker wrote cannot carry the line, remove it from every other
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
-- [ ] 10.4 *Only a person with write access restarts an item whose spec merged unapproved* and
+- [ ] 10.4 *A reply to the merged-spec question needs write access* and
       *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment on
       the item after the question restarts the item only where its author is not a `Bot`
       account and has write access, read by the permission read of task 4.1. That comment makes the

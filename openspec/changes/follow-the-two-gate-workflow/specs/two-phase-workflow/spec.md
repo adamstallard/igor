@@ -1721,22 +1721,23 @@ on the item, not from a stored record.
 - **WHEN** the Igor's question is already among the item's comments, and its record of the
   deferral is lost
 - **THEN** the Igor posts no second question
-- **AND** the item stays unworked until a person with write access replies on it
+- **AND** the item stays unworked until a person with write access replies on it, other than with
+  a stop, or a person hands it to the Igor
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
-Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person
-with write access has since handed the item to the Igor through the item's holder field (on
-GitHub, by adding the Igor's label), the Igor SHALL NOT ask on the item, and SHALL lift the deferral of a
-question already asked. The item's next run SHALL be phase two, as *A spec pull request merged
-with its approval is built unasked* has it. A hand-over from before the merge SHALL start
-nothing.
+Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person,
+with or without write access, then hands the item to the Igor through its holder field (on
+GitHub, by adding the Igor's label), the item's next run SHALL be phase two, on a fresh branch
+named as *A spec pull request merged with its approval is built unasked* names it. Where the
+Igor has not yet asked, it SHALL NOT ask. A hand-over from before the merge SHALL start nothing
+after it.
 
 #### Scenario: A hand-over is the go for a spec merged unapproved
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and a
-  person with write access adds the Igor's label to the item after the merge and before the
-  Igor has asked
+  person, with or without write access, adds the Igor's label to the item after the merge and
+  before the Igor has asked
 - **THEN** the Igor asks nothing and the item is not deferred
 - **AND** the next run on the item is phase two on a fresh branch from the merged artifact's
   base branch, named with the suffix `-build`
@@ -1744,31 +1745,25 @@ nothing.
 #### Scenario: A hand-over made after the question starts the build
 
 - **WHEN** the Igor has asked on an item whether to build its merged specification, and a person
-  with write access then hands the item to the Igor through its holder field
-- **THEN** the next run on the item is phase two
+  then hands the item to the Igor through its holder field
+- **THEN** the next run on the item is phase two, even where the person has no write access, as
+  `work-triage`'s *A hand-over needs no write access to answer a deferral* has it
 
 #### Scenario: A hand-over from before the merge starts nothing
 
-- **WHEN** a person with write access added the Igor's label to an item before its phase-one
-  artifact was written, the label is still there, and the artifact is merged carrying no
-  actionable approval
+- **WHEN** a person added the Igor's label to an item before its phase-one artifact was
+  written, the artifact is merged carrying no actionable approval, and nobody removes the label
+  and adds it again after the merge
 - **THEN** the Igor asks its question once, and the item is deferred
 
-#### Scenario: A hand-over by someone without write access starts nothing
-
-- **WHEN** a person with triage access, which lets them add labels, and no write access adds the
-  Igor's label to the item after the merge
-- **THEN** that hand-over starts no build, and the Igor asks its question once, as where nobody
-  handed the item over
-
-### Requirement: Only a person with write access restarts an item whose spec merged unapproved
+### Requirement: A reply to the merged-spec question needs write access
 
 Where the Igor has asked on an item whether to build its merged specification, the item's next
 run SHALL be phase two, on a fresh branch named as *A spec pull request merged with its
 approval is built unasked* names it, once a person with write access replies, that is, comments
 on the item after the question, as `work-triage`'s *Only a writer answers a deferral* has it.
-After anyone else's reply, a `Bot` account's included, the item SHALL NOT be
-worked, and the Igor SHALL ask nothing more.
+Anyone else's reply, a `Bot` account's included, SHALL start nothing, and the Igor SHALL ask
+nothing more.
 
 #### Scenario: A reply from a person with write access restarts it
 
