@@ -15,8 +15,8 @@ import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  CARRIED_SHARE, discover, EMPTY_STATE, freshCandidates, loadDiscoveryState, MAX_CARRIED, saveDiscoveryState,
-  settleSource, settleState, sourceKey, type ShedCandidate,
+  CARRIED_SHARE, discover, EMPTY_STATE, freshCandidates, loadDiscoveryState, MAX_CARRIED, settle,
+  sourceKey, updateDiscoveryState, type ShedCandidate,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
@@ -863,7 +863,7 @@ export interface CycleReport {
 export interface Settled {
   /**
    * Candidates given up because their source carries as many as it may. None is triaged again until
-   * its item changes.
+   * its item changes, unless another of the role's queries still offers it.
    */
   shed: ShedCandidate[]
   /** Set only if the `shed` candidates could not be recorded on the state branch, and says why. */
@@ -876,7 +876,8 @@ export function settledLines(settled: Settled | undefined): string[] {
   return [
     ...settled.shed.map((s) =>
       `! stopped carrying ${s.item}: triage calls about it failed, and its source carries only the ${MAX_CARRIED} ` +
-        'that began failing most recently. It is not triaged again until it changes'),
+        "that began failing most recently. Unless another of this role's queries still offers it, it is not " +
+        'triaged again until it changes'),
     ...(settled.failure === undefined ? [] : [`! ${failureLine(settled.failure)}`]),
   ]
 }
@@ -1004,41 +1005,45 @@ export async function planCycle(
   // of the calls, and new candidates get the rest. An item one source carries and another offers as new
   // is new, since the second source's mark still has to wait for it.
   const carriedOnly = new Set<string>()
-  // One item can match two of the role's queries, and gets one call, about its latest version: the
-  // queries run one after another, and an edit can land between them.
-  const latest = new Map<string, number>()
-  const offers = results.map((result) => {
-    const fresh =
+  // The copy of each item that everything below judges. An item can match two of the role's queries,
+  // which run one after another, so an edit between them leaves two versions. Of two copies with the
+  // same `updatedAt` the one read later is used. They can differ: two edits can fall in one second, and
+  // GitHub working out whether an item's pull request merges does not change `updatedAt`.
+  const latest = new Map<string, Candidate>()
+  for (const c of results.flatMap((result) => result.candidates)) {
+    const other = latest.get(c.id)
+    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) latest.set(c.id, c)
+  }
+  /** Swaps each candidate for the copy in `latest`, and drops it where that copy is of a later version, which the source that returned it offers. */
+  const current = (offered: readonly Candidate[]): Candidate[] =>
+    offered.flatMap((c) => {
+      const last = latest.get(c.id)
+      return last !== undefined && instant(c.updatedAt) === instant(last.updatedAt) ? [last] : []
+    })
+  // The search for this Igor's pull requests that stopped merging covers everything the queries
+  // returned, not only what the watermark let through. A pull request stops merging when its base
+  // moves, which does not change its issue's `updatedAt` — `main` advanced eight commits under #21 and
+  // the issue's never moved — so the mark has usually passed the issue. The mark exists to avoid paying
+  // for a model call again, and this makes none.
+  //
+  // Done for every source before any is screened, because an item being caught up is not offered to triage.
+  const catchingUp = new Set<string>()
+  for (const candidate of latest.values()) {
+    const artifact = staleOwnArtifact(candidate, options.identity)
+    if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
+    catchingUp.add(candidate.id)
+    report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
+  }
+  for (const result of results) {
+    const offered =
       options.sinceDays === undefined
         ? result.fresh
         : freshCandidates(result.candidates, undefined, now, options.sinceDays)
+    const fresh = current(offered)
     // Offered although the mark has passed them, and screened like the rest: the lane or the item's
-    // state may have changed since the call failed. An edited one is in `fresh` already.
-    const seen = new Set(fresh.map((c) => c.id))
-    const carried = result.candidates.filter((c) => result.carrying.includes(c.id) && !seen.has(c.id))
-    for (const { id, updatedAt } of [...fresh, ...carried]) {
-      latest.set(id, Math.max(instant(updatedAt), latest.get(id) ?? -Infinity))
-    }
-    return { result, fresh, carried }
-  })
-  const isLatest = (c: Candidate): boolean => instant(c.updatedAt) === latest.get(c.id)
-  // Read over everything the query returned rather than over what the watermark let through.
-  // A base moving does not touch the item it came from — `main` advanced eight commits under
-  // #21 and the issue's `updatedAt` never moved — so a stale artifact sits below the mark and
-  // would never be looked at again. The mark exists to avoid re-paying for a model call, and
-  // this costs none: the data is already on the page discovery fetched.
-  const catchingUp = new Set<string>()
-  for (const { result, ...offered } of offers) {
-    for (const candidate of result.candidates) {
-      const artifact = staleOwnArtifact(candidate, options.identity)
-      if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
-      if (catchingUp.has(candidate.id)) continue
-      catchingUp.add(candidate.id)
-      report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
-    }
-
-    const fresh = offered.fresh.filter(isLatest)
-    const carried = offered.carried.filter(isLatest)
+    // state may have changed since the call failed. An edited one is in `offered` already.
+    const seen = new Set(offered.map((c) => c.id))
+    const carried = current(result.candidates.filter((c) => result.carrying.includes(c.id) && !seen.has(c.id)))
     report.carried += carried.length
 
     const screened = screen(role.lane, [...fresh, ...carried], options.identity, holding)
@@ -1269,7 +1274,8 @@ export async function planCycle(
     // The watermark is a timestamp per source: discovery reconsiders only items whose `updatedAt`
     // is after it. Saving it decides which items the next cycle sees again.
     //
-    // A look-back (`sinceDays`) reads deliberately behind the stored mark, so it saves no mark.
+    // A look-back (`sinceDays`) saves nothing: it offers items the mark has already passed, and is not
+    // meant to change where the next ordinary cycle starts.
     //
     // An item skipped only for now, by a cooldown or an outage, holds the mark below its `updatedAt`. A
     // cooldown ends with the clock and an outage with the tracker's recovery, and neither edits
@@ -1284,7 +1290,7 @@ export async function planCycle(
     // caller takes it. A caller that may stop before taking every one, because the budget ran out or
     // the role met a condition that stops it, saves the state itself (`markAfterWork`) and names the ones it never took.
     //
-    // `settleSource` applies these rules, and lists the exceptions to them.
+    // `settle` applies these rules, and lists the exceptions to them.
     //
     // Settled per source, because each source has its own mark: what triage decided about another
     // source's items says nothing about how far this source's mark may move.
@@ -1306,19 +1312,14 @@ export async function planCycle(
           // cooldown ends, and the entry of that skip has no `held` to say it is temporary.
           ...ids(report.skipped.filter((s) => s.held !== true && !catchingUp.has(s.candidate.id))),
         ]),
-        decided: new Set(ids(report.verdicts)),
+        decided: new Map(report.verdicts.map((v) => [v.candidate.id, v.candidate.updatedAt])),
         failed,
         unasked: new Set(ids(report.untriaged).filter((id) => !failed.has(id))),
       }
       // Onto the file as it stands now, not as the cycle read it. It holds every role's sources,
       // and a cycle settled hours after it read the file would otherwise put back the older marks
       // of every source other roles saved meanwhile.
-      const current = await loadDiscoveryState(deps.destination, 'refuse')
-      const { state, shed } = settleState(
-        current,
-        results.map((result) => settleSource(result, outcomes, current)),
-      )
-      await saveDiscoveryState(deps.destination, state)
+      const { shed } = await updateDiscoveryState(deps.destination, (file) => settle(file, results, outcomes))
       if (shed.length === 0) return { shed }
       // A row of its own: what is shed is known only once the state is saved, which for a caller
       // that works the cycle's items first is after the cycle's row was written.

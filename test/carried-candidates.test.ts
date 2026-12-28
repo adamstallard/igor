@@ -357,6 +357,15 @@ describe('when a carried candidate stops being carried', () => {
     expect(markOf()).toBeGreaterThanOrEqual(Date.parse(ago(50)))
   })
 
+  it('is not passed by a cycle that got no answer when it first read the state, and so did not look back to it', async () => {
+    const days = 24 * 60
+    stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(9 * days) } } })
+    failing.firstRead = true
+    const found = one(issue(1, 8 * days), issue(2, days))
+    await cycle(found)
+    expect((await cycle(found)).asked).toContain(1)
+  })
+
   it('clears where another process began to carry it during the cycle that skipped it', async () => {
     await cycle(one(issue(1, 50), issue(2, 40)), 'skip', {
       tracker: {
@@ -407,6 +416,29 @@ describe('when a carried candidate stops being carried', () => {
     },
   )
 
+  // The other process leaves the mark at or above #1, so it dealt with the version this cycle holds.
+  it.each<[string, Answer, number]>([
+    ['updated before the mark, and its call fails', 'fail', 40],
+    ['updated before the mark, and its call is never made', 'unmade', 40],
+    ['updated at the mark, and its call fails', 'fail', 50],
+    ['updated at the mark, and its call is never made', 'unmade', 50],
+  ])('stays cleared where another process decided about it meanwhile: %s', async (_what, answer, mark) => {
+    const lastSeen = ago(mark)
+    stored.set('discovery.json', {
+      watermarks: { [sourceKey(ONE)]: { lastSeen } }, carried: { [sourceKey(ONE)]: [id(1)] },
+    })
+    await cycle(one(issue(1, 50)), answer, {
+      tracker: {
+        commentsSince: async () => {
+          stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen } } })
+          return []
+        },
+      },
+    })
+    expect(carriedOf()).toEqual([])
+    expect((await cycle(one(issue(1, 50)))).asked).toEqual([])
+  })
+
   it('is not reported lost at the bound where the mark is still below it', async () => {
     await carryOne()
     const found = one(issue(3, 30), issue(4, 29), issue(5, 28), issue(6, 20), issue(7, 10), issue(1, 5))
@@ -423,6 +455,19 @@ describe('when a carried candidate stops being carried', () => {
     })
     expect(carriedOf()).toEqual([9, 1, 2].map(id))
     expect(report.settled?.shed).toEqual([])
+  })
+
+  it('is judged on its later version where the tracker returned it twice, edited in between', async () => {
+    const found = one(issue(1, 50), issue(2, 40), issue(1, 5))
+    await cycle(found, { 1: 'fail' })
+    expect(carriedOf()).toEqual([])
+    // #2 is not asked about again, so the mark was not moved back below #1's older version.
+    expect((await cycle(one(issue(2, 40), issue(1, 5)))).asked).toEqual([1])
+  })
+
+  it('is judged as last read where the tracker returned it twice, edited in between within one second', async () => {
+    const { asked } = await cycle(one(issue(1, 50), issue(1, 50, { state: 'closed' })))
+    expect(asked).toEqual([])
   })
 
   it('saves nothing over a file it could not read, so no other mark or carried candidate is lost', async () => {
@@ -503,6 +548,24 @@ describe('the bound on carried candidates', () => {
     const { report } = await cycle(found, { 1: 'fail', 2: 'fail', 3: 'fail', 4: 'fail' })
     expect(carriedOf()).toEqual([2, 3, 4].map(id))
     expect(report.settled?.shed).toEqual([{ item: id(1), source: sourceKey(ONE) }])
+  })
+
+  it("does not call one it sheds lost where another of the role's queries still offers it", async () => {
+    const found = { [ONE.query]: [1, 2, 3, 4, 5].map((n) => issue(n, 50 - n)), [TWO.query]: [issue(1, 49)] }
+    const { report } = await cycle(found, { 1: 'fail', 2: 'fail', 3: 'fail', 4: 'fail' })
+    expect(settledLines(report.settled)).toEqual([
+      expect.stringMatching(/Unless another of this role's queries still offers it, it is not triaged again/),
+    ])
+    expect((await cycle(found)).asked).toContain(1)
+  })
+
+  it('reports one it sheds that was updated at the same time as the mark, since nothing offers it again', async () => {
+    const found = one(...[1, 2, 3, 4, 5].map((n) => issue(n, 50)))
+    const { report } = await cycle(found, { 1: 'fail', 2: 'fail', 3: 'fail', 4: 'fail' })
+    // All of them tie, so which one is shed is left open.
+    expect(report.settled?.shed).toHaveLength(1)
+    const shed = report.settled!.shed.map((s) => s.item)
+    expect((await cycle(found)).asked.sort()).toEqual([1, 2, 3, 4].filter((n) => !shed.includes(id(n))))
   })
 
   // @scenario work-discovery: The bound sheds what has been carried longest
@@ -610,6 +673,49 @@ describe('the share of triage calls carried candidates take', () => {
     // The edit also changed its label, so from now on it matches only the second query.
     await cycle({ [ONE.query]: [], [TWO.query]: [issue(1, 5, { body: 'edited' })] }, 'skip', { options: { triage } })
     expect(asked).toEqual(['edited'])
+  })
+
+  it('is judged as last read where it was edited between two queries within one second', async () => {
+    const found = { [ONE.query]: [issue(1, 50)], [TWO.query]: [issue(1, 50, { state: 'closed' })] }
+    const { asked, report } = await cycle(found, 'proceed')
+    expect(asked).toEqual([])
+    expect(report.toClaim).toEqual([])
+    const bodies: string[] = []
+    const edited = { [ONE.query]: [issue(2, 40, { body: 'old' })], [TWO.query]: [issue(2, 40, { body: 'new' })] }
+    await cycle(edited, 'skip', { options: { triage: async (cs) => {
+      bodies.push(...cs.map((c) => c.body))
+      return { results: [], failures: [], costUsd: 0, costUnreported: 0 }
+    } } })
+    expect(bodies).toEqual(['new'])
+  })
+
+  /** #1, with an open pull request that this Igor made. `mergeable` says whether it conflicts with its base. */
+  const withWork = (minutes: number, mergeable: string, over: Partial<Candidate> = {}): Candidate =>
+    issue(1, minutes, {
+      inFlight: { ref: 'o/r#9', branch: 'igor/1', base: 'main', author: 'igor-bot', state: 'open', mergeable }, ...over,
+    } as never)
+
+  it('is only caught up where just the later of two queries saw that its pull request conflicts', async () => {
+    // GitHub works out whether a pull request merges only once asked, and that does not change the item's `updatedAt`.
+    const { asked, report } = await cycle(
+      { [ONE.query]: [withWork(20, 'unknown')], [TWO.query]: [withWork(20, 'conflicting')] }, 'proceed')
+    expect(report.toCatchUp.map((c) => c.candidate.native)).toEqual(['1'])
+    expect(asked).toEqual([])
+    expect(report.toClaim).toEqual([])
+  })
+
+  it('is not caught up where another Igor took it between two queries', async () => {
+    const { report } = await cycle({
+      [ONE.query]: [withWork(20, 'conflicting')], [TWO.query]: [withWork(10, 'conflicting', { holders: ['igor:other'] })],
+    })
+    expect(report.toCatchUp).toEqual([])
+  })
+
+  it('does not count as decided the older version of an item judged on a newer one', async () => {
+    // #1 and #2 tie in the first query. #1 is edited before the second, and #2's call is never made.
+    const found = { [ONE.query]: [issue(1, 50), issue(2, 50)], [TWO.query]: [issue(1, 40)] }
+    await cycle(found, { 2: 'unmade' })
+    expect((await cycle(found)).asked).toContain(2)
   })
 
   it('gives an item two queries return one call, and counts it as new where one of them never carried it', async () => {

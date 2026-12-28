@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
 import { messageOf } from './failure.js'
+import { GhError } from './gh.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -13,9 +14,9 @@ import { readState, writeState } from './state.js'
  */
 
 /**
- * How far into a source's items Igor has read. The time of the run is left out, because it would change
- * the state on every cycle, and `saveDiscoveryState` commits only where something changed. When the run happened is a property of the run,
- * and belongs in its record rather than in the cache.
+ * How far into a source's items Igor has read. The time of the run is left out, because it differs every
+ * cycle, and a state that differs is committed: every cycle would add a commit. When the run happened
+ * belongs in the run's record.
  */
 export interface Watermark {
   /** Most recent `updatedAt` seen from this source. */
@@ -121,7 +122,10 @@ export function nextWatermark(
 export interface SourceResult {
   source: Source
   key: string
-  /** Everything the query returned, before the watermark, so no caller re-runs the search. */
+  /**
+   * Everything the query returned, whether or not the watermark lets it through, so no caller re-runs
+   * the search. Each item is here once, at its latest version.
+   */
   candidates: Candidate[]
   returned: number
   /** What the watermark let through, and what triage will therefore consider. */
@@ -135,6 +139,20 @@ export interface SourceResult {
   at: string
 }
 
+/**
+ * One copy of each item: its latest version. A search reads its pages one after another, so an item
+ * edited meanwhile can be on two of them, in two versions. Of two copies with the same `updatedAt` the
+ * one read later is kept: two edits within one second get the same `updatedAt`, so the copies can differ.
+ */
+function latestVersions(candidates: readonly Candidate[]): Candidate[] {
+  const latest = new Map<string, Candidate>()
+  for (const c of candidates) {
+    const other = latest.get(c.id)
+    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) latest.set(c.id, c)
+  }
+  return [...latest.values()]
+}
+
 export async function discoverSource(
   tracker: Tracker,
   source: Source,
@@ -144,14 +162,15 @@ export async function discoverSource(
   const key = sourceKey(source)
   const previous = state.watermarks[key]
   let cutOff = false
-  const candidates = await tracker.search(source, () => {
+  const returned = await tracker.search(source, () => {
     cutOff = true
   })
+  const candidates = latestVersions(returned)
   return {
     source,
     key,
     candidates,
-    returned: candidates.length,
+    returned: returned.length,
     fresh: freshCandidates(candidates, previous, now),
     watermark: nextWatermark(candidates, previous, now),
     carrying: state.carried?.[key] ?? [],
@@ -223,7 +242,7 @@ export function advance(state: DiscoveryState, results: readonly SourceResult[])
   return { ...state, watermarks }
 }
 
-/** What became of the candidates a cycle offered, as ids. A candidate is in at most one of the last three. */
+/** What became of the candidates a cycle offered, by id. A candidate is in at most one of the last three. */
 export interface Outcomes {
   /**
    * Either skipped only until time passes or the tracker answers, or approved by triage and not
@@ -235,126 +254,162 @@ export interface Outcomes {
    * change to the item can end, such as being closed.
    */
   finished: ReadonlySet<string>
-  /** Triage gave a verdict, whichever it was. */
-  decided: ReadonlySet<string>
+  /** Triage gave a verdict, whichever it was. Each id has the `updatedAt` of the version it was about. */
+  decided: ReadonlyMap<string, string>
   /** A triage call was made and failed. */
   failed: ReadonlySet<string>
   /** Reached the model stage, and no call was made. */
   unasked: ReadonlySet<string>
 }
 
-/** One source at the end of a cycle: where its mark goes, and which ids it starts and stops carrying. */
-export interface SettledSource {
-  result: SourceResult
-  /** Oldest `updatedAt` first, which is the order the bound gives them up in. */
-  starting: string[]
-  stopping: ReadonlySet<string>
-}
-
-/**
- * Decides a source's mark and its carried candidates together, because each depends on the other:
- * a failed candidate is carried exactly where the mark passes it.
- *
- * - **Waiting and unasked** candidates hold the mark, since nothing else would bring them back. An
- *   unasked one updated at the same instant as a decided one does not, and is dropped until its item
- *   changes: a mark below both would triage the decided one again every cycle.
- * - **Failed** ones hold it only where they are newer than every decided one. Then the whole tail
- *   failed, as in a provider outage, which can fail more candidates than may be carried.
- * - **Carried** ones never hold it, whatever happened to them. The mark has already passed them, and
- *   moving it back below them would triage again everything decided since.
- *
- * `state` is the file as it stands when the cycle saves, and it alone says what is carried. It can
- * differ from what the cycle read at its start, because that read got no answer or because another
- * process has saved since. An item this cycle read as carried may then be missing from the file. Where
- * the file's mark is below the item's `updatedAt`, the other process decided about an older version,
- * so the item counts as new here: if it did not, nothing would triage the current version.
- */
-export function settleSource(result: SourceResult, outcomes: Outcomes, state: DiscoveryState): SettledSource {
-  const carrying = new Set(state.carried?.[result.key])
-  const passed = instant(state.watermarks[result.key]?.lastSeen ?? '')
-  const decided = new Set(result.candidates.filter((c) => outcomes.decided.has(c.id)).map((c) => instant(c.updatedAt)))
-  const newestDecided = Math.max(-Infinity, ...decided)
-  const read = new Set(result.fresh.map((c) => c.id))
-  const passable = result.candidates.filter((c) =>
-    !carrying.has(c.id) &&
-    (read.has(c.id) || (result.carrying.includes(c.id) && !(instant(c.updatedAt) <= passed))))
-  const holds = (c: Candidate): boolean =>
-    outcomes.waiting.has(c.id) ||
-    (outcomes.unasked.has(c.id) && !decided.has(instant(c.updatedAt))) ||
-    (outcomes.failed.has(c.id) && instant(c.updatedAt) > newestDecided)
-  const [settled = result] = heldBelow([result], new Set(passable.filter(holds).map((c) => c.id)))
-
-  const mark = instant(settled.watermark.lastSeen)
-  const starting = passable
-    .filter((c) => outcomes.failed.has(c.id) && instant(c.updatedAt) <= mark)
-    .sort((a, b) => instant(a.updatedAt) - instant(b.updatedAt))
-    .map((c) => c.id)
-  const returned = new Set(result.candidates.map((c) => c.id))
-  // An item missing from the result stops being carried only if this cycle read it as carried. If
-  // another process added it later, the search may have run before the item matched the query.
-  const gone = result.cutOff ? [] : result.carrying.filter((id) => !returned.has(id))
-  return { result: settled, starting, stopping: new Set([...outcomes.finished, ...gone]) }
-}
-
-/**
- * A candidate dropped because its source carried too many, whose `updatedAt` the mark has passed, and
- * the key of that source.
- */
+/** A candidate that is no longer carried, because its source had more than `MAX_CARRIED`, and that the mark has passed. */
 export interface ShedCandidate {
+  /** The candidate's id. */
   item: string
+  /** The source's key. */
   source: string
 }
 
 /**
- * Folds settled sources into the state to persist, and names what the bound shed. The ids are
- * changed on the state as it stands rather than replaced with what the cycle read, so one that
- * another process began to carry meanwhile is kept.
+ * Works out the state file after a cycle, and which candidates `MAX_CARRIED` made it stop carrying.
+ *
+ * `file` is the content the file has when the cycle saves. It can differ from what the cycle read at
+ * its start, because that read got no answer or because another process has saved since. So the marks and the
+ * carried ids are taken from `file`, and only the cycle's own changes are made to them. This does no
+ * I/O, so that a save can call it again where another process wrote the file first.
  */
-export function settleState(
-  state: DiscoveryState,
-  settled: readonly SettledSource[],
+export function settle(
+  file: DiscoveryState,
+  results: readonly SourceResult[],
+  outcomes: Outcomes,
 ): { state: DiscoveryState; shed: ShedCandidate[] } {
-  const shed: ShedCandidate[] = []
-  const lists: Record<string, readonly string[]> = { ...state.carried }
-  for (const { result, starting, stopping } of settled) {
-    const kept = (lists[result.key] ?? []).filter((id) => !stopping.has(id))
-    // A tracker can return one item twice, on two pages, and it takes one place.
-    const next = [...new Set([...kept, ...starting])]
-    const over = Math.max(0, next.length - MAX_CARRIED)
-    // A dropped candidate whose item was edited can be newer than the mark. The next cycle offers it
-    // without its being carried, so it is not reported as lost.
-    const mark = instant(result.watermark.lastSeen)
-    const above = new Set(result.candidates.filter((c) => instant(c.updatedAt) > mark).map((c) => c.id))
-    for (const item of next.slice(0, over)) {
-      if (!above.has(item)) shed.push({ item, source: result.key })
-    }
-    lists[result.key] = next.slice(over)
-  }
-  const { carried: _replaced, ...marks } = advance(state, settled.map((s) => s.result))
+  const settled = results.map((result) => settleSource(file, result, outcomes))
+  const { carried: _replaced, ...marks } = advance(file, settled.map((s) => s.result))
+  const lists = { ...file.carried, ...Object.fromEntries(settled.map((s) => [s.result.key, s.carried])) }
   const carried = Object.fromEntries(Object.entries(lists).filter(([, ids]) => ids.length > 0))
-  return { state: { ...marks, ...(Object.keys(carried).length === 0 ? {} : { carried }) }, shed }
+  return {
+    state: { ...marks, ...(Object.keys(carried).length === 0 ? {} : { carried }) },
+    shed: settled.flatMap((s) => s.shed),
+  }
+}
+
+/**
+ * Decides one source's mark and its carried candidates together, because each depends on the other:
+ * a failed candidate is carried exactly where the mark passes it.
+ *
+ * - **Waiting and unasked** candidates hold the mark, since nothing else would bring them back. The
+ *   exception is an unasked one updated at the same instant as a decided one. It is dropped until its
+ *   item changes, because a mark below both would triage the decided one again every cycle.
+ * - **Failed** ones hold it only where they are newer than every decided one. That is what a provider
+ *   outage looks like, and it can fail more candidates than may be carried, so carrying them would lose some.
+ * - **Missed** ones, which the cycle did not offer although the file's mark has not passed them, hold it.
+ * - **Carried** ones never hold it, whatever happened to them. The mark has already passed them, and
+ *   moving it back below them would triage again everything decided since.
+ */
+function settleSource(
+  file: DiscoveryState,
+  result: SourceResult,
+  outcomes: Outcomes,
+): { result: SourceResult; carried: string[]; shed: ShedCandidate[] } {
+  const listed = file.carried?.[result.key] ?? []
+  const passed = instant(file.watermarks[result.key]?.lastSeen ?? '')
+  const fresh = new Set(result.fresh.map((c) => c.id))
+  // The candidates that may hold the mark or start being carried. One that this cycle read as carried
+  // can be missing from the file, because another process decided about it. If the candidate's
+  // `updatedAt` is after the file's mark, that process decided about an older version. The candidate is
+  // then included, since otherwise nothing would triage its current version.
+  const open = result.candidates.filter((c) =>
+    !listed.includes(c.id) &&
+    (fresh.has(c.id) || (result.carrying.includes(c.id) && !(instant(c.updatedAt) <= passed))))
+
+  // A cycle that got no answer when it first read the file ran as a first run, which offers only what
+  // was updated in the last `COLD_START_DAYS`. If the file's mark is older than that, `missed` is the
+  // items updated after the mark but before those days, which the cycle did not offer.
+  const missed = result.coldStart && file.watermarks[result.key] !== undefined
+    ? result.candidates.filter((c) => !listed.includes(c.id) && !fresh.has(c.id) && instant(c.updatedAt) > passed)
+    : []
+
+  // Compared by version, because an item edited between two of the role's queries was judged on the
+  // version the second one returned. This source may hold the older version, which nobody decided about.
+  const decided = new Set(result.candidates
+    .filter((c) => outcomes.decided.get(c.id) === c.updatedAt)
+    .map((c) => instant(c.updatedAt)))
+  const newestDecided = Math.max(-Infinity, ...decided)
+  const holds = (c: Candidate): boolean =>
+    outcomes.waiting.has(c.id) ||
+    (outcomes.unasked.has(c.id) && !decided.has(instant(c.updatedAt))) ||
+    (outcomes.failed.has(c.id) && instant(c.updatedAt) > newestDecided)
+  const [settled = result] = heldBelow([result], new Set([...open.filter(holds), ...missed].map((c) => c.id)))
+  const mark = instant(settled.watermark.lastSeen)
+
+  // An item missing from the result stops being carried only if this cycle read it as carried. If
+  // another process added it later, the search may have run before the item matched the query.
+  const returned = new Set(result.candidates.map((c) => c.id))
+  const gone = new Set(result.cutOff ? [] : result.carrying.filter((id) => !returned.has(id)))
+  const starting = open
+    .filter((c) => outcomes.failed.has(c.id) && instant(c.updatedAt) <= mark)
+    .sort((a, b) => instant(a.updatedAt) - instant(b.updatedAt))
+  const carried = [
+    ...listed.filter((id) => !outcomes.finished.has(id) && !gone.has(id)),
+    ...starting.map((c) => c.id),
+  ]
+  const over = carried.splice(0, Math.max(0, carried.length - MAX_CARRIED))
+  // A candidate whose item was edited can be newer than the mark. The next cycle then offers it as new,
+  // so it is not lost and is left out of `shed`.
+  const above = new Set(result.candidates.filter((c) => instant(c.updatedAt) > mark).map((c) => c.id))
+  return {
+    result: settled,
+    carried,
+    shed: over.filter((id) => !above.has(id)).map((item) => ({ item, source: result.key })),
+  }
 }
 
 export const EMPTY_STATE: DiscoveryState = { watermarks: {} }
 
-/**
- * Absent state is a cold start, not an error — the branch may not exist yet, or may be gone.
- *
- * Pass `refuse` to throw where GitHub gave no answer about the file. The file holds every role's marks and
- * carried candidates, so a caller that will write it back must not take an outage for an empty file.
- */
-export async function loadDiscoveryState(
-  repo: string,
-  unanswered: 'absent' | 'refuse' = 'absent',
-): Promise<DiscoveryState> {
-  const stored = await readState<DiscoveryState>(repo, STATE_PATH, undefined, unanswered)
-  return stored?.watermarks === undefined ? EMPTY_STATE : stored
+const stateOf = (stored: DiscoveryState | undefined): DiscoveryState =>
+  stored?.watermarks === undefined ? EMPTY_STATE : stored
+
+/** Absent state is a cold start, not an error — the branch may not exist yet, or may be gone. */
+export async function loadDiscoveryState(repo: string): Promise<DiscoveryState> {
+  return stateOf(await readState<DiscoveryState>(repo, STATE_PATH))
 }
 
+/** How many times a save is tried before it gives up, where other processes keep writing first. */
+const SAVE_TRIES = 5
+
 /**
- * Returns whether anything was actually written. Most cycles change nothing, and committing
- * regardless would fill the branch with empty commits.
+ * The statuses of a write that another process got ahead of: 422 where that process created the file,
+ * and otherwise 409.
  */
-export async function saveDiscoveryState(repo: string, state: DiscoveryState): Promise<boolean> {
-  return writeState(repo, STATE_PATH, state, 'Update discovery watermarks')
+const OVERTAKEN: readonly (number | undefined)[] = [409, 422]
+
+/**
+ * Replaces the state file with what `change` makes of its content, and returns what `change` returned.
+ *
+ * Every role keeps its marks and carried candidates in this one file, and any process may save at any
+ * moment. So where another process writes the file after this read it, nothing is overwritten:
+ * `change` is called again, on the content that process wrote.
+ *
+ * Throws where the file could not be read. Taking that for an empty file would lose every role's marks.
+ */
+export async function updateDiscoveryState<T extends { state: DiscoveryState }>(
+  repo: string,
+  change: (file: DiscoveryState) => T,
+): Promise<T> {
+  for (let tries = 1; ; tries += 1) {
+    const content = await readState<DiscoveryState>(repo, STATE_PATH, undefined, 'refuse')
+    const changed = change(stateOf(content))
+    try {
+      await writeState(repo, STATE_PATH, changed.state, 'Update discovery watermarks', undefined, { content })
+      return changed
+    } catch (error) {
+      const overtaken = error instanceof GhError && OVERTAKEN.includes(error.status)
+      if (overtaken && tries < SAVE_TRIES) continue
+      // An error does not prove that nothing was written: GitHub's answer can be lost after it made the
+      // write. If the file holds the new state, this succeeded. The caller needs `changed` then,
+      // because the file does not say which candidates were shed.
+      if (!overtaken && JSON.stringify(await readState(repo, STATE_PATH)) === JSON.stringify(changed.state)) return changed
+      throw error
+    }
+  }
 }
