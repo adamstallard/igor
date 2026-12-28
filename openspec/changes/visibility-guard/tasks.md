@@ -14,8 +14,9 @@
 - [ ] 1.1 Add `visibilityOf(repo)` to `src/github.ts`: `GET /repos/{owner}/{repo}` with the role's
       App installation token, returning `'public'`, `'private'` or `'internal'` from the
       `visibility` field, or failing where GitHub does not answer
-- [ ] 1.2 Add `mismatch(store, worked)`: true where the store is `public` and the worked
-      repository is `private` or `internal`
+- [ ] 1.2 Add `mismatch(store, worked)`: true where the worked repository ranks below the store,
+      in the order `private`, `internal`, `public`. The start check, the cycle's check, the check
+      before a claim and the check before a write all call it
 - [ ] 1.3 Leave `publicStore` out of the comparison. `isPublic` (`src/github.ts`, which reads a
       repository's `private` flag) and the `publicStore` setting keep their other readers
       (`src/propose.ts`, `src/wiring.ts`)
@@ -24,11 +25,18 @@
 
 - [ ] 2.1 In `actAsApp` (`src/cli.ts`), after `startApp`'s check that the App can act on every
       repository the role works, and before discovery, compare the
-      store with every repository in `role.sources`. On a mismatch, refuse to start, naming the
-      private repository and the store: through #82's refusal path (exit 78), for `igor serve`
-      and `igor run` alike
-- [ ] 2.2 A visibility read GitHub does not answer ends the start of `igor serve` or `igor run` as
-      #82's rule for an unanswered start check says (exit 1)
+      store with every repository that any role's sources name. On a mismatch, refuse to start,
+      naming the store and each less visible repository: through #82's refusal path (exit 78), for
+      `igor serve` and `igor run` alike. Read the other roles as `checkClaimingTracker`
+      (`src/role.ts`) does, passing over one that fails to resolve
+- [ ] 2.2 A visibility read of a source's repository that GitHub does not answer ends the start of
+      `igor serve` or `igor run` as #82's rule for an unanswered start check says (exit 1)
+- [ ] 2.3 A repository that only another role's sources name counts as `internal` where its read
+      gets a 404, and a refusal that rests on this says that GitHub answered with a 404
+- [ ] 2.4 Where the store's read returns no visibility, compare with the store as `public`. Where
+      the cause is one #82's *A start failed by an outage or a refused credential exits 1* covers
+      and the comparison then fails, the process exits 1 and says that the store's visibility could
+      not be read
 
 ## 3. The cycle
 
@@ -44,9 +52,9 @@
       key `repo:<owner>/<name>:visibility`, as #171's read-cleared kind: one failing read opens
       it. It stops no scope itself: the skip in 3.2, not the condition, keeps the repository's
       candidates from being worked
-- [ ] 3.5 The condition's report names the repository and the store, and its cure: make the store private
-      or the repository public
-
+- [ ] 3.5 The condition's report names the repository and the store, and its cure: make the store no
+      more visible than the repository, or the repository at least as visible as the store. It names
+      each visibility that would cure the mismatch, such as `private` for the store
 - [ ] 3.6 On `igor run <role> --claim <id>` (`src/cli.ts`), read the visibility of the store and of
       the item's repository before the claim. On a mismatch, or a read GitHub does not answer,
       claim nothing and print why
@@ -82,9 +90,22 @@
 ## 5. igor doctor
 
 - [ ] 5.1 Add the start check of 2.1 to `igor doctor`'s checks, invoked per role, never
-      re-implemented, with the role's App key for its reads. Without that key, report it unchecked
+      re-implemented, with the role's App key for its reads. Without that key, or where
+      GitHub does not answer one of its reads, report it unchecked. Report each less visible
+      repository once, naming every role whose sources name it
 
 ## 6. Tests
 
-- [ ] 6.1 Each scenario in `specs/visibility-guard/spec.md` has a test, with GitHub's
-      `visibility` answers stubbed: public, private, internal, and no answer
+- [ ] 6.1 Each scenario in this change's two spec deltas has a test, with GitHub's
+      `visibility` answers stubbed: public, private, internal, a 404, and no answer
+
+## 7. Docs
+
+- [ ] 7.1 In `README.md`'s *Setting up a lore repository*, replace "Public or private both work."
+      with the text below, which may be reworded:
+
+      ```text
+      It must not be more visible than any repository your roles work on: Igor refuses to start
+      when it is. Private ranks below internal, and internal below public. So a team
+      with one private repository needs a private lore repository.
+      ```

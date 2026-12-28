@@ -21,4 +21,4 @@ withholds a run's content, no transcript SHALL be written, and the cost and outc
 #### Scenario: A withheld run keeps its cost and outcome
 
 - **WHEN** the visibility guard withholds a run's content
-- **THEN** no transcript is written, and the run's cost and outcome are
+- **THEN** no transcript is written, and the run's cost and outcome are written

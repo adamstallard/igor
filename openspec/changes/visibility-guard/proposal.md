@@ -1,4 +1,4 @@
-# Visibility guard: no private repository's content on a public state branch (#219)
+# Visibility guard: the lore store is no more visible than a repository Igor works (#219, #212)
 
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
@@ -7,38 +7,42 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
 
 ## Decisions
 
-Decisions 1 to 6, 8 and 9 are Adam's, of 2026-10-21. Decisions 7 and 10 to 13 are this change's
-proposals, which approving the change approves.
-
-1. **Igor refuses to work a private repository while its lore store is public** (Adam). The lore
+1. **Igor refuses to work a repository less visible than its lore store.** The lore
    store is the repository `igor.config.yaml` names as `destination`, and its `igor-state`
-   branch holds every Igor's records, worker transcripts among them. So no private
-   repository's content reaches a public state branch.
+   branch holds every Igor's records, worker transcripts among them. A transcript can quote the
+   worked repository, so a more visible store would show that repository's content to more people.
+   A team that works repositories of mixed visibility keeps its store no more visible than the least visible of
+   them, and accepts that outsiders then cannot read the lessons about its more visible ones.
 2. **The comparison is of two visibilities, each read from GitHub's API as the role's GitHub
-   App, and an internal repository counts as private** (Adam). A repository's `visibility`
-   field is `private`, `internal` or `public`. An internal repository's readers are its
-   enterprise's members, not the public, so an internal store may serve a private repository.
-   The `publicStore` setting is never read for this, since a store made public after the setting
-   was written leaves it wrong (#91).
-3. **At start, the check covers every repository the role's sources name, and a mismatch refuses
-   the start, naming both repositories** (Adam). An `igor run` or `igor serve` process serves
-   one role, so refusing the role refuses the start: the process exits with status 78, under
-   #82's *A process that refuses to start exits with status 78*.
-4. **A candidate from a private repository, while the store is public, is skipped, and a
-   read-cleared condition names both repositories** (Adam). The candidate is skipped before
-   triage and before any claim, so nothing is posted on it, and the only record written is the
+   App.** A repository's `visibility` field is `private`, `internal` or `public`, which rank in
+   that order from least to most visible. An internal repository's readers are its whole
+   enterprise, so an internal store may not serve a private repository, nor a public store an
+   internal one. The start check, the check of each item and the check before a write all use this
+   comparison. The `publicStore` setting is never read for it, since a store made public after the
+   setting was written leaves it wrong (#91).
+3. **At start, the check covers every repository that the sources of any of the team's roles name,
+   and a mismatch refuses the start, naming the store and each repository less visible than it.**
+   All the roles share the one store. The process exits with status 78, under #82's *A process that
+   refuses to start exits with status 78*. A role's GitHub App may not be installed on another
+   role's repository, and GitHub then answers its read with a 404. Such a repository counts as
+   internal, since a 404 shows only that it is not public. So its 404 refuses the start beside a
+   public store and not beside an internal one. The other role's own start, whose App can read the
+   repository, compares its exact visibility.
+4. **A candidate from a repository less visible than the store is skipped, and a
+   condition names both repositories.** A condition is Igor's record of a fault and its cure. The
+   candidate is skipped before triage and before any claim, so nothing is posted on it, and the only record written is the
    condition. The
    condition is #171's kind, *A read-cleared condition opens on a failing read and clears on a
    passing one*, with the cure key `repo:<owner>/<name>:visibility` naming the worked
    repository. A candidate's repository is the code-host repository its run works: for a GitHub
    item, the item's own, which may differ from the one its source names, since a source's query
    can hold a second `repo:` qualifier.
-5. **A visibility change while Igor runs is caught at the next read** (Adam): a repository made
-   private, or a store made public. At every cycle the code reads the store's visibility, the
+5. **A visibility change while Igor runs is caught at the next read:** a repository made less
+   visible, or a store made more visible. At every cycle the code reads the store's visibility, the
    visibility of each repository a candidate comes from, and that of each repository with an
    open visibility condition (decision 4).
-6. **Igor never writes a private repository's transcript or content to a public state branch**
-   (Adam).
+6. **Where a run works a repository less visible than the store, Igor never writes that run's
+   transcript, or other content of the repository, to the store's state branch.**
 7. **The code reads both visibilities again just before it writes a run's records, and on a
    mismatch, or a read GitHub does not answer, writes the records without their content.** A run
    can outlast a cycle, so a store made public after the cycle's read would otherwise receive
@@ -50,23 +54,26 @@ proposals, which approving the change approves.
    transcript path from the body. *Rejected:* reading
    once per cycle only, which leaves that window open for as long as a run lasts; and writing
    nothing at all, which would drop the run's cost from its seat's budget.
-8. **`igor doctor` (#113) reports a mismatch by invoking the start check of decision 3** (Adam),
+8. **`igor doctor` (#113) reports a mismatch by invoking the start check of decision 3**
    for each role, under #113's decision 3: `doctor` invokes an existing check and never
    re-implements one. Where `doctor` lacks a role's App key, that role's check is reported
    unchecked.
-9. **#188 and #190 cite this change for public stores, and neither drops any of its content by
-   visibility** (Adam).
+9. **#188's action log and #190's evidence table rely on this guard, and neither change drops
+   anything by visibility itself.**
 10. **A visibility read GitHub does not answer at a cycle leaves that repository's candidates for
     the next cycle, and opens no condition.** Where the unanswered read is the store's, every
-    candidate of the cycle waits, since none can be shown not to be a mismatch. Each waiting
+    candidate of the cycle waits. Counting the store as public, as the start check does, would skip
+    those from a private or internal repository as mismatches, and their sources' watermarks would pass them. Each waiting
     candidate holds its source's watermark back, as an untriaged one does, so the next cycle sees
     it again. An outage is not a mismatch, and a condition whose cure is changing a repository's
     visibility would mislead. At start, #82's rule for a check GitHub did not answer applies
-    (exit 1).
+    (exit 1) to a source's repository. At start, a store whose visibility GitHub does not return
+    counts as public, so the start goes ahead only where every repository compared is public. Where the
+    cause is an outage, the refused start exits with status 1, so that systemd tries it again.
 11. **What counts as content is any text a run produced or read; structured fields are not.**
     A record's item id, cost, outcome and exit code stay, so the ledger stays whole.
 12. **The rules live in a new capability, `visibility-guard`.** *Rejected:* `lore-store`, which
-    #212 names for its startup refusal. The guard reaches discovery, execution and `igor
+    owns the configuration. The guard reaches discovery, execution and `igor
     doctor`, not only the store's configuration.
 13. **A pull request whose run's records were written without content names no transcript.**
     The code on `main` links the transcript in a pull request's body only where the store is
@@ -84,7 +91,10 @@ and its issues' text. Nothing compares the two repositories' visibilities, so a 
 serving a private repository publishes that repository's content.
 
 The in-force `lore-review` requirement *A public destination refuses privately-sourced entries*
-guards lore entries only, and trusts a `publicStore` setting that can be out of date (#91).
+guards lore entries only, and trusts a `publicStore` setting that can be out of date (#91). A team
+that works only private repositories and has a public store has every lesson refused by it, one at a
+time. This change leaves that requirement as it is: it still catches an entry citing a
+repository that no role works, or a repository that was made private after the start.
 
 ## What Changes
 
@@ -97,8 +107,8 @@ guards lore entries only, and trusts a `publicStore` setting that can be out of 
 
 ### New Capabilities
 
-- `visibility-guard`: Igor never works a private repository through a public lore store, and
-  writes nothing from one to its state branch.
+- `visibility-guard`: Igor never works a repository less visible than its lore store, and writes
+  none of such a repository's content to the store's state branch.
 
 ### Modified Capabilities
 
