@@ -35,13 +35,15 @@
 (* Left out: the consistency read, budget and seats (RunLifecycle.tla); a  *)
 (* failed write of the record, which ends the run before its push; a       *)
 (* mention, whose run is a revision here; who is asked for review; a run   *)
-(* that pushes after an error in its change, whose handoff takes the place *)
-(* of the lost claim's message here; a phase two that implemented nothing, *)
-(* which owes only a reply; the message a lost claim's run posts itself    *)
-(* where nothing was published; a read of the log that fails or shows a    *)
-(* stop, which leaves the record as a kill at the same step does; the stop *)
-(* and deferral gates; and a spec merged with no approval, which waits for *)
-(* a person.                                                               *)
+(* that pushes after an error in its change, whose handoff is made only    *)
+(* while the pull request is open, and so is the lost claim's message; a   *)
+(* run made only for a read whose change has an error, which pushes        *)
+(* nothing and logs no record; a phase two that implemented nothing, which *)
+(* owes only a reply; the message a lost claim's run posts itself where    *)
+(* nothing was published; a read of the log that fails or shows a stop,    *)
+(* which leaves the record as a kill at the same step does; the stop and   *)
+(* deferral gates; and a spec merged with no approval, which waits for a   *)
+(* person.                                                                 *)
 (*                                                                         *)
 (* Each rule is a constant, TRUE in the change as specified. Each file in  *)
 (* negative/record/ sets one FALSE, and TLC must then find a violation.    *)
@@ -126,8 +128,9 @@ Unmade(r) == rec[r].owes \ rec[r].rows
 CannotMake(r) == IF rec[r].tired THEN Unmade(r) ELSE {}
 Answered == msg = "answered"
 (* This record's review request is dropped where the head has moved, or    *)
-(* where a review is there that a run will act on: the next run asks.      *)
-RequestDrops(r) == head # r \/ cr \/ appr # 0
+(* where a review is there that a run will act on: the next run asks. Past *)
+(* phase one a run acts on a change request and not on an approval.        *)
+RequestDrops(r) == head # r \/ cr \/ (appr # 0 /\ ~TwoLanded)
 
 Gives(r) ==   \* the unmade writes the pull request's state still calls for
     LET s == pr[rec[r].on].st IN

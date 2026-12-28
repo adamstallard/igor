@@ -122,7 +122,10 @@
   way. A change request so ended starts no revision. Unless the loop asked for a new review, the change request's
   author would wait for a revision that never comes, and an approver would believe the approval still
   stood. A review the run answers is no such case: its author sees the answer. The author of an answered
-  change request is still asked, to judge the answer.
+  change request is still asked, to judge the answer. A lapsed request can name a person who has given a decisive
+  review after the push it was for. That person has judged that work already, so the lapsed request is no reason to ask
+  them again. If the run that pushes next ends that
+  person's newer review without answering it, the table's first clause has them asked.
   The requirement holds one table for every kind of run, because separate lists each left out people whom
   another rule added.
   Rejected: having the run act on a review given while it is under way before it pushes, which needs a second run beside the one under way.

@@ -916,14 +916,14 @@ nothing* has a dropped path shown.
 
 ### Requirement: Whom a run asks to review
 
-A two-phase run SHALL ask the people below to review, but only those with authority. It SHALL ask nobody
-where it lost its claim, pushed nothing or its change fails spec-check's script.
+A two-phase run SHALL ask these people to review, if they have authority, and none if it lost
+its claim or pushed nothing, or its change has an error.
 
 |run|asks|
 |-|-|
-|every run|whoever's decisive review its commits ended, save one it answers; whoever a lapsed earlier request named|
+|every run|the author of each decisive review its commits ended and it does not answer; whoever a lapsed request named, save who reviewed after that request's push|
 |first run, phase two, run made only for a read|also the role's `reviewers`|
-|revision for change requests|also those requests' authors|
+|revision for change requests|also their authors|
 |mention's run, catch-up|nobody else|
 
 #### Scenario: A role reviewer without authority is not asked
@@ -954,7 +954,10 @@ where it lost its claim, pushed nothing or its change fails spec-check's script.
 
 - **WHEN** a person whom the role's `reviewers` does not name approves a phase-one artifact, and the phase
   two that this approval starts pushes
-- **THEN** the loop requests review from the role's reviewers with authority, and not from that approver
+- **THEN** the loop requests review from the role's reviewers with authority, and not from that
+  approver
+- **AND** that holds too where an earlier run was killed before it asked that person, and the approval
+  then made that run's request lapse
 
 #### Scenario: A change request that phase two's push ended is not lost
 
@@ -1019,11 +1022,11 @@ same, except an upkeep run, which then pushes nothing.
   nothing was published,
   and the cycle's report counts the run as failed
 
-### Requirement: An error in the change is handed off only where the change was pushed
+### Requirement: A run ended by its check before the push posts no handoff about an error
 
 Where *Just before its push a run checks its pull request and logs its record* stops the push that *Work whose read found an error in the change waits for a person, unreviewed* has a run make, the run SHALL post
-no handoff about the error. Where that run has no pull request open, it SHALL push its branch, post
-the handoff itself and list no write in its run record, an exception to *A run owes each write a
+no handoff about the error. Where
+the change of a run with no pull request yet has an error, the run SHALL push its branch, post the handoff itself and list no write in its run record, an exception to *A run owes each write a
 requirement gives it*.
 
 #### Scenario: A merge during the run leaves no error to report
@@ -1038,6 +1041,29 @@ requirement gives it*.
   the handoff
 - **THEN** the next cycle closes its record, which lists no write and has no pull request, and a new
   first run takes the item on a fresh branch
+
+### Requirement: A run made only for a read whose change has an error pushes nothing
+
+A run made only for a read has no worker's commit to push, so where spec-check's script reports an
+error in its change, it SHALL push nothing and log no run record, an exception to *Work whose read
+found an error in the change waits for a person, unreviewed*. While its pull request is open, it SHALL
+post the handoff about the error itself, naming its pull request's last commit, and its outcome row
+SHALL hold `handed-off`. Where that is not open or cannot be read, it SHALL end without publishing.
+
+#### Scenario: A due read that meets an error hands the item off
+
+- **WHEN** a merge of the base made a read due on an open artifact, a run made only for that read
+  starts, and spec-check's script reports an error in the change
+- **THEN** the run pushes nothing, logs no run record and requests no review
+- **AND** its handoff on the item names the error and the pull request's last commit, and its outcome row holds
+  `handed-off`
+- **AND** the handoff defers the item, so no later cycle makes the read until someone answers it
+
+#### Scenario: A pull request closed during that run gets no handoff
+
+- **WHEN** a person closes the pull request after such a run started, and spec-check's script then
+  reports an error in the change
+- **THEN** the run posts nothing and ends without publishing
 
 ### Requirement: A run record names its commit and each write the run owes
 
@@ -1327,8 +1353,8 @@ make no write of a closed record, so a person's edit of the title or body after 
 
 The loop SHALL request review only once the record's other writes are made. Where by then a read is due, a
 review is actionable, or the artifact's head is neither the record's commit nor the one commit on it that links the filed
-follow-up issues, the request SHALL lapse: it is never made, and *Whom a run asks to review* has a later run ask the
-people whom the request named.
+follow-up issues, the request SHALL lapse: it is never made, and *Whom a run asks to review* has a later run ask the people whom the
+request named, save those who have given a decisive review since the record's commit was pushed.
 
 #### Scenario: A run killed after its push gets its review requested later
 
@@ -1708,8 +1734,7 @@ the place that requirement now sits on the artifact's branch, under `openspec/sp
 A *merged specification* is the Igor's own phase-one artifact that was merged. Each cycle under a
 `two-phase` role, the search of `work-triage`'s *The Igor finds its waiting items on the tracker*
 SHALL also find each open item whose newest pull request from a run of the Igor's role is a merged
-specification. Such an item SHALL count as a waiting item, except that it is a candidate in
-every cycle, whatever a watermark says. The Igor SHALL keep no record that a merged specification waits.
+specification.  The Igor SHALL keep no record that a merged specification waits.
 
 #### Scenario: An approved specification is built though nobody touches the issue
 
@@ -1793,6 +1818,19 @@ every cycle, whatever a watermark says. The Igor SHALL keep no record that a mer
   `two-phase`
 - **THEN** no phase two starts while the role is `one-phase`
 - **AND** the next cycle after that starts phase two, though nothing has changed the item
+
+### Requirement: A merged specification's item is a waiting item
+
+An item that *The Igor finds a merged specification's item on the tracker* finds SHALL count as a waiting item, though the scenario
+*An item with a newer pull request is no longer waiting* of `work-triage` has a merged pull request end the wait.
+It SHALL be a candidate in every cycle, whatever a watermark says.
+
+#### Scenario: A comment after the merge brings the item back
+
+- **WHEN** a specification merged without an approval is the newest pull request of an open item, no
+  source's query returns the item, the question about building it has been asked, and a person with write access replies "yes"
+- **THEN** the next cycle considers the item, and phase two starts, as *A reply to the merged-spec question
+  needs write access* has it
 
 ### Requirement: What could not be read about a merged specification starts nothing
 
@@ -2738,7 +2776,8 @@ For the cause table's words (*The cause table decides how a run goes on*), the r
 - *message*: the lost-claim rules' own;
 - *receipt*: `work-claiming`'s, for a stop;
 - *handoff*, only as the run ends, deferring nothing: #228's for a condition's stop; #171's for a
-  removed seat file, saying that the item will be tried again; and for a cause that needs a
+  removed seat file, saying how the item is taken up again; and for a
+  cause that needs a
   person, the one `seat-budget` or `stuck-conditions` requires for a worker so refused or failed,
   if any.
 
@@ -3808,8 +3847,8 @@ A run that ends without publishing while it holds its claim SHALL count as an *u
 where:
 
 - its read ended without sending its report;
-- its run record could not be written, whether or not the run had work to push;
-- its pull request's state could not be read before its push; or
+- its run record could not be written or its pull request's state could not be read, whether or not
+  the run had work to push; or
 - under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
   count, since `stuck-conditions` then stops the role's processes on that host from taking items.
 
@@ -3904,14 +3943,19 @@ and defer by it as by one the branch holds.
 ### Requirement: An outcome row says `produced` only for published work
 
 A two-phase run's outcome row SHALL hold the outcome `produced` where the run kept its claim,
-recorded its last due read, and pushed its worker's work onto a pull request, even if it also posted a
-handoff, as for a bad follow-up file. Every other two-phase run's row SHALL hold another outcome,
+recorded its last due read, and pushed its worker's work onto a pull request or, if made only for
+a read, that read's commit, even if it also posted a handoff, as for a bad follow-up file. Every other two-phase run's row SHALL hold another outcome,
 even where its worker did work that was thrown away, so that `produced` always means that the
 role succeeded on the item.
 
 #### Scenario: A first run that opened its pull request says `produced`
 
 - **WHEN** a first run's read is recorded, and the run pushes and opens its pull request
+- **THEN** its outcome row holds `produced`
+
+#### Scenario: A run made only for a read says `produced` once the read is published
+
+- **WHEN** a run made only for a read records that read and pushes its commit onto the open pull request
 - **THEN** its outcome row holds `produced`
 
 #### Scenario: A run whose read was never made does not say `produced`

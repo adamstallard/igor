@@ -402,13 +402,17 @@ Code is cited by file and name; line numbers drift.
       item. That record holds back each way phase two starts on that branch (10.2, 10.3 and
       10.4) until the handoff is answered
 - [ ] 10.7 Tests for the scenario of the requirement that 10.6 names
-- [ ] 10.8 *The Igor finds a merged specification's item on the tracker*: extend the search that task 1.5
+- [ ] 10.8 *The Igor finds a merged specification's item on the tracker* and
+      *A merged specification's item is a waiting item*: extend the search that task 1.5
       of #141's change builds, and add no second one. Build this after #141's code is on `main`.
       - **Which results count.** #141's code keeps an item whose newest pull request of the role is
         closed and unmerged, and passes over one whose newest was merged. Add a second filter on the
         same results: while the role's effective `workflow` is `two-phase`, keep each item whose
         newest pull request of the role is a merged specification. The rest of task 1.5 then holds
-        for these items as for the others, save what the last bullet below says.
+        for these items as for the others, save what the last bullet below says, and save
+        the read that #141's code makes just before a claim. That code claims only where the read finds that
+        somebody has answered the newest close, and these items have no close. For them the read checks instead whether 10.2 to 10.4 and 10.6 still
+        call for the build.
       - **What a merged specification is.** Task 13.25 builds both tests used here, and both use the
         run records the cycle has already read. The first says whether a commit that a run record
         names has reached the pull request. Pass over a merged pull request that no such commit
@@ -419,7 +423,7 @@ Code is cited by file and name; line numbers drift.
       - **Each cycle.** Offer these items whatever the watermark says, as #141's code offers an
         item whose close the Igor has not asked about. Offer them also while the question or a handoff waits for an answer: 10.2 to 10.4
         and 10.6 tell whether something calls for the build. Store nothing about the merge
-- [ ] 10.9 Tests for each scenario of the requirement that 10.8 names. Test also that the search
+- [ ] 10.9 Tests for each scenario of the requirements that 10.8 names. Test also that the search
       makes no request to classify a merged pull request on which the log already says a record's
       commit has landed
 - [ ] 10.10 *What could not be read about a merged specification starts nothing*: where a read that 10.2 to
@@ -575,8 +579,12 @@ Code is cited by file and name; line numbers drift.
       change, the loop pushes the worker's commit alone, opens no pull request, and leaves the
       title and body of one already open as they are, except for the line above. It posts a handoff on the item that
       names the error and says that the read could not be recorded; where no pull request is open, the
-      handoff also names the branch. That handoff defers the item as any does,
-      which keeps 13.15 from resuming it
+      handoff also names the branch. That handoff is 14.28's text. It defers the item, which keeps 13.15 from resuming it.
+      *A run made only for a read whose change has an error pushes nothing*: that run (13.15) discards
+      its fix round's edits, writes no record and pushes nothing. It reads whether its pull request is
+      open, as 13.25's check does, and posts 14.28's handoff only where it is. Its outcome row (13.72)
+      then holds `handed-off`. Where the pull request is not open or the read of it fails, the run ends
+      as 13.25's check has it. Tests for that requirement's two scenarios
 - [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15
       name, and of *The worker's work is pushed after its read* and *A change its last read
       still covers gets no new read*
@@ -680,8 +688,7 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.25 *Just before its push a run checks its pull request and logs its record*, *An error in
-      the change is handed off only where the change was pushed*, *A run record names its commit and
+- [ ] 13.25 *Just before its push a run checks its pull request and logs its record*, *A run ended by its check before the push posts no handoff about an error*, *A run record names its commit and
       each write the run owes*, *A run owes each write a requirement gives it*, *A lost
       claim's message says when nothing was published*, *A run record's
       commit has landed once its pull request held it*, *What is still written depends on the pull
@@ -717,7 +724,8 @@ Code is cited by file and name; line numbers drift.
       nothing (9.4). It returns:
       - for every run, the author of each decisive review that is current before the push and that the run's
         commits end, even one given before the run started, save a review the run answers;
-      - for every run, the people whom a lapsed request named. A record whose request was made has a row
+      - for every run, the people whom a lapsed request named, save each who has given a
+        decisive review after the push that the request was for. A record whose request was made has a row
         saying so. The function takes each closed record that is newer than the last one with that row and
         whose list of writes holds `request`. In each of them the request was due and never made, whether it
         lapsed or was handed off. The function returns the people they name. It needs no older record, since
@@ -905,8 +913,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.35 *A two-phase role allows a pull request or a draft* (`role-config`): the role
       loader refuses a two-phase role whose effective `allow` holds neither `pr` nor
       `draft-pr`, in a message that names `allow`, `pr` and `draft-pr`. *The body says which reviews
-      a run's push ended*: `prBody` adds 14.9's line for each person whom 13.25 has the run ask because its
-      push ended their review; 13.38 says where in the body the line goes. Where 13.15 resumes an artifact for a read, `prBody` also
+      a run's push ended*: `prBody` adds 14.9's line, with its `<what>`, for each person whom
+      13.25 has the run ask because its push ended their review; 13.38 says where in the body the line goes. Where 13.15 resumes an artifact for a read, `prBody` also
       adds one sentence saying what made the read due. Tests for each scenario of the two requirements, and for the
       scenario *With no approval to end, the body says only why the read ran*
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
@@ -1262,7 +1270,7 @@ Code is cited by file and name; line numbers drift.
       the row too, as the fourth cause. Before that run releases its claim, count
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
       the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
-      return `handed-off` with 14.20's text on the item, linking the mention where one started the run.
+      return `handed-off` with 14.20's text on the item.
       Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one. Where the append of the row, or `saveDeferrals`, reports a refused write, keep it in the process: the count reads
       the kept rows, and `dropDeferred` the kept deferrals, beside what the branch holds. Take the row's `outcome` from what the run did and not from `execute`'s result,
       which is `produced` as soon as the worker left
@@ -1276,6 +1284,19 @@ Code is cited by file and name; line numbers drift.
 Each text below is the wording to build. A `<name>` in angle brackets is filled in by the loop.
 Each may be reworded in review of this change. Build the wording this file holds on the branch
 when phase two starts.
+
+**The sentence on how to restart the item** is not written out in the item handoffs below, 14.20,
+14.22, 14.26 and 14.28, because `composeHandoff` (`src/handoff.ts`) puts it after their text. Tasks 3.4
+and 3.6 of #141's change hold a few such sentences and the rule that picks one. For a run started
+from a person's label, that sentence says to add the label again. On the Igor's own open pull request
+that would start nothing, so the rule never gives the sentence to a catch-up. Never give it to any other
+run on that pull request either. Under that rule, a run that pushed only a branch with no
+pull request counts as having published nothing. These four handoffs take nothing else from
+`composeHandoff`: not its opening words, and not its lists of what was done and what is left.
+
+**A handoff that answers a mention** opens with `In answer to <mention>:`, which links the mention's
+comment. By *Only a handoff that defers the item answers a mention whose run has not replied*, 14.20,
+14.26 and 14.28 answer one where a mention started the run, and 14.22 never does.
 
 - [ ] 14.1 The specification marker in a phase-one pull request's title (6.6). The marker is
       the prefix in the block below, which shows it with `<issue's title>` after it, one space
@@ -1291,18 +1312,21 @@ when phase two starts.
       list of dropped paths, and is left out where no path was dropped:
 
       ```text
-      Specification only: this pull request holds an OpenSpec change and no code. An approving review from a person with write access starts the implementation, which lands on this same pull request.
+      Specification only: my work on this pull request so far is an OpenSpec change and no code. An approving review from a person with write access starts the implementation, which lands on this same pull request. If somebody else has added files outside the specification, I list them once in a reply, and only an approval given after that reply starts the implementation.
       ```
 
       ```text
-      The run also changed these paths, which are not published here:
+      My runs also changed these paths, which are not published here:
       ```
 
-- [ ] 14.3 The sentence a resumed run adds to its claim message (9.1). `<what>` is one of
-      `revising its specification, as a review asked`, `implementing its specification`,
-      `revising its implementation, as a review asked`, or `running a consistency read of its change`, in that order for a phase-one
-      revision, phase two, a revision past phase one, and a run made only for a read (13.15). Phase two on a fresh branch after a
-      merged spec names the merged pull request:
+- [ ] 14.3 The sentence a resumed run adds to its claim message (9.1). Phase two on a fresh branch
+      after a merged spec names the merged pull request. `<what>` is one of these:
+      - a revision at phase one: `revising its specification, as a <source> asked`
+      - phase two: `implementing its specification`
+      - a revision past phase one: `revising its implementation, as a <source> asked`
+      - a run made only for a read (13.15): `running a consistency read of its change`
+
+      `<source>` is `mention` where a mention started the run, and otherwise `review`:
 
       ```text
       Continuing pull request #<number>: <what>.
@@ -1314,7 +1338,7 @@ when phase two starts.
       10.3 looks for and is not open to rewording:
 
       ```text
-      The specification for this issue was merged in #<number> before any of it was built, and without an approving review of its last version. Should I build it?
+      The specification for this issue was merged in #<number> before any of it was built, and it carried no approval that starts a build. Should I build it?
 
       Any reply here from a person with write access starts the build, whatever it says, unless it opens with "stop". To have nothing built, close this issue.
       ```
@@ -1351,38 +1375,48 @@ when phase two starts.
       <!-- igor:spec-moved-on -->
       ```
 - [ ] 14.9 The line a run adds to the body for each person it asks again because its push ended their review
-      (13.35), with the reviewer's login where `<login>` stands and
-      the commit's short id where `<commit>` stands. The wording is a
+      (13.35), with the reviewer's login where `<login>` stands and the short id
+      of the record's commit where `<commit>` stands. `<what>` is `my merge of the base branch` for a catch-up,
+      `edits that answer a consistency read` for a run made only for a read whose fix round
+      changed something, `the record of a consistency read` for any other run made only for a read, and `my changes` for any
+      other run. The wording is a
       first version for the repository's owner to review, and may be reworded:
 
       ```text
-      @<login> reviewed this pull request before my commit <commit> landed, so that review no longer counts. I have asked for it again.
+      @<login>'s review no longer counts, because I pushed <what> after it. That push holds commit <commit>. I am asking for a new review.
       ```
-- [ ] 14.18 The handoff a late finish posts on a pull request for the writes it cannot make (13.25,
-      *What cannot be written is handed off*), a write having failed for a day.
-      `<writes>` lists the writes left by kind, such as `the title and body`, joined by `and`. The wording
+
+- [ ] 14.18 The handoff a late finish posts on a pull request, open or merged, once a write that the late finish owes has
+      failed for a day (13.25, *What cannot be written is handed off*).
+      `<commit>` is the short id of the record's commit. `<pushed>` is `It pushed commit <commit>.`, or, after a
+      phase two that implemented nothing (9.4), `It started from commit <commit> and pushed nothing.`
+      `<writes>` lists each kind of write left, joined
+      by `and`: `the title`, `the body`, `the body's opening line`,
+      `the reply to the review or mention that the run answered`,
+      `the message on the issue`, `the handoff on the issue about an error in the change`,
+      `the follow-up issues for unfinished tasks`, `the links from the archived tasks to their follow-up issues` and
+      `the review request`. The wording
       is a first version for the repository's owner to review, and may be reworded:
+
       ```text
-      My run ended before it had finished updating this pull request, and I cannot make the remaining updates. Left for a person to do: <writes>.
+      A run of mine ended before it had made all its updates, and I could not make the rest. <pushed> Left for a person to do: <writes>.
       ```
 
 - [ ] 14.20 The handoff on the item when a role's runs keep ending unpublished
       (13.72). `<n>` is the count. `<what>` names each kind among the
       counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
-      could not be written to the state branch`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`. The second block follows only where
-      the Igor's own pull request for the item is open at phase one, and the third only where it is open past
-      phase one, where an approval starts nothing. The wording is a first version for the repository's owner to review, and may be
-      reworded:
+      could not be written to the state branch`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`.
+      Where the run has read that the Igor's own pull request for the item is open, the second block
+      follows the sentence on how to restart. `<review>` is `approves or requests changes` at phase one, and `requests changes`
+      past it, where an approval starts nothing. The wording is a first version for the repository's
+      owner to review, and may be reworded:
+
       ```text
-      I tried this item <n> times and published nothing. What went wrong: <what>. I have stopped trying. A reply here, or an edit to this item, by a person with write access starts another run.
+      I have stopped working on this item, because <n> of my runs on it ended before they could publish anything. What went wrong: <what>.
       ```
 
       ```text
-      So does a new review of #<number> that approves or requests changes.
-      ```
-
-      ```text
-      So does a new review of #<number> that requests changes.
+      A new review of #<number> that <review> also has me take this up again.
       ```
 
 - [ ] 14.21 The line that opens a pull request's body after a phase two pushed work it asked no
@@ -1394,11 +1428,11 @@ when phase two starts.
       ```
 
 - [ ] 14.22 The handoff on the item where a removed seat file ended a step after the worker and the
-      run ended without publishing (13.49). It may be reworded so long as it says that nothing
-      was published and that the item will be tried again:
+      run ended without publishing (13.49). The handoff defers nothing and answers no mention. It may be reworded so long as
+      it says that nothing was published:
 
       ```text
-      The Claude seat this run was using was removed before the run finished, and no other seat was free for it, so nothing was published. I will try this item again.
+      The seat this run was using was removed before the run finished, and no other seat was free for it, so nothing was published.
       ```
 
 - [ ] 14.23 What a late finish adds to a body (13.25, *A late finish keeps the title and body it
@@ -1409,24 +1443,30 @@ when phase two starts.
       that the run ended before it could describe its work:
 
       ```text
-      This pull request holds an OpenSpec change and the code written for it.
+      This pull request holds code written for an OpenSpec change.
       ```
 
       ```text
-      My run ended after it pushed commit <commit> and before it could describe that work here. Read the commits for what it did. The rest of this description was written before them. If the change is still under `openspec/changes/` and not in its `archive/` directory, it is not finished.
+      My run ended after it pushed commit <commit> and before it could update this description, which says nothing of what that run pushed. To see that, look at that commit and the ones pushed with it.
+      ```
+
+      Past phase one this sentence follows the second block:
+
+      ```text
+      If the change is still under `openspec/changes/` and not in its `archive/` directory, it is not finished.
       ```
 
 - [ ] 14.24 The reply a late finish posts (13.25). `<answered>` links each review or mention the
       record names, joined by `and`. The second block takes the first's place for a phase two that
-      implemented nothing (9.4). Both may be reworded so long as each links what it answers and says that
-      the run ended early:
+      implemented nothing (9.4). Both may be reworded so long as each links what it answers, names the
+      record's commit and says that the run ended early:
 
       ```text
-      In answer to <answered>, I pushed commit <commit>. My run ended before it could say here what it changed, so read that commit for it, and ask me here about anything it leaves open.
+      In answer to <answered>, I pushed work that includes commit <commit>. My run ended before it could say here what it changed, so look at that work on this pull request, and ask me here about anything it leaves open.
       ```
 
       ```text
-      In answer to <answered>, my run implemented nothing, so I pushed nothing. It ended before it could list the files it had edited. A new approving review starts another try.
+      In answer to <answered>, my run started from commit <commit>, implemented nothing and pushed nothing. If it edited any files of the OpenSpec change, those edits are not published, and it ended before it could list them. A new approving review starts another try.
       ```
 
 - [ ] 14.25 The body of a follow-up issue a late finish files (9.10). `<task>` is the task's text from
@@ -1440,11 +1480,16 @@ when phase two starts.
       <task>
       ```
 
-- [ ] 14.26 The handoff on the item that a late finish posts for an error in the change (13.11). It may
-      be reworded so long as it says that no consistency read was recorded and how to see the error:
+- [ ] 14.26 The handoff on the item that a late finish posts for an error in the change (13.11). The
+      second block follows the sentence on how to restart. Both may
+      be reworded so long as the first says that no consistency read was recorded and how to see the error:
 
       ```text
-      I pushed commit <commit> to pull request #<number>, but spec-check's script found an error in its OpenSpec change, so no consistency read is recorded and I have asked nobody to review it. My run ended before it could name the error here. To see it, run `spec_check.py check` on that commit. A review that requests changes starts a run that fixes it.
+      I pushed commit <commit> to pull request #<number>, but spec-check's script found an error in its OpenSpec change, so no consistency read is recorded and that run asked nobody for a review. It ended before it could name the error here. To see the error, run `spec_check.py check` on that commit. If that shows no error, the error was in edits that I have since discarded.
+      ```
+
+      ```text
+      A new review of #<number> that requests changes also has me take this up again.
       ```
 
 - [ ] 14.27 What the handoff about an error in the change adds after a catch-up (13.38). `<logins>` lists
@@ -1453,6 +1498,29 @@ when phase two starts.
 
       ```text
       I resolved the conflict between pull request #<number> and its base branch, and pushed the merge. That ended the reviews of <logins>, and I have not asked for new ones. I changed these files too and did not publish them: <paths>.
+      ```
+
+- [ ] 14.28 The handoff on the item that a run posts for an error in the change (13.11). `<errors>`
+      lists each error by its check, file and line. `<where>` is one of these:
+      - a run that pushed onto its pull request: `I pushed my work to pull request #<number>, commit <commit> included.`
+      - a run with no pull request: `I pushed my work to the branch <branch>, which has no pull request.`
+      - a run made only for a read: `I was reading pull request #<number> at commit <commit>, and pushed nothing.`
+
+      Where the script found no error before the run's fix round, and so the error lay in what that round
+      wrote, the second block follows the errors. After a catch-up, 14.27's text comes next. After a phase-one
+      run that is no catch-up and dropped paths, the second text of 14.2 comes next, with the paths beneath it. The
+      sentence on how to restart comes after all of these. Where the pull request is open, the second block of 14.26
+      follows the sentence on how to restart. It may be reworded so long as it says that the read could
+      not be recorded and quotes none of a file's text:
+
+      ```text
+      spec-check's script found an error in the OpenSpec change, so I could not record its consistency read, and this run has asked nobody for a review. <where>
+
+      <errors>
+      ```
+
+      ```text
+      The error was in edits I made after the read. I have discarded them, so nothing on the branch holds it.
       ```
 
 ## 15. What the loop's own checks run
