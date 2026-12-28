@@ -402,7 +402,6 @@ work-claiming: Item assigned to a person, on Linear
 work-claiming: Item delegated to another agent, on Linear
 work-claiming: Item handed to this Igor, on GitHub
 work-claiming: Item handed to this Igor, on Linear
-work-claiming: Item labelled for another Igor, on GitHub
 work-claiming: Labelled by a person
 work-claiming: Later write holds a single-valued field
 work-claiming: Losing Igor leaves a single-valued field alone

@@ -151,11 +151,28 @@ interface Searched {
 }
 
 /**
- * The latest version of each item in `candidates`, which are in the order they were read. `discover` passes
- * everything the cycle read, and the whole cycle uses the copies that this returns.
+ * Returns `later`, a newer copy of an item. If that copy says `unknown` for whether its pull request merges, the
+ * answer from `earlier` is put in its place.
  *
- * A cycle can read an item more than once: a search reads its pages one after another, and an item can
- * match two of a role's queries. An edit between two reads leaves two versions. Of two copies with the same `updatedAt` the one read later is kept. They
+ * GitHub answers `unknown` while it works out again whether a pull request merges, for example after a push to
+ * the base branch. Without this, the cycle would forget a conflict that it read a moment before. The earlier
+ * answer is used only for the same pull request with the same branch and base, since it was about those two.
+ */
+function keepingMergeability(later: Candidate, earlier: Candidate | undefined): Candidate {
+  const work = later.inFlight
+  const before = earlier?.inFlight
+  if (work?.mergeable !== 'unknown' || before === undefined) return later
+  const same = before.ref === work.ref && before.branch === work.branch && before.base === work.base
+  return same ? { ...later, inFlight: { ...work, mergeable: before.mergeable } } : later
+}
+
+/**
+ * The latest version of each item in `candidates`, which are in the order they were read. For the
+ * call in `discover` that is everything the cycle read, and the whole cycle uses the copies it returns.
+ *
+ * A cycle can read an item more than once: a search reads its pages one after another, an item can match
+ * two of a role's queries, and the search for items handed to the Igor can return it too. An edit between
+ * two reads leaves two versions. Of two copies with the same `updatedAt` the one read later is kept. They
  * can differ: two edits can fall in one second, and `updatedAt` does not change when GitHub works out
  * whether an item's pull request merges.
  */
@@ -163,7 +180,9 @@ function latestVersions(candidates: readonly Candidate[]): Map<string, Candidate
   const latest = new Map<string, Candidate>()
   for (const c of candidates) {
     const other = latest.get(c.id)
-    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) latest.set(c.id, c)
+    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) {
+      latest.set(c.id, keepingMergeability(c, other))
+    }
   }
   return latest
 }
@@ -201,13 +220,18 @@ function resultOf(
  * Runs every source a role declares. Sources are independent, so one tracker being down does
  * not cost the others their cycle — a failure is reported and the source's watermark is left
  * where it was, so nothing is skipped as a result.
+ *
+ * `alsoRead` reads more items once every source has run. `latestVersions` then chooses one copy of
+ * each item from what the sources and `alsoRead` returned. `also` holds the items `alsoRead` returned, each
+ * as the copy chosen.
  */
 export async function discover(
   trackers: Record<string, Tracker>,
   sources: readonly Source[],
   state: DiscoveryState,
   now: number = Date.now(),
-): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[] }> {
+  alsoRead: () => Promise<readonly Candidate[]> = async () => [],
+): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[]; also: Candidate[] }> {
   const searches: Searched[] = []
   const failures: { source: Source; error: Error }[] = []
 
@@ -227,8 +251,13 @@ export async function discover(
       failures.push({ source, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }
   }
-  const latest = latestVersions(searches.flatMap((s) => s.returned))
-  return { results: searches.map((s) => resultOf(s, latest, state, now)), failures }
+  const others = await alsoRead()
+  const latest = latestVersions([...searches.flatMap((s) => s.returned), ...others])
+  return {
+    results: searches.map((s) => resultOf(s, latest, state, now)),
+    failures,
+    also: others.map((c) => latest.get(c.id) ?? c),
+  }
 }
 
 /**

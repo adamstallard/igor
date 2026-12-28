@@ -994,7 +994,11 @@ export async function planCycle(
       : { holder: deps.tracker.holder, distinctFromAssignee: deps.tracker.holderField.distinctFromAssignee }
 
   const stored = options.sinceDays === undefined ? await loadDiscoveryState(deps.destination) : EMPTY_STATE
-  const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
+  const { results, failures, also: handed } = await discover(
+    { [deps.tracker.name]: deps.tracker }, role.sources, stored, now,
+    // The items handed to this Igor are read here and not in `findDirected`, so that one copy of each item is chosen from all of the cycle's reads.
+    async () => (holding === undefined ? [] : readHandedOver(deps.tracker, role, holding, report)),
+  )
 
   for (const failure of failures) {
     report.failures.push(failureOf(`the query of source ${sourceKey(failure.source)} failed`, failure.error))
@@ -1057,7 +1061,7 @@ export async function planCycle(
   // with no lane and no triage: the person exercised their own judgement, which is what those
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
-    const { directed, waiting, stopped } = await findDirected(deps.tracker, role, options.identity, holding, report)
+    const { directed, waiting, stopped } = await findDirected(deps.tracker, handed, role, options.identity, holding, report)
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
     const notCaughtUp = (c: CycleCandidate): boolean => !catchingUp.has(c.candidate.id)
@@ -1586,21 +1590,49 @@ export async function dropStopped(
 }
 
 /**
- * Items whose holder field a person set to this Igor, read from the tracker each cycle.
+ * The items whose holder field names this Igor, in every repository the role's sources name.
+ *
+ * A repository that cannot be searched leaves its items to the next cycle and is reported; it never ends the cycle.
+ */
+export async function readHandedOver(
+  tracker: Tracker,
+  role: Role,
+  holding: Holding,
+  report: Pick<CycleReport, 'failures'>,
+): Promise<Candidate[]> {
+  const found: Candidate[] = []
+  for (const repo of new Set(role.sources.map((s) => s.repo))) {
+    try {
+      found.push(...await tracker.directed(repo))
+    } catch (error) {
+      report.failures.push(failureOf(`could not look for items handed to ${holding.holder} in ${repo}`, error))
+    }
+  }
+  return found
+}
+
+/**
+ * Sorts out `handed`, the items whose holder field names this Igor: which of them a person handed to it, and
+ * what each of those needs now. Where `handed` holds an item twice, both must be the same object, or the item
+ * is judged twice.
  *
  * `directed` is what this Igor should claim now, without the settle interval. An item counts
- * only where a person, not this Igor, last set the field, and this Igor has said nothing on it
- * since apart from a waiting notice: so a person's hand-over is answered once, an Igor's own
- * leftover label is not mistaken for one, and a hand-over after a stop is a go-ahead that skips
- * the cooldown. A stop posted after the hand-over still holds it.
+ * only where a person, not this Igor, last set the field, and this Igor has not claimed it since:
+ * so a person's hand-over is answered once, an Igor's own leftover label is not mistaken for one,
+ * and a hand-over after a stop is a go-ahead that skips the cooldown. A stop posted after the
+ * hand-over cancels it.
  *
- * `waiting` is what a person handed to this Igor while another Igor holds it, where no notice
- * about those holders has been posted since.
+ * `waiting` is what a person handed to this Igor that another Igor holds or that has work in
+ * flight, where no notice saying so has been posted since.
+ *
+ * `stopped` is what a person handed to this Igor and somebody then stopped, where this Igor has not
+ * posted a receipt for the stop.
  *
  * A read that fails leaves its item to the next cycle and is reported; it never ends the cycle.
  */
 export async function findDirected(
   tracker: Tracker,
+  handed: readonly Candidate[],
   role: Role,
   identity: string,
   holding: Holding,
@@ -1609,74 +1641,64 @@ export async function findDirected(
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
   const stopped: CycleCandidate[] = []
-  const seen = new Set<string>()
-  for (const repo of new Set(role.sources.map((s) => s.repo))) {
-    let found: Candidate[]
+  for (const candidate of new Set(handed)) {
+    if (candidate.state === 'closed') continue
     try {
-      found = await tracker.directed(repo)
-    } catch (error) {
-      report.failures.push(failureOf(`could not look for items handed to ${holding.holder} in ${repo}`, error))
-      continue
-    }
-    for (const candidate of found) {
-      if (seen.has(candidate.id) || candidate.state === 'closed') continue
-      seen.add(candidate.id)
-      try {
-        const setting = await tracker.holderSetBy(candidate)
-        if (setting === undefined || setting.self) continue
-        // Created since the hand-over, not merely edited since it, which is all `since` asks
-        // of a surface that filters on the edit time.
-        const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
-        // A stop since the hand-over cancels it, and a label on an item always means it is handed
-        // over, so a stop no run of this Igor answered takes the label off. Only a receipt at or
-        // after the stop answers it: a notice or a claim after a stop is not its answer.
-        const stop = latestStop(spoken, identity)
-        const receipted =
-          stop !== undefined &&
-          spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
-        if (stop !== undefined && !receipted) {
-          stopped.push({
-            candidate,
-            reason: `stopped by ${stop.author || 'somebody'} while nothing was running`,
-            stop: { status: 'stopped', ...(stop.author === '' ? {} : { by: stop.author }), at: stop.at, reason: stop.body.trim().slice(0, 500) },
-          })
-          continue
-        }
-        const others = candidate.holders.filter((h) => h !== holding.holder)
-        if (others.length > 0) {
-          const marker = waitingMarker(others)
-          if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
-            waiting.push({
-              candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
-            })
-          }
-          continue
-        }
-        // Only a claim answers a hand-over: not a waiting notice, and not the claim a catch-up
-        // of the Igor's own pull request makes.
-        const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
-        // A stop answered with a receipt still cancels the hand-over, lifted later or not: only a
-        // new hand-over, the label removed and added again, restores it.
-        const cancelled = stop !== undefined
-        if (answered || cancelled) continue
-        // Work already in flight, even this Igor's own: the hand-over waits for it to close,
-        // and says so once. The marker keeps the notice from answering the hand-over.
-        const work = candidate.inFlight
-        if (work !== undefined) {
-          if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
-            waiting.push({
-              candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
-            })
-          }
-          continue
-        }
-        if (universalSkip(candidate, identity, holding) !== undefined) continue
-        directed.push({
-          candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+      const setting = await tracker.holderSetBy(candidate)
+      if (setting === undefined || setting.self) continue
+      // `commentsSince` may go by when a comment was last edited, and so return one created before the
+      // hand-over. `notBefore` keeps those created since.
+      const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
+      // A stop since the hand-over cancels it. A label on an item must always mean that it is handed
+      // over, so the cycle's caller takes the label off for each item in `stopped`, unless this Igor
+      // has answered the stop. Only a receipt at or after the stop answers it, not a notice or a claim.
+      const stop = latestStop(spoken, identity)
+      const receipted =
+        stop !== undefined &&
+        spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
+      if (stop !== undefined && !receipted) {
+        stopped.push({
+          candidate,
+          reason: `stopped by ${stop.author || 'somebody'} while nothing was running`,
+          stop: { status: 'stopped', ...(stop.author === '' ? {} : { by: stop.author }), at: stop.at, reason: stop.body.trim().slice(0, 500) },
         })
-      } catch (error) {
-        report.failures.push(failureOf(`could not read who handed ${candidate.id} to ${holding.holder}`, error))
+        continue
       }
+      const others = candidate.holders.filter((h) => h !== holding.holder)
+      if (others.length > 0) {
+        const marker = waitingMarker(others)
+        if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
+          waiting.push({
+            candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
+          })
+        }
+        continue
+      }
+      // Only a claim answers a hand-over. A waiting notice does not, nor does the claim made to bring
+      // this Igor's own pull request up to date, which carries `CATCH_UP_MARKER` instead.
+      const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
+      // A stop answered with a receipt still cancels the hand-over, even once a go-ahead or the
+      // cooldown's end has lifted the stop. Only a new hand-over, the label removed and added again,
+      // restores it.
+      const cancelled = stop !== undefined
+      if (answered || cancelled) continue
+      // Work already in flight, even this Igor's own: the hand-over waits for it to close,
+      // and says so once. The marker in a posted notice shows that it has been said.
+      const work = candidate.inFlight
+      if (work !== undefined) {
+        if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
+          waiting.push({
+            candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
+          })
+        }
+        continue
+      }
+      if (universalSkip(candidate, identity, holding) !== undefined) continue
+      directed.push({
+        candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+      })
+    } catch (error) {
+      report.failures.push(failureOf(`could not read who handed ${candidate.id} to ${holding.holder}`, error))
     }
   }
   return { directed, waiting, stopped }

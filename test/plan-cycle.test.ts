@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Candidate, InFlight, Source, Tracker } from '../src/adapter.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Candidate, Comment, InFlight, Source, Tracker } from '../src/adapter.js'
 import { failureLine } from '../src/failure.js'
 import type { CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -32,6 +32,7 @@ const { planCycle, recordDecisions } = await import('../src/loop.js')
 const { sourceKey, STATE_PATH } = await import('../src/discovery.js')
 const { defer, NO_DEFERRALS, STATE_PATH: DEFERRALS_PATH } = await import('../src/deferred.js')
 const { triageBatch } = await import('../src/triage.js')
+const { claimMessage, inFlightNotice } = await import('../src/claiming.js')
 
 const NOW = Date.parse('2026-09-14T12:00:00Z')
 const ago = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
@@ -1081,5 +1082,84 @@ describe('a catch-up must not move the watermark', () => {
       written.push(value)
     })
     expect(written).toHaveLength(1)
+  })
+})
+
+describe('an item a person handed over, which the query returned before the search for hand-overs did', () => {
+  const HOLDER = 'igor:triage'
+  const handed = (over: Partial<Candidate> = {}): Candidate => ({ ...candidate(7, 100), holders: [HOLDER], ...over })
+  const plan = (later: Candidate, comments: Comment[] = [], queried = handed()) => {
+    const d = deps([queried], none) as unknown as { tracker: Record<string, unknown> }
+    Object.assign(d.tracker, {
+      directed: async () => [later], holderSetBy: async () => ({ self: false, by: 'adam', at: ago(200) }),
+      commentsSince: async (_c: Candidate, since: string) => comments.filter((c) => Date.parse(c.at) >= Date.parse(since)),
+    })
+    return planCycle(d as never, role(), { now: NOW, identity: 'igor-bot', triage })
+  }
+  beforeEach(() => stored.clear())
+
+  // The second case checks this scenario:
+  // @scenario work-claiming: Item labelled for another Igor, on GitHub
+  it.each<[string, Partial<Candidate>]>([
+    ['a pull request was opened for it', { inFlight: { ref: '#5', url: 'u', author: 'somebody', mergeable: 'clean', branch: 'b', base: 'main' } as never }],
+    ['another Igor took it', { holders: [HOLDER, 'igor:other'] }],
+  ])('waits, and is not claimed, where in between %s', async (_what, over) => {
+    const report = await plan(handed(over))
+    expect(report.waiting.map((c) => c.candidate.native)).toEqual(['7'])
+    expect(report.toClaim).toEqual([])
+    expect(report.triaged).toBe(0)
+    expect(report.skippedUniversal).toBe(1)
+    expect(report.skipped.map((s) => [s.candidate.native, s.stage])).toEqual([['7', 'universal']])
+  })
+
+  it('is not claimed where the waiting notice about that pull request is already posted', async () => {
+    const pr = { ref: '#5', url: 'u', author: 'somebody', mergeable: 'clean', branch: 'b', base: 'main' }
+    const said = { author: 'igor-bot', body: inFlightNotice(role(), '#5', 'u'), at: ago(90), accounts: {} }
+    const report = await plan(handed({ inFlight: pr as never }), [said])
+    expect(report.waiting).toEqual([])
+    expect(report.toClaim).toEqual([])
+  })
+
+  it('is not claimed where it was closed in between', async () => {
+    const report = await plan(handed({ state: 'closed' }))
+    expect(report.toClaim).toEqual([])
+    expect(report.triaged).toBe(0)
+    expect(report.skipped.map((s) => s.reason)).toEqual(['item is closed'])
+  })
+
+  it('is not claimed again where its first run opened a pull request in between', async () => {
+    const pr = { ref: '#5', url: 'u', author: 'igor-bot', mergeable: 'clean', branch: 'b', base: 'main' }
+    const claimed = { author: 'igor-bot', body: claimMessage(role(), 'igor-bot'), at: ago(90), accounts: {} }
+    const report = await plan(handed({ inFlight: pr as never }), [claimed])
+    expect(report.toClaim).toEqual([])
+    expect(report.triaged).toBe(0)
+    expect(report.skipped.map((s) => s.reason)).toEqual(['work already in flight: #5'])
+  })
+
+  const conflicting = { ref: '#5', url: 'u', author: 'igor-bot', mergeable: 'conflicting', branch: 'b', base: 'main' } as never
+
+  it('is not caught up, and is owed a notice, where another Igor took it in between', async () => {
+    const report = await plan(handed({ inFlight: conflicting, holders: [HOLDER, 'igor:other'] }), [], handed({ inFlight: conflicting }))
+    expect(report.toCatchUp).toEqual([])
+    expect(report.waiting.map((c) => c.reason)).toEqual(['held by igor:other'])
+  })
+
+  it('is claimed, not caught up, where its conflicting pull request closed in between', async () => {
+    const report = await plan(handed(), [], handed({ inFlight: conflicting }))
+    expect(report.toCatchUp).toEqual([])
+    expect(report.toClaim.map((c) => [c.candidate.native, c.directed])).toEqual([['7', true]])
+  })
+
+  it('is caught up, and owed no notice, where GitHub stopped saying in between whether its pull request merges', async () => {
+    const recomputing = { ...(conflicting as InFlight), mergeable: 'unknown' as const }
+    const report = await plan(handed({ inFlight: recomputing }), [], handed({ inFlight: conflicting }))
+    expect(report.toCatchUp.map((c) => c.candidate.native)).toEqual(['7'])
+    expect(report.waiting).toEqual([])
+  })
+
+  it('is not caught up on a conflict with a base its pull request no longer has', async () => {
+    const retargeted = { ...(conflicting as InFlight), base: 'release', mergeable: 'unknown' as const }
+    const report = await plan(handed({ inFlight: retargeted }), [], handed({ inFlight: conflicting }))
+    expect(report.toCatchUp).toEqual([])
   })
 })

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Candidate, Comment, HolderSetting, Tracker } from '../src/adapter.js'
 import { failureLine, type CycleFailure } from '../src/failure.js'
 import type { Role } from '../src/role.js'
-import { findDirected, honourIdleStop } from '../src/loop.js'
+import { honourIdleStop } from '../src/loop.js'
+import { findDirected } from './support/find-directed.js'
 import { claimMessage, inFlightNotice, stopReceipt, waitingNotice } from '../src/claiming.js'
 
 const role = { name: 'frontend', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' }] } as unknown as Role
