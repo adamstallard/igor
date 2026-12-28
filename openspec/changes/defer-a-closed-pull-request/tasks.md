@@ -57,7 +57,7 @@
       ```
       **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
       working on this. Should it try a different approach?
-      - Any reply here from someone with write access has **<role>** work on this again, if it
+      - A reply here from someone with write access has **<role>** work on this again, if it
         fits the role.
       - Anyone who can add labels here can add `igor:<role>`, after removing it if it is already
         there, and **<role>** starts work whether or not this fits the role.
@@ -75,11 +75,27 @@
       addition is a new hand-over made after the close, so it starts work as *A hand-over from
       before a close does not restart a closed pull request's item* allows. Make no
       permission read for a hand-over, whether it follows a close or is on a handed-back item
-- [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
-      hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
-      that function here: the open change `follow-the-two-gate-workflow`, built after this one,
-      names a taken branch the same way in *A branch name already taken gets a number* and reuses
-      it
+- [ ] 2.4 *A run opens its pull request on a new branch*: every run that opens a pull request for
+      an item takes the name `branchFor` gives, or, where that is taken, the name with `-2`, `-3`
+      and so on added.
+      - **Create, don't look first.** `produce` (`src/github-adapter.ts`) has
+        `createBranchWithFiles` (`src/github.ts`) make its commit once, then try to create the ref
+        under each name in turn. It moves to the next name only on GitHub's
+        `422 Reference already exists`; any other refusal fails the run as it does today. No name is read beforehand, so another process can't take one between a read and the
+        creation. Never update or delete a ref that exists.
+      - **Report the name used.** Return it to the loop, also where opening the pull request then
+        fails, so that a handoff that mentions the branch gives the name this run created and not
+        the older one.
+      - **Numbering is asked for by the caller.** `propose` (`src/propose.ts`) also calls
+        `createBranchWithFiles`, for lore entries, and doesn't ask for it, so there a taken name
+        still fails. The open change `follow-the-two-gate-workflow`, built after this one, reuses
+        the numbering.
+      - **What it leaves alone.** A catch-up or a conflict resolution commits onto the Igor's
+        existing pull request's branch and creates none.
+      - **No second pull request.** Triage skips an item with an open pull request, and
+        `findDirected` (`src/loop.ts`) keeps a handed-over one waiting. Both read the item's
+        timeline, every page of it (1.1), so the next cycle finds a pull request that was opened
+        though GitHub's answer was lost
 
 - [ ] 2.5 Where the work in flight is the Igor's own pull request, the waiting notice
       (`inFlightNotice` in `src/claiming.ts`) says what a close does, worded so; review may reword
@@ -207,6 +223,14 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       then could not finish. Where a run did not start from a person's label, task 3.4's
       sentence appears exactly where `shouldDefer` answers true, for every kind of reason, with and
       without a cure key
+
+- [ ] 5.13 Where the name `branchFor` gives is taken, a run opens its pull request from the name with
+      `-2`, and from `-3` where that is taken too. This holds whether a closed pull request's branch
+      or one a failed run left has the name, and the older branch still points at its commit. A `422 Reference already exists`
+      moves to the next name, and any other 422 fails the run. Where opening the pull request fails
+      after the branch was created, the loop gets the name that was created. An item whose pull
+      request was opened though the answer was lost is skipped as work in flight, also when it is
+      handed over by label
 
 ## 6. Docs
 

@@ -27,10 +27,13 @@
   Evidence: in GitHub's table of repository roles, the row "Apply/dismiss labels" is allowed to the triage role and each role listed after it, and not to the read role (read 2026-12-28), [Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
   Evidence: on a repository owned by a personal account, everyone who can add a label already has write access, since its only permission levels are the owner and collaborators, and collaborators can push (read 2026-12-28), [Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)
 
-- **Rationale: A restarted item does not publish onto a closed pull request's branch.**
-  The loop names an item's branch from the Igor's role and the item's number and title, so a
-  restarted run whose item keeps its title asks for the closed pull request's branch name, and
-  closing a pull request leaves its branch in the repository. Without this rule such a run fails to publish each time the item is worked, because GitHub refuses to create a branch that exists.
+- **Rationale: A run opens its pull request on a new branch.**
+  The loop names an item's branch from the Igor's role and the item's number and title, so while the
+  item keeps its title, every run on it asks for the same name. An earlier run's branch can still
+  hold that name: closing a pull request leaves its branch in the repository, and a run can create
+  its branch and then fail to open its pull request. GitHub refuses to create a branch that exists,
+  so without this rule each later run on the item fails to publish, after its worker has been paid
+  for, until somebody deletes the branch.
   Evidence: `branchFor` builds the name from the role, the item's number and a slug of its title, [src/execute.ts](../../../src/execute.ts)
   Evidence: GitHub deletes a head branch automatically only after its pull request is merged, [Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
   Evidence: publishing on a branch left over from an earlier run fails every time with GitHub's `422 Reference already exists`, [release-a-claim-that-cannot-be-kept's design](../../changes/archive/2026-10-10-release-a-claim-that-cannot-be-kept/design.md)

@@ -235,17 +235,45 @@ would show a private repository's activity on the state branch of a public lore 
 - **THEN** the next search of that repository covers the time since its last search, and finds the
   close
 
-### Requirement: A restarted item does not publish onto a closed pull request's branch
+### Requirement: A run opens its pull request on a new branch
 
-Where an item is worked again after its pull request was closed without merging, the run SHALL
-open its pull request on a branch the repository does not already hold, because the closed pull
-request's branch can still hold the name the Igor's branch naming would give it.
+A run that opens a pull request for an item SHALL open it from a new branch. Where the repository
+already holds a branch of the name the Igor would give the new one, the run SHALL add `-2` to that
+name, or the lowest higher number that is free. The run SHALL leave the older branch as it is,
+because it can hold an earlier run's work that no pull request shows.
 
 #### Scenario: A restarted item does not publish onto the closed branch
 
 - **WHEN** an item is worked again after an answer, and the closed pull request's branch is still
   in the repository
 - **THEN** the run's pull request opens on a branch the repository did not already hold
+
+#### Scenario: A branch left by a failed run does not fail the next run
+
+- **WHEN** a run created its branch and then failed to open its pull request, and the item, its
+  title unchanged, is worked again
+- **THEN** the new run opens its pull request from a branch named as the first one with `-2` added
+- **AND** the first run's branch still points at the commit that run gave it
+
+#### Scenario: A numbered name that is taken is passed over
+
+- **WHEN** the repository holds both a branch of the name the Igor would give the new one and a
+  branch of that name with `-2` added
+- **THEN** the run opens its pull request from that name with `-3` added
+
+#### Scenario: A name taken just before the branch is created does not fail the run
+
+- **WHEN** a name is free until just before the run creates its branch, and the code host then
+  refuses to create it because a branch of that name exists
+- **THEN** the run tries the next number, and does not fail for that refusal
+
+#### Scenario: A pull request whose creation got no answer is not opened twice
+
+- **WHEN** the code host opened a run's pull request but its answer was lost, so that the run
+  failed and handed the item back, and someone then answers the handoff
+- **THEN** the Igor opens no second pull request while the first is open, since *Items with work
+  already in flight are skipped* skips the item, and `work-claiming`'s *An item handed to an Igor
+  waits for work already in flight* keeps a handed-over item waiting
 
 ### Requirement: The question about a closed pull request needs no claim
 
