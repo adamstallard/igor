@@ -114,6 +114,30 @@
       Igor's own label is a stop (`work-claiming`), which answers nothing
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
+- [ ] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
+      defers the item and the run did not start from a person's label. **Post this text exactly;
+      Adam's review may reword it, the implementer may not:**
+
+      ```
+      Someone with write access can reply here to have **<role>** try again.
+      ```
+
+      It replaces "It will not retry" after a failure, and follows the worker's reason where a run
+      found nothing to do.
+      - **Pass `composeHandoff` the answer `shouldDefer` gives** (`src/deferred.ts`). The handoff's
+        reason alone cannot tell whether the item is deferred. When a setting of the Igor's own has
+        to change, the run records that setting's name, a cure key, and `shouldDefer` answers false
+        for any run that recorded one. A run that found nothing to do can hold such a key while its
+        reason names none; the handoff of that run gets no new sentence.
+      - **A failure that defers nothing never says "It will not retry".** The handoff says "It will
+        try again next cycle" where all three hold: the run did not start from a person's label, it
+        published nothing, and the message names no cure key. A run can hold a cure key and still
+        meet the third, when it fails on something else, such as releasing its claim, and the
+        message names only that failure. Where one does not hold, the present wording stays, which
+        already never says "It will not retry".
+      - **A catch-up,** a run that brings the Igor's own pull request up to date, never counts as
+        started from a person's label, even where the item carries one. Where it defers the item,
+        its handoff's reason ends with the whole sentence in the block above
 
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
@@ -166,6 +190,19 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       lifted; a close whose item was deleted or moved is dropped
 - [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
       pull request is closed without merging, and a close whose pull request is reopened before the question is posted is dropped
+- [ ] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
+      word, for each of these: a failed run and a run that found nothing to do, neither started from
+      a person's label; and a catch-up that could not resolve a conflict, once on an item with a
+      person's label and once without. The existing tests in `test/handoff.test.ts` and
+      `test/loop.test.ts` that expect "It will not retry" all concern deferred items and
+      runs not started from a person's label; they expect task 3.4's sentence instead. A failure that defers nothing, publishes nothing and names no cure key says
+      "It will try again next cycle", where the run did not start from a person's label
+- [ ] 5.12 Task 3.4 leaves the wording of these handoffs unchanged: that of a run started from a
+      person's label, of a spent budget, of a failure whose message names a cure key, of a run that
+      found nothing to do and recorded a cure key, and of a run that published its pull request and
+      then could not finish. Where a run did not start from a person's label, task 3.4's
+      sentence appears exactly where `shouldDefer` answers true, for every kind of reason, with and
+      without a cure key
 
 ## 6. Docs
 
