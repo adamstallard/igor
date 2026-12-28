@@ -170,8 +170,7 @@ read due is recorded.
 
 - **WHEN** a person with write access mentions the Igor on its pull request after phase two
   published, and the run the mention starts edits a file of the change
-- **THEN** the read that falls due is made before the Igor replies to the mention, and no
-  review is requested
+- **THEN** the read that falls due is made before the Igor replies to the mention
 
 ### Requirement: Only a handoff that defers the item answers a mention whose run has not replied
 

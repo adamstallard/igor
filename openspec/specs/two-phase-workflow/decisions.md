@@ -140,7 +140,7 @@
   another rule added.
   Rejected: having the run act on a review given while it is under way before it pushes, which needs a second run beside the one under way.
   Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-05, whose report is not published, found that a run's archive commit lands after a review submitted meanwhile, and that a change request so ended starts no revision.
-  Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-28, whose report is not published, found three contradictions among six requirements that each listed whom one kind of run asks.
+  Evidence: this change's delta spec at commit cc4b628a has two rules on whom a run asks, in separate requirements, that contradict each other. In one, a mention's run after the build requests no review from anybody. In the other, a run of any kind asks each person whom an earlier run's dropped review request named, [spec.md at cc4b628a](https://github.com/adamstallard/igor/blob/cc4b628acb9195106d9cf79ff3d9d6ff3c4300e2/openspec/changes/follow-the-two-gate-workflow/specs/two-phase-workflow/spec.md?plain=1#L169)
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
   up to the run's end.
