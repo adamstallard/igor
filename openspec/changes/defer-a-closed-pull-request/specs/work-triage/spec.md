@@ -24,15 +24,16 @@ A close does not say why, and a retry could propose the same change again.
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
 - **THEN** it says on the item that it has stopped, and asks whether to try another approach
-- **AND** it says that a reply from someone with write access has it triage the item again, that
-  anyone who can name the Igor in the holder field anew (on GitHub, add its `igor:<role>` label
-  again) can have it start work without triage, and that closing the item drops it
+- **AND** where a source's query returned the item in the cycle that posts the question, it says
+  that a reply from someone with write access has it triage the item again, that anyone who can name
+  the Igor in the holder field (on GitHub, add its `igor:<role>` label, after removing it if it is
+  there) can have it start work without triage, and that closing the item drops it
 - **AND** it does not ask about that close again, on any later cycle
 
 #### Scenario: An answer restarts it
 
-- **WHEN** someone with write access replies on the item after the close, or edits the item
-  after it other than by naming the Igor in the holder field
+- **WHEN** a source's query returns the item, and someone with write access replies on it after the
+  close, or edits it after the close other than by naming the Igor in the holder field
 - **THEN** the item goes through triage like any other candidate, and is worked if triage accepts
   it, although the closed pull request is still linked to it
 
@@ -237,6 +238,43 @@ missed a close, SHALL leave the search mark as it was, and so SHALL a `--plan` p
 - **WHEN** a search reads a repository's closed pull requests in several pages, and one of them is
   reopened between two pages, so that it leaves the list and another moves up to a page already read
 - **THEN** the next search starts from the same search mark, and finds the one that moved
+
+### Requirement: The question offers only an answer the Igor would see
+
+Only a source's query shows the Igor a later reply, and the Igor looks for hand-overs only in the
+repositories its sources name. So where no source's query returned an item in the cycle that posts
+the question about its closed pull request, the question SHALL say that a reply does not restart the
+work, and SHALL offer a hand-over instead. Where no source names the item's repository either, it
+SHALL offer `igor run --claim` in place of the hand-over.
+
+#### Scenario: An item outside every query is offered the label
+
+- **WHEN** a person handed the Igor an issue that no source's query returns, in a repository a
+  source names, and the Igor's pull request for it is closed without merging
+- **THEN** the question says that a reply does not restart the work, and that adding the
+  `igor:<role>` label again does
+
+#### Scenario: An item in a repository no source names is offered the command
+
+- **WHEN** the Igor finds a close on an item that no source's query returned that cycle, in a
+  repository no source names
+- **THEN** the question says that neither a reply nor a label restarts the work, and that the person
+  who runs the Igor can start it with `igor run --claim`
+
+### Requirement: A reply may go unseen on an item no query returns
+
+Once the question about an item's closed pull request is posted, the close is handled, so the Igor
+SHALL look for a reply or an edit only where a source's query returns the item. One on any other
+item may go unseen, an exception to *A pull request closed without merging defers its item, and asks
+why*. This holds even where a query returned the item when the question was posted, so that the
+question said a reply would restart the work.
+
+#### Scenario: An item that leaves the query after the question
+
+- **WHEN** the question said that a reply would restart the work, the item then stops matching every
+  source's query, and a writer replies on it
+- **THEN** the Igor does not work the item, until a hand-over or a run of `igor run --claim` starts
+  work on it, or a query returns the item and the Igor reads the reply
 
 ### Requirement: A close is considered each cycle until it is handled
 

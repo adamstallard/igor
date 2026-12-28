@@ -105,6 +105,35 @@
       - Closing this issue drops it.
       ```
 
+      That text is for an item that a source's query returned this cycle. *The question offers only
+      an answer the Igor would see* gives every other item one of the next two texts, in place of
+      the one above. A query that failed this cycle returned nothing. **Post each exactly; review
+      may reword it.** Where a source names the item's repository:
+
+      ```
+      **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
+      working on this. Should it try a different approach? A reply here won't restart the work, because
+      **<role>** doesn't watch this issue for replies. Instead:
+      - Anyone who can add labels here can add `igor:<role>`, after removing it if it is already
+        there, and **<role>** starts work whether or not this fits the role.
+      - Closing this issue drops it.
+      ```
+
+      Where no source names it, `<item>` being the item's id, such as `github:acme/api#12`:
+
+      ```
+      **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
+      working on this. Should it try a different approach? A reply or a label here won't restart the
+      work, because **<role>** doesn't watch this issue. Instead:
+      - Whoever runs **<role>** can have it work on this again with
+        `igor run <role> --claim <item>`.
+      - Closing this issue drops it.
+      ```
+
+      Whether a query returned the item is read from the results of the sources' own queries, never
+      from the search for items with the Igor's label (`findDirected` in `src/loop.ts`) or from a
+      stored close.
+
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while nothing on the item answers after the close of the Igor's pull request,
       and the question is posted only where the Igor has not asked about that pull
@@ -333,6 +362,14 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       stop no longer holds, also where a cycle read the item while the run worked. After a run that
       ended before its claim comment was posted, and after a catch-up's claim, the close is still
       unanswered. A second close, made after the claim, is asked about
+
+- [ ] 5.16 The question carries task 2.1's first text where a source's query returned the item that
+      cycle, its second where none did, also where the query failed, and its third where no source
+      names the item's repository either. An item that only the label search or a stored close
+      brought in gets the second or the third. After the second text, the Igor's label, removed and
+      added again, starts work. An item that leaves the query after the first text is asked nothing
+      more, and a writer's reply on it starts no work, but the Igor's label, removed and added
+      again, starts work
 
 ## 6. Docs
 
