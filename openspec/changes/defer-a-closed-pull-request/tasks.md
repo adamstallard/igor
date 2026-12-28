@@ -61,12 +61,13 @@
         reason, is stored too. A search doesn't find one from before its start, and once the
         watermark passes the item, only the stored close brings it back.
       - **When a stored close is dropped:** once its question is posted; once a writer's reply or
-        edit, or any person's hand-over, made after the close answers it (sections 2 and 3); once its
-        pull request is open again or merged; or once triage finds the item closed, held by someone
-        else (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the
-        Igor's label is not on the issue), or gone, as when it was deleted or moved to another
-        repository. While the item has somebody else's open pull request, the close stays stored and
-        nothing is asked.
+        edit, or any person's hand-over, made after the close answers it, or once a run of `igor run
+        --claim`, its claim posted after the close, ends without a stop (task 2.6); once its pull
+        request is open again or merged; or once triage finds the item closed, held by someone else
+        (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the Igor's
+        label is not on the issue), or gone, as when it was deleted or moved to another repository.
+        While the item has somebody else's open pull request, the close stays stored and nothing is
+        asked.
       - **What the save does to the file as it stands** (*A save over a changed record drops no
         close* and *A save over a changed record keeps the earlier search mark*): other roles and
         other processes write this file too, so build the new content from what the file holds at
@@ -146,6 +147,21 @@
       ```
 
       Test: *Handed over while the Igor's own pull request is open*
+
+- [ ] 2.6 *A run of `igor run --claim` answers its item's close* and *Two kinds of `igor run
+      --claim` runs answer no close*: `igor run --claim` (`src/cli.ts`) claims the item without
+      looking for an unanswered close. Wherever the Igor reads whether something answered a close,
+      count its own claim comment, the one that holds `CLAIM_MARKER` (`src/claiming.ts`), posted
+      after the close unless a stop of that run followed it: a stop receipt (`RECEIPT_MARKER`), or
+      somebody other than the Igor removing the Igor's label while the run was at work. The claim
+      need not show that `--claim` made it. A cycle claims an item only after something else has
+      answered the close, so its claim counts too and changes nothing. The claim of a catch-up holds
+      `CATCH_UP_MARKER` instead and answers nothing. The run stores nothing about the close. A cycle
+      that finds the claim asks nothing. A stop can cancel the answer while the run is at work, so
+      until the run has ended the cycle keeps the close stored. The run has ended once the item no
+      longer carries the Igor's label, which a run takes off when it hands the item back or fails,
+      or once the Igor's new pull request for the item is open. The cycle then drops the close,
+      unless a stop ended the run
 
 ## 3. Who answers a deferral
 
@@ -309,6 +325,14 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       once. A failed read of the item's comments, or of its edit history, does the same as a failed
       permission read. An item carried since its triage call failed is still carried after a cycle in
       which one of these reads fails, and the watermark does not move back for it
+
+- [ ] 5.15 `igor run --claim` works an item whose close nobody has answered. A cycle that reads the
+      item after the claim, while the run works or after it ended with a pull request, a handoff or
+      a failure, posts no question about that close. It keeps a stored close while the run works and
+      drops it once the run has ended. After a run that was stopped, the question is posted once the
+      stop no longer holds, also where a cycle read the item while the run worked. After a run that
+      ended before its claim comment was posted, and after a catch-up's claim, the close is still
+      unanswered. A second close, made after the claim, is asked about
 
 ## 6. Docs
 

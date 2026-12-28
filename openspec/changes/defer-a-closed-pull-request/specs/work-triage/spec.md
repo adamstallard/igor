@@ -4,9 +4,9 @@
 
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
 merged, the Igor SHALL NOT work the item until something answers the deferral after the close: a
-reply or edit that *Only a writer answers a deferral* accepts, or a hand-over. Until then it SHALL
-ask on the item what the close meant, once per close. A close does not say why, and a retry could
-propose the same change again.
+reply or edit that *Only a writer answers a deferral* accepts, a hand-over, or the claim a run of
+`igor run --claim` posts. Until then it SHALL ask on the item what the close meant, once per close.
+A close does not say why, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -241,10 +241,10 @@ missed a close, SHALL leave the search mark as it was, and so SHALL a `--plan` p
 ### Requirement: A close is considered each cycle until it is handled
 
 Once the Igor has found a close, by a search or on a candidate item, every later cycle SHALL
-consider its item until the close is handled. A close is handled once its question is posted, a
-writer's reply or edit or a hand-over answers it, its pull request is reopened, or its item is
-closed, gone, or held by someone else, as `work-claiming`'s *An item someone else holds is not
-claimed* defines holding.
+consider its item until the close is handled. A close is handled once its question is posted,
+something answers it (for `igor run --claim`, once its run has ended without a stop), its pull
+request is reopened, or its item is closed, gone, or held by someone else, as `work-claiming`'s *An
+item someone else holds is not claimed* defines holding.
 
 #### Scenario: One close that cannot be asked about does not hold up the search
 
@@ -501,6 +501,51 @@ one.
 - **WHEN** someone with write access stops the Igor on a deferred item
 - **THEN** the stop does not answer the deferral, so the item stays deferred once the stop's
   cooldown ends
+
+### Requirement: A run of `igor run --claim` answers its item's close
+
+Where a person names an item to `igor run --claim`, a close that nobody has answered SHALL NOT hold
+the run back. The run's claim on the item SHALL answer the close, an exception to *Only a writer
+answers a deferral*: naming the item, like adding the label, is a person's decision to start work. A
+stop of the run SHALL cancel that answer. So the close SHALL count as handled, and leave the record,
+only once the run has ended without a stop.
+
+#### Scenario: A named item is worked though nobody has answered its close
+
+- **WHEN** the Igor's pull request for an item was closed without merging, nothing has answered
+  since, and a person names the item to `igor run --claim`
+- **THEN** the Igor claims the item and works it
+- **AND** a cycle that reads the item after the claim posts no question about that close
+
+#### Scenario: The close is not asked about after the run ends
+
+- **WHEN** the run that `igor run --claim` started ends, with a pull request, a handoff or a
+  failure, and a later search finds the close
+- **THEN** the Igor posts no question about it, and the close no longer brings the item back to
+  triage
+
+#### Scenario: A stopped run leaves the close unanswered
+
+- **WHEN** somebody stops the run that `igor run --claim` started on the item
+- **THEN** the Igor asks its question about the close once the stop no longer holds, unless it has
+  already asked or something else has answered the close
+- **AND** this holds too where a cycle read the item while the run worked, since that cycle did not
+  count the close as handled
+
+### Requirement: Two kinds of `igor run --claim` runs answer no close
+
+Where a run of `igor run --claim` ends before its claim is on the item, the run SHALL NOT answer the
+item's close, because nothing on the item shows that the run was started. Nor SHALL the claim of a
+run that only brings the Igor's own open pull request up to date, because it starts no new work. A
+cycle that read the item before the claim was posted MAY still post its question about the close, as
+an exception to *A run of `igor run --claim` answers its item's close*.
+
+#### Scenario: A budget gate that names no seat leaves the close unanswered
+
+- **WHEN** a person names an item to `igor run --claim`, the Igor has not yet asked about a close
+  there and nothing has answered it, and the budget gate stops the run before it claims the item
+- **THEN** the close is still unanswered, and the Igor asks its question about it once the gate
+  names a seat
 
 ### Requirement: An answer that could not be read is looked for again
 
