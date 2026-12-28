@@ -36,7 +36,9 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
    passing one*, with the cure key `repo:<owner>/<name>:visibility` naming the worked
    repository. A candidate's repository is the code-host repository its run works: for a GitHub
    item, the item's own, which may differ from the one its source names, since a source's query
-   can hold a second `repo:` qualifier.
+   can hold a second `repo:` qualifier. The condition also clears in two cases where the Igor no longer
+   works the repository: at a cycle whose read of it gets a 404, and at a start after the source that
+   returned the item was removed.
 5. **A visibility change while Igor runs is caught at the next read:** a repository made less
    visible, or a store made more visible. At every cycle the code reads the store's visibility, the
    visibility of each repository a candidate comes from, and that of each repository with an
@@ -49,9 +51,12 @@ Builds on: stopped-scope-visible (adamstallard/igor#82)
    that run's transcript. The run's ledger row keeps its structured fields, such as cost and
    outcome, because seat budgets sum every run's cost from the state branch. A run's pull request
    is published before its records are written. It names a transcript only where a read just
-   before publishing finds the store public and no mismatch. Where the read before the write then
+   before publishing is answered and finds no mismatch. Where the read before the write then
    withholds the transcript, as when the repository was made private in between, Igor removes the
-   transcript path from the body. *Rejected:* reading
+   transcript path from the body, and reports an edit that fails. Igor also reads the visibilities
+   again before every other write of content to the state branch. Each such read covers every
+   repository the content comes from. Where a comment asked for the work, that includes the
+   repository holding the comment. *Rejected:* reading
    once per cycle only, which leaves that window open for as long as a run lasts; and writing
    nothing at all, which would drop the run's cost from its seat's budget.
 8. **`igor doctor` (#113) reports a mismatch by invoking the start check of decision 3**

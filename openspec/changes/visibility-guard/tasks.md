@@ -48,10 +48,13 @@
       cycle, or every candidate where it is the store's read. It opens and clears no condition,
       holds each such candidate's source watermark back as an untriaged candidate's is, and is
       named in the cycle's report
-- [ ] 3.4 Add the condition scope kind `repo` to `scopeOf` in `src/conditions.ts`, for the
-      key `repo:<owner>/<name>:visibility`, as #171's read-cleared kind: one failing read opens
-      it. It stops no scope itself: the skip in 3.2, not the condition, keeps the repository's
-      candidates from being worked
+- [ ] 3.4 Add the condition scope kind `repo` to `scopeOf` in `src/conditions.ts`, for the key
+      `repo:<owner>/<name>:visibility`, as #171's read-cleared kind: one failing read opens it. It
+      stops no scope itself: the skip in 3.2, not the condition, keeps the repository's candidates
+      from being worked. The row that opens it records the role and the key of the source that
+      returned the item, as `sourceKey` (`src/discovery.ts`) builds it. An item a person named with
+      `--claim` has no source. Where 4.1's read before a write opens the condition for one, the row
+      records none, and 3.8 clears it at the next start
 - [ ] 3.5 The condition's report names the repository and the store, and its cure: make the store no
       more visible than the repository, or the repository at least as visible as the store. It names
       each visibility that would cure the mismatch, such as `private` for the store
@@ -60,32 +63,45 @@
       claim nothing and print why
 - [ ] 3.7 With `--plan`, report the candidates a mismatch would skip, and neither open nor clear a
       condition
+- [ ] 3.8 Clear an open visibility condition in two more cases. At a cycle, where the role is the one
+      the opening row records and GitHub answers the repository's read with a 404. At a start whose
+      start check passed, where every role's file loads and no role has the source the opening row
+      records, or the row records none
 
 ## 4. The write
 
-- [ ] 4.1 Before writing a run's records to the state branch (`src/execute.ts`), read both
-      visibilities again. On a mismatch, or a read GitHub does not answer, leave
-      out of the records everything that counts as content under the requirement *What a run's
-      content is*, keep every other field, write no transcript, and open the 3.4 condition where the read found a mismatch
-- [ ] 4.2 Read both visibilities just before publishing a pull request, and name a transcript
-      path in its body only where that read found no mismatch and was answered. Where 4.1 then
-      withholds the transcript, edit the pull request's body to remove the path
-- [ ] 4.3 `recordExecution` writes no transcript where 4.1 withholds content, and still writes the
-      run's cost and outcome, as the modified *Transcripts and outcomes are captured to the state
-      branch* says
-- [ ] 4.4 Give the reads of 4.1, 4.2 and 4.5 an optional repository beside the store's and the
-      run's: that of the comment that asked for the run, where it is not the run's own. In the
-      tests, pass that repository to the reads directly. A mismatch on it withholds content as 4.1 says and opens no condition
-- [ ] 4.5 `src/cli.ts` and `src/serve.ts` write a handed-back item to `deferred.json`, through
-      `noteHandoff` (`src/deferred.ts`), before `recordExecution` runs. Read the visibilities
-      just before that write too. On a mismatch, or a read GitHub does not answer, write the entry
-      with its `fingerprint` and `at` and no `reason`. Make `reason` optional in `Deferral`, and
-      have `src/loop.ts` print `handed back, unanswered` alone for an entry without one
-- [ ] 4.6 In `recordDecisions` (`src/loop.ts`), read the visibilities of the store and of each
-      repository the decisions name just before the write. Where a repository is a
-      mismatch or its read is unanswered, leave out the `reason` of each decision on its items,
-      and all `failures`. Where the store's read is unanswered, leave out every `reason` and all
-      `failures`
+- [ ] 4.1 Add one function that every write of content to the state branch calls just before it. It
+      takes each repository the content comes from, reads the visibility of the store and of each of
+      those repositories once, and returns the repositories whose content the write leaves out: each
+      that is a mismatch or whose read GitHub does not answer, or all of them where the store's read
+      is not answered. The caller says which of them are the own repositories of the items the write
+      is about, and the function opens the 3.4 condition on each of those that is a mismatch, and on
+      no other. An item's repositories are its own and, where a comment in another repository asked
+      for the work, that comment's. Nothing in the code finds such a comment yet, so no caller
+      passes one, and the tests pass its repository to the function directly
+- [ ] 4.2 Call 4.1's function before writing a run's records (`src/execute.ts`). Where it returns
+      any of the item's repositories, leave out of the records everything that counts as content
+      under the requirement *What a run's content is*. `recordExecution` then writes no transcript,
+      and leaves the `transcript` path out of the ledger row and out of the file it writes under
+      `refusals/` when a provider refuses the run over a usage limit. It still writes every other
+      field, the run's cost and outcome among them
+- [ ] 4.3 Just before publishing a pull request, read the visibilities of the store and of the
+      item's repositories, without 4.1's function, since this read opens no condition. Name a
+      transcript path in its body only where that read found no mismatch and was answered. Where 4.2
+      then withholds the transcript, edit the pull request's body to remove the path. Try the edit
+      once. Where it fails, add to the cycle's report, or to what `igor run <role> --claim` prints,
+      that the pull request names a transcript that was not written
+- [ ] 4.4 `src/cli.ts` and `src/serve.ts` write a handed-back item to `deferred.json`, through
+      `noteHandoff` (`src/deferred.ts`), before `recordExecution` runs. Call 4.1's function before
+      that write. Where it returns any of the item's repositories, write the entry with its
+      `fingerprint` and `at` and no `reason`. Make `reason` optional in `Deferral`, and have
+      `src/loop.ts` print `handed back, unanswered` alone for an entry without one
+- [ ] 4.5 In `recordDecisions` (`src/loop.ts`), call 4.1's function with the repositories of each
+      item the decisions name and, where one of the cycle's `failures` quotes text Igor did not
+      write, with every repository the role's sources name and every other whose items or comments
+      the cycle read. Where the function returns any of an item's repositories, leave out the
+      `reason` of each decision on that item. Where it returns any repository at all, leave out each
+      of `failures` that quotes such text
 
 ## 5. igor doctor
 

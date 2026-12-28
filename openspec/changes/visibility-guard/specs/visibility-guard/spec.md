@@ -63,8 +63,9 @@ can be out of date.
 
 When `igor run` or `igor serve` starts, before discovery, Igor SHALL compare the store with every
 repository that the sources of any role in the lore repository name, because all those roles share
-that store. On a mismatch the process SHALL refuse to start, with an error naming the store and
-each repository less visible than it.
+that store. On a mismatch the process SHALL refuse to start, with an error naming the store and each
+repository less visible than it. #82's (`stopped-scope-visible`) *A process that refuses to start
+exits with status 78* covers this check, its exception for an outage included.
 
 #### Scenario: A private source against a public store refuses the start
 
@@ -91,6 +92,18 @@ each repository less visible than it.
 - **WHEN** `igor serve web` starts, every source of `web` names a public repository, a source of
   the role `billing` names `acme/billing`, which is private, and the store is public
 - **THEN** the process refuses to start, naming `acme/billing` and the store
+
+#### Scenario: igor run exits 1 on an unanswered visibility read
+
+- **WHEN** `igor run web` starts and GitHub does not answer the visibility read of a repository a
+  source of `web` names
+- **THEN** it exits with status 1
+
+#### Scenario: igor serve exits 1 on an unanswered visibility read
+
+- **WHEN** `igor serve web` starts and GitHub does not answer the visibility read of a repository a
+  source of `web` names
+- **THEN** it exits with status 1
 
 ### Requirement: At start, another role's unseen source counts as internal
 
@@ -150,26 +163,6 @@ status 1, not 78.
 - **WHEN** `igor serve web` starts, GitHub does not answer the read of the store's visibility, and
   every repository the roles' sources name is public
 - **THEN** the visibility comparison does not refuse the start
-
-### Requirement: The visibility check at start exits 78 or 1
-
-For `igor run` and `igor serve` alike, the visibility comparison at start SHALL be a start check
-under #82's (`stopped-scope-visible`) *A process that refuses to start exits with status 78*. So a
-mismatch exits with status 78. Where GitHub does not answer the read of a source's repository, the
-process exits with status 1, under #82's *A start failed by an outage or a refused credential exits
-1*.
-
-#### Scenario: igor run exits 1 on an unanswered visibility read
-
-- **WHEN** `igor run web` starts and GitHub does not answer the visibility read of a repository a
-  source of `web` names
-- **THEN** it exits with status 1
-
-#### Scenario: igor serve exits 1 on an unanswered visibility read
-
-- **WHEN** `igor serve web` starts and GitHub does not answer the visibility read of a repository a
-  source of `web` names
-- **THEN** it exits with status 1
 
 ### Requirement: Each cycle reads the visibilities its candidates need
 
@@ -237,9 +230,10 @@ read failed.
 ### Requirement: A visibility mismatch at a cycle opens a read-cleared condition
 
 Each cycle's read of a worked repository's and the store's visibility counts as failing on a
-mismatch. Except in a preview (`igor run <role> --plan`), a single failing read SHALL open a read-cleared condition, the kind
-#171's (`seat-files`) *A read-cleared condition opens on a failing read and clears on a passing
-one* defines. It is on the worked repository, with the cure key `repo:<owner>/<name>:visibility`.
+mismatch. A single failing read SHALL open a condition on the worked repository, with the cure key
+`repo:<owner>/<name>:visibility`. The condition is read-cleared, the kind #171's (`seat-files`) *A
+read-cleared condition opens on a failing read and clears on a passing one* defines. A preview
+(`igor run <role> --plan`) SHALL neither open nor clear one.
 
 #### Scenario: The cure clears the condition
 
@@ -252,6 +246,59 @@ one* defines. It is on the worked repository, with the cure key `repo:<owner>/<n
 
 - **WHEN** a preview, `igor run <role> --plan`, reads a mismatch
 - **THEN** it reports the candidates it would skip and why, and writes no condition
+
+#### Scenario: A preview clears no condition
+
+- **WHEN** a condition on `repo:acme/web:visibility` is open, the mismatch has been cured, and a
+  person runs `igor run web --plan`
+- **THEN** the preview writes nothing that clears the condition
+
+### Requirement: A gone repository's visibility condition clears
+
+A visibility condition clears on a read that finds no mismatch. It SHALL also clear where the role
+that opened it reads the repository's visibility at a later cycle and GitHub answers with a 404,
+because an App that cannot read a repository finds no item there to work. #171's *A rule may name
+the reads that clear its read-cleared condition* allows this.
+
+#### Scenario: The repository is gone
+
+- **WHEN** a cycle of the role `web` opened the condition on `repo:acme/web:visibility`,
+  `acme/web` is then deleted, and at a later cycle of `web` GitHub answers the visibility read of
+  `acme/web` with a 404
+- **THEN** the condition clears
+
+#### Scenario: Another role's 404 clears nothing
+
+- **WHEN** a cycle of the role `billing` opened the condition on `repo:acme/billing:visibility`,
+  and at a cycle of the role `web` GitHub answers the visibility read of `acme/billing` with a 404
+- **THEN** the condition stays open
+
+### Requirement: A removed source's visibility condition clears
+
+A visibility condition SHALL clear when `igor run` or `igor serve` starts, passes the start check of
+*No start with a store more visible than a source's repository*, loads every role's file, and finds
+that no role has the source that returned the item that opened the condition. The same holds where
+no source returned that item. This is an exception to #171's *A read-cleared condition opens on a
+failing read and clears on a passing one*.
+
+#### Scenario: The source is removed
+
+- **WHEN** an item of `acme/payroll` that a source of `web` returned opened the condition on
+  `repo:acme/payroll:visibility`, that source is then removed from `web`, and `igor serve web`
+  starts again with every role's file loading
+- **THEN** the condition clears
+
+#### Scenario: An item a person named
+
+- **WHEN** an item that `igor run web --claim` named, and no source returned, opened a visibility
+  condition, and `igor serve web` then starts with every role's file loading
+- **THEN** the condition clears
+
+#### Scenario: A restart with the source in place clears nothing
+
+- **WHEN** an item of `acme/payroll` that a source of `web` returned opened the condition on
+  `repo:acme/payroll:visibility`, and `igor serve web` starts again with that source unchanged
+- **THEN** the start does not clear the condition
 
 ### Requirement: The visibility condition names its cure
 
@@ -275,9 +322,10 @@ the repository at least as visible as the store.
 ### Requirement: An unanswered visibility read at a cycle leaves its repository unworked
 
 A visibility read at a cycle that GitHub does not answer SHALL leave unworked for the cycle every
-candidate of that repository, or of every repository where the unanswered read is the store's. It SHALL NOT open or clear the visibility condition, and SHALL hold each such
-candidate's source watermark back, as an untriaged candidate's is. The cycle's report SHALL say
-which read failed.
+candidate of that repository, or of every repository where the unanswered read is the store's. It
+SHALL NOT open or clear the visibility condition, except that a 404 clears it where *A gone
+repository's visibility condition clears* says so. It SHALL hold each such candidate's source
+watermark back, as an untriaged candidate's is. The cycle's report SHALL say which read failed.
 
 #### Scenario: A visibility read GitHub does not answer
 
@@ -302,17 +350,17 @@ the process does.
 
 #### Scenario: An unanswered read leaves an open condition open
 
-- **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle GitHub answers the
-  visibility read of `acme/web` with a 404
+- **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle the visibility read of
+  `acme/web` gets a server error
 - **THEN** the condition stays open
 
 ### Requirement: Nothing from a private repository is written to a public state branch
 
 Igor SHALL NOT write the content of a repository less visible than the store to the store's
-`igor-state` branch. Before a write, Igor reads both visibilities again, as *Visibilities are read
-again before records are written* says. Where an item's repository is a mismatch, or either read is
-unanswered, Igor SHALL leave all content out of that item's record and SHALL write no transcript
-file. *What a run's content is* defines content.
+`igor-state` branch. *What a run's content is* and *What a cycle's content is* define content. Where
+the reads of *Visibilities are read again before records are written* find a mismatch for a
+repository some content comes from, or that repository's read or the store's is unanswered, Igor
+SHALL leave that content out, write no transcript file of it, and name no transcript in the record.
 
 #### Scenario: A store made public during a run
 
@@ -320,6 +368,7 @@ file. *What a run's content is* defines content.
   run ends
 - **THEN** Igor writes the run's ledger row with its cost and outcome, and no transcript and no
   other text of the run, to the state branch
+- **AND** the ledger row names no transcript
 - **AND** the run's pull request names no transcript
 
 #### Scenario: A store made internal during a run
@@ -342,11 +391,28 @@ file. *What a run's content is* defines content.
   hand-back without its reason
 - **AND** later cycles leave the item alone, as they would had the record held the reason
 
+### Requirement: Withholding content is an exception to rules on records
+
+Where Igor leaves content out of a record, that SHALL be an exception to each requirement that has
+the record hold it. For a decision's reason, that is `work-triage`'s *Every decision records its
+reason, including skips*. For a run's reason or the files it changed, it is `task-execution`'s *A
+killed worker's failure names the limit it breached*, *A limit does not destroy what the worker
+already produced* and *A change is not published under a name that is not text*.
+
+#### Scenario: A killed run whose content is withheld
+
+- **WHEN** a worker is killed for a limit, and the read just before the run's records are written
+  finds a mismatch
+- **THEN** the ledger row holds the run's outcome, and neither the reason text nor the names of the
+  files the run changed
+
 ### Requirement: Visibilities are read again before records are written
 
-Just before each write to the `igor-state` branch of a run's records, a handed-back item's record
-or a cycle's triage decisions, Igor SHALL read again the visibility of the store and of each
-item's repository, because either can have changed since the cycle read it.
+Just before Igor writes a run's records, a handed-back item's record, a cycle's triage decisions or
+any other content to the `igor-state` branch, it SHALL read again the visibility of the store and of
+each repository the content comes from, because any of them can have changed since the cycle read
+it. An item's content comes from the item's repository, and from any other that *The guard covers
+the repository a run was asked from* adds.
 
 #### Scenario: A store made public while a cycle triages
 
@@ -356,16 +422,63 @@ item's repository, because either can have changed since the cycle read it.
   outcome, and without its reason
 - **AND** the decisions on the public repository's items are written whole
 
+### Requirement: What a cycle's content is
+
+In the record of a cycle's triage decisions, each decision's reason SHALL count as content, and so
+SHALL each failure message that quotes text Igor did not write, such as an error's.
+
+#### Scenario: A failure message in Igor's own words is kept
+
+- **WHEN** a cycle's failure message holds only words Igor wrote and an item's id, and the store is
+  made public before the cycle's triage decisions are written
+- **THEN** the record of those decisions holds that message
+
+### Requirement: A cycle's failure messages are withheld together
+
+A failure message that *What a cycle's content is* counts as content can quote any repository the
+cycle read. So Igor SHALL count it as coming from every repository the role's sources name and every
+other whose items or comments the cycle read. Where any one of them is a mismatch, or its read or
+the store's is unanswered, the record of the cycle's triage decisions SHALL hold none of those
+messages. The cycle's report, which is not on the state branch, SHALL still show them.
+
+#### Scenario: One private repository withholds every failure message
+
+- **WHEN** a cycle read items of a private and of a public repository, its one failure message
+  quotes an error met on the public one, and the store is made public before the cycle's triage
+  decisions are written
+- **THEN** the record of those decisions does not hold the message
+- **AND** the cycle's report shows it
+
+#### Scenario: A source whose search failed
+
+- **WHEN** a cycle's search of `acme/web` fails, so that no candidate comes from it, the failure
+  message quotes GitHub's error, and GitHub does not answer the read of `acme/web`'s visibility
+  just before the cycle's triage decisions are written
+- **THEN** the record of those decisions does not hold the message
+
 ### Requirement: A mismatch found before a write opens the condition
 
-Where a visibility read just before a write to the state branch finds a mismatch, Igor SHALL open
-the condition that a skipped candidate of that repository opens. An unanswered read there SHALL
-open none.
+Where a visibility read just before a write to the state branch finds that an item's own repository
+is a mismatch, Igor SHALL open the condition that a skipped candidate of that repository opens. No
+other read before a write SHALL open one: not an unanswered read, and not a mismatch of a repository
+read only for a comment or a failure message.
 
 #### Scenario: A mismatch found before a run's records are written
 
 - **WHEN** the read just before a run's records are written finds the run's repository private and
   the store public
+- **THEN** a condition naming the repository and the store opens
+
+#### Scenario: A mismatch found before a hand-back is written
+
+- **WHEN** the read just before a handed-back item's record is written finds the item's repository
+  private and the store public
+- **THEN** a condition naming the repository and the store opens
+
+#### Scenario: A mismatch found before triage decisions are written
+
+- **WHEN** the read just before a cycle's triage decisions are written finds an item's repository
+  private and the store public
 - **THEN** a condition naming the repository and the store opens
 
 #### Scenario: An unanswered read before a write opens nothing
@@ -375,11 +488,10 @@ open none.
 
 ### Requirement: The guard covers the repository a run was asked from
 
-Where a comment asked for a run, and that comment is in a repository other than the run's, each
-visibility read Igor makes just before the run publishes or writes a record SHALL cover the
-comment's repository too. Where the comment's repository is a mismatch or its read is unanswered, Igor
-SHALL withhold what it withholds when the run's repository is. A mismatch of the comment's
-repository SHALL open no condition, because the run does not work that repository.
+Where a comment in another repository asked for the work on an item, the item's content SHALL count
+as coming from the comment's repository too, in each visibility read Igor makes just before it
+publishes a pull request or writes to the state branch. A mismatch or an unanswered read of the
+comment's repository SHALL make Igor withhold the same things as one of the item's own repository.
 
 #### Scenario: A comment in a private repository asks for work on a public one
 
@@ -388,6 +500,13 @@ repository SHALL open no condition, because the run does not work that repositor
 - **THEN** Igor writes the run's records without their content, and no transcript
 - **AND** no condition on `repo:acme/billing:visibility` opens
 - **AND** the run's pull request names no transcript
+
+#### Scenario: A triage decision on an item a private comment asked for
+
+- **WHEN** a comment in `acme/billing`, which is private, asks for work on an item of `acme/web`,
+  which is public, and the store is made public before the cycle's triage decisions are written
+- **THEN** the decision on that item is written with the item's id, stage and outcome, and without
+  its reason
 
 #### Scenario: The comment's repository gives no answer
 
@@ -418,13 +537,28 @@ written then withholds the transcript, Igor SHALL remove the path from the pull 
 - **THEN** no transcript is written
 - **AND** Igor removes the transcript path from the pull request's body
 
+### Requirement: A transcript path that cannot be removed is reported
+
+Where the edit that removes a transcript path from a pull request's body fails, Igor SHALL leave the
+body as it is and SHALL report that the pull request names a transcript that was not written: in the
+cycle's report or, for an item a person named with `--claim`, in what that command prints. The
+failed edit SHALL NOT change the run's outcome or its records, because a path left in the body shows
+none of the run's content.
+
+#### Scenario: GitHub does not take the edit
+
+- **WHEN** a run published its pull request naming a transcript, the read before its records are
+  written withholds the transcript, and GitHub does not answer the edit that removes the path
+- **THEN** the cycle's report names the pull request and says that the transcript it names was not
+  written
+- **AND** the run's records are written without their content, with the outcome the run had
+
 ### Requirement: What a run's content is
 
-Igor SHALL count as a run's *content* any text the run produced or read: its transcript, the log
-of its tool calls, the paths of the files it changed, the commands it ran or was refused, and any
-text in a record from a failure or the worker. A record's
-structured fields, such as the item's id, the run's cost, its outcome and its exit code, SHALL NOT
-count as content. A triage decision's reason and a cycle's failure message SHALL count as content.
+Igor SHALL count as a run's *content* any text the run produced or read: its transcript, the log of
+its tool calls, the paths of the files it changed, the commands it ran or was refused, and, in any
+record, text that a failure or the worker supplied. A record's structured fields, such as the item's
+id, the run's cost, its outcome and its exit code, SHALL NOT count as content.
 
 #### Scenario: Records without content keep their structured fields
 

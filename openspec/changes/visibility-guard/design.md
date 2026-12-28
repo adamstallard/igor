@@ -20,8 +20,9 @@ The proposal's numbered decisions say how the guard works. This file holds what 
    reconsideration without governing it* lets the watermark advance over items a cycle skipped,
    so after the cure a skipped item is seen again only once it is updated. *Recommended:* accept
    it. A mismatch is a setup fault, so it skips few items, and each is seen again once it is
-   updated. Holding the mark back would modify that requirement, which #179 and #106 also
-   modify. An unanswered read holds the mark back instead (decision 10).
+   updated. That requirement counts a skipped item as decided, so holding the mark back for one would
+   modify it, and #242 and #106 modify it too. An unanswered read decides nothing, so it holds the
+   mark back (decision 10).
 3. **For Adam: a visibility condition names a private repository on a public branch.** A visibility
    condition is the record Igor opens when it finds a mismatch. Condition rows are
    written to the state branch, so decision 4's row names the private repository there. A
