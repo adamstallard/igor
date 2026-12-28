@@ -14,13 +14,6 @@ would do, SHALL record none. A write that fails SHALL NOT stop the cycle.
 - **THEN** an observation is recorded at 100% for that seat and window, with source `limit`
 - **AND** that reset is recorded with it
 
-#### Scenario: The same reading as a refused run
-
-- **WHEN** a triage refusal and a run's refusal have the same envelope, whose `rate_limit_info`
-  names a reset still to come
-- **THEN** the same window is concluded and the same reset is recorded for each
-- **AND** neither observation names a model
-
 #### Scenario: A preview records no refusal
 
 - **WHEN** a preview of a cycle meets a triage refusal

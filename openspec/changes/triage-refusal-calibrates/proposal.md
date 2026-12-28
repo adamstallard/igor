@@ -58,8 +58,9 @@ change at all.
 
 - **A refusal is a refusal wherever Igor meets it.** Where the provider refuses a triage call on a
   seat the gate named, an observation is recorded at 100% for that seat and window, with source
-  `limit`, as a refused run records one. Its reset is read only from the envelope's
-  `rate_limit_info`, never from text that could quote the item.
+  `limit`. The time the window resets is read only from `rate_limit_info`, a field the provider
+  fills in the JSON result the call prints. It is never read from text that could quote the issue
+  or pull request being triaged, because a date quoted there could keep Igor off the seat.
 - **Only a provider-filled field counts.** A limit named only in the result text records nothing,
   and the refusal is recognised by the recogniser a refused run uses, `usageLimit`.
 - **One refusal is one observation, and the stage stops.** The model stage makes no further call
@@ -115,9 +116,9 @@ candidate to those whose ids Igor keeps to retry.
 
 ### Modified Capabilities
 
-- `seat-budget`: a provider refusal met during triage records the observation a refused run would,
-  one refusal records one observation however many calls met it, and the candidates it leaves over
-  are left untriaged.
+- `seat-budget`: when the provider refuses a triage call, Igor records one observation at 100% for
+  the seat the gate named, if it named one. Igor makes no more triage calls in that cycle, and
+  leaves the refused candidate and those not yet reached untriaged.
 
 **Why one capability and not two.** The rule looks like it should be split — something about
 observations in `seat-budget` and something about the triage stage in `work-triage` — and it should
