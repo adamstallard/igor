@@ -147,7 +147,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       `fetched` commit does not hold, as not applied, naming them
 - [ ] 3.3 At the start of each cycle, read the commit `fetched` names, decrypting seat files as
       `seat-budget` says. A configuration that no longer declares the process's role, or lacks
-      its role file, fails. An App check GitHub does not answer, or whose credential GitHub
+      its role file, fails. Only a passing read opens or clears `seat:<id>:file`, `seats:filename`
+      and `seat:<id>:decrypt`. An App check GitHub does not answer, or whose credential GitHub
       refuses, neither passes nor refuses the read: `applied` stays where it is, and the cycle runs
       on the applied commit with no condition. A passing
       read moves `applied` to it. A refused read keeps the commit `applied` names, with the seats
@@ -205,8 +206,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       ```
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
       that passes* through *`lore:read:<role>`'s report quotes nothing from the
-      server*, and of *Processes apply new
-      commits independently*
+      server*
 
 ## 4. Removed seat files
 
@@ -318,8 +318,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       <service> sh -c 'kill -HUP 1'`, and applies it at its next cycle start. It says that a refused change shows as the condition `lore:config:<role>`, and a
       fault on the server's disk or worktree as `lore:read:<role>`. It says that the service's
       user must be able to write the lore checkout's `.git`, that local edits on the server are
-      not applied by `igor serve`, and that `igor run` on the server reads the shared checkout,
-      which nothing updates, so a person pulls it before a run by hand. It says not to send the
+      not applied by `igor serve`, and that `igor run`, `igor budget` and `igor doctor` on the
+      server read the shared checkout, which Igor never updates, so a person pulls it before
+      running any of them, even where a condition's report told them to run `igor doctor`. It says not to send the
       signal with `docker compose kill -s HUP`, because Docker then counts the container as stopped
       by a person and no longer starts it again after a crash. It says that a new key put in the
       file `seatKey` names is read only when the Igor restarts, and that a raised `workers`
@@ -334,10 +335,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 6.4 Before archiving, search the specs, decision records, docs and shipped templates,
       as main holds them at that time, for text that has a person pull or reset the lore checkout, has a restart apply a
       lore change, or has a lore file read only at start, and fix each hit. `seat-files` (#171)
-      ships three known hits, and the search may find more: the workflow comment saying the Igor posts its notice `when it pulls the
-      change into its lore checkout`, the refusal text ending `it is discarded when the checkout
-      is reset`, and the test of #171's task 3.9, which edits the checkout by hand and has to
-      bring its change by a fetched commit instead
+      ships two known hits, and the search may find more: the code comment in the seat-notice workflow file saying the Igor posts its notice `when it pulls the
+      change into its lore checkout`, and the test of #171's task 3.9: that test writes the changed seat file straight
+      into the checkout, and has to bring the change by a fetched commit instead
 
 ## 7. Closing out
 

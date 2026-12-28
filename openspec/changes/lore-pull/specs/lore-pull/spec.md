@@ -71,6 +71,14 @@ a passing lore read moves to the commit it read.
 - **WHEN** the `backend` process restarts
 - **THEN** its fetched ref and its applied ref name the commits they named before it stopped
 
+#### Scenario: Two roles may apply different commits for a while
+
+- **WHEN** the `backend` and `frontend` processes share a lore checkout, both have fetched a new
+  commit that passes, and only the `backend` process has started a cycle since
+- **THEN** the `backend` process's applied ref names the new commit, and its cycle runs on it
+- **AND** the `frontend` process's applied ref still names the old commit, on which it keeps
+  running until its own next cycle start
+
 ### Requirement: A failed first fetch falls back to the remote-tracking ref
 
 A process with no fetched ref whose first fetch fails SHALL set its fetched ref to the commit that
@@ -230,6 +238,9 @@ filesystem refuses no commit*), and each cycle report names the key.
   runs
 - **THEN** the process runs no further fetch or checkout there, and each cycle report names the
   key
+- **AND** the lore read at each cycle start fails for a local reason, and the third such failure in
+  a row opens `lore:read:<role>`, as *Three git or disk faults in a row open `lore:read:<role>`*
+  says
 
 ### Requirement: A process applies one lore commit at a time, whole
 
@@ -250,6 +261,14 @@ per-user git configuration read. Each cycle report SHALL name the commit applied
 - **WHEN** the lore checkout's `.git/hooks/post-checkout` exists and is executable, and the
   process creates its working tree and checks out a new commit in it
 - **THEN** the hook does not run
+
+#### Scenario: A filter in the server's git configuration does not run
+
+- **WHEN** the system-wide or the service user's git configuration sets a command as
+  `filter.lfs.smudge`, and the lore repository's `.gitattributes` gives `seats/bob.yaml` the
+  attribute `filter=lfs`
+- **THEN** updating the working tree does not run the command, and `seats/bob.yaml` there holds
+  the bytes the commit holds
 
 #### Scenario: Each cycle report names the commit applied
 
@@ -296,10 +315,10 @@ process's working tree, and one outside it at the resolved path.
 
 #### Scenario: A path inside the checkout is read from the working tree
 
-- **WHEN** a relative path in `igor.config.yaml` resolves to a file inside the lore checkout, and
-  the file there was edited by hand
-- **THEN** the process reads the file its applied commit holds, from its own working tree, and
-  not the edited one
+- **WHEN** `igor.config.yaml` sets `destination: .`, which resolves to the lore checkout's root,
+  and `roles/backend.yaml` in the lore checkout was edited by hand
+- **THEN** the process reads `roles/backend.yaml` as its applied commit holds it, from its own
+  working tree, and not the edited file
 
 #### Scenario: A `seatKey` path that fails its probe refuses no commit
 
@@ -614,6 +633,40 @@ configuration and SHALL NOT exit.
 - **AND** once the App is installed on the repository again, the next read of that commit passes
   and clears the condition
 
+### Requirement: Only a passing read opens or clears a seat-file condition
+
+Only a lore read that passes SHALL open or clear `seat:<id>:file`, `seats:filename` or
+`seat:<id>:decrypt`, because after any other read the process keeps the applied commit's seat
+files. This is an exception to `seat-budget`'s *A malformed seat file takes only its own seat out*
+and *A failed decryption opens `seat:<id>:decrypt` on the seat*, under which any lore read opens
+and clears them.
+
+#### Scenario: Broken seat files in a refused commit open no condition
+
+- **WHEN** a running process holds working tokens for seats `bob` and `carol`, and refuses a
+  commit whose `igor.config.yaml` fails validation, whose `seats/bob.yaml` is malformed and whose
+  `seats/carol.yaml` does not decrypt
+- **THEN** neither `seat:bob:file` nor `seat:carol:decrypt` opens, and the process goes on using
+  both seats
+
+#### Scenario: A seat file fixed in a refused commit clears no condition
+
+- **WHEN** `seat:bob:file` is open because the applied commit's `seats/bob.yaml` is malformed, and
+  the process refuses a later commit that fixes that file and breaks `igor.config.yaml`
+- **THEN** `seat:bob:file` stays open, and the process gives `bob` to no worker
+- **AND** the condition clears at the first passing read that finds `seats/bob.yaml` well formed
+
+#### Scenario: A start that falls back judges the applied commit's seat files
+
+- **WHEN** a process restarts while `seat:carol:decrypt` is open, refuses its fetched commit
+  because `igor.config.yaml` there fails validation, and starts on its applied commit
+- **AND** `seats/bob.yaml` is malformed in the fetched commit
+- **AND** in the applied commit `seats/bob.yaml` is well formed, and `seats/carol.yaml` decrypts
+  with the key the process read at this start
+- **THEN** `seat:carol:decrypt` clears at the process's first cycle start as the serving process of
+  its role, the moment *A process that starts serving writes what it held back* sets
+- **AND** `seat:bob:file` does not open
+
 ### Requirement: The startup checks are the checks a lore read makes
 
 Each lore read, at start and at each cycle start, SHALL make the *startup checks*, which are these
@@ -632,7 +685,7 @@ two and no others:
 
 - **WHEN** the App is uninstalled from the lore repository while GitHub still accepts its
   credential
-- **THEN** the next cycle start's read is refused, and `lore:config:<role>` opens
+- **THEN** the next cycle start's read is refused, and that cycle runs on the applied commit
 
 ### Requirement: Any other start check refuses a start with no fallback
 
@@ -982,22 +1035,6 @@ passing lore read holds its file.
   refused too
 - **THEN** `bob` stays out of the configuration in force until a read that passes holds it
 
-### Requirement: Processes apply new commits independently
-
-Each `igor serve` process SHALL apply the newest commit it has fetched at its own cycle start, with
-no agreement among the processes sharing a lore checkout or a lore repository about which commit
-applies. Two roles' processes MAY run on different commits until each has fetched and started a
-cycle.
-
-#### Scenario: Two roles may apply different commits for a while
-
-- **WHEN** a commit lands while the `backend` and `frontend` processes run, and the `backend`
-  process starts a cycle first
-- **THEN** the `backend` process runs a cycle on the new commit while the `frontend` process is
-  still on the old one
-- **AND** the `frontend` process applies the new commit at its own next cycle start after its
-  fetch
-
 ### Requirement: A pull can be forced with SIGHUP
 
 An `igor serve` process SHALL install its `SIGHUP` handler before it reads its configuration or
@@ -1062,9 +1099,10 @@ requirements after this one name.
 
 #### Scenario: A token changed back is announced again
 
-- **WHEN** a pull request opened and pushed by a maintainer who is not the seat's owner is
-  merged, and its commit changes `seats/bob.yaml` back to a content it held before
-- **THEN** a notice for that commit is posted
+- **WHEN** a process has applied a commit that changes `seats/bob.yaml`
+- **AND** a maintainer who is not the seat's owner then opens and pushes a pull request that
+  changes the file back to its earlier content, and the pull request is merged
+- **THEN** Igor posts a notice for the change back once the process applies it
 
 #### Scenario: An added seat file is announced to its owner
 
@@ -1161,8 +1199,9 @@ the change* SHALL skip neither.
 
 #### Scenario: A seat file added back from history is announced
 
-- **WHEN** `seats/bob.yaml` was deleted, and someone other than `bob` opens and pushes a pull
-  request that adds it again with the ciphertext it held before, which is merged
+- **WHEN** a process has applied a commit that deletes `seats/bob.yaml`
+- **AND** someone other than `bob` then opens and pushes a pull request that adds the file again
+  with the ciphertext it held before, and the pull request is merged
 - **THEN** Igor's notice after the merge mentions `@bob`, the owner the added file names
 
 #### Scenario: An owner who adds a removed seat file back is still mentioned
