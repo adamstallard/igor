@@ -65,21 +65,13 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       ```
 - [ ] 1.5a A `SIGHUP` that arrives while a fetch runs starts one more fetch as soon as that one ends,
       however many signals arrived meanwhile
-- [ ] 1.6 Measure on a Linux host: the processes of four roles fetching into their own refs and
-      checking out their own worktrees of one repository at the same moment, a hundred times,
-      counting lock failures; and how long one fetch of the lore repository takes. Record both figures, with
-      the date and the script's commit, in `openspec/specs/lore-pull/decisions.md`: add a
-      Rationale entry *A failed fetch opens no condition* that holds them as its Evidence line.
-      Where one process fails on a lock three times in a row, change the specification before
-      building task 1.3, so that the failing git command is retried before the failure counts
-- [ ] 1.7 Test, with the shipped compose file and #192's image, the scenario *Compose forces a
-      fetch the same way*: `docker compose kill -s HUP <service>` reaches `igor serve` through
-      `tini`, and `igor serve` fetches and keeps running. Then have the process exit with status 1,
-      and check that compose starts the container again. Docker's source marks a container that `docker kill`
-      signalled as stopped by a person, whatever the signal, and `restart: unless-stopped` starts
-      no such container again. Where compose does not start it, change the specification before
-      shipping `docker compose kill -s HUP`, so that the signal is sent from inside the container
-      with `docker compose exec`
+- [x] 1.6 Measure how often git fails when the processes of four roles fetch into their own refs
+      and check out their own worktrees of one repository at the same moment, and how long one fetch
+      takes. The figures are in the Rationale entry *A failed fetch opens no condition* of
+      `openspec/specs/lore-pull/decisions.md`
+- [ ] 1.7 Test, with the shipped compose file and #192's image, the scenarios *Compose forces a
+      fetch the same way* and *Compose still restarts a process that was made to fetch*. `kill` is
+      run through `sh`, whose own `kill` it uses, because the image's base has no `kill` program
 - [ ] 1.8 Pass `-c safe.directory=<checkout>` to every git command of tasks 1.3, 2.1 and 2.2, because
       #192's image sets `safe.directory` in the system-wide git configuration, which those commands
       do not read, and without it git refuses a checkout that another user owns. Any other git command in the checkout, such as the `rev-parse` that loads the
@@ -160,7 +152,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       on the applied commit with no condition. A passing
       read moves `applied` to it. A refused read keeps the commit `applied` names, with the seats
       task 4.1 leaves out, and opens `lore:config:<role>` where it is not open. Its report
-      names the commit, the check, and the file or, for the App check, the repository that failed it,
+      names the commit, the check, and the file or, for the App check, whatever a start
+      refused by that check would name (a repository, or two accounts),
       and quotes no value from a file, and its row in
       the execution log records the refused commit. A passing read clears it in two cases. One: the commit read is the
       refused one or descends from it (`git merge-base --is-ancestor <refused> <read>`). Two: the
@@ -231,7 +224,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       commit lacks where `fetched` does not descend from `applied`, as after a force-push. Both
       read the object store and decrypt nothing. Leave each such seat out of the configuration in
       force until a read that passes holds its file again, through later refused reads and
-      restarts. A process with no `applied` ref removes nothing
+      restarts. The read of the `applied` commit that a start falls back to does not bring a seat back. A process with no `applied` ref removes nothing
 - [ ] 4.2 Build the removal itself, which task 3.7b of `seat-files` (#171) leaves to this
       change: drop the seat's token from memory, give the seat to no new worker, kill each
       worker using the seat (its `claude -p` child and every process owned by the
@@ -262,7 +255,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       applied ref names, before moving the ref, path by path with git's rename detection off
       (`--no-renames`); a process with no applied ref compares nothing
 - [ ] 5.2 Add to `src/state.ts` a create-only write: a Contents API `PUT` without a `sha`, which
-      reports whether it created the file, found it existing, or failed otherwise. `writeState`
+      reports whether it created the file, found it existing, or failed otherwise, a lost answer included. `writeState`
       cannot serve, since it reads the current `sha` and sends it, so it overwrites. The new
       write passes its content and commit message through the credential redaction `writeState`
       and `appendRecord` apply. Before posting the notice, call on its text the redaction that
@@ -271,9 +264,15 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       without a `sha` on an existing file is refused
 - [ ] 5.3 For each `seats/<seat-id>.yaml` changed or added, never one deleted, whose `<seat-id>` has
       a seat id's form, create `notices/seats/<seat-id>/<commit-id>.json`
-      on the state branch with that write, the commit being the file's changing commit. Post
-      only where the write created it; retry a write that failed otherwise, and a post that
-      failed after its write, at each later passing read while the process runs
+      on the state branch with that write, the commit being the file's changing commit. It holds
+      `{"startId": "<start id>"}`, the start id #242 has the process write in its serving record.
+      Where the write finds the file existing, read it, and go on only where it holds this
+      process's start id. After a post with no answer, list the comments where the notice goes and
+      look for one by the App with the notice's text, made since the first try. Keep in memory
+      which notices were posted. At each later passing lore read while the process runs, retry a write that failed for any
+      reason but the file existing, a read of the file that failed, and a post not found to have
+      landed.
+      `openspec/specs/lore-pull/model/SeatNotice.tla` models these steps
 - [ ] 5.4 Post on the merged pull request that brought the changing commit, found through GitHub's
       list of pull requests for a commit; where none, post a commit comment. Mention the owners
       named by two requirements, *A seat notice mentions the owner from before the change* and
@@ -293,10 +292,16 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       If you did not expect it, revoke your token at Anthropic.
       ```
 - [ ] 5.5 Tests: the scenarios of every requirement from *Igor announces each applied seat-file
-      change at most once* through *A failed record call or post is tried again*. The
+      change* through *A notice that may not have landed is posted again*. The
       test of *A rotated token is announced once* has the processes of three roles apply one
       commit and finds exactly one notice. Also test `seat-budget`'s scenarios *A re-added seat file names a new owner* and *A re-added seat
       file with the same owner mentions it once*
+
+- [ ] 5.6 Add a GitHub workflow that runs TLC, the TLA+ model checker, as
+      `.github/workflows/tla-probe-claim.yml` of `probe-claim` (#228) does. It checks
+      `openspec/specs/lore-pull/model/SeatNotice.tla` twice, once with
+      `SeatNotice.cfg`, which must pass, and once with `negative/RecordNotReadBack.cfg`, which must
+      fail on `EveryChangeIsAnnounced`
 
 ## 6. Text elsewhere that says a lore change needs a person
 
@@ -308,14 +313,16 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       `openspec/specs/stuck-conditions/decisions.md`, rewrite the Rationale entry of *A fix the process does not reread takes effect at a
       start*, which says that nothing in Igor updates the server's lore checkout, to say that the
       process fetches and applies a lore fix itself
-- [ ] 6.2 `docs/deployment.md` says how a merged lore change reaches a running Igor: within one
-      poll interval, at once with `systemctl reload igor@<role>` or `docker compose kill -s HUP
-      <service>`, and that a refused change shows as the condition `lore:config:<role>`, and a
+- [ ] 6.2 `docs/deployment.md` says how a merged lore change reaches a running Igor: the Igor
+      fetches it within one poll interval, or at once after `systemctl reload igor@<role>` or `docker compose exec
+      <service> sh -c 'kill -HUP 1'`, and applies it at its next cycle start. It says that a refused change shows as the condition `lore:config:<role>`, and a
       fault on the server's disk or worktree as `lore:read:<role>`. It says that the service's
       user must be able to write the lore checkout's `.git`, that local edits on the server are
       not applied by `igor serve`, and that `igor run` on the server reads the shared checkout,
-      which nothing updates, so a person pulls it before a run by hand. It says that a new key put
-      in the file `seatKey` names is read only when the Igor restarts, and that a raised `workers`
+      which nothing updates, so a person pulls it before a run by hand. It says not to send the
+      signal with `docker compose kill -s HUP`, because Docker then counts the container as stopped
+      by a person and no longer starts it again after a crash. It says that a new key put in the
+      file `seatKey` names is read only when the Igor restarts, and that a raised `workers`
       takes effect only then. Remove every sentence
       saying that a lore change reaches the server only once a person pulls it, or needs a
       restart; a change to the unit's environment file still needs a restart

@@ -85,8 +85,8 @@ the lore checkout's remote-tracking ref for its branch's upstream names, with no
 ### Requirement: A process writes to the checkout only under its role's lock
 
 A starting `igor serve` process SHALL fetch, move either of its refs, and create or change its
-working tree only once it holds its role's lock (`role-process`: *A starting process refuses to
-start beside a live process of its role*), because a second process of the role started from the
+working tree only once it holds its role's lock (`role-process`: *A starting process first takes
+its role's lock*), because a second process of the role started from the
 same lore checkout would write the same refs and working tree.
 
 #### Scenario: A second process from the same checkout changes nothing
@@ -512,8 +512,8 @@ SHALL make its lore read as usual.
 
 Whichever commit a starting process starts on, every seat whose file its fetched commit lacks, or
 a commit between its applied and its fetched commit deletes, SHALL stay out of the
-configuration in force until the process passes a
-commit that is newer than the one its applied ref names at the start and holds that file, as *A removed seat stays out until a passing read holds it* says of a running process.
+configuration in force, as *A removed seat stays out until a passing read holds it* says of a
+running process. A start's read of its applied commit SHALL NOT bring such a seat back.
 
 #### Scenario: A restart whose fetch fails keeps a seat removal
 
@@ -526,6 +526,22 @@ commit that is newer than the one its applied ref names at the start and holds t
 - **WHEN** a process restarts, its fetched commit removes `seats/bob.yaml`, the only seat serving
   its role, and fails the startup checks, and its applied commit passes them
 - **THEN** it starts on the applied commit without `bob`, and takes no work that needs a seat
+
+#### Scenario: A branch pushed back to the applied commit returns the seat
+
+- **WHEN** a process has started on its applied commit without `bob`, because its fetched commit
+  removes `seats/bob.yaml` and is refused, and the lore branch is then force-pushed back to the
+  applied commit
+- **THEN** the process fetches the applied commit, its next lore read passes, and `bob` is back in
+  the configuration in force, as in a process that did not restart
+
+#### Scenario: A restart does not hold a removal the branch no longer has
+
+- **WHEN** a refused commit removed `seats/bob.yaml`, the branch is force-pushed to a commit that
+  is refused too, holds the file and has no deletion of it since the applied commit, and the
+  process then restarts
+- **THEN** it starts on its applied commit with `bob`, since a start finds removals only in its
+  fetched commit and that commit's history, and neither removes the seat
 
 ### Requirement: A commit that drops the process's role is refused
 
@@ -713,7 +729,8 @@ commit it names.
 ### Requirement: `lore:config:<role>`'s report says what failed
 
 The report of `lore:config:<role>` SHALL name the refused commit, the startup check it failed and
-what failed it: the file, or, for the App check, the repository the App cannot act on. It SHALL
+what failed it: the file, or, for the App check, whatever a refusal to start names for the same
+failure under `surface-adapter`'s *An Igor that cannot act as its App does not start*. It SHALL
 quote no value from a file.
 
 #### Scenario: The report quotes no value from the refused file
@@ -722,6 +739,14 @@ quote no value from a file.
   validation refuses
 - **THEN** its report names the commit, `roles/backend.yaml` and the check, and does not hold the
   value
+
+#### Scenario: The report names both accounts where the repositories are on two
+
+- **WHEN** the `backend` role works repositories on the account `acme`, and a commit adds a
+  source on the account `globex`, which fails the App check because one App installation covers
+  one account
+- **THEN** the report of `lore:config:backend` names the commit, the App check, and the accounts
+  `acme` and `globex`
 
 ### Requirement: `lore:config:<role>` clears on its commit or a descendant
 
@@ -845,7 +870,7 @@ fallback to the applied commit, because the applied commit would go into the sam
 
 A start that *A start whose read fails for a local reason exits 1* ends SHALL count as a failed
 start under `stuck-conditions`' *Under the shipped compose file, a failed start waits before it
-exits*, an addition to the two kinds of failed start that requirement lists.
+exits*.
 
 #### Scenario: A full disk does not make compose restart at once
 
@@ -1001,7 +1026,8 @@ as it applies any fetch. The signal SHALL NOT end the process or interrupt a wor
 ### Requirement: The shipped unit and compose file can send the signal
 
 The shipped systemd unit SHALL set `ExecReload=` to send the process `SIGHUP`, and under the
-shipped compose file `docker compose kill -s HUP <service>` SHALL send the `igor serve` process `SIGHUP` too.
+shipped compose file `docker compose exec <service> sh -c 'kill -HUP 1'` SHALL send it `SIGHUP`
+too, through the init that runs as process 1. Neither SHALL keep the supervisor from starting the process again after it later ends.
 
 #### Scenario: A reload forces a fetch
 
@@ -1010,10 +1036,17 @@ shipped compose file `docker compose kill -s HUP <service>` SHALL send the `igor
 
 #### Scenario: Compose forces a fetch the same way
 
-- **WHEN** an operator runs `docker compose kill -s HUP backend` under the shipped compose file
+- **WHEN** an operator runs `docker compose exec backend sh -c 'kill -HUP 1'` under the shipped
+  compose file
 - **THEN** the process fetches at once and keeps running
 
-### Requirement: Igor announces each applied seat-file change at most once
+#### Scenario: Compose still restarts a process that was made to fetch
+
+- **WHEN** an operator has run `docker compose exec backend sh -c 'kill -HUP 1'`, and the process
+  later exits with status 1
+- **THEN** compose starts the container again
+
+### Requirement: Igor announces each applied seat-file change
 
 When an `igor serve` process's lore read passes, it SHALL compare the seat files of the commit it
 reads with those of its applied commit, before moving the applied ref. For each seat file of the commit read that the applied commit lacks, or holds
@@ -1202,37 +1235,56 @@ leave no one to mention, Igor SHALL post no notice.
   `Operations Team`
 - **THEN** Igor posts no notice for it
 
-### Requirement: A state-branch record keeps a seat notice from posting twice
+### Requirement: A notice's record names the process that created it
 
-Before posting, the process SHALL create a record on the state branch named by the seat's id and
-the file's changing commit, with a call that fails if the record exists, and SHALL NOT post where
-it already existed. So each applied change gets at most one notice, however many processes apply
-it.
+Before posting a notice, the process SHALL create the notice's record on the state branch, with a
+call that fails if the record exists. The record SHALL be named by the seat's id and the file's
+changing commit (*A seat file's changing commit decides its notice*), and SHALL hold the process's start id, the id `role-process` has each start pick
+at random.
 
 #### Scenario: A rotated token is announced once
 
-- **WHEN** a pull request changing `seats/bob.yaml`, opened and pushed by a maintainer who is not the
-  seat's owner, is merged,
-  and the processes of three roles on two servers each apply the commit
+- **WHEN** a pull request changing `seats/bob.yaml`, opened and pushed by a maintainer who is not
+  the seat's owner, is merged, the processes of three roles on two servers each apply the commit,
+  and GitHub answers each of their calls
 - **THEN** exactly one notice @-mentioning `bob`'s owner is posted, on that pull request
+
+### Requirement: A process posts a notice only under its own record
+
+Where a notice's record already exists, the process SHALL read it. It SHALL post the notice only
+where the record holds its own start id and it has not posted that notice before. So at most one
+process posts a notice, however many apply the change, and it still posts where the answer to its
+own create was lost.
+
+#### Scenario: A record created without an answer still gets its notice
+
+- **WHEN** a process's call creates a notice's record, but the answer is lost, and the process's
+  next try finds that the record exists
+- **THEN** it reads its own start id in the record, and posts the notice
+
+#### Scenario: A record another process created is left to that process
+
+- **WHEN** a process finds that a notice's record exists, and the record holds another process's
+  start id
+- **THEN** the process does not post the notice
 
 #### Scenario: A crash between the record and the post loses the notice
 
 - **WHEN** a process creates a notice's record and crashes before it posts the notice
-- **THEN** no process posts that notice: the process that created the record no longer runs to
-  try the post again, and every other process finds the record already there
+- **THEN** no process posts that notice, since the record holds the start id of a process that no
+  longer runs
 
 ### Requirement: A failed record call or post is tried again
 
-A record call that failed for a reason other than the record existing, and a post that failed
-after its record was created, SHALL each be tried again at each later passing read while the
-process runs. 
+Three calls SHALL each be tried again at each later passing lore read while the process runs: one
+to create a notice's record that failed for a reason other than the record existing, one to read
+the record that failed, and a post that failed.
 
 #### Scenario: A record call that failed for another reason is tried again
 
 - **WHEN** creating the record fails because GitHub does not answer
 - **THEN** the process tries again at each later passing read while it runs, and posts once the
-  record is created
+  record exists and holds its own start id
 
 #### Scenario: A record call refused because the branch moved is tried again at once
 
@@ -1242,10 +1294,30 @@ process runs.
 
 #### Scenario: A post that failed after its record was created is tried again
 
-- **WHEN** the process has created a notice's record, and posting the notice fails because GitHub
-  does not answer
+- **WHEN** the process has created a notice's record, and GitHub refuses the post with a server
+  error
 - **THEN** the process tries the post again at each later passing read while it runs, until the
-  notice is posted once
+  notice is posted
+
+### Requirement: A notice that may not have landed is posted again
+
+Where a post gets no answer, the process SHALL look for the notice on the pull request or commit it
+was posted to, as
+`work-claiming`'s *A write says what the surface recorded* requires, and SHALL count the post as
+failed unless it finds the notice there. An owner may so get a notice twice, because a second
+notice does no harm, while a missing one leaves the owner unaware of the change.
+
+#### Scenario: A notice found after a lost answer is not posted again
+
+- **WHEN** GitHub records a notice but its answer is lost, and the process then finds the notice
+  on the pull request
+- **THEN** the process does not post it again
+
+#### Scenario: A notice that cannot be looked for is posted again
+
+- **WHEN** GitHub records a notice, and answers neither the post nor the read that looks for it
+- **THEN** the process counts the post as failed and, without looking again, posts the notice at
+  its next passing lore read, so the pull request holds it twice
 
 ### Requirement: `igor run` reads the checkout as it finds it
 

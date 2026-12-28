@@ -3,9 +3,10 @@
 ### Requirement: The lore destination is configured and bounded
 
 The store SHALL read a configured **destination**: the path of the repository that entries are
-written to, at whose root the store sits. The destination SHALL be the root of the git checkout
-that holds `igor.config.yaml`, whichever repositories Igor works, so lore from every one of them
-goes to the one repository that configures the team's Igors. The tool SHALL refuse to start when
+written to, at whose root the store sits (*Entry files are markdown with frontmatter, named by
+id*). That repository SHALL be the git checkout that holds `igor.config.yaml`, whichever
+repositories Igor works, so lore from every one of them goes to the one repository that configures
+the team's Igors. The tool SHALL refuse to start when
 the destination resolves inside Igor's own repository.
 
 #### Scenario: Destination independent of other configuration
