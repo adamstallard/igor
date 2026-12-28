@@ -13,17 +13,19 @@
 - **Rationale: The Igor finds its waiting items on the tracker.**
   Every run comments on its item before its worker starts, so one search for the open issues the
   Igor commented on finds every item where a close can wait for an answer. It returns the item's
-  comments and pull requests too, so nothing about a close needs storing. A stored list of closes
+  comments and pull requests too, so the Igor stores nothing about a close. A stored list of closes
   would need rules for where each search starts, for saving the list beside other data, for two
   processes writing it and for losing it. It would hold closes and not replies, so a reply on an item
   that no source's query returns would still go unseen. The search returns only open issues, so its cost grows with
-  the open ones the Igor worked on, not with every pull request it ever opened.
+  the open ones the Igor worked on, not with every pull request it ever opened. GitHub returns at
+  most 1,000 results for a search, so past 1,000 such issues some closes and answers go unseen.
   A search for the pull requests themselves, by the start of their branch name, would also return
   every one ever closed, and without the author it returns strangers' pull requests.
   Evidence: a run posts the claim comment before its worker starts, [src/loop.ts](../../../src/loop.ts)
   Evidence: `is:issue commenter:app/<slug>` with no `repo:` returned the two issues an App had commented on, both in a private repository; GraphQL, a person's token (measured 2026-12-28), [igor-throwaway-tests#27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: a GraphQL search returning 13 open issues of adamstallard/igor whole, each with up to 50 comments and 100 references from pull requests, cost 1 point of the 5,000 an hour and took 1.6 seconds; reading 25 issues that way with their label events and edits cost 1 point and 2.2 seconds, and 50 cost 2 points and 3.4 seconds (measured 2026-12-28, one run each), [GitHub's GraphQL rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)
   Evidence: `head:igor/` matched the start of a branch name, and with no author it returned 827 closed, unmerged pull requests, the first ten all from other projects (measured 2026-12-28), [GitHub's search by branch name](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-branch-name)
+  Evidence: GitHub documents a maximum of 1,000 results for a GraphQL search, the kind the Igor makes, [GraphQL search](https://docs.github.com/en/graphql/reference/search)
 
 - **Rationale: A search result alone starts nothing.**
   GitHub's issue search runs on an index that trails its database, so a result can be some seconds

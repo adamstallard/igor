@@ -96,10 +96,9 @@ answered since its pull request was closed, and whether it has already asked abo
 
 ### Requirement: The Igor finds its waiting items on the tracker
 
-Each cycle, the Igor SHALL search the tracker for the open items it has commented on, in every
-repository where its App can act. Its *waiting items* are those among them whose newest pull request
-from a run of the Igor's role was closed without merging. It SHALL keep no record of closes, because the
-item itself shows each close, question and answer.
+Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
+repositories its App's installation covers. Its *waiting items* are those among them whose newest
+pull request from a run of the Igor's role was closed without merging.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -108,8 +107,8 @@ item itself shows each close, question and answer.
 
 #### Scenario: A close in a repository no source names is found
 
-- **WHEN** a person named an item of `acme/api` to `igor run --claim`, no source names `acme/api`,
-  and the pull request that run opened is closed without merging
+- **WHEN** a person named an item of `acme/api` to `igor run --claim`, the App's installation covers
+  `acme/api` but no source names it, and the pull request that run opened is closed without merging
 - **THEN** the next cycle finds the item, and the Igor asks its question there
 
 #### Scenario: A close where the App can no longer act is left alone
@@ -126,10 +125,10 @@ item itself shows each close, question and answer.
 
 ### Requirement: A closed pull request brings its item back to triage
 
-Each cycle, the Igor SHALL consider as a candidate each waiting item where it has neither asked about
-the close nor found it answered. No watermark or look-back window SHALL hold such an item back,
-because a close can leave the item's `updatedAt` as it was. The question SHALL be asked even where the
-item is outside the role's lane, the work the role takes on, since the Igor already worked the item.
+A waiting item whose close the Igor has neither asked about nor found answered SHALL be a candidate
+in every cycle, whatever a watermark or a first run's look-back window says, because a close can
+leave the item's `updatedAt` as it was. The Igor SHALL ask its question even where the item is
+outside the role's lane, the work the role takes on, since it already worked the item.
 
 #### Scenario: A close of a pull request that only mentions its item is found
 
@@ -144,7 +143,8 @@ item is outside the role's lane, the work the role takes on, since the Igor alre
 
 #### Scenario: An old close is asked about on a role's first cycle
 
-- **WHEN** a role has no watermark stored, and an open item's newest pull request by the Igor was
+- **WHEN** a role has no watermark stored, as on its first cycle or after its state branch was lost,
+  and an open item's newest pull request by the Igor was
   closed without merging months ago, never asked about and never answered
 - **THEN** the role's next cycle asks the question on the item
 
@@ -175,22 +175,16 @@ item is outside the role's lane, the work the role takes on, since the Igor alre
 
 ### Requirement: A waiting item is watched as a source's items are
 
-The search for waiting items SHALL be subject to `work-discovery`'s rules about sources, as though it
-were one more source of the role, with a watermark and carried items of its own. So the Igor SHALL see
-an answer on a waiting item even where no source of the role returns the item. Each cycle, it SHALL also
-look for a hand-over on each waiting item, as it does in the repositories its sources name.
+The search for waiting items SHALL count as one more source of the role, with a watermark and carried
+items of its own, so an answer on a waiting item is seen even where no other source returns the item.
+`work-discovery`'s rules about sources SHALL hold for it, with one exception: its watermark holds
+back no unasked close, as *A closed pull request brings its item back to triage* says.
 
 #### Scenario: A reply on an item no query returns restarts it
 
 - **WHEN** no source's query returns an item, the Igor has asked there about its closed pull request,
   and someone with write access replies
 - **THEN** the item goes through triage like any other candidate
-
-#### Scenario: A label restarts an item in a repository no source names
-
-- **WHEN** the Igor asked about a closed pull request in a repository no source names, and a person
-  then adds the Igor's `igor:<role>` label to the item
-- **THEN** the Igor starts work on the item without triage
 
 #### Scenario: An answer triage could not take up yet is kept
 
@@ -210,6 +204,17 @@ look for a hand-over on each waiting item, as it does in the repositories its so
   newer than one on the other role's item
 - **THEN** the other role's next cycle still triages its own item
 
+### Requirement: A hand-over is looked for on each waiting item
+
+Each cycle, the Igor SHALL look for a hand-over on each waiting item, whatever a watermark says, as it
+does in the repositories its sources name.
+
+#### Scenario: A label restarts an item in a repository no source names
+
+- **WHEN** the Igor asked about a closed pull request in a repository that its App's installation
+  covers and no source names, and a person then adds the Igor's `igor:<role>` label to the item
+- **THEN** the Igor starts work on the item without triage
+
 ### Requirement: A search result alone starts nothing
 
 Before the Igor asks about a close on a waiting item, or starts work on one, it SHALL read the item
@@ -221,6 +226,12 @@ seconds earlier.
 - **WHEN** the search returned an item with an unanswered close, and before the Igor reads the item,
   a writer replies on it or its pull request is reopened
 - **THEN** the Igor does not post its question
+
+#### Scenario: An answer to an earlier close starts no work
+
+- **WHEN** the search returned an item whose close a writer had answered, and before the Igor reads
+  the item, its pull request is reopened and closed again
+- **THEN** the Igor starts no work on the item, and asks about the second close
 
 #### Scenario: A close the search did not show is asked about later
 
@@ -426,6 +437,13 @@ exception to *An answer that could not be read is looked for again*.
   item is carried, and the next cycle's read of the writer's access fails
 - **THEN** the item is still carried, and the cycle after that reads the reply and the writer's
   access again
+
+#### Scenario: A carried item does not hold the watermark back
+
+- **WHEN** an item is carried, a cycle cannot read whether something answered it, and that cycle
+  handles an item of the same source that was updated later than the carried one
+- **THEN** the source's watermark moves to the later update's time, as it would without the carried
+  item
 
 ### Requirement: An answer that could not be read starts nothing
 
