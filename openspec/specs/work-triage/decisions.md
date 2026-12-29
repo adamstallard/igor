@@ -2,18 +2,26 @@
 
 ## Rationale
 
-- **Rationale: A closed pull request brings its item back to triage.**
+- **Rationale: Every cycle looks at each waiting item.**
   Discovery brings an item back only when its `updatedAt` moves past the watermark, and closing a
   pull request moves its item's `updatedAt` only when the pull request says it closes the item.
   The close of a pull request that only mentions its item, as `Answers #n` does, would go unseen
-  until something else touched the item.
+  until something else touched the item. With a watermark for the waiting items, an answer would
+  also be lost wherever the watermark passed it before triage took it up, as after a failed triage
+  call, or while somebody else's pull request was open, and each such case would need a rule of its
+  own. Without one, each waiting item costs about two requests a cycle, one for its comments and
+  one for its edits, and one more for each person whose write access the cycle checks. An item that
+  triage accepts and the Igor can't claim costs a triage call in each cycle until the claim succeeds.
+  Evidence: the reads made for each waiting item, [src/answers.ts](../../../src/answers.ts)
+  Evidence: a cycle triages an answered item again where an earlier cycle accepted it and could not claim it, [src/loop.ts](../../../src/loop.ts)
   Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 
 - **Rationale: The Igor finds its waiting items on the tracker.**
   Every run comments on its item before its worker starts, so one search for the open issues the
   Igor commented on finds every item where a close can wait for an answer. It returns the item's
-  comments and pull requests too, so the Igor stores nothing about a close. A stored list of closes
+  pull requests too, and the item's comments are read with a request of their own, so the Igor
+  keeps no list of closes. A stored list of closes
   would need rules for where each search starts, for saving the list beside other data, for two
   processes writing it and for losing it. It would hold closes and not replies, so a reply on an item
   that no source's query returns would still go unseen. The search returns only open issues, so its cost grows with
@@ -24,7 +32,7 @@
   Evidence: a run posts the claim comment before its worker starts, [src/loop.ts](../../../src/loop.ts)
   Evidence: `is:issue commenter:app/<slug>` with no `repo:` returned the two issues an App had commented on, both in a private repository; GraphQL, a person's token (measured 2026-12-28), [igor-throwaway-tests#27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: with the App's installation token, on an installation that covers public and private repositories, `is:issue archived:false commenter:app/<slug>` with no `repo:` returned the two issues that the person's token had found, over GraphQL and over REST; the Igor's own query, which adds `is:open`, returned none while the App had commented on no open issue; once the App had commented on an open one, igor-throwaway-tests#53, the query returned that issue alone, on the first try, over GraphQL (measured 2026-12-28), [igor-throwaway-tests#53](https://github.com/adamstallard/igor-throwaway-tests/issues/53) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
-  Evidence: a GraphQL search returning 13 open issues of adamstallard/igor whole, each with up to 50 comments and 100 references from pull requests, cost 1 point of the 5,000 an hour and took 1.6 seconds; reading 25 issues that way with their label events and edits cost 1 point and 2.2 seconds, and 50 cost 2 points and 3.4 seconds (measured 2026-12-28, one run each), [GitHub's GraphQL rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)
+  Evidence: a GraphQL search returning 13 open issues of adamstallard/igor whole, each with up to 50 comments and 100 references from pull requests, cost 1 point of the 5,000 an hour and took 1.6 seconds; reading 25 issues that way with their label events and edits, neither of which the Igor's own search reads, cost 1 point and 2.2 seconds, and 50 cost 2 points and 3.4 seconds (measured 2026-12-28, one run each), [GitHub's GraphQL rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)
   Evidence: `head:igor/` matched the start of a branch name, and with no author it returned 827 closed, unmerged pull requests, the first ten all from other projects (measured 2026-12-28), [GitHub's search by branch name](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-branch-name)
   Evidence: GitHub documents a maximum of 1,000 results for a GraphQL search, the kind the Igor makes, [GraphQL search](https://docs.github.com/en/graphql/reference/search)
 

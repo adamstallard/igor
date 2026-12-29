@@ -4,9 +4,9 @@
 
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
 merged, the Igor SHALL NOT work the item until something answers the deferral after the close: a
-reply or edit that *Only a writer answers a deferral* accepts, a hand-over, or the claim a run of
-`igor run --claim` posts. Until then it SHALL ask on the item what the close meant, once per close.
-A close does not say why, and a retry could propose the same change again.
+reply or edit that *Only a writer answers a deferral* accepts, or a hand-over. Until then it SHALL
+ask on the item what the close meant, once per close. A close does not say why, and a retry could
+propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -87,7 +87,9 @@ A close does not say why, and a retry could propose the same change again.
 ### Requirement: The item itself shows whether a close was answered
 
 The Igor SHALL read from the item, never from the record of handed-back items, whether anything has
-answered since its pull request was closed, and whether it has already asked about that close.
+answered since its pull request was closed, and whether it has already asked about that close. The
+one exception is a verdict by which the role's triage turned the item down, which *A turned-down
+answer leaves nothing to ask* has it read from that record.
 
 #### Scenario: A lost record does not restart it
 
@@ -106,9 +108,9 @@ answered since its pull request was closed, and whether it has already asked abo
 
 Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
 that close, because somebody has already answered it. The item goes to triage again only on a
-writer's newer comment that answers, as *Only a new answer reopens a declined item* says in the
-change `item-comments`. To follow that requirement, the Igor SHALL read from the record of
-handed-back items whether triage turned the item down, since nothing on the item shows it.
+writer's newer comment that answers, as *Only a new answer reopens a declined item* says. To follow
+that requirement, the Igor SHALL read from the record of handed-back items whether triage turned the
+item down, since nothing on the item shows it.
 
 #### Scenario: A no leaves the item alone until a later go-ahead
 
@@ -139,7 +141,7 @@ handed-back items whether triage turned the item down, since nothing on the item
 Where the Igor's pull request for an item is closed without merging, and the cycle whose triage
 turned the item down had not read that close, that verdict SHALL no longer stand. The new close then
 defers the item, and a writer's reply or edit made after the close answers it. This is an exception to
-`item-comments`' *An item triage turns down on an answer stays deferred*, *Only a new answer reopens
+*An item triage turns down on an answer stays deferred*, *Only a new answer reopens
 a declined item* and *No edit reopens a declined item*.
 
 #### Scenario: A close after a no is asked about
@@ -157,7 +159,7 @@ a declined item* and *No edit reopens a declined item*.
 
 ### Requirement: The question and the answers to a close are marked
 
-This adds closes to *A handoff and its answers are marked*, from the change `item-comments`. Where
+This adds closes to `item-comments`' *A handoff and its answers are marked*. Where
 an item's newest close came after the last comment with which an Igor handed the item back, the
 question about that close SHALL be marked as the handoff in what triage and the worker read. Each
 comment that answers the close SHALL be marked as an answer, even before the question is posted. No
@@ -185,8 +187,9 @@ pull request for the item, whichever role opened it.
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
-repositories its App's installation covers. Its *waiting items* are those among them whose newest
-pull request from a run of the Igor's role was closed without merging.
+repositories its App's installation covers. Its *waiting items* are those among them on which a pull
+request from a run of the Igor's role was closed without merging, unless a pull request of the role's
+that was opened after that one is open, or has been merged since the close.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -211,12 +214,11 @@ pull request from a run of the Igor's role was closed without merging.
   is still open, no source's query returns it, and a writer comments on it
 - **THEN** the comment does not bring the item to triage
 
-### Requirement: A closed pull request brings its item back to triage
+### Requirement: Every cycle looks at each waiting item
 
-A waiting item whose close the Igor has neither asked about nor found answered SHALL be a candidate
-in every cycle, whatever a watermark or a first run's look-back window says, because a close can
-leave the item's `updatedAt` as it was. The Igor SHALL ask its question even where the item is
-outside the role's lane, the work the role takes on, since it already worked the item.
+In every cycle, the Igor SHALL look at each waiting item for an unasked close, an answer and a
+hand-over, however old the item is and whether or not a source's query returns it, because a close
+can leave its item's `updatedAt` as it was. The search for waiting items SHALL have no watermark.
 
 #### Scenario: A close of a pull request that only mentions its item is found
 
@@ -231,25 +233,16 @@ outside the role's lane, the work the role takes on, since it already worked the
 
 #### Scenario: An old close is asked about on a role's first cycle
 
-- **WHEN** a role has no watermark stored, as on its first cycle or after its state branch was lost,
-  and an open item's newest pull request by the Igor was
-  closed without merging months ago, never asked about and never answered
-- **THEN** the role's next cycle asks the question on the item
+- **WHEN** a role runs its first cycle, or its first after its state branch was lost, and an open
+  item's newest pull request by the Igor was closed without merging months ago, never asked about
+  and never answered
+- **THEN** that cycle asks the question on the item
 
 #### Scenario: An item reopened later is asked about
 
 - **WHEN** the item was closed before the Igor asked about its closed pull request, and it is later
   reopened with nothing having answered since that pull request was closed
 - **THEN** the Igor asks its question
-
-#### Scenario: An item outside the role's lane is still asked about
-
-- **WHEN** a person handed the Igor an item outside its role's lane, and the Igor's pull request for
-  it was closed without merging
-- **THEN** the Igor asks its question on the item, although triage would not choose an item outside
-  the lane by itself
-- **AND** after a writer's reply the item is still not worked, since triage finds it outside the lane
-- **AND** a person adding the Igor's label again does start work on it
 
 #### Scenario: A private item is asked about once the store is private too
 
@@ -259,14 +252,7 @@ outside the role's lane, the work the role takes on, since it already worked the
   as it does any candidate less visible than the store
 - **AND** it asks its question once the store is private, though nobody has updated the item.
   `visibility-guard`'s scenario *The watermark passes a skipped candidate* has a skipped item wait for
-  an update, and an unasked close is the exception, because no watermark holds it back
-
-### Requirement: A waiting item is watched as a source's items are
-
-The search for waiting items SHALL count as one more source of the role, with a watermark and carried
-items of its own, so an answer on a waiting item is seen even where no other source returns the item.
-`work-discovery`'s rules about sources SHALL hold for it, with one exception: its watermark holds
-back no unasked close, as *A closed pull request brings its item back to triage* says.
+  an update, and a waiting item is the exception, because every cycle looks at it
 
 #### Scenario: A reply on an item no query returns restarts it
 
@@ -280,30 +266,88 @@ back no unasked close, as *A closed pull request brings its item back to triage*
   query returns, in a cycle where the budget gate names no seat, a model account with usage left
 - **THEN** the Igor asks nothing, and triages the item in a later cycle whose gate names a seat
 
-#### Scenario: A carried item that leaves its source's query is still offered
+#### Scenario: An answer whose triage call failed is triaged later
 
-- **WHEN** the triage call about a waiting item that a writer answered failed, so that the item is
-  carried by its id, and the item then stops matching the source's query that had returned it
-- **THEN** a later cycle still offers the item to triage
+- **WHEN** the triage call about a waiting item that a writer answered fails, and nothing changes the
+  item since
+- **THEN** the next cycle sends the item to triage again, whether or not a source's query returns it
 
-#### Scenario: Two roles watch their items apart
+#### Scenario: An answer given during somebody else's pull request is kept
 
-- **WHEN** two roles have waiting items in one repository, and one role's cycle handles an answer
-  newer than one on the other role's item
-- **THEN** the other role's next cycle still triages its own item
-
-### Requirement: A hand-over is looked for on each waiting item
-
-Each cycle, the Igor SHALL look for a hand-over on each waiting item, whatever a watermark says, as it
-does in the repositories its sources name.
+- **WHEN** a writer answers a close while somebody else's pull request for the item is open, and that
+  pull request is later closed without merging, which leaves the item's `updatedAt` as it was
+- **THEN** the next cycle sends the item to triage
 
 #### Scenario: A label restarts an item in a repository no source names
 
 - **WHEN** the Igor asked about a closed pull request in a repository that its App's installation
-  covers and no source names, a person then adds the Igor's `igor:<role>` label to the item, and a
-  cycle that could not read who added the label has since moved the watermark of the search for
-  waiting items past the item's `updatedAt`
-- **THEN** the Igor starts work on the item without triage
+  covers and no source names, a person then adds the Igor's `igor:<role>` label to the item, and the
+  next cycle could not read who added the label
+- **THEN** a later cycle starts work on the item without triage
+
+### Requirement: A waiting item holds no watermark back
+
+A waiting item SHALL NOT hold back the watermark of a source that returns it, because the next cycle
+looks at the item anyway. This is an exception to each rule by which an item holds a watermark back:
+because it was left untriaged, because its triage call failed, or because it could not be read.
+
+#### Scenario: A waiting item left untriaged does not hold its source back
+
+- **WHEN** a source returns a waiting item that a writer has answered, and the cycle leaves it
+  untriaged because the budget gate names no seat
+- **THEN** the source's watermark moves past the item
+- **AND** the next cycle whose gate names a seat triages it
+
+### Requirement: A close outside the role's lane is asked about
+
+The Igor SHALL ask its question even where the item is outside the role's lane, the work the role
+takes on, since it already worked the item.
+
+#### Scenario: An item outside the role's lane is still asked about
+
+- **WHEN** a person handed the Igor an item outside its role's lane, and the Igor's pull request for
+  it was closed without merging
+- **THEN** the Igor asks its question on the item, although triage would not choose an item outside
+  the lane by itself
+- **AND** after a writer's reply the item is still not worked, since triage finds it outside the lane
+- **AND** a person adding the Igor's label again does start work on it
+
+### Requirement: A waiting item with nothing new leaves no decision record
+
+Where no source returned a waiting item as new, and a cycle skips it without asking the model about
+it, the Igor SHALL record no decision about it, unless the cycle skips it because a read failed. This is an exception to *Every
+decision records its reason, including skips*, because the same skip would be recorded in every
+cycle for as long as the item waits.
+
+#### Scenario: A quiet waiting item is not in the decision record
+
+- **WHEN** the Igor has asked about a close, nothing has answered, and a cycle finds nothing else to
+  decide
+- **THEN** no decision record is written for that cycle
+
+#### Scenario: A waiting item that could not be read is recorded
+
+- **WHEN** a cycle cannot read the comments of a waiting item that no source returned as new
+- **THEN** the cycle's decision record names the item and says that it could not be read
+
+### Requirement: The record of a waiting item does not expire
+
+Where an Igor's pull request for an item was closed without merging before the Igor handed the item
+back or its triage turned the item down, the Igor SHALL NOT drop the item's record for its age.
+Every cycle looks at such an item, so without the record the Igor would act on an old answer again.
+This is an exception to the 30 days in *An item triage turns down on an answer stays deferred*.
+
+#### Scenario: An old no keeps its item deferred
+
+- **WHEN** triage turned a waiting item down on a writer's "no" more than 30 days ago, and nothing
+  has answered since
+- **THEN** no cycle sends the item to triage
+
+#### Scenario: An old handoff keeps its waiting item deferred
+
+- **WHEN** a writer answered a close, the run that followed handed the item back more than 30 days
+  ago, and nothing has answered since
+- **THEN** the item is not worked again
 
 ### Requirement: A search result alone starts nothing
 
@@ -340,6 +384,26 @@ closed pull request there, because the open one may settle the item.
   request, and that pull request is later closed without merging, with the item still open
 - **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
   closed
+
+### Requirement: The question waits for a run of the Igor's own
+
+While the item's holder field names the Igor and the Igor set it itself, the Igor SHALL NOT post its
+question about a closed pull request there, because one of the Igor's runs is at work on the item, such
+as one that `igor run --claim` started. A field set longer ago than a run can last SHALL NOT hold the
+question back, because a run that crashed can leave it set. How long a run can last is the threshold
+in `task-execution`'s *The abandoned-tree threshold derives from the worker's longest possible life*.
+
+#### Scenario: A cycle finds a named run at work
+
+- **WHEN** a person names an item with an unanswered close to `igor run --claim`, and a cycle of the
+  serving process finds the close while that run is at work
+- **THEN** the cycle posts no question
+
+#### Scenario: A label left by a crashed run does not silence the question
+
+- **WHEN** a run that `igor run --claim` started crashed and left the Igor's `igor:<role>` label on an
+  item with an unasked and unanswered close, longer ago than a run can last
+- **THEN** the next cycle posts the question
 
 ### Requirement: A run opens its pull request on a new branch
 
@@ -419,6 +483,17 @@ no candidate for the model to judge.
   the model stage and no candidate reaches it, and the budget gate names a seat for the role
 - **THEN** the question is posted
 
+### Requirement: The question waits while a condition stops the role
+
+In a cycle where an open condition stops the role (`stuck-conditions`), the Igor SHALL NOT post the
+question about a closed pull request, because it could not act on the answer.
+
+#### Scenario: A stopped role asks nothing
+
+- **WHEN** an Igor's pull request for an item was closed without merging, and an open condition stops
+  the role
+- **THEN** no question is posted that cycle, and a later cycle posts it once the condition is closed
+
 ### Requirement: The question about a closed pull request waits out a stop
 
 While a stop directed at the Igor holds on an item, the Igor SHALL NOT post its question about a
@@ -475,39 +550,12 @@ access, and neither SHALL a stop, as `work-claiming` defines one.
 - **THEN** the stop does not answer the deferral, so the item stays deferred once the stop's
   cooldown ends
 
-### Requirement: A run of `igor run --claim` answers its item's close
+### Requirement: `igor run --claim` works a deferred item
 
-Where a person names an item to `igor run --claim`, an unanswered close SHALL NOT hold the run back.
-The claim the run posts to start new work SHALL answer the close, unless a person then stops that
-run. This is an exception to *Only a writer answers a deferral*, because naming the item, like adding
-the label, is a person's decision to start work.
-
-#### Scenario: A named item is worked though nobody has answered its close
-
-- **WHEN** the Igor's pull request for an item was closed without merging, nothing has answered
-  since, and a person names the item to `igor run --claim`
-- **THEN** the Igor claims the item and works it
-- **AND** no cycle that reads the item after the claim asks about that close, whether the run is still
-  at work or has ended with a pull request, a handoff or a failure
-
-#### Scenario: A stopped run leaves the close unanswered
-
-- **WHEN** somebody stops the run that `igor run --claim` started on the item
-- **THEN** the Igor asks its question about the close once the stop no longer holds, unless it has
-  already asked or something else has answered the close
-
-#### Scenario: A run that ends before its claim leaves the close unanswered
-
-- **WHEN** a person names an item to `igor run --claim`, nothing has answered a close there, and the
-  budget gate stops the run before it claims the item
-- **THEN** the close is still unanswered, and the Igor asks its question about it once the gate names
-  a seat
-
-### Requirement: `igor run --claim` works a handed-back item
-
-Where a person names a handed-back item to `igor run --claim`, the item's deferral SHALL NOT hold the
-run back, an exception to this spec's *An item handed back is not re-worked until something
-answers*. The run's claim SHALL NOT answer that deferral.
+Where a person names a deferred item to `igor run --claim`, whether it was handed back or a closed
+pull request defers it, the deferral SHALL NOT hold the run back. This is an exception to *A pull
+request closed without merging defers its item, and asks why* and to *An item handed back is not
+re-worked until something answers*. The run's claim SHALL NOT answer the deferral.
 
 #### Scenario: A person names a handed-back item
 
@@ -515,12 +563,27 @@ answers*. The run's claim SHALL NOT answer that deferral.
   `igor run --claim`
 - **THEN** the Igor claims the item and works it
 
+#### Scenario: A named item is worked though nobody has answered its close
+
+- **WHEN** the Igor's pull request for an item was closed without merging, nothing has answered
+  since, and a person names the item to `igor run --claim`
+- **THEN** the Igor claims the item and works it
+- **AND** where that run opens a pull request, no cycle asks about the earlier close while that pull
+  request is open or after it is merged
+
+#### Scenario: A named run that opens no pull request leaves the close unanswered
+
+- **WHEN** a person names an item to `igor run --claim`, nothing has answered a close there, and the
+  run ends without opening a pull request, as when it hands the item back, fails or is stopped
+- **THEN** the close is still unanswered, and a cycle after the run asks about it unless the Igor has
+  already asked
+
 ### Requirement: An answer that could not be read is looked for again
 
 Where the Igor cannot tell whether something answered an item's deferral, because it could not read
 the item's replies or edits, or whether the person behind one has write access, it SHALL consider
-the item again each cycle until it can tell. Until then it SHALL NOT move the source's watermark past
-the item, because an answer passed over would never be read. This is an exception to
+the item again each cycle until it can tell. Until then it SHALL NOT move a source's watermark past
+the item, except as *A waiting item holds no watermark back* has it. This is an exception to
 `work-discovery`'s *Watermarks reduce reconsideration without governing it*.
 
 #### Scenario: A writer's reply whose permission read failed is read again
@@ -533,13 +596,14 @@ the item, because an answer passed over would never be read. This is an exceptio
 
 Where an item is carried by its id, as `work-discovery`'s *A failed candidate is carried by its id*
 has it, and the Igor cannot tell whether something answered the item's deferral, it SHALL keep
-carrying the item, unless it is dropped as *The number of carried candidates is bounded* has it. It
+carrying the item, except where `work-discovery` ends the carrying, as once the item
+has left its source's query. It
 SHALL NOT hold the source's watermark back for it, an exception to *An answer that could not be read
-is looked for again*, because `work-discovery`'s *A carried candidate never holds the source mark*.
+is looked for again*, as `work-discovery`'s *A carried candidate never holds the source mark* says.
 
 #### Scenario: A reply is read again after a failed triage call
 
-- **WHEN** a writer's reply sends a deferred item back to triage, the triage call fails, so that the
+- **WHEN** a writer's reply sends a handed-back item back to triage, the triage call fails, so that the
   item is carried, and the next cycle's read of the writer's access fails
 - **THEN** the item is still carried, and the cycle after that reads the reply and the writer's
   access again

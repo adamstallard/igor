@@ -52,8 +52,9 @@ as the way to restart the item.
 
 Where a person started the run with `igor run --claim` and the run published nothing, its handoff
 SHALL say to run that command on the item again. It SHALL NOT say that a reply restarts the item or
-that the Igor tries again by itself, because neither happens where no source of the role returns the
-item. This is an exception to *A handoff that defers its item says how to restart it*.
+that the Igor tries again by itself, because neither is sure to happen: where no source of the role
+returns the item and it is not a waiting item (`work-triage`), no cycle looks at it. This is an
+exception to *A handoff that defers its item says how to restart it*.
 
 #### Scenario: A named item's handoff asks for the command, not a reply
 
