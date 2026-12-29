@@ -18,7 +18,7 @@ import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
   ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
-  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
+  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution as recordRun, renderProgress, spendByModel, stripLinkage,
   TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
   describeCommand, refusalPath, declarations, DECLARATION_FILE,
   type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
@@ -27,6 +27,11 @@ import { CAPACITY_PATH } from '../src/capacity.js'
 import { credentialFingerprint } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+
+/** Records a run whose content nothing withholds. */
+const recordExecution = (
+  store: string, item: Candidate, as: Role, result: ExecutionResult, seat?: string, notice?: (error: unknown) => void,
+): Promise<void> => recordRun(store, item, as, result, 'keep', seat, notice)
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
 const OUTBOX = '/tmp/igor-outbox-test'

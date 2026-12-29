@@ -197,7 +197,7 @@ describe('which repositories a cycle works', () => {
     const w = world([issue('acme/web#1'), issue('acme/web#2'), label(issue('acme/web#3'), 'adam'), issue('acme/payroll#4')])
     await plan(w, guard)
     guard.reads.length = 0
-    await plan(w, guard)
+    await plan(w, guard, { preview: true })
     expect([...guard.reads].sort()).toEqual(['acme/lore', 'acme/payroll', 'acme/web'])
   })
 

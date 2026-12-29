@@ -2098,9 +2098,11 @@ export async function recordExecution(
   candidate: Candidate,
   role: Role,
   result: ExecutionResult,
+  content: 'keep' | 'withhold',
   seat?: string,
   notice: (error: unknown) => void = () => {},
 ): Promise<void> {
+  const keep = content === 'keep'
   const path = transcriptPath(candidate)
   const at = new Date().toISOString()
   // Read once for both the refusal capture and the capacity observation. Each write below is a
@@ -2108,7 +2110,7 @@ export async function recordExecution(
   // read can be under it by the last write. Read twice, the capture would say `week` and the
   // observation `session` about the same refusal.
   const window = limitWindow(result.resetsAt, Date.parse(at))
-  const wroteTranscript = result.transcript.trim() !== ''
+  const writesTranscript = keep && result.transcript.trim() !== ''
 
   // **The only write that is caught**, and it goes first. The other writes are ordered so the
   // most valuable lands before one fails (see the observation at the end); this one is caught
@@ -2119,17 +2121,17 @@ export async function recordExecution(
   // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
   // next exhausted window, hours or a week away.
   //
-  // Nothing is redacted. `envelope.result` is worker prose about an item and could say
-  // anything, but it is also where the reset phrase is believed to be, so redacting it removes
-  // the thing being captured. The transcript below writes the same text to the same branch,
-  // except on the path where the worker threw, which has no transcript.
+  // The envelope is written whole or left out whole, never redacted. `envelope.result` is worker
+  // prose about an item and could say anything, but it is also where the reset phrase is believed
+  // to be, so redacting it removes the thing being captured. Where content is kept, that prose may
+  // stand on the branch, as it does in the transcript.
   //
-  // Captured on any run whose envelope named a limit in a field the provider fills, not only a
-  // budget stop: a seat can refuse after the worker has edited files, and that run publishes as
-  // `produced`. A limit named only in the worker's prose is captured only on a budget stop,
-  // where the run's outcome already says it was refused. On any other run that prose is as
-  // likely a crash on an item about rate limits, and those would bury the refusals this
-  // directory is for.
+  // This file is written for any run whose envelope named a limit in a field the provider fills,
+  // not only a budget stop: a seat can refuse after the worker has edited files, and that run
+  // publishes as `produced`. Where only the worker's prose names a limit, it is written only on a
+  // budget stop, where the run's outcome already says it was refused. On any other run, such prose
+  // can come from a crash on an item about rate limits, and files for such crashes would bury the
+  // refusals this directory is for.
   const captured = result.limitEnvelope
   if (captured !== undefined && (result.outcome === 'budget' || structuralLimit(captured))) {
     await writeState(
@@ -2160,13 +2162,15 @@ export async function recordExecution(
         matched: limitSignals(captured),
         // Named only where there is one to open. The throw path writes none, and a refusal is
         // exactly where a reader follows the pointer.
-        ...(wroteTranscript ? { transcript: path } : {}),
-        envelope: captured,
+        ...(writesTranscript ? { transcript: path } : {}),
+        ...(keep ? { envelope: captured } : {}),
       },
       `Refusal envelope from ${candidate.id}`,
     ).catch(notice)
   }
 
+  const denied = keep ? [] : (result.denials ?? []).flatMap((d) => (d.cure === undefined ? [] : [d.cure]))
+  const cures = [...new Set([...(result.cures ?? []), ...denied])]
   await appendRecord(
     destination,
     'executions.ndjson',
@@ -2175,15 +2179,15 @@ export async function recordExecution(
       role: role.name,
       ...(seat === undefined ? {} : { seat }),
       outcome: result.outcome,
-      reason: result.reason,
+      ...(keep ? { reason: result.reason } : {}),
       ...(result.artifact ? { artifact: result.artifact.ref, url: result.artifact.url } : {}),
       // `showName`, not `path`: a name that is not valid text is written as its bytes, the same
       // form the reason for refusing it uses. The decoded `path` names no file on disk.
-      changed: result.changed.map((c) => `${c.kind} ${showName(c)}`),
+      ...(keep ? { changed: result.changed.map((c) => `${c.kind} ${showName(c)}`) } : {}),
       // What the resolution undid on purpose, beside what it changed. A reverted base change
       // is invisible in the diff — a restored deletion reads as the file still being there —
       // so the record is where it is legible at all.
-      ...(result.reverts === undefined ? {} : { reverts: result.reverts }),
+      ...(!keep || result.reverts === undefined ? {} : { reverts: result.reverts }),
       refusals: result.refusals,
       // A run that never reported a cost records none: zero would read as a run that was free.
       ...(result.costUsd === undefined ? {} : { costUsd: Number(result.costUsd.toFixed(4)) }),
@@ -2196,10 +2200,13 @@ export async function recordExecution(
       ...(result.stopReason === undefined ? {} : { stopReason: result.stopReason }),
       // Every attempt, not one per cure: a command refused six times is a worker that kept
       // trying, and the count is the difference between a stray call and a blocked run.
-      ...(result.denials === undefined ? {} : { denials: result.denials }),
-      // Every key, not only the first: a run can be refused an action and denied a command, which
-      // are two settings to fix. A record naming one leaves the item failing on the other.
-      ...(result.cures === undefined ? {} : { cures: result.cures }),
+      ...(!keep || result.denials === undefined ? {} : { denials: result.denials }),
+      // The key of every setting that would cure what stopped the run, not only the first: a run can
+      // be refused an action and denied a command, which are two settings to fix. A record naming
+      // one leaves the item failing on the other.
+      // Where the denials are left out, the keys they name are added here: a row that names a key
+      // nowhere would clear that key's condition.
+      ...(cures.length === 0 && result.cures === undefined ? {} : { cures }),
       // The worker's own log outlives its disposable clone; this id names the file to open.
       ...(result.session === undefined ? {} : { session: result.session }),
       ...(result.apiErrorStatus === undefined ? {} : { apiErrorStatus: result.apiErrorStatus }),
@@ -2208,12 +2215,12 @@ export async function recordExecution(
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
-      transcript: path,
+      ...(keep ? { transcript: path } : {}),
     },
     `Record ${role.name} on ${candidate.id}`,
   )
 
-  if (wroteTranscript) {
+  if (writesTranscript) {
     await writeState(
       destination,
       path,

@@ -9,19 +9,19 @@ import {
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
-import { clearCured, lookAt, mismatchIn, openConditions, stillOpen, unreadIn, type Guard, type Standing } from './guard.js'
+import { clearCured, lookAt, mismatchIn, openConditions, stillOpen, unreadIn, withheld, type Guard, type Standing } from './guard.js'
 import { handOffFrom, MISMATCH_MARKER, mismatchHandoff, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
+  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState, reachesFurther,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isGoAhead, isStop } from './signals.js'
 import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
 import { SWEEP_AFTER_MS } from './sweep.js'
-import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
+import { NoVerdictError, systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 import { notFound } from './visibility.js'
 
 /**
@@ -867,6 +867,18 @@ export interface CycleReport {
   /** The seat the cost above was drawn from. Undefined where budget is unenforced or exhausted. */
   triageSeat?: string
   failures: string[]
+  /**
+   * Those of `failures` that hold only words Igor wrote and an item's id. Any other is treated as
+   * quoting text Igor did not write, such as an error's. Add a new message to this list only where it
+   * quotes no such text.
+   */
+  ownWords: string[]
+  /**
+   * Every repository the cycle read items or comments of, or tried to: a failure may quote any of
+   * them. `undefined` stands for a repository that a failed search may have reached, since nothing
+   * says which one.
+   */
+  readFrom: (string | undefined)[]
   coldStart: boolean
 }
 
@@ -967,6 +979,8 @@ export async function planCycle(
     triageCostUsd: 0,
     triageCostUnreported: 0,
     failures: [],
+    ownWords: [],
+    readFrom: [],
     coldStart: false,
   }
 
@@ -991,10 +1005,7 @@ export async function planCycle(
   const open = await guard.conditions()
   const sourceRepos = role.sources.map((s) => s.repo)
   const handed = holding === undefined ? [] : await readHandedOver(deps.tracker, sourceRepos, holding, report)
-  const found = [
-    ...results.flatMap((r) => r.candidates.map((c) => ({ repo: c.repo, source: r.key }))),
-    ...handed.map((c) => ({ repo: c.repo })),
-  ]
+  const found = [...results.flatMap((r) => r.candidates), ...handed]
   const look = await lookAt(guard, [...found.map((f) => f.repo), ...open.map((c) => c.scope.name)])
   // An item handed over in a repository no source names is found in two cases: a source's query
   // returned it, or its repository has an open condition, and is then searched for the label. A
@@ -1007,6 +1018,8 @@ export async function planCycle(
     const returned = results.flatMap((r) => r.candidates)
     handed.push(...returned.filter((c) => c.holders.includes(holding.holder) && look.standing(c.repo) !== 'works'))
   }
+  report.readFrom = [...new Set([...sourceRepos, ...found.map((f) => f.repo), ...seen])]
+  if (failures.some((f) => reachesFurther(f.source))) report.readFrom.push(undefined)
   report.unread = unreadIn(guard, look, [...found.map((f) => f.repo), ...seen])
   report.mismatched = stillOpen(guard, look, open)
   if (options.preview !== true) {
@@ -1237,16 +1250,18 @@ export async function planCycle(
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
         }
         for (const { candidate, error } of batch.failures) {
-          report.failures.push(`${candidate.native}: ${error.message.slice(0, 80)}`)
+          const failure = `${candidate.native}: ${error.message.slice(0, 80)}`
+          report.failures.push(failure)
+          if (error instanceof NoVerdictError) report.ownWords.push(failure)
         }
       }
     }
   }
 
   if (report.skippedUnreadable > 0) {
-    report.failures.push(
-      `${deps.tracker.name}: could not read comments, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
-    )
+    const waits = `${deps.tracker.name}: could not read comments, so ${report.skippedUnreadable} item(s) wait for the next cycle`
+    report.failures.push(waits)
+    report.ownWords.push(waits)
   }
 
   // The cycle's only two writes, and a preview makes neither: somebody looking at the backlog
@@ -1308,7 +1323,7 @@ export async function planCycle(
     else await saveMark()
     // Not worth failing a cycle over, but a write that vanishes silently leaves nobody able to
     // say afterwards what this cycle decided — so it is reported like any other cycle failure.
-    await recordDecisions(deps.destination, role, report).catch((error: unknown) => {
+    await recordDecisions(deps.destination, role, report, guard).catch((error: unknown) => {
       report.failures.push(
         `could not record decisions: ${error instanceof Error ? error.message : String(error)}`,
       )
@@ -1420,7 +1435,8 @@ export async function dropDeferred(
       continue
     }
     if (stillDeferred(entry, candidate, spoken, identity)) {
-      report.skipped.push({ candidate, reason: `handed back, unanswered: ${entry.reason}`, stage: 'deferred' })
+      const quoted = entry.reason === undefined ? '' : `: ${entry.reason}`
+      report.skipped.push({ candidate, reason: `handed back, unanswered${quoted}`, stage: 'deferred' })
       report.skippedDeferred += 1
     } else {
       kept.push(candidate)
@@ -1600,15 +1616,16 @@ interface Owed {
 }
 
 /**
- * Reads what an item of a less visible repository is owed: undefined where this Igor's label is off,
- * or where a run of this Igor may be active on the item. The exception is a stop on an item a person
- * handed over, which is owed its receipt during a run too.
+ * Reads what this Igor still has to post on an item of a less visible repository before it takes its
+ * label off. Undefined, so that nothing is done, where the label is already off or a run of this Igor
+ * may be active on the item. The exception is a stop on an item a person handed over, which gets its
+ * receipt during a run too.
  *
  * The run can belong to another process, such as an `igor run` beside a `serve`, so only the item
  * shows it. A run starts by setting the label or posting a claim message, and ends by removing the
  * label. So a run counts as active from its start until this Igor removes the label or posts
- * something other than a claim message or a waiting notice. A process that died does neither, so a start older than `SWEEP_AFTER_MS`, longer
- * than any run lasts, no longer counts.
+ * something other than a claim message or a waiting notice. A process that died does neither, so a
+ * start older than `SWEEP_AFTER_MS`, longer than any run lasts, no longer counts.
  */
 async function owedAtMismatch(
   tracker: Tracker,
@@ -1836,6 +1853,7 @@ export async function recordDecisions(
   destination: string,
   role: Role,
   report: CycleReport,
+  guard: Guard,
   write: typeof appendRecord = appendRecord,
 ): Promise<void> {
   // A cycle whose only decision was a catch-up has no fresh items and no failures, and its
@@ -1850,6 +1868,16 @@ export async function recordDecisions(
     !report.skipped.some((s) => s.stage === 'visibility') &&
     !report.toClaim.some((c) => c.directed === true)
   ) return
+  const directed = report.toClaim.filter((c) => c.directed === true)
+  const quoting = report.failures.filter((f) => !report.ownWords.includes(f))
+  const hidden = await withheld(
+    guard,
+    [...report.skipped, ...report.toCatchUp, ...report.verdicts, ...directed, ...report.untriaged].map((d) => d.candidate),
+    quoting.length === 0 ? [] : report.readFrom,
+  )
+  const reasonOf = (d: { candidate: Candidate; reason: string }) =>
+    hidden.has(d.candidate.repo) ? {} : { reason: d.reason }
+  const failures = hidden.size === 0 ? report.failures : report.failures.filter((f) => !quoting.includes(f))
   await write(
     destination,
     DECISIONS_PATH,
@@ -1885,24 +1913,22 @@ export async function recordDecisions(
       decisions: [
         // A skip for visibility says no more than that: its reason is for the terminal.
         ...report.skipped.map((s) => ({
-          item: s.candidate.id, stage: s.stage, outcome: 'skip', ...(s.stage === 'visibility' ? {} : { reason: s.reason }),
+          item: s.candidate.id, stage: s.stage, outcome: 'skip', ...(s.stage === 'visibility' ? {} : reasonOf(s)),
         })),
         // A catch-up is decided at the universal stage and reaches neither of the other two
         // lists, so without this it is the one decision a cycle makes and never records —
         // and the skip ratio the record exists to make determinable would be short by it.
         ...report.toCatchUp.map((c) => ({
-          item: c.candidate.id, stage: 'catch-up', outcome: 'proceed', reason: c.reason,
+          item: c.candidate.id, stage: 'catch-up', outcome: 'proceed', ...reasonOf(c),
         })),
-        ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, reason: v.reason })),
+        ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, ...reasonOf(v) })),
         // A directed item reaches no stage that records it, so it is named here.
-        ...report.toClaim
-          .filter((c) => c.directed === true)
-          .map((c) => ({ item: c.candidate.id, stage: 'directed', outcome: 'proceed', reason: c.reason })),
+        ...directed.map((c) => ({ item: c.candidate.id, stage: 'directed', outcome: 'proceed', ...reasonOf(c) })),
         // Recorded so the items are named rather than only counted, and as their own outcome:
         // reading one of these back as a skip would say triage decided something about it.
-        ...report.untriaged.map((u) => ({ item: u.candidate.id, stage: 'model', outcome: 'untriaged', reason: u.reason })),
+        ...report.untriaged.map((u) => ({ item: u.candidate.id, stage: 'model', outcome: 'untriaged', ...reasonOf(u) })),
       ],
-      ...(report.failures.length > 0 ? { failures: report.failures } : {}),
+      ...(failures.length > 0 ? { failures } : {}),
     },
     `Triage decisions for ${role.name}`,
   )

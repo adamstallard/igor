@@ -1044,7 +1044,7 @@ describe('a catch-up must not move the watermark', () => {
     const report = await planCycle(deps([withArtifact(7, 40)], none), role(), {
       now: NOW, identity: 'igor-bot', triage,
     })
-    await recordDecisions('o/state', role(), report, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), report, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     const decisions = (written[0] as { decisions: { item: string; stage: string }[] }).decisions
@@ -1061,7 +1061,7 @@ describe('a catch-up must not move the watermark', () => {
     const written: unknown[] = []
     const second = await planCycle(deps([item], none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(second.fresh).toBe(0)
-    await recordDecisions('o/state', role(), second, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), second, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     expect(written).toHaveLength(1)

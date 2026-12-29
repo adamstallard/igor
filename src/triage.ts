@@ -211,10 +211,13 @@ export function parseVerdict(text: string): { inLane: boolean; reason: string } 
   return { inLane: raw['in_lane'], reason: reason === '' ? '(no reason given)' : reason }
 }
 
+/** A triage call that answered with no verdict to read. Its message holds the item's id and quotes nothing. */
+export class NoVerdictError extends TriageError {}
+
 /** The verdict a normalized response carries, or the reason it carries none. */
 function verdictOf(candidate: Candidate, response: TriageResponse): Verdict {
   if (response.isError || response.result === undefined) {
-    throw new TriageError(`triage failed for ${candidate.id}`)
+    throw new NoVerdictError(`triage failed for ${candidate.id}`)
   }
   const { inLane, reason } = parseVerdict(response.result)
   return { outcome: inLane ? 'proceed' : 'skip', stage: 'model', reason }

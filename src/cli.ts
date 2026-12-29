@@ -515,7 +515,7 @@ program
       if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
       process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, item, run.reason).catch(() => undefined)
+        await noteHandoff(destination, item, run.reason, guard).catch(() => undefined)
       }
       if (run.execution) {
         await record(item, run.execution, gate.seat)
@@ -630,7 +630,7 @@ program
       if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', c.candidate.id)
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, c.candidate, run.reason).catch(() => undefined)
+        await noteHandoff(destination, c.candidate, run.reason, guard).catch(() => undefined)
       }
       if (run.execution) await record(c.candidate, run.execution, gate.seat)
     }

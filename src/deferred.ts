@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
+import { withheld, type Guard } from './guard.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -23,7 +24,8 @@ export interface Deferral {
   fingerprint: string
   /** When it was handed back, which bounds the scan for a reply. */
   at: string
-  reason: string
+  /** Absent where text from the item's repository may not be written to the state branch: see `withheld`. */
+  reason?: string
 }
 
 export interface DeferralState {
@@ -100,10 +102,14 @@ export function prune(state: DeferralState, now: number = Date.now()): DeferralS
 export function defer(
   state: DeferralState,
   candidate: Candidate,
-  reason: string,
+  reason: string | undefined,
   now: number = Date.now(),
 ): DeferralState {
-  const entry: Deferral = { fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason }
+  const entry: Deferral = {
+    fingerprint: fingerprint(candidate),
+    at: new Date(now).toISOString(),
+    ...(reason === undefined ? {} : { reason }),
+  }
   return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)
 }
 
@@ -141,8 +147,12 @@ export async function noteHandoff(
   destination: string,
   candidate: Candidate,
   reason: string,
+  guard: Guard,
   now: number = Date.now(),
 ): Promise<void> {
+  const hide = (await withheld(guard, [candidate])).size > 0
+  // The save writes the whole file, so it drops an entry that another process saved since this load.
+  // Load after the visibility reads, not before them, to keep that time short.
   const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now))
+  await saveDeferrals(destination, defer(state, candidate, hide ? undefined : reason, now))
 }

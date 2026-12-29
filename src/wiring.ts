@@ -13,7 +13,7 @@ import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
 import { visibilityOf } from './github.js'
-import type { Guard } from './guard.js'
+import { withheld, type Guard } from './guard.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -118,17 +118,25 @@ export async function wire(
     return { stop: own.find(stops), due: own.filter((c) => c.state === 'due').map((c) => c.key) }
   }
 
-  return {
-    guard: {
-      store: destination,
-      role: role.name,
-      read: visibilityOf,
-      append,
-      conditions: async () => {
-        await settled()
-        return conditionsFrom(await loadLog(read), settings, Date.now()).filter((c) => c.scope.kind === 'repo')
-      },
+  const repoConditions = async (): Promise<Condition[]> =>
+    conditionsFrom(await loadLog(read), settings, Date.now()).filter((c) => c.scope.kind === 'repo')
+  const guard: Guard = {
+    store: destination,
+    role: role.name,
+    read: visibilityOf,
+    append,
+    warn: warnOnly,
+    conditions: async () => {
+      await settled()
+      return repoConditions()
     },
+  }
+  // For recording a run. `settled` waits for every record under way, this run's too, so a record that
+  // waited for `settled` would wait for itself.
+  const whileRecording: Guard = { ...guard, conditions: repoConditions }
+
+  return {
+    guard,
 
     // Named in a pull request only where the store is public. Unknown visibility discloses
     // nothing, which is the side to be wrong on.
@@ -256,14 +264,19 @@ export async function wire(
       // Said out loud rather than swallowed: the refusal envelope is what three deferred
       // decisions are waiting on, and a capture that failed in silence leaves someone waiting
       // on evidence that is not coming until the next exhausted window.
-      const written = recordExecution(
-        destination,
-        item,
-        role,
-        execution,
-        seat,
-        warnOnly(`could not capture the refusal envelope from ${item.id}`),
-      ).catch(warnOnly(`could not record the run of ${item.id}`))
+      const write = async (): Promise<void> => {
+        const content = (await withheld(whileRecording, [item])).size === 0 ? 'keep' : 'withhold'
+        await recordExecution(
+          destination,
+          item,
+          role,
+          execution,
+          content,
+          seat,
+          warnOnly(`could not capture the refusal envelope from ${item.id}`),
+        ).catch(warnOnly(`could not record the run of ${item.id}`))
+      }
+      const written = write()
       pending.add(written)
       await written
       pending.delete(written)

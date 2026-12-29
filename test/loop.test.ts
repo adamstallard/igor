@@ -1,3 +1,4 @@
+import { stubGuard } from './support/guard.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -721,7 +722,7 @@ describe('what triage decided is written down, skips included', () => {
 
   it('records a skip as fully as a proceed', async () => {
     let written: Record<string, unknown> | undefined
-    await recordDecisions('o/lore', role(), report as never, async (_r, _p, rec) => {
+    await recordDecisions('o/lore', role(), report as never, stubGuard(), async (_r, _p, rec) => {
       written = rec
     })
     const decisions = written!['decisions'] as { item: string; outcome: string; reason: string }[]
@@ -733,7 +734,7 @@ describe('what triage decided is written down, skips included', () => {
   it('names the stage that decided each one, so the ratio is readable', async () => {
     // "Where are candidates being dropped" is the question a lane is tuned against.
     let written: Record<string, unknown> | undefined
-    await recordDecisions('o/lore', role(), report as never, async (_r, _p, rec) => {
+    await recordDecisions('o/lore', role(), report as never, stubGuard(), async (_r, _p, rec) => {
       written = rec
     })
     const decisions = written!['decisions'] as { stage: string }[]
@@ -743,7 +744,7 @@ describe('what triage decided is written down, skips included', () => {
 
   it('writes nothing when a cycle found nothing, rather than a line saying so', async () => {
     let calls = 0
-    await recordDecisions('o/lore', role(), { ...report, fresh: 0, failures: [] } as never, async () => {
+    await recordDecisions('o/lore', role(), { ...report, fresh: 0, failures: [] } as never, stubGuard(), async () => {
       calls += 1
     })
     expect(calls).toBe(0)
@@ -751,7 +752,7 @@ describe('what triage decided is written down, skips included', () => {
 
   it('names the seat triage spent from, so the cost is attributable', async () => {
     let written: Record<string, unknown> | undefined
-    await recordDecisions('o/lore', role(), { ...report, triageSeat: 'seat-2' } as never, async (_r, _p, rec) => {
+    await recordDecisions('o/lore', role(), { ...report, triageSeat: 'seat-2' } as never, stubGuard(), async (_r, _p, rec) => {
       written = rec
     })
     expect(written!['seat']).toBe('seat-2')
@@ -759,7 +760,7 @@ describe('what triage decided is written down, skips included', () => {
 
   it('names no seat where none was chosen, rather than a false attribution', async () => {
     let written: Record<string, unknown> | undefined
-    await recordDecisions('o/lore', role(), report as never, async (_r, _p, rec) => {
+    await recordDecisions('o/lore', role(), report as never, stubGuard(), async (_r, _p, rec) => {
       written = rec
     })
     expect(written!['seat']).toBeUndefined()

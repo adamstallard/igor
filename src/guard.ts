@@ -15,6 +15,8 @@ export interface Guard {
   conditions: () => Promise<Condition[]>
   /** Appends a row to the log. */
   append: (row: Record<string, unknown>, message: string) => Promise<void>
+  /** Makes an error handler that reports `what` with the error's message, and never throws. */
+  warn: (what: string) => (error: unknown) => void
 }
 
 /**
@@ -133,6 +135,38 @@ export async function clearCured(guard: Guard, look: Look, open: readonly Condit
     const message = cured(guard, look, condition)
     if (message !== undefined) await clear(guard, condition, message)
   }
+}
+
+/**
+ * The repositories whose content a write to the state branch must leave out. Every write that can
+ * hold content calls this just before it, because any visibility can have changed since the cycle
+ * read it, and content once pushed to a branch others can read cannot be taken back.
+ *
+ * `items` are the items the write is about, and `others` every further repository its content comes
+ * from. It returns each one less visible than the store, each whose read gave no visibility, and all
+ * of them where the store's read gave none. `undefined` in `others` stands for a repository nobody
+ * can name, which may be private: it is returned unless the store is private.
+ *
+ * It opens the visibility condition, as `openConditions` does, on each repository of `items` that is
+ * a mismatch, and on none of `others`, which are read for their text and not worked. If opening one
+ * fails, that is reported, and the repositories returned are the same.
+ */
+export async function withheld(
+  guard: Guard,
+  items: readonly FoundIn[],
+  others: readonly (string | undefined)[] = [],
+): Promise<ReadonlySet<string | undefined>> {
+  const repos = [...items.map((item) => item.repo), ...others.filter((repo) => repo !== undefined)]
+  const look = await lookAt(guard, repos)
+  if (items.some((item) => look.standing(item.repo) === 'mismatch')) {
+    try {
+      await openConditions(guard, look, items, await guard.conditions())
+    } catch (error) {
+      guard.warn('could not record the visibility conditions')(error)
+    }
+  }
+  const unnamed = others.includes(undefined) && look.store.visibility !== 'private' ? [undefined] : []
+  return new Set([...repos.filter((repo) => look.standing(repo) !== 'works'), ...unnamed])
 }
 
 /**

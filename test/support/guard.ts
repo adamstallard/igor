@@ -15,6 +15,7 @@ import type { Visibility } from '../../src/visibility.js'
 export function stubGuard(visibilities: Record<string, Visibility | Error> = {}, over: Partial<Guard> = {}) {
   const rows: SpendRecord[] = []
   const read: string[] = []
+  const warned: string[] = []
   return {
     store: 'acme/lore',
     role: 'web',
@@ -28,7 +29,11 @@ export function stubGuard(visibilities: Record<string, Visibility | Error> = {},
     append: async (row: Record<string, unknown>): Promise<void> => {
       rows.push({ at: new Date().toISOString(), ...row } as SpendRecord)
     },
+    warn: (what: string) => (error: unknown): void => {
+      warned.push(`${what}: ${error instanceof Error ? error.message : String(error)}`)
+    },
     rows,
+    warned,
     /** The repositories read so far, in order. */
     reads: read,
     ...over,

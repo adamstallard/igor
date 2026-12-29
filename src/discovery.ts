@@ -97,6 +97,18 @@ export interface SourceResult {
   at: string
 }
 
+/**
+ * Whether the source's query could return items of a repository other than its `repo`. GitHub returns
+ * items of each repository a query names. It is assumed, not measured, that naming an organization or
+ * a user, or using `OR`, widens a search too. A wrong yes costs little: the record of a cycle's
+ * decisions then lacks the failed search's error message.
+ */
+export function reachesFurther(source: Source): boolean {
+  if (/(?<![\w-])(?:org|user):|(?:^|[\s)])OR(?:[\s(]|$)/i.test(source.query)) return true
+  const named = [...source.query.matchAll(/(?<![\w-])repo:"?([^\s")]+)/gi)].map((m) => m[1]!)
+  return named.some((repo) => repo.toLowerCase() !== source.repo.toLowerCase())
+}
+
 export async function discoverSource(
   tracker: Tracker,
   source: Source,
@@ -105,7 +117,7 @@ export async function discoverSource(
 ): Promise<SourceResult> {
   const key = sourceKey(source)
   const previous = state.watermarks[key]
-  const candidates = await tracker.search(source)
+  const candidates = (await tracker.search(source)).map((c) => ({ ...c, source: key }))
   return {
     source,
     key,

@@ -46,6 +46,8 @@ export interface Candidate {
   id: string
   tracker: string
   repo: string
+  /** `sourceKey` of the source whose query returned it. Absent where a person named it or handed it over. */
+  source?: string
   native: string
   url: string
   title: string
