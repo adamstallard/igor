@@ -33,9 +33,9 @@
   lore repository by people who read private matter can restate that matter, and the Igor cannot
   tell a harmless edit from a revealing one. An answer on a private item does not count it, so
   keeps the lore its provenance sources allow, and a hand-written entry with no `source`. An
-  answer on a private item comes only under a private lore repository, since a public lore
-  repository's state branch is public and *A mention from a repository a public store must not
-  record is not held* drops such a mention. Counting the lore repository for answers on private items would withhold
+  answer on a private item comes only under a private lore repository, since *A mention from a
+  repository a public store must not record is not held* drops such a mention under a public or an
+  internal one, whose state branch has readers who may not be allowed to read the item. Counting the lore repository for answers on private items would withhold
   every entry from them, since a private lore repository is neither their item's repository nor
   public, and those entries include the lore drawn from private repositories, which lore-review
   proposes only to a private lore repository. As the cost of not counting it, the rule accepts
@@ -143,11 +143,12 @@
   once, in the requirement that names the path. A list that restated those conditions would need
   every restatement kept in step with the requirement it copied.  TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
   a cycle can meet and checks that the path the list picks satisfies each requirement, stated on
-  its own terms. The order matters where two paths apply at once: a public store's waiting mention
+  its own terms. The order matters where two paths apply at once: under a public or internal store, a waiting mention
   of unknown visibility whose author has lost write access must take the kept-off path, which
-  leaves it waiting, since release would write the mention to the execution log, which lives on
-  the public store's state branch. So the public-store paths come before release.
-  Evidence: with release tried before the dropped and kept-off paths, TLC finds violated UnknownUnderPublicStoreOffBranch, which holds that a public store's mention of unknown visibility gets no execution-log record: release writes one for a waiting such mention whose author has lost write access, [NoPublicPathsFirst.cfg](../../changes/directed-interaction/model/negative/NoPublicPathsFirst.cfg)
+  leaves it waiting, since release would write the mention to the execution log on the store's
+  state branch. The kept-off and dropped paths write no
+  execution-log record, so both come before release.
+  Evidence: with release tried before the dropped and kept-off paths, TLC finds a violation of UnknownUnderPublicStoreOffBranch, the invariant that under a public or internal store a mention of unknown visibility gets no execution-log record: release writes one for a waiting such mention whose author has lost write access, [NoPublicPathsFirst.cfg](../../changes/directed-interaction/model/negative/NoPublicPathsFirst.cfg)
   Evidence: TLC finds no case where the path the model's PathOf picks breaks another requirement, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg); and each `model/negative/NoPath*.cfg` configuration turns off one path, and TLC then finds violated the invariant that configuration names, such as [NoPathHeld.cfg](../../changes/directed-interaction/model/negative/NoPathHeld.cfg)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
@@ -176,7 +177,7 @@
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
   Evidence: a watermark held below unfinished work, a floor, is rejected, since work that never clears would make every run re-read everything newer, [architecture](../../../docs/architecture.md)
-  Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. Spec, the model's run-over-time specification, leaves out visibility, so it does not show the two mentions a public store drops with no record: a private repository's mention and one whose visibility stays unreadable for 24 hours. PathSpec, a second specification in the same module, checks which path each takes in one cycle. TLC checks Spec through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: with the watermark moved to each cycle's read and held below nothing, TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. Spec, the model's run-over-time specification, leaves out visibility, and with it the kept-off path, so it does not show the mentions that *A mention from a repository a public store must not record is not held* drops with no record. PathSpec, a second specification in the same module, checks which path every mention takes in one cycle, a dropped one included. TLC checks Spec through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
@@ -233,8 +234,9 @@
   Evidence: the in-memory check is needed: with it off, TLC finds two replies to one mention, [NoInMemoryCheck.cfg](../../changes/directed-interaction/model/negative/NoInMemoryCheck.cfg)
 - **Rationale: A public store's mention of unknown visibility is kept off the state branch.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
-  then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
-  public state branch before anyone knows its repository is public. Holding the mentions source's
+  then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to a state
+  branch whose readers may not be allowed to read its repository. The same holds under an internal store, since
+  the repository can be private. No repository is less visible than a private store, so under one the mention joins the waiting set. Holding the mentions source's
   watermark below it writes nothing and brings the mention back each cycle. A mention already waiting stays waiting: its id
   is already in the branch's history, so writing it again publishes only that it still waits,
   while keeping it only in memory would lose it on a restart. The source otherwise holds no floor,
@@ -282,7 +284,10 @@
   its run. A probe item is an item the stopped scope would take, and while the role takes nothing
   else, a role whose only incoming work is mentions has nothing but a held mention to probe with;
   without one, its condition would never clear. So the earliest held mention is the probe,
-  provided its run could hit the condition's fault. #228 (`probe-claim`), which archives before this change, has a scope take its
+  provided its run could hit the condition's fault. An adopted item that waits comes first, as #242
+  has it worked before any new item. #228 alone says which item comes last, the one whose run opened
+  a condition now due a probe, since a fault that lies in that item would
+  fail the probe even where the condition's cause is cured; that item still probes where nothing else can, so the condition can always clear. #228 (`probe-claim`), which archives before this change, has a scope take its
   probe item only while the scope's claim on the item is in force, and an answer-only run takes no
   claim, so this change adds *An answer-only probe item is taken without a claim*; its Rationale
   entry in `stuck-conditions`' decisions.md gives the reasoning.

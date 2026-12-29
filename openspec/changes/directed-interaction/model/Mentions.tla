@@ -483,11 +483,12 @@ WaitingDrains ==
 \* `kind` "stop" is a `work-claiming` stop, which names the Igor but is no
 \* mention the role answers; "goahead" is a go-ahead lifting a stop in
 \* force; a go-ahead where no stop is in force is kind "mention".
+Visibility == {"private", "internal", "public"}
 Cases ==
     {c \in [kind : {"mention", "stop", "goahead"}, bot : BOOLEAN, comment : BOOLEAN,
             access : {"write", "none", "failed"},
-            storePublic : BOOLEAN, storeRead : {"ok", "failed"},
-            repoPrivate : BOOLEAN, visRead : {"ok", "failed"},
+            storeVis : Visibility, storeRead : {"ok", "failed"},
+            repoVis : Visibility, visRead : {"ok", "failed"},
             waiting : BOOLEAN, byId : {"ok", "failed", "dropsIgor"},
             comments : {"ok", "failed"},
             failed24 : {"none", "mention", "access", "visibility", "comments"},
@@ -508,10 +509,18 @@ Cases ==
         /\ c.failed24 = "access" => c.access = "failed"
         /\ c.failed24 = "visibility" => c.visRead = "failed"
         /\ c.failed24 = "comments" => c.comments = "failed"
-        \* only a visibility read that succeeded shows a repository private,
-        \* so where the read failed the model sets repoPrivate FALSE and the
-        \* failed read alone decides the path
-        /\ c.visRead = "failed" => ~c.repoPrivate}
+        \* only a visibility read that succeeded shows a repository's
+        \* visibility, so where the read failed the model sets repoVis
+        \* "public", a placeholder that shows no mismatch
+        /\ c.visRead = "failed" => c.repoVis = "public"}
+
+\* `visibility-guard`'s *The lore store is no more visible than a worked
+\* repository*: a mismatch is a repository that ranks below the store.
+Rank(v) == CASE v = "private" -> 0 [] v = "internal" -> 1 [] v = "public" -> 2
+Mismatch(c) == Rank(c.repoVis) < Rank(c.storeVis)
+\* A repository of unknown visibility could be a mismatch under any store
+\* but a private one.
+MayMismatch(c) == c.storeVis # "private"
 
 \* *A mention the role would handle*.
 \* An author whose write access read failed counts; one a read shows has no
@@ -534,14 +543,13 @@ On(path) == path \notin PathRulesOff
 
 \* The release path's condition, from *A waiting mention no run can answer
 \* is released*. Visibility reads failed for 24 hours make a mention
-\* releasable only under a store that is not public: under a public one the
-\* requirement leaves such a mention to the dropped path, whichever path
-\* PathOf tries first.
+\* releasable only under a private store. Under a public or internal store
+\* the dropped path takes such a mention.
 Releasable(c) ==
     /\ c.waiting /\ ~c.running /\ ~c.answered
     /\ (c.access = "none" \/ c.byId = "dropsIgor"
         \/ c.failed24 \in {"mention", "access", "comments"}
-        \/ (c.failed24 = "visibility" /\ ~c.storePublic))
+        \/ (c.failed24 = "visibility" /\ ~MayMismatch(c)))
 
 \* *Each cycle takes a mention down one path*, in its order, with the
 \* conditions *Where the later paths of a mention apply* gives.
@@ -552,20 +560,18 @@ PathOf(c) ==
     IF On("storeFailed") /\ c.storeRead = "failed" THEN "nothing"
     ELSE IF On("ignored") /\ ~Handled(c) THEN "ignored"
     ELSE IF "publicPathsFirst" \in PathRulesOff /\ Releasable(c) THEN "released"
-    \* visRead = "ok" restates the spec's "a read shows"; Cases already
-    \* rules out a private repository whose read failed
-    ELSE IF On("dropped") /\ c.storePublic
-            /\ ((c.visRead = "ok" /\ c.repoPrivate)
-                \/ (c.waiting /\ c.visRead = "failed" /\ c.failed24 = "visibility"))
+    ELSE IF On("dropped")
+            /\ ((c.visRead = "ok" /\ Mismatch(c))
+                \/ (MayMismatch(c) /\ c.waiting /\ c.failed24 = "visibility"))
          THEN "dropped"
-        \* A public store's mention of unknown visibility: a new one is kept off
-    \* the state branch, and a waiting one stays waiting, unhanded, so that
-    \* release, which writes to the execution log on the public store's
+    \* A mention of unknown visibility under a store that is not private: a
+    \* new one is kept off the state branch, and a waiting one stays waiting,
+    \* unhanded, until 24 hours of failed reads drop it, so that release, which writes to the execution log on the
     \* state branch, never reaches it. Both take the spec's kept-off path;
     \* PathOf calls the waiting one's outcome "unhanded", since that path
     \* leaves it waiting and unhanded, and each invariant that tests
     \* "unhanded" holds of both.
-    ELSE IF On("keptOff") /\ c.storePublic /\ c.visRead = "failed"
+    ELSE IF On("keptOff") /\ MayMismatch(c) /\ c.visRead = "failed"
          THEN IF c.waiting THEN "unhanded" ELSE "keptOff"
     ELSE IF On("released") /\ Releasable(c) THEN "released"
     ELSE IF On("skipped") /\ (c.running \/ c.answered) THEN "skipped"
@@ -615,9 +621,13 @@ OnlyHandledGoOn ==
             => PathOf(c) \notin {"handedOn", "held", "skipped", "unhanded"} /\ ~Posts(c)
 
 \* *A mention from a repository a public store must not record is not held*.
+\* It lists the mismatched pairs rather than using Rank, so that a wrong
+\* ranking is found too.
 PrivateUnderPublicStoreDropped ==
     InState /\ \A c \in Cases :
-        (Handled(c) /\ c.storePublic /\ c.repoPrivate /\ c.storeRead = "ok")
+        (Handled(c) /\ c.storeRead = "ok"
+            /\ <<c.repoVis, c.storeVis>> \in {<<"private", "public">>, <<"internal", "public">>,
+                                             <<"private", "internal">>})
             => PathOf(c) = "dropped" /\ ~Logged(c) /\ ~Posts(c)
 
 \* *A public store's mention of unknown visibility is kept off the state
@@ -626,9 +636,9 @@ PrivateUnderPublicStoreDropped ==
 \* record or a post. Each conjunct below is an implication of its own.
 UnknownUnderPublicStoreOffBranch ==
     InState /\ \A c \in Cases :
-        (Handled(c) /\ c.storePublic /\ ~c.repoPrivate /\ c.visRead = "failed"
+        (Handled(c) /\ c.storeVis \in {"public", "internal"} /\ c.visRead = "failed"
             /\ c.storeRead = "ok")
-                        => /\ (~c.waiting => (PathOf(c) = "keptOff" /\ ~WaitsAfter(c)))
+            => /\ (~c.waiting => (PathOf(c) = "keptOff" /\ ~WaitsAfter(c)))
                /\ ((c.waiting /\ ~c.answered /\ c.failed24 # "visibility") => WaitsAfter(c))
                /\ ((c.waiting /\ c.failed24 = "visibility") => PathOf(c) = "dropped")
                /\ ~Logged(c) /\ ~Posts(c)
@@ -638,7 +648,7 @@ UnknownUnderPublicStoreOffBranch ==
 WaitingReleased ==
     InState /\ \A c \in Cases :
         (Handled(c) /\ c.waiting /\ ~c.running /\ ~c.answered /\ c.storeRead = "ok"
-            /\ ~(c.storePublic /\ (c.repoPrivate \/ c.visRead = "failed"))
+            /\ ~Mismatch(c) /\ ~(MayMismatch(c) /\ c.visRead = "failed")
             /\ (c.access = "none" \/ c.byId = "dropsIgor"
                 \/ c.failed24 \in {"mention", "access", "visibility", "comments"}))
             => PathOf(c) = "released" /\ Logged(c) /\ ~Posts(c)

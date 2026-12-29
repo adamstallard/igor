@@ -25,7 +25,8 @@
       it on again. Its watermark is its own, not governed by `work-discovery`'s or
       `visibility-guard`'s watermark rules: it moves to the time each cycle's listing reads began, held below no waiting
       mention, save that it stays put in a cycle where any read listing a repository's changes,
-      or the read of the lore store's own visibility, fails, and stays below a public store's mention of unknown visibility. Keep the set of waiting mentions on the state branch, so a restart keeps
+      or the read of the lore store's own visibility, fails. While the store is public or internal, the watermark also stays, for up to 24 hours, below a
+      new mention whose repository's visibility cannot be read (1.1b). Keep the set of waiting mentions on the state branch, so a restart keeps
       it, writing it with the watermark in one commit at the cycle's end, the whole set as the cycle
       holds it in memory: written apart, a crash or loss between the two writes can leave the branch
       holding a watermark past mentions its set lacks (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
@@ -62,22 +63,22 @@
       answering whose author, on a read after it began waiting, has no write access, or whose text, read by id, no longer mentions the Igor (1.1's matching), whether
       an edit removed it from a comment, a review or an item's body; or whose text has become a
       stop or a go-ahead; or whose pull request has become an open seat-file pull request in the
-      lore store. Where the role's lore store
-      is public and a waiting mention's repository is private or internal, as when the store was
-      made public while the mention waited, drop the mention from the waiting set with no
-      execution-log record: the execution log lives on the state branch, which is then public, and
-      `visibility-guard` writes there about such a repository only the repository's visibility
-      condition and the structured rows of runs on it. The mentions source keeps to that limit, and
-      a dropped mention opens no condition and has no run behind it, so it gets no record there. Name the mention in the cycle report instead, which is written
+      lore store. Where a mention's repository ranks below the role's lore store, #220's *mismatch*
+      (a private or internal repository under a public store, a private one under an internal
+      store), do not hand the mention on or keep it waiting, and write no execution-log record of it:
+      the execution log lives on the state branch, whose readers may not be allowed to read that
+      repository. Use the code #220 builds to compare the repository's
+      visibility with the store's. A mention that already waits is dropped too, as when the store was made public meanwhile. A dropped mention opens no condition and gets no triage
+      decision either (*A dropped mention opens no condition*). Name the mention in the cycle report instead, which is written
       to the host's output, not the state branch. Its earlier records stay in the branch's
-      history; dropping it stops any further one. With the store public, a mention whose
+      history; dropping it stops any further one. With the store public or internal, a new mention whose
       repository's visibility cannot be read is neither dropped nor kept waiting: hold the mentions
       source's watermark back below it, as `visibility-guard` holds a candidate's, write nothing
       about it to the state branch, and read it again each cycle. Keep the time of its first failed
-      visibility read in the process's memory, since the public execution log must not hold it, and after
+      visibility read in the process's memory, since writing that time to the execution log would record the mention there, and after
       24 hours of failed reads move the watermark past it with no execution-log record, naming it
       in the cycle report; a restart starts the 24 hours again. A mention already waiting whose
-      repository's visibility read fails while the store is public stays in the waiting set, read
+      repository's visibility read fails while the store is public or internal stays in the waiting set, read
       by id each cycle: its id is already in the branch's history, so rewriting it reveals only
       that it still waits, and dropping it would lose it. Unlike the general 24-hour release earlier in this task,
       which writes an execution-log record and times its 24 hours from the waiting set, time its 24 hours in memory as for a new
@@ -100,8 +101,8 @@
       items only; that loss is accepted rather than also reading closed items' history, and
       the person can mention the Igor again. Never GitHub
       search, as in 1.1.
-- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
-      characters with a link to the whole comment. Keep the words in memory, to give to the run's worker; triage's
+- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 8,000 characters
+      with a link to the whole comment. Keep the words in memory, to give to the run's worker; triage's
       record names the requester and links the mention, and carries none of the words, so a
       private repository's words do not reach the state branch through it. The requester of a
       mention in an item's body is the item's author, whatever repository the item is in
@@ -156,17 +157,20 @@
       execution log for this: the cycle report names the cause, and where the rule is a condition,
       the run rows that opened it already hold it in full.
 - [ ] 1.2i Where stuck conditions hold mentions, choose the conditions' probe item among the held
-      mentions as *A held mention probes the condition that paused its role* says: the
-      earliest-posted one that passes two tests on some one seat: (a) only conditions whose probes are due,
-      and the lack of seat they make, keep its run from starting there; (b) that run could hit each
-      of those conditions' faults (an unset seat token, for one). A condition on another
-      seat does not count against the mention. Take it under `stuck-conditions`' rules for a
-      probe item as they stand, with no claim where its run is answer-only (*An answer-only probe
-      item is taken without a claim*). Where no held mention could probe the condition, the condition waits for a discovered
-      item to probe it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for every
-      refused-command key, the run row of a run that claims no item, whether or not a condition on
-      that key is open: a run row that does not meet a key ends that key's count in `conditionOf`,
-      so without the skip an answer would reset a refused command's count
+      mentions as *A held mention probes the condition that paused its role* and *Which held mention
+      probes, and when* say: the earliest-posted one that passes two tests on some one seat: (a)
+      only conditions whose probes are due, and the lack of seat they make, keep its run from
+      starting there; (b) that run could hit each of those conditions' faults (an unset seat token,
+      for one). A condition on another seat does not count against the mention. Take it under
+      `stuck-conditions`' rules for a probe item as they stand, with no claim where its run is
+      answer-only (*An answer-only probe item is taken without a claim*). Take it after an adopted
+      item that waits (#242) and before a discovered item, but let the code #228 builds decide which
+      item comes last: where a run on an item opened a condition now due a probe, that code puts
+      last both the item and any mention on it. Where no held mention could probe the condition, a
+      discovered item probes it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for
+      every refused-command key, the run row of a run that claims no item, whether or not a
+      condition on that key is open: a run row that does not meet a key ends that key's count in
+      `conditionOf`, so without the skip an answer would reset a refused command's count
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a mention is answered without the lane or the model stage; an answered mention is not
@@ -275,7 +279,8 @@
       any worker run does under #242's `role-process`, and leave the mention waiting where no
       free slot or no seat is available for its run, with the reply 1.2h gives for want of a
       seat, and none for full slots; never pass the mention over
-      because a worker of the process is working its item, and never pass discovery's candidate
+      because a worker of the process is working its item or because its item is an adopted one that
+      waits for a slot or a seat (#242), and never pass discovery's candidate
       for an item over because an answer-only run is answering a mention on it. As 1.1 says, the
       mention waits until it is answered
 - [ ] 3.3e Where a run answering a mention would draw on an issue in a repository other than the
@@ -287,23 +292,27 @@
 - [ ] 3.3h Each cycle, for each unanswered mention the role would handle that no run is answering,
       read every page of its item's comments and, on a pull request, of its reviews and line
       comments, and the item's label events, since removing the `igor:<role>` label is a stop too
-      (1.2c). Read them before judging what holds the mention, since a stop on its item is found in
-      them. Where any of these reads fails, leave the mention waiting, unhanded, with no wait reply;
-      the first failure starts the 24 hours of 1.1b. Keep the comments in memory, never on the state
-      branch. Test each scenario of *A mention's item is read for its comments and any stop*, and
-      the scenario *A mention whose item's comments stay unreadable is released*
+      (1.2c). Leave out a mention on the untouched, dropped or kept-off path. Make these reads
+      before judging what holds the mention, since a stop on its item is found in them. Where any of
+      these reads fails, leave the mention waiting, unhanded, with no wait reply; the first failure
+      starts the 24 hours of 1.1b. Keep the comments in memory, and write none of them to the state
+      branch; a run's transcript carries those its worker was given, as it carries the mention's
+      words (design.md, *Built after #220*). Test each scenario of *A mention's item is read for its
+      comments and any stop*, and the scenario *A mention whose item's comments stay unreadable is
+      released*
 - [ ] 3.3i Give an answer-only run's worker the comments 3.3h read, in its prompt, inside the
-      untrusted block in which `workerPrompt` (`src/execute.ts`) puts the item. Leave out the
-      comment holding the mention, whose words 1.2 gives. Put the rest oldest first, each with its
-      author, time and link, a review also with its verdict and a line comment with its file and
-      line. Cut each to its first 1,000 characters, as 1.2 cuts the mention's words, and leave out
-      the oldest until the rest hold at most 8,000; for a mention in a line comment, leave out the
-      comments of its own thread last. These 8,000 are apart from the 8,000 to which `workerPrompt`
-      cuts the item's body. Say in the prompt which texts were cut, the mention's words included,
-      with a link to each whole text, and how many comments were left out. Test each scenario of *An
-      answer-only run gets its item's comments*, *A pull request's reviews count among its
-      comments*, *A long thread is cut to its newest comments* and *The worker is told what was cut
-      or left out*
+      untrusted block in which `workerPrompt` (`src/execute.ts`) puts the item. That block ends at
+      `</item>` and the item's body goes in unescaped, so alter that closing tag wherever ingested
+      text holds it, the body and the mention's words included. Leave out the comment holding the
+      mention, whose words 1.2 gives. Put the rest oldest first, each with its author, time and
+      link, a review also with its verdict and a line comment with its file and line. Cut each to
+      its first 1,000 characters, and leave out the oldest until the rest hold at most 8,000; for a
+      mention in a line comment, leave out the comments of its own thread last. These 8,000 are
+      apart from the 8,000 to which `workerPrompt` cuts the item's body. Say in the prompt which
+      texts were cut, the mention's words included, with a link to each whole text, and how many
+      comments the 8,000 limit left out. Test each scenario of *An answer-only run gets its item's
+      comments*, *A pull request's reviews count among its comments*, *A long thread is cut to its
+      newest comments* and *The worker is told what was cut or left out*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
@@ -367,10 +376,9 @@
         public lore repository, entries with only public sources given; under a private one, no
         entry given, whether or not it has a `source` (*Lore whose wording sits in a private lore
         repository stays out of a public answer*).
-      - An answer on an item in private repository A, under a private lore repository only, since
-        a public lore repository drops a private repository's mention before any run: no entry
+      - An answer on an item in private repository A, under a private lore repository: no entry
         from another private or an internal repository; entries all from A, and entries with no
-        `source`, given.
+        `source`, given. Under a public or internal lore repository 1.1b drops the mention before any run.
       - A provenance item whose `source` is private while its link is missing or public.
       - A declared-public source outside GitHub.
       - A failed visibility read.
