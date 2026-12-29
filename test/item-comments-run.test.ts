@@ -14,18 +14,20 @@ import { tempDir } from './tmp.js'
 type TriageBatch = Awaited<ReturnType<typeof triageBatch>>
 
 /** The state branch, in memory: what one cycle writes, the next one reads. */
-const branch = vi.hoisted(() => ({ files: {} as Record<string, string> }))
+const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, writes: 0, writeFails: false }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
   readState: async (_repo: string, path: string) =>
     branch.files[path] === undefined ? undefined : (JSON.parse(branch.files[path]) as unknown),
   writeState: async (_repo: string, path: string, value: unknown) => {
+    if (branch.writeFails) throw new Error('HTTP 409')
+    branch.writes += 1
     branch.files[path] = JSON.stringify(value)
     return true
   },
   appendRecord: async () => undefined,
 }))
-beforeEach(() => { branch.files = {} })
+beforeEach(() => { Object.assign(branch, { files: {}, writes: 0, writeFails: false }) })
 
 const ME = 'igor-bot'
 const role = {
@@ -666,5 +668,66 @@ describe('the record of what triage turned down', () => {
     store({ [item.id]: { declined } })
     await forgetDeclined('o/lore', item)
     expect(items()).toEqual({})
+  })
+
+  it('is not written again to forget a verdict that no role gave', async () => {
+    store({ [item.id]: handoff(days(1)), other: handoff(days(2)) })
+    await forgetDeclined('o/lore', item)
+    expect(branch.writes).toBe(0)
+  })
+
+  it('names a failed save in the cycle’s report', async () => {
+    const w = new World()
+    await w.cycle()
+    w.say('no', -1)
+    w.touch(-1)
+    w.judge = () => 'skip'
+    branch.writeFails = true
+    await w.cycle()
+    expect(w.reports.at(-1)!.failures).toContain('could not record what triage turned down: HTTP 409')
+  })
+})
+
+describe('the limit on how many items one cycle triages', () => {
+  /** Plans one cycle, with a limit of two, over `count` items, of which `deferred` have a record. */
+  async function plan(
+    count: number,
+    deferred: readonly number[],
+    w = new World(),
+    recordOf = (item: Candidate): ItemRecord => ({ fingerprint: fingerprint(item), at: ago(200), reason: 'r' }),
+  ): Promise<{ report: CycleReport }> {
+    const items = Array.from({ length: count }, (_, i) => ({ ...w.item, id: `github:o/r#${i + 1}`, native: String(i + 1) }))
+    const records = deferred.map((n) => [items[n - 1]!.id, recordOf(items[n - 1]!)])
+    branch.files['deferred.json'] = JSON.stringify({ items: Object.fromEntries(records) as DeferralState['items'] })
+    const deps = w.deps()
+    deps.tracker.search = async () => items
+    return { report: await planCycle(deps, role, { identity: ME, preview: true, limit: 2, triage: (candidates) => w.triage(candidates) }) }
+  }
+  const numbers = (candidates: readonly Candidate[]): string[] => candidates.map((c) => c.native)
+
+  it('counts no item still deferred, however many there are, and leaves the rest for a later cycle', async () => {
+    const { report } = await plan(8, [1, 2, 3, 5])
+    expect(numbers(report.verdicts.map((v) => v.candidate))).toEqual(['4', '6'])
+    expect(numbers(report.skipped.map((s) => s.candidate))).toEqual(['1', '2', '3', '5'])
+    expect(numbers(report.untriaged.map((u) => u.candidate))).toEqual(['7', '8'])
+  })
+
+  it('asks who edited no more items than the limit while those reads fail', async () => {
+    const w = new World()
+    w.editsFail = true
+    const { report } = await plan(8, [1, 2, 3, 4, 5, 6, 7, 8], w, (item) => ({ declined: { backend: {
+      fingerprint: `${fingerprint(item)}, before an edit`, updatedAt: ago(300), readAt: ago(300), at: ago(300),
+    } } }))
+    expect(w.editReads).toBe(2)
+    expect(numbers(report.untriaged.map((u) => u.candidate))).toEqual(['3', '4', '5', '6', '7', '8'])
+  })
+
+  it('makes no further request once a read of comments fails', async () => {
+    const w = new World()
+    w.readFails = () => w.reads > 3
+    const { report } = await plan(8, [1, 2, 3], w)
+    expect(w.reads).toBe(4)
+    expect(report.verdicts).toEqual([])
+    expect(report.skippedUnreadable).toBe(5)
   })
 })

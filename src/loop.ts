@@ -1078,22 +1078,19 @@ export async function planCycle(
   })
   const judged: Judged[] = []
   const verdicts: Verdicts = { role: role.name, tracker: deps.tracker, judged }
-  // Both filters run before the limit is applied, so an item nobody has answered and an item
-  // somebody stopped do not consume triage slots — and both are told the limit, so they stop
-  // looking once the cycle has enough work. The stop gate goes first because its answer is the
-  // one a person is owed: an item that is both stopped and unanswered reports the stop.
+  // `dropStopped` drops items a person stopped, and then `dropDeferred` drops items the Igor handed
+  // back, or its triage turned down, that no comment or edit has answered since. An item that is
+  // both is reported as stopped, because the person who wrote "stop" looks for that.
   //
-  // A stop and a handoff bind a catch-up exactly as they bind ordinary work. Somebody who said
-  // stop meant the artifact too, and the deferral record is what keeps a conflict the worker
-  // could not resolve from being retried at full worker cost every cycle after.
+  // First they filter the catch-ups: items whose open pull request by this Igor needs an update. A
+  // stop covers the pull request too. And a conflict the worker handed back would otherwise cost
+  // another worker run every cycle.
   //
-  // Gated through a report of its own so that **nothing here can hold the watermark**. An
-  // ordinary item the tracker would not answer for sits above the mark, so `heldBelow` pulls
-  // the mark back by as long as the outage. A catch-up item is below the mark by construction
-  // — #21's issue had not moved in months — so the same rule would reset the mark to the age
-  // of the oldest rotting artifact and re-read every item newer than it on the next cycle.
-  // Holding it buys nothing either way: a stale artifact is found by scanning everything the
-  // query returned, which the mark does not bound.
+  // The catch-ups' skips are collected in `asked`, and copied to `report` without `held`, the mark
+  // that keeps the watermark below an item. A catch-up's item may have last changed months ago. With
+  // the mark, the watermark would drop back to that date, and the next cycle would read every item
+  // changed since. Nothing is lost without the mark: a cycle looks for catch-ups among all the items its search
+  // returns, not only those above the watermark.
   const asked: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'> = {
     skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0,
   }
@@ -1134,19 +1131,31 @@ export async function planCycle(
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
-  const awake = await dropStopped(
-    comments, survivors, role.cooldownMinutes, options.identity ?? '', report, now, limit, holding,
-  )
-  const considered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, limit, verdicts)
+  // The same two filters on the ordinary items. Triage takes at most `limit` of them a cycle, and
+  // `slots` is how many it can still take. `dropStopped` returns once it has kept `slots` items, but
+  // `dropDeferred` may drop some of those, or all. So each round filters items no round has examined
+  // yet, until no slot or no item is left.
+  //
+  // Failed reads are bounded too. After one failed read of comments, `dropStopped` skips every item
+  // left without asking. An item whose edits cannot be read uses a slot, so at most `limit` reads of
+  // edits fail.
+  const considered: Candidate[] = []
+  let unexamined = survivors
+  let slots = limit
+  while (unexamined.length > 0 && slots > 0) {
+    const unreadable = report.skippedUnreadable
+    const awake = await dropStopped(
+      comments, unexamined, role.cooldownMinutes, options.identity ?? '', report, now, slots, holding,
+    )
+    const answered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, Infinity, verdicts)
+    considered.push(...answered)
+    slots -= answered.length + report.skippedUnreadable - unreadable
+    const examined = new Set([...awake.map((c) => c.id), ...report.skipped.map((s) => s.candidate.id)])
+    unexamined = unexamined.filter((c) => !examined.has(c.id))
+  }
   // Survivors the cap never reached. Nothing examined them and nothing decided about them, so
   // they wait exactly as a held pool's candidates do rather than being passed over for good.
-  const examined = new Set([
-    ...considered.map((c) => c.id),
-    ...report.skipped.map((s) => s.candidate.id),
-  ])
-  for (const candidate of survivors) {
-    if (!examined.has(candidate.id)) report.untriaged.push({ candidate, reason: OVER_LIMIT })
-  }
+  for (const candidate of unexamined) report.untriaged.push({ candidate, reason: OVER_LIMIT })
   // Before triage rather than per item: a role stuck on its own configuration would meet the
   // same cure on every item, so it asks the model about none and claims none. The items are left
   // untriaged, which holds the discovery watermark below them, and the directed ones and the
@@ -1413,17 +1422,16 @@ async function reopened(
 }
 
 /**
- * Drops survivors handed back earlier that nothing has answered since, and those this role's triage
- * turned down on an answer that nothing has followed.
+ * Drops two kinds of items: those the Igor handed back and nobody has answered since, and those this
+ * role's triage turned down after an answer, where nobody has answered again. Returns the others,
+ * and stops looking once it has `wanted` of them.
  *
- * Without a verdict, comments are read only for items that already have a record and still match
- * their fingerprint. They are not read at all once the cycle has the `wanted` items it can act on,
- * since everything past that is dropped by the caller regardless. In a cycle this costs no
- * request, because the read the stop gate took reaches back to this item's deferral.
+ * For a handed-back item it reads the comments since the handoff, unless an edit has already
+ * answered the handoff. For a turned-down item not yet marked `answered`, `reopened` reads the
+ * comments, and the edits where they may matter.
  *
- * An item with a record whose comments cannot be read is skipped, never kept: triage would judge it
- * without the reply. The skip is marked `held`, for `planCycle` to keep the watermark below it, so
- * the next cycle considers the item again.
+ * Where one of those reads fails, the item is skipped: it may have an answer that triage would not
+ * see. The skip is marked `held`, so that the next cycle can consider the item again.
  */
 export async function dropDeferred(
   tracker: CommentSource,
