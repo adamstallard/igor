@@ -1,16 +1,17 @@
 ## 1. Reading the comments
 
-- [ ] 1.1 Give `Comment` (`src/adapter.ts`) its link and whether a bot account posted it. GitHub's
+- [x] 1.1 Give `Comment` (`src/adapter.ts`) its link and whether a bot account posted it. GitHub's
       REST answer already holds both, as `html_url` and `user.type`, so `commentsFrom`
       (`src/github-adapter.ts`) makes no further request
-- [ ] 1.2 For triage, widen the read the cycle already makes. `planCycle` (`src/loop.ts`) reads the
+- [x] 1.2 For triage, widen the read the cycle already makes. `planCycle` (`src/loop.ts`) reads the
       comments of each item that its earlier filters keep, once, through `oneFetchPerItem`. It reads
-      back to the item's deferral, or over the window in which a stop counts. Have it read back to
+      back over the window in which a stop counts, or to the item's deferral where that is older. Have
+      it read back to
       the item's `createdAt` for items that can reach the model stage, and leave the window as it is
       for catch-ups, which triage never judges. A thread of up to 100 comments then costs no request
       more than now, and each further 100 costs one. `accountsIn` makes a request for each account
-      that a comment names in telling an Igor to stop or go ahead. Have it do so only for comments
-      in the window the stop gate asked for, so that the older comments read here add none
+      that a comment names in telling an Igor to stop or go ahead. Pass it only the comments in the
+      window in which a stop counts, so that the older comments read here add none
 - [ ] 1.3 *A run reads the comments just before its claim*: in `runItem`, read the whole thread
       before `takeClaim`, one request per 100 comments, and pass it to `execute`. `catchUpItem` calls
       `runItem` only once GitHub reports a conflict, so a clean catch-up reads nothing

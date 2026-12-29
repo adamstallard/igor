@@ -1019,15 +1019,15 @@ export async function planCycle(
   const limit = options.limit ?? 10
   const quiet = await loadDeferrals(deps.destination)
   const window = stopWindow(now, role.cooldownMinutes)
-  // Both gates read an item through one fetch, reaching back as far as either of them asks
-  // about for that item. Where they disagree about an item the tracker will not answer for —
-  // the stop gate ends the cycle, the deferral gate works the item — the stop gate wins,
-  // because it reads first and an item it could not read never reaches the other. What that
-  // costs is a cycle of latency on a read that would have failed only the second time.
+  // The stop gate, the deferral gate and triage's prompt read an item through one fetch, reaching
+  // back as far as any of them asks about for that item. Triage is given the whole thread, so an item that can reach it is
+  // read from its creation: one request per 100 comments. Triage never judges a catch-up, so one is
+  // read only as far as the gates ask.
   const comments = oneFetchPerItem(deps.tracker, (c) => {
     const entry = quiet.items[c.id]
     // A record whose fingerprint no longer matches is void, and a void record is not a window.
-    return entry !== undefined && entry.fingerprint === fingerprint(c) ? earliest(entry.at, window) : window
+    const gates = entry !== undefined && entry.fingerprint === fingerprint(c) ? earliest(entry.at, window) : window
+    return catchingUp.has(c.id) ? gates : earliest(c.createdAt, gates)
   })
   // Both filters run before the limit is applied, so an item nobody has answered and an item
   // somebody stopped do not consume triage slots — and both are told the limit, so they stop
@@ -1273,17 +1273,21 @@ function notBefore(comments: readonly Comment[], since: string): Comment[] {
 }
 
 /**
- * One comment fetch per item, shared by every gate that asks about it.
+ * One comment fetch per item, shared by everything in the cycle that asks about it.
  *
- * `lookback` gives the earliest moment any of them will ask about for *that* item: the stop
- * window, or its deferral when that is older. Per item and not one width for the cycle — a
- * deferral reaches back thirty days where a stop window is an hour, and `commentsSince` is
- * paginated, so the widest window any one item needs is several requests on every other item.
+ * `lookback` gives the earliest moment any of them will ask about for *that* item: its creation
+ * where triage will read the thread, or else the stop window or an older deferral. Per item and not
+ * one width for the cycle, because `commentsSince` is paginated, so the widest window any one item
+ * needs would be several requests on every other item.
+ *
+ * Names are resolved only in comments created since the moment the first request asked about, which
+ * in a cycle is the start of the stop gate's window. Only that gate reads them, and an older
+ * comment's names can each cost a request.
  *
  * Each consumer gets its own window back out of the shared payload, so a comment older than
- * what it asked about cannot answer its question. A request reaching back further than what
- * was fetched is fetched again rather than served short: handing back a truncated list is how
- * a deferral outlives the reply that lifted it.
+ * what it asked about cannot answer its question. Should a consumer ask about an earlier moment
+ * than `lookback` gave, the item is fetched again: handing back a truncated list is how a
+ * deferral outlives the reply that lifted it.
  *
  * A failed read is kept as the failure, so a second consumer sees the same error rather than
  * retrying against a tracker that is most likely rate-limiting.
@@ -1295,7 +1299,7 @@ export function oneFetchPerItem(tracker: CommentSource, lookback: (c: Candidate)
       const have = held.get(candidate.id)
       if (have !== undefined && covers(have.since, since)) return notBefore(await have.payload, since)
       const from = earliest(lookback(candidate), since)
-      const payload = tracker.commentsSince(candidate, from)
+      const payload = tracker.commentsSince(candidate, from, since)
       held.set(candidate.id, { since: from, payload })
       return notBefore(await payload, since)
     },
@@ -1310,15 +1314,16 @@ export function oneFetchPerItem(tracker: CommentSource, lookback: (c: Candidate)
  * everything past that is dropped by the caller regardless. In a cycle the answer is already
  * in hand, because the read the stop gate took reaches back to this item's deferral.
  *
- * A source that will not answer means the item is reconsidered: the record is a cache, and
- * failing toward the work is the right direction for one.
+ * An item with a record whose comments cannot be read is skipped, never kept: triage would judge it
+ * without the reply. The skip is marked `held`, for `planCycle` to keep the watermark below it, so
+ * the next cycle considers the item again.
  */
 export async function dropDeferred(
   tracker: CommentSource,
   survivors: readonly Candidate[],
   deferrals: DeferralState,
   identity: string,
-  report: Pick<CycleReport, 'skipped' | 'skippedDeferred'>,
+  report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'skippedUnreadable'>,
   wanted = Infinity,
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
@@ -1333,7 +1338,8 @@ export async function dropDeferred(
     try {
       spoken = await tracker.commentsSince(candidate, entry.at)
     } catch {
-      kept.push(candidate)
+      report.skipped.push({ candidate, reason: 'its comments could not be read', stage: 'unreadable', held: true })
+      report.skippedUnreadable += 1
       continue
     }
     if (stillDeferred(entry, candidate, spoken, identity)) {
@@ -1384,7 +1390,7 @@ function latestStop(spoken: readonly Comment[], identity: string): Comment | und
 }
 
 /**
- * Drops survivors somebody stopped, until the tracker says they may come back.
+ * Drops survivors somebody stopped, until a go-ahead or the cooldown lets them back.
  *
  * Without this the stop lasts one cycle. A stop moves the item's `updatedAt`, the lane still
  * admits it and triage gives the same verdict on the same text, so the Igor re-claims what it
@@ -1392,16 +1398,15 @@ function latestStop(spoken: readonly Comment[], identity: string): Comment | und
  * works immediately.
  *
  * The stop is read off the item every cycle rather than remembered, so nothing an Igor can
- * lose sits between a person writing **stop** and the Igor honouring it. One comment read per
- * item examined, over the cooldown window alone — a stop older than that lets the item back
+ * lose sits between a person writing **stop** and the Igor honouring it. It asks once per
+ * item examined, about the cooldown window alone — a stop older than that lets the item back
  * regardless — and the `wanted` break ends the scan once the cycle has as much work as it can
  * triage.
  *
  * `eligibleAfterStop` holds the rule for what may follow a stop; this supplies the stop and
- * what was said after it. A tracker that will not answer cannot tell "no stop" from "cannot
- * say", so the item waits a cycle, and so does everything behind it. That is the opposite of
- * how `dropDeferred` fails, and deliberately: one cycle of latency costs less than claiming
- * something a person put down.
+ * what was said after it. Where the tracker does not answer, there may be a stop nobody here can
+ * see, so the item waits a cycle, and so does everything behind it: one cycle of latency costs less
+ * than claiming something a person put down.
  */
 export async function dropStopped(
   tracker: CommentSource,

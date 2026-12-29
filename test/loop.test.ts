@@ -787,7 +787,7 @@ describe('items handed back earlier', () => {
   }
 
   const record = (c: Candidate, reason = 'could not reproduce') => defer(NO_DEFERRALS, c, reason, NOW)
-  const blank = () => ({ skipped: [] as CycleReport['skipped'], skippedDeferred: 0 })
+  const blank = () => ({ skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 })
 
   it('drops an item nothing has answered', async () => {
     const c = item(7)
@@ -821,9 +821,12 @@ describe('items handed back earlier', () => {
     expect(asker.asked()).toBe(1)
   })
 
-  it('works the item when the tracker will not say, since the record is only a cache', async () => {
-    const c = item(7)
-    expect(await dropDeferred(tracker({}, true).t, [c], record(c), 'igor-bot', blank())).toEqual([c])
+  it('holds only the items whose comments cannot be read', async () => {
+    const [c, d] = [item(7), item(8)]
+    const report = blank()
+    expect(await dropDeferred(tracker({}, true).t, [c, d], record(c), 'igor-bot', report)).toEqual([d])
+    expect(report.skipped).toEqual([expect.objectContaining({ candidate: c, stage: 'unreadable', held: true })])
+    expect(report).toMatchObject({ skippedUnreadable: 1, skippedDeferred: 0 })
   })
 
   it('passes everything through when nothing was ever handed back', async () => {
@@ -1032,7 +1035,7 @@ describe('the cost of checking deferrals', () => {
     } as unknown as Tracker
     let state = NO_DEFERRALS
     for (const c of items) state = defer(state, c, 'nothing to do', NOW2)
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0 }
+    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
     // Every item is deferred, so nothing is kept and the scan runs to the end — the bound is
     // the survivor count, which the watermark is what limits.
     await dropDeferred(t, items, state, 'igor-bot', report, 10)
@@ -1048,7 +1051,7 @@ describe('the cost of checking deferrals', () => {
     const stale = candidate({ id: 'github:o/r#s', native: 's' })
     let asked = 0
     const t = { commentsSince: async () => { asked += 1; return [] } } as unknown as Tracker
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0 }
+    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
     const kept = await dropDeferred(
       t, [...fresh, stale], defer(NO_DEFERRALS, stale, 'x', NOW2), 'igor-bot', report, 3,
     )
@@ -1079,6 +1082,16 @@ describe('one read, several windows', () => {
     expect(await read.commentsSince(c, '2026-09-14T11:00:00Z')).toEqual([])
     expect(await read.commentsSince(c, '2026-09-09T12:00:00Z')).toHaveLength(1)
     expect(asked).toEqual(['2026-09-09T12:00:00Z'])
+  })
+
+  it('has names resolved only from the window the first request asked about', async () => {
+    const asked: unknown[][] = []
+    const read = oneFetchPerItem(
+      { commentsSince: async (_c, since, namesFrom) => { asked.push([since, namesFrom]); return [] } },
+      () => '2026-09-01T00:00:00Z',
+    )
+    await read.commentsSince(c, '2026-09-14T11:00:00Z')
+    expect(asked).toEqual([['2026-09-01T00:00:00Z', '2026-09-14T11:00:00Z']])
   })
 
   it('reads again rather than answering a wider window short', async () => {

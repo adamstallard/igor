@@ -276,6 +276,16 @@ describe('reading what was said', () => {
     ])
   })
 
+  it('carries the link, and whether a bot account posted it', () => {
+    const [bot, person] = commentsFrom([
+      comment({ user: { login: 'igor-backend[bot]', type: 'Bot' }, html_url: 'https://github.com/o/r/issues/7#issuecomment-1' }),
+      comment({ user: { login: 'maya', type: 'User' }, html_url: 'https://github.com/o/r/issues/7#issuecomment-2' }),
+    ], {})
+    expect(bot).toMatchObject({ link: 'https://github.com/o/r/issues/7#issuecomment-1', bot: true })
+    expect(person!.link).toBe('https://github.com/o/r/issues/7#issuecomment-2')
+    expect(person!.bot).toBeUndefined()
+  })
+
   it('names a deleted author as nobody rather than undefined', () => {
     // A caller asking "did anyone but me speak" should never have to consider undefined.
     expect(commentsFrom([comment({ user: null, body: null })], {})).toStrictEqual([
