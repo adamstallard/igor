@@ -1218,7 +1218,7 @@ export async function planCycle(
               candidate, record,
               declined: {
                 ...(last === undefined ? {} : { last: { at: last.at, ...(last.link === undefined ? {} : { link: last.link }) } }),
-                readAt: report.readAt, at: new Date().toISOString(),
+                at: new Date().toISOString(),
               },
             })
           }

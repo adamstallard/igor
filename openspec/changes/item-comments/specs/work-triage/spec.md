@@ -5,8 +5,8 @@
 Where something answered an item's deferral and a role's triage call then turns the item down, the
 item SHALL stay deferred for that role, and turning it down SHALL post nothing. This is an exception
 to *An item handed back is not re-worked until something answers*, whose scenario *A reply lifts the
-suppression* has it worked again. The deferral ends as *Only a new answer reopens a declined item*
-says, 30 days after that call, or when a later handoff by any role replaces it.
+suppression* has it worked again. The deferral ends only as *Only a new answer reopens a declined
+item* says, or when any role hands the item back again, which defers it anew.
 
 #### Scenario: A no is taken as a no
 
@@ -22,15 +22,15 @@ says, 30 days after that call, or when a later handoff by any role replaces it.
   frontend role, which shares the record of deferrals, finds the item outside its lane
 - **THEN** the backend role's triage still judges the item with that reply
 
-#### Scenario: A no lasts as long as a handoff
+#### Scenario: A no does not expire
 
-- **WHEN** triage turns an item down on an answer given shortly before the end of the 30 days for
-  which the record of deferrals keeps a handoff
-- **THEN** the record keeps the verdict, and the item stays deferred, for 30 days from that verdict
+- **WHEN** triage turned an answered item down, and in the year since then nothing more has answered
+- **THEN** the item stays deferred
 
 #### Scenario: A forgotten no costs one call
 
-- **WHEN** the record that triage turned an answered item down is lost
+- **WHEN** the record that triage turned an answered item down is lost, as where 500 other
+  items were recorded since and the record of deferrals holds no more than 500 items
 - **THEN** the item goes to triage again, and nothing is posted on it where triage turns it down again
 
 #### Scenario: A failed call turns nothing down

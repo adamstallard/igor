@@ -3,7 +3,7 @@ import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, In
 import type { Gate } from '../src/budget.js'
 import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
-import { type Declined, type DeferralState, fingerprint, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
+import { type Declined, type DeferralState, fingerprint, type ItemRecord, loadDeferrals, noteHandoff, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
 import { type CycleDeps, type CycleReport, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -314,7 +314,7 @@ describe('an item triage turned down on an answer', () => {
     const w = await turnedDown()
     const { link, at } = w.comments['7']!.at(-1)!
     expect(w.record()!.declined!['backend']).toEqual({
-      last: { link, at }, readAt: w.reports[1]!.readAt, at: expect.any(String) as string,
+      last: { link, at }, at: expect.any(String) as string,
     })
   })
 
@@ -334,10 +334,10 @@ describe('an item triage turned down on an answer', () => {
     expect(Object.keys(w.record()!.declined!)).toEqual(['frontend', 'backend'])
   })
 
-  it('stays deferred by its next no, though the handoff is by then too old to count', async () => {
+  it('stays deferred by its next no, where its record holds a verdict and no handoff', async () => {
     const w = await turnedDown()
-    const record = w.record()!
-    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: { ...record, at: ago(31 * 24 * 60) } } })
+    const { declined } = w.record()!
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: { declined } } })
     w.say('still not yet', -2)
     w.touch(-2)
     w.judge = () => { throw new Error('overloaded') }
@@ -349,6 +349,20 @@ describe('an item triage turned down on an answer', () => {
     w.touch(-4)
     await w.cycle()
     expect(w.triaged).toHaveLength(4)
+  })
+
+  // @scenario work-triage: A no does not expire
+  it('stays deferred more than a year later, though other items were handed back since', async () => {
+    const w = await turnedDown()
+    const old = (r: Declined): Declined => ({ last: { ...r.last!, at: ago(400 * 24 * 60) }, at: ago(400 * 24 * 60) })
+    const record = w.record()!
+    const years = { ...record, at: ago(401 * 24 * 60), declined: { backend: old(record.declined!['backend']!) } }
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: years } })
+    await noteHandoff('o/lore', { ...w.item, id: 'github:o/r#8' }, 'r')
+    w.touch(-2)
+    await w.cycle()
+    expect([w.triaged.length, w.claims]).toEqual([2, 1])
+    expect(w.record()).toEqual(years)
   })
 
   // @scenario work-triage: A forgotten no costs one call
@@ -678,14 +692,14 @@ describe('an item named to `igor run --claim`', () => {
 describe('the record of what triage turned down', () => {
   const { item } = new World()
   const days = (n: number): string => ago(n * 24 * 60)
-  const verdict = (at: string): Declined => ({ readAt: at, at })
+  const verdict = (at: string): Declined => ({ at })
   const handoff = (at: string) => ({ fingerprint: 'f', at, reason: 'r' })
   const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
   const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
 
-  // @scenario work-triage: A no lasts as long as a handoff
-  it('ages from the handoff or the newest verdict, whichever is later', () => {
-    const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record } }).items
+  it('gives way to 500 others that changed later, by the handoff or the newest verdict, whichever is later', () => {
+    const others = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`o${i}`, handoff(days(i === 0 ? 30 : 1))]))
+    const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record, ...others } }).items
     expect(kept(handoff(days(31)))).toBe(false)
     expect(kept({ ...handoff(days(31)), declined: { backend: verdict(days(29)), frontend: verdict(days(40)) } })).toBe(true)
     expect(kept({ ...handoff(days(1)), declined: { backend: verdict(days(31)) } })).toBe(true)

@@ -114,17 +114,15 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
 - [x] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
       the item's record in `deferred.json`, under `declined` and the role's name. The verdict covers
-      only what the cycle had read, so store with it:
-      - the link and time of the last comment the cycle read on the item;
-      - the time the cycle began its reads (`readAt` in `src/loop.ts`), by which the change
-        `defer-a-closed-pull-request` tells whether a pull request was closed after them;
-      - the time of the verdict.
+      only what the cycle had read, so store with it the link and time of the last comment the cycle
+      read on the item. Store the time of the verdict too.
 
       Where the item has no record in `deferred.json`, as when that change defers it, write a record
       with no handoff and only this verdict. A new handoff replaces the whole record, every role's
       verdict included. While a role has a verdict on the item, that verdict alone defers the item
-      for the role, and the handoff before it no longer counts. Have `prune` count a record's age
-      from its newest verdict or its handoff, whichever is later. Write the records once per cycle,
+      for the role, and the handoff before it no longer counts. Have `prune` drop no
+      record for its age. Past 500 records it keeps the 500 that changed last, by handoff or
+      verdict. Write the records once per cycle,
       in the step that saves the watermarks, and not in a preview
 
       *Only a later handoff keeps an open pull request from being updated*: for an item whose open

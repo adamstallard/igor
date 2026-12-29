@@ -39,8 +39,6 @@ export interface Deferral {
 export interface Declined {
   /** The last comment the cycle read. Absent where there was none. */
   last?: { link?: string; at: string }
-  /** When the cycle began its reads. Shows whether an event other than a comment, such as the closing of a pull request, came later. */
-  readAt: string
   /** When triage judged. */
   at: string
 }
@@ -73,9 +71,7 @@ export const STATE_PATH = 'deferred.json'
  */
 export const NO_DEFERRALS: DeferralState = { items: {} }
 
-const MAX_AGE_DAYS = 30
 const MAX_ENTRIES = 500
-const DAY = 24 * 60 * 60 * 1000
 
 /**
  * Over the item's own fields and deliberately not its timestamp. The Igor's own handoff moves
@@ -170,12 +166,13 @@ function lastChange(record: ItemRecord): number {
   return Math.max(...times.map((at) => (at === undefined ? NaN : Date.parse(at))).filter((t) => !Number.isNaN(t)))
 }
 
-/** Newest kept. Age first, so a quiet Igor's record shrinks rather than only ever growing. */
-export function prune(state: DeferralState, now: number = Date.now()): DeferralState {
-  const floor = now - MAX_AGE_DAYS * DAY
+/**
+ * Drops the records that changed longest ago, past `MAX_ENTRIES`. Only this cap bounds the file. No
+ * record is dropped for its age: its item waits for an answer, however long that takes.
+ */
+export function prune(state: DeferralState): DeferralState {
   const kept = Object.entries(state.items)
     .map(([id, record]) => ({ id, record, changed: lastChange(record) }))
-    .filter(({ changed }) => changed > floor)
     .sort((a, b) => b.changed - a.changed)
     .slice(0, MAX_ENTRIES)
   return { items: Object.fromEntries(kept.map(({ id, record }) => [id, record])) }
@@ -193,7 +190,7 @@ export function defer(
     ...(candidate.holders.length === 0 ? {} : { holders: candidate.holders }),
     ...(handoff === undefined ? {} : { handoff }),
   }
-  return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)
+  return prune({ ...state, items: { ...state.items, [candidate.id]: entry } })
 }
 
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
@@ -260,7 +257,6 @@ export async function noteVerdicts(
   destination: string,
   role: string,
   judged: readonly Judged[],
-  now: number = Date.now(),
 ): Promise<void> {
   if (judged.length === 0) return
   const items = { ...(await loadDeferrals(destination)).items }
@@ -269,5 +265,5 @@ export async function noteVerdicts(
     if (stored?.at !== undefined && stored.at !== record?.at) continue
     items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
   }
-  await saveDeferrals(destination, prune({ items }, now))
+  await saveDeferrals(destination, prune({ items }))
 }
