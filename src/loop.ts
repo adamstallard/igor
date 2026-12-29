@@ -2,7 +2,7 @@ import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, 
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
-  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
+  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim, tookUp,
   waitingMarker, waitingNotice,
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
@@ -151,11 +151,6 @@ export interface RunOptions extends Omit<ExecuteOptions, 'thread'> {
    * the item back since the cycle read it.
    */
   deferral?: () => Promise<Deferral | undefined>
-  /**
-   * Called once this run holds its claim. For a run that a person started, the caller removes the
-   * item's stored verdicts here (`forgetDeclined`).
-   */
-  onClaimed?: () => Promise<void>
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
   /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
@@ -258,8 +253,6 @@ export async function runItem(
     }
   }
 
-  await options.onClaimed?.().catch(() => undefined)
-
   // **Everything from here runs with the claim held**, so this handler guards all of it.
   // Without it, a throw from provisioning a tree, from a checkpoint or from the release that ends
   // a finished run would leave the item claimed and announced, with only a cycle-level error
@@ -302,7 +295,13 @@ export async function runItem(
     // since the graceful-handoff spec exempts a stop from a handoff. A loss gets silence, since
     // the item is now somebody else's. Both key on the verdict the run read, never on the
     // wording of a refusal.
-    const verdict = reached.verdict
+    //
+    // A throw before the worker ran, as when the clone fails, comes before the run's first check
+    // for a stop. So it is checked here. Without a receipt, the claim of a run that somebody stopped
+    // would end the item's deferral.
+    const verdict = reached.verdict ?? (reached.output === undefined && reached.published === undefined
+      ? await checkpoint(tracker, claim, identity).catch(() => undefined)
+      : undefined)
     if (verdict?.status === 'stopped' || verdict?.status === 'lost') {
       const clear = await standDown(tracker, candidate, identity, verdict)
       const artifact = reached.published?.artifact.url
@@ -323,12 +322,13 @@ export async function runItem(
     // **What a retry would cost decides what happens next, not whose fault the throw was**,
     // which nothing here can tell. A retry is *dear* where it would spend the whole worker again
     // to reach the same failure: the worker ran and nothing was published. Then the item is
-    // handed off and waits in the deferral record until someone other than the Igor replies to
-    // it or the item is edited.
+    // handed off, and `stillDeferred` keeps it from being worked again until somebody answers it or
+    // hands it over.
     //
     // Otherwise the item is refused and tried again next cycle. A retry is cheap in two cases:
     // - Before the worker ran, nothing has been spent.
-    // - Once something is published, the in-flight rule keeps the item off the claim path anyway.
+    // - Once something is published, the item has an open pull request, and such an item is not
+    //   claimed for new work anyway.
     //   Deferring it then would only stop a later cycle bringing that pull request up to date with
     //   its base (a catch-up).
     //
@@ -1123,6 +1123,7 @@ export async function planCycle(
     asked,
     Infinity,
     verdicts,
+    handedOver,
   )
   for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
   report.skippedStopped += asked.skippedStopped
@@ -1221,11 +1222,24 @@ export async function planCycle(
         for (const { candidate, verdict } of batch.results) {
           report.verdicts.push({ candidate, outcome: verdict.outcome, reason: verdict.reason })
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
-          // Any role's handoff, or an earlier verdict of this role, would have kept the item from
-          // triage unless something answered it. So this is a verdict on an answer.
+          // Whether something had answered the item's deferral when triage judged. The role's own claim
+          // can also have sent the item to triage, with its handoff unanswered. That skip is not
+          // stored, because no edit could reopen the item after it.
           const record = quiet.items[candidate.id]
-          if (verdict.outcome === 'skip' && (handoffIn(record) ?? record?.declined?.[role.name]) !== undefined) {
-            const last = threads.get(candidate.id)?.comments.at(-1)
+          const thread = threads.get(candidate.id)
+          const spoken = thread?.comments ?? []
+          const entry = handoffIn(record)
+          const answered = record?.declined?.[role.name] !== undefined || (entry !== undefined &&
+            ((thread?.answers.length ?? 0) > 0 || entry.fingerprint !== fingerprint(candidate)))
+          // Another process of this Igor, such as `igor run --claim`, may be at work on the item. Its
+          // claim ended the deferral. A verdict stored now would bring the deferral back, because a claim
+          // that triage has read no longer ends one. Such a run shows as this Igor's label on the item.
+          // Where the cycle read the item before the label was on, and its comments after the claim, it
+          // shows as a claim no older than the item's fields.
+          const atWork = candidate.holders.includes(deps.tracker.holder) ||
+            tookUp(spoken.filter((c) => instant(c.at) >= instant(candidate.updatedAt)), options.identity ?? '')
+          if (verdict.outcome === 'skip' && answered && !atWork) {
+            const last = spoken.at(-1)
             judged.push({
               candidate, record,
               declined: {
@@ -1253,8 +1267,6 @@ export async function planCycle(
   // decided nothing, and a saved mark or verdict would make the next real cycle pass over items
   // that it should have worked.
   if (options.preview !== true) {
-    // Here and not once the runs are done, which can be hours later. A person may by then have handed
-    // one of these items over, which removes its verdicts, and a late write would put them back.
     await noteVerdicts(deps.destination, role.name, judged).catch((error: unknown) => {
       report.failures.push(`could not record what triage turned down: ${why(error)}`)
     })
@@ -1441,12 +1453,21 @@ export async function dropDeferred(
   report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'skippedUnreadable'>,
   wanted = Infinity,
   verdicts?: Verdicts,
+  /** When a person last put this Igor in an item's holder field, by item id. A deferral older than that keeps no item back. */
+  handedOver: ReadonlyMap<string, string> = new Map(),
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
   for (const candidate of survivors) {
     if (kept.length >= wanted) break
     const record = deferrals.items[candidate.id]
     const verdict = verdicts === undefined ? undefined : record?.declined?.[verdicts.role]
+    const entry = handoffIn(record)
+    const handOver = handedOver.get(candidate.id)
+    const deferredAt = verdict === undefined ? entry?.at : verdict.last?.at ?? verdict.readAt
+    if (handOver !== undefined && (deferredAt === undefined || instant(handOver) > instant(deferredAt))) {
+      kept.push(candidate)
+      continue
+    }
     if (verdicts !== undefined && verdict !== undefined) {
       try {
         if (verdict.answered === true) {
@@ -1464,7 +1485,6 @@ export async function dropDeferred(
       }
       continue
     }
-    const entry = handoffIn(record)
     if (entry === undefined || entry.fingerprint !== fingerprint(candidate)) {
       kept.push(candidate)
       continue

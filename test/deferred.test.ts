@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, Comment } from '../src/adapter.js'
+import { claimMessage, stopReceipt } from '../src/claiming.js'
 import {
   defer,
   fingerprint,
@@ -9,6 +10,7 @@ import {
   stillDeferred,
   type Deferral,
 } from '../src/deferred.js'
+import type { Role } from '../src/role.js'
 
 const NOW = Date.parse('2026-09-14T12:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -100,6 +102,54 @@ describe('whether an item is still deferred', () => {
   })
 })
 
+describe('whether the Igor’s own claim ends a handoff', () => {
+  const entry: Deferral = { fingerprint: fingerprint(candidate()), at: '2026-09-14T11:00:00Z', reason: 'x', handoff: 'handoff' }
+  const role = { name: 'backend' } as Role
+  const own = (body: string, link: string): Comment => ({ author: 'igor-bot', bot: true, at: '2026-09-14T11:00:00Z', body, link, accounts: {} })
+  const handoff = own('Which side?', 'handoff')
+  const claim = own(claimMessage(role, 'igor-bot'), 'claim')
+  const catchUp = own(claimMessage(role, 'igor-bot', true), 'catch-up')
+  const receipt = own(stopReceipt(role, { status: 'stopped', fromHolder: true }), 'receipt')
+  const holds = (record: Deferral, ...spoken: Comment[]): boolean => stillDeferred(record, candidate(), spoken, 'igor-bot')
+
+  it('does where it follows the handoff', () => {
+    expect(holds(entry, handoff, claim)).toBe(false)
+    // An Igor that runs under a person's own account.
+    const { bot: _bot, ...unmarked } = claim
+    expect(holds(entry, handoff, unmarked)).toBe(false)
+    // The read of comments starts at the time of the record. That can be a moment after the handoff
+    // was posted, and then the handoff is not among them.
+    expect(holds(entry, claim)).toBe(false)
+  })
+
+  it('does not where it is the claim of the run that handed the item back, though the clocks disagree', () => {
+    expect(holds(entry, claim, handoff)).toBe(true)
+    const { handoff: _link, ...unlinked } = entry
+    expect(holds(unlinked, claim, handoff)).toBe(true)
+  })
+
+  it('does not where it only updates the open pull request, or is quoted in another message', () => {
+    expect(holds(entry, handoff, catchUp)).toBe(true)
+    expect(holds(entry, handoff, own(`${claim.body}\n\nThat is what I said.`, 'quote'))).toBe(true)
+  })
+
+  // @scenario work-triage: A stopped run's claim ends nothing
+  it('does not where somebody stopped its run, and does where they stopped only a later update', () => {
+    expect(holds(entry, handoff, claim, receipt)).toBe(true)
+    expect(holds(entry, handoff, claim, receipt, claim)).toBe(false)
+    expect(holds(entry, handoff, claim, catchUp, receipt)).toBe(false)
+    expect(holds(entry, handoff, claim, own('Waiting on #5.', 'note'), receipt)).toBe(true)
+  })
+
+  it('does not where two processes of the Igor claimed the item and both were stopped', () => {
+    expect(holds(entry, handoff, claim, { ...claim, link: 'claim-2' }, receipt, { ...receipt, link: 'receipt-2' })).toBe(true)
+  })
+
+  it('does where a run finished before the one that was stopped', () => {
+    expect(holds(entry, handoff, claim, own('Opened #9.', 'pr'), { ...claim, link: 'claim-2' }, receipt)).toBe(false)
+  })
+})
+
 describe('recording a handoff', () => {
   it('keys on the item and stamps when it was handed back', () => {
     const state = defer(NO_DEFERRALS, candidate(), 'could not reproduce', NOW)
@@ -108,6 +158,15 @@ describe('recording a handoff', () => {
       at: '2026-09-14T12:00:00.000Z',
       reason: 'could not reproduce',
     })
+  })
+
+  it('holds the item whether or not the Igor’s own label is still on, and lifts on any other label', () => {
+    const label = 'igor:backend'
+    const handedOver = candidate({ labels: ['bug', label], holders: [label] })
+    const [entry] = Object.values(defer(NO_DEFERRALS, handedOver, 'r', NOW).items) as Deferral[]
+    for (const [item, holds] of [[candidate(), true], [handedOver, true], [candidate({ labels: [] }), false]] as const) {
+      expect(stillDeferred(entry, item, [], 'igor-bot')).toBe(holds)
+    }
   })
 
   it('replaces an earlier record for the same item rather than accumulating', () => {

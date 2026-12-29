@@ -129,8 +129,29 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       `prune` count a record's age from its newest verdict or its handoff, whichever is later. Write
       the records once per cycle, beside the watermarks, and not in a preview
 
-      When a person's hand-over or `igor run --claim` starts a run, remove every verdict under
-      `declined` from the item's record once that run claims the item
+      *A role's own claim ends its deferral*: look for the claim in the thread, and delete nothing
+      from `deferred.json`. The Igor's own claim message with `CLAIM_MARKER`, not `CATCH_UP_MARKER`,
+      ends the role's verdict where it comes after the last comment the verdict covers, and a
+      handoff where it comes after the handoff's comment. Compare places in the thread. The claim of
+      the run that handed the item back comes before that comment, and must not end the deferral. A
+      claim whose run was stopped ends nothing: each stop receipt cancels the last claim message
+      before it, of either marker, that no other receipt has cancelled. A run that fails before its
+      worker ran, as when the clone fails, has not checked for a stop yet, so check for one there,
+      and post the receipt where there was one. Where the record holds no link to the handoff's
+      comment, no claim ends the handoff, because nothing shows which came first. Have the function
+      that says which comments answer leave out every other Igor's claim message
+
+      A run puts the Igor's own label on and takes it off, and taking it off can fail. None of that
+      may count as an edit that answers a handoff, so leave the `igor:` labels out of the
+      fingerprint. A person who adds the Igor's label still ends a handoff: the claim of the run for
+      new work that follows ends it. A catch-up posts no such claim. So let a catch-up through where
+      the label was added, by the time that `holderSetBy` reads, after the handoff or, for a
+      verdict, after the last comment the verdict covers
+
+      *A verdict given during the role's own run defers nothing*: store no verdict where the item,
+      as the cycle read it, carries the Igor's own label. Store none either where the thread holds
+      the Igor's unstopped claim for new work with a time no earlier than the item's `updatedAt`:
+      the cycle then read the item before the run put the label on, and its comments after the claim
 - [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless an answer,
       an edit or a comment, came after what the verdict covers.
       - **An edit.** A changed fingerprint shows that the item was edited, not by whom or when. Only
@@ -145,7 +166,9 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       - **A comment** that answers lifts the verdict where it comes after the verdict's linked comment
         in the thread. Compare places in the thread and not times, since two comments can share a
         second. Where the linked comment is gone, compare each comment's time with the time stored
-        for the linked one. Where the thread was empty, every comment comes after
+        for the linked one. Where the thread was empty, every comment comes after.
+
+      Keep a catch-up too where 4.1 lets it through on the Igor's label
 
 ## 5. Tests and docs
 

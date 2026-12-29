@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
+import { announcedClaim, tookUp } from './claiming.js'
 import type { Thread } from './comments.js'
 import { readState, writeState } from './state.js'
 
@@ -93,7 +94,9 @@ export function fingerprint(candidate: Candidate): string {
     candidate.state,
     candidate.title,
     candidate.body,
-    [...candidate.labels].sort().join(','),
+    // Not the `igor:` labels. An Igor puts its own on as it claims an item and takes it off after, and
+    // the release that takes it off can fail. None of that may pass for an edit that answers a handoff.
+    candidate.labels.filter((l) => !candidate.holders.includes(l)).sort().join(','),
     [...candidate.assignees].sort().join(','),
   ]
   // The separator is written as an escape rather than a raw control character: a literal
@@ -103,13 +106,12 @@ export function fingerprint(candidate: Candidate): string {
 }
 
 /**
- * Pure. A deferral holds only while the item is unchanged *and* nobody but the Igor has
- * spoken.
+ * Pure. A handoff's deferral holds only while the item is unchanged, no comment has answered *and* the
+ * Igor has not claimed the item for new work again.
  *
- * Both, because a handoff asks for a reply. Suppressing until a field changes would leave the
- * Igor silent on exactly the items where a person supplied the missing context in a comment —
- * the failure this exists to prevent, inverted, and worse: it asked, got an answer, and never
- * came back.
+ * An unchanged item alone is not enough, because a handoff asks for a reply. Were a changed field the
+ * only way back, the Igor would stay silent on exactly the items where a person supplied the missing
+ * context in a comment.
  */
 export function stillDeferred(
   entry: Deferral | undefined,
@@ -119,25 +121,39 @@ export function stillDeferred(
 ): boolean {
   if (entry === undefined) return false
   if (entry.fingerprint !== fingerprint(candidate)) return false
-  return answersTo(entry, spoken, as).length === 0
+  if (answersTo(entry, spoken, as).length > 0) return false
+  // This Igor's own later claim for new work ends it too, unless its run was stopped. The claim of the
+  // run that handed the item back must not, or the item would be worked again every cycle. That claim
+  // comes before the handoff comment. Their order in the thread shows it and their times do not,
+  // because `entry.at` is from this machine's clock and a comment's time from the tracker's. So
+  // without a link to the handoff comment, no claim counts.
+  if (entry.handoff === undefined) return true
+  return !tookUp(spoken.slice(spoken.findIndex((c) => c.link === entry.handoff) + 1), as)
 }
 
-/** Whether a comment can answer: its author is anyone but this Igor. */
-const mayAnswer = (comment: Comment, as: string): boolean => comment.author !== as
+/**
+ * Whether a comment can answer: its author is anyone but this Igor, and it is no claim message. Another
+ * Igor's claim says that its own role may work on the item, and nothing about this one's.
+ */
+const mayAnswer = (comment: Comment, as: string): boolean =>
+  comment.author !== as && announcedClaim(comment) === undefined
 
 /**
- * Whether a comment that answers came after the comments a role's triage was given when it turned
- * the item down. `spoken` reaches back at least to the last comment it was given.
+ * Whether a comment that answers, or this Igor's own claim for new work, came after the comments that
+ * a role's triage was given when it turned the item down. The claim counts because an Igor claims
+ * such an item only once somebody answered or handed it over. `spoken` reaches back at least to the
+ * last comment triage was given.
  *
  * By place in the thread, since two comments can share a second. Only where that last comment is
  * gone, or has no link, are times compared.
  */
 export function answeredSince(verdict: Declined, spoken: readonly Comment[], as: string): boolean {
   const { last } = verdict
-  if (last === undefined) return spoken.some((c) => mayAnswer(c, as))
-  const place = last.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
-  const after = place >= 0 ? spoken.slice(place + 1) : spoken.filter((c) => Date.parse(c.at) > Date.parse(last.at))
-  return after.some((c) => mayAnswer(c, as))
+  const place = last?.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
+  const after = last === undefined || place >= 0
+    ? spoken.slice(place + 1)
+    : spoken.filter((c) => Date.parse(c.at) > Date.parse(last.at))
+  return after.some((c) => mayAnswer(c, as)) || tookUp(after, as)
 }
 
 /**
@@ -275,19 +291,4 @@ export async function noteVerdicts(
     items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
   }
   await saveDeferrals(destination, prune({ items }, now))
-}
-
-/**
- * Drops every role's verdict on an item. For a run that a person started, once it has claimed the
- * item: a "no" from before their go-ahead must not keep the Igor from updating the pull request
- * that the run may open.
- */
-export async function forgetDeclined(destination: string, candidate: Candidate): Promise<void> {
-  const { items } = await loadDeferrals(destination)
-  const { declined, ...handoff } = items[candidate.id] ?? {}
-  if (declined === undefined) return
-  const { [candidate.id]: _before, ...others } = items
-  // A record that held only verdicts goes with them.
-  const kept = 'at' in handoff ? { [candidate.id]: handoff as Deferral } : {}
-  await saveDeferrals(destination, { items: { ...others, ...kept } })
 }

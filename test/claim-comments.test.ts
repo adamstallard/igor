@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, Comment, InFlight } from '../src/adapter.js'
+import { CLAIM_MARKER } from '../src/claiming.js'
 import { fingerprint, type DeferralState } from '../src/deferred.js'
 
 /** What the stubs below serve and record. Each test runs the whole `igor run backend` command, with or without `--claim`. */
@@ -128,15 +129,16 @@ describe('igor run --claim', () => {
     expect(recorded()).toBe('u')
   })
 
-  it.each([['a new claim', undefined], ['a catch-up', conflicted]])('forgets what triage turned down once it has claimed the item, on %s', async (_run, inFlight) => {
-    w.item = { ...w.item, ...(inFlight === undefined ? {} : { inFlight }) }
+  it('claims an item triage turned down, and leaves the record of that as it was', async () => {
     const { items } = w.deferred as DeferralState
     const at = '2026-12-20T12:00:00Z'
     w.deferred = { items: { [w.item.id]: { ...items[w.item.id]!, declined: { backend: { fingerprint: 'f', updatedAt: at, readAt: at, at } } } } }
+    const before = structuredClone(w.deferred)
     await claim()
     expect(w.prompts).toHaveLength(1)
-    // Read while the worker runs: a handoff at the end of the run replaces the record anyway.
-    expect(w.whileWorking).toEqual({ items })
+    expect(w.posted[0]!.endsWith(CLAIM_MARKER)).toBe(true)
+    // Read while the worker runs: a handoff at the end of the run replaces the record.
+    expect(w.whileWorking).toEqual(before)
   })
 
   it('says so too where the item has the Igor’s own conflicting pull request', async () => {

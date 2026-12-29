@@ -3,7 +3,7 @@ import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
-import { deferralOf, forgetDeclined, noteHandoff, shouldDefer } from './deferred.js'
+import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -238,9 +238,7 @@ export async function serve(
             directed === true
               ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
               : { ...options.claim, since: report.readAt },
-          ...(handedOverAt === undefined
-            ? {}
-            : { handedOverAt, onClaimed: () => forgetDeclined(deps.destination, candidate) }),
+          ...(handedOverAt === undefined ? {} : { handedOverAt }),
           deferral: () => deferralOf(deps.destination, candidate),
         })
         summary.worked += 1

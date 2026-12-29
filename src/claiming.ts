@@ -1,4 +1,4 @@
-import type { Candidate, ClaimVerdict, Tracker } from './adapter.js'
+import type { Candidate, ClaimVerdict, Comment, Tracker } from './adapter.js'
 import { isGoAhead, type Accounts } from './signals.js'
 import { heldByOthers, type Holding } from './predicate.js'
 import type { Role } from './role.js'
@@ -65,6 +65,41 @@ export const CLAIM_MARKER = '<!-- igor:claim -->'
  * up to date. That is not an answer to a person's hand-over, which still stands afterwards.
  */
 export const CATCH_UP_MARKER = '<!-- igor:catch-up -->'
+
+const lastLine = (body: string): string | undefined => body.trimEnd().split('\n').at(-1)
+
+/**
+ * Which claim a comment announces, where it is a claim message: one for new work, or a catch-up. Only
+ * the marker as the last line of a bot's comment counts: a person may paste a claim message, and a
+ * handoff may quote one.
+ */
+export function announcedClaim(comment: Comment): 'work' | 'catch-up' | undefined {
+  return comment.bot === true ? claimIn(comment.body) : undefined
+}
+
+function claimIn(body: string): 'work' | 'catch-up' | undefined {
+  const last = lastLine(body)
+  return last === CLAIM_MARKER ? 'work' : last === CATCH_UP_MARKER ? 'catch-up' : undefined
+}
+
+/**
+ * Whether the Igor `as` claimed an item for new work in `spoken`, and nobody stopped that run. A stop
+ * receipt cancels the last claim before it that no other receipt has cancelled. So where two processes
+ * of one Igor claimed the item and both were stopped, neither claim counts, and an earlier run that
+ * nobody stopped still does.
+ *
+ * A comment here need not be marked as a bot's, since an Igor may run under a person's own account.
+ */
+export function tookUp(spoken: readonly Comment[], as: string): boolean {
+  const claims: ('work' | 'catch-up')[] = []
+  for (const comment of spoken) {
+    if (comment.author !== as) continue
+    const claim = claimIn(comment.body)
+    if (claim !== undefined) claims.push(claim)
+    else if (lastLine(comment.body) === RECEIPT_MARKER) claims.pop()
+  }
+  return claims.includes('work')
+}
 
 /**
  * The claim message, posted on every claim, not only where a tracker has no holder field.
