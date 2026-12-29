@@ -94,19 +94,35 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
 ## 4. An answer triage turns down
 
-- [ ] 4.1 Where triage's verdict on an item whose deferral something answered is a skip, add the verdict
-      to the item's record in `deferred.json`, under `declined` and the role's name: the fingerprint
-      of the item as the cycle read it, the link and time of the last comment the cycle read on it,
-      and the time of the verdict. Where the item is deferred with no record there, as another
-      rule may have it, write a record with no handoff and only this verdict. A new handoff replaces the
-      whole record. Have `prune` count a record's age from its newest verdict or
-      its handoff, whichever is later. Write the records once per cycle, beside the watermarks, and
-      not in a preview
-- [ ] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of this role, unless its
-      fingerprint has changed since or a comment that answers comes after the verdict's linked comment
-      in the thread. Compare places in the thread and not times, since two comments can share a
-      second. Where the linked comment is gone, compare times. Where the thread was empty, every
-      comment comes after
+- [ ] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
+      the item's record in `deferred.json`, under `declined` and the role's name. The verdict covers
+      only what the cycle had read, so store with it:
+      - the item's fingerprint and `updatedAt`, as the cycle read them;
+      - the link and time of the last comment the cycle read on the item;
+      - the time the cycle began its reads (`readAt` in `src/loop.ts`), by which the change
+        `defer-a-closed-pull-request` tells whether a pull request was closed after them;
+      - the time of the verdict.
+
+      Where the item has no record in `deferred.json`, as when that change defers it, write a record
+      with no handoff and only this verdict. A new handoff replaces the whole record, every role's
+      verdict included. Have `prune` count a
+      record's age from its newest verdict or its handoff, whichever is later. Write the records once
+      per cycle, beside the watermarks, and not in a preview
+- [ ] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of this role, unless an answer,
+      an edit or a comment, came after what the verdict covers.
+      - **An edit.** A changed fingerprint shows that the item was edited, not by whom or when. Only
+        where it changed, read who made each edit after the stored `updatedAt`: GraphQL's
+        `userContentEdits` for the body, and the actors of the rename, label and assignment events
+        for the rest. Compare with `updatedAt` and not with `readAt`: a search can return an item as it
+        was some seconds earlier, so an edit made just before `readAt` can be missing from what triage
+        judged. The item goes to triage where `stillDeferred`'s rule counts one of those edits as an
+        answer and no bot account made it. An edit for which GitHub names nobody
+        is not a bot account's. Where this read fails, skip the item and mark the skip `held: true`,
+        as 1.4 does for comments.
+      - **A comment** that answers lifts the verdict where it comes after the verdict's linked comment
+        in the thread. Compare places in the thread and not times, since two comments can share a
+        second. Where the linked comment is gone, compare each comment's time with the time stored
+        for the linked one. Where the thread was empty, every comment comes after
 
 ## 5. Tests and docs
 

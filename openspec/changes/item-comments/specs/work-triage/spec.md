@@ -69,4 +69,15 @@ again only on an answer that came after that read.
 
 - **WHEN** an edit answers the deferral of an item that has no comments, and triage turns the item
   down
-- **THEN** that edit does not send the item to triage again, and a later edit does
+- **THEN** that edit does not send the item to triage again, and a person's later edit does
+
+### Requirement: A bot's edit reopens no declined item
+
+Once a role's triage has turned an answered item down, an edit by a bot account SHALL NOT send the
+item to triage again, because a person's answer is what triage weighed. This is an exception to *An item handed back is not re-worked until
+something answers*, whose scenario *An edit lifts the suppression* has any edit answer.
+
+#### Scenario: A bot's relabel reopens nothing
+
+- **WHEN** triage turned an answered item down, and a bot account then adds a label to the item
+- **THEN** that label does not send the item to triage again, and a person's later reply does

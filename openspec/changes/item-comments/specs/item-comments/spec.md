@@ -278,8 +278,8 @@ the item.
 
 ### Requirement: A cycle returns to an item it could not read
 
-Where a cycle could not read an item's comments, a later cycle SHALL consider the item again even if
-nothing has changed it. This is an exception to `work-discovery`'s *Watermarks reduce reconsideration
+Where a cycle failed to read an item's comments, or failed to read who made an edit to an item that
+triage had turned down, the next cycle SHALL consider the item again even if nothing has changed it. This is an exception to `work-discovery`'s *Watermarks reduce reconsideration
 without governing it*, by which a cycle does not consider a skipped item again until it changes.
 
 #### Scenario: An unchanged item is considered again
@@ -287,3 +287,9 @@ without governing it*, by which a cycle does not consider a skipped item again u
 - **WHEN** a cycle's read of an item's comments fails, before triage or before the claim, and nothing
   changes the item afterwards
 - **THEN** the next cycle considers it again
+
+#### Scenario: Who made an edit could not be read
+
+- **WHEN** a person edits an item that triage turned down, a cycle's read of who made the edit fails,
+  and nothing changes the item afterwards
+- **THEN** that cycle does not send the item to triage, and the next cycle tries the read again
