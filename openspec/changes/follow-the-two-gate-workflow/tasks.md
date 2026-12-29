@@ -400,9 +400,10 @@ Code is cited by file and name; line numbers drift.
       item deferred with no triage call, with two exceptions. An answer to a later handoff on the item is read
       as 10.6 has it. A comment that mentions the Igor goes to
       the code that answers mentions, and triage gives that comment no work on the item but
-      an answer. Apply this from the unapproved merge on, whether or not the notice is posted yet, until a
-      reply of "build", a hand-over or `igor run --claim` starts the build, or the Igor posts a handoff on
-      the item. A comment that says "build" and mentions the Igor after the word starts
+      an answer. Mentions get only an answer from the
+      unapproved merge on, whether or not the notice is posted yet, until the build is called for by a reply of
+      "build", by a hand-over or by a claim of `igor run --claim`. A claim whose run was stopped does not call
+      for it, and neither does a handoff the Igor posts on the item. A comment that says "build" and mentions the Igor after the word starts
       the build and goes to that code too.
 
       *`igor run --claim` is the go for a spec merged

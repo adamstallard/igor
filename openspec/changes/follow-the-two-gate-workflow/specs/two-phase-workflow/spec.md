@@ -2119,11 +2119,11 @@ by `>`.
 
 ### Requirement: A mention does not start the build of a spec merged unapproved
 
-After an item's specification merges with no actionable approval, triage SHALL give a mention on the
-item no work there but an answer, even where the mention reads "@igor-frontend build". That holds until
-a reply of "build", a hand-over or `igor run --claim` starts the build, or the Igor posts a handoff on
-the item. The mention is otherwise handled by #140's and #257's rules on mentions. This is an
-exception to #257's *A proceed on a mention's candidate names the work it gets*.
+Where the Igor's own phase-one artifact merged with no actionable approval, triage SHALL give a mention
+on its item no work there but an answer, even where the mention reads "@igor-frontend build". That
+holds from the merge on, while no reply of "build", no hand-over and no `igor run --claim` calls for
+the build (`work-triage`'s *What answers the notice about a merged specification*). It is an
+exception to #257's *A proceed on a mention's candidate names the work it gets*, which can give work.
 
 #### Scenario: A mention is answered and starts no build
 
@@ -2131,6 +2131,19 @@ exception to #257's *A proceed on a mention's candidate names the work it gets*.
   "@igor-frontend build", naming the Igor
 - **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
 - **AND** the same holds where the comment came after the merge and before the notice
+
+#### Scenario: A mention after a stopped run starts no build
+
+- **WHEN** a specification merged with no actionable approval, a person names its item to
+  `igor run --claim`, and somebody stops that run before it publishes, so that it no longer calls for
+  the build
+- **THEN** once the stop is lifted, a later "@igor-frontend build" on the item is answered and starts no phase two
+
+#### Scenario: A handoff that asks for no answer lets no mention start the build
+
+- **WHEN** a person merges a specification with no actionable approval while a run is revising it, and
+  the revising run ends with a handoff that asks nobody for an answer
+- **THEN** a later "@igor-frontend build" on the item is answered and starts no phase two
 
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 
