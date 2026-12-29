@@ -283,9 +283,9 @@ answered.
 ### Requirement: A run doing work gets the issue it works in full
 
 A pickup, or a run acting on a chosen option or doing other work on the Igor's own artifact, that a
-mention starts SHALL get the issue it works in full, as a pickup of that issue would, and SHALL
-post only where an ordinary pickup of that issue would. *An answer-only run gets an issue from
-another repository only as a link unless that repository is public* covers answer-only runs alone.
+mention starts SHALL get the title, body and comments of the issue it works, and SHALL post only
+where a pickup of that issue that no mention started would. *An answer-only run gets an issue from another
+repository only as a link unless that repository is public* covers answer-only runs alone.
 
 #### Scenario: A run acting on a chosen option gets the private issue in full
 
@@ -294,8 +294,43 @@ another repository only as a link unless that repository is public* covers answe
   not limit the mention to an answer, and someone with write access chooses one of the options the
   Igor offered in a question on its public pull request, whose issue is in a private repository,
   and the run that choice starts acts on the chosen option
-- **THEN** that run gets the issue's text and comments, as a pickup of that issue would
+- **THEN** that run gets the issue's title, body and comments
 - **AND** it posts only where a pickup of that issue would
+
+### Requirement: A work run's comments follow an answering run's rules
+
+The comments that *A run doing work gets the issue it works in full* gives a run SHALL be chosen,
+ordered, delimited as untrusted content and cut, and the run's worker told what was cut, as *An
+answer-only run gets its item's comments*, *A long thread is cut to its newest comments* and *The
+worker is told what was cut or left out* say for an answer-only run.
+
+#### Scenario: A pickup for a mention gets a stranger's comment as untrusted content
+
+- **WHEN** a person without write access comments on an open issue, and someone with write access
+  then asks the Igor there to do the issue, and triage gives the mention a pickup
+- **THEN** the pickup's worker is given the stranger's comment, naming its author and delimited as
+  untrusted content, and the comment grants no authority
+
+### Requirement: Work starts only with its issue's comments read
+
+Where a mention is on the Igor's pull request, the Igor SHALL read the comments of the issue its work
+is for after triage and before starting the run. Where that read fails, the mention SHALL wait until
+a read succeeds, released after 24 hours as *A waiting mention no run can answer is released*
+releases one whose item's comments cannot be read. A mention on the issue itself is covered by *A
+mention's item is read for its comments and any stop*.
+
+#### Scenario: A failed read of the issue's comments starts no work
+
+- **WHEN** someone with write access chooses an option the Igor offered on its pull request, and the
+  read of the comments of the issue that pull request is for fails
+- **THEN** no run starts and nothing is posted, and the mention waits, so a later cycle reads those
+  comments again
+
+#### Scenario: A mention whose work's issue stays unreadable is released
+
+- **WHEN** a mention on the Igor's pull request waits for the comments of the issue its work is for,
+  and every read of them has failed for 24 hours, counted from the first failed read
+- **THEN** the mention is marked unanswerable and stops waiting
 
 ### Requirement: Work in another repository needs write access there
 

@@ -361,9 +361,11 @@
   pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
   issue does, publishing where any such run publishes. A pickup of an issue in a private
   repository, whose pull request is in a public one, also works on that pull request and posts
-  there, so a run doing work exposes nothing a pickup does not. No rule guards what such a run
-  posts; that exposure is the one every pickup already has, and `directed-interaction`'s link rule
-  covers answer-only runs alone.
+  there, so a run doing work posts nowhere a pickup does not. It also gets the issue's comments,
+  which a pickup no mention started does not, since the person asking may mean something said in
+  them. No rule checks what a run doing work writes for text from a private issue, as none checks
+  what any pickup writes: that exposure is accepted for both. *An answer-only run gets an issue from
+  another repository only as a link unless that repository is public* covers answer-only runs alone.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
   A mention held under a condition about a refused command is one that triage gives work other

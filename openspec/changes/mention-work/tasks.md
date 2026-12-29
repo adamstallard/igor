@@ -49,6 +49,17 @@
       accepting the second model call. On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
+- [ ] 1.4a Give a run doing work for a mention the comments of the issue it works, which a pickup
+      that no mention started does not get. Put those comments in the run's prompt by the code that
+      `directed-interaction`'s task 3.3i builds for an answer-only run. Where the mention is on that
+      issue, use the comments the mentions source already read (task 3.3h of
+      `directed-interaction`). Where it is on the Igor's pull request, read the issue's comments
+      after triage and before starting the run. Where that read fails, keep the mention waiting,
+      keep triage's verdict so that no second model call is made (2.2), and mark the mention
+      unanswerable after 24 hours of failed reads, as 1.4 does for a failed read of write access.
+      Test each scenario of *A run doing work gets the issue it works in full*, *A work run's
+      comments follow an answering run's rules* and *Work starts only with its issue's comments
+      read*
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
       item holds a claim taken by a run the mention started, but only while the process that
       started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
