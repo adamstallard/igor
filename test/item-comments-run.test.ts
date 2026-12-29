@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
-import { claimMessage } from '../src/claiming.js'
+import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
 import { type Declined, type DeferralState, fingerprint, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
@@ -59,10 +59,6 @@ class World {
   publishFails = false
   /** Called as a clone fails, where one is to fail. */
   cloneFails: (() => void) | undefined
-  /** Whether a person has taken the Igor's label off, which stops the run. */
-  stopped = false
-  /** Whether taking the Igor's label off works. */
-  released = true
   /** Whether a conflict's resolution was just published. The base moves on, so the next run meets another. */
   resolved = false
   reports: CycleReport[] = []
@@ -92,18 +88,18 @@ class World {
     const tracker = {
       name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:backend',
       holderSetBy: async () => this.setBy,
-      directed: async () => (this.setBy === undefined ? [] : [{ ...this.item, labels: ['igor:backend'], holders: ['igor:backend'] }]),
+      directed: async () => (this.setBy === undefined ? [] : [{ ...this.item, labels: [...new Set([...this.item.labels, 'igor:backend'])], holders: ['igor:backend'] }]),
       findLinking: async () => undefined, createIssue: async () => '', identity: async () => ME,
       search: async () => [this.item],
       claim: async () => { this.claims += 1; return true },
-      verifyClaim: async () => (this.stopped ? { status: 'stopped', fromHolder: true } : { status: 'held' }),
+      verifyClaim: async () => ({ status: 'held' }),
       commentsSince: async (c: Candidate, since: string) => {
         this.reads += 1
         if (this.readFails()) throw new Error('HTTP 502')
         return (this.comments[c.native] ?? []).filter((x) => !(Date.parse(x.at) < Date.parse(since)))
       },
       report: async (c: Candidate, body: string) => this.say(body, 0, { author: ME, bot: true }, c.native),
-      release: async () => this.released, linkage: () => 'Closes #7',
+      release: async () => true, linkage: () => 'Closes #7',
     } as unknown as Tracker
     const codeHost = {
       name: 'github', produce: async (): Promise<Artifact> => {
@@ -338,13 +334,6 @@ describe('an item triage turned down on an answer', () => {
     expect(Object.keys(w.record()!.declined!)).toEqual(['frontend', 'backend'])
   })
 
-  it('is not caught up while the no stands', async () => {
-    const w = await turnedDown()
-    w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
-    await w.cycle()
-    expect(w.workers).toHaveLength(1)
-  })
-
   it('stays deferred by its next no, though the handoff is by then too old to count', async () => {
     const w = await turnedDown()
     const record = w.record()!
@@ -499,9 +488,9 @@ describe('an item triage turned down on an answer', () => {
   })
 })
 
-describe('a role’s own claim', () => {
-  // The clock stands still except where a test calls `later` or `next`, which move it five minutes on.
-  // So the comments, claims and records of different steps have different times.
+describe('an open pull request of an item with a deferral', () => {
+  // The clock stands still except where a test moves it on, so that comments, records and pull
+  // requests of different steps have different times.
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
   afterEach(() => { vi.useRealTimers() })
   const later = (): void => { vi.setSystemTime(Date.now() + 5 * 60_000) }
@@ -511,34 +500,49 @@ describe('a role’s own claim', () => {
     w.item = { ...w.item, ...over, updatedAt: ago(0) }
     await w.cycle()
   }
+  /** The Igor's pull request, opened now and in conflict with its base. */
+  const opened = (): InFlight => ({ ...conflicted, createdAt: ago(0) })
   /** A person hands the item over, its run opens a pull request, and the pull request conflicts. Returns the number of workers started for the conflict. */
   async function handedOverThenConflicts(w: World): Promise<number> {
     later()
     w.setBy = { self: false, by: 'adam', at: ago(0) }
     w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
     await w.cycle()
-    const before = w.workers.length
+    const [before, inFlight] = [w.workers.length, opened()]
     w.setBy = undefined
     w.changed = []
-    await next(w, { inFlight: conflicted })
+    await next(w, { inFlight })
     return w.workers.length - before
   }
 
-  // @scenario work-triage: A hand-over ends the no
-  it('ends a no with no write to the record', async () => {
+  // @scenario work-triage: A no before the pull request
+  it('is updated after a no, also where the record of the no cannot be changed', async () => {
     const w = await turnedDown()
     branch.writeFails = true
     expect(await handedOverThenConflicts(w)).toBe(1)
   })
 
-  // @scenario work-triage: A hand-over nobody answered first
-  it('ends a handoff that nothing answered', async () => {
+  it('is updated after a no that triage gives once the pull request is open', async () => {
+    const w = new World()
+    await w.cycle()
+    later()
+    const inFlight = opened()
+    w.say('no', 0)
+    w.judge = () => 'skip'
+    await next(w)
+    expect(w.record()!.declined!['backend']).toBeDefined()
+    await next(w, { inFlight })
+    expect(w.workers).toHaveLength(2)
+  })
+
+  // @scenario work-triage: A handoff before the pull request
+  it('is updated after an unanswered handoff', async () => {
     const w = new World()
     await w.cycle()
     expect(await handedOverThenConflicts(w)).toBe(1)
   })
 
-  it('ends a handoff that an edit answered before it was undone', async () => {
+  it('is updated after a handoff that an edit answered before it was undone', async () => {
     const w = new World()
     await w.cycle()
     w.judge = () => 'skip'
@@ -547,165 +551,115 @@ describe('a role’s own claim', () => {
     expect(await handedOverThenConflicts(w)).toBe(1)
   })
 
-  // @scenario work-triage: A claim made while triage judges
-  it('ends a no that triage gives without having read the claim', async () => {
+  // @scenario work-triage: A conflict handed back
+  it('is left alone once its conflict is handed back, until something answers', async () => {
     const w = new World()
-    await w.cycle()
-    later()
-    w.say('no', 0)
-    w.judge = () => {
-      later()
-      w.say(claimMessage(role, ME), 0, { author: ME, bot: true })
-      return 'skip'
-    }
-    await next(w)
-    expect(w.record()!.declined!['backend']).toBeDefined()
-    await next(w, { inFlight: conflicted })
-    expect(w.workers).toHaveLength(2)
-  })
-
-  const OWN = { labels: ['igor:backend'], holders: ['igor:backend'] }
-
-  // @scenario work-triage: A cycle judges an item that a run is working on
-  it.each([['before', {}], ['after', OWN]] as const)(
-    'outlasts a verdict given while its run works, by a cycle that read the item %s the label was on', async (when, over) => {
-      const w = await turnedDown()
-      const [record, calls, workers] = [w.record(), w.triaged.length, w.workers.length]
-      later()
-      w.say(claimMessage(role, ME), 0, { author: ME, bot: true })
-      const claimed = ago(0)
-      later()
-      w.item = { ...w.item, ...over, updatedAt: when === 'after' ? ago(0) : claimed } as Candidate
-      await w.cycle()
-      expect(w.triaged).toHaveLength(calls + 1)
-      expect(w.record()).toEqual(record)
-      await next(w, { labels: [], holders: [], inFlight: conflicted })
-      expect(w.workers).toHaveLength(workers + 1)
-    },
-  )
-
-  it('leaves a later no in force once its run has ended', async () => {
-    const w = await turnedDown()
-    later()
-    w.say(claimMessage(role, ME), 0, { author: ME, bot: true })
-    later()
-    w.say('no, drop it', 0)
-    const calls = w.triaged.length
-    await next(w)
-    await next(w)
-    await next(w)
-    expect(w.triaged).toHaveLength(calls + 1)
-  })
-
-  // @scenario work-triage: An edit after a claim and an unanswered handoff
-  it('leaves an edit able to reopen the item, where triage skips it and nothing had answered the handoff', async () => {
-    const w = new World()
-    await w.cycle()
-    later()
-    w.say(claimMessage(role, ME), 0, { author: ME, bot: true })
-    w.judge = () => 'skip'
-    later()
-    await next(w)
-    const calls = w.triaged.length
-    expect(calls).toBe(2)
-    await next(w, { body: 'It breaks on 1.2.' })
-    expect(w.triaged).toHaveLength(calls + 1)
-  })
-
-  // @scenario work-triage: A stopped run's claim ends nothing
-  it('ends nothing where its run was stopped, and failed before it had checked for a stop', async () => {
-    const w = new World()
-    await w.cycle()
-    later()
-    w.setBy = { self: false, by: 'adam', at: ago(0) }
-    w.cloneFails = () => { w.stopped = true; w.setBy = undefined }
-    await w.cycle()
-    w.cloneFails = undefined
-    w.stopped = false
-    vi.setSystemTime(Date.now() + role.cooldownMinutes * 60_000)
-    await next(w)
-    expect([w.workers.length, w.reports.at(-1)!.skippedDeferred]).toEqual([1, 1])
-  })
-
-  // @scenario work-triage: A label the run could not take off
-  it.each([['directed', true], ['chosen by triage', false]])(
-    'does not end the handoff of a run whose label could not be taken off (%s)', async (_how, directed) => {
-      const w = new World()
-      if (directed) w.setBy = { self: false, by: 'adam', at: ago(80) }
-      w.released = false
-      await w.cycle()
-      w.setBy = undefined
-      await next(w, OWN)
-      await next(w, { labels: [], holders: [] })
-      expect(w.workers).toHaveLength(1)
-    },
-  )
-
-  // An update of a pull request leaves a person's label on. The label is older than the handoff, so it
-  // must not count as a new hand-over.
-  it('is not needed again where an update of a labelled item’s pull request was handed back', async () => {
-    const w = new World()
-    w.item = { ...w.item, ...OWN, inFlight: conflicted }
-    w.setBy = { self: false, by: 'adam', at: ago(80) }
-    await w.cycle()
-    await next(w)
+    w.item = { ...w.item, inFlight: opened() }
     await next(w)
     expect(w.workers).toHaveLength(1)
-  })
-
-  // @scenario work-triage: A later handoff still holds the item
-  it('does not end the handoff its own run makes', async () => {
-    const w = await turnedDown()
+    await next(w)
+    const reads = w.reads
+    await next(w)
+    expect([w.workers.length, w.reads - reads, w.reports.at(-1)!.skippedDeferred]).toEqual([1, 1, 1])
     later()
-    w.setBy = { self: false, by: 'adam', at: ago(0) }
-    await w.cycle()
+    w.say('keep our side', 0)
+    await next(w)
     expect(w.workers).toHaveLength(2)
-    w.setBy = undefined
-    w.judge = () => 'proceed'
-    await next(w)
-    await next(w)
-    expect([w.workers.length, w.triaged.length]).toEqual([2, 2])
   })
 
-  // @scenario work-triage: Another role's claim leaves the no standing
-  it.each([['no', turnedDown], ['handoff', async () => { const w = new World(); await w.cycle(); return w }]])(
-    'leaves another role’s %s standing', async (_what, held) => {
-      const w = await held()
-      const calls = w.triaged.length
-      later()
-      w.say(claimMessage({ ...role, name: 'frontend' }, 'igor-frontend'), 0, { author: 'igor-frontend', bot: true })
-      await next(w)
-      expect(w.reports.at(-1)!.skippedDeferred).toBe(1)
-      expect(w.triaged).toHaveLength(calls)
-    },
-  )
+  it('is tried again where a person adds the Igor’s label after a conflict was handed back', async () => {
+    const w = new World()
+    w.item = { ...w.item, inFlight: opened() }
+    await next(w)
+    await next(w, { labels: ['igor:backend'], holders: ['igor:backend'] })
+    expect(w.workers).toHaveLength(2)
+    await next(w)
+    expect(w.workers).toHaveLength(2)
+  })
+
+  it.each([['behind', -3 * 60], ['ahead', 3 * 60]])('is judged by the tracker’s clock where this machine’s is hours %s', async (_how, minutes) => {
+    const w = new World()
+    // The tracker's times of the handoff, and of a pull request opened before it, in the same second, or after it.
+    const at = ago(minutes)
+    for (const [offset, workers] of [[-1, 0], [0, 1], [1, 1]] as const) {
+      const link = w.say('Which side?', 0, { author: ME, bot: true, at })
+      branch.files['deferred.json'] = JSON.stringify({
+        items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(0), reason: 'r', handoff: link } },
+      })
+      w.workers = []
+      const createdAt = new Date(Date.parse(at) + offset * 60_000).toISOString()
+      await planned(w, { ...conflicted, createdAt }, workers)
+    }
+  })
+  async function planned(w: World, inFlight: InFlight, updates: number): Promise<void> {
+    const deps = w.deps()
+    deps.tracker.search = async () => [{ ...w.item, inFlight }]
+    const report = await planCycle(deps, role, { identity: ME, preview: true, triage: (candidates) => w.triage(candidates) })
+    expect(report.toCatchUp).toHaveLength(updates)
+  }
+
+  it('is updated though another Igor handed the item back since it was opened', async () => {
+    const w = new World()
+    const handoff = w.say('Which side?', 10, { author: 'igor-frontend[bot]', bot: true })
+    branch.files['deferred.json'] = JSON.stringify({
+      items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(9), reason: 'r', handoff } },
+    })
+    await planned(w, { ...conflicted, createdAt: ago(20) }, 1)
+  })
+
+  it('is judged by the time of the record where the handoff comment is gone', async () => {
+    const w = new World()
+    branch.files['deferred.json'] = JSON.stringify({
+      items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(30), reason: 'r', handoff: 'gone' } },
+    })
+    await planned(w, { ...conflicted, createdAt: ago(40) }, 0)
+    await planned(w, { ...conflicted, createdAt: ago(20) }, 1)
+  })
 })
 
-describe('a hand-over of a deferred item whose pull request conflicts', () => {
+describe('a hand-over of an item triage turned down', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
   afterEach(() => { vi.useRealTimers() })
-  const OWN = { labels: ['igor:backend'], holders: ['igor:backend'], inFlight: conflicted }
-
-  // @scenario work-triage: A label after a handoff gets the pull request updated
-  it('made after a handoff gets the pull request updated', async () => {
-    const w = new World()
-    await w.cycle()
+  /** A person adds the Igor's label, and the next cycle works the item. */
+  async function handOver(w: World): Promise<void> {
     vi.setSystemTime(Date.now() + 5 * 60_000)
     w.setBy = { self: false, by: 'adam', at: ago(0) }
-    w.item = { ...w.item, ...OWN, updatedAt: ago(0) }
     await w.cycle()
-    expect(w.workers).toHaveLength(2)
+    w.setBy = undefined
+  }
+
+  // @scenario work-triage: A hand-over whose run ends with nothing
+  it('leaves the no standing where its run ends with nothing, and works when made again', async () => {
+    const w = await turnedDown()
+    const claimed = (): number => w.comments['7']!.filter((c) => c.body.endsWith(CLAIM_MARKER)).length
+    w.cloneFails = () => {}
+    await handOver(w)
+    w.cloneFails = undefined
+    expect(claimed()).toBe(2)
+    w.touch(-20)
+    await w.cycle()
+    expect([claimed(), w.triaged.length, w.reports.at(-1)!.skippedDeferred]).toEqual([2, 2, 1])
+    await handOver(w)
+    expect([claimed(), w.workers.length]).toEqual([3, 2])
   })
 
-  // @scenario work-triage: A label after a no gets the pull request updated
-  it.each([['after', 1], ['before', 0]] as const)('made %s the no gets the pull request %i update', async (when, updates) => {
-    const w = await turnedDown()
-    vi.setSystemTime(Date.now() + 5 * 60_000)
-    w.setBy = { self: false, by: 'adam', at: when === 'after' ? ago(0) : ago(600) }
-    w.item = { ...w.item, ...OWN, updatedAt: ago(0) }
-    const before = w.workers.length
-    await w.cycle()
-    expect(w.workers).toHaveLength(before + updates)
+  // The run's handoff is recorded while its label is on the item. Taking the label off then changes the
+  // item, which must not pass for an answer.
+  it.each(['backend', 'frontend'])('leaves an edit able to send the item to %s’s triage, where the backend run handed the item back and nothing answered', async (name) => {
+    const as = { ...role, name }
+    const w = new World()
+    w.item = { ...w.item, labels: ['ready', 'igor:backend'], holders: ['igor:backend'] }
+    await handOver(w)
+    expect(w.workers).toHaveLength(1)
+    w.comments['7'] = []
+    w.judge = () => 'skip'
+    w.edit({ labels: ['ready'], holders: [] }, -20)
+    await w.cycle(as)
+    expect(w.record()!.declined).toBeUndefined()
+    const calls = w.triaged.length
+    w.edit({ body: 'It breaks on 1.2.' }, -30)
+    await w.cycle(as)
+    expect(w.triaged).toHaveLength(calls + 1)
   })
 })
 
@@ -757,14 +711,14 @@ describe('the record of what triage turned down', () => {
     expect(items()).toEqual({ [item.id]: { ...handed, declined: { backend: now, frontend: theirs } } })
   })
 
-  it('costs one read of the comments for a pull request it holds, however old the last comment triage read is', async () => {
+  it('costs one read of the comments for an item whose pull request needs an update, however old the last comment triage read is', async () => {
     const w = new World()
     w.item = { ...w.item, inFlight: conflicted }
     const link = w.say('no', 4000)
     const { at } = w.comments['7']![0]!
     store({ [w.item.id]: { declined: { backend: { ...verdict(ago(3000)), last: { link, at } } } } })
-    await w.cycle()
-    expect([w.reads, w.workers.length]).toEqual([1, 0])
+    await planCycle(w.deps(), role, { identity: ME, preview: true, triage: (candidates) => w.triage(candidates) })
+    expect(w.reads).toBe(1)
   })
 
   it('leaves nothing behind in memory where the state branch had no file', async () => {

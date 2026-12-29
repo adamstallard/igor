@@ -178,7 +178,7 @@ describe('one comment fetch per candidate', () => {
   it('reads a catch-up over the stop window only, since triage never judges it', async () => {
     stored.clear()
     const inFlight: InFlight = {
-      kind: 'pull-request', ref: '#9', url: 'u', draft: true, author: 'igor-bot', mergeable: 'conflicting', branch: 'b', base: 'main',
+      kind: 'pull-request', ref: '#9', url: 'u', draft: true, createdAt: ago(60 * 24 * 60), author: 'igor-bot', mergeable: 'conflicting', branch: 'b', base: 'main',
     }
     const c = { ...candidate(7, 40), createdAt: ago(90 * 24 * 60), inFlight }
     const { d, reads } = watching([c])
@@ -190,14 +190,14 @@ describe('one comment fetch per candidate', () => {
   it('reads an item that is both awake and deferred once', async () => {
     // The stop gate and the deferral gate ask different questions of the same comments.
     stored.clear()
-    const c = candidate(7, 40)
+    const c = { ...candidate(7, 40), createdAt: ago(3 * 24 * 60) }
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 3 * 24 * 60 * 60000))
     const { d, reads } = watching([c])
 
     const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
     expect(report.skippedDeferred).toBe(1)
     expect(reads).toHaveLength(1)
-    // At the deferral, which is older than the cooldown window, not at both in turn.
+    // From the item's creation, which is older than the cooldown window: one read serves both.
     expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
   })
 
@@ -205,7 +205,7 @@ describe('one comment fetch per candidate', () => {
     // The windows do not contain each other. Reading the deferral over the cooldown window
     // would hide the answer, and the Igor would ignore an answered question for good.
     stored.clear()
-    const c = candidate(7, 40)
+    const c = { ...candidate(7, 40), createdAt: ago(5 * 24 * 60) }
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 5 * 24 * 60 * 60000))
     const { d, reads } = watching([c], { 'github:o/r#7': [said('alice', 3 * 24 * 60, 'here is the repro')] })
 
@@ -913,6 +913,7 @@ const withArtifact = (n: number, minutes: number, over: Partial<InFlight> = {}):
     ref: `#${n + 100}`,
     url: `https://github.com/o/r/pull/${n + 100}`,
     draft: true,
+    createdAt: ago(60 * 24 * 60),
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: `igor/triage/${n}-a-bug`,

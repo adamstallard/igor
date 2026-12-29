@@ -67,6 +67,7 @@ fragment pr on PullRequest {
   number
   url
   state
+  createdAt
   isDraft
   mergeable
   headRefName
@@ -78,6 +79,7 @@ interface RawPr {
   number: number
   url: string
   state: 'OPEN' | 'CLOSED' | 'MERGED'
+  createdAt: string
   isDraft: boolean
   /** Computed asynchronously, so `UNKNOWN` — or nothing at all — is the ordinary first answer. */
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null
@@ -134,6 +136,7 @@ function inFlightFrom(issue: RawIssue): InFlight | undefined {
         ref: `#${pr.number}`,
         url: pr.url,
         draft: pr.isDraft,
+        createdAt: pr.createdAt,
         author: loginOf(pr.author),
         // An artifact whose branch or base did not come back is unknown however it reported
         // its mergeability: acting on one means merging into a branch named by nothing.

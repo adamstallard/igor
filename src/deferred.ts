@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
-import { announcedClaim, tookUp } from './claiming.js'
 import type { Thread } from './comments.js'
 import { readState, writeState } from './state.js'
 
@@ -23,6 +22,8 @@ import { readState, writeState } from './state.js'
 export interface Deferral {
   /** The item's own fields as they stood, so an edit to any of them lifts the deferral. */
   fingerprint: string
+  /** The holders that the fingerprint counts, where there were any. On GitHub, the item's `igor:` labels. */
+  holders?: string[]
   /** When it was handed back, which bounds the scan for a reply. */
   at: string
   reason: string
@@ -32,8 +33,8 @@ export interface Deferral {
 
 /**
  * A role's triage having turned an item down on an answer. For that role, only a later comment that
- * answers or a new claim by the role itself can reopen the item, and an edit cannot: it doesn't say
- * to go ahead, and triage would weigh the same answer again.
+ * answers sends the item to triage again, and an edit does not: it doesn't say to go ahead, and
+ * triage would weigh the same answer again.
  */
 export interface Declined {
   /** The last comment the cycle read. Absent where there was none. */
@@ -65,9 +66,9 @@ export function handoffIn(record: ItemRecord | undefined): Deferral | undefined 
 export const STATE_PATH = 'deferred.json'
 
 /**
- * What an Igor with no state assumes, and why nothing is at stake in it.
+ * What an Igor with no state assumes, and why losing the state costs little.
  *
- * Everything here is a handoff, so losing the file costs one repeated handoff per item. It
+ * Losing the file costs one repeated handoff, or one triage call for each role, per item. It
  * cannot cost a re-claim of something a person stopped: that is read live off the tracker.
  */
 export const NO_DEFERRALS: DeferralState = { items: {} }
@@ -86,9 +87,7 @@ export function fingerprint(candidate: Candidate): string {
     candidate.state,
     candidate.title,
     candidate.body,
-    // Not the `igor:` labels. An Igor puts its own on as it claims an item and takes it off after, and
-    // the release that takes it off can fail. None of that may pass for an edit that answers a handoff.
-    candidate.labels.filter((l) => !candidate.holders.includes(l)).sort().join(','),
+    [...candidate.labels].sort().join(','),
     [...candidate.assignees].sort().join(','),
   ]
   // The separator is written as an escape rather than a raw control character: a literal
@@ -98,12 +97,12 @@ export function fingerprint(candidate: Candidate): string {
 }
 
 /**
- * Pure. A handoff's deferral holds only while the item is unchanged, no comment has answered *and* the
- * Igor has not claimed the item for new work again.
+ * Pure. A deferral holds only while the item is unchanged *and* nobody but the Igor has
+ * commented since the handoff.
  *
- * An unchanged item alone is not enough, because a handoff asks for a reply. Were a changed field the
- * only way back, the Igor would stay silent on exactly the items where a person supplied the missing
- * context in a comment.
+ * Both, because a handoff asks for a reply. If only a changed field ended it, the Igor would stay
+ * silent on exactly the items where a person supplied the missing context in a comment: it asked,
+ * got an answer, and never came back.
  */
 export function stillDeferred(
   entry: Deferral | undefined,
@@ -113,28 +112,15 @@ export function stillDeferred(
 ): boolean {
   if (entry === undefined) return false
   if (entry.fingerprint !== fingerprint(candidate)) return false
-  if (answersTo(entry, spoken, as).length > 0) return false
-  // This Igor's own later claim for new work ends it too, unless its run was stopped. The claim of the
-  // run that handed the item back must not, or the item would be worked again every cycle. That claim
-  // comes before the handoff comment. Their order in the thread shows it and their times do not,
-  // because `entry.at` is from this machine's clock and a comment's time from the tracker's. So
-  // without a link to the handoff comment, no claim counts.
-  if (entry.handoff === undefined) return true
-  return !tookUp(spoken.slice(spoken.findIndex((c) => c.link === entry.handoff) + 1), as)
+  return answersTo(entry, spoken, as).length === 0
 }
 
-/**
- * Whether a comment can answer: its author is anyone but this Igor, and it is no claim message. Another
- * Igor's claim says that its own role may work on the item, and nothing about this one's.
- */
-const mayAnswer = (comment: Comment, as: string): boolean =>
-  comment.author !== as && announcedClaim(comment) === undefined
+/** Whether a comment can answer: its author is anyone but this Igor. */
+const mayAnswer = (comment: Comment, as: string): boolean => comment.author !== as
 
 /**
- * Whether a comment that answers, or this Igor's own claim for new work, came after the comments that
- * a role's triage was given when it turned the item down. The claim counts because an Igor claims
- * such an item only once somebody answered or handed it over. `spoken` reaches back at least to the
- * last comment triage was given.
+ * Whether a comment that answers came after the comments that a role's triage was given when it turned
+ * the item down. `spoken` reaches back at least to the last comment triage was given.
  *
  * By place in the thread, since two comments can share a second. Only where that last comment is
  * gone, or has no link, are times compared.
@@ -145,7 +131,7 @@ export function answeredSince(verdict: Declined, spoken: readonly Comment[], as:
   const after = last === undefined || place >= 0
     ? spoken.slice(place + 1)
     : spoken.filter((c) => Date.parse(c.at) > Date.parse(last.at))
-  return after.some((c) => mayAnswer(c, as)) || tookUp(after, as)
+  return after.some((c) => mayAnswer(c, as))
 }
 
 /**
@@ -204,6 +190,7 @@ export function defer(
 ): DeferralState {
   const entry: Deferral = {
     fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason,
+    ...(candidate.holders.length === 0 ? {} : { holders: candidate.holders }),
     ...(handoff === undefined ? {} : { handoff }),
   }
   return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)

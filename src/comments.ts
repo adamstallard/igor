@@ -1,5 +1,5 @@
 import type { Comment } from './adapter.js'
-import { announcedClaim } from './claiming.js'
+import { CATCH_UP_MARKER, CLAIM_MARKER } from './claiming.js'
 
 /**
  * An item's comments, as a caller gives them to `commentLines` for a prompt. The caller says which
@@ -53,6 +53,17 @@ export function defused(text: string): string {
 const attribute = (text: string): string =>
   text.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\r\n\u2028\u2029]+/g, ' ')
 
+/**
+ * Whether a comment is one an Igor posts as it claims an item or catches one up. Only the marker as
+ * the last line of a bot's comment counts: a person may paste a claim message, and a handoff may
+ * quote one.
+ */
+function announcesClaim(comment: Comment): boolean {
+  if (comment.bot !== true) return false
+  const last = comment.body.trimEnd().split('\n').at(-1)
+  return last === CLAIM_MARKER || last === CATCH_UP_MARKER
+}
+
 /** One comment as a prompt shows it, cut to its first `shown` characters. */
 function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: number): string {
   const all = lengthOf(comment.body)
@@ -76,7 +87,7 @@ const grouped = (n: number): string => n.toLocaleString('en-US')
  */
 export function commentLines({ comments, handoff, answers }: Thread): string[] {
   const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
-  const thread = comments.filter((c) => isHandoff(c) || announcedClaim(c) === undefined)
+  const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 
   const answering = new Set(answers)

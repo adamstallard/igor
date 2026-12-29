@@ -25,6 +25,8 @@ export interface InFlight {
   ref: string
   url: string
   draft: boolean
+  /** When the pull request was opened, by the tracker's clock. */
+  createdAt: string
   /** Who opened it, so an Igor can tell its own artifact from one it must not touch. */
   author: string
   mergeable: Mergeability

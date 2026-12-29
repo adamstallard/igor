@@ -1,8 +1,8 @@
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, InFlight, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
-  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim, tookUp,
+  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
   waitingMarker, waitingNotice,
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
@@ -295,13 +295,7 @@ export async function runItem(
     // since the graceful-handoff spec exempts a stop from a handoff. A loss gets silence, since
     // the item is now somebody else's. Both key on the verdict the run read, never on the
     // wording of a refusal.
-    //
-    // A throw before the worker ran, as when the clone fails, comes before the run's first check
-    // for a stop. So it is checked here. Without a receipt, the claim of a run that somebody stopped
-    // would end the item's deferral.
-    const verdict = reached.verdict ?? (reached.output === undefined && reached.published === undefined
-      ? await checkpoint(tracker, claim, identity).catch(() => undefined)
-      : undefined)
+    const verdict = reached.verdict
     if (verdict?.status === 'stopped' || verdict?.status === 'lost') {
       const clear = await standDown(tracker, candidate, identity, verdict)
       const artifact = reached.published?.artifact.url
@@ -322,20 +316,19 @@ export async function runItem(
     // **What a retry would cost decides what happens next, not whose fault the throw was**,
     // which nothing here can tell. A retry is *dear* where it would spend the whole worker again
     // to reach the same failure: the worker ran and nothing was published. Then the item is
-    // handed off, and `stillDeferred` keeps it from being worked again until somebody answers it or
-    // hands it over.
+    // handed off and waits in the deferral record until someone other than the Igor replies to
+    // it or the item is edited.
     //
     // Otherwise the item is refused and tried again next cycle. A retry is cheap in two cases:
     // - Before the worker ran, nothing has been spent.
-    // - Once something is published, the item has an open pull request, and such an item is not
-    //   claimed for new work anyway.
+    // - Once something is published, the in-flight rule keeps the item off the claim path anyway.
     //   Deferring it then would only stop a later cycle bringing that pull request up to date with
     //   its base (a catch-up).
     //
     // A run `execute` reported as refused reaches this handler only when something after it threw,
-    // such as the release. It is never dear: a stop or a loss is handled above, and the only other
-    // refusal is the role's action space. That refusal carries a cure key, so the handoff names
-    // the setting to change and the item is not deferred.
+    // such as the release. A stop or a loss is handled above, so the refusal is of an action that
+    // the role's settings don't allow. It is not deferred even where the worker was paid: its
+    // handoff names the setting to change, and the item comes back for that.
     //
     // Decided before the handoff is composed, because the handoff says which way it went.
     const spent = reached.output !== undefined
@@ -1065,16 +1058,12 @@ export async function planCycle(
   // The stop gate, the deferral gate and triage's prompt read an item through one fetch, which
   // goes back to the earliest moment that any of them needs. Triage is given the whole thread, so an
   // item that can reach it is read from its creation: one request per 100 comments. Triage never
-  // judges a catch-up, so one is read only as far as the gates ask.
+  // judges a catch-up, so one is read only as far as the stop gate asks, unless a handoff on it
+  // needs comparing with its pull request (`handoffHolds`).
   const comments = oneFetchPerItem(deps.tracker, (c) => {
-    const verdict = quiet.items[c.id]?.declined?.[role.name]
     const entry = handoffIn(quiet.items[c.id])
-    let gates = window
-    if (verdict !== undefined) gates = earliest(lastRead(verdict, c), window)
-    // A handoff whose fingerprint no longer matches has been answered by an edit, so nothing asks
-    // for the comments since that handoff.
-    else if (entry !== undefined && entry.fingerprint === fingerprint(c)) gates = earliest(entry.at, window)
-    return catchingUp.has(c.id) ? gates : earliest(c.createdAt, gates)
+    const wholeThread = !catchingUp.has(c.id) || (entry !== undefined && entry.fingerprint === fingerprint(c))
+    return wholeThread ? earliest(c.createdAt, window) : window
   })
   const judged: Judged[] = []
   // `dropStopped` drops items a person stopped, and then `dropDeferred` drops items the Igor handed
@@ -1120,9 +1109,6 @@ export async function planCycle(
     quiet,
     options.identity ?? '',
     asked,
-    Infinity,
-    role.name,
-    handedOver,
   )
   for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
   report.skippedStopped += asked.skippedStopped
@@ -1215,23 +1201,17 @@ export async function planCycle(
         for (const { candidate, verdict } of batch.results) {
           report.verdicts.push({ candidate, outcome: verdict.outcome, reason: verdict.reason })
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
-          // Whether something had answered the item's deferral when triage judged. The role's own claim
-          // can also have sent the item to triage, with its handoff unanswered. That skip is not
-          // stored, because no edit could reopen the item after it.
+          // Whether something had answered the item's deferral when triage judged. An item can also
+          // reach triage with its handoff unanswered, because the run that handed it back put its own
+          // `igor:` label on or took it off. Where triage skips such an item, the skip is not stored,
+          // because no edit could reopen the item once it was.
           const record = quiet.items[candidate.id]
           const thread = threads.get(candidate.id)
           const spoken = thread?.comments ?? []
           const entry = handoffIn(record)
           const answered = record?.declined?.[role.name] !== undefined || (entry !== undefined &&
-            ((thread?.answers.length ?? 0) > 0 || entry.fingerprint !== fingerprint(candidate)))
-          // Another process of this Igor, such as `igor run --claim`, may be at work on the item. Its
-          // claim ended the deferral. A verdict stored now would bring the deferral back, because a claim
-          // that triage has read no longer ends one. Such a run shows as this Igor's label on the item.
-          // Where the cycle read the item before the label was on, and its comments after the claim, it
-          // shows as a claim no older than the item's fields.
-          const atWork = candidate.holders.includes(deps.tracker.holder) ||
-            tookUp(spoken.filter((c) => instant(c.at) >= instant(candidate.updatedAt)), options.identity ?? '')
-          if (verdict.outcome === 'skip' && answered && !atWork) {
+            ((thread?.answers.length ?? 0) > 0 || editedSince(entry, candidate)))
+          if (verdict.outcome === 'skip' && answered) {
             const last = spoken.at(-1)
             judged.push({
               candidate, record,
@@ -1369,13 +1349,13 @@ function notBefore(comments: readonly Comment[], since: string): Comment[] {
  * One comment fetch per item, shared by everything in the cycle that asks about it.
  *
  * `lookback` gives the earliest moment any of them will ask about for *that* item: its creation
- * where triage will read the thread, or else the stop window or an older deferral. Per item and not
+ * where something needs the whole thread, or else the start of the stop window. Per item and not
  * one width for the cycle, because `commentsSince` is paginated, so the widest window any one item
  * needs would be several requests on every other item.
  *
- * Names are resolved only in comments created since the moment the first request asked about, which
- * in a cycle is the start of the stop gate's window. Only that gate reads them, and an older
- * comment's names can each cost a request.
+ * The accounts that a comment names when it tells an Igor to stop or go ahead are looked up only in
+ * comments created since the moment the first request asked about, which in a cycle is the start of
+ * the stop gate's window. Only that gate needs them, and each can cost a request.
  *
  * Each consumer gets its own window back out of the shared payload, so a comment older than
  * what it asked about cannot answer its question. Should a consumer ask about an earlier moment
@@ -1403,15 +1383,41 @@ export function oneFetchPerItem(tracker: CommentSource, lookback: (c: Candidate)
 const lastRead = (verdict: Declined, candidate: Candidate): string => verdict.last?.at ?? candidate.createdAt
 
 /**
- * Drops the items that are still deferred: those the Igor handed back, and those this role's triage
- * turned down after an answer. An answer ends a deferral, and so does the role's own claim
- * (`stillDeferred`, `answeredSince`). An item that a person handed over after the handoff, or after
- * the last comment triage read, isn't dropped either. Returns the others, and stops looking once it
- * has `wanted` of them.
+ * Whether a handoff keeps the Igor from updating its open pull request for the item: only one that this
+ * Igor posted after the pull request was opened. An earlier handoff was about the work before the pull
+ * request.
+ *
+ * `thread` is the item's whole thread, and the handoff comment's own time is read from it, so that
+ * two times of the tracker's clock are compared. The record's time is from this machine's clock. It
+ * counts only where the comment is gone or has no link.
+ */
+function handoffHolds(entry: Deferral, pull: InFlight, thread: readonly Comment[], as: string): boolean {
+  const posted = entry.handoff === undefined ? undefined : thread.find((c) => c.link === entry.handoff)
+  if (posted !== undefined && posted.author !== as) return false
+  return !(Date.parse(posted?.at ?? entry.at) <= Date.parse(pull.createdAt))
+}
+
+/**
+ * Whether an edit has changed the item since the handoff, leaving aside the `igor:` labels, which runs
+ * put on and take off.
+ */
+function editedSince(entry: Deferral, candidate: Candidate): boolean {
+  const others = candidate.labels.filter((l) => !candidate.holders.includes(l))
+  return fingerprint({ ...candidate, labels: [...others, ...(entry.holders ?? [])] }) !== entry.fingerprint
+}
+
+/**
+ * Drops the items that are still deferred: those any Igor sharing the record handed back, and those
+ * this role's triage turned down after an answer. Returns the others, and stops looking once it has
+ * `wanted` of them.
  *
  * For a handed-back item it reads the comments since the handoff, unless an edit has already answered
- * the handoff. For an item that the triage of `role` turned down, it reads the comments since the
- * last one triage was given. Without `role`, it looks at handoffs only.
+ * the handoff. Where the item has an open pull request, it first reads the whole thread for the time
+ * of the handoff comment. For an item that the triage of `role` turned down, it reads the comments since the
+ * last one triage was given.
+ *
+ * Called without `role` for the items whose open pull request by this Igor needs an update: no
+ * triage verdict keeps the Igor from updating that, and `handoffHolds` says which handoff does.
  *
  * Where such a read fails, nothing shows whether somebody answered, so the item is skipped. The skip
  * is marked `held`, so that the next cycle can consider the item again.
@@ -1424,8 +1430,6 @@ export async function dropDeferred(
   report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'skippedUnreadable'>,
   wanted = Infinity,
   role?: string,
-  /** When a person last put this Igor in an item's holder field, by item id. A deferral older than that keeps no item back. */
-  handedOver: ReadonlyMap<string, string> = new Map(),
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
   for (const candidate of survivors) {
@@ -1433,12 +1437,7 @@ export async function dropDeferred(
     const record = deferrals.items[candidate.id]
     const verdict = role === undefined ? undefined : record?.declined?.[role]
     const entry = handoffIn(record)
-    const handOver = handedOver.get(candidate.id)
-    const deferredAt = verdict === undefined ? entry?.at : verdict.last?.at ?? verdict.readAt
-    if (
-      deferredAt === undefined || (handOver !== undefined && instant(handOver) > instant(deferredAt)) ||
-      (verdict === undefined && entry?.fingerprint !== fingerprint(candidate))
-    ) {
+    if (verdict === undefined && (entry === undefined || entry.fingerprint !== fingerprint(candidate))) {
       kept.push(candidate)
       continue
     }
@@ -1448,8 +1447,10 @@ export async function dropDeferred(
         const spoken = await tracker.commentsSince(candidate, lastRead(verdict, candidate))
         if (!answeredSince(verdict, spoken, identity)) waits = 'turned down on an answer, and no comment has answered since'
       } else if (entry !== undefined) {
-        const spoken = await tracker.commentsSince(candidate, entry.at)
-        if (stillDeferred(entry, candidate, spoken, identity)) waits = `handed back, unanswered: ${entry.reason}`
+        const pull = candidate.inFlight
+        const holds = pull === undefined || handoffHolds(entry, pull, await tracker.commentsSince(candidate, candidate.createdAt), identity)
+        const spoken = holds ? await tracker.commentsSince(candidate, entry.at) : []
+        if (holds && stillDeferred(entry, candidate, spoken, identity)) waits = `handed back, unanswered: ${entry.reason}`
       }
     } catch {
       report.skipped.push({ candidate, reason: 'its comments could not be read', stage: 'unreadable', held: true })

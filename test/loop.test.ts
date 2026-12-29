@@ -1149,6 +1149,7 @@ const stale = (over: Partial<InFlight> = {}): Candidate =>
       ref: '#21',
       url: 'https://example.test/21',
       draft: true,
+      createdAt: '2026-12-01T00:00:00Z',
       author: 'igor-bot',
       mergeable: 'conflicting',
       branch: 'igor/triage/7-a-bug',

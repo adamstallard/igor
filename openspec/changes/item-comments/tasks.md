@@ -6,9 +6,10 @@
 - [x] 1.2 For triage, widen the read the cycle already makes. `planCycle` (`src/loop.ts`) reads the
       comments of each item that its earlier filters keep, once, through `oneFetchPerItem`. It reads
       back over the window in which a stop counts, or to the item's deferral where that is older. Have
-      it read back to
-      the item's `createdAt` for items that can reach the model stage, and leave the window as it is
-      for catch-ups, which triage never judges. A thread of up to 100 comments then costs no request
+      it read back to the item's `createdAt` for items that can reach the model stage. An item
+      whose open pull request only needs an update from its base never reaches triage. Read its
+      comments only over the window in which a stop counts, or back to `createdAt` where 4.1 compares
+      a handoff's time with the pull request's. A thread of up to 100 comments then costs no request
       more than now, and each further 100 costs one. `accountsIn` makes a request for each account
       that a comment names in telling an Igor to stop or go ahead. Pass it only the comments in the
       window in which a stop counts, so that the older comments read here add none
@@ -126,41 +127,24 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       from its newest verdict or its handoff, whichever is later. Write the records once per cycle,
       in the step that saves the watermarks, and not in a preview
 
-      *A role's own claim ends its deferral*: look for the claim in the thread, and delete nothing
-      from `deferred.json`. The Igor's own claim message with `CLAIM_MARKER`, not `CATCH_UP_MARKER`,
-      ends the role's verdict where it comes after the last comment the verdict covers, and a
-      handoff where it comes after the handoff's comment. Compare places in the thread. The claim of
-      the run that handed the item back comes before that comment, and must not end the deferral. A
-      claim whose run was stopped ends nothing: each stop receipt cancels the last claim message
-      before it, of either marker, that no other receipt has cancelled. A run that fails before its
-      worker ran, as when the clone fails, has not checked for a stop yet, so check for one there,
-      and post the receipt where there was one. Where the record holds no link to the handoff's
-      comment, no claim ends the handoff, because nothing shows which came first
+      *Only a later handoff keeps an open pull request from being updated*: for an item whose open
+      pull request by this Igor needs an update, have `dropDeferred` leave the verdicts aside and
+      look only at the handoff. The handoff holds the item only where this Igor posted it after the
+      pull request was opened. Compare the time of the handoff comment with the pull request's
+      `createdAt`, both from GitHub and not from this machine's clock. Where the comment is gone, or
+      the record holds no link to it, compare the time in the record.
 
-      *One role's claim answers nothing for another*: have the function that says which comments answer
-      leave out every other Igor's claim message
-
-      A run puts the Igor's own label on and takes it off, and taking it off can fail. None of that
-      may count as an edit that answers a handoff, so leave the `igor:` labels out of the
-      fingerprint. A person who adds the Igor's label still ends a handoff: the claim of the run for
-      new work that follows ends it. A catch-up posts no such claim. So let a catch-up through where
-      the label was added, by the time that `holderSetBy` reads, after the handoff or, for a
-      verdict, after the last comment the verdict covers
-
-      *A verdict given during the role's own run defers nothing*: store no verdict where the item,
-      as the cycle read it, carries the Igor's own label, even one left over from an earlier run.
-      Store none either where the thread holds the Igor's unstopped claim for new work that was
-      posted at or after the `updatedAt` the cycle read. A cycle reads the item first and its
-      comments later, so a run can put the label on and post its claim between the two reads
+      A handoff is recorded while the run's `igor:` label is on the item, and the run then takes the
+      label off. That changes the item's fingerprint, so the item can reach this role's triage, or
+      another's, though nobody has answered the handoff. Where such labels are all that changed, store
+      no verdict, because the item was not turned down on an answer. Keep the item's `igor:`
+      labels in the handoff's record, so that `planCycle` can tell such a change from an edit.
 - [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless a
-      comment that answers, or the Igor's own claim for new work that 4.1 describes, came after what
-      the verdict covers. No edit counts, so don't compare the item's fields with anything, and
-      don't read who edited it. A comment counts as later when it follows the verdict's linked
-      comment in the thread. Compare places in the thread and not times, since two comments can
-      share a second. Where the linked comment is gone, compare each comment's time with the time
-      stored for the linked one. Where the thread was empty, every comment counts as later. Keep one
-      more kind of item: the Igor's open pull request for it needs an update, and a person added the
-      Igor's label after what the verdict covers (4.1)
+      comment that answers came after what the verdict covers. No edit counts, so don't compare the item's
+      fields with anything, and don't read who edited it. A comment counts as later when it follows the
+      verdict's linked comment in the thread. Compare places in the thread and not times, since two
+      comments can share a second. Where the linked comment is gone, compare each comment's time with the
+      time stored for the linked one. Where the thread was empty, every comment counts as later
 
 ## 5. Tests and docs
 
