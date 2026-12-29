@@ -26,8 +26,8 @@
 ## 2. Choosing and marking
 
 - [ ] 2.1 Put the choosing, cutting and rendering in one module, `src/comments.ts`, used by
-      `itemPrompt`, `workerPrompt` and `conflictPrompt`. It takes the comments, the Igor's identity
-      and which comments are answers, and knows nothing of triage or runs, so that other prompts can
+      `itemPrompt`, `workerPrompt` and `conflictPrompt`. It takes the comments, the link
+      of the handoff comment (2.3) and which comments are answers, and knows nothing of triage or runs, so that other prompts can
       use it. It works in this order: leave out the claim messages, mark, then fill the 8,000 characters
 - [x] 2.2 *Igors' claim messages are left out*: leave out a comment that a bot account posted and
       whose last line is `CLAIM_MARKER` or `CATCH_UP_MARKER` (`src/claiming.ts`)
@@ -41,7 +41,10 @@
       same, so that a reply beside an edit is marked. Pass the item's record in `deferred.json` to
       `runItem`; `igor run --claim`, which runs no cycle, reads it itself
 - [ ] 2.5 In the title, labels, body, comment texts and authors, replace the `<` of `<item`,
-      `</item`, `<comment` and `</comment`, in any letter case, with `&lt;`
+      `</item`, `<comment` and `</comment`, in any letter case, with `&lt;`. The attributes `by`, `at`
+      and `link` stand in quotes, so in them replace also every `"`, `<` and `>` by its entity, and
+      each line break by a space. Otherwise an author's name could
+      end its quote, its tag or the tag's one line, and pass for the word `handoff` or `answer`
 
 ## 3. What the models read
 
