@@ -1,6 +1,7 @@
 # Defer a closed pull request
 
 Builds on: directed-interaction (adamstallard/igor#140)
+Builds on: item-comments (adamstallard/igor#290)
 
 ## Why
 

@@ -591,3 +591,11 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 - **WHEN** the record of a handed-back item is missing or unreadable
 - **THEN** the item is worked again rather than the cycle failing, unless *A pull request closed
   without merging defers its item, and asks why* still defers it
+
+## REMOVED Requirements
+
+### Requirement: A bot's edit reopens no declined item
+
+**Reason**: An item that triage turned down stays deferred, and *Only a writer answers a deferral*
+says that a bot account's edit answers no deferral.
+**Migration**: None. The behaviour stays the same.

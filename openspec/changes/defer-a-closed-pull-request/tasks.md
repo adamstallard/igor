@@ -89,8 +89,11 @@
         `item-comments`, built first, stores the verdict under `declined` in the item's record in
         `deferred.json`, and its `dropDeferred` keeps the item from triage until a newer answer.
         Have `dropDeferred` do so too where the answer that triage turned down answered a close.
-        That answer still counts as an answer to its close when the Igor decides whether to post
-        the question. Where the record is lost, the item goes to triage once more
+        `planCycle` stores a verdict only where the item's record holds a handoff or an earlier
+        verdict of the role. Have `planCycle` store a verdict also where triage turned the item
+        down on an answer to a close. That answer still counts as an answer to its close when the
+        Igor decides whether to post the question. Where the record is lost, the item goes to
+        triage once more
       - **What a verdict covers** is what had been read by the cycle whose triage gave it.
         `item-comments` stores with the verdict the time at which that cycle began to read, as
         `readAt`. Where a verdict's `readAt` is before the newest close, the verdict counts for
@@ -98,8 +101,8 @@
         verdict turned down does not answer that close. Nor does the mark `answered` let the item
         through, which `item-comments` puts on a verdict once something has answered it. While a
         verdict still counts, an edit that its cycle had not read lifts it only where task 3.2
-        below counts the edit as a writer's. `item-comments`' task 4.2 already reads who made each
-        such edit
+        below counts the edit as a writer's. `item-comments` reads every edit made after the
+        `updatedAt` stored with the verdict, using `editsSince`, which task 3.2 extends
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -192,6 +195,12 @@
       test, answer nothing. An `UnlabeledEvent` removing the
       Igor's own label is a stop (`work-claiming`), which answers nothing. A `LabeledEvent` by which
       a person adds the Igor's own label is a hand-over, which task 2.3 covers and this task does not
+
+      `item-comments` reads these records with `editsSince` (`src/github-adapter.ts`), but its
+      `ItemEdit` (`src/adapter.ts`) holds only an edit's time and whether a bot made it. Add an
+      editor field for the permission read. It holds the editor's login, as `loginOf` spells it,
+      and is absent where GitHub names nobody. For a label event, add the label and whether the
+      event added or removed it, so that the Igor's own label can be told from the rest
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
 - [ ] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
@@ -225,14 +234,14 @@
       answer was found and a read that could have shown one failed (the item's comments, its edit
       history or events, or a commenter's or editor's permission), skip the item with `held: true`,
       as `dropStopped` in `src/loop.ts` does for comments it cannot read, so the source's watermark
-      stays below it. `dropDeferred` works an item whose comments it cannot read; change that. Set
-      `held` on an item discovery returned as new since the watermark, which keeps the watermark
-      below it. Set it too on an item that the change `structured-failure-record` carries by its id
-      because its triage call failed. There `held` only keeps the item carried, since that change's
-      save stops carrying an item skipped without it, and never holds the watermark for a carried
-      one. An item offered only because its close is unasked needs no `held`: the next cycle finds
-      it again. The item's `updatedAt` can be older than the watermark, so holding the watermark
-      below it would move the watermark back
+      stays below it. Set `held` on an item discovery returned as new since the watermark, which
+      keeps the watermark below it. Set it too on an item that the change
+      `structured-failure-record` carries by its id because its triage call failed. There `held`
+      only keeps the item carried, since that change's save stops carrying an item skipped without
+      it. For a carried item, `held` never holds the watermark. An item offered only because its
+      close is unasked gets no `held`, for two reasons. The next cycle finds it again anyway. And
+      its `updatedAt` can be older than the watermark, so holding the watermark below it would move
+      the watermark back
 - [ ] 3.6 *A handoff after `igor run --claim` names the command*: where `igor run --claim` started the
       run, a catch-up included, and the run published nothing, the handoff's reason ends with this
       sentence. Review may reword it; the implementer may not:
@@ -379,6 +388,10 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       to it. A handoff from before the newest close carries no mark, and an answer from before the
       last handoff carries none. The question ends with 2.1's marker, and a person's comment that
       quotes the marker does not count as the question
+- [ ] 5.19 This change removes the requirement *A bot's edit reopens no declined item*, and with it
+      the scenario *A bot's relabel reopens nothing*. Keep that scenario's test, in
+      `test/item-comments-run.test.ts`, and change its tag to name the bot scenario of *Only a
+      writer answers a deferral*, whose whole name is *A bot's reply or edit does not*
 
 ## 6. Docs
 
