@@ -47,7 +47,7 @@
 ## 3. The cycle
 
 - [x] 3.1 At each cycle, before triage, read the store's visibility once. Read once each
-      repository that a candidate comes from, and each repository with an open
+      repository that a candidate or an item of 3.9 comes from, and each repository with an open
       `repo:<owner>/<name>:visibility` condition
 - [x] 3.2 Skip each candidate whose repository is a mismatch: no triage, no claim. Add it to the
       `skipped` list of `CycleReport` (`src/loop.ts`) with the stage `visibility`, and have
@@ -85,9 +85,9 @@
       Take the steps of `handOff` (`src/handoff.ts`): post the text of 3.10, release, and post
       `stillHeld` where the release did not take. Two things differ from `handOff`:
 
-      - The text ends in an HTML comment that marks it. Where a comment of this Igor's holding that
-        marker was created since the holder field was last set, post nothing and only try the
-        release.
+      - The text ends in an HTML comment that marks it. Where the Igor posted a comment
+        with that marker after the holder field was last set, and has posted no claim message since
+        that comment, post nothing and only try the release.
       - Release only once that comment is on the item.
 
       Write no `deferred.json` entry, since the cause is Igor's setup and not the item.

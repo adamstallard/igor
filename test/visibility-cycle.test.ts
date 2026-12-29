@@ -3,6 +3,7 @@ import type { Candidate, ClaimVerdict, Comment, HolderSetting, Tracker } from '.
 import { CATCH_UP_MARKER, CLAIM_MARKER, RECEIPT_MARKER, stillHeld } from '../src/claiming.js'
 import { describeCondition, stops } from '../src/conditions.js'
 import { sourceKey } from '../src/discovery.js'
+import { mismatchHandoff } from '../src/handoff.js'
 import type { CycleOptions, CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { ServeOptions } from '../src/serve.js'
@@ -449,6 +450,19 @@ describe('letting go of an item this Igor holds in a less visible repository', (
     await run(w, stubGuard(mismatch))
     expect(w.said).toEqual([])
     expect(claimed.set).toBeDefined()
+  })
+
+  // @scenario visibility-guard: The item is claimed again after its handoff
+  it('posts the handoff again where a claim followed the first and the label stayed on', async () => {
+    const left = label(issue('acme/web#5'), 'adam', ago(5 * HOUR))
+    left.comments.push(
+      comment(ME, mismatchHandoff(web, left.item, ME), ago(4 * HOUR)), comment(ME, stillHeld(web), ago(4 * HOUR)),
+      comment(ME, CLAIM_MARKER, ago(2 * HOUR)), comment(ME, stillHeld(web), ago(HOUR)),
+    )
+    const w = world([left])
+    await run(w, stubGuard(mismatch), 2)
+    expect(w.said.map((s) => s.body)).toEqual([mismatchHandoff(web, left.item, ME)])
+    expect(left.set).toBeUndefined()
   })
 
   it('lets go at once of an item handed over again after a run that published and said nothing', async () => {

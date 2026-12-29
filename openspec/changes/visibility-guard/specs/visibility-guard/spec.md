@@ -177,10 +177,10 @@ status 1, not 78.
 
 ### Requirement: Each cycle reads the visibilities its candidates need
 
-Each cycle Igor SHALL read the visibility of the store, of each repository a candidate of that
-cycle comes from, and of each repository with an open visibility condition. A candidate's
-repository is the code-host repository its run would work: a GitHub item's own, not its
-source's.
+Each cycle Igor SHALL read the visibility of the store, of the repository of each candidate of that
+cycle, of the repository of each open item the cycle finds by its holder field, and of each
+repository with an open visibility condition. A candidate's repository is the code-host repository
+its run would work: a GitHub item's own, not its source's.
 
 #### Scenario: An item from a repository no source names
 
@@ -283,7 +283,8 @@ have none to an internal store.
 Igor SHALL post the handoff of *Igor lets go of an item less visible than the store* once each time
 the holder field is set to name the Igor, and SHALL remove itself only once the handoff is on the item.
 Where the removal fails, Igor SHALL say so as `work-claiming`'s *A claim that cannot be kept is
-given back, out loud* says, and later cycles SHALL try the removal again and post nothing.
+given back, out loud* says, and later cycles SHALL try the removal again and post nothing. Once
+the Igor claims the item again, an earlier handoff no longer counts as posted.
 
 #### Scenario: The label could not be removed
 
@@ -303,6 +304,14 @@ given back, out loud* says, and later cycles SHALL try the removal again and pos
 - **WHEN** GitHub does not take the handoff on an issue the Igor holds, and the source's watermark
   then passes the issue
 - **THEN** the next cycle still finds the issue by its label, posts the handoff and removes the label
+
+#### Scenario: The item is claimed again after its handoff
+
+- **WHEN** the `web` Igor posted the handoff on an issue and could not remove its label
+- **AND** after the mismatch was cured, it claimed and worked the issue, and again could not remove
+  the label
+- **AND** the repository then becomes less visible than the store again
+- **THEN** the next cycle posts the handoff again, once, and removes the label
 
 #### Scenario: The issue is handed over again before the cure
 
