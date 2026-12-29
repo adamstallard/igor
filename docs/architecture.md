@@ -732,7 +732,9 @@ Items handed back live there as well, in `deferred.json`. A handoff releases the
 leaves no pull request, so nothing downstream stops the item returning — and the handoff
 comment itself lifts the item above the watermark, which is what makes it return. The record is
 what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
-handoff.
+handoff. Once something answers, triage reads the answer. Where a role's
+triage then turns the item down, as on a reply of "no", nothing is posted, and the same record keeps
+the item deferred for that role until a later answer.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each

@@ -149,8 +149,8 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
 ## 5. Tests and docs
 
-- [ ] 5.1 Tag a test for each scenario of `item-comments`, and each this change adds to
-      `work-triage`, with `@scenario <capability>: <Scenario name>`
-- [ ] 5.2 In `docs/architecture.md`, where it says `deferred.json` keeps the Igor quiet "until a reply
+- [x] 5.1 Have a test for each scenario of `item-comments` and for each scenario that this change
+      adds to `work-triage`, tagged `@scenario <capability>: <Scenario name>`
+- [x] 5.2 In `docs/architecture.md`, where it says `deferred.json` keeps the Igor quiet "until a reply
       or an edit answers it", add that triage reads the answer, and that an item it turns down stays
-      deferred, by the same record
+      deferred, by the item's same record in that file
