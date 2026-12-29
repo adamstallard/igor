@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gh, GH_LIMIT_MS, GhError, ghPaginated } from '../src/gh.js'
 import { tempDir } from './tmp.js'
 
@@ -104,10 +104,22 @@ describe('a gh call that never finishes', { timeout: 60_000 }, () => {
     for (const pipe of child.stdio) expect(pipe?.destroyed).toBe(true)
   })
 
+  it('ends the call at the limit when gh has exited but a process it started still holds its pipes', async () => {
+    const running = hangingGh(`sleep 600 &\nreport $!\nexit 0`)
+    const call = watched(gh(['api', 'repos/o/r/issues/1']))
+    await running()
+    const child = vi.mocked(spawn).mock.results.at(-1)!.value as ReturnType<typeof spawn>
+    await until(() => child.exitCode !== null)
+    expect(call.ended).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(GH_LIMIT_MS)
+    expect(call.ended).toBeInstanceOf(GhError)
+  })
+
   it('survives killing a gh that has not read all of its input', async () => {
-    // The input is larger than a pipe holds, so most of it is unwritten when `gh` is killed. If the
-    // pipe were not destroyed, the unwritten input would raise an EPIPE error that nothing handles.
-    // Vitest would then fail the run, although this test's own checks would pass.
+    // The input is larger than a pipe holds, so most of it is unwritten when `gh` is killed. Writing
+    // the rest can then raise an EPIPE error in Igor. If nothing handled that error, Vitest would fail
+    // the run, although this test's own checks would pass.
     const running = hangingGh(`report $$\nexec sleep 600`)
     const call = watched(gh(['api', 'repos/o/r/git/blobs', '--input', '-'], 'x'.repeat(4_000_000)))
     const [pid] = await running()
@@ -144,6 +156,46 @@ describe('a gh call that never finishes', { timeout: 60_000 }, () => {
   })
 })
 
+describe('a gh that finishes without reading all of its input', { timeout: 60_000 }, () => {
+  const uncaught: unknown[] = []
+  const catching = (error: unknown): void => void uncaught.push(error)
+
+  beforeEach(() => void process.on('uncaughtException', catching))
+
+  afterEach(() => {
+    process.off('uncaughtException', catching)
+    uncaught.length = 0
+    vi.unstubAllEnvs()
+  })
+
+  /** Calls a fake `gh` that runs `script`, with more input than a pipe holds. */
+  async function unread(script: string): Promise<unknown> {
+    scriptedGh(script)
+    const ended = await gh(['api', 'x', '--input', '-'], 'x'.repeat(4_000_000)).catch((e: unknown) => e)
+    for (let turn = 0; turn < 10; turn++) await new Promise((r) => setImmediate(r))
+    return ended
+  }
+
+  it('rejects with what gh said and its HTTP status, and Igor survives', async () => {
+    const error = await unread(`echo 'gh: Bad credentials (HTTP 401)' >&2\nexit 1`)
+    expect(uncaught).toEqual([])
+    expect(error).toBeInstanceOf(GhError)
+    expect((error as GhError).message).toBe('gh api x failed: gh: Bad credentials (HTTP 401)')
+    expect((error as GhError).status).toBe(401)
+  })
+
+  it('waits for the exit of a gh that closed its input first', async () => {
+    const error = await unread(`exec 0<&-\nsleep 0.2\necho 'gh: Not Found (HTTP 404)' >&2\nexit 1`)
+    expect(uncaught).toEqual([])
+    expect((error as GhError).status).toBe(404)
+  })
+
+  it('answers with the output of a gh that succeeded, so a write that landed is not repeated', async () => {
+    expect(await unread(`echo '{"id":1}'`)).toEqual({ id: 1 })
+    expect(uncaught).toEqual([])
+  })
+})
+
 describe('what a gh call is given, and what it answers', { timeout: 60_000 }, () => {
   afterEach(() => vi.unstubAllEnvs())
 
@@ -175,5 +227,7 @@ describe('what a gh call is given, and what it answers', { timeout: 60_000 }, ()
     scriptedGh(`cat '${said}' >&2\nexit 1`)
     const error = await gh(['api', 'x']).catch((e: unknown) => e)
     expect((error as Error).message.includes('\uFFFD')).toBe(false)
+    // `toBe(true)` on the result of `===`, because a failing `toBe(message)` would print both messages.
+    expect((error as Error).message === `gh api x failed: gh: ${'—'.repeat(100_000)}`).toBe(true)
   })
 })

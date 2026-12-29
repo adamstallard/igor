@@ -115,10 +115,8 @@ export async function ghRaw(
         ),
       )
       // The rejection does not wait for `close`, because `close` waits for every process that holds
-      // the pipes, and a process that `gh` started can outlive `gh`. The pipes are destroyed for two
-      // reasons: left open, they would keep Igor from exiting until that process ends, and input that
-      // `gh` had not read when it was killed would raise an EPIPE error that nothing handles, ending
-      // Igor.
+      // the pipes, and a process that `gh` started can outlive `gh`. The pipes are destroyed because,
+      // left open, they would keep Igor from exiting until that process ends.
       for (const pipe of [child.stdin, child.stdout, child.stderr]) pipe.destroy()
       // Not SIGTERM, which a process can ignore.
       child.kill('SIGKILL')
@@ -139,6 +137,11 @@ export async function ghRaw(
           ),
         )
     })
+    // When `gh` exits before reading all of its input, this pipe can emit an error such as EPIPE, and
+    // an `error` event with no listener ends Igor. The listener does nothing, because `gh`'s exit code
+    // and stderr already say how the call went: `gh` exits 0 only once GitHub has answered with
+    // success, whatever input is left, and otherwise says on stderr what failed.
+    child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
   })
 }
