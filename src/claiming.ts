@@ -124,6 +124,26 @@ export function commandSentence(role: Role, item: string): string {
 }
 
 /**
+ * Asked once for each time that this Igor's pull request for an item is closed without being merged.
+ *
+ * The last line names that pull request, and is how the question is found again (`askedAbout`), so
+ * nothing may follow it.
+ */
+export function closeQuestion(role: Role, ref: string, repo: string, number: number): string {
+  const who = `**${role.name}**`
+  return (
+    `${who}'s pull request ${ref} was closed without being merged, so ${who} has stopped ` +
+    `working on this. Should it try a different approach?\n` +
+    `- A reply here from someone with write access has ${who} work on this again, if it ` +
+    `fits the role.\n` +
+    `- Anyone who can add labels here can add \`igor:${role.name}\`, after removing it if it is already ` +
+    `there, and ${who} starts work whether or not this fits the role.\n` +
+    `- Closing this issue drops it.\n\n` +
+    `<!-- igor:closed ${repo}#${number} -->`
+  )
+}
+
+/**
  * Said where the claim could not be finished **and** could not be given up either.
  *
  * The item still carries this Igor's name, so the withdrawal's "has released it" would be
@@ -184,7 +204,15 @@ export function waitingMarker(holders: readonly string[]): string {
  * item until that work closes, when the label still on it directs the Igor. The marker keeps
  * this from being posted twice and from counting as an answer to the hand-over.
  */
-export function inFlightNotice(role: Role, ref: string, url: string): string {
+export function inFlightNotice(role: Role, ref: string, url: string, own = false): string {
+  if (own) {
+    return (
+      `**${role.name}** was asked to take this, but its own pull request ${ref} is already open for it. ` +
+      `**${role.name}** takes this up once ${ref} is merged, if this is still open then. ` +
+      `If ${ref} is closed without being merged, **${role.name}** asks here what that meant instead.\n\n` +
+      waitingMarker([ref])
+    )
+  }
   return (
     `**${role.name}** was asked to take this, but [${ref}](${url}) is already open for it. ` +
     `It takes this up once ${ref} closes.\n\n` +

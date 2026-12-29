@@ -600,8 +600,7 @@ export class GitHubTracker implements Tracker {
 
   /**
    * The issue with every page of its links, since a pull request on a later page counts as much as
-   * one on the first. The queries above read the first 20 links,
-   * and each further 100 are a request.
+   * one on the first. The queries above read the first 20 links, and each further 100 are a request.
    */
   private async linked(repo: string, issue: RawIssue): Promise<RawIssue> {
     const nodes = [...issue.timelineItems.nodes]
