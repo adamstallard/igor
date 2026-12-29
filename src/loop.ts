@@ -1405,10 +1405,12 @@ export async function planCycle(
           const answered = standings.get(candidate.id)?.deferral === 'answered'
           if (verdict.outcome === 'skip' && answered) {
             const last = spoken.at(-1)
+            const close = closeOf(candidate, self)
             judged.push({
               candidate, record,
               declined: {
                 ...(last === undefined ? {} : { last: { at: last.at, ...(last.link === undefined ? {} : { link: last.link }) } }),
+                ...(close === undefined ? {} : { closedAt: close.closedAt }),
                 readAt: report.readAt, at: new Date().toISOString(),
               },
             })

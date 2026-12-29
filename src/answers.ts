@@ -156,11 +156,9 @@ function afterVerdict(verdict: Declined, spoken: readonly Comment[]): readonly C
   return place >= 0 ? spoken.slice(place + 1) : spoken.filter((c) => isAfter(c.at, last.at))
 }
 
-/** Whether a verdict covers the item's newest close: only where the cycle that gave the verdict began to read after that close. */
-function covers(verdict: Declined, close: Close | undefined): boolean {
-  // The tracker writes a close to the second, so the start of the read is cut to its second too.
-  return close === undefined || Math.floor(instant(verdict.readAt) / 1000) * 1000 > instant(close.closedAt)
-}
+/** Whether a verdict still counts: where the item has a close, only if the cycle that gave the verdict had read its newest. */
+const covers = (verdict: Declined, close: Close | undefined): boolean =>
+  close === undefined || (verdict.closedAt !== undefined && !isAfter(close.closedAt, verdict.closedAt))
 
 /** `unreadable` where no answer was found and a read that could have shown one failed. */
 export type Answer = 'answered' | 'unanswered' | 'unreadable'

@@ -892,16 +892,29 @@ describe('an answer to a close that triage turned the item down on', () => {
     expect(done(issue)).toEqual({ asked: 2, triaged: 1, worked: 1 })
   })
 
-  it('counts for nothing where the close came in the second in which its cycle began to read', async () => {
+  // A cycle's `readAt` can be later than a close it never read: this machine's clock can be ahead of the
+  // tracker's, or a search can return the item as it was before the close.
+  it('counts for nothing after a close its cycle had not read, whenever that cycle began to read', async () => {
     const { issue, pull } = await asked()
     await turnedDown(issue)
     g.reopen(pull)
     g.close(pull)
     const file = JSON.parse(branch.files['deferred.json']!) as DeferralState
-    Object.values(file.items)[0]!.declined!['backend']!.readAt = pull.closedAt!.replace('Z', '.900Z')
+    Object.values(file.items)[0]!.declined!['backend']!.readAt = new Date(Date.parse(pull.closedAt!) + 3_600_000).toISOString()
     branch.files['deferred.json'] = JSON.stringify(file)
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 2, triaged: 0, worked: 0 })
+  })
+
+  it('stands after the close its cycle had read, whenever that cycle began to read', async () => {
+    const { issue, pull } = await asked()
+    await turnedDown(issue)
+    const file = JSON.parse(branch.files['deferred.json']!) as DeferralState
+    Object.values(file.items)[0]!.declined!['backend']!.readAt = new Date(Date.parse(pull.closedAt!) - 3_600_000).toISOString()
+    branch.files['deferred.json'] = JSON.stringify(file)
+    g.rewrite(issue)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
   })
 
   // @scenario work-triage: The pull request of a run that overrode the no is closed

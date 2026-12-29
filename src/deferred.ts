@@ -35,8 +35,10 @@ export interface Deferral {
 export interface Declined {
   /** The last comment the cycle read. Absent where there was none. */
   last?: { link?: string; at: string }
-  /** When the cycle began its reads. Shows whether an event other than a comment, such as the closing of a pull request, came later. */
+  /** When the cycle began its reads. */
   readAt: string
+  /** When the item's newest close came, by the tracker's clock, as the cycle read it. Absent where the cycle read none. */
+  closedAt?: string
   /** When triage judged. */
   at: string
 }

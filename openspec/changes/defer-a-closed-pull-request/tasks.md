@@ -104,9 +104,10 @@
         the question. Where the record is lost, the item goes to triage once more, which is
         accepted, since it costs one model call
       - **What a verdict covers** is what had been read by the cycle whose triage gave it.
-        `item-comments` stores with the verdict the last comment that cycle read and, as `readAt`,
-        the time at which it began to read. Where a verdict's `readAt` is before the newest close,
-        the verdict counts for nothing (*A new close outranks an earlier no*), and only an answer
+        `item-comments` stores with the verdict the last comment that cycle read. Store with it, as
+        `closedAt`, the time of the newest close that cycle read, by the tracker's clock. Where the
+        item has a close now, and its newest is later than `closedAt` or the verdict holds no
+        `closedAt`, the verdict counts for nothing (*A new close outranks an earlier no*), and only an answer
         to that close sends the item to triage, a writer's edit included. A reply or an edit from
         before that close does not answer it
       - **What lifts a verdict.** While a verdict counts, no edit lifts it, whoever made it (*No

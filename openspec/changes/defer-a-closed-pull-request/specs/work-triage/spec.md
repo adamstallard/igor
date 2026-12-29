@@ -136,10 +136,11 @@ handed-back items whether triage turned the item down, since nothing on the item
 
 ### Requirement: A new close outranks an earlier no
 
-Where the Igor's pull request for an item is closed without merging after the start of the cycle
-whose triage turned the item down, that verdict SHALL no longer stand, because that cycle may not
-have read the close. The new close then defers the item, and a writer's edit can answer it, an
-exception to *No edit reopens a declined item*, from the change `item-comments`.
+Where the Igor's pull request for an item is closed without merging, and the cycle whose triage
+turned the item down had not read that close, that verdict SHALL no longer stand. The new close then
+defers the item, and a writer's reply or edit made after the close answers it. This is an exception to
+`item-comments`' *An item triage turns down on an answer stays deferred*, *Only a new answer reopens
+a declined item* and *No edit reopens a declined item*.
 
 #### Scenario: A close after a no is asked about
 
