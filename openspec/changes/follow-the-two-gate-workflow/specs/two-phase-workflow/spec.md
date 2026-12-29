@@ -2117,18 +2117,20 @@ by `>`.
 - **WHEN** a person with write access quotes the notice with `>` and writes "build" beneath the quote
 - **THEN** the reply does not say "build", and the item keeps waiting
 
-### Requirement: A mention on an item waiting on the merged-spec notice starts no work
+### Requirement: A mention does not start the build of a spec merged unapproved
 
-While an item waits on the merged-spec notice, and no later handoff was posted on the item, a mention on
-the item SHALL be answered or ignored as #140 and #257 have it, and triage SHALL give it no other work
-on the item, even where it reads "@igor-frontend build". This is an exception to #257's *A proceed on
-a mention's candidate names the work it gets*.
+After an item's specification merges with no actionable approval, triage SHALL give a mention on the
+item no work there but an answer, even where the mention reads "@igor-frontend build". That holds until
+a reply of "build", a hand-over or `igor run --claim` starts the build, or the Igor posts a handoff on
+the item. The mention is otherwise handled by #140's and #257's rules on mentions. This is an
+exception to #257's *A proceed on a mention's candidate names the work it gets*.
 
 #### Scenario: A mention is answered and starts no build
 
 - **WHEN** the merged-spec notice is on an item, and a person with write access then comments
   "@igor-frontend build", naming the Igor
 - **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
+- **AND** the same holds where the comment came after the merge and before the notice
 
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 

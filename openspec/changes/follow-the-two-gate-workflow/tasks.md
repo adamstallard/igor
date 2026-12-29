@@ -379,7 +379,7 @@ Code is cited by file and name; line numbers drift.
       marks a review answered
 - [ ] 10.4 *A writer's reply of "build" starts the build of a spec merged unapproved*,
       *Which reply says "build"*,
-      *A mention on an item waiting on the merged-spec notice starts no work* and
+      *A mention does not start the build of a spec merged unapproved* and
       *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment posted on
       the item after the notice starts the build only where it says "build" and its author is not a `Bot`
       account and has write access, read by the permission read of task 4.1. To tell that it says
@@ -399,8 +399,10 @@ Code is cited by file and name; line numbers drift.
       the build only where it is the hand-over that 10.3 reads. Any other comment leaves the
       item deferred with no triage call, with two exceptions. An answer to a later handoff on the item is read
       as 10.6 has it. A comment that mentions the Igor goes to
-      the code that answers mentions, where triage gives it no work on the item but the answer while the
-      item waits on the notice. A comment that says "build" and mentions the Igor after the word starts
+      the code that answers mentions, and triage gives that comment no work on the item but
+      an answer. Apply this from the unapproved merge on, whether or not the notice is posted yet, until a
+      reply of "build", a hand-over or `igor run --claim` starts the build, or the Igor posts a handoff on
+      the item. A comment that says "build" and mentions the Igor after the word starts
       the build and goes to that code too.
 
       *`igor run --claim` is the go for a spec merged
