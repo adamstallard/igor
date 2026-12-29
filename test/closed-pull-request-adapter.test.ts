@@ -86,14 +86,6 @@ describe('the search for items the Igor has commented on', () => {
     expect(rest.asked).toHaveLength(1)
   })
 
-  it('brings the newest comments along, and asks for them in no other search', async () => {
-    gql.answer = () => search(raw([], { repository: { nameWithOwner: 'o/r' }, comments: { nodes: [{ author: bot, createdAt: at(2), body: 'hello', url: 'c1' }, null] } }))
-    const [found] = await tracker.commented([])
-    expect(found!.recent).toEqual([{ author: 'igor-backend[bot]', at: at(2), body: 'hello', link: 'c1', accounts: {}, bot: true }])
-    await tracker.search({ tracker: 'github', repo: 'o/r', query: '' })
-    expect(gql.asked.map((q) => q.vars['recent'])).toEqual([true, undefined])
-  })
-
   it('does not ask what the installation covers where it found nothing', async () => {
     gql.answer = () => search()
     expect(await tracker.commented(['o/r'])).toEqual([])

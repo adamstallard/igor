@@ -170,14 +170,13 @@ export class GitHub {
     return { issue, pull }
   }
 
-  candidate(issue: Issue, recent = false): Candidate {
+  candidate(issue: Issue): Candidate {
     const open = issue.pulls.find((p) => p.state === 'open')
     return structuredClone({
       id: `github:${issue.repo}#${issue.number}`, tracker: 'github', repo: issue.repo, native: String(issue.number), title: issue.title,
       body: issue.body, author: 'guest', url: `https://example.test/${issue.repo}/issues/${issue.number}`, state: issue.state,
       labels: issue.labels, assignees: issue.assignees, holders: issue.labels.filter((l) => l.startsWith('igor:')), paths: [],
       createdAt: issue.createdAt, updatedAt: issue.updatedAt, ageDays: 0, idleDays: 0, attempts: issue.pulls,
-      ...(recent ? { recent: issue.comments.slice(-20) } : {}),
       ...(open === undefined
         ? {}
         : { inFlight: { kind: 'pull-request' as const, ref: open.ref, url: open.url, draft: true, createdAt: open.createdAt, author: open.author, mergeable: 'clean' as never, branch: open.branch, base: 'main' } }),
@@ -210,7 +209,7 @@ export class GitHub {
         this.asked('search', 'waiting')
         const found = this.issues
           .filter((i) => i.state === 'open' && i.comments.some((c) => c.author === self.login))
-          .map((i) => this.candidate(i, true))
+          .map((i) => this.candidate(i))
         this.once('afterSearch')
         return found
       },
@@ -295,7 +294,7 @@ export class GitHub {
     return answer
   }
 
-  private readonly gate = (seat: boolean) => async (): Promise<Gate> =>
+  readonly gate = (seat: boolean) => async (): Promise<Gate> =>
     (seat ? { exhausted: () => false, seat: 's', reason: 'room' } : { exhausted: () => true, reason: 'no seat', blocked: 'spent' }) as Gate
 
   /** One cycle of `igor serve`, some minutes after whatever came before it. */
@@ -335,7 +334,7 @@ export class GitHub {
       ...(budget === undefined ? {} : { budget }),
       named: true, handedOverAt: this.now(), worker: (input) => this.work(input), deferral: () => deferralOf(deps.destination, candidate),
     })
-    if (shouldDefer(run.outcome, run.handoff, run.cures)) await noteHandoff(deps.destination, candidate, run.reason, run.handoffLink)
+    if (shouldDefer(run.outcome, run.handoff, run.cures)) await noteHandoff(deps.destination, candidate, run.reason, run.handoffLink, run.closedAt)
     return run
   }
 

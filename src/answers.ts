@@ -1,5 +1,4 @@
 import type { Attempt, Candidate, Comment, Edit, InFlight, Tracker } from './adapter.js'
-import { CLAIM_MARKER, RECEIPT_MARKER } from './claiming.js'
 import type { Thread } from './comments.js'
 import { handoffIn, type Declined, type Deferral, type ItemRecord } from './deferred.js'
 import { readOnce } from './github.js'
@@ -93,9 +92,9 @@ function newestClose(attempts: readonly Attempt[]): Close | undefined {
 }
 
 /**
- * The newest close of a pull request that this Igor opened for the item, unless a later pull request
- * of its own is open or was merged since. Something answered that close, or the Igor could not have
- * opened the later one, which now stands for the item.
+ * The newest close of a pull request that this Igor opened for the item. Returns nothing where the
+ * Igor opened another pull request after that one, and that other one is open or was merged since the
+ * close: the item then no longer waits on it.
  */
 export function closeOf(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
   const own = ownAttempts(candidate, self)
@@ -112,7 +111,7 @@ export function closeOf(candidate: Candidate, self: Pick<Self, 'role' | 'identit
  * whose last line is the marker for that pull request. A pull request that is reopened and closed
  * again is a new close, which an earlier question does not cover.
  */
-export function askedAbout(close: Close, comments: readonly Comment[], identity: string): boolean {
+function askedAbout(close: Close, comments: readonly Comment[], identity: string): boolean {
   return comments.some((c) => c.author === identity && isAfter(c.at, close.closedAt) && isQuestion(c, close))
 }
 
@@ -163,12 +162,6 @@ const covers = (verdict: Declined, close: Close | undefined): boolean =>
 /** `unreadable` where no answer was found and a read that could have shown one failed. */
 export type Answer = 'answered' | 'unanswered' | 'unreadable'
 
-/** An answer, and when it was given where there is one. A reply goes before an edit, and a newer one before an older. */
-interface Found {
-  answer: Answer
-  at?: string
-}
-
 /** Whether the account behind a reply or an edit may answer: a person with write access. */
 async function writes(repo: string, who: { login: string; bot: boolean }, reads: Pick<Reads, 'mayWrite'>): Promise<boolean | undefined> {
   if (who.bot || who.login === '') return false
@@ -192,68 +185,41 @@ async function replies(
 
 /**
  * Whether anything has answered since `point`: a writer's reply or edit, or a person putting the
- * Igor in the holder field with no stop since. With `claims`, the claim of a run that nobody stopped
- * answers too, as it does a close: a cycle claims only what was answered, and `igor run --claim` works
- * the item because a person named it.
+ * Igor in the holder field, where nobody has taken it out or said stop since (`handedOver`).
  */
 async function answeredSince(
-  candidate: Candidate, point: Point, self: Self, reads: Reads, claims: boolean,
-): Promise<Found> {
+  candidate: Candidate, point: Point, self: Self, reads: Reads,
+): Promise<Answer> {
   const { found, failed } = await replies(candidate, point.since, self.identity, reads)
-  if (found.length > 0) return { answer: 'answered', at: found.at(-1)!.at }
+  if (found.length > 0) return 'answered'
   let edits: Edit[]
   try {
     edits = (await reads.editsSince(candidate, point.at)).filter((e) => isAfter(e.at, point.at))
   } catch {
-    return { answer: 'unreadable' }
+    return 'unreadable'
   }
   const holding = edits.filter((e) => e.label === self.holder)
-  const started = handedOver(point.since, holding, self) ?? (claims ? claimed(point.since, holding, self) : undefined)
-  if (started !== undefined) return { answer: 'answered', at: started.at }
+  if (handedOver(point.since, holding, self)) return 'answered'
   let unread = failed
-  for (const e of [...edits].reverse()) {
+  for (const e of edits) {
     if (e.label === self.holder) continue
     const may = await writes(candidate.repo, { login: e.login ?? '', bot: e.bot === true }, reads)
-    if (may === true) return { answer: 'answered', at: e.at }
+    if (may === true) return 'answered'
     if (may === undefined) unread = true
   }
-  return { answer: unread ? 'unreadable' : 'unanswered' }
+  return unread ? 'unreadable' : 'unanswered'
 }
 
 const isPerson = (e: Edit): boolean => e.login !== undefined && e.bot !== true
 
 /**
- * A person putting this Igor in the holder field, with neither a person taking it out nor anybody
+ * Whether a person put this Igor in the holder field, with neither a person taking it out nor anybody
  * saying stop since. `holding` is the holder field's changes that name this Igor, oldest first.
  */
-function handedOver(since: readonly Comment[], holding: readonly Edit[], self: Self): Edit | undefined {
+function handedOver(since: readonly Comment[], holding: readonly Edit[], self: Self): boolean {
   const last = holding.filter(isPerson).at(-1)
-  if (last?.added !== true) return undefined
-  return since.some((c) => !(instant(c.at) < instant(last.at)) && isStop(c.body, self.identity, c.accounts)) ? undefined : last
-}
-
-/**
- * This Igor's last claim to start new work that nobody stopped, if there is one.
- *
- * The Igor's next comment tells how the run ended: a receipt means that it was stopped. Posting a
- * receipt can fail, so the run also counts as stopped where, before that next comment, somebody said
- * stop or took the Igor's label off. What comes after the next comment is about something else.
- *
- * Where a run's last comment could not be posted, a later stop about something else counts against the
- * run. The Igor then asks one question too many, which is better than working an item nobody answered.
- */
-function claimed(since: readonly Comment[], holding: readonly Edit[], self: Self): Comment | undefined {
-  return since.filter((claim, i) => {
-    if (claim.author !== self.identity || !claim.body.includes(CLAIM_MARKER)) return false
-    const place = since.findIndex((c, k) => k > i && c.author === self.identity)
-    const next = since[place]
-    if (next?.body.includes(RECEIPT_MARKER) === true) return false
-    const removed = holding.some(
-      (e) => e.added === false && e.login !== self.identity && !(instant(e.at) < instant(claim.at)) &&
-        (next === undefined || !(instant(e.at) > instant(next.at))),
-    )
-    return !removed && !since.slice(i + 1, next === undefined ? undefined : place).some((c) => isStop(c.body, self.identity, c.accounts))
-  }).at(-1)
+  if (last?.added !== true) return false
+  return !since.some((c) => !(instant(c.at) < instant(last.at)) && isStop(c.body, self.identity, c.accounts))
 }
 
 /** What an item's deferral lets the Igor do. */
@@ -262,8 +228,6 @@ export interface Standing {
   deferral: 'none' | Answer
   /** Why the item waits, where `deferral` is `unanswered`. */
   waits?: string
-  /** When the answer was given, where `deferral` is `answered`. */
-  answeredAt?: string
   /** The close to ask about: nothing has answered it and this Igor has not asked. */
   ask?: Close
 }
@@ -293,17 +257,17 @@ export async function standingOf(
   const handoff = entry === undefined ? undefined : atHandoff(entry, spoken)
   const closed = close === undefined ? undefined : atClose(close, spoken)
 
-  let of: Found
+  let deferral: Answer
   let waits: string
   if (verdict !== undefined) {
     const { found, failed } = await replies(candidate, afterVerdict(verdict, spoken), self.identity, reads)
-    of = found.length > 0 ? { answer: 'answered', at: found.at(-1)!.at } : { answer: failed ? 'unreadable' : 'unanswered' }
+    deferral = found.length > 0 ? 'answered' : failed ? 'unreadable' : 'unanswered'
     waits = 'turned down on an answer, and no comment has answered since'
   } else if (handoff !== undefined && (closed === undefined || instant(handoff.at) > instant(closed.at))) {
-    of = await answeredSince(candidate, handoff, self, reads, false)
+    deferral = await answeredSince(candidate, handoff, self, reads)
     waits = `handed back, unanswered: ${entry!.reason}`
   } else {
-    of = await answeredSince(candidate, closed!, self, reads, true)
+    deferral = await answeredSince(candidate, closed!, self, reads)
     waits = `its pull request ${close!.ref} was closed without being merged, and nothing has answered`
   }
 
@@ -312,11 +276,8 @@ export async function standingOf(
   // was given on an answer to it, which may be gone from the item by now.
   const owed =
     verdict === undefined && close !== undefined && !askedAbout(close, spoken, self.identity) &&
-    (await answeredSince(candidate, closed!, self, reads, true)).answer === 'unanswered'
-  return {
-    deferral: of.answer, ...(of.answer === 'unanswered' ? { waits } : {}), ...(of.at === undefined ? {} : { answeredAt: of.at }),
-    ...(owed ? { ask: close } : {}),
-  }
+    (await answeredSince(candidate, closed!, self, reads)) === 'unanswered'
+  return { deferral, ...(deferral === 'unanswered' ? { waits } : {}), ...(owed ? { ask: close } : {}) }
 }
 
 /**
@@ -339,7 +300,7 @@ export async function catchUpStanding(
   if (posted !== undefined && posted.author !== self.identity) return { deferral: 'none' }
   const handoff = atHandoff(entry, spoken)
   if (instant(handoff.at) <= instant(pull.createdAt)) return { deferral: 'none' }
-  const { answer: deferral } = await answeredSince(candidate, handoff, self, reads, false)
+  const deferral = await answeredSince(candidate, handoff, self, reads)
   return { deferral, ...(deferral === 'unanswered' ? { waits: `handed back, unanswered: ${entry.reason}` } : {}) }
 }
 
@@ -351,7 +312,7 @@ export async function closeAnswered(candidate: Candidate, close: Close, self: Se
   } catch {
     return 'unreadable'
   }
-  return (await answeredSince(candidate, atClose(close, spoken), self, reads, true)).answer
+  return answeredSince(candidate, atClose(close, spoken), self, reads)
 }
 
 /**

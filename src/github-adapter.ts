@@ -78,14 +78,13 @@ fragment issue on Issue {
 ${LINK_FIELDS}`
 
 const SEARCH = `
-query($q: String!, $n: Int!, $after: String, $recent: Boolean = false) {
+query($q: String!, $n: Int!, $after: String) {
   search(query: $q, type: ISSUE, first: $n, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on Issue {
         ...issue
-        repository @include(if: $recent) { nameWithOwner }
-        comments(last: 20) @include(if: $recent) { nodes { author { __typename login } createdAt body url } }
+        repository { nameWithOwner }
       }
     }
   }
@@ -198,7 +197,6 @@ export interface RawIssue {
   assignees: { nodes: { login: string }[] }
   timelineItems: Links
   repository?: { nameWithOwner: string }
-  comments?: { nodes: ({ author: Actor | null; createdAt: string; body: string; url: string } | null)[] }
 }
 
 interface Links {
@@ -226,17 +224,6 @@ function attemptsFrom(issue: RawIssue): Attempt[] {
     })
   }
   return [...found.values()]
-}
-
-/** An item's newest comments as the search returned them, with no lookup of the accounts they mention. */
-function recentFrom(raw: NonNullable<RawIssue['comments']>): Comment[] {
-  return raw.nodes.flatMap((c) =>
-    c === null
-      ? []
-      : [{
-          author: loginOf(c.author), at: c.createdAt, body: c.body, link: c.url, accounts: {},
-          ...(c.author?.__typename === 'Bot' ? { bot: true as const } : {}),
-        }])
 }
 
 /**
@@ -308,7 +295,6 @@ export function normalizeIssue(repo: string, issue: RawIssue, now: number = Date
     idleDays: daysSince(issue.updatedAt, now),
     ...(inFlight === undefined ? {} : { inFlight }),
     attempts: attemptsFrom(issue),
-    ...(issue.comments === undefined ? {} : { recent: recentFrom(issue.comments) }),
   }
 }
 
@@ -575,7 +561,7 @@ export class GitHubTracker implements Tracker {
   async commented(repos: readonly string[]): Promise<Candidate[]> {
     const slug = this.claimSelf().login.replace(/\[bot\]$/, '')
     const now = Date.now()
-    const found = await this.searched(`is:issue is:open archived:false commenter:app/${slug}`, true)
+    const found = await this.searched(`is:issue is:open archived:false commenter:app/${slug}`)
     if (found.length === 0) return []
     const covered = await this.covered()
     const spelled = new Map(repos.map((r) => [r.toLowerCase(), r]))
@@ -661,8 +647,8 @@ export class GitHubTracker implements Tracker {
     return edits.filter((e) => !(Date.parse(e.at) < floor)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   }
 
-  /** Every page of a search, up to GitHub's limit, with each issue's newest comments where `recent` asks. */
-  private async searched(q: string, recent = false): Promise<RawIssue[]> {
+  /** Every page of a search. `MAX_PAGES` covers GitHub's limit of 1,000 results at the smallest page size too. */
+  private async searched(q: string): Promise<RawIssue[]> {
     const out: RawIssue[] = []
     let after: string | undefined
     let size = PAGE_SIZE
@@ -674,7 +660,6 @@ export class GitHubTracker implements Tracker {
           data = await ghGraphql<SearchResult>(SEARCH, {
             q,
             n: size,
-            ...(recent ? { recent } : {}),
             ...(after === undefined ? {} : { after }),
           })
           break

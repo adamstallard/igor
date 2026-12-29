@@ -26,7 +26,7 @@ function random(seed: number): () => number {
 
 /** A close or a handoff, with what has come after it. */
 interface Point {
-  /** A writer replied or edited, or, after a close, a run was started that nobody stopped. */
+  /** A writer replied or edited. */
   answered: boolean
   /** A person added the Igor's label, and since then nobody took it off or said stop. */
   handed: boolean
@@ -59,8 +59,8 @@ class Model {
   get close() { return this.closes.get(this.order.at(-1)!) }
   private get points(): Point[] { return [...this.closes.values(), ...(this.handoff === undefined ? [] : [this.handoff])] }
 
-  answer(by: 'reply' | 'edit' | 'claim'): void {
-    for (const p of this.points) p.answered = by === 'claim' && p === this.handoff ? p.answered : true
+  answer(by: 'reply' | 'edit'): void {
+    for (const p of this.points) p.answered = true
     if (by === 'reply' && this.verdict !== undefined) this.verdict.lifted = true
   }
   stop(at: number): void {
@@ -118,7 +118,6 @@ class Model {
     this.label = undefined
     this.idleStop = false
     if (end === 'stopped') { this.stop(at); return }
-    this.answer('claim')
     if (end === 'pull request') this.open = pull
     if (end === 'nothing to do') {
       this.handoff = { answered: false, handed: false }
@@ -186,8 +185,6 @@ async function walk(seed: number, steps: number): Promise<void> {
     'the state branch is lost': () => { branch.files = {}; model.lost() },
   }
 
-  /** The item's `updatedAt` in the last cycle that skipped it for work in flight. */
-  let passed: string | undefined
   const cycle = async (): Promise<void> => {
     const seat = next() < 0.85
     const failing = next() < 0.2 ? pick(['access', 'comments', 'edits', 'waiting', 'who', 'post'] as const) : undefined
@@ -220,7 +217,6 @@ async function walk(seed: number, steps: number): Promise<void> {
       }
     }
     if (during !== undefined) g.duringTriage = () => { judging = true; apply() }
-    const before = issue.updatedAt
     const saw = await run(() => g.cycle(BACKEND, { seat }))
     g.duringTriage = undefined
     g.fails.clear()
@@ -229,15 +225,14 @@ async function walk(seed: number, steps: number): Promise<void> {
     const reclosed = judging && during === 'closed again'
     const starts = may.handOver || (may.triage && judged === 'proceed' && !reclosed)
     const expected = { asked: may.ask ? 1 : 0, triaged: may.triage ? 1 : 0, claims: starts ? 1 : 0 }
-    // A cycle that skips an item for work in flight takes the mark past it, and the end of that work
-    // does not touch the item. So an answer from meanwhile is judged at the item's next change.
-    if (passed === before && saw.triaged === 0) Object.assign(expected, { triaged: 0, claims: may.handOver ? 1 : 0 })
-    const inFlight = model.inFlight ? before : undefined
     if (failing === undefined) {
       expect(saw).toEqual(expected)
     } else if (failing === 'who') {
-      // The read of who added the label failed, so its item is a candidate like any other.
-      expect(saw.asked).toBe(expected.asked)
+      // The read of who added the label failed, so the cycle can't tell that a person handed the item
+      // over, and treats it as any other candidate.
+      // Where the label is on, a cycle whose read of who added it failed asks nothing either.
+      if (model.label === undefined) expect(saw.asked).toBe(expected.asked)
+      else expect(saw.asked).toBeLessThanOrEqual(expected.asked)
       expect(saw.claims).toBeLessThanOrEqual(model.handedOver || !model.deferred ? 1 : 0)
     } else {
       // A request that fails can hold back what is due, and starts nothing that is not.
@@ -251,7 +246,6 @@ async function walk(seed: number, steps: number): Promise<void> {
       if (reclosed) model.closed(issue.pulls.filter((p) => p !== theirs).at(-1)!.number)
     }
     if (saw.asked > 0) model.close!.asked = true
-    passed = inFlight ?? passed
     if (idle && model.label !== undefined && issue.labels.includes('igor:backend') === false) {
       // Somebody said stop before any run took the hand-over up. This cycle answered them, and took the label off.
       model.label = undefined

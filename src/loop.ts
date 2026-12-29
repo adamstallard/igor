@@ -12,16 +12,17 @@ import {
 import { handOffFrom, type HandoffOutcome, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import {
-  askedAbout, catchUpStanding, closeAnswered, closeOf, isOwnFor, readsOf, standingOf, threadOf, type Reads, type Self, type Standing,
+  catchUpStanding, closeAnswered, closeOf, isOwnFor, readsOf, standingOf, threadOf, type Reads, type Self, type Standing,
 } from './answers.js'
 import type { Thread } from './comments.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState, type Search,
+  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
 } from './discovery.js'
 import { laneVerdict, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
+import { SWEEP_AFTER_MS } from './sweep.js'
 import { handoffIn, loadDeferrals, noteVerdicts, recordOf, shouldDefer, type Deferral, type Judged } from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
@@ -106,6 +107,8 @@ export interface ItemRun {
    * and on a handoff that defers nothing, such as one made because the budget ran out.
    */
   handoffLink?: string
+  /** On a handoff that defers the item, the `closedAt` for its record (`Deferral`), where it has one. */
+  closedAt?: string
   /**
    * Every configuration of the Igor's own this run proved wrong, in the order the run met
    * them. A handoff carrying any is taken as the Igor's doing rather than the item's, so the
@@ -242,6 +245,13 @@ export async function askAboutClose(
   const reads = readsOf(tracker)
   const { ask } = await standingOf(current, undefined, selfOf(tracker, role, identity), reads)
   if (ask === undefined) return false
+  if (current.holders.includes(tracker.holder)) {
+    // Where the Igor added its label, and not a person, a run of the Igor's is at work on the item, such
+    // as one that `igor run --claim` started beside a serving process. A label older than the longest
+    // run was left by a run that crashed.
+    const set = await tracker.holderSetBy(current)
+    if (set?.self === true && now - instant(set.at) < SWEEP_AFTER_MS) return false
+  }
   const unstopped = await dropStopped(
     { commentsSince: async (c, since) => notBefore(await reads.comments(c), since) },
     [current], role.cooldownMinutes, identity,
@@ -252,8 +262,16 @@ export async function askAboutClose(
   return true
 }
 
-const linkOf = (out: { link?: string }): Pick<ItemRun, 'handoffLink'> =>
-  out.link === undefined ? {} : { handoffLink: out.link }
+/** The fields of a run's result, other than the reason, that go into the item's deferral record. */
+const forRecord = (
+  out: { link?: string }, candidate: Candidate, role: Role, identity: string,
+): Pick<ItemRun, 'handoffLink' | 'closedAt'> => {
+  const close = closeOf(candidate, { role: role.name, identity })
+  return {
+    ...(out.link === undefined ? {} : { handoffLink: out.link }),
+    ...(close === undefined ? {} : { closedAt: close.closedAt }),
+  }
+}
 
 export async function runItem(
   deps: ItemDeps,
@@ -272,9 +290,10 @@ export async function runItem(
   const unread = (reason: string): ItemRun => ({
     outcome: 'refused', candidate, costUsd: 0, spoke: false, cures: [], reason, surfaceFailed: true, unanswered: true,
   })
-  // An item whose pull request was closed is read again first, because the search that found it can
-  // lag: the item may have been worked and its new pull request closed since. A person who names an item answers the close by doing so. The claim's
-  // own check cannot do this: it runs after the claim comment, which is itself an answer.
+  // Before the claim, an item that waits on a close (`closeOf`) is read again, because the search that found it can
+  // lag: the item may have been worked and its new pull request closed since. The claim's own
+  // check can't notice that, since it reads no pull requests. An item that a person named is worked
+  // whatever its close, so it isn't read again.
   if (options.named !== true && options.catchUp === undefined && closeOf(candidate, selfOf(tracker, role, identity)) !== undefined) {
     let current: Candidate
     try {
@@ -429,7 +448,7 @@ export async function runItem(
       ...ended,
       outcome,
       spoke: out.posted,
-      ...(retryIsDear ? { handoff: 'failure' as const, ...linkOf(out) } : {}),
+      ...(retryIsDear ? { handoff: 'failure' as const, ...forRecord(out, candidate, role, identity) } : {}),
     }
   }
 }
@@ -693,7 +712,7 @@ async function runClaimedItem(
       )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
-        costUsd: execution.costUsd, spoke: out.posted, ...linkOf(out), handoff: reason.kind, cures,
+        costUsd: execution.costUsd, spoke: out.posted, ...forRecord(out, candidate, role, identity), handoff: reason.kind, cures,
       }
     }
   }
@@ -987,6 +1006,9 @@ export interface CycleReport {
   coldStart: boolean
 }
 
+type Skips = Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'>
+const noSkips = (): Skips => ({ skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0 })
+
 export interface CycleOptions extends RunOptions {
   /** Cap on model calls per cycle, so one loose lane cannot spend a day's budget. */
   limit?: number
@@ -1089,22 +1111,19 @@ export async function planCycle(
   const self = selfOf(deps.tracker, role, options.identity ?? '')
 
   const stored = options.sinceDays === undefined ? await loadDiscoveryState(deps.destination) : EMPTY_STATE
-  // The items this Igor waits on are found by a search of their own, because it can be that no
-  // source returns them now, or ever did. It is watched as a source is, under a key that names the role: two
-  // roles that shared one mark would each move it past the other's answers.
-  const waitingItems: Search = {
-    key: `${deps.tracker.name}:waiting:${role.name}`,
-    source: { tracker: deps.tracker.name, repo: 'items waiting on an answer', query: '' },
-    // While it has no mark, no cycle has looked at any of its items, however old.
-    fromTheStart: true,
-    search: async () =>
-      (await deps.tracker.commented([...new Set(role.sources.map((s) => s.repo))])).filter((c) => closeOf(c, self) !== undefined),
+  const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
+  // The items that wait on a close (`closeOf`), answered or not, are found by a search of their own,
+  // because there can be items among them that no source returns, or ever returned. The search keeps no mark: each of these items is looked at in every
+  // cycle, and the item and `deferred.json` tell whether anything is left to do on it.
+  let waitedOn: Candidate[] = []
+  if (options.identity !== undefined) {
+    try {
+      waitedOn = (await deps.tracker.commented([...new Set(role.sources.map((s) => s.repo))]))
+        .filter((c) => closeOf(c, self) !== undefined)
+    } catch (error) {
+      report.failures.push(`could not look for items waiting on an answer: ${why(error)}`)
+    }
   }
-  const { results, failures } = await discover(
-    { [deps.tracker.name]: deps.tracker }, role.sources, stored, now, options.identity === undefined ? [] : [waitingItems],
-  )
-  const watched = results.find((found) => found.key === waitingItems.key)
-  const waitedOn = watched?.candidates ?? []
 
   for (const failure of failures) {
     report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
@@ -1120,7 +1139,7 @@ export async function planCycle(
   // One copy of each item, since several searches can return it: the one updated last, or else the one
   // read last, because a pull request can close without moving its item's `updatedAt`.
   const items = new Map<string, Candidate>()
-  for (const candidate of results.flatMap((found) => found.candidates)) {
+  for (const candidate of [...results.flatMap((found) => found.candidates), ...waitedOn]) {
     const have = items.get(candidate.id)
     if (have === undefined || instant(candidate.updatedAt) >= instant(have.updatedAt)) items.set(candidate.id, candidate)
   }
@@ -1139,24 +1158,24 @@ export async function planCycle(
         : freshCandidates(result.candidates, undefined, now, options.sinceDays)
     for (const { id } of fresh) offered.add(id)
     report.returned += result.returned
-    if (result.key !== waitingItems.key) report.coldStart ||= result.coldStart
+    report.coldStart ||= result.coldStart
   }
-  // A close can leave its item's `updatedAt` as it was, so an item whose close this Igor has not
-  // asked about is offered whatever the mark says. The search returned the newest comments too, and
-  // they show most of the questions already asked, at no further request.
-  const forItsClose = new Set<string>()
-  for (const c of waitedOn) {
-    if (!offered.has(c.id) && !askedAbout(closeOf(c, self)!, c.recent ?? [], self.identity)) forItsClose.add(c.id)
-  }
+  report.returned += waitedOn.length
   report.fresh = offered.size
-  for (const id of forItsClose) offered.add(id)
+  // Items that the search for waiting items returned and no source returned as new. Every cycle looks
+  // at each of them, so one counts as fresh or as skipped, and is recorded, only in a cycle that finds
+  // something to do on it or fails to read it.
+  const standby = new Set(waitedOn.map((c) => c.id).filter((id) => !offered.has(id)))
+  for (const id of standby) offered.add(id)
 
   const throughLane = (candidate: Candidate): void => {
     const lane = laneVerdict(role.lane, candidate)
     if (lane.outcome === 'skip') {
+      if (standby.has(candidate.id)) return
       report.skipped.push({ candidate, reason: lane.reason, stage: lane.stage })
       report.skippedLane += 1
     } else if (!catchingUp.has(candidate.id)) {
+      if (standby.has(candidate.id)) report.fresh += 1
       survivors.push(candidate)
     }
   }
@@ -1168,6 +1187,7 @@ export async function planCycle(
     const candidate = items.get(id)!
     const universal = universalSkip(candidate, options.identity, holding)
     if (universal !== undefined) {
+      if (standby.has(id)) continue
       report.skipped.push({ candidate, reason: universal.reason, stage: universal.stage })
       report.skippedUniversal += 1
     } else if (!catchingUp.has(id) && closeOf(candidate, self) !== undefined) {
@@ -1235,9 +1255,7 @@ export async function planCycle(
   // the mark, the watermark would drop back to that date, and the next cycle would read every item
   // changed since. Nothing is lost without the mark: a cycle looks for catch-ups among all the items its search
   // returns, not only those above the watermark.
-  const asked: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'> = {
-    skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0,
-  }
+  const asked = noSkips()
   // A catch-up on an item a person handed over since its stop is a go-ahead, so the stop gate is
   // told when each was handed over. Read only for catch-ups carrying this Igor's label, which
   // are few; one that cannot be read is gated as before.
@@ -1274,28 +1292,17 @@ export async function planCycle(
   // Every item with a close is examined, whatever triage's limit, since a question costs no model
   // call. One that something has answered then goes on as any other item does.
   const due: CycleCandidate[] = []
+  const gated = noSkips()
   const unstopped = await dropStopped(
-    comments, closed, role.cooldownMinutes, self.identity, report, now, Infinity, holding,
+    comments, closed, role.cooldownMinutes, self.identity, gated, now, Infinity, holding,
   )
-  // One offered only for its close is a candidate where the answer is newer than the mark, whatever
-  // `updatedAt` the search returned: an older answer was dealt with by the cycle that moved the mark. With
-  // `sinceDays`, only what that window returned goes on.
-  const mark = stored.watermarks[waitingItems.key]?.lastSeen
-  const floor = options.sinceDays !== undefined || mark === undefined ? Infinity : instant(mark)
-  for (const candidate of await dropDeferred(unstopped, report, standing)) {
-    if (!forItsClose.has(candidate.id)) {
-      throughLane(candidate)
-      continue
-    }
-    const { answeredAt } = await standing(candidate)
-    if (answeredAt === undefined || instant(answeredAt) <= floor) continue
-    // From here on it is as if the search had returned it as updated by the answer, so that where this
-    // cycle can't take it up, the mark stays below the answer.
-    const updated = { ...candidate, updatedAt: answeredAt }
-    watched!.candidates = watched!.candidates.map((c) => (c.id === candidate.id ? updated : c))
-    watched!.fresh.push(updated)
-    report.fresh += 1
-    throughLane(updated)
+  for (const candidate of await dropDeferred(unstopped, gated, standing)) throughLane(candidate)
+  for (const skip of gated.skipped) {
+    if (standby.has(skip.candidate.id) && skip.stage !== 'unreadable') continue
+    report.skipped.push(skip)
+    if (skip.stage === 'stopped') report.skippedStopped += 1
+    else if (skip.stage === 'deferred') report.skippedDeferred += 1
+    else report.skippedUnreadable += 1
   }
   for (const candidate of unstopped) {
     const { ask } = await standing(candidate)
@@ -1480,10 +1487,8 @@ export async function planCycle(
             .filter((u) => instant(u.candidate.updatedAt) > decided)
             .map((u) => u.candidate.id),
         ])
-        // An item offered for its close can be older than the mark, which it must not pull back: the
-        // next cycle offers it again anyway.
-        const fresh = new Set(result.fresh.map((c) => c.id))
-        for (const { id } of closed) if (!fresh.has(id)) unexamined.delete(id)
+        // The next cycle looks at these whatever the mark.
+        for (const { id } of waitedOn) unexamined.delete(id)
         return heldBelow([result], unexamined)
       })
       // Onto the file as it stands now, not as the cycle read it. It holds every role's sources,
@@ -1898,6 +1903,7 @@ export async function recordDecisions(
   // stuck on its configuration from one with nothing to do.
   if (
     report.fresh === 0 &&
+    !report.skipped.some((s) => s.stage === 'unreadable') &&
     report.failures.length === 0 &&
     report.toCatchUp.length === 0 &&
     report.toAsk.length === 0 &&

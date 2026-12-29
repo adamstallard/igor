@@ -185,7 +185,7 @@ export async function serve(
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink, run.closedAt).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
@@ -255,7 +255,7 @@ export async function serve(
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink, run.closedAt).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break

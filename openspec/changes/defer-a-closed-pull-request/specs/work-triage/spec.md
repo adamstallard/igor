@@ -291,7 +291,7 @@ A waiting item SHALL NOT hold back the watermark of a source that returns it, be
 looks at the item anyway. This is an exception to each rule by which an item holds a watermark back:
 because it was left untriaged, because its triage call failed, or because it could not be read.
 
-#### Scenario: A waiting item left untriaged does not hold its source back
+#### Scenario: A waiting item left untriaged does not hold the watermark back
 
 - **WHEN** a source returns a waiting item that a writer has answered, and the cycle leaves it
   untriaged because the budget gate names no seat
@@ -337,7 +337,7 @@ back or its triage turned the item down, the Igor SHALL NOT drop the item's reco
 Every cycle looks at such an item, so without the record the Igor would act on an old answer again.
 This is an exception to the 30 days in *An item triage turns down on an answer stays deferred*.
 
-#### Scenario: An old no keeps its item deferred
+#### Scenario: An old verdict keeps its item deferred
 
 - **WHEN** triage turned a waiting item down on a writer's "no" more than 30 days ago, and nothing
   has answered since

@@ -25,6 +25,11 @@ export interface Deferral {
   reason: string
   /** The handoff comment's link, where the tracker gave one, by which a prompt marks it. */
   handoff?: string
+  /**
+   * The time of the close that the item was waiting on (`closeOf`) when the Igor handed it back, by the
+   * tracker's clock. Absent where it was waiting on none.
+   */
+  closedAt?: string
 }
 
 /**
@@ -86,12 +91,25 @@ function lastChange(record: ItemRecord): number {
   return Math.max(...times.map((at) => (at === undefined ? NaN : Date.parse(at))).filter((t) => !Number.isNaN(t)))
 }
 
-/** Newest kept. Age first, so a quiet Igor's record shrinks rather than only ever growing. */
+/**
+ * Whether the item was waiting on a close of the Igor's pull request at its handoff, or at any verdict
+ * in its record.
+ */
+const onClose = (record: ItemRecord): boolean =>
+  record.closedAt !== undefined || Object.values(record.declined ?? {}).some((v) => v.closedAt !== undefined)
+
+/**
+ * Drops the records that are too old, so that a quiet Igor's file shrinks, and then all but the newest
+ * `MAX_ENTRIES`.
+ *
+ * A record for which `onClose` holds is not dropped for its age. Every cycle looks at such an item, so
+ * without its record the Igor would act on an old answer again.
+ */
 export function prune(state: DeferralState, now: number = Date.now()): DeferralState {
   const floor = now - MAX_AGE_DAYS * DAY
   const kept = Object.entries(state.items)
     .map(([id, record]) => ({ id, record, changed: lastChange(record) }))
-    .filter(({ changed }) => changed > floor)
+    .filter(({ record, changed }) => changed > floor || onClose(record))
     .sort((a, b) => b.changed - a.changed)
     .slice(0, MAX_ENTRIES)
   return { items: Object.fromEntries(kept.map(({ id, record }) => [id, record])) }
@@ -103,10 +121,12 @@ export function defer(
   reason: string,
   now: number = Date.now(),
   handoff?: string,
+  closedAt?: string,
 ): DeferralState {
   const entry: Deferral = {
     at: new Date(now).toISOString(), reason,
     ...(handoff === undefined ? {} : { handoff }),
+    ...(closedAt === undefined ? {} : { closedAt }),
   }
   return prune({ ...state, items: { ...state.items, [keyOf(candidate)]: entry } }, now)
 }
@@ -151,10 +171,11 @@ export async function noteHandoff(
   candidate: Candidate,
   reason: string,
   handoff?: string,
+  closedAt?: string,
   now: number = Date.now(),
 ): Promise<void> {
   const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
+  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff, closedAt))
 }
 
 /** A verdict to store on an item. */

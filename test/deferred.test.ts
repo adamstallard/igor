@@ -68,6 +68,13 @@ describe('pruning', () => {
     expect(Object.keys(prune(state, NOW).items)).toEqual(['a'])
   })
 
+  it('keeps an older one made on an item with a close', () => {
+    const [, old] = aged('a', 40)
+    const verdict = { at: old.at, readAt: old.at, reason: 'x', closedAt: old.at }
+    const items = { handoff: { ...old, closedAt: old.at }, verdict: { declined: { backend: verdict } }, neither: old }
+    expect(Object.keys(prune({ ...NO_DEFERRALS, items } as never, NOW).items).sort()).toEqual(['handoff', 'verdict'])
+  })
+
   it('caps the record and keeps the newest', () => {
     const items = Object.fromEntries(Array.from({ length: 520 }, (_, i) => aged(`i${i}`, i / 100)).reverse())
     const kept = Object.keys(prune({ ...NO_DEFERRALS, items }, NOW).items)

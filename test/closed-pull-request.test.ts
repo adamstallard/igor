@@ -1,25 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standingOf } from '../src/answers.js'
-import { RECEIPT_MARKER } from '../src/claiming.js'
-import { type DeferralState } from '../src/deferred.js'
+import { type DeferralState, noteHandoff } from '../src/deferred.js'
 import { sourceKey } from '../src/discovery.js'
+import { planCycle } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { BACKEND, botOf, GitHub, GUEST, type Issue, ME, roleNamed, WRITER } from './github-world.js'
 
-/** The state branch, in memory: what one cycle writes, the next one reads. */
-const branch = vi.hoisted(() => ({ files: {} as Record<string, string> }))
+/** The state branch, in memory: what one cycle writes, the next one reads. `decided` holds the decision records. */
+const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, decided: [] as { decisions: { item: string; stage: string }[] }[] }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
   readState: async (_repo: string, path: string) =>
     branch.files[path] === undefined ? undefined : (JSON.parse(branch.files[path]) as unknown),
   writeState: async (_repo: string, path: string, value: unknown) => { branch.files[path] = JSON.stringify(value); return true },
-  appendRecord: async () => undefined,
+  appendRecord: async (_repo: string, path: string, row: never) => { if (path.startsWith('decisions')) branch.decided.push(row) },
 }))
 
 let g: GitHub
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-20T10:00:00Z') })
-  branch.files = {}
+  Object.assign(branch, { files: {}, decided: [] })
   g = new GitHub((minutes) => { vi.setSystemTime(Date.now() + minutes * 60_000) })
 })
 afterEach(() => { vi.useRealTimers() })
@@ -83,8 +83,8 @@ describe('a pull request of the Igor’s that was closed without being merged', 
   it('defers its item, and the Igor asks once what the close meant', async () => {
     const { issue, pull } = g.closed()
     const [before, updated] = [issue.comments.length, issue.updatedAt]
-    // The close left the item's `updatedAt` as it was, and both marks are past that.
-    branch.files['discovery.json'] = JSON.stringify({ watermarks: { 'github:waiting:backend': { lastSeen: g.now() }, [SOURCE]: { lastSeen: g.now() } } })
+    // The close left the item's `updatedAt` as it was, and the source's mark is past that.
+    branch.files['discovery.json'] = JSON.stringify({ watermarks: { [SOURCE]: { lastSeen: g.now() } } })
     expect(updated < g.now()).toBe(true)
     const report = await g.cycle()
     expect(issue.comments.slice(before).map((c) => c.body)).toEqual([
@@ -95,7 +95,7 @@ describe('a pull request of the Igor’s that was closed without being merged', 
         `- Closing this issue drops it.\n\n<!-- igor:closed o/r#${pull.number} -->`,
     ])
     expect(issue.edits).toEqual([])
-    expect(report.skipped).toMatchObject([{ stage: 'deferred' }])
+    expect(report.skipped).toEqual([])
     for (let i = 0; i < 3; i += 1) {
       g.rewrite(issue, GUEST)
       await g.cycle()
@@ -307,9 +307,6 @@ describe('the search for waiting items', () => {
     await g.cycle()
     g.fails.clear()
     Object.assign(g, { triaged: [] })
-    // Another waiting item, updated later, takes the search's mark past this one.
-    const other = g.closed(ELSEWHERE)
-    g.say(other.issue, 'later', GUEST)
     await g.cycle()
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
@@ -345,28 +342,98 @@ describe('the search for waiting items', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
   })
 
-  it('leaves alone an item answered before the question, once a run has handed it back', async () => {
-    const { issue } = g.closed(ELSEWHERE)
+  // @scenario work-triage: An answer whose triage call failed is triaged later
+  it('brings back an answered item whose triage call failed', async () => {
+    const { issue } = await asked(ELSEWHERE)
     g.say(issue, 'yes')
-    g.works = false
+    g.judge = () => { throw new Error('the model did not answer') }
     await g.cycle()
-    // The mark passes the handoff comment, and the record is pruned some time later.
+    expect(done(issue).worked).toBe(0)
+    g.judge = () => 'proceed'
     await g.cycle()
-    delete branch.files['deferred.json']
-    await g.cycle()
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
+    expect(done(issue)).toMatchObject({ asked: 1, worked: 1 })
   })
 
-  it('has triage judge an item once, where it was answered before the question and cannot be claimed', async () => {
+  // @scenario work-triage: An answer given during somebody else's pull request is kept
+  it('brings back an item answered while somebody else’s pull request was open, once that one is closed', async () => {
+    const { issue } = await asked(ELSEWHERE)
+    const theirs = g.pull(issue, { author: 'guest', branch: 'fix' })
+    g.say(issue, 'yes')
+    await g.cycle()
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
+    g.close(theirs)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+  })
+
+  // @scenario work-triage: An old handoff keeps its waiting item deferred
+  // @scenario work-triage: An old verdict keeps its item deferred
+  it.each([
+    ['a handoff', 'yes', () => { g.works = false }, { asked: 0, triaged: 1, worked: 1 }],
+    ['a verdict', 'no', () => { g.judge = () => 'skip' }, { asked: 0, triaged: 1, worked: 0 }],
+  ])('leaves alone an item whose answer led to %s, however long ago', async (_what, answer, end, was) => {
+    const { issue } = g.closed(ELSEWHERE)
+    g.say(issue, answer)
+    end()
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+    g.sleep(40 * DAY)
+    // Saving another item's record drops the records that are too old, but must keep this item's.
+    await noteHandoff('o/lore', g.candidate(g.issue(ELSEWHERE)), 'r')
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+  })
+
+  it('has a run on an answered item started once its claim succeeds', async () => {
     const { issue } = g.closed(ELSEWHERE)
     g.say(issue, 'yes')
     const deps = g.deps.bind(g)
     g.deps = (role) => { const made = deps(role); return { ...made, tracker: { ...made.tracker, claim: async () => false } } }
     await g.cycle()
+    expect(done(issue).worked).toBe(0)
+    g.deps = deps
     await g.cycle()
+    expect(done(issue)).toMatchObject({ asked: 0, worked: 1 })
+  })
+
+  // @scenario work-triage: A quiet waiting item is not in the decision record
+  it('writes no decision record about an item on which nothing is left to do', async () => {
+    const { issue } = await asked(ELSEWHERE)
+    expect(branch.decided).toMatchObject([{ decisions: [{ stage: 'close' }] }])
+    for (const act of [
+      () => {}, () => { g.say(issue, 'me too', GUEST) }, () => { g.say(issue, 'stop') }, () => { issue.assignees = ['wren'] },
+      () => { issue.assignees = []; g.pull(issue, { author: 'guest', branch: 'fix' }) },
+    ]) {
+      act()
+      await g.cycle()
+    }
+    expect(branch.decided).toHaveLength(1)
+  })
+
+  it('writes none about an answered item outside the role’s lane either', async () => {
+    const { issue } = await asked({ ...ELSEWHERE, labels: ['no-lane'] })
+    const role = roleNamed('backend', { lane: { labels: { excludes: ['no-lane'] } } })
+    g.say(issue, 'yes')
+    await g.cycle(role)
+    expect(branch.decided).toHaveLength(1)
+    expect(done(issue).triaged).toBe(0)
+  })
+
+  // @scenario work-triage: A waiting item that could not be read is recorded
+  it.each(['access', 'comments', 'edits'] as const)('writes a decision record about one whose read of the %s failed', async (read) => {
+    const { issue } = await asked(ELSEWHERE)
+    if (read === 'access') g.say(issue, 'yes')
+    g.fails.add(read)
     await g.cycle()
-    expect(done(issue)).toMatchObject({ asked: 0, triaged: 1 })
+    expect(branch.decided.at(-1)!.decisions).toMatchObject([{ item: `github:o/api#${issue.number}`, stage: 'unreadable', outcome: 'skip' }])
+  })
+
+  it('writes one about a waiting item that a source returned as new', async () => {
+    const { issue } = await asked()
+    g.say(issue, 'me too', GUEST)
+    await g.cycle()
+    expect(branch.decided.at(-1)!.decisions).toMatchObject([{ stage: 'deferred' }])
   })
 
   it('goes by what the later of two searches in a cycle returned, where nothing else tells their copies apart', async () => {
@@ -382,36 +449,6 @@ describe('the search for waiting items', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
   })
 
-  it('has an answer from long ago judged once, where no earlier cycle can have read it', async () => {
-    const { issue } = g.closed(ELSEWHERE)
-    g.say(issue, 'yes')
-    g.sleep(30 * DAY)
-    g.judge = () => 'skip'
-    await g.cycle()
-    delete branch.files['deferred.json']
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 0 })
-  })
-
-  it('keeps an answer that the search had not caught up with, though the mark passes the item', async () => {
-    const [{ issue }, other] = [g.closed(ELSEWHERE), g.closed(ELSEWHERE)]
-    branch.files['discovery.json'] = JSON.stringify({ watermarks: { 'github:waiting:backend': { lastSeen: g.now() } } })
-    const before = g.candidate(issue)
-    g.say(issue, 'yes')
-    g.say(other.issue, 'yes')
-    g.judge = () => 'skip'
-    const deps = g.deps.bind(g)
-    g.deps = (role) => {
-      const made = deps(role)
-      const commented = async (known: readonly string[]) => (await made.tracker.commented(known)).map((c) => (c.id === before.id ? before : c))
-      return { ...made, tracker: { ...made.tracker, commented } }
-    }
-    await g.cycle()
-    g.deps = deps
-    await g.cycle()
-    expect(triagedNumbers().filter((n) => n === issue.number)).toHaveLength(1)
-  })
-
   it('counts an item among a cycle’s fresh ones only where it goes on, though its close is looked at each time', async () => {
     const { issue } = g.closed(ELSEWHERE)
     g.say(issue, 'yes')
@@ -420,33 +457,6 @@ describe('the search for waiting items', () => {
     expect((await g.cycle()).fresh).toBe(0)
     issue.assignees = ['wren']
     expect((await g.cycle()).fresh).toBe(0)
-  })
-
-  it('keeps such an answer, or one from long ago, for a later cycle where this one has no seat for it', async () => {
-    const old = g.closed(ELSEWHERE).issue
-    g.say(old, 'yes')
-    g.sleep(30 * DAY)
-    const other = g.closed(ELSEWHERE).issue
-    g.say(other, 'yes')
-    await g.cycle(BACKEND, { seat: false })
-    g.judge = () => 'skip'
-    await g.cycle()
-    await g.cycle()
-    expect(triagedNumbers().sort()).toEqual([old.number, other.number].sort())
-  })
-
-  it.each([['access'], ['comments'], ['edits']] as const)('has an answer from long ago judged where the first cycle’s read of %s failed', async (read) => {
-    const { issue } = g.closed(ELSEWHERE)
-    g.say(issue, 'yes')
-    g.sleep(30 * DAY)
-    // Another item, which changed after those 30 days, so that the mark could move past the first.
-    g.closed(ELSEWHERE)
-    g.fails.add(read)
-    await g.cycle()
-    g.fails.clear()
-    await g.cycle()
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
   })
 
   it('has every answer from long ago judged, a cycle’s limit at a time', async () => {
@@ -458,17 +468,31 @@ describe('the search for waiting items', () => {
     expect(triagedNumbers().sort()).toEqual(old.map((i) => i.number).sort())
   })
 
-  // @scenario work-triage: Two roles watch their items apart
-  it('keeps one mark for each role', async () => {
-    const frontend = roleNamed('frontend')
-    const { issue } = await asked(ELSEWHERE)
-    const theirs = g.closed(ELSEWHERE, 'frontend')
-    await g.cycle(frontend)
+  // @scenario work-triage: A waiting item left untriaged does not hold the watermark back
+  it('holds no source’s mark back by an answered item that a cycle with no seat left untriaged', async () => {
+    const { issue } = await asked()
     g.say(issue, 'yes')
-    g.say(theirs.issue, 'yes')
-    await g.cycle(frontend)
+    await g.cycle(BACKEND, { seat: false })
+    expect(Date.parse(mark(SOURCE)!)).toBeGreaterThanOrEqual(Date.parse(issue.updatedAt))
     await g.cycle()
-    expect(triagedNumbers()).toEqual([theirs.issue.number, issue.number])
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+  })
+
+  // @scenario work-triage: A stopped role asks nothing
+  it('asks nothing while a condition stops the role', async () => {
+    const { issue } = g.closed()
+    const plan = () => planCycle(g.deps(), BACKEND, { identity: ME, gate: g.gate(true), stopped: async () => STOPPED.condition })
+    expect((await plan()).toAsk).toEqual([])
+    await g.cycle()
+    expect(done(issue).asked).toBe(1)
+  })
+
+  it('reads no comments of an item with no close that is outside the lane', async () => {
+    const issue = g.issue({ labels: ['no-lane'] })
+    g.say(issue, 'stop')
+    const report = await g.cycle(roleNamed('backend', { lane: { labels: { excludes: ['no-lane'] } } }))
+    expect(report).toMatchObject({ skippedLane: 1, skippedStopped: 0 })
+    expect(g.requests['comments']).toBeUndefined()
   })
 
   it('does not make a role look new whose sources have been read before', async () => {
@@ -527,26 +551,11 @@ describe('the search for waiting items', () => {
     expect(done(issue).asked).toBe(1)
   })
 
-  it('moves no mark in a plan or a look-back, and a plan asks nothing', async () => {
-    const { issue } = await asked()
-    const before = branch.files['discovery.json']
-    g.say(issue, 'nothing yet', GUEST)
-    const other = g.closed()
-    const plan = await g.plan()
-    expect(plan.toAsk.map((c) => c.candidate.native)).toEqual([String(other.issue.number)])
-    expect(g.questions(other.issue)).toEqual([])
-    await g.cycle(BACKEND, { sinceDays: 3 })
-    expect(branch.files['discovery.json']).toBe(before)
-    expect(g.questions(other.issue)).toHaveLength(1)
-  })
-
-  it('is not held back by a close still to be asked about', async () => {
+  it('asks nothing in a plan, which names the close', async () => {
     const { issue } = g.closed()
-    const later = g.closed()
-    g.say(later.issue, 'nothing yet', GUEST)
-    await g.cycle(BACKEND, { seat: false })
+    const plan = await g.plan()
+    expect(plan.toAsk.map((c) => c.candidate.native)).toEqual([String(issue.number)])
     expect(g.questions(issue)).toEqual([])
-    expect(Date.parse(mark('github:waiting:backend')!)).toBeGreaterThanOrEqual(Date.parse(later.issue.updatedAt))
   })
 })
 
@@ -628,7 +637,8 @@ describe('who answers a deferral', () => {
         expect(report.skippedUnreadable).toBeGreaterThan(0)
         expect(done(issue)).toEqual(before)
       }
-      expect(Date.parse(mark(SOURCE)!)).toBeLessThan(Date.parse(issue.updatedAt))
+      // Every cycle looks at an item with a close, so only the item without one holds the source's mark back.
+      expect(Date.parse(mark(SOURCE)!) < Date.parse(issue.updatedAt)).toBe(defer === handedBack)
       g.fails.clear()
       await g.cycle()
       expect(done(issue)).toEqual({ ...before, triaged: 1, worked: before.worked + 1 })
@@ -934,20 +944,56 @@ describe('an answer to a close that triage turned the item down on', () => {
 
 describe('igor run --claim on an item with a close', () => {
   // @scenario work-triage: A named item is worked though nobody has answered its close
+  // @scenario work-triage: A named run that opens no pull request leaves the close unanswered
   it.each([
-    ['opened a pull request', true],
-    ['handed the item back', false],
-  ])('works it, and its claim answers the close where the run %s', async (_end, works) => {
+    ['none where the run opened a pull request', true, 0],
+    ['one where the run handed the item back', false, 1],
+  ])('works it, and asks no question but %s', async (_end, works, questions) => {
     const { issue } = g.closed()
     g.works = works
-    let during = 0
-    g.duringWork = () => { during = g.claims(issue).length }
     const run = await g.named(issue)
-    expect(during).toBe(2)
     expect(run.outcome).toBe(works ? 'produced' : 'handed-off')
+    expect(g.claims(issue)).toHaveLength(2)
     await g.cycle()
     await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 0, worked: 1 })
+    expect(done(issue)).toEqual({ asked: questions, triaged: 0, worked: 1 })
+  })
+
+  // @scenario work-triage: A cycle finds a named run at work
+  it('posts no question while the run is at work', async () => {
+    const { issue } = g.closed()
+    g.works = false
+    const deps = g.deps.bind(g)
+    g.deps = (role) => {
+      const made = deps(role)
+      const provision: typeof made.trees.provision = async (...args) => {
+        g.deps = deps
+        await g.cycle()
+        expect(done(issue).asked).toBe(0)
+        return made.trees.provision(...args)
+      }
+      return { ...made, trees: { ...made.trees, provision } }
+    }
+    await g.named(issue)
+    expect(g.deps).toBe(deps)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
+  })
+
+  // @scenario work-triage: A label left by a crashed run does not silence the question
+  it('posts the question once the label that a run left on is older than a run can be', async () => {
+    const { issue } = g.closed()
+    g.works = false
+    const deps = g.deps.bind(g)
+    g.deps = (role) => { const made = deps(role); return { ...made, tracker: { ...made.tracker, release: async () => false } } }
+    await g.named(issue)
+    g.deps = deps
+    g.sleep(6 * HOUR)
+    await g.cycle()
+    expect(done(issue).asked).toBe(0)
+    g.sleep(HOUR)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
 
   it('is asked about where the pull request that its run opened is closed too', async () => {
@@ -958,7 +1004,7 @@ describe('igor run --claim on an item with a close', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
 
-  // @scenario work-triage: A stopped run leaves the close unanswered
+  // @scenario work-triage: A named run that opens no pull request leaves the close unanswered
   it.each([
     ['a comment', (issue: Issue) => { g.say(issue, 'stop') }],
     ['taking the label off', (issue: Issue) => { g.unlabel(issue) }],
@@ -973,7 +1019,7 @@ describe('igor run --claim on an item with a close', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
 
-  // @scenario work-triage: A run that ends before its claim leaves the close unanswered
+  // @scenario work-triage: A named run that opens no pull request leaves the close unanswered
   it.each([
     ['the budget gate stopped the run', (issue: Issue) => g.named(issue, BACKEND, STOPPED)],
     ['the item could not be read', (issue: Issue) => { g.fails.add('comments'); return g.named(issue) }],
@@ -985,18 +1031,6 @@ describe('igor run --claim on an item with a close', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
   })
 
-  it('is not asked about where a stop came only after its run, for a new hand-over', async () => {
-    const { issue } = g.closed()
-    g.works = false
-    await g.named(issue)
-    g.label(issue)
-    g.say(issue, 'stop')
-    await g.cycle()
-    g.sleep(70)
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 0, worked: 1 })
-  })
-
   it('is asked about where the run was stopped, though the label that started it came in the second of the claim', async () => {
     const { issue } = g.closed()
     g.label(issue)
@@ -1006,67 +1040,6 @@ describe('igor run --claim on an item with a close', () => {
     g.sleep(70)
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
-  })
-
-  it('is asked about where the label was taken off in the second of the claim, and the run left no receipt', async () => {
-    const { issue } = g.closed()
-    g.duringWork = () => { g.unlabel(issue) }
-    await g.named(issue)
-    issue.comments = issue.comments.filter((c) => !c.body.includes(RECEIPT_MARKER))
-    issue.edits.find((e) => e.added === false)!.at = g.claims(issue).at(-1)!.at
-    g.sleep(70)
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
-  })
-
-  it.each([
-    ['the clone failed', () => {
-      const deps = g.deps.bind(g)
-      g.deps = (role) => ({ ...deps(role), trees: { name: 'fake', provision: async () => { g.say(g.issues[0]!, 'stop'); throw new Error('clone failed') } } })
-      return () => { g.deps = deps }
-    }],
-    ['its receipt could not be posted', () => {
-      g.duringWork = () => { g.say(g.issues[0]!, 'stop'); g.fails.add('post') }
-      return () => { g.fails.clear() }
-    }],
-  ])('is asked about where the run was stopped and %s', async (_what, start) => {
-    const { issue } = g.closed()
-    const end = start()
-    await g.named(issue)
-    end()
-    expect(issue.comments.some((c) => c.body.includes(RECEIPT_MARKER))).toBe(false)
-    g.sleep(2 * HOUR)
-    await g.cycle()
-    expect(done(issue)).toMatchObject({ asked: 1, triaged: 0 })
-  })
-
-  it.each([
-    ['said stop', (issue: Issue) => { g.say(issue, 'stop') }],
-    ['took the label off', (issue: Issue) => { g.unlabel(issue) }],
-  ])('is asked about where somebody %s just before the claim comment of the run', async (_what, stop) => {
-    const { issue } = g.closed()
-    const deps = g.deps.bind(g)
-    g.deps = (role) => {
-      const { tracker, ...rest } = deps(role)
-      return { ...rest, tracker: { ...tracker, claim: async (c, who) => { const ok = await tracker.claim(c, who); stop(issue); return ok } } }
-    }
-    expect((await g.named(issue, { ...BACKEND, settleSeconds: 0.05 })).outcome).toBe('stopped')
-    g.deps = deps
-    g.sleep(2 * HOUR)
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
-  })
-
-  it('is not asked about where the run could not take its label off, and a person did so after it ended', async () => {
-    const { issue } = g.closed()
-    g.works = false
-    const deps = g.deps.bind(g)
-    g.deps = (role) => { const made = deps(role); return { ...made, tracker: { ...made.tracker, release: async () => false } } }
-    await g.named(issue)
-    g.deps = deps
-    g.unlabel(issue)
-    await g.cycle()
-    expect(done(issue)).toEqual({ asked: 0, triaged: 0, worked: 1 })
   })
 
   it('keeps an item it handed back deferred, however the repository was spelled to it', async () => {
@@ -1149,6 +1122,6 @@ describe('a verdict on an item', () => {
     const standing = await standingOf(
       g.candidate(g.issue()), { declined: { backend: verdict } }, { role: 'backend', identity: ME, holder: 'igor:backend' }, reads,
     )
-    expect(standing).toEqual({ deferral: 'answered', answeredAt: at })
+    expect(standing).toEqual({ deferral: 'answered' })
   })
 })

@@ -95,8 +95,6 @@ export interface Candidate {
   inFlight?: InFlight
   /** Empty where no pull request refers to the item. Absent where the tracker's adapter never reads them. */
   attempts?: Attempt[]
-  /** The item's newest comments, where the search that found it read them. Older ones may be missing. */
-  recent?: Comment[]
 }
 
 export type ClaimStatus = 'held' | 'lost' | 'stopped'
@@ -209,9 +207,9 @@ export interface Tracker {
   directed(repo: string): Promise<Candidate[]>
 
   /**
-   * Open items this Igor has commented on, in every repository where it can act, each with its
-   * `recent` comments. An item in one of `repos`, the repositories the role's sources name, gets
-   * its repository spelled as there, so that it has the same id as in a source's search.
+   * Open items this Igor has commented on, in every repository where it can act. `repos` are the
+   * repositories the role's sources name. An item in one of those gets its repository's name spelled
+   * as in `repos`, so that it has the same id as in a source's search.
    */
   commented(repos: readonly string[]): Promise<Candidate[]>
 
