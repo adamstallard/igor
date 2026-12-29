@@ -334,7 +334,7 @@ describe("a cycle's triage decisions", () => {
   })
 
   // @scenario visibility-guard: A failed search that could return another repository's items
-  it.each(['is:issue repo:acme/payroll', 'org:acme is:issue', '(user:acme)', 'label:a OR label:b', '(is:open)repo:acme/payroll', 'label:"a b"org:acme'])(
+  it.each(['is:issue repo:acme/payroll', 'org:acme is:issue', '(user:acme)', 'label:a OR label:b', '(is:open)repo:acme/payroll', 'label:"a b"org:acme', 'repo:"acme/tools","acme/payroll"', 'is:issue+repo:acme/payroll'])(
     'leave the message out where the failed search could have returned items of a repository no source names: %s',
     async (query) => {
       const { written, report } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'], query })

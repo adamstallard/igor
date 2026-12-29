@@ -97,16 +97,71 @@ export interface SourceResult {
   at: string
 }
 
+/** Qualifiers that GitHub documents for issue searches, none of which can add another repository to a search. */
+const NARROWING = new Set(
+  (
+    'type is in state reason author assignee mentions commenter involves team linked label milestone project ' +
+    'status category no has head base language comments interactions reactions draft review reviewed-by ' +
+    'review-requested review-involves user-review-requested team-review-requested team-review-requested-user ' +
+    'created updated closed merged archived sort'
+  ).split(' '),
+)
+const SCOPES = new Set(['repo', 'org', 'user'])
+
 /**
- * Whether the source's query could return items of a repository other than its `repo`. GitHub returns
- * items of each repository a query names. It is assumed, not measured, that naming an organization or
- * a user, or using `OR`, widens a search too. A wrong yes costs little: the record of a cycle's
- * decisions then lacks the failed search's error message.
+ * A quoted text, a lone `*`, or a word, which may follow `<`, `>` or `=`. A word may hold a colon only between digits, as a time of day does. With
+ * any colon allowed, `label:org:x` would be read as a label, though GitHub might search the owner x.
+ */
+const VALUE = String.raw`(?:"[^"\\\p{C}]*"|\*|[<>]?=?[a-z0-9_@.](?:[a-z0-9_@./*-]|(?<=\d):(?=\d))*)`
+/** One term of a query: an optional `-`, an optional qualifier, a value, and any more values after commas. */
+const TERM = new RegExp(String.raw`(-?)(?:([a-z][a-z-]*):)?(${VALUE})((?:,${VALUE})*)(?:[ \t\r\n]+|$)`, 'iuy')
+/**
+ * `OR` or `NOT`, standing alone or with punctuation beside it, where GitHub might read an operator
+ * that lets the search reach further. It doesn't match in the middle of a
+ * hyphenated word, as in `do-not-merge`, or at the start of a qualifier's hyphenated value, as in
+ * `label:not-ready`.
+ */
+const OPERATOR = /(?<![a-z0-9_])(?:or|not)(?!-?[a-z0-9_])|(?<!:|[a-z0-9_]-?)(?:or|not)(?=-)/i
+
+/**
+ * Whether the source's query could return items of a repository other than `source.repo`. When a
+ * search fails and this says yes, the caller keeps GitHub's error message off a state branch that is
+ * not private, since the message can quote a repository that the branch's readers may not see.
+ *
+ * Igor puts `repo:<source.repo>` before every query. This says no only where each term has a form that,
+ * by GitHub's documentation, adds no other repository to that search: a word, a qualifier in
+ * `NARROWING`, `repo:` with the same repository, or a single repository or owner excluded with `-`.
+ *
+ * Keep this a list of safe forms. With a list of unsafe ones, a form missing from it could put a private
+ * repository's text on the branch, while a safe form missing here only leaves an error message out.
  */
 export function reachesFurther(source: Source): boolean {
-  if (/(?<![\w-])(?:org|user):|(?:^|[\s)])OR(?:[\s(]|$)/i.test(source.query)) return true
-  const named = [...source.query.matchAll(/(?<![\w-])repo:"?([^\s")]+)/gi)].map((m) => m[1]!)
-  return named.some((repo) => repo.toLowerCase() !== source.repo.toLowerCase())
+  // `trim` would also drop characters such as a no-break space, which are sent to GitHub. GitHub may
+  // not read one as a space, and then `-repo:x/y` after it may not exclude x/y.
+  const query = source.query.replace(/^[ \t\r\n]+/, '')
+  let negated = false
+  for (TERM.lastIndex = 0; TERM.lastIndex < query.length; ) {
+    const term = TERM.exec(query)
+    if (term === null) return true
+    const [, minus, qualifier, value, more] = term as unknown as [string, string, string | undefined, string, string]
+    const operator = /^(?:and|not)\s*$/i.test(term[0])
+    if (!operator && OPERATOR.test(term[0].replace(/"[^"]*"/g, '""'))) return true
+    if (!stays(source.repo, minus !== '', qualifier?.toLowerCase(), value, more)) return true
+    // GitHub documents `NOT` only before a word. `NOT -repo:x/y` might search x/y, and so might
+    // `NOT "" -repo:x/y` if GitHub drops the empty word.
+    if (negated && (minus !== '' || qualifier !== undefined || operator)) return true
+    negated = operator ? value.toUpperCase() === 'NOT' : negated && !/[a-z0-9]/i.test(value)
+  }
+  return false
+}
+
+function stays(repo: string, excluded: boolean, qualifier: string | undefined, value: string, more: string): boolean {
+  if (qualifier !== undefined && NARROWING.has(qualifier)) return true
+  // GitHub doesn't document commas between several words, repositories or owners.
+  if (more !== '') return false
+  if (qualifier === undefined) return !value.startsWith('"') || !value.includes(':')
+  if (!SCOPES.has(qualifier)) return false
+  return excluded || (qualifier === 'repo' && value.replaceAll('"', '').toLowerCase() === repo.toLowerCase())
 }
 
 export async function discoverSource(

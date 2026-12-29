@@ -9,6 +9,7 @@ import {
   freshCandidates,
   heldBelow,
   nextWatermark,
+  reachesFurther,
   sourceKey,
   type DiscoveryState,
 } from '../src/discovery.js'
@@ -190,5 +191,36 @@ describe('running every source', () => {
     let calls = 0
     await discover({ github: fakeTracker([], () => calls++) }, [source], EMPTY_STATE, NOW)
     expect(calls).toBe(1)
+  })
+})
+
+describe('whether a query could return items of a repository other than its source\'s', () => {
+  const reaches = (query: string): boolean => reachesFurther({ ...source, query })
+
+  it.each([
+    'repo:x/y', 'REPO:x/y', 'repo:"x/y"', 'repo:o/r,x/y', 'repo:"o/r","x/y"', 'repo:""x/y', 'repo: x/y', 'repo:\tx/y',
+    'repo :x/y', 'repo:" x/y"', 'repo:', 'repo:https://github.com/x/y', 'repo:o/r2', '"repo:x/y"', 'label:a,repo:x/y',
+    'org:x', 'org :x', 'org\u00a0:x', 'user:x', '\uff4frg:x', 'org\uff1ax', 'org\u200b:x', 'owner:x', 'enterprise:x',
+    'a OR b', 'a or b', 'label:"a"OR label:"b"', 'label:a OR"b c"', '"a"OR"b"', 'a OR-b', 'a-OR b', 'a\nOR\nb', 'a || b',
+    '(repo:x/y)', '(is:open)repo:x/y', 'label:"a b"org:x', '-(-repo:x/y)', '--repo:x/y', 'NOT -repo:x/y', 'not -org:x',
+    'label:"a', 'NOT repo:x/y', 'unknown:x', '-owner:x', 'user:o/r', 'a \uff2f\uff32 b', '"a","org:x"', 'label:"a"b',
+    'label:a|org:x', 'label:a;repo:x/y', 'label:a|OR|label:b', 'label:a\u200borg:x', 'label:a\u0085org:x', '-repo:x/y,z/w', '-repo:"o/r","x/y"',
+    'label:"a\\" label:"b org:x"', 'NOT AND -repo:x/y', 'NOT NOT x',
+    '\uff0drepo:x/y', '\ufe63org:x', 'label:\uff02a org:x\uff02', 'is:issue+is:open+repo:x/y', 'label:a+OR+label:b', '-repo:a/b+repo:x/y',
+    'is:open/org:x', 'label:a=org:x', 'label:a*org:x', "label:a'org:x", 'label:a\u3164org:x', 'label:repo:x/y', '-org:a:org:x', '- -repo:x/y',
+    'label:"a\u200b"', 'label:a\u00a0org:x', '\u00a0-repo:x/y', '\ufeff-org:x', '\f-org:x',
+    'label:a-OR label:b', 'is:open,OR label:b', 'label:NOT -repo:x/y', 'a.NOT -repo:x/y',
+    'NOT "" -repo:x/y', 'NOT . -repo:x/y', 'NOT * -org:x', 'a OR-b', 'a-OR b', 'label:a,NOT-b',
+  ])('it could, or nobody can tell: %j', (query) => {
+    expect(reaches(query)).toBe(true)
+  })
+
+  it.each([
+    '', '  ', 'is:issue is:open', 'Is:Issue label:"igor:web"', 'label:"needs: triage","a OR b"', 'label:a,b', '-label:wip no:assignee',
+    'repo:o/r', 'repo:"O/R" is:open', '-repo:x/y -org:x -user:"y"', 'author:@me assignee:* team:x/ops', 'created:>=2026-01-01T00:00:00Z',
+    'comments:1..5 project:x/57', 'flaky test', '"no answer" -"by design"', 'NOT wip is:open', '"na\u00efve \u4fee\u6b63"', 'head:feat/x-1 draft:false', 'sort:updated-desc',
+    'review-involves:x', 'label:a AND label:b', '-label:do-not-merge', 'label:not-ready', 'this-or-that', 'NOT a -repo:x/y',
+  ])('it could not: %j', (query) => {
+    expect(reaches(query)).toBe(false)
   })
 })
