@@ -106,6 +106,14 @@ Every task here is built and pushed on this branch once the specification is app
   and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
   whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
   abandoned-tree threshold.
+- [ ] 5.4 Once #220 is on `main`, read the visibility of the lore store and of the item's repository
+  at two points: for each left claim, after answering any stop on it and before the rest of 5.2; and
+  each cycle, for each adopted item still waiting for a slot or a seat. On a mismatch, where the
+  repository is less visible than the store, let go of the item as #220 does: post its handoff and
+  remove the label, even one a person added. Where GitHub does not answer a read, keep the claim,
+  count the item among those still waiting, and do nothing more on it until a later cycle's read is
+  answered. Where that read finds no mismatch, finish 5.2 for an item it was not finished for. Test
+  letting go at both points.
 
 ## 6. Workers
 
@@ -155,45 +163,34 @@ Every task here is built and pushed on this branch once the specification is app
   - *The Igor stages only after its checks, and #153's trailers bind the last staging* (the kill
     before each staging);
   - *A cycle-start check is logged only where it clears the condition* (the sudoers condition);
-  - *The start check proves what the worker user cannot read*, *The start check proves what the
-    worker user cannot write*, *The start check proves root and cloud metadata are out of reach*
-    and *The start check proves the host can run a separate worker* (the start check);
+  - *The start check proves what the worker user cannot read*, *The start check proves six
+    credential files are gone*, *The start check proves what the worker user cannot write*, *The
+    start check proves root and cloud metadata are out of reach* and *The start check proves the
+    host can run a separate worker* (the start check);
   - *Under serve, a role's trees sit in its own directory of the state directory* and *Under
     serve, the worker cannot read the lore or the Igor's state* (who may enter the role's trees).
-- [ ] 6.13 Once #220 is on `main`, change its visibility guard to use what the serving process knows
-  about its own workers. The guard, part of each cycle, lets go of an item whose repository is less
-  visible than the lore store (a mismatch): it posts a handoff and removes the role's label. It
-  leaves alone an item that a run of the Igor is active on. Its function `owedAtMismatch`
-  (`src/loop.ts`) infers whether a run is active from the times of the item's comments and label
-  changes. In `igor serve`, pass that function the set of items the process's workers are working
-  (6.2) and the set of adopted items waiting for a slot or a seat. Add an item to the first set
-  before its run sets the label or posts a claim message. Take it out after the run has posted its
-  last comment and tried to remove the label.
-  - **An item a worker is working:** `igor serve` leaves it alone and does not read its comments.
-    The guard also answers stop comments, but the worker's run answers one here (6.2).
-  - **A waiting adopted item:** no run is active on it, so skip the inference. At takeover, read
-    the visibility of the lore store and of the repository of each claim the earlier process left,
-    before 5.2 triages the item. Read both again each cycle for each waiting item. On a mismatch,
-    drop the item from the waiting set, post the handoff and remove the label, even one a person
-    added. Where GitHub does not answer a read, keep the item waiting and start no worker on it
-    until a later read finds no mismatch.
-  - **Any other item, in `igor serve`:** the only run that can be active is an `igor run`'s, which
-    the process cannot see, so keep the inference for it, with its limit: a run's start stops
-    counting after `SWEEP_AFTER_MS`. Have `igor run` add a new hidden marker, the *run marker*, to
-    each claim message and each catch-up message (`CATCH_UP_MARKER`) it posts. Here the guard
-    counts such a message as a run's start only where it has the run marker. A label the Igor set,
-    with no comment of the Igor's after it, still counts as a start, since `igor run` sets the
-    label before it posts. A worker's run that set the label and could post nothing is then taken
-    for an `igor run`, which only delays the handoff. Claiming and adoption do not read the run
-    marker.
-  - **Any item, in `igor run`:** keep the whole inference, and count those messages with or without
-    the run marker, since `igor run` cannot see what a serving process is working.
-  - Test that `igor serve` lets go of an item at a mismatch in this case: while a worker publishes
-    the item's pull request, a person removes the label and adds it again, so the run ends with no
-    comment. The run's own claim message must not count as a run still active.
-  - Test, at a mismatch, that `igor serve` leaves alone an item a worker is working and an item an
-    `igor run` claimed, that it lets go of a waiting adopted item, and that `igor run` leaves alone
-    an item a serving process is working.
+- [ ] 6.13 Once #220 is on `main`, have its visibility guard use what the serving process knows
+  about its own workers. At a mismatch, the guard leaves alone an item that a run of the Igor is active
+  on, and lets go of any other. `owedAtMismatch` (`src/loop.ts`) infers whether a run is active
+  from the item's comments and label changes. In `igor serve`, change that function in three ways:
+  - An item a worker is working: do nothing, and leave any stop on it for the worker's run to answer
+    (6.2). The worker is working the item once its run is about to set the label or post a claim
+    message, and stops working it when the run has posted its last comment and tried to remove the
+    label.
+  - A left claim at takeover, or an adopted item still waiting (5.4): no run is active, whatever
+    claim message the earlier process posted.
+  - Any other item: a claim or catch-up message that one of this process's own runs posted does not
+    count as the start of a run, since that run has ended. To recognise these messages, remember
+    the link `tracker.report` returns for each, and add the link to `Comment`.
+
+  Leave the rest of the inference as it is, for `igor serve` and `igor run` alike: neither process
+  can see the other's runs, and a restarted process remembers no links. Test, at a mismatch, that
+  `igor serve`:
+  - lets go of an item whose label a person removed and added again while a worker was publishing
+    the pull request, where the run then ended without a comment. Its claim message is then the
+    Igor's last comment, and would otherwise count as a run still active;
+  - leaves alone an item a worker is working, and an item an `igor run` claimed after a worker's
+    run on it ended.
 
 ## 7. `igor run`
 

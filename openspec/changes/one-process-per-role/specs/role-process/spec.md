@@ -509,6 +509,22 @@ alone does not direct the Igor to the item again.
 - **THEN** the process comments why it gives the issue back and how to hand it over again
 - **AND** the label stays, and no later cycle takes it for a new hand-over
 
+### Requirement: Letting go at a mismatch is an exception to adoption
+
+Where the repository of a left claim or a waiting adopted item is less visible than the lore
+store, the process SHALL let go of the item as #220's *Igor lets go of an item less visible than
+the store* says. This SHALL be an exception to *A process that takes over adopts or gives back
+every claim of its role*, *Giving back a left claim keeps a person's label* and the rule in *A
+role's workers run at once, each in a slot of its own* that an adopted item stays claimed.
+
+#### Scenario: A left claim's repository was made private
+
+- **WHEN** a person labelled an issue `igor:backend`, the Igor claimed it and its process crashed,
+  the issue's repository is then made private while the lore store is public, and a process takes
+  over
+- **THEN** the process posts #220's handoff on the issue and removes the label
+- **AND** it neither triages nor works the issue
+
 ### Requirement: A stop said while no process served the role is answered at adoption
 
 Where a stop directed at the Igor was said on an adopted item after the latest claim message the
