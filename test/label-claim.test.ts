@@ -106,7 +106,7 @@ describe('the GitHub label claim', () => {
 })
 
 const node = (number: number, body: string) => ({
-  number, url: `https://github.com/o/r/issues/${number}`, title: 't', body, state: 'OPEN',
+  number, repository: { nameWithOwner: 'o/r' }, url: `https://github.com/o/r/issues/${number}`, title: 't', body, state: 'OPEN',
   createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', author: { login: 'a' },
   labels: { nodes: [] }, assignees: { nodes: [] }, timelineItems: { nodes: [] },
 })

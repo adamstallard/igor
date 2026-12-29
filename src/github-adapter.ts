@@ -43,6 +43,7 @@ query($q: String!, $n: Int!, $after: String) {
     nodes {
       ... on Issue {
         number
+        repository { nameWithOwner }
         url
         title
         body
@@ -106,6 +107,7 @@ export function loginOf(actor: Actor | null | undefined): string {
 
 export interface RawIssue {
   number: number
+  repository: { nameWithOwner: string }
   url: string
   title: string
   body: string | null
@@ -444,7 +446,8 @@ export class GitHubTracker implements Tracker {
 
       for (const node of data.search.nodes) {
         // Search over type ISSUE returns pull requests too; they arrive as empty selections.
-        if (node && typeof node.number === 'number') out.push(normalizeIssue(source.repo, node, now))
+        // The repository is the issue's own, not the source's: a query holding a second `repo:` returns items of both.
+        if (node && typeof node.number === 'number') out.push(normalizeIssue(node.repository.nameWithOwner, node, now))
       }
       if (!data.search.pageInfo.hasNextPage) return out
       after = data.search.pageInfo.endCursor

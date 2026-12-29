@@ -11,6 +11,7 @@ const NOW = Date.parse('2026-09-13T00:00:00Z')
 function issue(over: Partial<RawIssue> = {}): RawIssue {
   return {
     number: 42,
+    repository: { nameWithOwner: 'o/r' },
     url: 'https://github.com/o/r/issues/42',
     title: 'Something is broken',
     body: 'It breaks.',

@@ -555,6 +555,19 @@ function checkSeat({ role, from }: ResolvedRole, budget: OrgBudget): void {
   )
 }
 
+/** The sources of every role in the lore repository, by role name: undefined for one whose file does not load. */
+export function sourcesByRole(dir: string): Map<string, Source[] | undefined> {
+  return new Map(
+    listRoles(dir).map((name) => {
+      try {
+        return [name, resolveRole(dir, name).role.sources]
+      } catch {
+        return [name, undefined]
+      }
+    }),
+  )
+}
+
 /** Trackers that direct work and have no holder field, so nothing can be claimed on them. */
 const DIRECTING_ONLY = ['discord']
 
@@ -576,14 +589,8 @@ function checkClaimingTracker({ role }: ResolvedRole, dir: string): void {
     )
   }
   const claimedOn = new Map<string, string[]>()
-  for (const name of listRoles(dir)) {
-    let sources: Source[]
-    try {
-      sources = name === role.name ? role.sources : resolveRole(dir, name).role.sources
-    } catch {
-      continue
-    }
-    for (const tracker of new Set(sources.map((s) => s.tracker))) {
+  for (const [name, sources] of sourcesByRole(dir)) {
+    for (const tracker of new Set((sources ?? []).map((s) => s.tracker))) {
       claimedOn.set(tracker, [...(claimedOn.get(tracker) ?? []), name])
     }
   }

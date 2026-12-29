@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { gh, ghPaginated, GhError } from './gh.js'
+import { isVisibility, type Visibility } from './visibility.js'
 
 const run = promisify(execFile)
 
@@ -25,6 +26,18 @@ export async function repoFromCheckout(dir: string): Promise<string> {
 export async function isPublic(repo: string): Promise<boolean> {
   const data = (await gh(['api', `repos/${repo}`, '--jq', '{private}'])) as { private: boolean }
   return !data.private
+}
+
+/**
+ * How visible GitHub says `repo` is. Throws where GitHub gives no visibility, an answer without
+ * the field included, so that a caller cannot take a missing answer for a visibility.
+ */
+export async function visibilityOf(repo: string): Promise<Visibility> {
+  const data = await gh<{ visibility?: unknown } | null>(['api', `repos/${repo}`, '--jq', '{visibility}'])
+  const visibility = data?.visibility
+  // Status 200, because GitHub did answer: `unanswered` takes an error without a status for an outage.
+  if (!isVisibility(visibility)) throw new GitHubError(`GitHub's answer for ${repo} holds no visibility`, 200)
+  return visibility
 }
 
 export async function defaultBranch(repo: string): Promise<string> {

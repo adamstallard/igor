@@ -8,7 +8,7 @@ vi.mock('../src/role.js', async (a) => ({
   ...(await a<object>()),
   loadRole: () => ({ role: { name: 'frontend', sources: [{ tracker: 'github', repo: 'o/r', query: '' }], lane: {} } }),
 }))
-vi.mock('../src/github.js', async (a) => ({ ...(await a<object>()), repoFromCheckout: async () => 'o/state' }))
+vi.mock('../src/github.js', async (a) => ({ ...(await a<object>()), repoFromCheckout: async () => 'o/state', visibilityOf: async () => 'public' }))
 vi.mock('../src/app.js', async (a) => ({
   ...(await a<object>()),
   startApp: async () => ({ warnings: [], account: { login: 'igor-frontend[bot]', id: 7 }, tokens: { token: async () => 't', permissions: {} } }),

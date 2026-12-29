@@ -21,7 +21,7 @@ import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
 import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
-import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
+import { explainRole, loadRole, rolesFrom, RoleError, sourcesByRole, type Role } from './role.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
@@ -40,7 +40,8 @@ import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
-import { repoFromCheckout } from './github.js'
+import { repoFromCheckout, visibilityOf } from './github.js'
+import { checkStart, StartError } from './visibility.js'
 import { staleBuildWarning } from './staleness.js'
 import { provenanceFromCitations, ProvenanceInputError } from './entry.js'
 import type { Entry, Status } from './entry.js'
@@ -310,9 +311,12 @@ role
 /**
  * Starts acting as the role's GitHub App, or refuses to start, naming why. Runs before any other
  * GitHub call, so nothing `run` or `serve` does reaches GitHub as anyone else: from here every
- * `gh` call carries the App's token, and so do the clones and fetches of the trees it hands out.
+ * `gh` call carries the App's token, and so do the clones and fetches of the working trees.
+ *
+ * Refuses, too, where `checkStart` finds the lore store more visible than a repository that this
+ * role or any other role in the lore repository works.
  */
-async function actAsApp(role: Role, destination: string, warn: (line: string) => void) {
+async function actAsApp(role: Role, destination: string, loreDir: string, warn: (line: string) => void) {
   const session: AppSession = await startApp(
     role.name,
     [...role.sources.map((s) => s.repo), destination],
@@ -321,6 +325,8 @@ async function actAsApp(role: Role, destination: string, warn: (line: string) =>
   for (const warning of session.warnings) warn(warning)
   const token = () => session.tokens.token()
   actAs(token)
+  const sources = [...sourcesByRole(loreDir).values()].flatMap((s) => s ?? [])
+  await checkStart(destination, role.sources.map((s) => s.repo), sources.map((s) => s.repo), visibilityOf)
   const tracker = new GitHubTracker({ account: session.account, role: role.name })
   const codeHost = new GitHubCodeHost({ canWriteWorkflows: canWriteWorkflows(session.tokens.permissions) })
   return {
@@ -433,7 +439,7 @@ program
       say: (line: string) => process.stdout.write(`  ${line}\n`),
       warn: (line: string) => process.stderr.write(`  ! ${line}\n`),
     }
-    const { identity, deps } = await actAsApp(role, destination, out.warn)
+    const { identity, deps } = await actAsApp(role, destination, config.destination, out.warn)
     const { tracker } = deps
     const { gate: gateFor, loreFor, record, store, stopped, probe } = await wire(config, role, destination, out)
 
@@ -497,7 +503,8 @@ program
       const repo = opts.claim.replace(/^github:/, '').split('#')[0]!
       const [item] = (
         await tracker.search({ tracker: 'github', repo, query: `is:issue ${opts.claim.split('#')[1]}` })
-      ).filter((c) => c.id === opts.claim)
+      // GitHub answers with its own spelling of the repository's name, and ignores case in one it is given.
+      ).filter((c) => c.id.toLowerCase() === String(opts.claim).toLowerCase())
       if (item === undefined) throw new RoleError(`no open item ${opts.claim}`)
 
       // Naming an item skips triage — a person directing an Igor is exercising their own
@@ -633,7 +640,7 @@ program
 
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
-    const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
+    const { session, identity, deps } = await actAsApp(role, destination, config.destination, (line) => say(`! ${line}`))
     const { gate, loreFor, record, store, stopped, probe, appCredential } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
@@ -763,6 +770,10 @@ if (stale !== undefined) process.stderr.write(`! ${stale}\n`)
 try {
   await program.parseAsync()
 } catch (error) {
+  if (error instanceof StartError) {
+    process.stderr.write(`${error.message}\n`)
+    process.exit(error.exitStatus)
+  }
   if (
     error instanceof ConfigError ||
     error instanceof StoreError ||

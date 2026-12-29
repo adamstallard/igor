@@ -232,7 +232,7 @@ const why = (error: unknown): string => (error instanceof Error ? error.message 
  * status alone cannot tell a limit from a permission refusal. Read as a refusal, a limit would let
  * the discovery watermark move past an item a later cycle could have claimed.
  */
-function unanswered(error: unknown): boolean {
+export function unanswered(error: unknown): boolean {
   const status = (error as { status?: unknown } | undefined)?.status
   if (typeof status !== 'number') return true
   if (status === 403) return /rate limit/i.test(why(error))
