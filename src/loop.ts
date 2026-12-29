@@ -7,7 +7,7 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  complete, denialsFrom, execute, headlessClaude, transcriptPath, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { clearCured, lookAt, mismatchIn, openConditions, stillOpen, unreadIn, withheld, type Guard, type Standing } from './guard.js'
 import { handOffFrom, MISMATCH_MARKER, mismatchHandoff, type HandoffReason } from './handoff.js'
@@ -340,7 +340,7 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
-    ...(published === undefined ? {} : { artifact: published.artifact, caughtUp: published.caughtUp }),
+    ...published,
     // With no worker output, as after a clean merge, the run ran no command, so it is marked
     // `workerless` exactly as `execute` marks such a run: it observed no condition.
     ...(output === undefined ? { workerless: true as const } : {}),
@@ -360,7 +360,7 @@ interface Reached {
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
-  published?: { artifact: Artifact; caughtUp: boolean }
+  published?: { artifact: Artifact; caughtUp: boolean; namesTranscript?: true }
   /** The last claim verdict the run read. */
   verdict?: ClaimVerdict
 }
@@ -407,7 +407,11 @@ async function runClaimedItem(
     name: codeHost.name,
     produce: async (request) => {
       const artifact = await codeHost.produce(request)
-      reached.published = { artifact, caughtUp: false }
+      reached.published = {
+        artifact,
+        caughtUp: false,
+        ...(request.body.includes(transcriptPath(candidate)) ? { namesTranscript: true } : {}),
+      }
       return artifact
     },
     resolve: async (request) => {
@@ -420,8 +424,9 @@ async function runClaimedItem(
       return sha
     },
     catchUp: (request) => codeHost.catchUp(request),
+    dropLines: (repo, artifact, text) => codeHost.dropLines(repo, artifact, text),
   }
-  const execution = await execute(trees, tracker, recording, candidate, role, {
+  const ran = await execute(trees, tracker, recording, candidate, role, {
     ...options,
     ...(options.lore === undefined ? {} : { lore: options.lore }),
     // The worker must authenticate as the seat the gate chose, so its token is passed by name
@@ -451,6 +456,8 @@ async function runClaimedItem(
       return out
     },
   })
+  const execution: ExecutionResult =
+    reached.published?.namesTranscript === true ? { ...ran, namesTranscript: true } : ran
   reached.result = execution
 
   switch (execution.outcome) {

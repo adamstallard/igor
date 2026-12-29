@@ -1,4 +1,4 @@
-import type { Candidate } from './adapter.js'
+import type { Candidate, CodeHost } from './adapter.js'
 import type { Config } from './config.js'
 import type { Role } from './role.js'
 import type { Gate } from './budget.js'
@@ -11,9 +11,9 @@ import {
 } from './conditions.js'
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
-import { recordExecution } from './execute.js'
+import { recordExecution, transcriptPath } from './execute.js'
 import { visibilityOf } from './github.js'
-import { withheld, type Guard } from './guard.js'
+import { mayNameTranscript, withheld, type Guard } from './guard.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -77,6 +77,7 @@ export async function wire(
   config: Config,
   role: Role,
   destination: string,
+  codeHost: Pick<CodeHost, 'dropLines'>,
   out: Reporter = QUIET,
   sweep: SweepOptions = {},
 ): Promise<Wiring> {
@@ -140,7 +141,11 @@ export async function wire(
 
     // Named in a pull request only where the store is public. Unknown visibility discloses
     // nothing, which is the side to be wrong on.
-    store: { destination, isPublic: config.publicStore === true },
+    store: {
+      destination,
+      isPublic: config.publicStore === true,
+      mayHold: (repos) => mayNameTranscript(guard, repos),
+    },
 
     gate: async () => {
       await settled()
@@ -275,6 +280,11 @@ export async function wire(
           seat,
           warnOnly(`could not capture the refusal envelope from ${item.id}`),
         ).catch(warnOnly(`could not record the run of ${item.id}`))
+        const { artifact, namesTranscript } = execution
+        if (content === 'keep' || artifact === undefined || namesTranscript !== true) return
+        await codeHost
+          .dropLines(item.repo, artifact, transcriptPath(item))
+          .catch(warnOnly(`${artifact.url} names a transcript that was not written, and it could not be edited`))
       }
       const written = write()
       pending.add(written)

@@ -8,6 +8,7 @@ import { tempDir } from './tmp.js'
 /** One start of the real command: what GitHub answers, the log on the state branch, and what was done. */
 const world = vi.hoisted(() => ({
   dir: '', answers: {} as Record<string, unknown>, log: [] as Record<string, unknown>[], read: [] as string[], did: [] as string[],
+  ran: () => ({}) as Record<string, unknown>,
 }))
 
 vi.mock('../src/config.js', async (a) => ({
@@ -49,7 +50,7 @@ vi.mock('../src/loop.js', async (a) => ({
   planCycle: async () => { throw new Error('the cycle began') },
   runItem: async (_deps: unknown, item: { id: string }) => {
     world.did.push(`claimed ${item.id}`)
-    return { outcome: 'lost', reason: 'r', spoke: true, cures: [], costUsd: 0 }
+    return { outcome: 'lost', reason: 'r', spoke: true, cures: [], costUsd: 0, ...world.ran() }
   },
 }))
 vi.mock('../src/github-adapter.js', async (a) => {
@@ -65,7 +66,13 @@ vi.mock('../src/github-adapter.js', async (a) => {
       return 'u'
     }
   }
-  return { ...actual, GitHubTracker: T }
+  class H extends actual.GitHubCodeHost {
+    override async dropLines() {
+      world.did.push('edited the body')
+      throw new Error('Bad gateway')
+    }
+  }
+  return { ...actual, GitHubTracker: T, GitHubCodeHost: H }
 })
 
 const payroll = { tracker: 'github', repo: 'acme/web', query: 'is:issue repo:acme/payroll' }
@@ -104,6 +111,7 @@ beforeEach(() => {
   world.log = []
   world.read = []
   world.did = []
+  world.ran = () => ({})
 })
 
 describe('an open visibility condition when a process starts', () => {
@@ -180,6 +188,23 @@ describe('an item a person names with --claim', () => {
       exit: 1, said: 'not claiming github:acme/payroll#12: the visibility of acme/payroll could not be read: Bad gateway\n',
     })
     expect(world.did).toEqual([])
+  })
+
+  // The edit is the one that takes a withheld transcript's path out of the pull request.
+  // @scenario visibility-guard: GitHub does not take the edit for an item a person named
+  it('has its pull request named where that points at a transcript not written and cannot be edited', async () => {
+    const url = 'https://github.com/acme/payroll/pull/9'
+    world.ran = () => {
+      world.answers = { 'acme/payroll': 'private' }
+      const artifact = { kind: 'pull-request', ref: '#9', url }
+      return { outcome: 'produced', execution: { outcome: 'produced', reason: 'r', changed: [], refusals: [], transcript: 't', artifact, namesTranscript: true } }
+    }
+    const { said } = await igor(claim, { web })
+    expect(world.did).toEqual(['claimed github:acme/payroll#12', 'edited the body'])
+    expect(said).toContain(`${url} names a transcript that was not written, and it could not be edited: Bad gateway`)
+    const opened = world.log.filter((r) => r['kind'] === 'check')
+    expect(opened).toEqual([expect.objectContaining({ key: 'repo:acme/payroll:visibility', met: true })])
+    expect(opened[0]).not.toHaveProperty('source')
   })
 
   it('is claimed where its repository is as visible as the store', async () => {

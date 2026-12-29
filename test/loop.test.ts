@@ -99,6 +99,7 @@ function deps(opts: {
       asked.push(r)
       return answers.shift() ?? { outcome: 'already-current' }
     },
+    dropLines: async () => {},
     resolve: async (r): Promise<string> => {
       resolved.push(r)
       return 'resolvedsha'
@@ -652,7 +653,7 @@ describe('what the run is given reaches the worker and the artifact', () => {
     await runItem(d, candidate(), role(), 'igor-bot', {
       ...noWait,
       worker: async () => ({ result: 'Rewrote the parser. '.repeat(60), total_cost_usd: 0.02 }),
-      store: { destination: 'acme/lore', isPublic: true },
+      store: { destination: 'acme/lore', isPublic: true, mayHold: async () => true },
     })
     expect(produced[0]?.body).toContain('https://github.com/acme/lore/blob/igor-state/')
   })

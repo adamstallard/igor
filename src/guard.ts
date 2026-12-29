@@ -170,6 +170,16 @@ export async function withheld(
 }
 
 /**
+ * Whether a pull request may name the transcript of a run whose content comes from `repos`: only
+ * where `withheld` would return none of them. This one opens no condition: the `withheld` that runs
+ * before the run's records are written does.
+ */
+export async function mayNameTranscript(guard: Pick<Guard, 'store' | 'read'>, repos: readonly string[]): Promise<boolean> {
+  const look = await lookAt(guard, repos)
+  return repos.every((repo) => look.standing(repo) === 'works')
+}
+
+/**
  * Clears, at a start, each condition no later read can be relied on to clear: one whose source no
  * role has, and one opened on an item no source returned. `sources` holds the key of every source of
  * every role, so call this only where every role's file loads. Call it only after the start check

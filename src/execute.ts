@@ -77,6 +77,8 @@ export interface ExecutionResult {
   artifact?: Artifact
   /** Whether `artifact` was brought up to date rather than opened by this run. */
   caughtUp?: boolean
+  /** Set where this run gave `artifact` a body that names the run's transcript. */
+  namesTranscript?: true
   /**
    * Set only where a worker was handed a conflict and resolved it. Absent on a catch-up whose
    * merge came out clean: claiming a resolution there would claim work nobody did.
@@ -1155,6 +1157,11 @@ export interface TranscriptStore {
   destination: string
   /** Whether it may be named in a pull request anyone can read. */
   isPublic: boolean
+  /**
+   * Reads the visibility of the store and of each of `repos` anew, and says whether a transcript with
+   * those repositories' content may be written to the store.
+   */
+  mayHold: (repos: readonly string[]) => Promise<boolean>
 }
 
 /**
@@ -1163,9 +1170,9 @@ export interface TranscriptStore {
  * store's name is itself what must not be disclosed. The path is printed either way, because
  * the only repository it names is the one being worked, which the reader is already looking at.
  */
-function transcriptPointer(candidate: Candidate, store?: TranscriptStore): string {
+export function transcriptPointer(candidate: Candidate, store: Pick<TranscriptStore, 'destination' | 'isPublic'>): string {
   const path = transcriptPath(candidate)
-  if (store?.isPublic === true) {
+  if (store.isPublic) {
     const url = `https://github.com/${store.destination}/blob/${STATE_BRANCH}/${path}`
     return `_Full transcript: [\`${path}\`](${url})._`
   }
@@ -1175,12 +1182,11 @@ function transcriptPointer(candidate: Candidate, store?: TranscriptStore): strin
   )
 }
 
-export function prBody(
-  linkage: string,
-  transcript: string,
-  candidate: Candidate,
-  store?: TranscriptStore,
-): string {
+/**
+ * A body too long to give whole is cut and ends in `pointer`, the line saying where the full
+ * transcript is. Leave `pointer` out where the body may name no transcript.
+ */
+export function prBody(linkage: string, transcript: string, pointer?: string): string {
   const summary = stripLinkage(transcript, linkage)
   if (summary.length <= PR_BODY_LIMIT) {
     return summary === '' ? linkage : `${linkage}\n\n${summary}`
@@ -1189,7 +1195,7 @@ export function prBody(
   const cut = summary.slice(0, PR_BODY_LIMIT)
   const atSentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'))
   const kept = atSentence > PR_BODY_LIMIT / 2 ? cut.slice(0, atSentence + 1) : cut.trimEnd()
-  return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
+  return [linkage, kept, ...(pointer === undefined ? [] : [pointer])].join('\n\n')
 }
 
 export interface ExecuteOptions {
@@ -2025,12 +2031,18 @@ export async function execute(
     // `artifact` is undefined here (a catch-up took the resolution path above), so the tree was
     // cloned at no ref, the default branch.
     const baseSha = await tree.head?.()
+    // The store's and the repository's visibility are read here, just before publishing, because
+    // either can have changed while the worker ran.
+    const pointer =
+      options.store !== undefined && (await options.store.mayHold([candidate.repo]))
+        ? transcriptPointer(candidate, options.store)
+        : undefined
     const opened = await codeHost.produce({
       repo: candidate.repo,
       branch: branchFor(role, candidate, options.branchPrefix),
       ...(baseSha === undefined ? {} : { baseSha }),
       title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
+      body: prBody(linkage, transcript, pointer),
       files,
       deletions,
       reviewers: lost ? [] : role.reviewers,

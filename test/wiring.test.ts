@@ -74,7 +74,7 @@ const denied = (command: string): Denial => ({ tool: 'Bash', command, cure: 'rol
 
 describe('a command the sandbox refused reaches the operator', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(config, role, 'o/r', { dropLines: async () => {} }, out, { root: tempDir('igor-wiring-test-') })
 
   it('says the command and the cure key', async () => {
     const { out, denials } = reporter()
@@ -122,7 +122,7 @@ describe('a command the sandbox refused reaches the operator', () => {
 
 describe('a run that could not be recorded is said out loud', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(config, role, 'o/r', { dropLines: async () => {} }, out, { root: tempDir('igor-wiring-test-') })
 
   it('names the item and what the state branch said', async () => {
     // The record is the numerator a seat's capacity is derived from, so one dropped in silence
@@ -164,7 +164,7 @@ describe('the gate both commands go through', () => {
 
   const gateFor = async () => {
     const { out, warned } = reporter()
-    const wiring = await wire({ ...config, budget } as unknown as Config, role, 'o/r', out, {
+    const wiring = await wire({ ...config, budget } as unknown as Config, role, 'o/r', { dropLines: async () => {} }, out, {
       root: tempDir('igor-wiring-test-'),
     })
     return { gate: await wiring.gate(), warned }

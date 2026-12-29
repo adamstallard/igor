@@ -470,7 +470,7 @@ program
     }
     const { identity, deps, sources } = await actAsApp(role, destination, config.destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, probe, guard } = await wire(config, role, destination, out)
+    const { gate: gateFor, loreFor, record, store, stopped, probe, guard } = await wire(config, role, destination, deps.codeHost, out)
     if (opts.plan !== true) await clearAtStart(guard, sources, out.warn)
 
     const work = async (item: Candidate, directed = false, since?: string) => {
@@ -686,7 +686,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps, sources } = await actAsApp(role, destination, config.destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, probe, appCredential, guard } = await wire(config, role, destination, {
+    const { gate, loreFor, record, store, stopped, probe, appCredential, guard } = await wire(config, role, destination, deps.codeHost, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })

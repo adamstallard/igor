@@ -222,6 +222,16 @@ export async function openPullRequest(
   return { number: pr.number, url: pr.html_url }
 }
 
+/** A pull request's body as it now stands. GitHub answers an empty one with null. */
+export async function pullRequestBody(repo: string, number: number): Promise<string> {
+  const pr = await gh<{ body: string | null }>(['api', `repos/${repo}/pulls/${number}`])
+  return pr.body ?? ''
+}
+
+export async function setPullRequestBody(repo: string, number: number, body: string): Promise<void> {
+  await gh(['api', `repos/${repo}/pulls/${number}`, '--method', 'PATCH', '--input', '-'], JSON.stringify({ body }))
+}
+
 /**
  * Assigns and reports who was actually assigned. GitHub accepts a request naming a
  * non-collaborator and silently drops them, so the caller has to read the result back rather

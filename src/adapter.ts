@@ -313,6 +313,9 @@ export interface CodeHost {
 
   /** Puts a resolved merge on the artifact's existing branch, so its review survives. */
   resolve(request: ResolutionRequest): Promise<string>
+
+  /** Takes each line holding `text` out of a published artifact's body, leaving the rest as it now stands. */
+  dropLines(repo: string, artifact: Artifact, text: string): Promise<void>
 }
 
 export class AdapterError extends Error {}

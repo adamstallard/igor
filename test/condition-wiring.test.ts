@@ -47,7 +47,7 @@ const config = {
 } as unknown as Config
 const role = { name: 'web', seat: 'pool:eng' } as unknown as Role
 const quiet = { say: () => {}, warn: () => {} }
-const wiring = () => wire(config, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
+const wiring = () => wire(config, role, 'o/state', { dropLines: async () => {} }, quiet, { root: tempDir('igor-condition-wiring-') })
 
 /** A row as old as `minutes`, stamped from the real clock, since the gate reads the real clock. */
 const row = (minutes: number, over: Partial<SpendRecord>): Record<string, unknown> => ({

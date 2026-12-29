@@ -97,6 +97,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
       caughtUp.push(r)
       return answers.shift() ?? { outcome: 'already-current' }
     },
+    dropLines: async () => {},
     resolve: async (): Promise<string> => 'resolvedsha',
   }
   let provisions = 0

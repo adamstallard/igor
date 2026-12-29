@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Candidate, Comment, Tracker } from '../src/adapter.js'
+import type { ArtifactRequest, Candidate, CodeHost, Comment, Tracker } from '../src/adapter.js'
 import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import type { Config } from '../src/config.js'
 import { fingerprint, noteHandoff } from '../src/deferred.js'
@@ -8,7 +8,7 @@ import type { ExecutionResult } from '../src/execute.js'
 import type { CycleOptions, CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { Visibility } from '../src/visibility.js'
-import type { ChangedFile } from '../src/worktree.js'
+import type { ChangedFile, TreeProvider } from '../src/worktree.js'
 import { stubGuard } from './support/guard.js'
 import { tempDir } from './tmp.js'
 
@@ -42,9 +42,9 @@ vi.mock('../src/github.js', async (a) => ({
 }))
 
 const { wire } = await import('../src/wiring.js')
-const { withheld } = await import('../src/guard.js')
+const { mayNameTranscript, withheld } = await import('../src/guard.js')
 const { triageBatch } = await import('../src/triage.js')
-const { dropDeferred, planCycle, recordDecisions } = await import('../src/loop.js')
+const { dropDeferred, planCycle, recordDecisions, runItem } = await import('../src/loop.js')
 
 const outage = Object.assign(new Error('Bad gateway (HTTP 502)'), { status: 502 })
 const SECRET = 'the payroll table'
@@ -63,10 +63,12 @@ const role = {
 } as unknown as Role
 const config = { destination: '/lore', reviewers: [], experts: [], publicStore: true, budget: { seats: [], pools: [] }, conditions: CONDITION_DEFAULTS }
 
-/** What the reporter was told. */
+/** The warnings the reporter was given, and the edits asked of the code host. */
 const warned: string[] = []
-const wiring = (warn: (line: string) => void = (l) => void warned.push(l)) =>
-  wire(config as unknown as Config, role, 'acme/lore', { say: () => {}, warn }, { root: tempDir('igor-writes-') })
+const dropped: unknown[][] = []
+const host = { dropLines: async (...args: unknown[]): Promise<void> => void dropped.push(args) }
+const wiring = (codeHost: Pick<CodeHost, 'dropLines'> = host, warn: (line: string) => void = (l) => void warned.push(l)) =>
+  wire(config as unknown as Config, role, 'acme/lore', codeHost, { say: () => {}, warn }, { root: tempDir('igor-writes-') })
 
 const ran = (over: Partial<ExecutionResult> = {}): ExecutionResult => ({
   outcome: 'produced', reason: `did ${SECRET}`, changed: [{ path: 'src/payroll.ts', kind: 'modified', content: 'x' }] as ChangedFile[], refusals: [],
@@ -78,7 +80,7 @@ const opened = () => rows.filter((r) => r.row['kind'] === 'check').map((r) => [r
 beforeEach(() => {
   files.clear()
   appending = async () => {}
-  for (const list of [rows, warned]) list.length = 0
+  for (const list of [rows, warned, dropped]) list.length = 0
   for (const repo of Object.keys(seen)) delete seen[repo]
 })
 
@@ -165,7 +167,7 @@ describe("a run's records", () => {
     appending = async (row) => {
       if (row['kind'] === 'check') throw new Error('no push')
     }
-    const { record } = await wiring(() => { throw new Error('EPIPE') })
+    const { record } = await wiring(host, () => { throw new Error('EPIPE') })
     await record(item(), ran(), 'fleet')
     expect(ledger()).toHaveLength(1)
   })
@@ -203,6 +205,7 @@ describe('content that comes from the repository a comment stands in', () => {
     const guard = stubGuard({ 'acme/billing': 'private' })
     expect([...(await withheld(guard, [item()], ['acme/billing']))]).toEqual(['acme/billing'])
     expect(guard.rows).toEqual([])
+    expect(await mayNameTranscript(guard, ['acme/web', 'acme/billing'])).toBe(false)
   })
 
   // @scenario visibility-guard: The comment's repository gives no answer
@@ -389,5 +392,91 @@ describe("a cycle's triage decisions", () => {
     const report = await planCycle({ tracker, guard: stubGuard(), destination: 'acme/lore' } as never, role, { identity: 'igor-web[bot]' })
     expect(report.failures).toHaveLength(2)
     expect(report.ownWords).toEqual(['github: could not read comments, so 1 item(s) wait for the next cycle'])
+  })
+})
+
+describe('the transcript path in a pull request', () => {
+  /** Runs the real `runItem` with the wired store, then records its result as `igor run` and `igor serve` do. */
+  async function publish(codeHost: Pick<CodeHost, 'dropLines'> = host, published: () => void = () => {}) {
+    const bodies: string[] = []
+    const { store, record } = await wiring(codeHost)
+    const tracker = {
+      name: 'github', holder: 'igor:web', holderField: { holds: 'list', distinctFromAssignee: true }, identity: async () => 'igor-web[bot]',
+      linkage: () => 'Closes #12', claim: async () => true, release: async () => true, report: async () => 'url', commentsSince: async () => [],
+      verifyClaim: async () => ({ status: 'held' }), holderSetBy: async () => undefined,
+    } as unknown as Tracker
+    const trees = {
+      name: 'fake',
+      provision: async () => ({
+        path: tempDir('igor-writes-tree-'), outbox: tempDir('igor-writes-outbox-'), repo: 'acme/web',
+        changes: async () => [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }], release: async () => {},
+      }),
+    } as unknown as TreeProvider
+    const code = {
+      name: 'fake',
+      produce: async (r: ArtifactRequest) => {
+        bodies.push(r.body)
+        published()
+        return { kind: 'pull-request' as const, ref: '#9', url: 'https://github.com/acme/web/pull/9' }
+      },
+    } as unknown as CodeHost
+    const run = await runItem({ tracker, codeHost: code, trees }, item(), role, 'igor-web[bot]', {
+      claim: { wait: async () => {} }, store, worker: async () => ({ result: 'Rewrote the parser. '.repeat(60), total_cost_usd: 0.02 }),
+    })
+    await record(item(), run.execution!, 'fleet')
+    return { body: bodies[0]!, run }
+  }
+  const madePrivate = () => {
+    seen['acme/web'] = 'private'
+  }
+
+  it('is there where the transcript is written, and is left there', async () => {
+    const { body } = await publish()
+    expect(body).toContain(PATH)
+    expect(files.has(PATH)).toBe(true)
+    expect(dropped).toEqual([])
+  })
+
+  // The store is already too visible, or unread, when the run publishes.
+  // @scenario visibility-guard: A pull request from a withheld run names no transcript
+  // @scenario visibility-guard: A read just before publishing is not answered
+  it.each<[string, Visibility | Error]>([['finds a mismatch', 'private'], ['is not answered', outage]])(
+    'is not named where the read just before publishing %s, and no condition opens yet',
+    async (_what, answer) => {
+      seen['acme/web'] = answer
+      let before = -1
+      const { body } = await publish(host, () => {
+        before = rows.length
+      })
+      expect(body).toMatch(/^Closes #12\n\nRewrote the parser\./)
+      expect(body).not.toMatch(/transcript|igor-state/i)
+      expect(before).toBe(0)
+      expect(dropped).toEqual([])
+    },
+  )
+
+  // The write is that of the run's records, which comes after the pull request.
+  // @scenario visibility-guard: A repository made private between publishing and the write
+  it('is taken out of the body where the transcript is then withheld', async () => {
+    const { body } = await publish(host, madePrivate)
+    expect(body).toContain(PATH)
+    expect(files.size).toBe(0)
+    expect(dropped).toEqual([['acme/web', { kind: 'pull-request', ref: '#9', url: 'https://github.com/acme/web/pull/9' }, PATH]])
+    expect(warned).toEqual([])
+  })
+
+  // @scenario visibility-guard: GitHub does not take the edit
+  it('is reported, after one try, where the edit fails, with the records as they would be', async () => {
+    let tries = 0
+    const failing = { dropLines: async () => { tries += 1; throw outage } }
+    const { run } = await publish(failing, madePrivate)
+    expect(tries).toBe(1)
+    expect(warned).toEqual([
+      'https://github.com/acme/web/pull/9 names a transcript that was not written, and it could not be edited: Bad gateway (HTTP 502)',
+    ])
+    expect(run.outcome).toBe('produced')
+    expect(ledger()).toEqual([expect.objectContaining({ outcome: 'produced', costUsd: 0.02 })])
+    expect(ledger()[0]).not.toHaveProperty('transcript')
+    expect(files.size).toBe(0)
   })
 })

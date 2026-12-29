@@ -1,8 +1,8 @@
-import { chmodSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { actAs } from '../src/gh.js'
-import { GitHubTracker } from '../src/github-adapter.js'
+import { GitHubCodeHost, GitHubTracker } from '../src/github-adapter.js'
 import { visibilityOf } from '../src/github.js'
 import { mismatch, type Visibility } from '../src/visibility.js'
 import { tempDir } from './tmp.js'
@@ -84,5 +84,32 @@ describe("an item's repository", () => {
       ['github:acme/web#1', 'acme/web'],
       ['github:acme/payroll#2', 'acme/payroll'],
     ])
+  })
+})
+
+describe('taking a transcript path out of a pull request', () => {
+  const pr = { kind: 'pull-request' as const, ref: '#9', url: 'https://github.com/acme/web/pull/9' }
+  const PATH = 'transcripts/github/acme/web/12.md'
+  /** Answers a read with `body` and keeps what an edit sends. */
+  const holding = (body: string | null): string => {
+    const dir = tempDir('igor-drop-lines-')
+    writeFileSync(join(dir, 'pr.json'), JSON.stringify({ body }))
+    ghRunning(
+      `[ "$2" = repos/acme/web/pulls/9 ] || exit 1\n` +
+        `if [ "$3" = --method ] && [ "$4" = PATCH ]; then cat > ${dir}/sent; echo '{}'; else cat ${dir}/pr.json; fi`,
+    )
+    return join(dir, 'sent')
+  }
+
+  it('removes the line that names it, and keeps what somebody has written since', async () => {
+    const sent = holding(`Closes #12\r\n\r\nAn edit.\r\n\r\n_Full transcript: [\`${PATH}\`](https://x/${PATH})._`)
+    await new GitHubCodeHost().dropLines('acme/web', pr, PATH)
+    expect(JSON.parse(readFileSync(sent, 'utf8'))).toEqual({ body: 'Closes #12\r\n\r\nAn edit.' })
+  })
+
+  it.each(['Closes #12', null])('edits nothing where the body names it no more: %j', async (body) => {
+    const sent = holding(body)
+    await new GitHubCodeHost().dropLines('acme/web', pr, PATH)
+    expect(existsSync(sent)).toBe(false)
   })
 })

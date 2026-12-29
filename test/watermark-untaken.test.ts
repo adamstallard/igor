@@ -53,6 +53,7 @@ function deps(found: Candidate[], claim: (c: Candidate) => Promise<boolean> = as
     name: 'github',
     produce: async (): Promise<Artifact> => ({ kind: 'pull-request', ref: '#9', url: 'u' }),
     catchUp: async () => ({ outcome: 'already-current' }),
+    dropLines: async () => {},
     resolve: async () => 'sha',
   }
   const trees: TreeProvider = {

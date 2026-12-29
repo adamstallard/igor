@@ -27,6 +27,8 @@ import {
   defaultBranch,
   mergeIntoBranch,
   openPullRequest,
+  pullRequestBody,
+  setPullRequestBody,
   requestReviewers,
 } from './github.js'
 
@@ -721,5 +723,13 @@ export class GitHubCodeHost implements CodeHost {
       request.deletions,
       request.message,
     )
+  }
+
+  async dropLines(repo: string, artifact: Artifact, text: string): Promise<void> {
+    const number = Number(artifact.ref.replace(/^#/, ''))
+    // Read first, because somebody may have edited the body since it was published.
+    const lines = (await pullRequestBody(repo, number)).split('\n')
+    const kept = lines.filter((line) => !line.includes(text))
+    if (kept.length < lines.length) await setPullRequestBody(repo, number, kept.join('\n').trimEnd())
   }
 }
