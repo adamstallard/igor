@@ -67,6 +67,11 @@
       well as the source's, because #99 stops carrying an item under a source's key once that
       source's query no longer returns it. `discover` already returns the search as a result with a
       key of its own, so check that #99's code carries the item under both keys, and add no list
+- [ ] 1.7 Once #99 (`structured-failure-record`) has merged: a cycle whose waiting-item search reached
+      GitHub's limit of 1,000 results reports among its failures that it did, because the closes and
+      the answers on the items past the limit go unseen. #99 adds `onCutOff`, a function that `search`
+      is passed and calls where it reached that limit. Pass one to the waiting-item search as well, and add the
+      failure to the cycle's report when it is called. Test a cycle at the limit and one below it
 
 ## 2. Asking, and deferring
 
