@@ -259,7 +259,7 @@
       `comment` in its `allow` answers no mention, since *A mention the role would handle*
       counts no mention as one such a role would handle
 - [ ] 3.2 A mention from someone with write access gets past triage's skips of held,
-      in-flight and closed items, bypasses the lane and the model stage, and is recorded as a
+      in-flight and closed items. It also bypasses triage's deferral gate, the lane and the model stage, and is recorded as a
       skip of work, with why
 - [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post
       anything, and hands its reply to the loop, which posts it through the adapter (8.1); the loop
@@ -338,12 +338,14 @@
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
       it. On such
       a stop, post nothing and have the run's row record the mention answered, since the stop tells
-      the Igor to leave the item's work, answering included; where that read fails, post nothing
+      the Igor to leave the item's work, answering included. Also mark that row as ended by a stop: `stuck-conditions`' *A run row
+      marked as ended by a stop counts as nothing* requires the mark for a person's stop too. Where that read fails, post nothing
       and have the row record the mention waiting. A run that failed because its seat's budget ran out,
+      one whose worker was ended because its seat's file was removed,
       or a run on a condition's probe item (the item a role stopped by a `stuck-conditions`
       condition takes to test whether the condition's fault is gone) that failed on that fault, posts no failure reply,
       and its row records the mention waiting; one that failed for any other reason, such as an
-      unset seat token, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
+      unset seat token, or a worker killed for producing no event for too long or at its time ceiling before it reported its result, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
       stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is
       unset`, as *A fixed-text reply names no cure key* says, and otherwise only as `a run failed`. In neither case quote the failure's own words,
       which can carry a cure key, a refused command or a host path.

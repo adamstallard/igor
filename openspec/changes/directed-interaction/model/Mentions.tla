@@ -438,9 +438,10 @@ NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 \* - *Conversation is bounded by budget, not by a count of exchanges*: "wait
 \*   for room";
 \* - *One requester's answers are bounded by spend*: "SHALL be answered
-\*   later". A run that fails on anything but a spent seat budget replies that
-\* it could not answer; the model represents that as an ordinary Reply, so
-\* "answered" covers it. A probe run that meets its own condition's fault
+\*   later". A run that fails replies that it could not answer, unless its
+\* seat's budget is spent or its seat file is removed; the model treats a
+\* removed file as a spent budget. It represents the reply as an ordinary
+\* Reply, so "answered" covers it. A probe run that meets its own condition's fault
 \* posts no reply and leaves its mention held; the model has no conditions,
 \* so that mention is answered later as one held for a spent seat is.
 EveryWriterAnswered ==

@@ -107,6 +107,10 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
+*An answer runs no commands on code from a fork or a bot* has the run check who wrote each commit, so
+it runs none where a pull request holds more than the 250 commits GitHub lists. That number is
+documented, not measured: the listing "[lists a maximum of 250
+commits](https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request)".
 Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run keeps it from posting only when the run reads for the stop at its end, which is acceptable
 only if such runs are short. Task 3.3g measures how long they last once they exist. If the
 longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a

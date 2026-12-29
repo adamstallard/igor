@@ -9,10 +9,11 @@ Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
+Builds on: item-comments (adamstallard/igor#290)
 
 Every change the `Builds on:` lines above name is ahead of this one in the order the open changes archive in.
 
-#228, #174, #242, #143, #171, #220 and #100 add or rewrite requirements, terms or fields this change
+#228, #174, #242, #143, #171, #220, #100 and #290 add or rewrite requirements, terms or fields this change
 cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three
 are listed because another listed change needs them applied first: #175 for #242, #113 for #171,
 and #82 for #220.
@@ -151,9 +152,8 @@ Explicitly out of scope:
 
 - `directed-interaction`: learning it was addressed through a mentions source; replying to
   people with write access on the artifact and to no one else; treating everything ingested as
-  data; bounding conversation by budget rather than by a count; asking the mention's author rather
-  than guessing at an unclear request; and answering, with no claim, on items that triage would
-  not take on as work.
+  data; bounding conversation by budget rather than by a count; and answering, always with no claim,
+  even on items that triage would not take on as work.
 
 ### Modified Capabilities
 
@@ -164,7 +164,9 @@ Explicitly out of scope:
 - `role-config`: a role file accepts each key another requirement declares for role files, merged
   by the kind that requirement names, in place of one list of every key. This change declares
   `conversation_share` and `requester_share` in `directed-interaction`.
-
+- `stuck-conditions`: a condition, which stops a role's or a seat's runs after a fault recurs, also
+  governs answer-only runs, though they claim nothing. A condition about a refused command is the
+  exception: it stops no answer-only run, and such a run's refusals do not help open it.
 
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and posts replies in which no
@@ -173,7 +175,7 @@ Explicitly out of scope:
 ## Impact
 
 - Expands what an Igor writes to shared surfaces from claims and status to replies, so the
-  budget bounds what they cost. What bounds the noise on GitHub is open (`design.md`, Open).
+  budget bounds what they cost. What bounds the number of comments on GitHub is open ([#254](https://github.com/adamstallard/igor/issues/254)).
 - Introduces the only path by which an outsider can influence an Igor, which is why the
   authority rule is framed as "gains them nothing they could not already do" rather than as
   detection.

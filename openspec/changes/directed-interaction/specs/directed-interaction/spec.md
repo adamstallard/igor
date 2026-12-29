@@ -574,13 +574,12 @@ run ends* gives the mention. A run whose process died or stopped its workers may
 
 What ended an answer-only run SHALL decide what it posts and its mention's state:
 
-|What ended the run|Posts|Mention|
+|Ended by|Posts|Mention|
 |-|-|-|
-|its process ending, or stopping it|nothing|waiting|
+|the serving process dying, or stopping its workers|nothing|waiting|
 |a `work-claiming` stop|nothing|answered|
-|a condition's stop, or a failed read for any stop|nothing|waiting|
-|its seat's budget running out|nothing|waiting|
-|a condition's fault, met by its probe|nothing|waiting|
+|a condition's stop, its fault in its probe's run, or a failed read for either stop|nothing|waiting|
+|its seat's budget spent or file removed|nothing|waiting|
 |another failure|failure reply|answered|
 |its answer|answer|answered|
 |a failed post|nothing|unanswerable|
@@ -599,6 +598,22 @@ What ended an answer-only run SHALL decide what it posts and its mention's state
 - **WHEN** an answer-only run's read of its item for a stop, just before it posts its reply, fails
 - **THEN** the run posts nothing and writes a run row recording the mention waiting; the row counts
   the run's spend, and a new run answers the mention later
+
+#### Scenario: A removed seat file leaves the mention waiting
+
+- **WHEN** a pull of the lore checkout removes the file of the seat an answer-only run is using, and
+  the process ends the run's worker
+- **THEN** the run posts nothing, an exception to the handoff of `seat-budget`'s *A removed seat file
+  always takes effect*, since the run holds no claim to give back
+- **AND** its row records the mention waiting, and a new run answers the mention once the role has a
+  seat it can spend
+
+#### Scenario: A worker killed for silence or length gets the failure reply
+
+- **WHEN** an answer-only run's worker is killed under `task-execution`, for producing no event for
+  too long or at its time ceiling, before it reported its result
+- **THEN** the table's "another failure" applies: the run posts the failure reply, and its row
+  records the mention answered
 
 ### Requirement: A mention whose run a condition ends waits for a new run
 
@@ -661,8 +676,9 @@ The failure reply that *How an answer-only run ends* gives a failed run SHALL sa
 
 #### Scenario: A failed run says so once
 
-- **WHEN** a run answering a mention fails for a reason other than its seat's spent budget or the
-  fault of a condition it is probing, and neither a stop nor a condition ends it before it replies
+- **WHEN** a run answering a mention fails for a reason other than its seat's spent budget, its
+  seat file's removal or the fault of a condition it is probing, and no stop, no failed read
+  for one and no condition ends it before it replies
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
