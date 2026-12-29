@@ -60,13 +60,20 @@ export type HandoffReason =
       detail: string
       cures?: readonly string[]
       /**
-       * What happens to the item next, where that is not "nothing until somebody answers". Absent
-       * means the default sentence, "It will not retry", which is true of every handoff the
-       * deferral record then holds. A caller whose item comes back unasked says so here, or the
-       * item carries a promise the next cycle breaks. On a directed handoff, `retry` and the
-       * default both read as the sentence saying how to hand the item over again.
+       * What the handoff says happens to the item next. Absent, it says "It will not retry": the
+       * item is deferred, and no cycle works it until somebody answers. The caller sets one of the
+       * others where the item can come back without an answer:
+       * - `retry`: the next cycle tries the item again.
+       * - `named`: a person named the item to `igor run --claim`, and can do so again. The handoff
+       *   promises no try by a cycle, because triage may have turned the item down before that, and
+       *   a run by name doesn't undo it.
+       * - `published`: a pull request stands, and the Igor updates it if it stops merging.
+       *
+       * Where a person handed the item over by adding the Igor's label (`directed`), the handoff
+       * says to add the label again instead. With `published`, it says to do so once the pull
+       * request has closed.
        */
-      next?: 'retry' | 'published'
+      next?: 'retry' | 'named' | 'published'
     }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
   | { kind: 'nothing-to-do'; detail: string }
@@ -313,7 +320,9 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
             ? relabel
             : reason.next === 'retry'
               ? 'It will try again next cycle'
-              : 'It will not retry'
+              : reason.next === 'named'
+                ? 'Running `igor run --claim` on it again retries it'
+                : 'It will not retry'
   const why =
     reason.kind === 'budget'
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
@@ -355,6 +364,8 @@ export interface HandoffOutcome {
   posted: boolean
   released: boolean
   text: string
+  /** The handoff comment's link, where it was posted and the tracker gave one. */
+  link?: string
   /** Why posting failed, when it did. The handoff exists for broken situations. */
   error?: string
 }
@@ -377,10 +388,11 @@ export async function handOff(
 ): Promise<HandoffOutcome> {
   const text = composeHandoff(role, candidate, handoff, now)
   let posted = false
+  let link: string | undefined
   let error: string | undefined
 
   try {
-    await tracker.report(candidate, text)
+    link = await tracker.report(candidate, text)
     posted = true
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
@@ -404,7 +416,7 @@ export async function handOff(
     await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
   }
 
-  return { posted, released, text, ...(error === undefined ? {} : { error }) }
+  return { posted, released, text, ...(link === undefined ? {} : { link }), ...(error === undefined ? {} : { error }) }
 }
 
 /**

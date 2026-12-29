@@ -728,11 +728,15 @@ An orphan branch specifically, sharing no history with `main`:
 Transcripts from task execution belong there too: durable machine output that has no business
 in `main`.
 
-Items handed back live there as well, in `deferred.json`. A handoff releases the claim and
-leaves no pull request, so nothing downstream stops the item returning — and the handoff
-comment itself lifts the item above the watermark, which is what makes it return. The record is
-what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
-handoff.
+Items handed back live there as well, in `deferred.json`. A handoff releases the claim and leaves no
+pull request, so nothing downstream stops the item returning — and the handoff comment itself lifts
+the item above the watermark, which is what makes it return. The record is what keeps the Igor quiet
+until a reply or an edit answers it, and losing it costs one repeated handoff. Once something
+answers, triage reads the answer. Where a role's triage then turns the item down, as on a reply of
+"no", nothing is posted, and the same record keeps the item deferred for that role until a later
+comment answers. An edit doesn't end that deferral, because it doesn't say to go ahead. Adding the
+Igor's label still starts work. Once the Igor has opened a pull request for the item, no "no" keeps
+the Igor from updating it, and neither does a handoff from before it was opened.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each

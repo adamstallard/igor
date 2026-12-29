@@ -25,6 +25,8 @@ export interface InFlight {
   ref: string
   url: string
   draft: boolean
+  /** When the pull request was opened, by the tracker's clock. */
+  createdAt: string
   /** Who opened it, so an Igor can tell its own artifact from one it must not touch. */
   author: string
   mergeable: Mergeability
@@ -134,9 +136,17 @@ export interface Comment {
   at: string
   body: string
   /**
-   * The kind of each name this comment's opening stop or go-ahead mentions: `igor` or `other`, as
-   * the surface resolved it. A name it could not resolve is missing, and so is every name in a
-   * comment that does not open with a stop or a go-ahead, which leaves the record empty.
+   * The comment's own link: the same string `report` returned when it was posted, so the two can be
+   * compared. Absent where the surface gives none.
+   */
+  link?: string
+  /** Set where the surface says a bot account posted it. */
+  bot?: true
+  /**
+   * For a comment that opens with a stop or a go-ahead: the kind of each name mentioned there,
+   * `igor` or `other`, as the surface resolved it. A name it could not resolve is missing. The record is empty in a
+   * comment that does not open with a stop or a go-ahead, and in one older than the `namesFrom` of
+   * the read that returned it.
    */
   accounts: Accounts
 }
@@ -189,14 +199,18 @@ export interface Tracker {
   verifyClaim(candidate: Candidate, as: string, since: string, options?: { liftable?: boolean }): Promise<ClaimVerdict>
 
   /**
-   * What has been said on an item since a moment, so the loop can ask whether anyone answered
-   * something it left. Distinct from `verifyClaim`, which reads comments to reach a verdict
+   * What has been said on an item since a moment, so the loop can ask whether anyone answered a
+   * comment the Igor left there. Distinct from `verifyClaim`, which reads comments to reach a verdict
    * and returns the verdict rather than the material.
    *
    * The comments arrive in creation order, which decides whether a go-ahead follows a stop where
    * the two share a timestamp.
+   *
+   * `namesFrom` is for a caller that looks for a stop or a go-ahead only in the newer part of what
+   * it reads: names are resolved only in comments created from then on. Resolving one can cost a
+   * request. Left out, names are resolved in every comment.
    */
-  commentsSince(candidate: Candidate, since: string): Promise<Comment[]>
+  commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]>
 
   /**
    * Says something on the item, and answers what the surface recorded — the posted comment's

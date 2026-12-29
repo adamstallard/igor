@@ -136,7 +136,7 @@ describe('pruning', () => {
   })
 
   it('caps the record and keeps the newest', () => {
-    const items = Object.fromEntries(Array.from({ length: 520 }, (_, i) => aged(`i${i}`, i / 100)))
+    const items = Object.fromEntries(Array.from({ length: 520 }, (_, i) => aged(`i${i}`, i / 100)).reverse())
     const kept = Object.keys(prune({ ...NO_DEFERRALS, items }, NOW).items)
     expect(kept).toHaveLength(500)
     expect(kept).toContain('i0')
