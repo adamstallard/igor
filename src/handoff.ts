@@ -1,4 +1,4 @@
-import { relabelSentence, stillHeld } from './claiming.js'
+import { commandSentence, relabelSentence, replySentence, stillHeld } from './claiming.js'
 import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
@@ -60,20 +60,10 @@ export type HandoffReason =
       detail: string
       cures?: readonly string[]
       /**
-       * What the handoff says happens to the item next. Absent, it says "It will not retry": the
-       * item is deferred, and no cycle works it until somebody answers. The caller sets one of the
-       * others where the item can come back without an answer:
-       * - `retry`: the next cycle tries the item again.
-       * - `named`: a person named the item to `igor run --claim`, and can do so again. The handoff
-       *   promises no try by a cycle, because triage may have turned the item down before that, and
-       *   a run by name doesn't undo it.
-       * - `published`: a pull request stands, and the Igor updates it if it stops merging.
-       *
-       * Where a person handed the item over by adding the Igor's label (`directed`), the handoff
-       * says to add the label again instead. With `published`, it says to do so once the pull
-       * request has closed.
+       * Set where the run's pull request is open. The Igor keeps that up to date with its base, so
+       * the handoff says so, and not that the Igor tries the item again next cycle.
        */
-      next?: 'retry' | 'named' | 'published'
+      published?: true
     }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
   | { kind: 'nothing-to-do'; detail: string }
@@ -89,6 +79,13 @@ export interface Handoff {
    * so the handoff says how to hand it over again in place of any promise that it comes back.
    */
   directed?: true
+  /**
+   * Set where a person named the item to `igor run --claim` and the run published nothing. The
+   * handoff then gives that command. Never set together with `directed`.
+   */
+  named?: boolean
+  /** Whether this handoff defers its item (`shouldDefer`), so that no cycle works it until a writer answers. */
+  deferred?: boolean
 }
 
 const MINUTE = 60_000
@@ -304,34 +301,38 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   // A directed item's hand-over is the label a person added, and the release that follows this
   // handoff removes it, so nothing brings the item back but the person: every tail says so.
   const relabel = relabelSentence(role).replace(/\.$/, '')
+  const command = commandSentence(role, candidate.id).replace(/\.$/, '')
+  // What a person does on or with the item to have it tried again. Undefined where no person has to.
+  const restart = directed
+    ? relabel
+    : handoff.named === true
+      ? command
+      : handoff.deferred === true
+        ? replySentence(role).replace(/\.$/, '')
+        : undefined
   const tail =
     reason.kind !== 'failure'
       ? undefined
       : reason.cures !== undefined && reason.cures.length > 0
         ? `Nothing about this item caused that — ${keys(reason.cures)} ` +
           `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
-          (directed ? `. ${relabel}` : ' — so it comes back to this rather than waiting for a reply')
-        : reason.next === 'published'
+          (restart === undefined ? ' — so it comes back to this rather than waiting for a reply' : `. ${restart}`)
+        : reason.published === true
           ? directed
             ? // Handing the item over again while the pull request is open changes nothing: a
               // hand-over waits for work in flight to close.
               `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
               `label again to have it try again`
             : 'What it published stands, and is caught up there if it stops merging'
-          : directed
-            ? relabel
-            : reason.next === 'retry'
-              ? 'It will try again next cycle'
-              : reason.next === 'named'
-                ? 'Running `igor run --claim` on it again retries it'
-                : 'It will not retry'
+          : (restart ?? 'It will try again next cycle')
+  const ending = restart === undefined ? '' : `. ${restart}`
   const why =
     reason.kind === 'budget'
-      ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
+      ? noCapacity(reason, now) + ending
       : reason.kind === 'nothing-to-do'
-        ? directed
-          ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`
-          : reason.detail
+        ? restart === undefined
+          ? reason.detail
+          : `${reason.detail.replace(/\.$/, '')}${ending}`
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
           `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
@@ -433,6 +434,8 @@ export async function handOffFrom(
   /** The claim being given up: when it was taken, and whether a person directed it. */
   claim: { claimedAt: string; directed?: true },
   reason: HandoffReason,
+  /** `Handoff`'s two fields of these names. */
+  next: { deferred: boolean; named: boolean },
   result?: ExecutionResult,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {
@@ -444,6 +447,7 @@ export async function handOffFrom(
     identity,
     {
       reason,
+      ...next,
       done,
       remaining,
       suggested: suggest(role, candidate, identity),

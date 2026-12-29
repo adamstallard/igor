@@ -110,6 +110,19 @@ export function relabelSentence(role: Role): string {
   return `To have it try again, add the \`igor:${role.name}\` label again.`
 }
 
+/** Ends a handoff that defers its item, where no person's label or command started the run. */
+export function replySentence(role: Role): string {
+  return `Someone with write access can reply here to have **${role.name}** try again.`
+}
+
+/**
+ * Ends a handoff of a run that a person started with `igor run --claim`. It offers nothing else:
+ * the item can be one that none of the role's queries returns, and no cycle would see a reply there.
+ */
+export function commandSentence(role: Role, item: string): string {
+  return `To have **${role.name}** try again, run \`igor run ${role.name} --claim ${item}\` again.`
+}
+
 /**
  * Said where the claim could not be finished **and** could not be given up either.
  *

@@ -667,10 +667,10 @@ describe('an item named to `igor run --claim`', () => {
   it('is told how to retry it where its run failed early, since a no may keep every cycle from it', async () => {
     const w = await turnedDown()
     w.cloneFails = () => {}
-    const run = await runItem(w.deps(), w.item, role, ME, { handedOverAt: ago(0) })
+    const run = await runItem(w.deps(), w.item, role, ME, { handedOverAt: ago(0), named: true })
     expect(run.outcome).toBe('refused')
     const said = w.comments['7']!.at(-1)!.body
-    expect(said).toContain('Running `igor run --claim` on it again retries it.')
+    expect(said).toContain(`To have **backend** try again, run \`igor run backend --claim ${w.item.id}\` again.`)
     expect(said).not.toContain('next cycle')
   })
 })

@@ -442,7 +442,7 @@ program
 
     const work = async (
       item: Candidate,
-      { directed, since, handedOverAt }: { directed?: boolean; since?: string; handedOverAt?: string },
+      { directed, since, handedOverAt, named }: { directed?: boolean; since?: string; handedOverAt?: string; named?: boolean },
     ) => {
       const gate = await gateFor()
       // A condition stops the role before any claim: claimed and then handed back, the item
@@ -464,6 +464,7 @@ program
       let drawn = false
       const run = await runItem(deps, item, role, identity, {
         ...(handedOverAt === undefined ? {} : { handedOverAt }),
+        ...(named === true ? { named } : {}),
         deferral: () => deferralOf(destination, item),
         claim: { ...(directed === true ? { directed } : {}), ...(since === undefined ? {} : { since }) },
         budget: gate,
@@ -529,7 +530,7 @@ program
         const probes = gate.probes ?? []
         if (probes.length > 0) await probe(probes, 'taken', item.id)
         const run = await catchUpItem(deps, item, role, identity, {
-          budget: gate, store, handedOverAt: startedAt, deferral: () => deferralOf(destination, item),
+          budget: gate, store, handedOverAt: startedAt, named: true, deferral: () => deferralOf(destination, item),
         })
         if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
@@ -544,7 +545,7 @@ program
       if (lane.outcome === 'skip') {
         process.stdout.write(`note: outside this role's lane (${lane.reason}) — working it anyway\n`)
       }
-      await work(item, { handedOverAt: startedAt })
+      await work(item, { handedOverAt: startedAt, named: true })
       return
     }
 

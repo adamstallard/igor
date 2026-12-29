@@ -20,7 +20,7 @@ import {
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
 import {
-  answeredSince, fingerprint, handoffIn, loadDeferrals, noteVerdicts, stillDeferred, threadFor,
+  answeredSince, fingerprint, handoffIn, loadDeferrals, noteVerdicts, shouldDefer, stillDeferred, threadFor,
   type Declined, type Deferral, type DeferralState, type Judged,
 } from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
@@ -151,6 +151,8 @@ export interface RunOptions extends Omit<ExecuteOptions, 'thread'> {
    * the item back since the cycle read it.
    */
   deferral?: () => Promise<Deferral | undefined>
+  /** Set where a person started this run with `igor run --claim`. */
+  named?: boolean
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
   /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
@@ -179,6 +181,24 @@ function stoppedBy(candidate: Candidate, budget: RunOptions['budget']): ItemRun 
     costUsd: 0, spoke: false, cures: [],
   }
 }
+
+/**
+ * What a handoff has to know about what happens next. The caller of the run asks `shouldDefer` the
+ * same question to decide whether it stores the handoff in `deferred.json`, so the two agree.
+ *
+ * Once this run has published, the work goes on in its pull request, and the handoff does not ask for
+ * the command. `reached.published` tells that. The run's result cannot, because the result of a
+ * catch-up that published nothing still holds the pull request it was updating.
+ */
+const nextFor = (
+  options: Pick<RunOptions, 'named'>,
+  reached: Pick<Reached, 'published'>,
+  outcome: ItemOutcome,
+  kind: HandoffReason['kind'],
+  cures: readonly string[] = [],
+): { deferred: boolean; named: boolean } => ({
+  deferred: shouldDefer(outcome, kind, cures), named: options.named === true && reached.published === undefined,
+})
 
 const linkOf = (out: { link?: string }): Pick<ItemRun, 'handoffLink'> =>
   out.link === undefined ? {} : { handoffLink: out.link }
@@ -334,16 +354,15 @@ export async function runItem(
     const spent = reached.output !== undefined
     const published = reached.published !== undefined
     const retryIsDear = spent && !published && ran?.outcome !== 'refused'
-    // A directed claim's handoff says how to hand the item over again instead, since the release
-    // removes the label a person added; `handOffFrom` reads that off the claim.
-    const retry = options.handedOverAt === undefined ? 'retry' : 'named'
-    const next = retryIsDear ? {} : { next: published ? ('published' as const) : retry } as const
+    const outcome = retryIsDear ? 'handed-off' : 'refused'
     const out: Pick<HandoffOutcome, 'posted' | 'link'> = await handOffFrom(
-      tracker, candidate, role, identity, claim, { kind: 'failure', detail, ...next }, ran,
+      tracker, candidate, role, identity, claim,
+      { kind: 'failure', detail, ...(published ? { published: true as const } : {}) },
+      nextFor(options, reached, outcome, 'failure', ended.cures), ran,
     ).catch(() => ({ posted: false }))
     return {
       ...ended,
-      outcome: retryIsDear ? 'handed-off' : 'refused',
+      outcome,
       spoke: out.posted,
       ...(retryIsDear ? { handoff: 'failure' as const, ...linkOf(out) } : {}),
     }
@@ -430,7 +449,7 @@ async function runClaimedItem(
       ...(options.budget.blocked === undefined ? {} : { blocked: options.budget.blocked }),
       ...(options.budget.passedOver === undefined ? {} : { passedOver: options.budget.passedOver }),
     }
-    const out = await handOffFrom(tracker, candidate, role, identity, claim, reason)
+    const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', 'budget'))
     return {
       outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
       costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
@@ -560,7 +579,8 @@ async function runClaimedItem(
       const cures = execution.cures ?? []
       const out = await handOffFrom(
         tracker, candidate, role, identity, claim,
-        { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }, execution,
+        { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) },
+        nextFor(options, reached, 'handed-off', 'failure', cures), execution,
       )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
@@ -578,7 +598,9 @@ async function runClaimedItem(
         ...(options.budget?.seat === undefined ? {} : { seat: options.budget.seat }),
         ...(execution.resetsAt === undefined ? {} : { resetAt: execution.resetsAt }),
       }
-      const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
+      const out = await handOffFrom(
+        tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', 'budget'), execution,
+      )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
         costUsd: execution.costUsd, spoke: out.posted, handoff: 'budget', cures: execution.cures ?? [],
@@ -601,7 +623,9 @@ async function runClaimedItem(
         execution.outcome === 'nothing-to-do'
           ? { kind: 'nothing-to-do', detail: declineReason(execution.transcript) }
           : { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }
-      const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
+      const out = await handOffFrom(
+        tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', reason.kind, cures), execution,
+      )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
         costUsd: execution.costUsd, spoke: out.posted, ...linkOf(out), handoff: reason.kind, cures,

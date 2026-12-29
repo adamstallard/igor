@@ -247,7 +247,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.outcome).toBe('handed-off')
     expect(r.spoke).toBe(true)
     expect(r.handoff).toBe('failure')
-    expect(posts.at(-1)).toMatch(/will not retry/i)
+    expect(posts.at(-1)).toContain('Someone with write access can reply here to have **triage** try again.')
   })
 
   it('explains itself even when it found nothing to change', async () => {
@@ -352,7 +352,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.handoff).toBe('failure')
     expect(r.cures).toEqual([])
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
-    expect(posts.at(-1)).toMatch(/will not retry/i)
+    expect(posts.at(-1)).toContain('Someone with write access can reply here to have **triage** try again.')
   })
 
   it('defers what the worker decided about the item itself', async () => {
@@ -1288,6 +1288,36 @@ describe('catching an artifact of its own back up', () => {
     expect(run.outcome).toBe('handed-off')
     expect(run.handoff).toBe('failure')
     expect(shouldDefer(run.outcome, run.handoff, run.cures)).toBe(true)
+  })
+
+  // @scenario graceful-handoff: An unresolved conflict asks for a reply, even on a labelled item
+  it.each([[['igor:triage']], [[]]])('asks for a reply where it could not resolve the conflict, with labels %j', async (labels) => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted })
+    const item = stale()
+    const run = await catchUpItem(d, { ...item, labels }, role(), 'igor-bot', { ...noWait, worker: brokenWorker })
+    expect(shouldDefer(run.outcome, run.handoff, run.cures)).toBe(true)
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('Someone with write access can reply here to have **triage** try again.')
+    expect(handoff).not.toContain('label again')
+  })
+
+  it('names the command where `igor run --claim` started the catch-up', async () => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted })
+    await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: brokenWorker, named: true })
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('To have **triage** try again, run `igor run triage --claim github:o/r#7` again.')
+    expect(handoff).not.toContain('can reply here')
+  })
+
+  it('names the command after a catch-up that found nothing to publish and then failed', async () => {
+    // Somebody merged the base into the branch after the host reported the conflict and before the
+    // clone, so the clone has no conflict.
+    const { d, posts, resolved } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: { ...conflicted, conflicts: [] }, changes: [], releaseThrows: true })
+    await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: busyWorker, named: true })
+    expect(resolved).toHaveLength(0)
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('To have **triage** try again, run `igor run triage --claim github:o/r#7` again.')
+    expect(handoff).not.toContain('next cycle')
   })
 
   it('does not defer a resolution that was published before the confirming check threw', async () => {

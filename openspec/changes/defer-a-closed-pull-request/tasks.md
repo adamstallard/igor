@@ -212,8 +212,9 @@
       `held: true`
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
-- [ ] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
-      defers the item and the run did not start from a person's label. **Post this text exactly;
+- [x] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
+      defers the item and the run started neither from a person's label nor from `igor run --claim`,
+      which has a sentence of its own (3.6). **Post this text exactly;
       Adam's review may reword it, the implementer may not:**
 
       ```
@@ -251,7 +252,7 @@
       close is unasked gets no `held`, for two reasons. The next cycle finds it again anyway. And
       its `updatedAt` can be older than the watermark, so holding the watermark below it would move
       the watermark back
-- [ ] 3.6 *A handoff after `igor run --claim` names the command*: where `igor run --claim` started the
+- [x] 3.6 *A handoff after `igor run --claim` names the command*: where `igor run --claim` started the
       run, a catch-up included, and the run published nothing, the handoff's reason ends with this
       sentence. Review may reword it; the implementer may not:
 
@@ -341,7 +342,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       request was reopened and closed again since, and gets the question instead. A waiting item
       with an unasked close that one cycle's search left out is asked about by the next cycle whose
       search returns it
-- [ ] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
+- [x] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
       word, for each of these: a failed run and a run that found nothing to do, neither started from
       a person's label; and a catch-up that could not resolve a conflict, once on an item with a
       person's label and once without. The existing tests in `test/handoff.test.ts` and
@@ -352,10 +353,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       `igor run --claim` started ends its handoff's reason with task 3.6's sentence, word for word,
       for each kind of reason 3.6 lists, and holds neither task 3.4's sentence nor "It will try again
       next cycle"
-- [ ] 5.12 Task 3.4 leaves the wording of these handoffs unchanged: that of a run started from a
+- [x] 5.12 Task 3.4 leaves the wording of these handoffs unchanged: that of a run started from a
       person's label, of a spent budget, of a failure whose message names a cure key, of a run that
       found nothing to do and recorded a cure key, and of a run that published its pull request and
-      then could not finish. Where a run started neither from a person's label nor from
+      then could not finish. `shouldDefer` answers false for a spent budget and wherever the run
+      recorded a cure key. Where a run started neither from a person's label nor from
       `igor run --claim`, the handoff holds task 3.4's sentence if `shouldDefer` answers true, and not
       otherwise, for every kind of reason, with and without a cure key
 
