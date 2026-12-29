@@ -87,11 +87,12 @@
         Have `dropDeferred` do so too where the answer that triage turned down answered a close.
         That answer still counts as an answer to its close when the Igor decides whether to post
         the question. Where the record is lost, the item goes to triage once more
-      - **What a verdict covers** is what its cycle had read, so store with it the time of that
-        read. A verdict whose read came before the newest close neither keeps the item from triage
-        nor answers that close. An edit after the read lifts a verdict only where task 3.2 finds
-        that a writer made it: the item's fingerprint, which `item-comments` compares, shows that
-        the item changed and not who changed it
+      - **What a verdict covers** is what had been read by the cycle whose triage gave it.
+        `item-comments` stores with the verdict the time at which that cycle began to read, as
+        `readAt`. A verdict whose `readAt` is before the newest close no longer keeps the item from
+        triage, and the answer it turned down is no answer to that close. An edit made after the
+        ones the verdict covers lifts it only where task 3.2 below counts the edit as a writer's.
+        `item-comments`' task 4.2 already reads who made each such edit
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -141,15 +142,18 @@
       the close. The claim of a catch-up holds `CATCH_UP_MARKER` instead and answers nothing
 
 - [ ] 2.7 *The question and the answers to a close are marked*, *Another Igor's close is marked
-      too*: extend the marking that the change `item-comments` builds. Start from whichever is
-      later, the newest close or the handoff that the item's record in `deferred.json` links. The
-      close is of any Igor's pull request for the item, under any role: its branch name starts with
-      `igor/<role>/<number>-`. Mark as answers only the comments that answer after that point.
-      Where the point is the close, mark as the handoff the question posted since, if there is one:
-      a comment that ends with 2.1's marker, from any bot account, because another Igor may have
-      posted it
-      In the two prompts of that change, triage's and the worker's, replace `those marked "answer"
-      reply to it.` with this, word for word:
+      too*: extend the marking that the change `item-comments` builds. Where the item has no close,
+      leave that marking as it is. Otherwise count answers from a starting point: the newest close,
+      or the handoff that the item's record in `deferred.json` links, where it links one and that
+      one is later. The close is of any Igor's pull request for the item, under any role: its
+      branch name starts with `igor/<role>/<number>-`. Mark as answers only the comments that
+      answer after that point. Where the point is the close, look for the question posted since,
+      and give it the mark that a handoff gets. The question is a comment that ends with 2.1's
+      marker, from any bot account, because another Igor may have posted it
+
+      The phrase `those marked "answer" reply to it.` stands in three texts of that change:
+      triage's `systemPrompt`, and both texts of `workerSystemPrompt`, for new work and for
+      resolving a conflict. In each, replace it with this, word for word:
 
       ```
       those marked "answer" reply to it, or to the closing, without merging, of a pull request for the item.
