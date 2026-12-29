@@ -1138,10 +1138,10 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, save that they SHALL be the ones read in the cycle that handed the mention on, without the
-handoff and answer marks, because those tell a worker whether to go ahead with work, and this run
-does none. The worker SHALL get the mention's words separately, cut to their first 8,000 characters.
-Where they are cut, it SHALL be told so and given a link to the whole.
+worker, except that they SHALL be those read in the cycle that handed the mention to the run, SHALL
+include Igors' claim messages, and SHALL NOT be marked as a handoff or as an answer to one. The
+mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
+characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
 
 #### Scenario: A question about an earlier comment is answered from it
 
@@ -1151,13 +1151,21 @@ Where they are cut, it SHALL be told so and given a link to the whole.
   link
 - **AND** it is given the question once, as the mention's words and not also among the comments
 
+#### Scenario: A question about a claim is answered from the claim message
+
+- **WHEN** an Igor claimed an item, and someone with write access then asks there "@igor-backend are
+  you working on this?"
+- **THEN** as an exception to `item-comments`' *Igors' claim messages are left out*, the run's worker
+  is given the message that announced the claim, with its author and time
+
 #### Scenario: A handoff and its answer carry no mark
 
 - **WHEN** an Igor handed an item back, someone with write access answers the handoff, and then
   mentions the Igor there in another comment
-- **THEN** the run's worker is given the handoff and the answer, neither is marked, and its
-  instructions explain no marks, an exception to `item-comments`' *A handoff and its answers are
-  marked* and *The worker is told how to weigh an answer*
+- **THEN** as an exception to `item-comments`' *A handoff and its answers are marked* and *The worker
+  is told how to weigh an answer*, the run's worker is given the handoff and the answer with no mark,
+  and that worker's instructions explain no marks, since the marks tell a worker whether to go ahead with work,
+  and this run does none
 
 #### Scenario: The comments are not read again for the prompt
 
