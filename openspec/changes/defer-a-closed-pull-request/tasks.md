@@ -42,14 +42,17 @@
       - **As a source.** Give the waiting items to `discover` (`src/discovery.ts`) as one more
         `SourceResult`, under a key of its own for the role. The search's watermark is stored under
         that key, where the watermarks of the role's sources are (`discovery.json`). The watermark,
-        what holds it, the carrying of a failed candidate (the change `structured-failure-record`),
-        a failed search, `--plan` and `--since` then work as they do for a source. An item that a
-        source returned too is one candidate. Where its triage call fails, carry it under this
-        search's key as well as the source's: `structured-failure-record` stops carrying an item
-        under a source's key once that source's query no longer returns it.
+        what holds it, a failed search, `--plan` and `--since` then work as they do for a source,
+        with one difference: while no watermark is stored, every waiting item is a
+        candidate, however old, because no earlier cycle has looked at it. An item that both this
+        search and a source returned is one candidate, not two.
       - **Unasked closes.** Also offer each waiting item with a close that is neither asked about
         nor answered, whatever the watermark says, as `toCatchUp` in `src/loop.ts` scans everything
-        the queries returned. Such an item never holds the watermark.
+        the queries returned. Such an item never holds the watermark while its close is unanswered.
+        Where the cycle finds the close answered, and the answer is newer than the watermark, send the
+        item on to triage, and let it hold the watermark, as if the search had returned it as updated
+        at the moment of the answer. Where the answer is older than the watermark, drop the item. The
+        watermark passes an item only once a cycle has taken up its answer, so triage has seen it
       - **Hand-overs.** Add the waiting items that carry the Igor's label to those `findDirected`
         (`src/loop.ts`) judges.
       - **Read before acting.** Before posting the question, read the item, its pull requests and
@@ -59,6 +62,11 @@
         left to `verifyClaim`: it reads no pull requests, and it runs after the claim comment, which
         would itself count as the answer (2.6). A run of `igor run --claim` makes no such check,
         since it needs no answer to the close
+- [ ] 1.6 With #99 (`structured-failure-record`), which carries a candidate whose triage call
+      failed: where that candidate is a waiting item, carry it under the waiting-item search's key as
+      well as the source's, because #99 stops carrying an item under a source's key once that
+      source's query no longer returns it. `discover` already returns the search as a result with a
+      key of its own, so check that #99's code carries the item under both keys, and add no list
 
 ## 2. Asking, and deferring
 
@@ -148,9 +156,12 @@
 - [ ] 2.6 *A run of `igor run --claim` answers its item's close*: `igor run --claim` (`src/cli.ts`)
       claims the item without looking for an unanswered close. Wherever the Igor reads whether
       something answered a close, count its own claim comment, the one that holds `CLAIM_MARKER`
-      (`src/claiming.ts`), posted after the close unless a stop of that run followed it: a stop
-      receipt (`RECEIPT_MARKER`), or somebody other than the Igor removing the Igor's label while
-      the run was at work. The claim need not show that `--claim` made it. The claim of a cycle
+      (`src/claiming.ts`), posted after the close unless somebody stopped that run. The run was
+      stopped where the Igor's next comment after the claim is a stop receipt (`RECEIPT_MARKER`).
+      Posting a receipt can fail, so the run was also stopped where somebody posted a stop, or
+      somebody other than the Igor removed the Igor's label, after the claim and before the Igor's
+      next comment, or at any time after the claim where the Igor has not commented since. A stop
+      after the Igor's next comment is about something else. The claim need not show that `--claim` made it. The claim of a cycle
       counts too, which is harmless: a cycle claims an item only once something else has answered
       the close. The claim of a catch-up holds `CATCH_UP_MARKER` instead and answers nothing
 
@@ -239,17 +250,13 @@
         its handoff's reason ends with the whole sentence in the block above. A catch-up that
         `igor run --claim` started ends with task 3.6's sentence instead
 
-- [ ] 3.5 *An answer that could not be read is looked for again*, *An answer that could not be read
-      keeps a carried item carried* and *An answer that could not be read starts nothing*: where no
+- [ ] 3.5 *An answer that could not be read is looked for again* and *An answer that could not be read starts nothing*: where no
       answer was found and a read that could have shown one failed (the item's comments, its edit
       history or events, or a commenter's or editor's permission), skip the item with `held: true`,
       as `dropStopped` in `src/loop.ts` does for comments it cannot read, so the source's watermark
       stays below it. Set `held` on an item discovery returned as new since the watermark, which
-      keeps the watermark below it. Set it too on an item that the change
-      `structured-failure-record` carries by its id because its triage call failed. There `held`
-      only keeps the item carried, since that change's save stops carrying an item skipped without
-      it. For a carried item, `held` never holds the watermark. An item offered only because its
-      close is unasked gets no `held`, for two reasons. The next cycle finds it again anyway. And
+      keeps the watermark below it. Skip an item offered only because its
+      close is unasked too, but without `held`, for two reasons. The next cycle finds it again anyway. And
       its `updatedAt` can be older than the watermark, so holding the watermark below it would move
       the watermark back
 - [x] 3.6 *A handoff after `igor run --claim` names the command*: where `igor run --claim` started the
@@ -271,6 +278,13 @@
         Telling the cases apart would take a search per source: `--claim` reads the item by its
         number and runs no source's query
       - A run that published its pull request keeps the present wording
+- [ ] 3.7 *An answer that could not be read keeps a carried item carried*, with #99
+      (`structured-failure-record`): set `held` as in 3.5 also on an item which that change carries
+      by its id because its triage call failed. There `held` only keeps the item carried, since #99
+      stops carrying an item that was skipped without `held`. For a carried item, `held` never holds
+      the watermark. `dropDeferred` already sets `held` on every item it skips for a failed read.
+      `saveMark` in `planCycle` decides what holds the watermark, so make `saveMark` pass over
+      carried items
 
 This change builds nothing for Linear items. Who answers a deferral on one, and the question's
 wording there, are recorded in #251 for the change that adds a Linear adapter.
@@ -332,8 +346,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       writer's reply there sends it to triage, and the Igor's label there starts work. A result in a
       repository the App's installation does not cover is dropped. An item whose newest pull request
       by the Igor was merged, or is open, is not a waiting item, and neither is an issue where the
-      Igor commented and opened no pull request. A private repository's item is not asked about
-      while the store is public, and is once the store is private. A stop holds the question back
+      Igor commented and opened no pull request. A stop holds the question back
       for as long as the stop holds
 - [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
       pull request is closed without merging. An item whose search result showed an unanswered close
@@ -372,9 +385,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       holds the source's watermark below it, and lifts the deferral in the next cycle whose read
       succeeds. Where another reply's author was read as a writer, the item goes through triage at
       once. A failed read of the item's comments, or of its edit history, does the same as a failed
-      permission read. An item carried since its triage call failed is still carried after a cycle
-      in which one of these reads fails. In that cycle the watermark moves up to an item of the same
-      source that was updated later, and is not held below the carried one
+      permission read
 
 - [ ] 5.15 `igor run --claim` works an item whose close nobody has answered. A cycle that reads the
       item after the claim, while the run works or after it ended with a pull request, a handoff or
@@ -384,9 +395,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       after the claim, is asked about
 
 - [ ] 5.16 On an item no query returns, a writer replies before the question, in a cycle with no
-      seat: a later cycle that has a seat sends the item to triage. An answered item whose triage
-      call failed is offered again after it stops matching its source's query. Two roles that have
-      waiting items in one repository keep separate watermarks
+      seat: a later cycle that has a seat sends the item to triage. In a second test, two roles that
+      have waiting items in one repository keep separate watermarks
 - [ ] 5.17 A writer answers a close and triage turns the item down, once with the reply "no" and
       once with an edit alone. Later cycles then neither work the item, nor send it to triage, nor
       post the question. Check this also where the item's `updatedAt` moves, where the answer came
@@ -403,6 +413,14 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       to it. A handoff from before the newest close carries no mark, and an answer from before the
       last handoff carries none. The question ends with 2.1's marker, and a person's comment that
       quotes the marker does not count as the question
+- [ ] 5.19 With #99 (`structured-failure-record`), for tasks 1.6 and 3.7: an answered item whose
+      triage call failed is offered again after it stops matching its source's query. An item carried
+      since its triage call failed is still carried after a cycle in which a read that task 3.5 lists fails. In
+      that cycle the watermark moves up to an item of the same source that was updated later, and is
+      not held below the carried one
+- [ ] 5.20 With #220 (`visibility-guard`), which withholds a post about a private repository's item
+      while the store, the repository that holds the Igor's records, is public: the Igor does not ask
+      about such an item while the store is public, and asks once the store is private
 
 ## 6. Docs
 

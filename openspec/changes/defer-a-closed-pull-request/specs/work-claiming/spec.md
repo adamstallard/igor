@@ -43,7 +43,8 @@ does this replace that requirement's "once it closes".
 
 #### Scenario: Handed over while the Igor's own pull request is open
 
-- **WHEN** a person adds the Igor's label to an issue the Igor's own open pull request references
+- **WHEN** a person adds the Igor's label to an issue while a pull request that the Igor opened for that
+  issue is still open
 - **THEN** the Igor's one comment names that pull request, and says that the Igor takes the issue
   up once it is merged, if the issue is still open then
 - **AND** the comment says that if the pull request is closed without merging, the Igor asks what
