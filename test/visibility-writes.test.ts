@@ -262,11 +262,12 @@ describe("a cycle's triage decisions", () => {
    * One real cycle, whose store is private until triage makes it public. `error` names a repository
    * whose visibility goes unread from then on, and keeps the store private.
    */
-  async function cycle(options: { fails?: string[]; found?: string[]; sources?: string[]; error?: string; query?: string; batch?: unknown } = {}) {
+  async function cycle(options: { fails?: string[]; found?: string[]; sources?: string[]; error?: string; handed?: Error; batch?: unknown } = {}) {
     const visibilities: Record<string, Visibility | Error> = { 'acme/lore': 'private', 'acme/web': 'private', 'acme/billing': 'private' }
     const guard = stubGuard(visibilities)
     const tracker = {
-      name: 'github', holder: 'igor:web', holderField: { holds: 'list', distinctFromAssignee: true }, directed: async () => [], commentsSince: async () => [],
+      name: 'github', holder: 'igor:web', holderField: { holds: 'list', distinctFromAssignee: true }, commentsSince: async () => [],
+      directed: async () => { if (options.handed !== undefined) throw options.handed; return [] },
       search: async ({ repo }: { repo: string }) => {
         if (options.fails?.includes(repo)) throw new Error(`${SECRET} not found`)
         return (options.found ?? ['acme/web#12', 'acme/api#3']).map(item).filter((c) => c.repo === repo)
@@ -281,7 +282,7 @@ describe("a cycle's triage decisions", () => {
         failures: [], costUsd: 0, costUnreported: 0,
       }
     }) as unknown as NonNullable<CycleOptions['triage']>
-    const sources = (options.sources ?? ['acme/web', 'acme/api']).map((repo) => ({ tracker: 'github', repo, query: options.query ?? 'is:issue' }))
+    const sources = (options.sources ?? ['acme/web', 'acme/api']).map((repo) => ({ tracker: 'github', repo, query: 'is:issue' }))
     const report = await planCycle({ tracker, guard, destination: 'acme/lore' } as never, { ...role, sources }, { identity: 'igor-web[bot]', triage })
     return { report, guard, written: rows.find((r) => r.path === 'decisions.ndjson')!.row }
   }
@@ -313,55 +314,67 @@ describe("a cycle's triage decisions", () => {
     ])
   })
 
+  /** What the record holds in place of the message of a failed search of `repo`. */
+  const unquoted = (repo: string): string => `the search of source ${sourceKey({ tracker: 'github', repo, query: 'is:issue' })} failed`
+  const triageFailed = { results: [], failures: [{ candidate: item('acme/api#3'), error: new Error(SECRET) }], costUsd: 0, costUnreported: 0 }
+
   // @scenario visibility-guard: One private repository withholds every failure message
   it('leave out every failure message that quotes an error, and the report shows it', async () => {
-    const { written, report } = await cycle({ sources: ['acme/web', 'acme/api', 'acme/tools'], fails: ['acme/tools'] })
+    const { written, report } = await cycle({ batch: triageFailed })
     expect(written).not.toHaveProperty('failures')
-    expect(report.failures).toEqual([`acme/tools: ${SECRET} not found`])
-  })
-
-  it('hold the failure message where no repository the cycle read is withheld', async () => {
-    const { written } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'] })
-    expect(written['failures']).toEqual([`acme/tools: ${SECRET} not found`])
+    expect(report.failures).toEqual([expect.stringContaining(SECRET)])
   })
 
   // @scenario visibility-guard: A source whose search failed
   it('leave the message out where only the failed source is not answered', async () => {
     const { written, guard } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'], error: 'acme/tools' })
-    expect(written).not.toHaveProperty('failures')
+    expect(written['failures']).toEqual([unquoted('acme/tools')])
     expect(written['decisions']).toEqual([expect.objectContaining({ reason: `is about ${SECRET}` })])
     expect(guard.rows).toEqual([])
   })
 
-  // @scenario visibility-guard: A failed search that could return another repository's items
-  it.each(['is:issue repo:acme/payroll', 'org:acme is:issue', '(user:acme)', 'label:a OR label:b', '(is:open)repo:acme/payroll', 'label:"a b"org:acme', 'repo:"acme/tools","acme/payroll"', 'is:issue+repo:acme/payroll'])(
-    'leave the message out where the failed search could have returned items of a repository no source names: %s',
-    async (query) => {
-      const { written, report } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'], query })
-      expect(written).not.toHaveProperty('failures')
-      expect(written['decisions']).toEqual([expect.objectContaining({ reason: `is about ${SECRET}` })])
-      expect(report.failures).toEqual([`acme/tools: ${SECRET} not found`])
-    },
-  )
-
-  // @scenario visibility-guard: A failed search recorded in a private store
-  it('hold the message of such a search where the store is private, which every repository is as visible as', async () => {
-    const { written } = await cycle({ sources: ['acme/tools'], fails: ['acme/tools'], query: 'org:acme', error: 'none/none' })
-    expect(written['failures']).toEqual([`acme/tools: ${SECRET} not found`])
+  // @scenario visibility-guard: A failed search recorded in a store that is not private
+  it.each<Visibility | Error>(['public', 'internal', outage])('say only which search failed where the store is %s', async (store) => {
+    const { report } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'] })
+    rows.length = 0
+    await recordDecisions('acme/lore', role, report, stubGuard({ 'acme/lore': store }))
+    expect(rows.find((r) => r.path === 'decisions.ndjson')!.row).toMatchObject({ at: expect.any(String), failures: [unquoted('acme/tools')] })
+    expect(report.failures).toEqual([`acme/tools: ${SECRET} not found`])
   })
 
-  it.each(['is:issue repo:acme/tools', 'is:issue -repo:acme/web', 'is:issue label:repo'])(
-    'hold the message where the failed search reaches only its own repository: %s',
-    async (query) => {
-      const { written } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'], query })
-      expect(written['failures']).toEqual([`acme/tools: ${SECRET} not found`])
-    },
-  )
+  // @scenario visibility-guard: Another failure in a cycle with a failed search
+  it('hold a failure message beside that of a failed search, whose repositories are all as visible as the store', async () => {
+    const { written, report } = await cycle({ sources: ['acme/api', 'acme/tools'], found: ['acme/api#3'], fails: ['acme/tools'], batch: triageFailed })
+    expect(written['failures']).toEqual([unquoted('acme/tools'), report.failures[1]])
+    expect(report.failures[1]).toContain(SECRET)
+  })
+
+  it('leave out the error of a failed search for items handed to the Igor', async () => {
+    const { report } = await cycle({ sources: ['acme/api'], found: ['acme/api#3'], handed: outage })
+    rows.length = 0
+    await recordDecisions('acme/lore', role, report, stubGuard())
+    expect(report.failures).toEqual([expect.stringContaining(outage.message)])
+    expect(rows.find((r) => r.path === 'decisions.ndjson')!.row['failures']).toEqual(['acme/api: could not look for items handed to igor:web'])
+  })
+
+  it('name each source where two searches of one repository fail with the same error', async () => {
+    const { report } = await cycle({ sources: ['acme/tools'], fails: ['acme/tools'] })
+    const twice = { ...report, failures: [...report.failures, ...report.failures], failedSearches: [...report.failedSearches, { ...report.failedSearches[0]!, unquoted: 'another' }] }
+    rows.length = 0
+    await recordDecisions('acme/lore', role, twice, stubGuard())
+    expect(rows.find((r) => r.path === 'decisions.ndjson')!.row['failures']).toEqual([unquoted('acme/tools'), 'another'])
+  })
+
+  // @scenario visibility-guard: A failed search recorded in a private store
+  it('hold the message of a failed search where the store is private', async () => {
+    const { written } = await cycle({ sources: ['acme/tools'], fails: ['acme/tools'], error: 'none/none' })
+    expect(written['failures']).toEqual([`acme/tools: ${SECRET} not found`])
+  })
 
   // @scenario visibility-guard: A mismatch of a repository read for a failure message opens nothing
   it('open no condition for a repository read only for a failure message', async () => {
     const { written, guard } = await cycle({ sources: ['acme/api', 'acme/billing'], found: ['acme/api#3'], fails: ['acme/billing'] })
-    expect(written).not.toHaveProperty('failures')
+    expect(written['failures']).toEqual([unquoted('acme/billing')])
     expect(guard.rows).toEqual([])
   })
 

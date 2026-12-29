@@ -718,7 +718,7 @@ describe('what triage decided is written down, skips included', () => {
     untriaged: [],
     toCatchUp: [],
     triageCostUsd: 0.048,
-    failures: [],
+    failures: [], failedSearches: [],
   }
 
   it('records a skip as fully as a proceed', async () => {

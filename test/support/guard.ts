@@ -48,6 +48,6 @@ export async function sortHandedOver(
   holding: Holding,
   report: Pick<CycleReport, 'failures'>,
 ): ReturnType<typeof findDirected> {
-  const handed: Candidate[] = await readHandedOver(tracker, role.sources.map((s) => s.repo), holding, report)
+  const handed: Candidate[] = await readHandedOver(tracker, role.sources.map((s) => s.repo), holding, { ...report, failedSearches: [] })
   return findDirected(tracker, handed, role, identity, holding, report, () => 'works', Date.now())
 }

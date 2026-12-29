@@ -639,30 +639,37 @@ messages. The cycle's report, which is not on the state branch, SHALL still show
 #### Scenario: A source whose search failed
 
 - **WHEN** a cycle's search of `acme/web` fails, so that no candidate comes from it, the failure
-  message quotes GitHub's error, and GitHub does not answer the read of `acme/web`'s visibility
-  just before the cycle's triage decisions are written
+  message quotes GitHub's error, the store is private, and GitHub does not answer the read of
+  `acme/web`'s visibility just before the cycle's triage decisions are written
 - **THEN** the record of those decisions does not hold the message
 
 ### Requirement: A failed search can quote a repository Igor did not read
 
-Where a search fails and its query could return items of a repository other than its source's, such
-as one the query names or any of an organization's, Igor SHALL count a private repository among
-those that *A cycle's failure messages are withheld together* covers, because no item came back to
-show which repository GitHub's error quotes. So a store that is not private holds none of those
-messages.
+A failed search returns no item to show which repository GitHub's error quotes, and that one may be
+private. So unless the store is private, Igor SHALL leave the search's failure message out of the
+record of the cycle's triage decisions. Wherever the message is left out, for this reason or
+another, the record SHALL say that the search failed, and name the source searched, or the
+repository searched for items handed to the Igor. The cycle's report SHALL still show the message.
 
-#### Scenario: A failed search that could return another repository's items
+#### Scenario: A failed search recorded in a store that is not private
 
-- **WHEN** the search of a source for `acme/web` fails, its query also names `acme/payroll`, its
-  failure message quotes GitHub's error, and the store is public
-- **THEN** the record of the cycle's triage decisions does not hold the message
-- **AND** the cycle's report shows it
+- **WHEN** the search of a source for `acme/web` fails, its failure message quotes GitHub's error,
+  and `acme/web` and the store are public
+- **THEN** the record of the cycle's triage decisions says that the search of that source failed, and
+  does not hold the message
+- **AND** the cycle's report shows the message
+
+#### Scenario: Another failure in a cycle with a failed search
+
+- **WHEN** a cycle's search fails, its triage of an item also fails with a message that quotes an
+  error, and the store and every repository the cycle read are public
+- **THEN** the record of the cycle's triage decisions holds the message about triage
 
 #### Scenario: A failed search recorded in a private store
 
-- **WHEN** the search of a source for `acme/web` fails, its query also names `acme/payroll`, its
-  failure message quotes GitHub's error, the store is private, and GitHub answers every visibility
-  read before the cycle's triage decisions are written
+- **WHEN** the search of a source for `acme/web` fails, its failure message quotes GitHub's error,
+  the store is private, and GitHub answers every visibility read before the cycle's triage decisions
+  are written
 - **THEN** the record of those decisions holds the message
 
 ### Requirement: A mismatch found before a write opens the condition

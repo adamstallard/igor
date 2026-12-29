@@ -15,7 +15,7 @@ import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState, reachesFurther,
+  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState, sourceKey,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isGoAhead, isStop } from './signals.js'
@@ -881,11 +881,16 @@ export interface CycleReport {
    */
   ownWords: string[]
   /**
-   * Every repository the cycle read items or comments of, or tried to: a failure may quote any of
-   * them. `undefined` stands for a repository that a failed search may have reached, since nothing
-   * says which one.
+   * Every repository the cycle read items or comments of, or tried to. One of `failures` that is not
+   * in `ownWords` may quote any of them, and one in `failedSearches` may quote others too.
    */
-  readFrom: (string | undefined)[]
+  readFrom: string[]
+  /**
+   * Those of `failures` that say why a search failed. The reason is usually GitHub's error, which can
+   * quote a repository that no item came back from. `unquoted` says that the search failed, without
+   * the reason.
+   */
+  failedSearches: { message: string; unquoted: string }[]
   coldStart: boolean
 }
 
@@ -988,6 +993,7 @@ export async function planCycle(
     failures: [],
     ownWords: [],
     readFrom: [],
+    failedSearches: [],
     coldStart: false,
   }
 
@@ -1002,7 +1008,9 @@ export async function planCycle(
   const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
 
   for (const failure of failures) {
-    report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
+    const message = `${failure.source.repo}: ${failure.error.message}`
+    report.failures.push(message)
+    report.failedSearches.push({ message, unquoted: `the search of source ${sourceKey(failure.source)} failed` })
   }
 
   // Before anything decides about an item: a repository less visible than the lore store is not
@@ -1026,7 +1034,6 @@ export async function planCycle(
     handed.push(...returned.filter((c) => c.holders.includes(holding.holder) && look.standing(c.repo) !== 'works'))
   }
   report.readFrom = [...new Set([...sourceRepos, ...found.map((f) => f.repo), ...seen])]
-  if (failures.some((f) => reachesFurther(f.source))) report.readFrom.push(undefined)
   report.unread = unreadIn(guard, look, [...found.map((f) => f.repo), ...seen])
   report.mismatched = stillOpen(guard, look, open)
   if (options.preview !== true) {
@@ -1599,14 +1606,17 @@ export async function readHandedOver(
   tracker: Tracker,
   repos: readonly string[],
   holding: Holding,
-  report: Pick<CycleReport, 'failures'>,
+  report: Pick<CycleReport, 'failures' | 'failedSearches'>,
 ): Promise<Candidate[]> {
   const out: Candidate[] = []
   for (const repo of new Set(repos)) {
     try {
       out.push(...(await tracker.directed(repo)))
     } catch (error) {
-      report.failures.push(`${repo}: could not look for items handed to ${holding.holder}: ${why(error)}`)
+      const unquoted = `${repo}: could not look for items handed to ${holding.holder}`
+      const message = `${unquoted}: ${why(error)}`
+      report.failures.push(message)
+      report.failedSearches.push({ message, unquoted })
     }
   }
   return out
@@ -1883,11 +1893,18 @@ export async function recordDecisions(
   const hidden = await withheld(
     guard,
     [...report.skipped, ...report.toCatchUp, ...report.verdicts, ...directed, ...report.untriaged].map((d) => d.candidate),
-    quoting.length === 0 ? [] : report.readFrom,
+    quoting.length === 0 ? [] : [...report.readFrom, undefined],
   )
   const reasonOf = (d: { candidate: Candidate; reason: string }) =>
     hidden.has(d.candidate.repo) ? {} : { reason: d.reason }
-  const failures = hidden.size === 0 ? report.failures : report.failures.filter((f) => !quoting.includes(f))
+  // A failure message that is not a failed search's quotes only repositories in `readFrom`. So it is
+  // left out only where `withheld` returned a repository, not where it returned the marker alone.
+  const named = [...hidden].some((repo) => repo !== undefined)
+  const searches = new Set(report.failedSearches.map((s) => s.message))
+  const failures = [
+    ...report.failedSearches.map((s) => (hidden.size > 0 ? s.unquoted : s.message)),
+    ...report.failures.filter((f) => !searches.has(f) && !(named && quoting.includes(f))),
+  ]
   await write(
     destination,
     DECISIONS_PATH,
