@@ -304,8 +304,9 @@
 - [ ] 3.3i Put the comments 3.3h read in an answer-only run's prompt, inside the `<item>` block of
       `workerPrompt` (`src/execute.ts`), with `commentLines` from `src/comments.ts`, the module #290
       (`item-comments`) builds. Call it with `handoff` unset and `answers` empty: the handoff and its
-      answers are then shown as any comment is, with no mark. Leave the paragraph that explains the
-      marks out of the worker's system prompt. Leave the comment holding the mention out of the call,
+      answers are then shown as any comment is, with no mark. `commentLines` leaves out Igors' claim
+      messages: give it an option to keep them, set only for an answer-only run. Omit from the worker's system
+      prompt the paragraph that explains the marks. Leave the comment holding the mention out of the call,
       since 1.2 gives its words. Cut those words, then pass them through the module's `defused`, and
       where they were cut say so, with the link. Have the module also show a review's verdict and a
       line comment's file and line. Pass a file name through its `attribute`, since whoever opens a
