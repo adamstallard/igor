@@ -125,7 +125,8 @@ handed-back items whether triage turned the item down, since nothing on the item
 - **WHEN** triage turned an item down on a writer's "no" to a close, a person then names the item to
   `igor run --claim`, and that run ends with neither a pull request nor a handoff, so that it leaves
   people nothing new to answer
-- **THEN** no cycle sends the item to triage again until a writer replies
+- **THEN** while the record holds that verdict, no cycle sends the item to triage again until a
+  writer replies
 
 #### Scenario: A no before the question leaves nothing to ask
 
@@ -166,6 +167,7 @@ comment from before the close SHALL carry either mark.
 - **WHEN** an Igor handed an item back, a run of it later opened a pull request that a person
   closed without merging, and a writer then replies "no" before the Igor has asked
 - **THEN** triage reads the "no" marked as an answer, and the older handoff carries no mark
+- **AND** a reply from before the close, such as one that answered the older handoff, carries no mark
 
 ### Requirement: Another Igor's close is marked too
 
@@ -297,7 +299,9 @@ does in the repositories its sources name.
 #### Scenario: A label restarts an item in a repository no source names
 
 - **WHEN** the Igor asked about a closed pull request in a repository that its App's installation
-  covers and no source names, and a person then adds the Igor's `igor:<role>` label to the item
+  covers and no source names, a person then adds the Igor's `igor:<role>` label to the item, and a
+  cycle that could not read who added the label has since moved the watermark of the search for
+  waiting items past the item's `updatedAt`
 - **THEN** the Igor starts work on the item without triage
 
 ### Requirement: A search result alone starts nothing
@@ -498,6 +502,18 @@ the label, is a person's decision to start work.
 - **THEN** the close is still unanswered, and the Igor asks its question about it once the gate names
   a seat
 
+### Requirement: `igor run --claim` works a handed-back item
+
+Where a person names a handed-back item to `igor run --claim`, the item's deferral SHALL NOT hold the
+run back, an exception to this spec's *An item handed back is not re-worked until something
+answers*. The run's claim SHALL NOT answer that deferral.
+
+#### Scenario: A person names a handed-back item
+
+- **WHEN** an Igor handed an item back, nothing has answered since, and a person names the item to
+  `igor run --claim`
+- **THEN** the Igor claims the item and works it
+
 ### Requirement: An answer that could not be read is looked for again
 
 Where the Igor cannot tell whether something answered an item's deferral, because it could not read
@@ -517,8 +533,8 @@ the item, because an answer passed over would never be read. This is an exceptio
 Where an item is carried by its id, as `work-discovery`'s *A failed candidate is carried by its id*
 has it, and the Igor cannot tell whether something answered the item's deferral, it SHALL keep
 carrying the item, unless it is dropped as *The number of carried candidates is bounded* has it. It
-SHALL NOT hold the source's watermark back for it, since carrying it already brings it back, an
-exception to *An answer that could not be read is looked for again*.
+SHALL NOT hold the source's watermark back for it, an exception to *An answer that could not be read
+is looked for again*, because `work-discovery`'s *A carried candidate never holds the source mark*.
 
 #### Scenario: A reply is read again after a failed triage call
 
