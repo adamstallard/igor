@@ -636,6 +636,28 @@ messages. The cycle's report, which is not on the state branch, SHALL still show
   just before the cycle's triage decisions are written
 - **THEN** the record of those decisions does not hold the message
 
+### Requirement: A failed search can quote a repository Igor did not read
+
+Where a search fails and its query could return items of a repository other than its source's, such
+as one the query names or any of an organization's, Igor SHALL count a private repository among
+those that *A cycle's failure messages are withheld together* covers, because no item came back to
+show which repository GitHub's error quotes. So a store that is not private holds none of those
+messages.
+
+#### Scenario: A failed search that could return another repository's items
+
+- **WHEN** the search of a source for `acme/web` fails, its query also names `acme/payroll`, its
+  failure message quotes GitHub's error, and the store is public
+- **THEN** the record of the cycle's triage decisions does not hold the message
+- **AND** the cycle's report shows it
+
+#### Scenario: A failed search recorded in a private store
+
+- **WHEN** the search of a source for `acme/web` fails, its query also names `acme/payroll`, its
+  failure message quotes GitHub's error, the store is private, and GitHub answers every visibility
+  read before the cycle's triage decisions are written
+- **THEN** the record of those decisions holds the message
+
 ### Requirement: A mismatch found before a write opens the condition
 
 Where a visibility read just before a write to the state branch finds that an item's own repository

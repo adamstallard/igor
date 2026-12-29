@@ -138,9 +138,11 @@
 - [ ] 4.5 In `recordDecisions` (`src/loop.ts`), call 4.1's function with the repositories of each
       item the decisions name and, where one of the cycle's `failures` quotes text Igor did not
       write, with every repository the role's sources name and every other whose items or comments
-      the cycle read. Where the function returns any of an item's repositories, leave out the
-      `reason` of each decision on that item. Where it returns any repository at all, leave out each
-      of `failures` that quotes such text
+      the cycle read. Where a search failed whose query could return items of a repository other
+      than its source's, also pass a marker for an unknown repository. The function reads nothing
+      for the marker, and returns it unless the store is private. Where the function returns any of
+      an item's repositories, leave out the `reason` of each decision on that item. Where it returns
+      anything at all, leave out each of `failures` that quotes text Igor did not write
 
 ## 5. igor doctor
 
