@@ -99,6 +99,17 @@
 
       Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure
       line: with the kind of blocker, never with a cure key. Where that run posts a handoff, put this line in it rather than in a reply of its own
+- [ ] 1.5a Where the function of 1.5 returns yes, count the mention's failed tries before posting. Read
+      the run rows already in the execution log, and store nothing new. Count each row that names the
+      mention, records it waiting, and has a non-empty `cures`. Leave out a row whose `outcome` is
+      `budget`, one marked as ended by a stop (#228), and one whose run a rule leaves to be started
+      over; a run whose process stopped has no row. Where the run now ending has a non-empty `cures`
+      and none of those exclusions fits it, and two earlier rows count, handle it as if the function
+      had returned no: it posts the failure line
+      above, and its row records the mention answered. Where the run hands its item off, the handoff
+      links the mention and holds the line. The line names the fault only by its kind; the rest of the
+      handoff names cure keys as any handoff does. Test each scenario of *A mention's third run ended
+      by a fault ends its wait*
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
@@ -213,7 +224,8 @@
       body. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API response
       received just before writing the record. Write the issue's URL in a record naming the mention
       before replying. At each cycle, go on with a filing whose intent has no URL record and whose
-      mention is unanswered, without triage and whatever holds the mention; where the record keeps no
+      mention is neither answered nor marked unanswerable, without triage and even while a condition
+      or a stop holds the mention (4.6a has a stop keep it from opening an issue); where the record keeps no
       title and the listing below finds no issue, triage the mention as one that has no verdict
 - [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
       since a call that timed out may still have opened the issue. List every page of the issues the

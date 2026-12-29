@@ -381,16 +381,32 @@
   the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
   once its own problem is gone. So the mention waits, and the handoff does not link it, since a
   handoff that links a mention ends its wait. The tests in *What counts as a problem on the Igor's
-  side* name no cause, so a cause that another change adds needs no edit here. Repeated
-  runs are limited differently for each of the three tests. A cause that holds mentions, such as the lack of a seat, starts no new run while it
-  lasts. A fault with a cure key opens a condition at its third
-  occurrence in a row, and the condition then holds the mention. A run of the same scope that does not
-  meet the fault sets that count back to zero, so while other items' runs succeed, one mention can cost more
-  than three failed runs, each leaving a handoff on the item. A rule that has a run started over, the third test, sets its own limit. `work-triage` draws the same line for items: it does not suppress an
-  item handed back for a fact about the Igor, so the next run is free to work it.
+  side* name no cause, so a cause that another change adds needs no edit here. The three
+  tests limit repeated runs differently. While a cause that holds mentions lasts, such as the lack of
+  a seat, no new run starts for the mention. A fault with a cure key ends the wait at the
+  mention's third failed try, as *A mention's third run ended by a fault ends its wait* says. A rule
+  that has a run started over sets its own limit.
+  `work-triage` treats items the same way as mentions that ask for work: it does not suppress an item
+  handed back for a fact about the Igor, so the next run is free to work it.
+  A question is treated differently: under *How an answer-only run ends*, a run answering one that
+  fails on an unset seat token, say, replies at once and ends the wait. That is on purpose. A question
+  costs its author one comment to ask again, and a reply at once tells them that no answer is coming.
   Evidence: *An item handed back is not re-worked until something answers* excepts an unset seat token, a refused command and a spent budget, [work-triage spec](../work-triage/spec.md)
-  Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
   Evidence: a two-phase run that cannot finish in its process ends without publishing and is started over by any Igor of the role, with a limit on repeated unfinished ends, [#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A mention's third run ended by a fault ends its wait.**
+  A condition does not limit one mention's runs. It opens at the third occurrence of a fault in a row,
+  and a run of the same scope that does not meet the fault sets the count back to zero, so while other
+  items' runs succeed, one mention could fail without end, each time leaving a handoff on the item.
+  After three failures the person learns what is stuck, and can ask again once it is fixed. Three is
+  also the count that opens a condition by default.
+  A fault with a cure key, such as an unset token, lasts until somebody changes the Igor's
+  configuration, so the person should hear of it. The causes left out pass without that. A stop or a
+  stopped process only cuts a run off. A run whose seat runs out does leave a handoff, but
+  the next run takes another seat with room, so a role with three nearly spent seats could use up
+  three tries in one ordinary shortage; once no seat has room, the shortage holds the mention.
+  Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
+  Evidence: a run takes the first seat in the pool with room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)
+  Evidence: a run's row holds its `outcome`, `budget` where its seat ran out, and its `cures`, [src/execute.ts](../../../src/execute.ts)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
   mention handed on again. The adopted claim's run answers the mention, and the mentions source
@@ -442,5 +458,9 @@
   would need an exception for it: slots, seats, shares, claims, run rows, a condition's stop, handoffs.
   A claim on the mention's item would also leave one of two Igors mentioned in the same comment
   unable to file, though the person asked both.
+  A filing needs no limit on its tries. It is tried again only where GitHub refuses the App's
+  credential or answers none of its calls, which also fails the mentions source's reads of the
+  mention, so *A waiting mention no run can answer is released* ends the wait after 24 hours; where
+  GitHub refuses only to open the issue, the filing says so at once.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
   Evidence: triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)

@@ -421,8 +421,8 @@ SHALL hand the mention on to a new run.
 - **WHEN** a pickup a mention started hands its item back because the role does not allow a command
   it needs, and no condition about that command is open
 - **THEN** the mention waits and a later cycle starts a new run for it
-- **AND** once the command has been refused often enough to open its condition, that condition holds
-  the mention, with the pause reply
+- **AND** where a condition about the command opens while the mention waits, that condition holds the
+  mention, and the reply that the role is paused is posted
 
 #### Scenario: A pickup a condition's stop ends is run again
 
@@ -457,6 +457,51 @@ count, and neither SHALL a person's stop.
 - **WHEN** a person stops the item of a pickup a mention started
 - **THEN** the problem does not count as on the Igor's side, since a stop holds only mentions on that
   item, and the mention's wait ends
+
+### Requirement: A mention's third run ended by a fault ends its wait
+
+A run doing work that a mention started SHALL count as a failed try where a fault with a cure key
+ended it. The third failed try, counted from the mention's run rows, SHALL reply as any failed run does, naming
+what is stuck only by its kind, and end the mention's wait, an exception to *A problem on the Igor's
+side leaves a mention waiting*. A run ended by a stop, its process stopping, a missing or spent seat, or a
+rule that has it started over SHALL NOT count.
+
+#### Scenario: The third refused command ends the wait
+
+- **WHEN** two pickups a mention started each ended because the role does not allow a command they
+  need, a third ends the same way, and no condition opened, since other items' runs succeeded in
+  between and a condition opens only on faults in a row
+- **THEN** the third pickup's handoff links the mention, and its line on what is stuck says that the
+  role does not allow a command, does not name the command, and invites the person to mention the
+  Igor again once that is fixed
+- **AND** the third run's row records the mention answered, and no later cycle starts a run for it
+
+#### Scenario: Different faults count together
+
+- **WHEN** a mention's first pickup ended on an unset seat token, its second on a refused command,
+  and its third on an unset seat token
+- **THEN** the third pickup's reply says that a seat's token is unset, and the mention stops waiting
+
+#### Scenario: A new mention starts its own count
+
+- **WHEN** a mention stopped waiting after its third failed try, the fault is still there, and the
+  same person mentions the Igor again on the item, asking for the same work
+- **THEN** the new mention's first pickup that ends on that fault posts no reply, and the new mention
+  waits
+
+#### Scenario: Spent seats use up no tries
+
+- **WHEN** a role has three seats, each nearly spent, and three pickups in a row for one mention each
+  end because their seat's budget ran out
+- **THEN** none counts as a failed try, and the mention waits for a seat to have room again
+
+#### Scenario: A run cut off by its process or a stop uses up no try
+
+- **WHEN** two pickups for a mention each ended on an unset seat token, a third ended because its
+  process stopped, a fourth because a condition's stop ended it, and a fifth ends on an unset seat
+  token
+- **THEN** the mention still waits after the third and the fourth, and the fifth replies and ends its
+  wait
 
 ### Requirement: An option a mention chose is acted on at most once
 
@@ -834,8 +879,8 @@ correctness never depends on it*.
 
 ### Requirement: An unfinished filing is finished, not triaged again
 
-Where an intent record names an unanswered mention and no URL record follows it, the process SHALL
-go on with that filing at the next cycle, whatever holds the mention, and without triage. Where its listing finds no issue
+Where an intent record names a mention neither answered nor marked unanswerable, and no URL record follows it, the process SHALL
+go on with that filing at the next cycle, without triage, even while a condition or a stop holds the mention. Where its listing finds no issue
 with the intent's identifier, it SHALL open the issue under the intent's title or, where
 `visibility-guard` left the title out of the intent, SHALL end, and the mention SHALL be triaged as
 one that has no verdict.
