@@ -82,26 +82,18 @@
       check of the process's own runs in memory, which task 3.3 in the tasks of the change
       `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
       an answer-only run write.
-      Its run row names one outcome from *Five outcomes end a mention's wait* or *An outcome that leaves a mention waiting posts no reply*, and extend the mentions source that `directed-interaction`'s task 1.2c builds, so that it skips a mention whose run row's outcome
-      ends its wait and hands on again one whose outcome leaves it waiting; take the lists from those
-      two requirements rather than repeating them here. A run that met its probe's fault again leaves the
-      mention waiting as `directed-interaction`'s task 3.3a has an answer-only run on a probe item do; one that
-      marks the mention unanswerable marks it as `directed-interaction`'s task 3.3c does. A
-      handoff from a run a mention started that holds a claim, adopted or its own, links the
-      mention unless the run's outcome leaves the mention waiting. *A run that ends to be started over leaves its mention waiting* defines a run left to be started over. Such a run ended because its `igor serve`
-      process could not take the run's next step, as where a two-phase run of `follow-the-two-gate-workflow` (#150) needs a seat for the model call that reads its work against the specs, and waits for one longer than that change
-      lets it wait. It posts no
-      reply at all, neither an answer nor `directed-interaction`'s failure line, and where the rule
-      that ended it has it post a handoff on its item, that handoff does not link the mention. Where a condition's stop ends a run doing work,
-      or the run's read of the execution log for such a stop fails just before a publishing write, `stuck-conditions` (#228)
-      hands the run off and marks its run row as ended by a stop (*A run a
-      condition's stop ends leaves its mention waiting*, *A failed read for a stop ends a work run as a stop does*): it posts no reply, its handoff does not
-      link the mention, and the mention waits for a new run. Nothing starts the ended run over.
-      `stuck-conditions` marks alike the row of a run a person's stop ends and the row of a run a
-      condition's stop ends; the outcome this task records in the row tells the two apart: "stopped by a person's stop" for
-      the first, which ends the mention's wait, and "ended by a condition's stop" for the second
-      and for a run a failed read for such a stop ended, which leaves the mention waiting. A run doing work that fails with an outcome that
-      ends the mention's wait replies with this form of `directed-interaction`'s failure line (its
+      In that row record the mention answered, unanswerable or waiting, as `directed-interaction`'s
+      task 3.3 has an answer-only run's row do, and by the table in `directed-interaction`'s *How an answer-only run ends*.
+      Before the table, test whether what ended the run is on the Igor's side (*What counts as a
+      problem on the Igor's side*): the run failed and its `cures`, the cure keys of the
+      faults it met (`src/loop.ts`), is not empty; the run ended for want of budget
+      or a seat; a condition's stop ended it, or a failed read for one; or the rule that ended it
+      leaves it to be started over, as `follow-the-two-gate-workflow` (#150) has a run that waited
+      too long for a seat. Write this as one function that returns yes or no, so that a change adding a cause edits
+      only it. On yes, post no reply, leave the mention out of any handoff, and record it waiting.
+      `work-triage` already keeps an item handed back for such a cause out of the deferral record, so
+      the next run can work it. Where the function returns no, a handoff links the mention and is its one reply, and a run
+      that fails without handing off replies with this form of `directed-interaction`'s failure line (its
       task 3.3a), which may be reworded under that task's rules:
 
       ```
@@ -109,10 +101,7 @@
       ```
 
       Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure
-      line: with the kind of blocker, never with a cure key.
-
-      The failure line is carried in the handoff where the run posts a handoff, so the mention gets
-      one answer
+      line: with the kind of blocker, never with a cure key. Where that run posts a handoff, put this line in it rather than in a reply of its own
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
@@ -304,12 +293,12 @@
       `2b`, matched against that record and never against the artifact alone. Before the run's
       first write outside the execution log, record there that it acts on that option for the
       mention; a later run for a mention whose option has that record only answers it. The record
-      does not count in two cases (*A run started over or dead leaves its option open*):
-      its run's row records the outcome left to be started over; or its run has no run row, its
-      process having died, and the run pushed and posted nothing, which the later run tells from
-      the tracker, finding no commit the Igor pushed to the item's branch and no comment its App
-      posted on the item since the record's time. A later run then acts on the option and
-      records it anew
+      does not count where the run pushed nothing and answered nothing (*An option no run acted on
+      stays open*): its row records the mention waiting and no push, or it has no run row, its
+      process having died. Where it has no run row, tell from the
+      tracker: the run pushed and answered nothing where the Igor has pushed no commit to the item's
+      branch, and its App has posted no comment on the item, since the record's time. Where the record
+      does not count, the later run acts on the option and records it anew
 - [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 5.4 A reply mentioning a different Igor gets that Igor's answer only

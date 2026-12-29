@@ -383,22 +383,20 @@
   filed issue may say. An answer needs none of them, and the person can ask on the issue instead.
   Evidence: `execute` passes the item's own repository to `codeHost.produce`, which opens the pull request there, [src/execute.ts at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/execute.ts#L2028)
   Evidence: GitHub transfers an open issue to another repository and leaves its pull request behind, [GitHub docs on transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
-- **Rationale: A run that ends to be started over leaves its mention waiting.**
-  A run doing work for a mention can end with nothing pushed where its `igor serve` process cannot
-  take the run's next step, as where no seat frees up for the consistency read of
-  `follow-the-two-gate-workflow` (#150) within the time that change lets the read wait. A later
-  run then starts that work over and answers the mention. A failure reply would count as the
-  answer and ask the person to mention the Igor again, though nothing is broken and the answer is
-  still coming. So the run posts no reply, and its run row's outcome does not count as the
-  mention's answer.
-  Evidence: a two-phase run that cannot finish in its process ends without publishing, posts a handoff only where the rule that ended it requires one, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
-- **Rationale: A run a condition's stop ends leaves its mention waiting.**
-  `stuck-conditions` hands off a run that a condition's stop ends, and does not start that run again. The
-  person who mentioned the Igor has had no answer, so the mention waits, and a new run answers it
-  once the role takes work again. The handoff does not link the mention, because a handoff that
-  links a mention ends that mention's wait. A filing run so ended posts no handoff at all: a
-  handoff gives an item back, and a filing run holds none.
-  Evidence: a condition's stop ends each run under way in its scope as a handoff, with a run row marked as ended by a stop, [#228](https://github.com/adamstallard/igor/pull/228)
+- **Rationale: A problem on the Igor's side leaves a mention waiting.**
+  A failure reply counts as the mention's answer and asks the person to mention the Igor again. Where
+  the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
+  once its own problem is gone. So the mention waits, and the handoff does not link it, since a
+  handoff that links a mention ends its wait. The tests in *What counts as a problem on the Igor's
+  side* name no cause, so a cause that another change adds needs no edit here. Each test also bounds
+  the retries. A cause that holds mentions, such as the lack of a seat, starts no new run while it
+  lasts. A fault with a cure key opens a condition at its third occurrence, and the condition then
+  holds the mention, so such a fault costs at most three failed runs, each leaving a handoff on the
+  item. A rule that has a run started over sets its own limit. `work-triage` draws the same line for items: it does not suppress an
+  item handed back for a fact about the Igor, so the next run is free to work it.
+  Evidence: *An item handed back is not re-worked until something answers* excepts an unset seat token, a refused command and a spent budget, [work-triage spec](../work-triage/spec.md)
+  Evidence: a condition opens at the third occurrence of its cure key, `CONDITION_DEFAULTS`, [src/conditions.ts](../../../src/conditions.ts)
+  Evidence: a two-phase run that cannot finish in its process ends without publishing and is started over by any Igor of the role, with a limit on repeated unfinished ends, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
   mention handed on again. The adopted claim's run answers the mention, and the mentions source
