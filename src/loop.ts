@@ -362,7 +362,7 @@ export async function runItem(
  * the worker would be paid again every cycle to meet the same failure.
  */
 function standIn(reached: Reached, role: Role, detail: string): ExecutionResult | undefined {
-  const { output, published, changed } = reached
+  const { output, published, changed, branch } = reached
   if (output === undefined && published === undefined) return undefined
   const cost = output?.total_cost_usd
   const denials = denialsFrom(output?.permission_denials, role.name)
@@ -375,6 +375,7 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
     ...(published === undefined ? {} : { artifact: published.artifact, caughtUp: published.caughtUp }),
+    ...(branch === undefined ? {} : { branch }),
     // With no worker output, as after a clean merge, the run ran no command, so it is marked
     // `workerless` exactly as `execute` marks such a run: it observed no condition.
     ...(output === undefined ? { workerless: true as const } : {}),
@@ -393,6 +394,8 @@ interface Reached {
   output?: WorkerOutput
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
+  /** The branch the code host created for this run's pull request. */
+  branch?: string
   /** What the code host accepted, a pull request or a resolution onto one. */
   published?: { artifact: Artifact; caughtUp: boolean }
   /** The last claim verdict the run read. */
@@ -440,7 +443,12 @@ async function runClaimedItem(
   const recording: CodeHost = {
     name: codeHost.name,
     produce: async (request) => {
-      const artifact = await codeHost.produce(request)
+      const artifact = await codeHost.produce({
+        ...request,
+        onBranch: (name) => {
+          reached.branch = name
+        },
+      })
       reached.published = { artifact, caughtUp: false }
       return artifact
     },
@@ -476,9 +484,8 @@ async function runClaimedItem(
       reached.verdict = await checkpoint(tracker, claim, identity)
       return reached.verdict.status
     },
-    // Recorded the moment the worker returns, not when `execute` does: a publish that throws —
-    // the 422 a branch left by a closed pull request produces — escapes `execute` with the
-    // spend already made and no result to show for it.
+    // Recorded the moment the worker returns, not when `execute` does. An error in publishing leaves
+    // `execute` with no result, though the worker is already paid for.
     worker: async (input) => {
       const out = await (options.worker ?? headlessClaude)(input)
       reached.output = out

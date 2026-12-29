@@ -182,9 +182,11 @@ export function stepsFrom(
       remaining.push(
         result.artifact !== undefined
           ? `what was published is on ${result.artifact.ref}; the rest needs a person`
-          : result.changed.length > 0
-            ? 'the changes were made but never published, so they are gone with the working copy'
-            : 'all of it — nothing usable was produced',
+          : result.branch !== undefined
+            ? `the changes are on the branch \`${result.branch}\`, and opening a pull request from it failed`
+            : result.changed.length > 0
+              ? 'the changes were made but never published, so they are gone with the working copy'
+              : 'all of it — nothing usable was produced',
       )
       break
   }

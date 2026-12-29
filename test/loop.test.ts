@@ -45,6 +45,8 @@ function deps(opts: {
   provisionThrows?: boolean
   /** A publish that fails after the worker ran — a branch left by a closed pull request. */
   produceThrows?: boolean
+  /** The branch the host creates before it fails to open the pull request. */
+  branchThenThrows?: string
   /**
    * A tracker that will not give the claim up. A finished run ends by releasing its claim, so
    * this is what a 503 on the last call of a run that already published looks like.
@@ -91,7 +93,11 @@ function deps(opts: {
   const codeHost: CodeHost = {
     name: 'fake',
     produce: async (r): Promise<Artifact> => {
-      if (opts.produceThrows === true) throw new Error('422 Reference already exists')
+      if (opts.branchThenThrows !== undefined) {
+        r.onBranch?.(opts.branchThenThrows)
+        throw new Error('502 opening the pull request')
+      }
+      if (opts.produceThrows === true) throw new Error('422 Validation failed')
       produced.push(r)
       return { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' }
     },
@@ -408,9 +414,8 @@ describe('a claim held through a failure that is not the item\'s', () => {
   })
 
   it('hands off rather than retrying when the worker had already run', async () => {
-    // A branch left by a closed pull request makes the publish fail after the worker has spent.
-    // Retried, the next cycle spends the whole worker again to reach the same 422 — so the item
-    // is handed off, which defers it until someone with write access answers.
+    // Were the item retried, the next cycle would pay for the whole worker again, and publishing
+    // would most likely fail again. The handoff defers the item until someone with write access answers.
     const { d } = deps({
       changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
       produceThrows: true,
@@ -423,6 +428,20 @@ describe('a claim held through a failure that is not the item\'s', () => {
     // and its cost reaches the seat ledger.
     expect(r.execution?.costUsd).toBe(0.02)
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+
+  // The host can open a pull request though its answer is lost. So the handoff says that opening one
+  // failed, and not that none exists.
+  it('names the branch the host created where opening the pull request then failed', async () => {
+    const { d, posts } = deps({
+      changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      branchThenThrows: 'igor/triage/7-fix-2',
+    })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
+    expect(r.execution?.branch).toBe('igor/triage/7-fix-2')
+    const handoff = posts.find((m) => m.includes('502 opening the pull request'))
+    expect(handoff).toContain('the changes are on the branch `igor/triage/7-fix-2`, and opening a pull request from it failed')
+    expect(handoff).not.toContain('gone with the working copy')
   })
 
   it('refuses and retries when nothing had been spent', async () => {

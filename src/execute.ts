@@ -78,6 +78,8 @@ export interface ExecutionResult {
   artifact?: Artifact
   /** Whether `artifact` was brought up to date rather than opened by this run. */
   caughtUp?: boolean
+  /** The branch holding the changes, where the host created it and the pull request then failed to open. */
+  branch?: string
   /**
    * Set only where a worker was handed a conflict and resolved it. Absent on a catch-up whose
    * merge came out clean: claiming a resolution there would claim work nobody did.

@@ -691,17 +691,19 @@ export class GitHubCodeHost implements CodeHost {
     // worker's run, and a removal of a path the base tree no longer holds is refused with
     // `422 GitRPC::BadObjectState` — the whole request, so nothing publishes.
     const baseSha = request.baseSha ?? (await branchSha(request.repo, base))
-    await createBranchWithFiles(
+    const { branch } = await createBranchWithFiles(
       request.repo,
       request.branch,
       baseSha,
       request.files,
       request.deletions,
       request.title,
+      { numbered: true },
     )
+    request.onBranch?.(branch)
     const pr = await openPullRequest(
       request.repo,
-      request.branch,
+      branch,
       base,
       request.title,
       request.body,

@@ -105,7 +105,12 @@ function modeOf(file: FileToCommit): '100755' | '100644' {
  *
  * The tree is `baseSha`'s with `files` laid over it and `deletions` dropped out of it, built
  * by the same call `commitOnBranch` makes. The sibling of that function, and separate because
- * the last step differs: this one creates a ref, and fails if the branch is already there.
+ * the last step differs: this one creates a ref, and never moves or deletes one that is there.
+ *
+ * Where the branch is there already, this fails, unless `numbered` is set. With `numbered`, a name
+ * that is taken is tried again with `-2` added, then `-3`, and so on, and the answer holds the name
+ * created. The names are not looked up first, because another process could take one between that
+ * read and the creation.
  */
 export async function createBranchWithFiles(
   repo: string,
@@ -114,7 +119,8 @@ export async function createBranchWithFiles(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
-): Promise<string> {
+  options: { numbered?: boolean } = {},
+): Promise<{ sha: string; branch: string }> {
   const blobs: { path: string; mode: string; sha: string }[] = []
   for (const file of files) {
     const blob = (await gh(
@@ -141,12 +147,23 @@ export async function createBranchWithFiles(
     JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
   )) as { sha: string }
 
-  await gh(
-    ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }),
-  )
-  return commit.sha
+  for (let n = 1; ; n += 1) {
+    const name = n === 1 ? branch : `${branch}-${n}`
+    try {
+      await gh(
+        ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
+        JSON.stringify({ ref: `refs/heads/${name}`, sha: commit.sha }),
+      )
+      return { sha: commit.sha, branch: name }
+    } catch (error) {
+      if (options.numbered !== true || !isTaken(error)) throw error
+    }
+  }
 }
+
+/** Whether GitHub refused to create a ref because one of that name exists. A 422 with another message is a fault. */
+const isTaken = (error: unknown): boolean =>
+  error instanceof GhError && error.status === 422 && /Reference already exists/i.test(error.message)
 
 /**
  * Merges `head` into `branch`, server-side.

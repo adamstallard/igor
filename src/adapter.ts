@@ -255,6 +255,7 @@ export interface ReleaseHow {
 
 export interface ArtifactRequest {
   repo: string
+  /** The branch to create. Where the repository holds one of that name, the host adds a number. */
   branch: string
   base?: string
   /**
@@ -273,6 +274,11 @@ export interface ArtifactRequest {
   deletions: readonly string[]
   reviewers?: string[]
   draft: boolean
+  /**
+   * Told the branch's name once the host has created it, which can be `branch` with a number added.
+   * Called before the pull request is opened, so a caller knows where the work is if that fails.
+   */
+  onBranch?: (name: string) => void
 }
 
 export interface Artifact {

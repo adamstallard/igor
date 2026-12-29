@@ -518,9 +518,8 @@ program
       })
       if (universal) throw new RoleError(`refusing ${item.id}: ${universal.reason}`)
 
-      // An item whose own artifact stopped merging passes the universal skips and is not new
-      // work: opening a second pull request for it is the duplication that rule exists to
-      // prevent, and the branch is there already, so producing one would simply fail.
+      // An item whose own open pull request conflicts with its base passes the universal skips, but
+      // it is no new work: starting on it afresh would open a second pull request.
       if (staleOwnArtifact(item, identity) !== undefined) {
         const gate = await gateFor()
         if (gate.condition !== undefined) {
