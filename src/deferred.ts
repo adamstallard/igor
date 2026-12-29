@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
 import type { Thread } from './comments.js'
-import { readState, writeState } from './state.js'
+import { readState, StateError, writeState } from './state.js'
 
 /**
  * Why an Igor stays quiet on an item it would otherwise pick up: it handed the item back and
@@ -193,16 +193,28 @@ export function defer(
   return prune({ ...state, items: { ...state.items, [candidate.id]: entry } })
 }
 
+/**
+ * The record, empty where the file does not exist or holds no JSON. A read that fails throws. Taken
+ * for an empty record, it would have the cycle work every handed-back item again, and the next save
+ * would erase every deferral in the file.
+ */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
-  const stored = await readState<DeferralState>(repo, STATE_PATH).catch(() => undefined)
+  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => {
+    throw new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
+  })
   if (stored?.items === undefined) return NO_DEFERRALS
   // Projected, not spread, so a key this no longer owns does not survive the next write.
   return { items: stored.items }
 }
 
-/** An item's own deferral, as recorded now. */
+/**
+ * An item's own deferral, as recorded now, by which its run's prompt marks the handoff and the answers.
+ * Where the record cannot be read there is none, and the prompt has no marks. The run goes ahead,
+ * because a cycle that did read the record, or a person, has already chosen the item.
+ */
 export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
-  return handoffIn((await loadDeferrals(repo)).items[candidate.id])
+  const { items } = await loadDeferrals(repo).catch(() => NO_DEFERRALS)
+  return handoffIn(items[candidate.id])
 }
 
 export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {

@@ -5,7 +5,7 @@ import { fingerprint, type DeferralState } from '../src/deferred.js'
 
 /** What the stubs below serve and record. Each test runs the whole `igor run backend` command, with or without `--claim`. */
 const w = vi.hoisted(() => ({
-  item: {} as Candidate, comments: [] as Comment[], readFails: false, claims: 0, posted: [] as string[], prompts: [] as string[],
+  item: {} as Candidate, comments: [] as Comment[], readFails: false, recordReadFails: false, claims: 0, posted: [] as string[], prompts: [] as string[],
   deferred: undefined as unknown, whileWorking: undefined as unknown, handedOver: undefined as string | undefined, scannedFrom: [] as string[],
 }))
 const ME = 'igor-backend[bot]'
@@ -31,7 +31,10 @@ vi.mock('../src/wiring.js', async () => ({
 }))
 vi.mock('../src/state.js', async (a) => ({
   ...(await a<object>()),
-  readState: async (_repo: string, path: string) => (path === 'deferred.json' ? w.deferred : undefined),
+  readState: async (_repo: string, path: string) => {
+    if (path === 'deferred.json' && w.recordReadFails) throw new Error('HTTP 502')
+    return path === 'deferred.json' ? w.deferred : undefined
+  },
   writeState: async (_repo: string, path: string, value: unknown) => {
     if (path === 'deferred.json') w.deferred = value
     return true
@@ -104,7 +107,7 @@ beforeEach(() => {
     id: 'github:o/r#7', tracker: 'github', repo: 'o/r', native: '7', url: '', title: 'A bug', body: 'It breaks.', author: 'maya', state: 'open',
     labels: [], assignees: [], holders: [], paths: [], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z', ageDays: 1, idleDays: 1,
   } as unknown as Candidate
-  Object.assign(w, { readFails: false, claims: 0, posted: [], prompts: [], handedOver: undefined, scannedFrom: [] })
+  Object.assign(w, { readFails: false, recordReadFails: false, claims: 0, posted: [], prompts: [], handedOver: undefined, scannedFrom: [] })
   w.comments = [
     { author: ME, bot: true, at: '2026-12-20T10:00:00Z', body: 'Which side?', link: 'handoff-link', accounts: {} },
     { author: 'maya', at: '2026-12-20T11:00:00Z', body: 'no', link: 'answer-link', accounts: {} },
@@ -127,6 +130,15 @@ describe('igor run --claim', () => {
     expect(Date.parse(at)).toBeGreaterThanOrEqual(before)
     expect(Date.parse(at)).toBeLessThanOrEqual(Date.now())
     expect(recorded()).toBe('u')
+  })
+
+  // @scenario work-triage: A named item needs no record
+  it('works the item where the record of deferrals cannot be read, and leaves the record as it was', async () => {
+    const before = structuredClone(w.deferred)
+    w.recordReadFails = true
+    await claim()
+    expect(w.prompts).toHaveLength(1)
+    expect(w.deferred).toEqual(before)
   })
 
   it('claims an item triage turned down, and leaves the record of that as it was', async () => {

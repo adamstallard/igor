@@ -115,3 +115,74 @@ is not re-worked until something answers*.
 
 - **WHEN** the Igor hands back a conflict on its open pull request for an item
 - **THEN** it does not try to update the pull request again until something answers that handoff
+
+### Requirement: A failed read of the record of deferrals fails the cycle
+
+Where a cycle's request for the record of deferrals fails, the cycle SHALL fail with a reason that
+names the record, and SHALL work no item. A handoff or a verdict whose own request for the record
+fails SHALL NOT be saved. An answer that the record doesn't exist, or content that can't be parsed, is
+no failure here. `igor run --claim` SHALL still work the item a person names.
+
+#### Scenario: A cycle that can't read the record
+
+- **WHEN** GitHub answers a cycle's request for the record with a server error
+- **THEN** the cycle works no item, not even one handed over by label, and the record stays as it was
+- **AND** a later cycle that can read the record goes on as usual
+
+#### Scenario: A handoff made while the record can't be read
+
+- **WHEN** a run hands its item back, and the request for the record that comes before saving the
+  handoff fails
+- **THEN** the record keeps every deferral it held, and the new handoff is missing from it
+
+#### Scenario: A named item needs no record
+
+- **WHEN** a person names an item with `igor run --claim` while the record can't be read
+- **THEN** the item is worked
+
+## MODIFIED Requirements
+
+### Requirement: An item handed back is not re-worked until something answers
+
+Where an Igor has handed an item back rather than producing something, that outcome SHALL be
+recorded, and the item SHALL NOT be worked again while nothing has answered it. An answer is a
+reply from anyone other than the Igor, or an edit to the item itself. The item SHALL NOT be
+suppressed where the cause was a fact about the Igor rather than the item, such as a seat whose
+token is unset, a command its allowlist refuses, a capacity never observed, or an exhausted budget.
+
+#### Scenario: A handed-back item does not return unanswered
+
+- **WHEN** an item was handed back and nothing has been said on it since, and the item itself
+  is unchanged
+- **THEN** it is not worked again
+
+#### Scenario: The Igor's own handoff does not make an item fresh
+
+- **WHEN** the only activity since the handoff is the Igor's own message
+- **THEN** that alone does not make the item workable again
+
+#### Scenario: A reply lifts the suppression
+
+- **WHEN** anyone other than the Igor comments on a handed-back item
+- **THEN** it is worked again
+
+#### Scenario: An edit lifts the suppression
+
+- **WHEN** a handed-back item is retitled, rewritten, relabelled, or its holder changes
+- **THEN** it is worked again, whether or not anyone commented
+
+#### Scenario: Running out of budget is not a decision about the item
+
+- **WHEN** an item was handed back because the budget was exhausted
+- **THEN** it is not suppressed, because nothing about the item produced that outcome
+
+#### Scenario: A seat that could not be read is no more a decision about the item
+
+- **WHEN** an item was handed back because the worker could not start, its seat's token unset
+- **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
+  outcome, and the next item would meet it identically
+
+#### Scenario: The record is a cache, not a source of truth
+
+- **WHEN** the record doesn't exist, or its content can't be parsed
+- **THEN** the item is worked again rather than the cycle failing

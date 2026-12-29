@@ -143,6 +143,11 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       verdict's linked comment in the thread. Compare places in the thread and not times, since two
       comments can share a second. Where the linked comment is gone, compare each comment's time with the
       time stored for the linked one. Where the thread was empty, every comment counts as later
+- [x] 4.3 *A failed read of the record of deferrals fails the cycle*: let a caller of `readState` ask it to
+      throw where a read fails, with only a 404 saying that the file doesn't exist. `loadDeferrals` asks
+      for that, so `planCycle` fails, and `noteHandoff` and `noteVerdicts` save nothing. `deferralOf`
+      takes a failed read for no deferral. It is read once a cycle or a person has chosen the item, only so that
+      the run's prompt marks which comment is the handoff and which answer it
 
 ## 5. Tests and docs
 
