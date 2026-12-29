@@ -190,7 +190,8 @@ Answered(m) == replies[m] >= 1
 \* 0. A bot author and a seat-file pull request leave a mention unhandled
 \* as a non-writer's does, so Writer = FALSE stands for them; every mention
 \* in Spec names the Igor and is no stop or go-ahead; and a failed access
-\* read is checked by PathSpec, below, not by Spec.
+\* read, like a failed read of the item's comments, is checked by PathSpec,
+\* below, not by Spec.
 WouldAnswer(m) == Writer[m] /\ CanComment
 \* Task 3.3: a run the process holds in memory is answering the mention.
 \* With InMemoryCheck, the source skips such a mention, keeping it waiting.
@@ -463,7 +464,8 @@ WaitingDrains ==
 (* naming the Igor; its author; the role's `allow`; the visibility of the  *)
 (* lore store, whose repository holds the state branch, and its read;      *)
 (* the visibility of the mention's repository and its read; whether the   *)
-(* mention already waits, how its read by id went, and which read, if any, *)
+(* mention already waits; how its read by id went; whether the read of its *)
+(* item's comments failed; which kind of read, if any,                     *)
 (* has failed for 24 hours; whether a run of the process is answering it   *)
 (* or a reply has answered it; the highest-ranked cause holding it; and    *)
 (* whether it is taken as a `stuck-conditions` condition's probe item, the *)
@@ -487,7 +489,8 @@ Cases ==
             storePublic : BOOLEAN, storeRead : {"ok", "failed"},
             repoPrivate : BOOLEAN, visRead : {"ok", "failed"},
             waiting : BOOLEAN, byId : {"ok", "failed", "dropsIgor"},
-            failed24 : {"none", "mention", "access", "visibility"},
+            comments : {"ok", "failed"},
+            failed24 : {"none", "mention", "access", "visibility", "comments"},
             running : BOOLEAN, answered : BOOLEAN,
             cause : {"none", "stop", "rule", "seat", "share", "slots"},
             lower : BOOLEAN, probe : BOOLEAN] :
@@ -504,6 +507,7 @@ Cases ==
         /\ c.failed24 = "mention" => c.byId = "failed"
         /\ c.failed24 = "access" => c.access = "failed"
         /\ c.failed24 = "visibility" => c.visRead = "failed"
+        /\ c.failed24 = "comments" => c.comments = "failed"
         \* only a visibility read that succeeded shows a repository private,
         \* so where the read failed the model sets repoPrivate FALSE and the
         \* failed read alone decides the path
@@ -536,7 +540,7 @@ On(path) == path \notin PathRulesOff
 Releasable(c) ==
     /\ c.waiting /\ ~c.running /\ ~c.answered
     /\ (c.access = "none" \/ c.byId = "dropsIgor"
-        \/ c.failed24 \in {"mention", "access"}
+        \/ c.failed24 \in {"mention", "access", "comments"}
         \/ (c.failed24 = "visibility" /\ ~c.storePublic))
 
 \* *Each cycle takes a mention down one path*, in its order, with the
@@ -566,7 +570,8 @@ PathOf(c) ==
     ELSE IF On("released") /\ Releasable(c) THEN "released"
     ELSE IF On("skipped") /\ (c.running \/ c.answered) THEN "skipped"
     ELSE IF On("unhanded")
-            /\ (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")
+            /\ (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed"
+                \/ c.comments = "failed")
          THEN "unhanded"
     ELSE IF On("held") /\ c.cause # "none" /\ (~c.probe \/ c.lower) THEN "held"
     ELSE "handedOn"
@@ -635,7 +640,7 @@ WaitingReleased ==
         (Handled(c) /\ c.waiting /\ ~c.running /\ ~c.answered /\ c.storeRead = "ok"
             /\ ~(c.storePublic /\ (c.repoPrivate \/ c.visRead = "failed"))
             /\ (c.access = "none" \/ c.byId = "dropsIgor"
-                \/ c.failed24 \in {"mention", "access", "visibility"}))
+                \/ c.failed24 \in {"mention", "access", "visibility", "comments"}))
             => PathOf(c) = "released" /\ Logged(c) /\ ~Posts(c)
 
 \* *A process checks its own live runs before starting one for a mention*
@@ -644,12 +649,15 @@ NoSecondAnswer ==
     InState /\ \A c \in Cases : (c.running \/ c.answered) => PathOf(c) # "handedOn" /\ ~Posts(c)
 
 \* *A cycle that cannot read its lore store's visibility leaves every mention untouched*, and
-\* the failed permission read and read by id of *A mention waits until it is
-\* answered* and *A waiting mention is read by its id*: no hand-on and no
-\* post on a failed read.
+\* the failed permission read of *A mention waits until it is answered*, the
+\* failed read by id of *A waiting mention is read by its id* and the failed
+\* read of comments of *A mention's item is read for its comments and any
+\* stop*: no hand-on and no post on a failed read, whatever cause would hold
+\* the mention.
 FailedReadHandsNothingOn ==
     InState /\ \A c \in Cases :
-        (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")
+        (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed"
+            \/ c.comments = "failed")
             => PathOf(c) # "handedOn" /\ ~Posts(c)
 
 \* *A held mention is held for the highest-ranked of its causes*: a mention
