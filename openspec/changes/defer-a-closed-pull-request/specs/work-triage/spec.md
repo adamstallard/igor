@@ -2,11 +2,11 @@
 
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
-Where a candidate item has a pull request this Igor opened from a run on it, closed without being
-merged, the Igor SHALL NOT work the item until something answers the deferral after the close: a
-reply or edit that *Only a writer answers a deferral* accepts, or a hand-over. Until then it SHALL
-ask on the item what the close meant, once per close. A close does not say why, and a retry could
-propose the same change again.
+Where this Igor's pull request from a run on a candidate item was closed without being merged, and
+none that it opened later is open or was merged after that close, the Igor SHALL NOT work the item
+until something answers: a reply or an edit after the close that *Only a writer answers a deferral*
+accepts, or a person's hand-over. While nothing has, it SHALL ask on the item what the close meant,
+in one comment per close. A close does not say why, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -159,11 +159,11 @@ a declined item* and *No edit reopens a declined item*.
 
 ### Requirement: The question and the answers to a close are marked
 
-This adds closes to `item-comments`' *A handoff and its answers are marked*. Where
-an item's newest close came after the last comment with which an Igor handed the item back, the
-question about that close SHALL be marked as the handoff in what triage and the worker read. Each
-comment that answers the close SHALL be marked as an answer, even before the question is posted. No
-comment from before the close SHALL carry either mark.
+`item-comments`' *A handoff and its answers are marked* marks an item's last handoff and what
+answered it. As an exception, where the newest close of a pull request for the item without merging
+came after that handoff, the question about the close SHALL carry the handoff's mark instead, in
+what triage and the worker read. Each comment that answers the close SHALL be marked as an answer,
+even before the question is posted. No comment from before the close SHALL carry either mark.
 
 #### Scenario: A no before the question is marked as an answer
 
@@ -231,6 +231,13 @@ can leave its item's `updatedAt` as it was. The search for waiting items SHALL h
 - **WHEN** the Igor's pull request says `Closes #30` and is closed without merging
 - **THEN** the next cycle considers #30, and the Igor asks on #30 what the close meant
 
+#### Scenario: A close the search did not show is asked about later
+
+- **WHEN** a cycle's search fails, or leaves out a waiting item whose close the Igor has not asked
+  about, and a later cycle's search returns the item
+- **THEN** that later cycle asks the question, although nothing has changed the item since the
+  earlier cycle
+
 #### Scenario: An old close is asked about on a role's first cycle
 
 - **WHEN** a role runs its first cycle, or its first after its state branch was lost, and an open
@@ -288,8 +295,9 @@ can leave its item's `updatedAt` as it was. The search for waiting items SHALL h
 ### Requirement: A waiting item holds no watermark back
 
 A waiting item SHALL NOT hold back the watermark of a source that returns it, because the next cycle
-looks at the item anyway. This is an exception to each rule by which an item holds a watermark back:
-because it was left untriaged, because its triage call failed, or because it could not be read.
+looks at the item anyway. Other rules let an item hold a watermark back when it was left untriaged,
+its triage call failed, triage chose it and the cycle did not take it, or it could not be read. This
+is an exception to each of them.
 
 #### Scenario: A waiting item left untriaged does not hold the watermark back
 
@@ -348,12 +356,6 @@ seconds earlier.
   the item, its pull request is reopened and closed again
 - **THEN** the Igor starts no work on the item, and asks about the second close
 
-#### Scenario: A close the search did not show is asked about later
-
-- **WHEN** a cycle's search fails, or leaves out a waiting item whose close the Igor has not asked
-  about, and a later cycle's search returns the item
-- **THEN** that later cycle asks the question, although nothing has changed the item since
-
 ### Requirement: The question waits for somebody else's pull request
 
 While somebody else's pull request for the item is open, the Igor SHALL NOT post its question about a
@@ -368,10 +370,11 @@ closed pull request there, because the open one may settle the item.
 
 ### Requirement: No question while the Igor's own run is at work
 
-While an item's holder field names the Igor and the Igor set it itself, the Igor SHALL NOT post on the
-item its question about a closed pull request, because a run of the Igor's, such as one that
-`igor run --claim` started, is then taken to be at work on the item. A cycle that finds this when it
-plans SHALL NOT list the question as asked among the decisions it records.
+While an item's holder field names the Igor and the Igor set it itself, a run of the Igor's, such as
+one that `igor run --claim` started, is taken to be at work on the item, for as long as *A crashed
+run does not silence the question* allows. The Igor SHALL NOT then post on the item its question
+about a closed pull request. A cycle that finds this while it plans its work SHALL NOT record the
+question as asked, because it was not posted.
 
 #### Scenario: A cycle finds a named run at work
 
@@ -454,10 +457,10 @@ once per close.
 
 ### Requirement: The question about a closed pull request waits for a seat
 
-The Igor SHALL post the question about a closed pull request only in a cycle whose budget gate names
-a seat for the role, because a question the Igor asks unprompted can wait until the Igor could act on
-the answer. Where a question is due, the Igor SHALL consult the gate for it, even in a cycle that has
-no candidate for the model to judge.
+Where the organization declares seats, the Igor SHALL post the question about a closed pull request
+only in a cycle whose budget gate names a seat for the role, since a seat pays for the triage and
+the work that an answer leads to. There, when a question is due, the Igor SHALL consult the gate for
+it even in a cycle that has no candidate for the model to judge.
 
 #### Scenario: A cycle with no seat to pay for triage posts no question
 
