@@ -109,10 +109,6 @@
         edit reopens a declined item*). Only a writer's comment that answers lifts it, posted after
         the last comment that the verdict covers; a stop does not. The Igor's label and `igor run
         --claim` start work whatever the verdict, and do not lift it
-      - **How long a record lasts** (*The record of a waiting item does not expire*). `prune`
-        (`src/deferred.ts`) drops a record after 30 days. Have it keep one whose verdict holds a
-        `closedAt`, or whose handoff was given on an item with a close; store that close's time with
-        the handoff too. The cap of 500 records still holds for all of them, and drops the oldest first
 - [x] 2.3 A hand-over, which is a person adding the Igor's label, made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -395,8 +391,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       after each of these: a cycle with no seat, before the question was posted; a triage call that
       failed; and somebody else's pull request that was open when the answer came and was then
       closed. A cycle that finds nothing to do on a waiting item writes no decision record, and one
-      that could not read the item does. A record made after a close outlives 30 days, for a verdict
-      and for a handoff, and any other record doesn't
+      that could not read the item does. While nothing new answers, a waiting item that triage
+      turned down is not worked, nor is one that was handed back, however long ago that was
 - [x] 5.17 A writer answers a close and triage turns the item down, once with the reply "no" and
       once with an edit alone. Later cycles then neither work the item, nor send it to triage, nor
       post the question. Check this also where the item's `updatedAt` moves, where the answer came

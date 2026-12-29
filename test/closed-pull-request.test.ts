@@ -7,11 +7,13 @@ import type { Role } from '../src/role.js'
 import { BACKEND, botOf, GitHub, GUEST, type Issue, ME, roleNamed, WRITER } from './github-world.js'
 
 /** The state branch, in memory: what one cycle writes, the next one reads. `decided` holds the decision records. */
-const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, decided: [] as { decisions: { item: string; stage: string }[] }[] }))
+const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, decided: [] as { decisions: { item: string; stage: string }[] }[], failsRead: false }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
-  readState: async (_repo: string, path: string) =>
-    branch.files[path] === undefined ? undefined : (JSON.parse(branch.files[path]) as unknown),
+  readState: async (_repo: string, path: string, _branch?: string, failures?: string) => {
+    if (branch.failsRead && failures === 'throw') throw new Error('HTTP 502')
+    return branch.files[path] === undefined || branch.failsRead ? undefined : (JSON.parse(branch.files[path]) as unknown)
+  },
   writeState: async (_repo: string, path: string, value: unknown) => { branch.files[path] = JSON.stringify(value); return true },
   appendRecord: async (_repo: string, path: string, row: never) => { if (path.startsWith('decisions')) branch.decided.push(row) },
 }))
@@ -19,7 +21,7 @@ vi.mock('../src/state.js', async (actual) => ({
 let g: GitHub
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-20T10:00:00Z') })
-  Object.assign(branch, { files: {}, decided: [] })
+  Object.assign(branch, { files: {}, decided: [], failsRead: false })
   g = new GitHub((minutes) => { vi.setSystemTime(Date.now() + minutes * 60_000) })
 })
 afterEach(() => { vi.useRealTimers() })
@@ -60,6 +62,12 @@ async function handedBack(): Promise<Issue> {
   expect(record(issue)!.handoff).toBeDefined()
   Object.assign(g, { workers: [], triaged: [], works: true })
   return issue
+}
+
+/** More than a year passes, and another item's deferral is saved. A limit on the age of records would show here, since `prune` runs at each save. */
+async function muchLater(): Promise<void> {
+  g.sleep(400 * DAY)
+  await noteHandoff('o/lore', g.candidate(g.issue({ repo: 'o/api', queried: false })), 'r')
 }
 
 /** A writer answers, and triage turns the item down on it. */
@@ -367,8 +375,8 @@ describe('the search for waiting items', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
   })
 
-  // @scenario work-triage: An old handoff keeps its waiting item deferred
-  // @scenario work-triage: An old verdict keeps its item deferred
+  // @scenario work-triage: A handed-back item does not return unanswered
+  // @scenario work-triage: A no does not expire
   it.each([
     ['a handoff', 'yes', () => { g.works = false }, { asked: 0, triaged: 1, worked: 1 }],
     ['a verdict', 'no', () => { g.judge = () => 'skip' }, { asked: 0, triaged: 1, worked: 0 }],
@@ -378,11 +386,53 @@ describe('the search for waiting items', () => {
     end()
     await g.cycle()
     expect(done(issue)).toEqual(was)
-    g.sleep(40 * DAY)
-    // Saving another item's record drops the records that are too old, but must keep this item's.
-    await noteHandoff('o/lore', g.candidate(g.issue(ELSEWHERE)), 'r')
+    await muchLater()
     await g.cycle()
     expect(done(issue)).toEqual(was)
+  })
+
+  it('leaves alone an item that another role handed back after this role’s no, however long ago', async () => {
+    const { issue } = await asked()
+    await turnedDown(issue)
+    g.works = false
+    await g.cycle(roleNamed('frontend', { sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue label:web' }] }))
+    expect(record(issue)!.declined).toBeUndefined()
+    const was = done(issue)
+    await g.cycle()
+    await muchLater()
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+  })
+
+  it('leaves alone an item whose close was answered while a run was at work that then handed it back, however long ago', async () => {
+    const issue = g.issue()
+    const pull = g.pull(issue)
+    g.works = false
+    g.duringWork = () => { g.close(pull); g.say(issue, 'That was the wrong approach.') }
+    await g.named(issue)
+    expect(record(issue)!.handoff).toBeDefined()
+    const was = done(issue)
+    await g.cycle()
+    await muchLater()
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+  })
+
+  // @scenario work-triage: A cycle that can't read the record
+  it('neither works nor asks about any item in a cycle that cannot read the record of deferrals', async () => {
+    const { issue } = await asked()
+    g.say(issue, 'yes')
+    g.works = false
+    await g.cycle()
+    const unasked = g.closed().issue
+    const [was, stored] = [done(issue), branch.files['deferred.json']]
+    branch.failsRead = true
+    await expect(g.cycle()).rejects.toThrow('the record of deferrals could not be read: HTTP 502')
+    expect([done(issue), g.questions(unasked), branch.files['deferred.json']]).toEqual([was, [], stored])
+    branch.failsRead = false
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+    expect(g.questions(unasked)).toHaveLength(1)
   })
 
   it('has a run on an answered item started once its claim succeeds', async () => {
@@ -902,25 +952,25 @@ describe('an answer to a close that triage turned the item down on', () => {
     expect(done(issue)).toEqual({ asked: 2, triaged: 1, worked: 1 })
   })
 
-  // A cycle's `readAt` can be later than a close it never read: this machine's clock can be ahead of the
-  // tracker's, or a search can return the item as it was before the close.
-  it('counts for nothing after a close its cycle had not read, whenever that cycle began to read', async () => {
+  // Which came first, the close or the verdict, must not be told from the time stored for the verdict:
+  // that is by this machine's clock, which can differ from the tracker's.
+  it('counts for nothing after a close its cycle had not read, whatever the time stored for the verdict', async () => {
     const { issue, pull } = await asked()
     await turnedDown(issue)
     g.reopen(pull)
     g.close(pull)
     const file = JSON.parse(branch.files['deferred.json']!) as DeferralState
-    Object.values(file.items)[0]!.declined!['backend']!.readAt = new Date(Date.parse(pull.closedAt!) + 3_600_000).toISOString()
+    Object.values(file.items)[0]!.declined!['backend']!.at = new Date(Date.parse(pull.closedAt!) + 3_600_000).toISOString()
     branch.files['deferred.json'] = JSON.stringify(file)
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 2, triaged: 0, worked: 0 })
   })
 
-  it('stands after the close its cycle had read, whenever that cycle began to read', async () => {
+  it('stands after the close its cycle had read, whatever the time stored for the verdict', async () => {
     const { issue, pull } = await asked()
     await turnedDown(issue)
     const file = JSON.parse(branch.files['deferred.json']!) as DeferralState
-    Object.values(file.items)[0]!.declined!['backend']!.readAt = new Date(Date.parse(pull.closedAt!) - 3_600_000).toISOString()
+    Object.values(file.items)[0]!.declined!['backend']!.at = new Date(Date.parse(pull.closedAt!) - 3_600_000).toISOString()
     branch.files['deferred.json'] = JSON.stringify(file)
     g.rewrite(issue)
     await g.cycle()

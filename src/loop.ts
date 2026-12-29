@@ -107,8 +107,6 @@ export interface ItemRun {
    * and on a handoff that defers nothing, such as one made because the budget ran out.
    */
   handoffLink?: string
-  /** On a handoff that defers the item, the `closedAt` for its record (`Deferral`), where it has one. */
-  closedAt?: string
   /**
    * Every configuration of the Igor's own this run proved wrong, in the order the run met
    * them. A handoff carrying any is taken as the Igor's doing rather than the item's, so the
@@ -262,16 +260,8 @@ export async function askAboutClose(
   return true
 }
 
-/** The fields of a run's result, other than the reason, that go into the item's deferral record. */
-const forRecord = (
-  out: { link?: string }, candidate: Candidate, role: Role, identity: string,
-): Pick<ItemRun, 'handoffLink' | 'closedAt'> => {
-  const close = closeOf(candidate, { role: role.name, identity })
-  return {
-    ...(out.link === undefined ? {} : { handoffLink: out.link }),
-    ...(close === undefined ? {} : { closedAt: close.closedAt }),
-  }
-}
+const linkOf = (out: { link?: string }): Pick<ItemRun, 'handoffLink'> =>
+  out.link === undefined ? {} : { handoffLink: out.link }
 
 export async function runItem(
   deps: ItemDeps,
@@ -448,7 +438,7 @@ export async function runItem(
       ...ended,
       outcome,
       spoke: out.posted,
-      ...(retryIsDear ? { handoff: 'failure' as const, ...forRecord(out, candidate, role, identity) } : {}),
+      ...(retryIsDear ? { handoff: 'failure' as const, ...linkOf(out) } : {}),
     }
   }
 }
@@ -712,7 +702,7 @@ async function runClaimedItem(
       )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
-        costUsd: execution.costUsd, spoke: out.posted, ...forRecord(out, candidate, role, identity), handoff: reason.kind, cures,
+        costUsd: execution.costUsd, spoke: out.posted, ...linkOf(out), handoff: reason.kind, cures,
       }
     }
   }

@@ -25,11 +25,6 @@ export interface Deferral {
   reason: string
   /** The handoff comment's link, where the tracker gave one, by which a prompt marks it. */
   handoff?: string
-  /**
-   * The time of the close that the item was waiting on (`closeOf`) when the Igor handed it back, by the
-   * tracker's clock. Absent where it was waiting on none.
-   */
-  closedAt?: string
 }
 
 /**
@@ -105,12 +100,10 @@ export function defer(
   reason: string,
   now: number = Date.now(),
   handoff?: string,
-  closedAt?: string,
 ): DeferralState {
   const entry: Deferral = {
     at: new Date(now).toISOString(), reason,
     ...(handoff === undefined ? {} : { handoff }),
-    ...(closedAt === undefined ? {} : { closedAt }),
   }
   return prune({ ...state, items: { ...state.items, [keyOf(candidate)]: entry } })
 }
@@ -167,11 +160,10 @@ export async function noteHandoff(
   candidate: Candidate,
   reason: string,
   handoff?: string,
-  closedAt?: string,
   now: number = Date.now(),
 ): Promise<void> {
   const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff, closedAt))
+  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
 }
 
 /** A verdict to store on an item. */

@@ -334,7 +334,7 @@ export class GitHub {
       ...(budget === undefined ? {} : { budget }),
       named: true, handedOverAt: this.now(), worker: (input) => this.work(input), deferral: () => deferralOf(deps.destination, candidate),
     })
-    if (shouldDefer(run.outcome, run.handoff, run.cures)) await noteHandoff(deps.destination, candidate, run.reason, run.handoffLink, run.closedAt)
+    if (shouldDefer(run.outcome, run.handoff, run.cures)) await noteHandoff(deps.destination, candidate, run.reason, run.handoffLink)
     return run
   }
 

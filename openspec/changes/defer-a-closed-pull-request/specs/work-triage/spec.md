@@ -330,25 +330,6 @@ cycle for as long as the item waits.
 - **WHEN** a cycle cannot read the comments of a waiting item that no source returned as new
 - **THEN** the cycle's decision record names the item and says that it could not be read
 
-### Requirement: The record of a waiting item does not expire
-
-Where an Igor's pull request for an item was closed without merging before the Igor handed the item
-back or its triage turned the item down, the Igor SHALL NOT drop the item's record for its age.
-Every cycle looks at such an item, so without the record the Igor would act on an old answer again.
-This is an exception to the 30 days in *An item triage turns down on an answer stays deferred*.
-
-#### Scenario: An old verdict keeps its item deferred
-
-- **WHEN** triage turned a waiting item down on a writer's "no" more than 30 days ago, and nothing
-  has answered since
-- **THEN** no cycle sends the item to triage
-
-#### Scenario: An old handoff keeps its waiting item deferred
-
-- **WHEN** a writer answered a close, the run that followed handed the item back more than 30 days
-  ago, and nothing has answered since
-- **THEN** the item is not worked again
-
 ### Requirement: A search result alone starts nothing
 
 Before the Igor asks about a close on a waiting item, or starts work on one, it SHALL read the item
@@ -702,6 +683,55 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 
 #### Scenario: The record is a cache, not a source of truth
 
-- **WHEN** the record of a handed-back item is missing or unreadable
-- **THEN** the item is worked again rather than the cycle failing, unless *A pull request closed
-  without merging defers its item, and asks why* still defers it
+- **WHEN** the record of deferrals doesn't exist, or its content can't be parsed
+- **THEN** the cycle doesn't fail, and a handed-back item can go to triage and be worked again. An
+  item with an unanswered close stays deferred, since *A pull request closed without merging defers
+  its item, and asks why* needs no record
+
+### Requirement: An item triage turns down on an answer stays deferred
+
+Where something answered an item's deferral and a role's triage call then turns the item down, the
+item SHALL stay deferred for that role, and turning it down SHALL post nothing. It ends only as
+*Only a new answer reopens a declined item* or *A new close outranks an earlier no* says, or when any
+role hands the item back again. That handoff replaces it with a new deferral, which holds for every
+role.
+
+#### Scenario: A no is taken as a no
+
+- **WHEN** an Igor handed an item back, someone who can answer replies "no", and triage turns the
+  item down
+- **THEN** the item is not claimed and nothing is posted on it
+- **AND** a later cycle makes no model call about it while nothing more answers. This holds even
+  where the item's `updatedAt` moves, as when a pull request that says it closes the item is closed
+
+#### Scenario: Another role still weighs the answer
+
+- **WHEN** the backend role handed an item back, someone who can answer replies "yes", and the
+  frontend role, which shares the record of deferrals, finds the item outside its lane
+- **THEN** the backend role's triage still judges the item with that reply
+
+#### Scenario: A no does not expire
+
+- **WHEN** triage turned an answered item down, and in the year since then nothing more has answered
+- **THEN** the item stays deferred
+
+#### Scenario: A forgotten no costs one call
+
+- **WHEN** triage turned an answered item down, and the item's record of deferral still holds the
+  handoff but no longer holds that "no"
+- **THEN** the item goes to triage again, and nothing is posted on it where triage turns it down again
+
+#### Scenario: A failed call turns nothing down
+
+- **WHEN** the triage call about an answered item fails
+- **THEN** the answer still stands, and the item is not deferred again by that call
+
+#### Scenario: An item never deferred is turned down
+
+- **WHEN** triage turns down an item that was never deferred
+- **THEN** no deferral is recorded for it
+
+#### Scenario: A preview defers nothing
+
+- **WHEN** a cycle runs to show what it would claim, and triage turns down an answered item
+- **THEN** no deferral is recorded for it

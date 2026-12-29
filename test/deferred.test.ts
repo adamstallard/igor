@@ -50,6 +50,17 @@ describe('recording a handoff', () => {
     expect(twice.items['github:o/r#7']?.reason).toBe('second')
   })
 
+  // The limit is on the number of items in the record: 500.
+  // @scenario work-triage: A deferral past the limit is forgotten
+  it('drops the item that changed longest ago where 500 others are on record', () => {
+    const at = (i: number): string => new Date(NOW - i * 60_000).toISOString()
+    const items = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`i${i}`, { at: at(i + 1), reason: 'x' }]))
+    const kept = Object.keys(defer({ items }, candidate(), 'r', NOW).items)
+    expect(kept).toHaveLength(500)
+    expect(kept).toContain('github:o/r#7')
+    expect(kept).not.toContain('i499')
+  })
+
   it('leaves the original untouched, since the caller may still be reading it', () => {
     const before = defer(NO_DEFERRALS, candidate(), 'first', NOW)
     defer(before, candidate({ id: 'github:o/r#8' }), 'second', NOW)
