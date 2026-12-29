@@ -304,8 +304,7 @@
 - [ ] 3.3i Put the comments 3.3h read in an answer-only run's prompt, inside the `<item>` block of
       `workerPrompt` (`src/execute.ts`), with `commentLines` from `src/comments.ts`, the module #290
       (`item-comments`) builds. Call it with `handoff` unset and `answers` empty: the handoff and its
-      answers are then shown as any comment is, with no mark. `commentLines` leaves out Igors' claim
-      messages: give it an option to keep them, set only for an answer-only run. Omit from the worker's system
+      answers are then shown as any comment is, with no mark. Omit from the worker's system
       prompt the paragraph that explains the marks. Leave the comment holding the mention out of the call,
       since 1.2 gives its words. Cut those words, then pass them through the module's `defused`, and
       where they were cut say so, with the link. Have the module also show a review's verdict and a
@@ -313,7 +312,27 @@
       pull request chooses the name and could otherwise end the comment's tag with it. The verdict, file and line count toward
       the 8,000 characters the module allows for comments. For a mention in a line comment, have the module place
       the other comments of that thread first. Test each scenario of *An answer-only run gets
-      comments as item-comments says* and *What an answer-only run gets on a pull request*
+      comments as item-comments says* and *What an answer-only run gets on a pull request*.
+
+      Below the `<item>` block, outside it, put one of the two texts below. Choose it by looking at
+      the process's own runs in memory, skipping answer-only runs. Where a run that does the item's
+      work is under way, use this one, with the time that run began:
+
+      ```
+      When you were started, a run of this Igor, <role>, was at work on <this item>. It began at <time>.
+      ```
+
+      Where none is, use this one:
+
+      ```
+      When you were started, the server that runs this Igor, <role>, had no run at work on <this item>, whatever the labels say. A run that has ended may have worked on it, and may have opened a pull request that you are not shown. You only answer the comment below: you are not at work on the item, and answering does not start work on it.
+      ```
+
+      `<this item>` is `this item`, or on a pull request the Igor opened, `this pull request, or on
+      the issue it is for`. Use both texts word for word, as they were tried: with some other
+      wordings of the second, the worker more often promised to start the work or said that none had
+      ever been done. Test each scenario of *An answer-only run is told whether work on its item is under
+      way*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
       item, as a claim's re-read counts only stops said after the cycle that chose the item read

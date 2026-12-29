@@ -1138,8 +1138,8 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, except that they SHALL be those read in the cycle that handed the mention to the run, SHALL
-include Igors' claim messages, and SHALL NOT be marked as a handoff or as an answer to one. The
+worker, except that they SHALL be those read in the cycle that handed the mention to the run, and
+SHALL NOT be marked as a handoff or as an answer to one. The
 mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
 characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
 
@@ -1150,13 +1150,6 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
 - **THEN** the run's worker is given the comment that suggests the fix, with its author, time and
   link
 - **AND** it is given the question once, as the mention's words and not also among the comments
-
-#### Scenario: A question about a claim is answered from the claim message
-
-- **WHEN** an Igor claimed an item, and someone with write access then asks there "@igor-backend are
-  you working on this?"
-- **THEN** as an exception to `item-comments`' *Igors' claim messages are left out*, the run's worker
-  is given the message that announced the claim, with its author and time
 
 #### Scenario: A handoff and its answer carry no mark
 
@@ -1200,6 +1193,39 @@ that `item-comments` allows for comments, an exception to the order in its *A pr
   other comments hold 1,000 characters each, and newer comments elsewhere on the pull request hold
   more than 8,000
 - **THEN** the run's worker is given all three
+
+### Requirement: An answer-only run is told whether work on its item is under way
+
+When the process serving the role starts an answer-only run, it SHALL tell the run's worker, outside
+the content delimited as untrusted, whether a run of that process, other than an answer-only one, is
+at work on the mention's item, and since when. For a mention on a pull request the Igor opened, a run at work on
+the issue the pull request is for SHALL count too.
+
+#### Scenario: Asked during a run, the worker is told when the run began
+
+- **WHEN** a run of the role's process has been at work on an issue for 12 minutes, and someone with
+  write access asks there "@igor-backend are you working on this?"
+- **THEN** the answering run's worker is told that a run is at work on the issue, and when it began
+
+#### Scenario: Asked after a run has ended, the worker is told that none is at work
+
+- **WHEN** a run opened a pull request for an issue and ended, and someone with write access then
+  asks on the issue "@igor-backend are you working on this?"
+- **THEN** the answering run's worker is told that the process has no run at work on the issue, and
+  that an ended run may have opened a pull request
+
+#### Scenario: A run on the issue counts for a mention on its pull request
+
+- **WHEN** a run is at work on an issue, updating the pull request its Igor opened for it, and
+  someone with write access mentions the Igor on that pull request
+- **THEN** the answering run's worker is told that a run is at work, and when it began
+
+#### Scenario: A run started by hand is not ruled out
+
+- **WHEN** somebody has started a run on an item with `igor run --claim`, and someone with write
+  access mentions the Igor there
+- **THEN** the answering run's worker is told that the process serving the role has no run at work on
+  the item, not that no run is at work there, since the process does not know of one started by hand
 
 ### Requirement: A mention's item is read for its comments and any stop
 
