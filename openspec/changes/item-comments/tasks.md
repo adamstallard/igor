@@ -29,7 +29,7 @@
       `itemPrompt`, `workerPrompt` and `conflictPrompt`. It takes the comments, the Igor's identity
       and which comments are answers, and knows nothing of triage or runs, so that other prompts can
       use it. It works in this order: leave out the claim messages, mark, then fill the 8,000 characters
-- [ ] 2.2 *Igors' claim messages are left out*: leave out a comment that a bot account posted and
+- [x] 2.2 *Igors' claim messages are left out*: leave out a comment that a bot account posted and
       whose last line is `CLAIM_MARKER` or `CATCH_UP_MARKER` (`src/claiming.ts`)
 - [ ] 2.3 Mark the handoff by its link. `tracker.report` returns the link of the comment it posted, so
       have `handOff` (`src/handoff.ts`) return it and `noteHandoff` (`src/deferred.ts`) store it in
