@@ -55,9 +55,13 @@
   A build costs a worker's whole run and opens a pull request that a person has to review. So a build starts only on a reply whose first word
   is "build". If any reply did, "not yet" would start the build too. A
   model call that judged each reply could misjudge one, and would cost a call for each. The notice
-  names the word, so the person who replies need not guess it. A mention of the Igor before the word is skipped, as it is before a stop. The drawbacks of requiring that word are that a reply such as "yes" starts
+  names the word, so the person who replies need not guess it. A comment that opens by
+  naming the Igor, such as "@igor-x build", is handled as a mention and is no reply. If it were both, it
+  would get a run to build and a run to answer, unless this change overrode the rules that have every
+  mention answered. A comment that opens with "build" and names the Igor further on, or is edited later
+  to name it, is both, and can get those two runs. The drawbacks of requiring that word are that a reply such as "yes" starts
   nothing, with no word from the Igor unless it mentions the Igor, and that a remark such as "build is broken" starts a build.
-  Evidence: `src/signals.ts` already reads a person's stop and go-ahead by a fixed word at the start of the comment or after a mention of the Igor, with no model call: [igor's signals.ts](https://github.com/adamstallard/igor/blob/main/src/signals.ts)
+  Evidence: `src/signals.ts` already reads a person's stop and go-ahead by a fixed word at the start of the comment, with no model call: [igor's signals.ts](https://github.com/adamstallard/igor/blob/main/src/signals.ts)
 - **Rationale: A decision record counts as a path under the specification path.**
   The spec-check skill keeps a capability's decision record outside `openspec/changes/`, and
   has the pull request that proposes a spec edit that record. A phase one confined to
