@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { askAboutClose, catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
@@ -202,6 +202,11 @@ export async function serve(
       for (const { candidate, holders, notice } of report.waiting) {
         if (abandoned || winding) break
         await deps.tracker.report(candidate, notice ?? waitingNotice(role, holders ?? [])).catch(() => undefined)
+      }
+
+      for (const { candidate } of report.toAsk) {
+        if (abandoned || winding) break
+        await askAboutClose(deps.tracker, candidate, role, identity).catch(() => undefined)
       }
 
       for (const { candidate, directed, handedOverAt } of report.toClaim) {

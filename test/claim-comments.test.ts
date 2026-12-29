@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, Comment, InFlight } from '../src/adapter.js'
 import { CLAIM_MARKER } from '../src/claiming.js'
-import { fingerprint, type DeferralState } from '../src/deferred.js'
+import { type DeferralState } from '../src/deferred.js'
 
 /** What the stubs below serve and record. Each test runs the whole `igor run backend` command, with or without `--claim`. */
 const w = vi.hoisted(() => ({
@@ -68,6 +68,9 @@ vi.mock('../src/github-adapter.js', async (a) => {
     override async holderSetBy() { return w.handedOver === undefined ? undefined : { self: false, by: 'adam', at: w.handedOver } }
     override async release() { return true }
     override async report(_c: unknown, body: string) { w.posted.push(body); return 'u' }
+    override async mayWrite() { return true }
+    override async commented() { return [] }
+    override async editsSince() { return [] }
     override async commentsSince() {
       if (w.readFails) throw new Error('HTTP 502')
       return w.comments
@@ -110,7 +113,7 @@ beforeEach(() => {
     { author: 'maya', at: '2026-12-20T11:00:00Z', body: 'no', link: 'answer-link', accounts: {} },
   ]
   w.deferred = {
-    items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: '2026-12-20T10:00:01Z', reason: 'r', handoff: 'handoff-link' } },
+    items: { [w.item.id]: { at: '2026-12-20T10:00:01Z', reason: 'r', handoff: 'handoff-link' } },
   }
 })
 

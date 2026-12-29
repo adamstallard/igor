@@ -55,6 +55,7 @@ function deps(items: Candidate[], unreadable: (c: Candidate) => boolean) {
     name: 'github',
     holder: 'igor:triage',
     holderField: { holds: 'list', distinctFromAssignee: true },
+    commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
     directed: async () => [],
     search: async () => items,
     commentsSince: async (c: Candidate) => {
@@ -106,7 +107,7 @@ describe('a cycle that could not read the tracker', () => {
     expect(first.skippedUnreadable).toBe(3)
     expect(first.toClaim).toEqual([])
     // Visible, rather than three items quietly missing from a healthy-looking cycle.
-    expect(first.failures.join(' ')).toContain('comments')
+    expect(first.failures.join(' ')).toContain('could not read whether 3 item(s) were stopped or answered')
 
     const second = await planCycle(deps(items, none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(second.fresh).toBe(3)
@@ -140,7 +141,7 @@ describe('a cycle that could not read the tracker', () => {
     const items = [candidate(7, 40)]
     await planCycle(deps(items, none), role(), { now: NOW, identity: 'igor-bot', triage })
     const key = sourceKey({ tracker: 'github', repo: 'o/r', query: 'is:issue' })
-    expect(stored.get(STATE_PATH)).toEqual({ watermarks: { [key]: { lastSeen: ago(40) } } })
+    expect(stored.get(STATE_PATH)).toMatchObject({ watermarks: { [key]: { lastSeen: ago(40) } } })
   })
 })
 
@@ -155,6 +156,7 @@ describe('one comment fetch per candidate', () => {
       name: 'github',
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
       search: async () => items,
       commentsSince: async (c: Candidate, since: string, namesFrom?: string) => {
@@ -215,19 +217,6 @@ describe('one comment fetch per candidate', () => {
     expect(reads).toHaveLength(1)
   })
 
-  it('keeps the cooldown window for an item whose deferral no longer stands', async () => {
-    // A record the item has outgrown is not a reason to pull days of comments for it.
-    stored.clear()
-    const c = candidate(7, 40)
-    const stale = defer(NO_DEFERRALS, candidate(7, 40), 'could not reproduce', NOW - 3 * 24 * 60 * 60000)
-    stale.items[c.id]!.fingerprint = 'nolongermatching'
-    stored.set(DEFERRALS_PATH, stale)
-    const { d, reads } = watching([c])
-
-    const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
-    expect(report.toClaim).toHaveLength(1)
-    expect(reads).toEqual([{ id: c.id, since: ago(60) }])
-  })
 })
 
 describe('triage spends the seat the gate chose, not whatever is ambient', () => {
@@ -311,6 +300,7 @@ describe('an item nobody examined holds the mark below it', () => {
         ),
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
     return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
@@ -436,6 +426,7 @@ describe('a cycle with no seat to pay for triage', () => {
       },
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
     const counted: typeof triageBatch = async (cs, system, model) => {
@@ -532,7 +523,7 @@ describe('a cycle with no seat to pay for triage', () => {
 
   it('still reads the reply that answers a handed-back item, and leaves the record alone', async () => {
     stored.clear()
-    const quiet = candidate(7, 40)
+    const quiet = { ...candidate(7, 40), createdAt: ago(6 * 24 * 60) }
     const record = defer(NO_DEFERRALS, quiet, 'could not reproduce', NOW - 5 * 24 * 60 * 60000)
     stored.set(DEFERRALS_PATH, record)
     const first = watching([quiet], {
@@ -811,6 +802,7 @@ describe('a tie the cap falls on in another source', () => {
       commentsSince: async () => [],
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
     const d = { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
@@ -839,7 +831,7 @@ describe('a preview decides nothing, so it persists nothing', () => {
     stored.clear()
     // The real cycle first, so the preview has a mark it could move and does not.
     await planCycle(deps([candidate(7, 40)], none), role(), { now: NOW, identity: 'igor-bot', triage })
-    expect(stored.get(STATE_PATH)).toEqual({ watermarks: { [key()]: { lastSeen: ago(40) } } })
+    expect(stored.get(STATE_PATH)).toMatchObject({ watermarks: { [key()]: { lastSeen: ago(40) } } })
     const mark = JSON.stringify(stored.get(STATE_PATH))
 
     const report = await planCycle(deps([candidate(7, 40), candidate(8, 5)], none), role(), {
@@ -868,7 +860,7 @@ describe('a preview decides nothing, so it persists nothing', () => {
     const real = await planCycle(deps(items, none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(real.fresh).toBe(1)
     expect(records.count).toBe(1)
-    expect(stored.get(STATE_PATH)).toEqual({ watermarks: { [key()]: { lastSeen: ago(40) } } })
+    expect(stored.get(STATE_PATH)).toMatchObject({ watermarks: { [key()]: { lastSeen: ago(40) } } })
   })
 
   it('leaves the mark alone under --since too, which suppresses that write for its own reason', async () => {
@@ -982,6 +974,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
       commentsSince: async () => [{ author: 'alice', at: ago(5), body: 'stop' }],
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
 
@@ -1013,6 +1006,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
       commentsSince: async () => [{ author: 'alice', at: ago(1), body: 'take the base side here' }],
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
     const answered = await planCycle(
@@ -1062,6 +1056,7 @@ describe('a catch-up must not move the watermark', () => {
       commentsSince: async () => [{ author: 'alice', at: ago(5), body: 'stop' }],
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
+      commented: async () => [], read: async (c: Candidate) => c, editsSince: async () => [], mayWrite: async () => true,
       directed: async () => [],
     } as unknown as Tracker
     const report = await planCycle(

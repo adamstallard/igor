@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, Tracker } from '../src/adapter.js'
+import type { Artifact, Candidate, CatchUp, CodeHost, Comment, Edit, HolderSetting, InFlight, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
 import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
-import { type Declined, type DeferralState, fingerprint, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
+import { type Declined, type DeferralState, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
 import { type CycleDeps, type CycleReport, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -63,9 +63,15 @@ class World {
   resolved = false
   reports: CycleReport[] = []
 
-  /** Edits the item. */
-  edit(over: Partial<Candidate>, minutesAgo: number): void {
-    this.item = { ...this.item, ...over, updatedAt: ago(minutesAgo) }
+  edits: Edit[] = []
+
+  /** Changes the item, and keeps the edits that GitHub would list for it. */
+  edit(over: Partial<Candidate>, minutesAgo: number, login = 'maya'): void {
+    const [was, at] = [this.item, ago(minutesAgo)]
+    this.item = { ...was, ...over, updatedAt: at }
+    for (const label of this.item.labels) if (!was.labels.includes(label)) this.edits.push({ at, login, label, added: true })
+    for (const label of was.labels) if (!this.item.labels.includes(label)) this.edits.push({ at, login, label, added: false })
+    if (this.item.title !== was.title || this.item.body !== was.body) this.edits.push({ at, login })
   }
 
   /** Moves the item's `updatedAt` and changes nothing else, so that the next cycle reads it. */
@@ -98,6 +104,8 @@ class World {
         if (this.readFails()) throw new Error('HTTP 502')
         return (this.comments[c.native] ?? []).filter((x) => !(Date.parse(x.at) < Date.parse(since)))
       },
+      editsSince: async (_c: Candidate, since: string) => this.edits.filter((e) => !(Date.parse(e.at) < Date.parse(since))),
+      mayWrite: async () => true, commented: async () => [], read: async () => this.item,
       report: async (c: Candidate, body: string) => this.say(body, 0, { author: ME, bot: true }, c.native),
       release: async () => true, linkage: () => 'Closes #7',
     } as unknown as Tracker
@@ -231,7 +239,7 @@ describe('what a run’s worker is given', () => {
     w.item = { ...w.item, updatedAt: ago(-1) }
     w.judge = () => {
       const link = w.say('handing back too', 0, { author: 'igor-frontend[bot]', bot: true })
-      const record = { fingerprint: 'f', at: new Date().toISOString(), reason: 'r', handoff: link }
+      const record = { at: new Date().toISOString(), reason: 'r', handoff: link }
       branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: record } })
       return 'proceed'
     }
@@ -497,7 +505,7 @@ describe('an open pull request of an item with a deferral', () => {
   /** Moves the item's `updatedAt` to now, and runs a cycle. */
   const next = async (w: World, over: Partial<Candidate> = {}): Promise<void> => {
     later()
-    w.item = { ...w.item, ...over, updatedAt: ago(0) }
+    w.edit(over, 0)
     await w.cycle()
   }
   /** The Igor's pull request, opened now and in conflict with its base. */
@@ -584,7 +592,7 @@ describe('an open pull request of an item with a deferral', () => {
     for (const [offset, workers] of [[-1, 0], [0, 1], [1, 1]] as const) {
       const link = w.say('Which side?', 0, { author: ME, bot: true, at })
       branch.files['deferred.json'] = JSON.stringify({
-        items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(0), reason: 'r', handoff: link } },
+        items: { [w.item.id]: { at: ago(0), reason: 'r', handoff: link } },
       })
       w.workers = []
       const createdAt = new Date(Date.parse(at) + offset * 60_000).toISOString()
@@ -602,7 +610,7 @@ describe('an open pull request of an item with a deferral', () => {
     const w = new World()
     const handoff = w.say('Which side?', 10, { author: 'igor-frontend[bot]', bot: true })
     branch.files['deferred.json'] = JSON.stringify({
-      items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(9), reason: 'r', handoff } },
+      items: { [w.item.id]: { at: ago(9), reason: 'r', handoff } },
     })
     await planned(w, { ...conflicted, createdAt: ago(20) }, 1)
   })
@@ -610,7 +618,7 @@ describe('an open pull request of an item with a deferral', () => {
   it('is judged by the time of the record where the handoff comment is gone', async () => {
     const w = new World()
     branch.files['deferred.json'] = JSON.stringify({
-      items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: ago(30), reason: 'r', handoff: 'gone' } },
+      items: { [w.item.id]: { at: ago(30), reason: 'r', handoff: 'gone' } },
     })
     await planned(w, { ...conflicted, createdAt: ago(40) }, 0)
     await planned(w, { ...conflicted, createdAt: ago(20) }, 1)
@@ -653,7 +661,7 @@ describe('a hand-over of an item triage turned down', () => {
     expect(w.workers).toHaveLength(1)
     w.comments['7'] = []
     w.judge = () => 'skip'
-    w.edit({ labels: ['ready'], holders: [] }, -20)
+    w.edit({ labels: ['ready'], holders: [] }, -20, ME)
     await w.cycle(as)
     expect(w.record()!.declined).toBeUndefined()
     const calls = w.triaged.length
@@ -679,7 +687,7 @@ describe('the record of what triage turned down', () => {
   const { item } = new World()
   const days = (n: number): string => ago(n * 24 * 60)
   const verdict = (at: string): Declined => ({ readAt: at, at })
-  const handoff = (at: string) => ({ fingerprint: 'f', at, reason: 'r' })
+  const handoff = (at: string) => ({ at, reason: 'r' })
   const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
   const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
 
@@ -755,7 +763,7 @@ describe('the limit on how many items one cycle triages', () => {
   /** Plans one cycle, with a limit of two, over `count` items, of which `deferred` have a record. */
   async function plan(count: number, deferred: readonly number[], w = new World()): Promise<CycleReport> {
     const items = Array.from({ length: count }, (_, i) => ({ ...w.item, id: `github:o/r#${i + 1}`, native: String(i + 1) }))
-    const records = deferred.map((n) => [items[n - 1]!.id, { fingerprint: fingerprint(items[n - 1]!), at: ago(200), reason: 'r' }])
+    const records = deferred.map((n) => [items[n - 1]!.id, { at: ago(200), reason: 'r' }])
     branch.files['deferred.json'] = JSON.stringify({ items: Object.fromEntries(records) as DeferralState['items'] })
     const deps = w.deps()
     deps.tracker.search = async () => items

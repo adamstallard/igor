@@ -22,7 +22,7 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { askAboutClose, catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -395,6 +395,10 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
     out.push('', `handed to this Igor but held or in flight (${report.waiting.length}), owed a notice:`)
     for (const c of report.waiting) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
+  if (report.toAsk.length > 0) {
+    out.push('', `closed without being merged (${report.toAsk.length}), to ask about:`)
+    for (const c of report.toAsk) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  }
   out.push(...conditionLines(report), ...untriagedLines(report))
   if (verbose && report.skipped.length > 0) {
     out.push('', `skipped before any model call (${report.skipped.length}):`)
@@ -606,6 +610,7 @@ program
     for (const c of report.waiting) {
       await tracker.report(c.candidate, c.notice ?? waitingNotice(role, c.holders ?? [])).catch(() => undefined)
     }
+    for (const c of report.toAsk) await askAboutClose(tracker, c.candidate, role, identity).catch(() => undefined)
     const taken = new Set<string>()
     const settle = () =>
       report.settle?.(

@@ -97,21 +97,34 @@ export interface SourceResult {
   at: string
 }
 
+/** A search that finds items as a source's query does, and keeps a watermark of its own under `key`. */
+export interface Search {
+  key: string
+  /** Names the search in a report of its failure, and in its result. */
+  source: Source
+  search: () => Promise<Candidate[]>
+  /** While it has no watermark, take everything it returns. A source then takes only the last few days. */
+  fromTheStart?: boolean
+}
+
 export async function discoverSource(
   tracker: Tracker,
   source: Source,
   state: DiscoveryState,
   now: number = Date.now(),
 ): Promise<SourceResult> {
-  const key = sourceKey(source)
+  return runSearch({ key: sourceKey(source), source, search: () => tracker.search(source) }, state, now)
+}
+
+async function runSearch({ key, source, search, fromTheStart }: Search, state: DiscoveryState, now: number): Promise<SourceResult> {
   const previous = state.watermarks[key]
-  const candidates = await tracker.search(source)
+  const candidates = await search()
   return {
     source,
     key,
     candidates,
     returned: candidates.length,
-    fresh: freshCandidates(candidates, previous, now),
+    fresh: previous === undefined && fromTheStart === true ? [...candidates] : freshCandidates(candidates, previous, now),
     watermark: nextWatermark(candidates, previous, now),
     coldStart: previous === undefined,
     at: new Date(now).toISOString(),
@@ -128,6 +141,8 @@ export async function discover(
   sources: readonly Source[],
   state: DiscoveryState,
   now: number = Date.now(),
+  /** Searches that belong to no declared source, run beside them. */
+  beside: readonly Search[] = [],
 ): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[] }> {
   const results: SourceResult[] = []
   const failures: { source: Source; error: Error }[] = []
@@ -142,6 +157,13 @@ export async function discover(
       results.push(await discoverSource(tracker, source, state, now))
     } catch (error) {
       failures.push({ source, error: error instanceof Error ? error : new Error(String(error)) })
+    }
+  }
+  for (const search of beside) {
+    try {
+      results.push(await runSearch(search, state, now))
+    } catch (error) {
+      failures.push({ source: search.source, error: error instanceof Error ? error : new Error(String(error)) })
     }
   }
   return { results, failures }

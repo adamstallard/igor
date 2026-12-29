@@ -38,10 +38,10 @@ export type HandoffReason =
       /**
        * Which of the ways to have no seat this is. Only `spent` and `share` are a budget that
        * ran out; the rest are a pool that could not be used, and saying "the budget is used up"
-       * about one of those sends its reader to look at spend when the fix is a credential or a
-       * reading — #49.
+       * about one of those sends its reader to look at spend when the fix is a credential, or a
+       * usage reading that failed — #49.
        *
-       * The kind stays `budget` whatever this says, because `stillDeferred` exempts that kind
+       * The kind stays `budget` whatever this says, because `shouldDefer` exempts that kind
        * and nothing about the item caused any of these. A variant of its own would park items
        * for a fault they had no part in.
        */

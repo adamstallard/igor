@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Candidate, Comment } from '../src/adapter.js'
+import type { Candidate } from '../src/adapter.js'
 import {
   defer,
-  fingerprint,
   NO_DEFERRALS,
   prune,
   shouldDefer,
-  stillDeferred,
   type Deferral,
 } from '../src/deferred.js'
 
@@ -36,75 +34,10 @@ function candidate(over: Partial<Candidate> = {}): Candidate {
   }
 }
 
-const said = (author: string): Comment => ({ author, at: '2026-09-14T11:30:00Z', body: 'here is why', accounts: {} })
-
-describe('the fingerprint', () => {
-  it('ignores the timestamp, which the Igor’s own handoff moves', () => {
-    // The whole point: an item comes back because its updatedAt changed, so a fingerprint
-    // including it would match nothing and defer nothing.
-    expect(fingerprint(candidate({ updatedAt: '2026-09-20T00:00:00Z', idleDays: 6 }))).toBe(
-      fingerprint(candidate()),
-    )
-  })
-
-  it('changes when any field a person can edit changes', () => {
-    const base = fingerprint(candidate())
-    const edits: Partial<Candidate>[] = [
-      { title: 'A different bug' },
-      { body: 'It breaks differently.' },
-      { labels: ['bug', 'urgent'] },
-      { assignees: ['alice'] },
-      { state: 'closed' },
-    ]
-    for (const edit of edits) expect(fingerprint(candidate(edit))).not.toBe(base)
-  })
-
-  it('does not change when labels are merely reordered', () => {
-    expect(fingerprint(candidate({ labels: ['b', 'a'] }))).toBe(fingerprint(candidate({ labels: ['a', 'b'] })))
-  })
-
-  it('separates fields with something they cannot contain', () => {
-    // Otherwise shifting the boundary between title and body is indistinguishable from an edit
-    // to neither.
-    expect(fingerprint(candidate({ title: 'A', body: 'B C' }))).not.toBe(
-      fingerprint(candidate({ title: 'A B', body: 'C' })),
-    )
-  })
-})
-
-describe('whether an item is still deferred', () => {
-  const entry: Deferral = { fingerprint: fingerprint(candidate()), at: '2026-09-14T11:00:00Z', reason: 'x' }
-
-  it('holds when nothing has changed and nobody has spoken', () => {
-    expect(stillDeferred(entry, candidate(), [], 'igor-bot')).toBe(true)
-  })
-
-  it('lifts when anyone else replies, since a handoff asks for one', () => {
-    expect(stillDeferred(entry, candidate(), [said('alice')], 'igor-bot')).toBe(false)
-  })
-
-  it('holds when the only voice on the item is the Igor’s own', () => {
-    expect(stillDeferred(entry, candidate(), [said('igor-bot'), said('igor-bot')], 'igor-bot')).toBe(true)
-  })
-
-  it('lifts on an edit even where nobody commented', () => {
-    expect(stillDeferred(entry, candidate({ title: 'Rewritten' }), [], 'igor-bot')).toBe(false)
-  })
-
-  it('lifts when the holder changed, which is a person taking or releasing it', () => {
-    expect(stillDeferred(entry, candidate({ assignees: ['alice'] }), [], 'igor-bot')).toBe(false)
-  })
-
-  it('defers nothing without a record, so a lost cache costs a repeat and not silence', () => {
-    expect(stillDeferred(undefined, candidate(), [], 'igor-bot')).toBe(false)
-  })
-})
-
 describe('recording a handoff', () => {
   it('keys on the item and stamps when it was handed back', () => {
     const state = defer(NO_DEFERRALS, candidate(), 'could not reproduce', NOW)
     expect(state.items['github:o/r#7']).toEqual({
-      fingerprint: fingerprint(candidate()),
       at: '2026-09-14T12:00:00.000Z',
       reason: 'could not reproduce',
     })
@@ -127,7 +60,7 @@ describe('recording a handoff', () => {
 describe('pruning', () => {
   const aged = (id: string, daysAgo: number): [string, Deferral] => [
     id,
-    { fingerprint: 'f', at: new Date(NOW - daysAgo * DAY).toISOString(), reason: 'x' },
+    { at: new Date(NOW - daysAgo * DAY).toISOString(), reason: 'x' },
   ]
 
   it('drops entries past thirty days, so a quiet Igor’s record shrinks', () => {
@@ -150,15 +83,19 @@ describe('which outcomes are about the item', () => {
     expect(shouldDefer('handed-off', 'failure')).toBe(true)
   })
 
+  // @scenario work-triage: Running out of budget is not a decision about the item
   it('does not record running out of money, which says nothing about the item', () => {
     expect(shouldDefer('handed-off', 'budget')).toBe(false)
   })
 
+  // Like a budget that ran out, a seat that could not be read says nothing about the item.
+  // @scenario work-triage: A seat that could not be read is no more a decision about the item
   it('does not record a handoff the Igor’s own configuration caused', () => {
     // The cure key names a role's command list, which no comment on the item could change —
     // and the next item would meet the same wall.
     expect(shouldDefer('handed-off', 'failure', ['role:generalist:commands'])).toBe(false)
     expect(shouldDefer('handed-off', 'nothing-to-do', ['role:generalist:commands'])).toBe(false)
+    expect(shouldDefer('handed-off', 'failure', ['seat:team:token'])).toBe(false)
   })
 
   it('does not record one that named several, and treats an empty list as none', () => {

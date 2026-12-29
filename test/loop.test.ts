@@ -735,6 +735,7 @@ describe('what triage decided is written down, skips included', () => {
     toClaim: [{ candidate: candidate({ id: 'd' }), reason: 'concrete' }],
     untriaged: [],
     toCatchUp: [],
+    toAsk: [],
     triageCostUsd: 0.048,
     failures: [],
   }
@@ -786,72 +787,30 @@ describe('what triage decided is written down, skips included', () => {
   })
 })
 
-describe('items handed back earlier', () => {
-  const NOW = Date.parse('2026-09-14T12:00:00Z')
-  const item = (n: number, over: Partial<Candidate> = {}) =>
-    candidate({ id: `github:o/r#${n}`, native: String(n), ...over })
-
-  function tracker(spoken: Record<string, { author: string; at: string; body: string }[]> = {}, throws = false) {
-    let asked = 0
-    const t = {
-      commentsSince: async (c: Candidate) => {
-        asked += 1
-        if (throws) throw new Error('tracker unreachable')
-        return spoken[c.id] ?? []
-      },
-      holder: 'igor:triage',
-      holderField: { holds: 'list', distinctFromAssignee: true },
-      directed: async () => [],
-    } as unknown as Tracker
-    return { t, asked: () => asked }
-  }
-
-  const record = (c: Candidate, reason = 'could not reproduce') => defer(NO_DEFERRALS, c, reason, NOW)
+describe('items that wait for an answer', () => {
+  const item = (n: number): Candidate => candidate({ id: `github:o/r#${n}`, native: String(n) })
   const blank = () => ({ skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 })
 
-  it('drops an item nothing has answered', async () => {
-    const c = item(7)
+  it('drops one nothing has answered, and says what it waits for', async () => {
     const report = blank()
-    const kept = await dropDeferred(tracker().t, [c], record(c), 'igor-bot', report)
-    expect(kept).toEqual([])
-    expect(report.skippedDeferred).toBe(1)
-    expect(report.skipped[0]?.reason).toContain('could not reproduce')
-    expect(report.skipped[0]?.stage).toBe('deferred')
+    expect(await dropDeferred([item(7)], report, async () => ({ deferral: 'unanswered', waits: 'handed back' }))).toEqual([])
+    expect(report).toMatchObject({ skippedDeferred: 1, skippedUnreadable: 0, skipped: [{ stage: 'deferred', reason: 'handed back' }] })
+    expect(report.skipped[0]!.held).toBeUndefined()
   })
 
-  it('keeps it once somebody replies', async () => {
+  it('keeps one that was answered, and one that nothing defers', async () => {
     const c = item(7)
-    const spoke = tracker({ 'github:o/r#7': [{ author: 'alice', at: '', body: 'here is the repro' }] })
-    expect(await dropDeferred(spoke.t, [c], record(c), 'igor-bot', blank())).toEqual([c])
+    for (const deferral of ['answered', 'none'] as const) {
+      expect(await dropDeferred([c], blank(), async () => ({ deferral }))).toEqual([c])
+    }
   })
 
-  it('keeps it once it has been edited, without asking who spoke', async () => {
-    // The fingerprint already settled it, so the request is not worth making.
-    const before = item(7)
-    const asker = tracker()
-    expect(await dropDeferred(asker.t, [item(7, { title: 'Rewritten' })], record(before), 'igor-bot', blank()))
-      .toHaveLength(1)
-    expect(asker.asked()).toBe(0)
-  })
-
-  it('asks only about items that have a record', async () => {
-    const c = item(7)
-    const asker = tracker()
-    await dropDeferred(asker.t, [c, item(8), item(9)], record(c), 'igor-bot', blank())
-    expect(asker.asked()).toBe(1)
-  })
-
-  it('holds only the items whose comments cannot be read', async () => {
+  it('holds only the items whose answers cannot be read', async () => {
     const [c, d] = [item(7), item(8)]
     const report = blank()
-    expect(await dropDeferred(tracker({}, true).t, [c, d], record(c), 'igor-bot', report)).toEqual([d])
+    expect(await dropDeferred([c, d], report, async (i) => ({ deferral: i === c ? 'unreadable' : 'none' }))).toEqual([d])
     expect(report.skipped).toEqual([expect.objectContaining({ candidate: c, stage: 'unreadable', held: true })])
     expect(report).toMatchObject({ skippedUnreadable: 1, skippedDeferred: 0 })
-  })
-
-  it('passes everything through when nothing was ever handed back', async () => {
-    const all = [item(7), item(8)]
-    expect(await dropDeferred(tracker().t, all, NO_DEFERRALS, 'igor-bot', blank())).toEqual(all)
   })
 })
 
@@ -1034,49 +993,6 @@ describe('standing down after the settle window', () => {
     expect(produced).toEqual([])
     expect(r.spoke).toBe(false)
     expect(posts).toHaveLength(1)
-  })
-})
-
-describe('the cost of checking deferrals', () => {
-  const NOW2 = Date.parse('2026-09-14T12:00:00Z')
-
-  it('stops looking once the cycle has as many items as it can triage', async () => {
-    // Everything past the limit is dropped by the caller, so asking about it buys nothing.
-    const items = Array.from({ length: 50 }, (_, n) => candidate({ id: `github:o/r#${n}`, native: String(n) }))
-    let asked = 0
-    const t = {
-      commentsSince: async () => {
-        asked += 1
-        return []
-      },
-      holder: 'igor:triage',
-      holderField: { holds: 'list', distinctFromAssignee: true },
-      directed: async () => [],
-    } as unknown as Tracker
-    let state = NO_DEFERRALS
-    for (const c of items) state = defer(state, c, 'nothing to do', NOW2)
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
-    // Every item is deferred, so nothing is kept and the scan runs to the end — the bound is
-    // the survivor count, which the watermark is what limits.
-    await dropDeferred(t, items, state, 'igor-bot', report, 10)
-    expect(asked).toBe(50)
-
-    asked = 0
-    await dropDeferred(t, items, NO_DEFERRALS, 'igor-bot', report, 10)
-    expect(asked).toBe(0)
-  })
-
-  it('asks about nothing once it has collected the items it wanted', async () => {
-    const fresh = Array.from({ length: 5 }, (_, n) => candidate({ id: `github:o/r#f${n}`, native: `f${n}` }))
-    const stale = candidate({ id: 'github:o/r#s', native: 's' })
-    let asked = 0
-    const t = { commentsSince: async () => { asked += 1; return [] } } as unknown as Tracker
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
-    const kept = await dropDeferred(
-      t, [...fresh, stale], defer(NO_DEFERRALS, stale, 'x', NOW2), 'igor-bot', report, 3,
-    )
-    expect(kept).toHaveLength(3)
-    expect(asked).toBe(0)
   })
 })
 
