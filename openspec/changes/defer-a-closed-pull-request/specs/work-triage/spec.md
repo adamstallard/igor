@@ -94,6 +94,60 @@ answered since its pull request was closed, and whether it has already asked abo
 - **THEN** the Igor does not post the question, and the item goes through triage like any other
   candidate
 
+### Requirement: A turned-down answer leaves nothing to ask
+
+Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
+that close, because somebody has already answered it. The item goes to triage again only on a newer
+answer, as *Only a new answer reopens a declined item* says in the change `item-comments`. For that
+rule, the Igor SHALL read from the record of handed-back items that triage turned the item down,
+because nothing on the item shows it.
+
+#### Scenario: A no leaves the item alone until a later go-ahead
+
+- **WHEN** a writer replies "no" to the question about a close, and the role's triage turns the item
+  down
+- **THEN** no later cycle asks about that close again
+- **AND** while the record holds that verdict, no cycle works the item or sends it to triage again
+- **AND** once a writer replies later to go ahead, the item goes to triage again
+
+#### Scenario: A no before the question leaves nothing to ask
+
+- **WHEN** a writer replies "no" after the close and before the Igor has asked, and the role's
+  triage turns the item down
+- **THEN** no later cycle asks about that close
+
+#### Scenario: A close after a no is asked about
+
+- **WHEN** triage turned an item down on a writer's "no" to a close, and a person then reopens that
+  pull request and closes it again without merging
+- **THEN** the Igor asks about the second close
+
+### Requirement: The question and the answers to a close are marked
+
+This adds closes to *A handoff and its answers are marked*, from the change `item-comments`. Where
+an item's newest close came after the last comment with which an Igor handed the item back, the
+question about that close SHALL be marked as the handoff in what triage and the worker read. Each
+comment that answers the close SHALL be marked as an answer, even before the question is posted. No
+comment from before the close SHALL carry either mark.
+
+#### Scenario: A no before the question is marked as an answer
+
+- **WHEN** an Igor handed an item back, a run of it later opened a pull request that a person
+  closed without merging, and a writer then replies "no" before the Igor has asked
+- **THEN** triage reads the "no" marked as an answer, and the older handoff carries no mark
+
+### Requirement: Another Igor's close is marked too
+
+The newest close in *The question and the answers to a close are marked* SHALL be that of any Igor's
+pull request for the item, whichever role opened it.
+
+#### Scenario: One role reads another role's question
+
+- **WHEN** the backend role asked about its closed pull request on an item, a writer replied, and
+  the frontend role's triage then reads the item
+- **THEN** it reads the backend role's question marked as the handoff, and the reply marked as an
+  answer
+
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the

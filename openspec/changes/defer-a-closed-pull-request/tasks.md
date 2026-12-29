@@ -71,10 +71,27 @@
       - Closing this issue drops it.
       ```
 
+      After that text, post a blank line and, as the comment's last line, the hidden marker
+      `<!-- igor:closed <owner>/<repo>#<number> -->`, which names the closed pull request. Tasks
+      2.2 and 2.7 find the question by it, so store no link to the question
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while nothing on the item answers after the close of the Igor's pull request,
       and the question is posted only where the Igor has not asked about that pull
-      request since that close and nothing has answered. A pruned or lost record then changes nothing
+      request since that close and nothing has answered. The question counts as posted where the
+      Igor's own account posted a comment after the close whose last line is 2.1's marker for that
+      pull request. Neither needs the record in `deferred.json`; only a turned-down answer,
+      below, does
+      - **An answer triage turned down** (*A turned-down answer leaves nothing to ask*). The change
+        `item-comments`, built first, stores the verdict under `declined` in the item's record in
+        `deferred.json`, and its `dropDeferred` keeps the item from triage until a newer answer.
+        Have `dropDeferred` do so too where the answer that triage turned down answered a close.
+        That answer still counts as an answer to its close when the Igor decides whether to post
+        the question. Where the record is lost, the item goes to triage once more
+      - **What a verdict covers** is what its cycle had read, so store with it the time of that
+        read. A verdict whose read came before the newest close neither keeps the item from triage
+        nor answers that close. An edit after the read lifts a verdict only where task 3.2 finds
+        that a writer made it: the item's fingerprint, which `item-comments` compares, shows that
+        the item changed and not who changed it
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -122,6 +139,21 @@
       the run was at work. The claim need not show that `--claim` made it. The claim of a cycle
       counts too, which is harmless: a cycle claims an item only once something else has answered
       the close. The claim of a catch-up holds `CATCH_UP_MARKER` instead and answers nothing
+
+- [ ] 2.7 *The question and the answers to a close are marked*, *Another Igor's close is marked
+      too*: extend the marking that the change `item-comments` builds. Start from whichever is
+      later, the newest close or the handoff that the item's record in `deferred.json` links. The
+      close is of any Igor's pull request for the item, under any role: its branch name starts with
+      `igor/<role>/<number>-`. Mark as answers only the comments that answer after that point.
+      Where the point is the close, mark as the handoff the question posted since, if there is one:
+      a comment that ends with 2.1's marker, from any bot account, because another Igor may have
+      posted it
+      In the two prompts of that change, triage's and the worker's, replace `those marked "answer"
+      reply to it.` with this, word for word:
+
+      ```
+      those marked "answer" reply to it, or to the closing, without merging, of a pull request for the item.
+      ```
 
 ## 3. Who answers a deferral
 
@@ -319,6 +351,17 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       seat: a later cycle that has a seat sends the item to triage. An answered item whose triage
       call failed is offered again after it stops matching its source's query. Two roles that have
       waiting items in one repository keep separate watermarks
+- [ ] 5.17 After a writer's "no" and triage turning the item down, later cycles neither work the
+      item, nor send it to triage, nor post the question. Check this also where the item's
+      `updatedAt` moves, where someone without write access edits the item, and where the "no" came
+      before the question. A later reply sends the item to triage, and so does a writer's edit made
+      while the triage call ran. A second close after the "no" is asked about, also where that
+      close came while the triage call ran
+- [ ] 5.18 In triage's prompt and the worker's, the question is marked as the handoff, and a "no"
+      given before the question is marked as an answer. So are another role's question and a reply
+      to it. A handoff from before the newest close carries no mark, and an answer from before the
+      last handoff carries none. The question ends with 2.1's marker, and a person's comment that
+      quotes the marker does not count as the question
 
 ## 6. Docs
 
