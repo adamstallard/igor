@@ -229,9 +229,9 @@
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
       hand-back (an item deferred until someone answers) under `work-triage`, until #141, the
-      change that adds *Only a writer answers a deferral*, archives. #141 comes after this change and
-      after `mention-work` (#257) in the order the open changes archive in; this change
-      leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
+      change that adds *Only a writer answers a deferral*, archives. #141 comes after this change
+      in the order the open changes archive in. This change
+      does not stop a stranger's comment from lifting a hand-back. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
       lets anyone other than the Igor that set it lift one. #141's *Neither a bot nor
       a stop answers a deferral* closes that gap. Until then this change widens it, since Igors post more often on items they do
       not hold: answers, and the fixed-text replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
@@ -329,9 +329,9 @@
       ```
 
       `<this item>` is `this item`, or on a pull request the Igor opened, `this pull request, or on
-      the issue it is for`. Use both texts word for word, as they were tried: with some other
-      wordings of the second, the worker more often promised to start the work or said that none had
-      ever been done. Test each scenario of *An answer-only run is told whether work on its item is under
+      the issue it is for`. Use both texts word for word, since the trials used
+      them as they stand, and the model answered worse with other wordings of the second (design.md, *What an
+      Igor answers when asked if it is working*). Test each scenario of *An answer-only run is told whether work on its item is under
       way*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the

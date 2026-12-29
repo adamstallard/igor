@@ -1138,8 +1138,8 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, except that they SHALL be those read in the cycle that handed the mention to the run, and
-SHALL NOT be marked as a handoff or as an answer to one. The
+worker, except that they SHALL be those read in the cycle that handed the mention to the run, and a
+handoff or an answer to one SHALL be neither marked nor given room before newer comments. The
 mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
 characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
 
@@ -1159,6 +1159,8 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
   is told how to weigh an answer*, the run's worker is given the handoff and the answer with no mark,
   and that worker's instructions explain no marks, since the marks tell a worker whether to go ahead with work,
   and this run does none
+- **AND** neither is given room before newer comments, an exception to the order in
+  `item-comments`' *A prompt holds at most 8,000 characters of comments*
 
 #### Scenario: The comments are not read again for the prompt
 
@@ -1205,14 +1207,16 @@ the issue the pull request is for SHALL count too.
 
 - **WHEN** a run of the role's process has been at work on an issue for 12 minutes, and someone with
   write access asks there "@igor-backend are you working on this?"
-- **THEN** the answering run's worker is told that a run is at work on the issue, and when it began
+- **THEN** the answering run's worker is told, outside the content delimited as untrusted, that a run
+  is at work on the issue, and when it began
 
 #### Scenario: Asked after a run has ended, the worker is told that none is at work
 
-- **WHEN** a run opened a pull request for an issue and ended, and someone with write access then
-  asks on the issue "@igor-backend are you working on this?"
-- **THEN** the answering run's worker is told that the process has no run at work on the issue, and
-  that an ended run may have opened a pull request
+- **WHEN** a run opened a pull request for an issue and ended, someone with write access then asks on
+  the issue "@igor-backend are you working on this?", and an answer-only run is already answering an
+  earlier question there
+- **THEN** the worker given this question is told that no run is at work on the issue, since an
+  answer-only run does not count
 
 #### Scenario: A run on the issue counts for a mention on its pull request
 
@@ -1436,10 +1440,11 @@ semantics differ by field kind*: a role MAY lower what it inherits and MUST NOT 
 
 ### Requirement: One requester's answers are bounded by spend
 
-Answering runs for mentions from one person SHALL spend at most the role-file fraction
-`requester_share` of what `conversation_share` allows, counted per seat and window as `conversation_share` is. With `requester_share` unset, only `conversation_share` bounds them. A
-mention left unanswered because its requester's part is spent SHALL be answered later, held as *A
-held mention is held for the highest-ranked of its causes* holds it.
+One person's part of a seat is the role-file fraction `requester_share` of what `conversation_share`
+allows there, counted per window as `conversation_share` is. No run answering a person's mention
+SHALL start on a seat where runs answering that person have used their part. Runs under way may
+exceed it. A mention left unanswered because its requester's part is spent SHALL be answered later,
+held as *A held mention is held for the highest-ranked of its causes* holds it.
 
 #### Scenario: A requester's part frees when the share's window resets
 
@@ -1503,8 +1508,9 @@ readers, the source SHALL move the watermark past the new mention, naming it in 
 
 ### Requirement: A waiting mention on the kept-off path stays waiting
 
-A mention that already waits when it takes the kept-off path SHALL stay waiting and SHALL NOT be
-handed on that cycle. The next cycle SHALL choose its path afresh.
+A mention that already waits when it takes the kept-off path SHALL stay waiting, unless the cycle
+found it answered, and SHALL NOT be handed on that cycle. The next cycle SHALL choose its path
+afresh.
 
 #### Scenario: A waiting mention of unknown visibility stays waiting
 
