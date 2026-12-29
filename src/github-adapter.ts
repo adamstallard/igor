@@ -243,6 +243,12 @@ function recentFrom(raw: NonNullable<RawIssue['comments']>): Comment[] {
  * Only an **open** pull request is work in flight. A merged one means the work is done and a
  * closed one means it was abandoned; treating either as in-flight would make an Igor skip
  * every issue that was ever attempted.
+ *
+ * A pull request in another repository counts too, since the item's work can be done there. This
+ * function reports its mergeability as `unknown`, whatever GitHub said. Where the Igor's own pull
+ * request is reported as `conflicting`, `catchUpItem` merges the base branch into the pull request's
+ * branch, and looks for both in the item's own repository. There, a branch of that name would be
+ * another one.
  */
 function inFlightFrom(issue: RawIssue): InFlight | undefined {
   for (const node of issue.timelineItems.nodes) {
@@ -259,7 +265,7 @@ function inFlightFrom(issue: RawIssue): InFlight | undefined {
         author: loginOf(pr.author),
         // An artifact whose branch or base did not come back is unknown however it reported
         // its mergeability: acting on one means merging into a branch named by nothing.
-        mergeable: branch === '' || base === '' ? 'unknown' : mergeabilityFrom(pr.mergeable),
+        mergeable: branch === '' || base === '' || node?.isCrossRepository !== false ? 'unknown' : mergeabilityFrom(pr.mergeable),
         branch,
         base,
       }
