@@ -32,6 +32,7 @@ const LABEL = 'igor:web'
 const HOUR = 60 * 60_000
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString()
 const notFound = Object.assign(new Error('Not Found (HTTP 404)'), { status: 404 })
+const refused = Object.assign(new Error('Resource not accessible by integration (HTTP 403)'), { status: 403 })
 const outage = Object.assign(new Error('Bad gateway (HTTP 502)'), { status: 502 })
 
 /** One issue as GitHub holds it. */
@@ -715,15 +716,16 @@ describe('the condition a mismatch opens', () => {
 
 describe('a visibility read at a cycle that GitHub does not answer', () => {
   // @scenario visibility-guard: A visibility read GitHub does not answer
-  it("leaves the repository's items unworked, opens nothing and says so", async () => {
-    const guard = stubGuard({ 'acme/web': outage })
+  // @scenario visibility-guard: A refusal or a 404 in place of a visibility
+  it.each([['an outage', outage], ['a refusal', refused], ['a 404', notFound]])("leaves the repository's items unworked, opens nothing and says so, after %s", async (_what, answer) => {
+    const guard = stubGuard({ 'acme/web': answer })
     const w = world([issue('acme/web#1'), label(issue('acme/web#2'), 'adam'), issue('acme/api#3')])
     const [report] = await run(w, guard)
     expect(asked).toEqual(['github:acme/api#3'])
     expect(report!.toClaim).toEqual([])
     expect(w.said).toEqual([])
     expect(guard.rows).toEqual([])
-    expect(report!.unread).toEqual(['the visibility of acme/web could not be read: Bad gateway (HTTP 502)'])
+    expect(report!.unread).toEqual([`the visibility of acme/web could not be read: ${answer.message}`])
   })
 
   it('holds the mark below them, though a newer item of another repository was decided', async () => {

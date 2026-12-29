@@ -113,8 +113,12 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    declares — `scope: project:web` — so splitting the store by project would fragment the
    `global` entries across repositories and leave anything spanning two with nowhere to live.
 
-   Public or private both work. Public means the `publicStore` guard refuses entries whose
-   provenance cites a private repository, which is the point of it.
+   It must not be more visible than any repository your roles work on: Igor refuses to start
+   when it is. Private ranks below internal, and internal below public. So a team
+   with one private repository needs a private lore repository.
+
+   A team whose private repositories no role works on may keep a public one. There the
+   `publicStore` guard, on by default, refuses entries whose provenance cites a private repository.
 
 2. **Run `igor init` inside it**, the way you would `git init`.
 

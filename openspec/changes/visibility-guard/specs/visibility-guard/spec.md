@@ -315,7 +315,8 @@ given back, out loud* says, and later cycles SHALL try the removal again and pos
 *Igor lets go of an item less visible than the store* SHALL be an exception to each `work-claiming`
 requirement that has the Igor claim a handed-over item, or comment that the item waits: *A person
 can direct an Igor through the holder field*, *An item handed to an Igor waits for work already in
-flight* and *A person reassigns an issue by removing the holding Igor's label first*.
+flight*, *A hand-over that waited for work in flight takes effect once it closes* and *A person
+reassigns an issue by removing the holding Igor's label first*.
 
 #### Scenario: A handed-over item with a pull request open
 
@@ -510,13 +511,19 @@ report SHALL say which read failed.
 ### Requirement: An unanswered visibility read changes no condition
 
 A visibility read at a cycle that GitHub does not answer SHALL neither open nor clear a visibility
-condition, because it shows neither a mismatch nor a cure. A 404 counts as unanswered too, and *A
-gone repository's visibility condition clears* says when one clears a condition all the same.
+condition, because it shows neither a mismatch nor a cure. A read that gets a 404 is unanswered too,
+and *A gone repository's visibility condition clears* says when it clears a condition all the same.
 
 #### Scenario: An unanswered store read leaves an open condition open
 
 - **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle GitHub answers the read
   of `acme/web` and not the read of the store
+- **THEN** the condition stays open
+
+#### Scenario: An unanswered read leaves an open condition open
+
+- **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle the visibility read of
+  `acme/web` gets a server error
 - **THEN** the condition stays open
 
 ### Requirement: A read that returns no visibility is unanswered
@@ -527,11 +534,11 @@ reason, such as an outage, a refusal or a 404. The start check's reads are the e
 counts as internal* and, for any other read, #82's rules for a failed start check say what
 the process does.
 
-#### Scenario: An unanswered read leaves an open condition open
+#### Scenario: A refusal or a 404 in place of a visibility
 
-- **WHEN** a condition on `repo:acme/web:visibility` is open, and at a cycle the visibility read of
-  `acme/web` gets a server error
-- **THEN** the condition stays open
+- **WHEN** at a cycle the visibility read of `acme/web` gets a refusal or a 404
+- **THEN** Igor works none of `acme/web`'s candidates in that cycle, and says in the cycle's report
+  that the read failed
 
 ### Requirement: Nothing from a private repository is written to a public state branch
 
@@ -805,16 +812,28 @@ in an item's id, because a condition is about a named repository, and a record i
 ### Requirement: igor doctor reports a mismatch through the start check
 
 `igor doctor` SHALL report a mismatch by invoking, for each role, the start check of *No start
-with a store more visible than a source's repository*, and SHALL NOT re-implement it. Where `doctor`
-lacks a role's App key, or GitHub does not answer one of the check's reads, that role's check SHALL
-be reported unchecked, as #113's (`check-a-lore-repository`) *A check that cannot be made is
-skipped and said, not failed* says.
+with a store more visible than a source's repository*, and SHALL NOT re-implement it.
 
 #### Scenario: doctor reports a private source against a public store
 
 - **WHEN** `igor doctor` runs with the role `web`'s App key, and a source of `web` names a private
   repository while the store is public
 - **THEN** it reports a finding naming `web`, the repository and the store, and exits non-zero
+
+### Requirement: igor doctor says which comparison it could not make
+
+Where `igor doctor` lacks a role's App key, or GitHub does not answer one of the start check's
+reads, each comparison that needs the key or the read SHALL be reported unchecked, as #113's
+(`check-a-lore-repository`) *A check that cannot be made is skipped and said, not failed* says. A
+mismatch SHALL still be a finding where GitHub answered both reads, or where *At start, another
+role's unseen source counts as internal* applies.
+
+#### Scenario: A mismatch beside an unanswered read
+
+- **WHEN** `igor doctor` runs with the role `web`'s App key, the store is public, `web`'s sources
+  name `acme/payroll`, which is private, and `acme/web`, whose read GitHub does not answer
+- **THEN** it reports the finding for `acme/payroll`, reports `acme/web` as unchecked, and exits
+  non-zero
 
 #### Scenario: doctor without the App key
 

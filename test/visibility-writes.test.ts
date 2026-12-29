@@ -437,7 +437,8 @@ describe('the transcript path in a pull request', () => {
     expect(dropped).toEqual([])
   })
 
-  // The store is already too visible, or unread, when the run publishes.
+  // When the run publishes, the repository is already less visible than the store, or GitHub
+  // does not answer the read of its visibility.
   // @scenario visibility-guard: A pull request from a withheld run names no transcript
   // @scenario visibility-guard: A read just before publishing is not answered
   it.each<[string, Visibility | Error]>([['finds a mismatch', 'private'], ['is not answered', outage]])(
