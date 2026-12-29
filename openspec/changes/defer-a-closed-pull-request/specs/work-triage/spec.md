@@ -385,19 +385,24 @@ closed pull request there, because the open one may settle the item.
 - **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
   closed
 
-### Requirement: The question waits for a run of the Igor's own
+### Requirement: No question while the Igor's own run is at work
 
-While the item's holder field names the Igor and the Igor set it itself, the Igor SHALL NOT post its
-question about a closed pull request there, because one of the Igor's runs is at work on the item, such
-as one that `igor run --claim` started. A field set longer ago than a run can last SHALL NOT hold the
-question back, because a run that crashed can leave it set. How long a run can last is the threshold
-in `task-execution`'s *The abandoned-tree threshold derives from the worker's longest possible life*.
+While an item's holder field names the Igor and the Igor set it itself, the Igor SHALL NOT post on the
+item its question about a closed pull request, because a run of the Igor's, such as one that
+`igor run --claim` started, is then taken to be at work on the item.
 
 #### Scenario: A cycle finds a named run at work
 
 - **WHEN** a person names an item with an unanswered close to `igor run --claim`, and a cycle of the
   serving process finds the close while that run is at work
 - **THEN** the cycle posts no question
+
+### Requirement: A crashed run does not silence the question
+
+A holder field that the Igor set longer ago than a run can last SHALL NOT keep the Igor from posting
+its question about a closed pull request, because a run that crashed can leave the field set. The
+longest a run can last is the age past which `task-execution`'s *The abandoned-tree threshold derives
+from the worker's longest possible life* has a run's working tree removed.
 
 #### Scenario: A label left by a crashed run does not silence the question
 
@@ -596,10 +601,10 @@ the item, except as *A waiting item holds no watermark back* has it. This is an 
 
 Where an item is carried by its id, as `work-discovery`'s *A failed candidate is carried by its id*
 has it, and the Igor cannot tell whether something answered the item's deferral, it SHALL keep
-carrying the item, except where `work-discovery` ends the carrying, as once the item
-has left its source's query. It
-SHALL NOT hold the source's watermark back for it, an exception to *An answer that could not be read
-is looked for again*, as `work-discovery`'s *A carried candidate never holds the source mark* says.
+carrying the item until one of `work-discovery`'s rules on carrying ends that. A carried
+item SHALL NOT hold its source's watermark back, by `work-discovery`'s *A carried candidate never
+holds the source mark*. This is an exception to *An answer that could not be read is looked for
+again*.
 
 #### Scenario: A reply is read again after a failed triage call
 

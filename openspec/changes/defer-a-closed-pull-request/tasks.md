@@ -177,7 +177,8 @@
       those marked "answer" reply to it, or to the closing, without merging, of a pull request for the item.
       ```
 
-- [x] 2.8 *The question waits for a run of the Igor's own*: after reading the item again and before
+- [x] 2.8 *No question while the Igor's own run is at work* and *A crashed run does not silence the
+      question*: after the read that task 1.5 makes before the question (*Read before acting*), and before
       posting the question, where the item carries the Igor's `igor:<role>` label, read who added it
       (`holderSetBy`, which `findDirected` in `src/loop.ts` also uses). Post nothing where the Igor
       itself added it less than `SWEEP_AFTER_MS` ago (`src/sweep.ts`), the longest a run can last
