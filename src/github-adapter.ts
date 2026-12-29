@@ -5,6 +5,7 @@ import {
   AdapterError,
   type Artifact,
   type ArtifactRequest,
+  type Attempt,
   type Candidate,
   type CatchUp,
   type CatchUpRequest,
@@ -12,6 +13,7 @@ import {
   type CodeHost,
   type Comment,
   daysSince,
+  type Edit,
   extractPaths,
   type HolderSetting,
   type InFlight,
@@ -37,30 +39,12 @@ import {
  * out whether work is in flight — which is the cost shape the whole three-stage triage exists
  * to avoid, paid before triage even starts.
  */
-const SEARCH = `
-query($q: String!, $n: Int!, $after: String) {
-  search(query: $q, type: ISSUE, first: $n, after: $after) {
-    pageInfo { hasNextPage endCursor }
-    nodes {
-      ... on Issue {
-        number
-        url
-        title
-        body
-        state
-        createdAt
-        updatedAt
-        author { __typename login }
-        labels(first: 50) { nodes { name } }
-        assignees(first: 10) { nodes { login } }
-        timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 20) {
-          nodes {
-            ... on CrossReferencedEvent { source { ...pr } }
-            ... on ConnectedEvent { subject { ...pr } }
-          }
-        }
-      }
-    }
+const LINK_FIELDS = `
+fragment links on IssueTimelineItemsConnection {
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    ... on CrossReferencedEvent { isCrossRepository source { ...pr } }
+    ... on ConnectedEvent { isCrossRepository subject { ...pr } }
   }
 }
 
@@ -69,6 +53,7 @@ fragment pr on PullRequest {
   url
   state
   createdAt
+  closedAt
   isDraft
   mergeable
   headRefName
@@ -76,11 +61,104 @@ fragment pr on PullRequest {
   author { __typename login }
 }`
 
+const ISSUE_FIELDS = `
+fragment issue on Issue {
+  number
+  url
+  title
+  body
+  state
+  createdAt
+  updatedAt
+  author { __typename login }
+  labels(first: 50) { nodes { name } }
+  assignees(first: 10) { nodes { login } }
+  timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 20) { ...links }
+}
+${LINK_FIELDS}`
+
+const SEARCH = `
+query($q: String!, $n: Int!, $after: String, $recent: Boolean = false) {
+  search(query: $q, type: ISSUE, first: $n, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on Issue {
+        ...issue
+        repository @include(if: $recent) { nameWithOwner }
+        comments(last: 20) @include(if: $recent) { nodes { author { __typename login } createdAt body url } }
+      }
+    }
+  }
+}
+${ISSUE_FIELDS}`
+
+const READ = `
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { ...issue } }
+}
+${ISSUE_FIELDS}`
+
+/** The rest of an item's links to pull requests, past the first page that the queries above read. */
+const LINKS = `
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 100, after: $after) { ...links }
+    }
+  }
+}
+${LINK_FIELDS}`
+
+/** An item's edits. The body's come newest first; the other events come oldest first. */
+const EDITS = `
+query($owner: String!, $name: String!, $number: Int!, $since: DateTime!, $bodyAfter: String, $eventsAfter: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      userContentEdits(first: 50, after: $bodyAfter) {
+        pageInfo { hasNextPage endCursor }
+        nodes { editedAt editor { __typename login } }
+      }
+      timelineItems(
+        itemTypes: [RENAMED_TITLE_EVENT, LABELED_EVENT, UNLABELED_EVENT, ASSIGNED_EVENT, UNASSIGNED_EVENT]
+        since: $since, first: 100, after: $eventsAfter
+      ) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          __typename
+          ... on RenamedTitleEvent { createdAt actor { __typename login } }
+          ... on LabeledEvent { createdAt actor { __typename login } label { name } }
+          ... on UnlabeledEvent { createdAt actor { __typename login } label { name } }
+          ... on AssignedEvent { createdAt actor { __typename login } }
+          ... on UnassignedEvent { createdAt actor { __typename login } }
+        }
+      }
+    }
+  }
+}`
+
+interface Page {
+  hasNextPage: boolean
+  endCursor: string | null
+}
+
+interface RawEdits {
+  repository: {
+    issue: {
+      userContentEdits: { pageInfo: Page; nodes: ({ editedAt: string; editor: Actor | null } | null)[] } | null
+      timelineItems: {
+        pageInfo: Page
+        nodes: ({ __typename: string; createdAt: string; actor: Actor | null; label?: { name: string } } | null)[]
+      }
+    } | null
+  } | null
+}
+
 interface RawPr {
   number: number
   url: string
   state: 'OPEN' | 'CLOSED' | 'MERGED'
   createdAt: string
+  closedAt?: string | null
   isDraft: boolean
   /** Computed asynchronously, so `UNKNOWN` — or nothing at all — is the ordinary first answer. */
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null
@@ -118,7 +196,47 @@ export interface RawIssue {
   author: Actor | null
   labels: { nodes: { name: string }[] }
   assignees: { nodes: { login: string }[] }
-  timelineItems: { nodes: ({ source?: RawPr | null; subject?: RawPr | null } | null)[] }
+  timelineItems: Links
+  repository?: { nameWithOwner: string }
+  comments?: { nodes: ({ author: Actor | null; createdAt: string; body: string; url: string } | null)[] }
+}
+
+interface Links {
+  pageInfo?: Page
+  nodes: ({ isCrossRepository?: boolean; source?: RawPr | null; subject?: RawPr | null } | null)[]
+}
+
+/**
+ * The pull requests in the item's own repository that refer to it, each once.
+ *
+ * Only an event whose `isCrossRepository` is false counts. A pull request in another repository can
+ * mention this item, and can be for the issue there that has the same number, so its branch name
+ * would match this item too. The Igor would then ask on this item why that pull request was closed,
+ * which would name the other repository, and that may be private.
+ */
+function attemptsFrom(issue: RawIssue): Attempt[] {
+  const found = new Map<number, Attempt>()
+  for (const node of issue.timelineItems.nodes) {
+    const pr = node?.source ?? node?.subject
+    if (!pr || typeof pr.number !== 'number' || node?.isCrossRepository !== false) continue
+    found.set(pr.number, {
+      ref: `#${pr.number}`, number: pr.number, url: pr.url, author: loginOf(pr.author), branch: pr.headRefName ?? '',
+      state: pr.state === 'OPEN' ? 'open' : pr.state === 'MERGED' ? 'merged' : 'closed',
+      ...(pr.state !== 'OPEN' && pr.closedAt ? { closedAt: pr.closedAt } : {}),
+    })
+  }
+  return [...found.values()]
+}
+
+/** An item's newest comments as the search returned them, with no lookup of the accounts they mention. */
+function recentFrom(raw: NonNullable<RawIssue['comments']>): Comment[] {
+  return raw.nodes.flatMap((c) =>
+    c === null
+      ? []
+      : [{
+          author: loginOf(c.author), at: c.createdAt, body: c.body, link: c.url, accounts: {},
+          ...(c.author?.__typename === 'Bot' ? { bot: true as const } : {}),
+        }])
 }
 
 /**
@@ -183,7 +301,15 @@ export function normalizeIssue(repo: string, issue: RawIssue, now: number = Date
     ageDays: daysSince(issue.createdAt, now),
     idleDays: daysSince(issue.updatedAt, now),
     ...(inFlight === undefined ? {} : { inFlight }),
+    attempts: attemptsFrom(issue),
+    ...(issue.comments === undefined ? {} : { recent: recentFrom(issue.comments) }),
   }
+}
+
+/** The variables by which the queries for one issue name it. */
+function numberOf(item: Pick<Candidate, 'repo' | 'native'>): { owner: string; name: string; number: number } {
+  const [owner = '', name = ''] = item.repo.split('/')
+  return { owner, name, number: Number(item.native) }
 }
 
 interface SearchResult {
@@ -428,11 +554,113 @@ export class GitHubTracker implements Tracker {
    * live and where evaluation is free.
    */
   async search(source: Source): Promise<Candidate[]> {
-    const q = `repo:${source.repo} ${source.query}`.trim()
+    const now = Date.now()
+    const found = await this.searched(`repo:${source.repo} ${source.query}`.trim())
     const out: Candidate[] = []
+    for (const issue of found) out.push(normalizeIssue(source.repo, await this.linked(source.repo, issue), now))
+    return out
+  }
+
+  /**
+   * One search over every repository, for issues that the App has commented on. It also returns public
+   * issues in repositories where the App can post nothing, so each result is checked against the
+   * repositories its installation covers.
+   */
+  async commented(repos: readonly string[]): Promise<Candidate[]> {
+    const slug = this.claimSelf().login.replace(/\[bot\]$/, '')
+    const now = Date.now()
+    const found = await this.searched(`is:issue is:open archived:false commenter:app/${slug}`, true)
+    if (found.length === 0) return []
+    const covered = await this.covered()
+    const spelled = new Map(repos.map((r) => [r.toLowerCase(), r]))
+    const out: Candidate[] = []
+    for (const issue of found) {
+      const name = issue.repository?.nameWithOwner
+      if (name === undefined || !covered.has(name.toLowerCase())) continue
+      const repo = spelled.get(name.toLowerCase()) ?? name
+      out.push(normalizeIssue(repo, await this.linked(repo, issue), now))
+    }
+    return out
+  }
+
+  /** The repositories the App's installation covers, in lower case. */
+  private async covered(): Promise<Set<string>> {
+    const pages = await gh<{ repositories: { full_name: string }[] }[] | null>([
+      'api', 'installation/repositories?per_page=100', '--paginate', '--slurp',
+    ])
+    return new Set((pages ?? []).flatMap((p) => p.repositories.map((r) => r.full_name.toLowerCase())))
+  }
+
+  async read(candidate: Candidate): Promise<Candidate> {
+    const data = await ghGraphql<{ repository: { issue: RawIssue | null } | null }>(READ, numberOf(candidate))
+    const issue = data.repository?.issue
+    if (!issue) throw new AdapterError(`${candidate.id} could not be read`)
+    return normalizeIssue(candidate.repo, await this.linked(candidate.repo, issue))
+  }
+
+  /**
+   * The issue with every page of its links, since a pull request on a later page counts as much as
+   * one on the first. The queries above read the first 20 links,
+   * and each further 100 are a request.
+   */
+  private async linked(repo: string, issue: RawIssue): Promise<RawIssue> {
+    const nodes = [...issue.timelineItems.nodes]
+    let page = issue.timelineItems.pageInfo
+    while (page?.hasNextPage === true) {
+      const data: { repository: { issue: { timelineItems: Links } | null } | null } = await ghGraphql(LINKS, {
+        ...numberOf({ repo, native: String(issue.number) }), after: page.endCursor,
+      })
+      const links = data.repository?.issue?.timelineItems
+      if (links === undefined) throw new AdapterError(`the pull requests of ${repo}#${issue.number} could not be read`)
+      nodes.push(...links.nodes)
+      page = links.pageInfo
+    }
+    return { ...issue, timelineItems: { nodes } }
+  }
+
+  /**
+   * The body's edits are in GraphQL alone. The oldest entry there is the text the item was opened
+   * with, by its author, and is no edit.
+   */
+  async editsSince(candidate: Candidate, since: string): Promise<Edit[]> {
+    const floor = Date.parse(since)
+    const edits: Edit[] = []
+    const by = (actor: Actor | null): Pick<Edit, 'login' | 'bot'> =>
+      actor === null ? {} : { login: loginOf(actor), ...(actor.__typename === 'Bot' ? { bot: true as const } : {}) }
+    let bodyAfter: string | null = null
+    let eventsAfter: string | null = null
+    for (let body = true, events = true; body || events; ) {
+      const data: RawEdits = await ghGraphql(EDITS, { ...numberOf(candidate), since, bodyAfter, eventsAfter })
+      const issue = data.repository?.issue
+      if (!issue) throw new AdapterError(`the edits of ${candidate.id} could not be read`)
+      if (body) {
+        const nodes = issue.userContentEdits?.nodes ?? []
+        const more = issue.userContentEdits?.pageInfo.hasNextPage === true
+        for (const e of more ? nodes : nodes.slice(0, -1)) if (e !== null) edits.push({ at: e.editedAt, ...by(e.editor) })
+        const oldest = nodes.at(-1)
+        // Newest first, so a page that reaches back past `since` is the last one needed.
+        body = more && !(oldest != null && Date.parse(oldest.editedAt) < floor)
+        bodyAfter = issue.userContentEdits?.pageInfo.endCursor ?? bodyAfter
+      }
+      if (events) {
+        for (const e of issue.timelineItems.nodes) {
+          if (e === null) continue
+          const labelled = e.label === undefined ? {} : { label: e.label.name, added: e.__typename === 'LabeledEvent' }
+          edits.push({ at: e.createdAt, ...by(e.actor), ...labelled })
+        }
+        events = issue.timelineItems.pageInfo.hasNextPage
+        eventsAfter = issue.timelineItems.pageInfo.endCursor ?? eventsAfter
+      }
+    }
+    // The sort is stable, so two events in one second keep the order GitHub gave them.
+    return edits.filter((e) => !(Date.parse(e.at) < floor)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  }
+
+  /** Every page of a search, up to GitHub's limit, with each issue's newest comments where `recent` asks. */
+  private async searched(q: string, recent = false): Promise<RawIssue[]> {
+    const out: RawIssue[] = []
     let after: string | undefined
     let size = PAGE_SIZE
-    const now = Date.now()
 
     for (let page = 0; page < MAX_PAGES; page++) {
       let data: SearchResult
@@ -441,6 +669,7 @@ export class GitHubTracker implements Tracker {
           data = await ghGraphql<SearchResult>(SEARCH, {
             q,
             n: size,
+            ...(recent ? { recent } : {}),
             ...(after === undefined ? {} : { after }),
           })
           break
@@ -453,7 +682,7 @@ export class GitHubTracker implements Tracker {
 
       for (const node of data.search.nodes) {
         // Search over type ISSUE returns pull requests too; they arrive as empty selections.
-        if (node && typeof node.number === 'number') out.push(normalizeIssue(source.repo, node, now))
+        if (node && typeof node.number === 'number') out.push(node)
       }
       if (!data.search.pageInfo.hasNextPage) return out
       after = data.search.pageInfo.endCursor
@@ -562,7 +791,10 @@ export class GitHubTracker implements Tracker {
     const removed = latestLabelEvent(events, 'unlabeled', self.holder)
     if (added === undefined || (removed !== undefined && removed.id > added.id)) return undefined
     if (added.actor == null) return undefined
-    return { self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at }
+    return {
+      self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at,
+      ...(added.actor.type === 'Bot' ? { bot: true as const } : {}),
+    }
   }
 
   async directed(repo: string): Promise<Candidate[]> {

@@ -35,6 +35,31 @@ export interface InFlight {
   base: string
 }
 
+/** A pull request in the item's own repository that refers to the item, whatever became of it. */
+export interface Attempt {
+  ref: string
+  number: number
+  url: string
+  /** Who opened it. */
+  author: string
+  branch: string
+  state: 'open' | 'closed' | 'merged'
+  /** When it was closed, or merged, by the tracker's clock. Absent while it is open. */
+  closedAt?: string
+}
+
+/** One change to an item's body, title, labels or assignees. A comment is no edit. */
+export interface Edit {
+  at: string
+  /** Who made it, spelled as a comment's author is. Absent where the surface names nobody. */
+  login?: string
+  /** Set where a bot account made it. */
+  bot?: true
+  /** For a change of one label: the label, and whether it was added. */
+  label?: string
+  added?: boolean
+}
+
 /**
  * The normalized shape every tracker must produce. Normative rather than per-adapter: lane
  * predicates are only as portable as this is consistent.
@@ -68,6 +93,10 @@ export interface Candidate {
   ageDays: number
   idleDays: number
   inFlight?: InFlight
+  /** Empty where no pull request refers to the item. Absent where the tracker's adapter never reads them. */
+  attempts?: Attempt[]
+  /** The item's newest comments, where the search that found it read them. Older ones may be missing. */
+  recent?: Comment[]
 }
 
 export type ClaimStatus = 'held' | 'lost' | 'stopped'
@@ -121,6 +150,8 @@ export interface HolderSetting {
   /** Whether it was this Igor itself, rather than a person or another account. */
   self: boolean
   by: string
+  /** Set where a bot account made it. */
+  bot?: true
   at: string
 }
 
@@ -177,6 +208,16 @@ export interface Tracker {
   /** Open items in `repo` whose holder field names this Igor, wherever the role's query looks. */
   directed(repo: string): Promise<Candidate[]>
 
+  /**
+   * Open items this Igor has commented on, in every repository where it can act, each with its
+   * `recent` comments. An item in one of `repos`, the repositories the role's sources name, gets
+   * its repository spelled as there, so that it has the same id as in a source's search.
+   */
+  commented(repos: readonly string[]): Promise<Candidate[]>
+
+  /** The item as it stands now, read by its number and not from a search, which can lag. */
+  read(candidate: Candidate): Promise<Candidate>
+
   /** Who this Igor is on this surface, for claiming and for reading its own claim back. */
   identity(): Promise<string>
 
@@ -211,6 +252,12 @@ export interface Tracker {
    * request. Left out, names are resolved in every comment.
    */
   commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]>
+
+  /**
+   * Every edit made to an item at `since` or later, oldest first. A change that no record names an
+   * editor for has no `login`.
+   */
+  editsSince(candidate: Candidate, since: string): Promise<Edit[]>
 
   /**
    * Says something on the item, and answers what the surface recorded — the posted comment's

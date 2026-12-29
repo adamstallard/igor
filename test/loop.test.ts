@@ -70,7 +70,7 @@ function deps(opts: {
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
-    mayWrite: async () => true,
+    mayWrite: async () => true, commented: async () => [], read: async (c) => c, editsSince: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
     identity: async () => 'igor-bot',
