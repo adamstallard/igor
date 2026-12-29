@@ -31,8 +31,9 @@ no other work in flight, and the model stage judges whether the mention asks for
 
 #### Scenario: A request for work on a handed-back issue waits for an answer to the handoff
 
-- **WHEN** an issue was handed back and nobody has replied on it since, and someone with write
-  access, on the Igor's pull request for that issue, asks the Igor to fix it
+- **WHEN** the Igor opened a pull request for an issue and later handed the issue back, nobody has
+  replied on the issue since, and someone with write access asks the Igor, on the pull request, to
+  fix it
 - **THEN** the deferral gate holds the issue, and the mention gets only an answer
 
 ### Requirement: A mention's candidate that gets no work is answered
@@ -49,11 +50,10 @@ mention that may get work waits for triage even with answering off* has it stop 
 
 ### Requirement: A mention's candidate meets the deferral gate after its verdict
 
-Triage SHALL apply the deferral gate to a mention's candidate triaged under *A requested candidate
-enters triage as an ordinary candidate* after the model stage, an exception to the order
-`seat-files`' *Triage's model call is made only where a seat can pay for it* sets, which runs the
-gate before the call, and SHALL let a verdict naming a filing through the gate. A mention whose candidate gets any other verdict, on a handed-back item with no
-reply since the handoff, SHALL get only an answer.
+Triage SHALL apply the deferral gate to a mention's candidate after the model stage. This is an
+exception to `seat-files`' *Triage's model call is made only where a seat can pay for it*, which
+runs the gate before the call. Triage SHALL let a verdict naming a filing through the gate. A mention
+whose candidate gets any other verdict, on an item the gate holds, SHALL get only an answer.
 
 #### Scenario: A filing verdict on a handed-back item passes the gate
 
@@ -61,6 +61,35 @@ reply since the handoff, SHALL get only an answer.
   access, on the Igor's pull request for that issue, asks the Igor to file another issue
 - **THEN** the model stage gives a filing verdict, the deferral gate lets it through, and the
   requested new issue is filed
+
+### Requirement: Only a later handoff holds a request on the Igor's pull request
+
+For a mention on the Igor's open pull request, the deferral gate SHALL hold the item only for a
+handoff that the Igor posted after that pull request was opened and that nothing has answered, the
+one deferral that *Only a later handoff keeps an open pull request from being updated* has keep the
+Igor from updating it.
+
+#### Scenario: A handoff from before the pull request holds no request there
+
+- **WHEN** an Igor handed an issue back and nothing has answered, a person then added the Igor's
+  label, the run that followed opened a pull request, and someone with write access chooses there an
+  option the Igor offered
+- **THEN** the gate lets the mention's verdict through, and the Igor acts on the option
+
+### Requirement: Skipping a request does not turn its item down
+
+A skip that triage records for a mention's candidate SHALL NOT turn the item down under *An item
+triage turns down on an answer stays deferred*, an exception to that requirement: triage may have
+skipped only because the mention asks for no work. Whether the item is turned down SHALL be decided
+by the triage of discovery's copy of it, which *Discovery's copy of a mention's item waits for the
+mention's claim* has triaged on its own.
+
+#### Scenario: A question on a handed-back issue leaves it to discovery
+
+- **WHEN** an Igor handed an issue back, and someone with write access then comments there
+  "@igor-backend the config is fixed now, what failed before?"
+- **THEN** triage records a skip for the mention, since it asks for no work, and the Igor answers it
+- **AND** no deferral of the issue is recorded, and triage judges discovery's copy with that comment
 
 ### Requirement: A proceed on a mention's candidate names the work it gets
 

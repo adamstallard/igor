@@ -59,10 +59,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
   records that it is about to file before it files, so a crash files no second issue, checks its
   own records of an issue filed for the request, and the adapter that opens the issue neutralizes each `@` that could mention someone, so the
   issue notifies nobody.  Opening an issue is a new role
-  action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
-  request is for, which may be another repository. When the mention's repository is more private than
-  the one the issue lands in, the issue says only that a mention asked for it: no words, no link
-  and no name of the repository or of who asked. Roles that claim on another tracker, such as Linear, are left to #251,
+  action and must be granted like any other, so a mention still cannot widen a role. The issue is opened in the mention's own repository. Roles that claim on another tracker, such as Linear, are left to #251,
   which holds their rules for whoever adds a Linear adapter to carry into the change that adds it. Filing for a
   mention is separate from the chat path: `work-claiming` already has an Igor file an issue on the claiming
   tracker for a request made in a chat channel, such as Discord.

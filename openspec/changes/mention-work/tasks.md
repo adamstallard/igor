@@ -18,66 +18,60 @@
       needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
       `directed-interaction`'s answer where the role may comment, and nothing where it may not.
       Where the role lacks `issue` in `allow`, give its triage no filing verdict to choose (4.6).
-      Where the item's repository is less visible than the role's lore store, which the code #220
-      builds finds by comparing the two, give the mention only an answer, without triage. Where the store is public or
-      internal and the read of that visibility fails, keep the mention waiting,
-      and release it after 24 hours of failed reads as `directed-interaction`'s task 1.1b releases a
-      mention whose repository's visibility cannot be read
+      Where the artifact is for no item, or is in another repository than the item it is for, give the
+      mention only an answer, without triage. To find the other-repository case, compare the pull request's
+      repository with the item's, both as GitHub gives them when the mention is read, so that a
+      transferred issue is seen in its new repository
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
       candidate, and keeps triage's held and closed skips and the deferral gate, which it meets after
-      the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on a
-      handed-back item that nothing has answered gets only an answer. Of triage's skips, a mention that may get work gets past only the
+      the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on an
+      item the gate holds gets only an answer. For a mention on the Igor's open pull request, use
+      `handoffHolds` (`src/loop.ts`), the test #290 adds for an item whose open pull request needs an
+      update: only an unanswered handoff posted after the pull request was opened holds the item (*Only a later handoff holds a request on the Igor's pull request*). Of triage's skips, a mention that may get work gets past only the
       in-flight skip, and only where discovery's item would pass it, or where the mention is on the
       Igor's own open pull request and that pull request is the only work in flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
       work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
       the last with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
       recorded as a skip, with why, except at `conversation_share` 0, where the mention stops
-      waiting unanswered (2.1)
+      waiting unanswered (2.1). Store no verdict under `declined` in `deferred.json` for such a skip
+      (*Skipping a request does not turn its item down*)
 - [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
       whether or not the adapter reports the Igor's own pull request as in flight
 - [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
-      first; filing an issue takes none (4.2). Where the filed issue, or the item the work is for, lands in another repository than the
-      mention's, such as the repository of the issue the Igor's pull request is for, read the
-      requester's write access there too, after triage and before starting any run for the
-      mention, and where they lack it, only answer: do no work there and file no issue. Where
-      that read fails, keep the mention waiting, its verdict kept as 2.2 keeps every verdict, and
-      mark it unanswerable after 24 hours of failed reads, as `directed-interaction`'s task 1.1b
-      marks a mention whose author's write access cannot be read. Keep a
+      first; filing an issue takes none (4.2). Keep a
       waiting filing verdict's title only in the serving process's memory, never on the state
       branch; where the process restarts before the filing run starts, triage the mention again,
       accepting the second model call. On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
-- [ ] 1.4a Give a run doing work for a mention the comments of the issue it works, which a pickup
-      that no mention started does not get. Put those comments in the run's prompt by the code that
-      `directed-interaction`'s task 3.3i builds for an answer-only run. Where the mention is on that
-      issue, use the comments the mentions source already read (task 3.3h of
-      `directed-interaction`). Where it is on the Igor's pull request, read the issue's comments
-      after triage and before starting the run. Where that read fails, keep the mention waiting,
-      keep triage's verdict so that no second model call is made (2.2), and mark the mention
-      unanswerable after 24 hours of failed reads, as 1.4 does for a failed read of write access.
-      Test each scenario of *A run doing work gets the issue it works in full*, *A work run's
-      comments follow an answering run's rules* and *Work starts only with its issue's comments
-      read*
+- [ ] 1.4a Give a run doing work for a mention the mention's words, cut to 8,000 characters and
+      passed through `defused` (`src/comments.ts`, the module #290 builds) as
+      `directed-interaction`'s task 3.3i passes an answer-only run's, inside the `<item>` block and
+      apart from the comments. The issue's comments come from #290's own code with nothing changed:
+      `runItem` reads them just before the claim, and `workerPrompt` shows them with their marks.
+      Where that read fails, `runItem` returns `unanswered: true`; then keep the mention waiting with
+      its verdict (2.2), post no answer, and mark the mention unanswerable after 24 hours of failed
+      reads. Where the read before triage fails, keep the mention waiting untriaged, and
+      otherwise do the same. Test each scenario of *A run doing work
+      gets the mention's words* and *A mention waits while its issue's comments cannot be read*
 - [ ] 1.4b Where the mention is on the Igor's pull request, also give the run doing work the pull
-      request's comments, reviews and line comments, which `directed-interaction`'s task 3.3h
-      already read, in a block of the prompt apart from the issue's comments. Cut each of the two
-      threads to its own 8,000 characters, by the code 3.3i builds, and count the comments left out
-      of each. Where the pull request is in another repository than the issue it is for, and the
-      read of the pull request's repository's visibility that `directed-interaction` makes each
-      cycle fails or does not show it public, put a link to the pull request in their place, and say
-      in the prompt that its comments were withheld and that a request which can't be understood
-      without them is asked about, not guessed at. Test each scenario of *A run doing work on a pull request gets its thread*, *The issue's and the pull request's threads
-      have a limit each* and *A run working another repository's issue gets a private thread
-      only as a link*
-- [ ] 1.4c Give triage's model call on a mention that may get work the comments of the item the
-      mention is on, as task 3.3h read them and cut as 3.3i cuts them. `itemPrompt`
-      (`src/triage.ts`) puts the item's fields in the call and no comments; add them there as
-      untrusted content, beside the mention's words, only where a mention brought the item to
-      triage. Test the scenario of *Triage of a request gets its item's comments*, and that a
-      discovered candidate's call is unchanged
+      request's other comments, reviews and line comments, which `directed-interaction`'s task 3.3h
+      already read. Show them as that change's task 3.3i has `commentLines` show them. Call
+      `commentLines` once for each thread, so that each gets 8,000 characters of its own. Head each of the two blocks with the thread it holds, the
+      issue's or the pull request's. A "no" from before the pull request does not
+      stop this run, so give it the text `item-comments`' task 3.3 has for a run that resolves a
+      conflict, which leaves out the sentence on a "no". Test each scenario of *A run doing
+      work on a pull request gets its thread* and *The issue's and the pull request's threads have a
+      limit each*
+- [ ] 1.4c Give triage's model call on a mention that may get work the mention's words, and, for a
+      mention on the Igor's pull request, the pull request's thread, shown as in 1.4b, beside the
+      issue's comments, which #290's `itemPrompt` (`src/triage.ts`) already holds. For a mention on
+      that pull request, leave out of `systemPrompt` the sentence that starts "Say false where the
+      answers". Test each scenario of *Triage of a request gets its words and its thread* and *An
+      earlier no does not turn down a request on the Igor's pull request*, and that a discovered
+      candidate's call is unchanged
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
       item holds a claim taken by a run the mention started, but only while the process that
       started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
@@ -135,7 +129,8 @@
       like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
       first; a claim that fails leaves only an answer; a mention on a held or closed item that
-      asks for work gets an answer only; a writer of one repository files nothing in another; a
+      asks for work gets an answer only; a mention on the Igor's pull request in another repository
+      than its issue gets an answer only; a
       mention's candidate that triage drops on a tie on `updatedAt` is handed on again by its id
       the next cycle; a claim given back at a
       takeover holds nothing back; a role without `comment` starts nothing for a mention; a role
@@ -180,7 +175,7 @@
       says it waits. Given any other verdict, or a skip, it stops waiting unanswered, posting
       nothing
 - [ ] 2.2 Keep every mention's triage verdict until its run starts, whatever it waits for (the
-      share, a pause, a seat, a read of write access in another repository), in the execution log as
+      share, a pause, a seat, a read of its issue's comments), in the execution log as
       the kind of work its verdict names and any chosen option, with none of the mention's words,
       so that the verdict survives a restart, and so that a cycle that hands the mention on again
       makes no second model call for it; a filing verdict's title stays in memory only (1.4). Still
@@ -211,12 +206,10 @@
       tokens. `redact-state-branch` (#217) is ahead of this change in the order the open changes archive in,
       and its code is built before this change's, so its redaction exists when this is built. Write them with no check of
       visibility: #220's *Nothing from a private repository is written to a public state branch*,
-      built before this change, keeps a private repository's words off a public state branch,
-      once #220's guard also re-reads the mention's repository for a mention on a private pull
-      request for a public issue. Adding that re-read is `visibility-guard`'s work, carried by
-      pull request #220: issue #219 tracks `visibility-guard`, and lists the re-read among what
-      `visibility-guard` must add before `visibility-guard` archives. Before building this task,
-      check that the guard makes that re-read, and build this task only once it does
+      built before this change, keeps a private repository's words off a public state branch. #220's
+      guard reads again, just before the write, the visibility of the repository that holds the item
+      the run works, which is always the mention's own, since a mention on an artifact in another repository than its item
+      gets no work (1.1)
 - [ ] 3.2 Test that discovered items are unchanged
 
 ## 4. Filing an issue
@@ -228,8 +221,7 @@
       mention filing from filing from chat
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
       done, take no claim, worker slot or seat and start no worker: file the title triage's verdict
-      gives (1.2), the mention's words, its link and who asked, or, where task 4.5 applies, what 4.5
-      files instead. Of the mention's item, and of the issue that item is for, the filed issue carries links only, none of their text. First, where no intent record names the mention, write
+      gives (1.2), the mention's words, its link and who asked, in the mention's repository. The filed issue links the issue or pull request the mention is on and, for the Igor's pull request, the issue that pull request is for, and carries none of their text. First, where no intent record names the mention, write
       the intent record, naming the mention, the repository, the title and a random identifier,
       keeping the identifier out of the record's content, so `visibility-guard` writes it even where
       it drops the content, call `createIssue` with that identifier in the issue's body,
@@ -276,21 +268,6 @@
       as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
       since `main` has none and no test here could check those rules
-- [ ] 4.5 Where the mention's repository is more private than the repository the issue is filed in
-      (private beside internal or public, internal beside public), file the issue under the fixed
-      title below, with a body saying only that a mention asked for it and carrying the intent's
-      identifier (4.2): no link to the mention, no name of its repository or of who asked, and no
-      words of the mention, its item or triage's title. The title and body may be reworded, but
-      must name nothing of the mention:
-
-      ```
-      Issue requested in a mention
-      ```
-
-      Read both repositories' visibility from GitHub when filing, not from a cached value, since an
-      owner can change a repository's visibility at any time. Where either read fails, file as for a
-      more private mention
-
 - [ ] 4.6 Where the role does not grant `issue`, leave filing out of the verdicts its triage may
       give, and tell each of its answer-only workers that the role may not file issues, so an answer
       to a request for one says so. A
