@@ -327,13 +327,6 @@
   Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
-- **Rationale: A waiting filing verdict's title is kept only in memory.**
-  Triage's title for a filed issue is drawn from the mention's words, which a waiting verdict's record
-  on the state branch never holds, since those words may be private while the branch is public, so
-  a filing verdict that waits keeps its title in memory. Keeping only the verdict's kind
-  would leave the filing run with no title, and asking triage again on every cycle would spend a
-  model call each time; triaging again only after a restart spends one call, and only then.
-  Evidence: `visibility-guard` keeps a private repository's text off a public state branch, writing a run's records without their content where it cannot rule that out, [#220](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
   A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
   description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
@@ -361,7 +354,7 @@
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
   A mention held under a condition about a refused command is one that triage gives work other
   than filing an issue. The run doing that work runs the role's commands, so it would meet the refused command again. It is held, and
-  can later serve as the condition's probe, the one run that tests whether the fault is cured. A filing run starts no worker and so runs no command, so it cannot meet or test the
+  can later serve as the condition's probe, the one run that tests whether the fault is cured. Filing starts no run and runs no command, so it cannot meet or test the
   fault; a mention asking
   for an issue to be filed is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
@@ -412,55 +405,40 @@
   branch, is more visible than that one, it leaves the content out. That repository is always
   the mention's own, since a mention on an artifact in another repository than its item gets no work.
   Of the records this change adds, the kept triage verdict holds only the kind of
-  work it names and any chosen option. The question record, written by a run that asks the
-  person a question, and a filing run's intent record, which keeps triage's title drawn from the
-  mention, are written alongside that run's other records, so the guard covers them too.
+  work it names and any chosen option. The question record is written with the records of the run that asks. A filing's
+  intent record keeps triage's title, drawn from the mention, and the guard covers it as it covers
+  any content written to the state branch.
   Evidence: *Visibilities are read again before records are written* and *Nothing from a private repository is written to a public state branch* in `visibility-guard`, [#220](https://github.com/adamstallard/igor/pull/220)
-- **Rationale: A filing run records its intent before it files.**
-  The run records that it is about to file before it calls `createIssue`, and the issue's URL
-  before it replies. A run that stops after filing and before the URL record leaves an intent with
-  no URL; the next filing run lists the issues the App opened in that repository since the intent
-  and finds the one carrying the intent's identifier, so the stop costs no second issue. Search is not used,
-  since nobody measured how soon it indexes a new issue, while the listing showed the App's new
-  issue within 12 seconds. The run waits before it lists: it lists no sooner than 60 seconds, five times that lag, after the
-  intent's time plus `createIssue`'s timeout, so no earlier call can still open its issue once the run has listed.
-  It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
-  from 150 seconds before it. That margin guards against GitHub's servers' clocks
-  differing; it is judged, not measured, and costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
-  call opened. Each Igor answers only the mention of itself in a comment, so no Igor files for another's
-  mention. For one
-  Igor, with the intent and the listing, only one case can cost a second issue: the state branch, holding the
-  intent, is lost, and the filing run's process stops before the run replies. While the run lives,
-  its process starts no second run for the mention (`directed-interaction`'s *A process checks its
-  own live runs before starting one for a mention*). That second issue, visible on the tracker and
-  closable by hand, is accepted rather than keeping a record that survives the state branch's
-  loss. Issues filed from chat, which this change leaves alone, are still found
-  by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
-  record of the same kind.
+- **Rationale: A filing looks for an issue it may already have opened.**
+  A process that stops after filing and before the URL record leaves an intent with no URL. The next
+  cycle lists the issues the App opened in that repository since the intent and finds the one
+  carrying the intent's identifier, so the stop costs no second issue. Search is not used, since
+  nobody measured how soon it indexes a new issue, while the listing showed the App's new issue
+  within 12 seconds. The filing lists no sooner than 60 seconds, five times that lag, after the
+  intent's time plus `createIssue`'s timeout, when no earlier call can still open its issue. Its
+  times come from GitHub's clock, so the host's clock plays no part. It lists from 150 seconds before
+  the intent in case GitHub's servers' clocks differ, a margin that is judged, not measured, and costs
+  only a few more issues listed.
+  Only one case can cost a second issue: the state branch, holding the intent, is lost, and the
+  process stops before it replies. That second issue, visible on the tracker and closable by hand, is
+  accepted rather than keeping a record that survives the state branch's loss. This change
+  leaves alone how chat finds an issue it already filed, which is by search; issue
+  [#258](https://github.com/adamstallard/igor/issues/258) is to give chat an intent record too.
   Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
   Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57)
   Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
-- **Rationale: A filed issue with no reply gets one.**
-  Where a filing run opened its issue and stopped before replying, the person has an issue and no answer, so the serving process, on finding the issue's URL recorded with no reply, posts a reply of fixed text linking the issue. It posts that reply only where no run the mention started is under way,
-  so the filing run's own reply and the fixed reply never both answer the mention.
-  Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveRun.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
-- **Rationale: A filing run is a run that claims nothing.**
-  Triage's model call already reads the mention to decide that it asks for an issue, so it also
-  gives the title. A worker would add nothing the issue needs, since the issue carries the
-  requester's own words. A worker would also spend a seat and the share,
-  and run commands. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat, worker
-  slot or share once triaged, and cannot test a refused command's fault.
-  Within one role, the only use a claim on the mention's item would have is to keep a second run
-  for the same mention from starting while the first is under way. `directed-interaction`'s *A
-  process checks its own live runs before starting one for a mention* does that already: one
-  process serves a role, and it starts no run for a mention while a run of its own for that
-  mention is under way. A claim would also
-  be blocked in a scope a refused-command condition stops, though filing is not held there, and
-  would need a claim comment on the mention's item, and a release of that claim when the run
-  ends, though nobody works that item. Across Igors, a claim would also make the item held for a
-  second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
-  comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
-  for one.
-  Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+- **Rationale: One filing at a time for a mention.**
+  A filing can wait a minute before it lists, long enough for the next cycle to read the mention. That
+  cycle finds the URL record, or an intent without one, and would post the link a second time or file
+  again. Checking the process's own memory is enough, since one process serves a role.
+  Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveFiling.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
   Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
-  Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
+- **Rationale: Filing an issue for a mention is not a run.**
+  Triage's model call already reads the mention to decide that it asks for an issue, so it also gives
+  the title, and the issue carries the requester's own words. Nothing is left for a worker to do. What
+  remains is one tracker write, with a record before and after it. Were it a run, each rule about runs
+  would need an exception for it: slots, seats, shares, claims, run rows, a condition's stop, handoffs.
+  A claim on the mention's item would also leave one of two Igors mentioned in the same comment
+  unable to file, though the person asked both.
+  Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+  Evidence: triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)

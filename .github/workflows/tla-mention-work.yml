@@ -1,9 +1,9 @@
 # Runs TLC on the TLA+ models of the OpenSpec change mention-work. Filing.tla
-# covers a filing run, the run that files an issue a mention asks for, and the
-# serving process that reads the execution-log records that run writes, with
-# runs that crash partway. Ties.tla covers a mention's candidates that reach
-# work-triage's model stage, where a cycle's cap on model calls leaves some
-# untriaged.
+# covers a filing, the steps by which the process serving a role opens an
+# issue a mention asks for, with crashes partway and with cycles that read the
+# records it writes. Ties.tla covers the candidates that several mentions put
+# before work-triage's model stage in one cycle, where the cap on model calls
+# leaves some untriaged.
 #
 # - "TLC <module> <config>": the change as specified. Each configuration the
 #   matrix below lists must pass, so a failure is a regression in the spec or

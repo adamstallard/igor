@@ -1,7 +1,7 @@
 ## 0. Models
 
-- [x] 0.1 TLA+ models in `model/`: `Filing.tla`, of a filing run, its intent record and the
-      serving process's fixed reply, and `Ties.tla`, of a mention's candidates under the cap on
+- [x] 0.1 TLA+ models in `model/`: `Filing.tla`, of a filing, its records and the reply
+      with the issue's link, and `Ties.tla`, of a mention's candidates under the cap on
       model calls, where triage drops one of two tied mentions and the source's read of the dropped mention by
       its id brings it back, each with its configuration and negative configurations, run in CI by
       `.github/workflows/tla-mention-work.yml`. Keep them passing as the rules below change
@@ -40,10 +40,7 @@
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
       whether or not the adapter reports the Igor's own pull request as in flight
 - [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
-      first; filing an issue takes none (4.2). Keep a
-      waiting filing verdict's title only in the serving process's memory, never on the state
-      branch; where the process restarts before the filing run starts, triage the mention again,
-      accepting the second model call. On an artifact the Igor authored, the item is the one the artifact is
+      first; filing an issue takes none (4.2). On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
 - [ ] 1.4a Give a run doing work for a mention the mention's words, cut to 8,000 characters and
@@ -78,15 +75,15 @@
       #242's *A process that takes over adopts or gives back every claim of its role* counts as
       that process's: skip the mention while it is held, and have the run working the adopted
       claim answer the mention that the predecessor's run record names. Test a takeover: the
-      skip, and the adopted run's answer. While a run doing work or filing is under way, the
+      skip, and the adopted run's answer. While a run doing work is under way, the
       check of the process's own runs in memory, which task 3.3 in the tasks of the change
       `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
       an answer-only run write.
       In that row record the mention answered, unanswerable or waiting, as `directed-interaction`'s
       task 3.3 has an answer-only run's row do, and by the table in `directed-interaction`'s *How an answer-only run ends*.
       Before the table, test whether what ended the run is on the Igor's side (*What counts as a
-      problem on the Igor's side*): the run failed and its `cures`, the cure keys of the
-      faults it met (`src/loop.ts`), is not empty; the run ended for want of budget
+      problem on the Igor's side*): the run published nothing although its `cures`, the cure keys of
+      the faults it met (`src/loop.ts`), is not empty; or the run ended for want of budget
       or a seat; a condition's stop ended it, or a failed read for one; or the rule that ended it
       leaves it to be started over, as `follow-the-two-gate-workflow` (#150) has a run that waited
       too long for a seat. Write this as one function that returns yes or no, so that a change adding a cause edits
@@ -106,9 +103,7 @@
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
       the pause reply unless `conversation_share` is 0 or it got the share reply after the
-      condition opened. A filing request runs at once rather than being held: a filing run claims
-      nothing, so no refused-command condition stops or ends it (4.2), as `directed-interaction`'s
-      task 3.3f says of an answer-only run. A mention that this file's task 1.1 allows only an answer needs
+      condition opened. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer needs
       no triage to decide whether it is held, and is answered, since under that task 3.3f a
       refused-command condition ends no answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
@@ -135,39 +130,27 @@
       `directed-interaction`'s task 3.3 says, and the mention waits while none is free, so the
       answer is not lost
 - [ ] 1.11 Test the two losses that *A lost state branch may cost a second issue* and *A lost
-      question record costs its options* accept. First: a filing run opens its issue and stops before replying, the state
-      branch is lost with every record the run wrote, 4.2's intent record among them, and the test
+      question record costs its options* accept. First: the process opens a mention's issue and stops
+      before it replies, the state branch is lost with the intent and URL records (4.2), and the test
       gives triage's model stage a filing verdict again; assert that the mention is triaged again
-      and that the filing run that follows opens a second issue. Second: a question record is lost with the branch, and a reply naming
+      and that a second issue is opened. Second: a question record is lost with the branch, and a reply naming
       one of its options gets the reply that task 5.3, below, builds, saying the Igor has no record of that choice
-- [ ] 1.12 A filing run takes no worker slot, seat or share (*A filing run is a run that claims
-      nothing*), so hold no mention whose triage verdict names a filing for want of any of them. Where a
-      filing intent record keeps no title, as where `visibility-guard` wrote it without its
-      content, and the filing run's listing finds no issue carrying the intent's identifier, triage
-      the mention again for a title. Post no fixed reply for a filed issue while a condition other
-      than a refused-command one stops the role or the whole Igor, and post it once the condition
-      clears. Where the stop of a condition that clears by a probe item ends a filing run, or the
-      run's read of the execution log for such a stop fails before `createIssue` or before its
-      reply, the run writes nothing more to the tracker: it publishes no more, as any run so ended, and it posts no handoff,
-      since it holds no claim to give back. Mark its run row as ended by a stop, and leave its
-      mention waiting for a new
-      filing run (*A filing run a condition's stop ends posts no handoff*)
-
 ## 2. Budget
 
 - [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
       answering: its run spends as any pickup does and starts with the share spent or at 0. A run
-      acting on a chosen option is answering; a filing run spends nothing (4.2). With
+      acting on a chosen option is answering; filing an issue spends nothing beyond its triage call (4.2). With
       `conversation_share` at 0, a mention may still start a pickup, and one held back for a seat
       or a pause still waits, as `directed-interaction`'s task 1.1 keeps waiting mentions. It waits
-      until triage judges it, and then, given a pickup or a filing, until that run starts; no reply
-      says it waits. Given any other verdict, or a skip, it stops waiting unanswered, posting
+      until triage judges it, and then, given a pickup, until that run starts; no reply
+      says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, it stops waiting unanswered, posting
       nothing
 - [ ] 2.2 Keep every mention's triage verdict until its run starts, whatever it waits for (the
       share, a pause, a seat, a read of its issue's comments), in the execution log as
       the kind of work its verdict names and any chosen option, with none of the mention's words,
       so that the verdict survives a restart, and so that a cycle that hands the mention on again
-      makes no second model call for it; a filing verdict's title stays in memory only (1.4). Still
+      makes no second model call for it. A filing verdict needs no such record, since the issue is
+      filed in the cycle that gave the verdict (4.2). Still
       run triage's held, closed and in-flight skips on it again when its run starts, the in-flight
       skip still letting through the Igor's own pull request as 1.2 does, since the item may have
       changed while it waited; where one skips it, or its artifact has closed, the run only
@@ -208,51 +191,57 @@
       `issue`: that path is governed by `work-claiming`'s *Before making an issue from chat, an Igor
       looks for one that links the message*, and gating it would stop a role that never asked for
       mention filing from filing from chat
-- [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
-      done, take no claim, worker slot or seat and start no worker: file the title triage's verdict
-      gives (1.2), the mention's words, its link and who asked, in the mention's repository. The filed issue links the issue or pull request the mention is on and, for the Igor's pull request, the issue that pull request is for, and carries none of their text. First, where no intent record names the mention, write
-      the intent record, naming the mention, the repository, the title and a random identifier,
-      keeping the identifier out of the record's content, so `visibility-guard` writes it even where
-      it drops the content, call `createIssue` with that identifier in the issue's body,
-      and write the issue's URL in a record naming the mention before replying. Where an intent
-      record names the mention with no URL record, list every page of the
-      issues the App opened in the repository the intent names since 150 seconds before the
-      intent (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time less 150 s>&state=all`;
+- [ ] 4.2 Where triage's verdict on a mention names a filing, have the serving process file the issue
+      in that cycle, beside its runs and not as one: no run row, claim, worker slot, seat or share.
+      Keep the filings under way, and those ended since the current cycle read the mention, in memory
+      beside the runs that `directed-interaction`'s task 3.3 keeps there, and start no filing and no
+      run for a mention that has one. File the title the verdict gives (1.2), the mention's words, its
+      link and who asked, in the mention's repository. The filed issue links the issue or pull request
+      the mention is on and, for the Igor's pull request, the issue that pull request is for, and
+      carries none of their text. Have the GitHub adapter's `createIssue` escape the title and body
+      with `directed-interaction`'s task 8.1 escaper, so that no issue it opens notifies anybody, an
+      issue the chat path opens included, as `surface-adapter`'s *A reply or issue a tracker adapter
+      posts notifies nobody* says; that requirement's entry in
+      `openspec/specs/surface-adapter/decisions.md` holds the measurements of which `@` GitHub reads
+      as a mention
+- [ ] 4.2a Write the intent record before calling `createIssue`: the mention, the repository, the
+      title and a random identifier, with the title in the part of the record that #220 counts
+      as content and the identifier outside it, so that
+      `visibility-guard` writes it even where it drops the content. Put the identifier in the issue's
+      body. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API response
+      received just before writing the record. Write the issue's URL in a record naming the mention
+      before replying. At each cycle, go on with a filing whose intent has no URL record and whose
+      mention is unanswered, without triage and whatever holds the mention; where the record keeps no
+      title and the listing below finds no issue, triage the mention again for one
+- [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
+      since a call that timed out may still have opened the issue. List every page of the issues the
+      App opened in the intent's repository since 150 seconds before the intent
+      (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time less 150 s>&state=all`;
       on 2026-12-13 this listed, with the App's token, the two issues the igor-generalist App had
-      opened a minute before), and where one carries the intent's identifier, record its URL and
-      reply instead of filing. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API
-      response received just before writing the intent record, so the host's clock plays no
-      part; the 150 seconds are a judged margin, not a measured one, against two clocks differing:
-      the one behind a `Date` header and the one that stamps an issue's update time; and cost only a few more issues listed. Give `createIssue` a timeout longer than the 10 seconds after which GitHub ends an API
-      request it is still processing ([GitHub's REST troubleshooting](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#timeouts)),
-      and list no sooner than
-      60 seconds after the sum of the intent's time and that timeout, so the wait starts after any call could
-      have opened the issue: on 2026-12-13 the listing left out issue 57 of igor-throwaway-tests
-      5 seconds after the App opened it and showed it 12 seconds after, a lag measured once, so
-      60 seconds is five times it.
-      Write the run row last: after the reply, whether the run filed the issue or found it
-      already filed, or after failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
-      opened the issue, and where one carries the intent's identifier, record its URL and reply as for
-      a filed issue; otherwise reply with this form of `directed-interaction`'s failure line (its
-      task 3.3a), which may be reworded under that task's rules:
+      opened a minute before). Where one carries the identifier, record its URL and reply with its
+      link. The 150 seconds are judged, not measured. They are there because `since` compares an
+      issue's update time, and the clock that stamps it may differ from the clock behind the `Date`
+      header. They cost only a few more issues listed. Give `createIssue` a timeout longer than the 10 seconds after which GitHub ends an API
+      request it is still processing ([GitHub's REST troubleshooting](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#timeouts)).
+      List no sooner than 60 seconds after the intent's time plus that timeout, when no call can still
+      open the issue. On 2026-12-13 the listing left out issue 57 of igor-throwaway-tests 5 seconds
+      after the App opened it and showed it 12 seconds after, a lag measured once, so 60 seconds is
+      five times it. Where the listing fails, end the filing and leave it to a later cycle
+- [ ] 4.2c Where `createIssue` fails and the listing finds no issue, reply with this form of
+      `directed-interaction`'s failure line (its task 3.3a), which may be reworded under that task's
+      rules:
 
       ```
       I could not file the issue (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
 
-      Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure line: with the kind of blocker, never with a cure key. Where that failure reply fails, mark the mention
-      unanswerable. Where `createIssue` or a reply fails on a fault with a cure key, such as a
-      refused App credential, post nothing more, mark nothing unanswerable, and end the run with
-      the outcome failed on a fault with a cure key, so the mention waits. Give the filing run's run row no seat and no cost, and a cure key only where
-      its own GitHub call failed on one, such as a refused App credential. Have the GitHub adapter's
-      `createIssue` escape the title and body with `directed-interaction`'s task 8.1 escaper, so
-      that no issue it opens notifies anybody, an issue the chat path opens included, as `surface-adapter`'s
-      *A reply or issue a tracker adapter posts notifies nobody* says; that requirement's entry in
-      `openspec/specs/surface-adapter/decisions.md` holds the measurements of which `@` GitHub reads as a mention. Build nothing to prevent or detect the second issue that a lost state branch can cause, which *A lost state branch may cost a second issue* accepts. A filing run never works the issue it files
-- [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in
-      the cycle that finds this, starting no run and spending no share, and have
-            `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered and waiting
-      until that reply exists, unless the source skips it as task 1.5 says
+      Fill `<what is stuck>` as that task does, with the kind of blocker, never with a cure key. Where
+      a filing's reply fails, mark the mention unanswerable. Where `createIssue` or a reply fails on a
+      problem on the Igor's side, such as a refused App credential (1.5's function), post nothing and
+      mark nothing: the mention waits, and a later cycle goes on with the filing
+- [ ] 4.3 Where a URL record names a mention that is unanswered and not marked unanswerable, and no
+      filing for it is under way, post the reply with the issue's link in that cycle, starting no run,
+      even where a stop or a condition holds the mention. Its text is fixed
 - [x] 4.4 Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
       as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
@@ -261,23 +250,21 @@
       give, and tell each of its answer-only workers that the role may not file issues, so an answer
       to a request for one says so. A
       requester without write access gets nothing, as for any mention of theirs
-- [ ] 4.6a Start a filing run even on an item handed back that nobody has replied to since: filing
-      does not work the item, so the deferral gate does not hold it. Just before calling
-      `createIssue`, re-read the mention's item for a stop said after the item was read by the
-      cycle that handed the mention on, as `directed-interaction`'s task 3.3a has an answer-only run do before it
-      posts; on a stop, file and post nothing, and write the run row marked stopped. A stop
-      that re-read does not see comes too late to stop the filing; the run goes on and replies with
-      the issue's link, and 4.3's fixed reply is posted despite the stop too, since each reply
-      reports what was done before the stop
+- [ ] 4.6a File even for a mention on a handed-back item that nobody has replied to since: filing does
+      not work the item, so the deferral gate does not hold it (1.2). Just before calling
+      `createIssue`, read the mention's item for a stop said after the cycle that gave the filing
+      verdict read the item, as `directed-interaction`'s task 3.3a has an answer-only run do before it
+      posts. On a stop, file and post nothing, and write the record that marks the mention
+      unanswerable, as `directed-interaction`'s task 1.1b writes it. Where that read fails, end the
+      filing and leave it to a later cycle. A stop said once the issue is open does not hold back the
+      reply with its link
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
       measured on 2026-12-12; the result moved to
       [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and
       states it
-- [ ] 4.8 Tests: a second request for the same issue files nothing; a run that stopped after
-      filing and before recording the URL files nothing twice; a failed `createIssue` replies
-      once and files nothing later; `git@github.com` keeps its `@`; a copied `@` in the issue
-      notifies nobody (compare code points, since U+200B is invisible);  a run that filed an issue and stopped
-      before replying gets its reply from the record
+- [ ] 4.8 Test each scenario of the requirements that 4.2 to 4.3 and 4.6a build, and that
+      `git@github.com` keeps its `@` in a filed issue while a copied `@` notifies nobody (compare code
+      points, since U+200B is invisible)
 
 ## 5. Answering an Igor's own question
 

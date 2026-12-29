@@ -1,31 +1,31 @@
 -------------------------------- MODULE Filing --------------------------------
 (***************************************************************************)
 (* One mention asking an Igor to file an issue, under the OpenSpec change  *)
-(* `mention-work`'s rules for the filing run and for the serving process   *)
-(* that finds a filed issue with no reply.                                 *)
+(* `mention-work`'s rules for a filing: the steps by which the process     *)
+(* serving a role opens the issue itself, starting no run.                 *)
 (*                                                                         *)
-(* Two writers share the execution log's records of the mention: the       *)
-(* filing run, and the cycle of the process serving the role, which reads  *)
-(* those records to decide whether to start a filing run or to post the    *)
-(* fixed reply with the issue's link. The run writes its intent record,    *)
-(* naming the mention, the repository and an identifier, then opens the    *)
-(* issue, carrying that identifier, through `createIssue`, then records    *)
-(* the issue's URL, then replies, then writes its run row, each a separate *)
-(* step, so a crash can fall between any two. The run lives in the serving *)
-(* process, which keeps track of its runs under way only in memory. So a   *)
-(* crash ends the run, and the process that restarts holds no run under    *)
-(* way. Only one process serves a role at a time                           *)
-(* (`role-process`). A `createIssue` call may also fail, before or after   *)
-(* GitHub opened the issue; the run then lists what the App opened, as     *)
-(* below.                                                                  *)
+(* A filing writes its intent record, naming the mention, the repository   *)
+(* and an identifier, then opens the issue, carrying that identifier,      *)
+(* through `createIssue`, then records the issue's URL, then replies with  *)
+(* its link. Each is a separate step, so a crash can fall between any two. *)
+(* The process keeps track of its filings under way only in memory, so a   *)
+(* crash ends the filing, and the process that restarts holds none under   *)
+(* way. The process's cycles read the same records to decide whether to go *)
+(* on with a filing or to post the reply with the link. Only one process   *)
+(* serves a role at a time (`role-process`). A `createIssue` call may also *)
+(* fail, before or after GitHub opened the issue; the filing then lists the  *)
+(* issues opened by the GitHub App the Igor acts as, as below.             *)
 (*                                                                         *)
-(* A filing run that finds an intent record with no URL record lists the   *)
-(* issues the App opened in that repository since the intent, and where    *)
-(* one carries the intent's identifier, records its URL instead of filing  *)
+(* A filing that finds an intent record with no URL record lists the issues *)
+(* the App opened in that repository since the intent, and where one       *)
+(* carries the intent's identifier, records its URL instead of filing      *)
 (* again. GitHub listed an issue the App had just opened 12 seconds after  *)
-(* opening it, measured on 2026-12-13; the run lists at least 60 seconds   *)
+(* opening it, measured on 2026-12-13; the filing lists at least 60 seconds *)
 (* after the intent plus `createIssue`'s timeout, and the model takes that *)
 (* listing as complete: it holds every issue the App opened by then.       *)
+(*                                                                         *)
+(* A person's stop before the issue is opened ends the filing with nothing *)
+(* written to the tracker, so the model leaves it out.                     *)
 (*                                                                         *)
 (* Each rule the model showed the change must have is a TRUE/FALSE         *)
 (* constant, TRUE in the change as specified. Each file in negative/ turns *)
@@ -36,16 +36,16 @@ EXTENDS Naturals
 
 CONSTANTS
     MaxCrashes,
-    LookUpIntent,   \* a run lists what the App opened: before filing, where it finds an intent
+    LookUpIntent,   \* a filing lists what the App opened: before filing, where it finds an intent
                     \* with no URL, and after a failed `createIssue` call
-    SkipLiveRun     \* the cycle posts no fixed reply while the filing run that wrote the URL is still going
+    SkipLiveFiling  \* the cycle posts no reply while the filing that wrote the URL is still going
 
 VARIABLES
     intent,     \* an intent record names the mention
     url,        \* a URL record names the mention
     issues,     \* issues opened that carry the mention's intent identifier
     replies,    \* replies that answer the mention
-    step,       \* the run's next step, or "none" where the process's memory holds no run under way
+    step,       \* the filing's next step, or "none" where the process's memory holds none under way
     crashes
 
 vars == <<intent, url, issues, replies, step, crashes>>
@@ -54,19 +54,19 @@ Init ==
     /\ intent = FALSE /\ url = FALSE
     /\ issues = 0 /\ replies = 0 /\ step = "none" /\ crashes = 0
 
-(* A cycle of the serving process. It checks its own runs in memory: while
-   one is under way for the mention, the cycle takes no step, as the
-   requirement named "A filing run is recorded and checked as an answer-only
-   run is" has it. Cycle always skips a run under way. Setting SkipLiveRun
-   to FALSE enables a separate action, CycleBeside, below, which does not.
-   Where a URL record names the mention and
-   no reply answers it, it posts the fixed reply with the issue's link and
-   starts no run (*A filed issue with no reply gets one*). Otherwise, where
-   no reply answers the mention, it starts a filing run. *)
-LiveRun == step # "none"
+(* A cycle of the serving process. It checks its own filings in memory:
+   while one is under way for the mention, the cycle takes no step, as *One
+   filing at a time for a mention* has it. Cycle always skips a filing under
+   way. Setting SkipLiveFiling to FALSE enables a separate action,
+   CycleBeside, below, which acts beside one. Where a URL record names the mention
+   and no reply answers it, the cycle posts the reply with the issue's link
+   (*A filed issue's link is posted once, despite a stop*). Otherwise, where
+   no reply answers the mention, it starts a filing or goes on with an
+   unfinished one. *)
+LiveFiling == step # "none"
 
 Cycle ==
-    /\ ~LiveRun /\ replies = 0
+    /\ ~LiveFiling /\ replies = 0
     /\ IF url
          THEN /\ replies' = replies + 1
               /\ UNCHANGED step
@@ -74,8 +74,8 @@ Cycle ==
               /\ UNCHANGED replies
     /\ UNCHANGED <<intent, url, issues, crashes>>
 
-(* The run's first step: with an intent and no URL, look for the issue an
-   earlier run may have opened. *)
+(* The filing's first step: with an intent and no URL, look for the issue
+   that the process may have opened before it stopped. *)
 Check ==
     /\ step = "check"
     /\ IF LookUpIntent /\ intent /\ issues > 0
@@ -94,11 +94,10 @@ Create ==
     /\ UNCHANGED <<intent, url, replies, crashes>>
 
 (* The call fails, by a timeout or otherwise, whether or not GitHub opened
-   the issue. The run lists
-   what the App opened since its intent: where an issue carries the intent's
-   identifier it
-   records the URL and replies as for a filed issue, and otherwise replies
-   that it could not file, which also answers the mention. *)
+   the issue. The filing lists what the App opened since its intent: where an
+   issue carries the intent's identifier it records the URL and replies with
+   the link, and otherwise replies that it could not file, which also answers
+   the mention. *)
 CreateTimesOut ==
     /\ step = "create"
     /\ issues' \in {issues, issues + 1} /\ step' = "recheck"
@@ -126,18 +125,18 @@ End ==
     /\ step' = "none"
     /\ UNCHANGED <<intent, url, issues, replies, crashes>>
 
-(* The process stops and restarts. Its run ends where it was, and the new
-   process's memory holds no run. *)
+(* The process stops and restarts. Its filing ends where it was, and the new
+   process's memory holds none. *)
 Crash ==
     /\ crashes < MaxCrashes
     /\ crashes' = crashes + 1 /\ step' = "none"
     /\ UNCHANGED <<intent, url, issues, replies>>
 
-(* Without SkipLiveRun, a cycle can read the records while the run is still
-   going in the same process, as a second process could if two served the
-   role. The model lets a cycle run beside the run to show what that costs. *)
+(* Without SkipLiveFiling, a cycle can read the records while the filing is
+   still going in the same process. The model lets a cycle act beside the
+   filing to show what that costs. *)
 CycleBeside ==
-    /\ ~SkipLiveRun /\ step # "none" /\ replies = 0 /\ url
+    /\ ~SkipLiveFiling /\ step # "none" /\ replies = 0 /\ url
     /\ replies' = replies + 1
     /\ UNCHANGED <<intent, url, issues, step, crashes>>
 
@@ -155,12 +154,13 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ WF_vars(Check) /\ WF_vars(Wri
 TypeOK ==
     step \in {"none", "check", "intent", "create", "recheck", "url", "reply", "end"}
 
-\* *A filing run records its intent before it files*: a crash between
+\* *A filing looks for an issue it may already have opened*: a crash between
 \* `createIssue` and the URL record files no second issue.
 NoSecondIssue == issues <= 1
 
-\* *A filed issue with no reply gets one*, with the rule that SkipLiveRun TRUE
-\* keeps and its negative file turns off: the fixed reply and the run's own reply never both answer the mention.
+\* *One filing at a time for a mention*, the rule that SkipLiveFiling TRUE
+\* keeps and its negative file turns off: the filing and a cycle beside it
+\* never both reply.
 NoSecondReply == replies <= 1
 
 \* The mention is answered, however the crashes fall.

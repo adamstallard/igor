@@ -104,7 +104,7 @@ confidence score* requires.
 - **WHEN** someone with write access, on an open issue in the role's lane that nobody else holds,
   asks the Igor to file an issue about a flaky test it mentions
 - **THEN** triage proceeds, naming filing, with a title for the new issue
-- **AND** a filing run files that issue, and nothing works the open issue
+- **AND** the Igor files that issue, and the mention starts no work on the open issue
 
 #### Scenario: A request to fix an issue gets a pickup verdict
 

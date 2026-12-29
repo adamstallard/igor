@@ -42,7 +42,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
 - **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
   spends as any pickup does, not from `conversation_share`, and runs even with answering off.
   Acting on a chosen option is answering, spent from `conversation_share`: it is a reply to a
-  question the Igor asked on its own pull request, not the pickup of an open issue. Filing an issue starts no worker and, after triage, spends nothing.
+  question the Igor asked on its own pull request, not the pickup of an open issue. Filing an issue starts no run and, after triage, spends nothing.
 - **A requested item records who asked and what they said.** The decision log already carries
   the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
   the cost, what changed and what was refused. For a discovered item that is complete, because
@@ -55,7 +55,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
   it to" is the first question anybody asks about an Igor that did something odd.
 - **A person with write access can have an Igor file an issue.** Asked to track something on a pull
   request it authored, or on an issue nobody holds, an Igor opens an issue
-  carrying what was asked, where, and by whom, and does not work it. It takes no claim and starts no worker,
+  carrying what was asked, where, and by whom, and does not work it. The process serving the role opens it without starting a run. It
   records that it is about to file before it files, so a crash files no second issue, checks its
   own records of an issue filed for the request, and the adapter that opens the issue neutralizes each `@` that could mention someone, so the
   issue notifies nobody.  Opening an issue is a new role
@@ -96,7 +96,6 @@ None.
   held and closed skips, and a proceed names the work it gets.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
-- `stuck-conditions`: a filing run's row carries a cure key only for its own GitHub call.
 
 ## Impact
 
