@@ -146,6 +146,7 @@ describe('igor run --claim', () => {
     await claim()
     expect(w.prompts[0]).toContain('#9')
     expect(w.prompts[0]).toMatch(/link="answer-link" answer>\nno\n<\/comment>\n<\/item>\n\nA person gave you this item at /)
+    expect(recorded()).toBe('u')
   })
 
   // @scenario item-comments: A named item's comments cannot be read

@@ -336,7 +336,8 @@ export async function runItem(
     const retryIsDear = spent && !published && ran?.outcome !== 'refused'
     // A directed claim's handoff says how to hand the item over again instead, since the release
     // removes the label a person added; `handOffFrom` reads that off the claim.
-    const next = retryIsDear ? {} : { next: published ? ('published' as const) : ('retry' as const) }
+    const retry = options.handedOverAt === undefined ? 'retry' : 'named'
+    const next = retryIsDear ? {} : { next: published ? ('published' as const) : retry } as const
     const out: Pick<HandoffOutcome, 'posted' | 'link'> = await handOffFrom(
       tracker, candidate, role, identity, claim, { kind: 'failure', detail, ...next }, ran,
     ).catch(() => ({ posted: false }))

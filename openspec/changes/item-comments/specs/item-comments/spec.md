@@ -267,9 +267,10 @@ items hours after it triaged them.
 ### Requirement: Nothing starts on comments that could not be read
 
 Where the read of an item's comments for triage fails, the Igor SHALL NOT make the triage call.
-Where the read before a claim fails, it SHALL NOT claim the item. In either case it SHALL NOT post on
-the item. Not claiming is an exception to `work-claiming`'s *A person can direct an Igor through the
-holder field*, by which the next cycle claims an item that a person gave the Igor in that field.
+Where the read before a claim fails, the Igor SHALL NOT claim the item, even one that a person gave
+it in the holder field, and `igor run --claim` SHALL say so. After either failure the Igor SHALL NOT
+post on the item. This is an exception to `work-claiming`'s *A person can direct an Igor through the
+holder field*. A later cycle considers the item again.
 
 #### Scenario: The read before triage fails
 

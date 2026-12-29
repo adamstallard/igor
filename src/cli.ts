@@ -534,6 +534,9 @@ program
         })
         if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
+        if (shouldDefer(run.outcome, run.handoff, run.cures)) {
+          await noteHandoff(destination, item, run.reason, run.handoffLink).catch(() => undefined)
+        }
         if (run.execution) await record(item, run.execution, gate.seat)
         return
       }
