@@ -27,6 +27,50 @@ export async function isPublic(repo: string): Promise<boolean> {
   return !data.private
 }
 
+/**
+ * Whether `login` may push to `repo`, by GitHub's own permission record.
+ *
+ * Read from `user.permissions.push`, never from the `permission` string at the top of the same
+ * answer: that says `admin` for an admin, so comparing it with `write` would leave out whoever has the
+ * most access.
+ *
+ * Throws where the request fails, or where the answer does not hold the permission. One 404 is not a
+ * failure: where no account has the login, GitHub says that it "is not a user", which means no
+ * access. Any other 404, such as the one for a repository the token cannot see, throws.
+ */
+export async function mayWrite(repo: string, login: string): Promise<boolean> {
+  try {
+    const answer = await gh<{ user?: { permissions?: { push?: boolean } } | null } | null>([
+      'api', `repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`,
+    ])
+    const push = answer?.user?.permissions?.push
+    if (typeof push !== 'boolean') throw new GitHubError(`GitHub did not say whether ${login} may write to ${repo}`)
+    return push
+  } catch (error) {
+    if (error instanceof GhError && error.status === 404 && /is not a user/i.test(error.message)) return false
+    throw error
+  }
+}
+
+/** Reads whether an account may write to a repository. Throws where that could not be read. */
+export type WriteAccess = (repo: string, login: string) => Promise<boolean>
+
+/**
+ * Wraps `read` so that it is called at most once for each account and repository, for as long as the
+ * caller keeps the function this returns. A failure is kept as an answer is, so every caller of that
+ * function sees the same result.
+ */
+export function readOnce(read: WriteAccess): WriteAccess {
+  const held = new Map<string, Promise<boolean>>()
+  return (repo, login) => {
+    // Without case, since GitHub ignores it in the names of accounts and of repositories.
+    const key = `${repo} ${login}`.toLowerCase()
+    const answer = held.get(key) ?? read(repo, login)
+    held.set(key, answer)
+    return answer
+  }
+}
+
 export async function defaultBranch(repo: string): Promise<string> {
   const data = (await gh(['api', `repos/${repo}`, '--jq', '{default_branch}'])) as {
     default_branch: string

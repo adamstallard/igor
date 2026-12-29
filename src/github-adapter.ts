@@ -25,6 +25,7 @@ import {
   commitOnBranch,
   createBranchWithFiles,
   defaultBranch,
+  mayWrite,
   mergeIntoBranch,
   openPullRequest,
   requestReviewers,
@@ -613,6 +614,10 @@ export class GitHubTracker implements Tracker {
       if (!(error instanceof GhError && error.status === 404)) throw error
     }
     return !(await this.labels(candidate)).includes(holder)
+  }
+
+  async mayWrite(repo: string, login: string): Promise<boolean> {
+    return mayWrite(repo, login)
   }
 
   /**

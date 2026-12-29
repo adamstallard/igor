@@ -230,6 +230,13 @@ export interface Tracker {
    */
   release(candidate: Candidate, as: string, how?: ReleaseHow): Promise<boolean>
 
+  /**
+   * Whether an account may write to a repository, as the tracker's own permissions have it. Answers
+   * false for an account that the tracker says does not exist. Throws where the tracker gave no
+   * answer: the caller then knows neither that the account may write nor that it may not.
+   */
+  mayWrite(repo: string, login: string): Promise<boolean>
+
   /** An open item in `repo` whose description links `url`, as its link, or `undefined`. */
   findLinking(repo: string, url: string): Promise<string | undefined>
 
