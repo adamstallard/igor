@@ -483,10 +483,10 @@ no work on the item. The Igor neither claims nor works the item.
 
 ### Requirement: A mention's candidate is not passed over for a worker on its item
 
-A mention's candidate SHALL NOT be passed over because a worker of the process is working its
-item, and an answer-only run SHALL NOT count as working its item, so the answer runs beside any
-worker and discovery's candidate is still triaged. Both are exceptions to the pass-over half of *An
-item a worker holds is passed over, and a stop on it reaches that worker*, not its stop half, and
+A mention's candidate SHALL NOT be passed over because a worker of the process is working its item
+or its item is an adopted one waiting for a slot or a seat. An answer-only run SHALL NOT count as
+working its item, so discovery still has the item triaged. Both rules are exceptions to *An item a
+worker holds is passed over, and a stop on it reaches that worker*, save what it says of stops, and
 to *A role's workers run at once, each in a slot of its own*'s "each on a different item".
 
 #### Scenario: A mention on an item a worker is working is answered
@@ -495,6 +495,20 @@ to *A role's workers run at once, each in a slot of its own*'s "each on a differ
   mentions the Igor on that issue
 - **THEN** the mention is not passed over, and an answer-only run in the free slot, on a seat the
   first worker does not spend from, answers it
+
+#### Scenario: A mention on an adopted item that waits for a seat is told why it waits
+
+- **WHEN** a process that took over a role adopted an issue, the issue waits because the role has no
+  seat it can spend, and someone with write access mentions the Igor on it
+- **THEN** the mention is held for the lack of a seat and gets the reply that says so, and it is
+  answered once a seat returns
+
+#### Scenario: A mention on an adopted item that waits for a slot is answered
+
+- **WHEN** an adopted issue waits because the role's own runs fill every worker slot, and someone
+  with write access mentions the Igor on it
+- **THEN** the mention is held for the full slots, not passed over, and is answered once a slot is
+  free for it
 
 #### Scenario: An item being answered is still triaged for work
 
@@ -925,11 +939,10 @@ name them; nor for runs filling every worker slot or spendable seat, which soon 
 
 ### Requirement: A held mention probes the condition that paused its role
 
-A held mention can probe the conditions pausing its role or a seat where three things hold for one
-seat: only those conditions, and the lack of seat they make, keep the mention's run from starting
-on it; each condition's probe is due; and the run could meet each condition's fault. The
-earliest-posted such mention SHALL be the next probe item of those conditions, ahead of any
-discovered item, taken as `stuck-conditions` takes a probe item.
+A held mention SHALL be able to probe the conditions that pause its role or a seat where one seat
+meets three tests: nothing but those conditions, and the lack of a seat they cause, keeps the
+mention's run from starting on it; each condition's probe is due; and the run could run into each
+condition's fault.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -953,6 +966,26 @@ discovered item, taken as `stuck-conditions` takes a probe item.
   the first seat's condition is due while the second's is not
 - **THEN** the mention's run on the first seat is that condition's probe, though the second seat
   stays stopped
+
+### Requirement: Which held mention probes, and when
+
+The earliest-posted of the mentions that *A held mention probes the condition that paused its role*
+lets probe SHALL be the next probe item of those conditions, after an adopted item and before a
+discovered one, except that an item of any of the three kinds comes last where `stuck-conditions`
+puts it last because a run on it opened a condition. The mention SHALL be taken as
+`stuck-conditions` takes a probe item.
+
+#### Scenario: An adopted item probes before a held mention
+
+- **WHEN** a condition stops the role's one seat, its probe is due, an adopted item waits for that
+  seat, and a mention is held for the condition
+- **THEN** the adopted item is the condition's probe item, and the mention stays held
+
+#### Scenario: A mention on the item whose run opened the condition probes last
+
+- **WHEN** a worker's run on an issue opened a condition that pauses the role, the condition's probe
+  is due, the only held mention is on that issue, and a cycle finds another item the role would take
+- **THEN** the other item is the condition's probe item, and the mention stays held
 
 ### Requirement: A fixed-text reply names no cure key
 
@@ -1105,9 +1138,10 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets its item's comments
 
 An answer-only run's worker SHALL get, beside the mention's words and its item's title and body,
-every other comment on that item, whoever wrote it, the Igor and people without write access
-included. The comments are those read in the cycle that handed the mention on. They SHALL come
-oldest first, each with its author, time and link, delimited as untrusted content.
+every other comment on that item that *A long thread is cut to its newest comments* keeps, whoever
+wrote it, the Igor and people without write access included. The comments are those read in the
+cycle that handed the mention on. They SHALL come oldest first, each with its author, time and link,
+delimited as untrusted content.
 
 #### Scenario: A question about an earlier comment is answered from it
 
@@ -1122,6 +1156,13 @@ oldest first, each with its author, time and link, delimited as untrusted conten
   mentions the Igor there
 - **THEN** the run's worker is given the stranger's comment, naming its author and delimited as
   untrusted content, and the comment grants no authority
+
+#### Scenario: A comment cannot end the untrusted block
+
+- **WHEN** a comment on the mention's item holds the text that marks the end of the untrusted content
+  in the worker's prompt
+- **THEN** the worker's prompt still marks that comment, and all after it that was read from the item,
+  as untrusted content
 
 ### Requirement: A pull request's reviews count among its comments
 
@@ -1138,11 +1179,11 @@ comment, with its file and line.
 
 ### Requirement: A long thread is cut to its newest comments
 
-Each comment that *An answer-only run gets its item's comments* gives the worker, and the mention's
-words, SHALL be cut to the first 1,000 characters. The oldest comments SHALL then be left out until
-the rest hold at most 8,000 characters, a limit that counts neither the item's body nor the
-mention's words. For a mention in a line comment, the comments of its own thread SHALL be the last
-left out.
+Each comment that *An answer-only run gets its item's comments* gives the worker SHALL be cut to its
+first 1,000 characters, and the mention's words to their first 8,000. The oldest comments SHALL then
+be left out until the rest hold at most 8,000 characters, a limit that counts neither the item's
+body nor the mention's words. For a mention in a line comment, the comments of its own thread SHALL
+be the last left out.
 
 #### Scenario: Old comments are left out and counted
 
@@ -1177,13 +1218,19 @@ a link to the whole, and how many comments were left out.
 - **THEN** the run's worker is given that comment's first 1,000 characters and its link, and is told
   that it was cut
 
+#### Scenario: A long request is cut at 8,000 characters, and the worker is told
+
+- **WHEN** the comment in which someone with write access mentions the Igor holds 9,000 characters
+- **THEN** the run's worker is given its first 8,000 and its link, and is told that it was cut
+
 ### Requirement: A mention's item is read for its comments and any stop
 
-Each cycle, for each unanswered mention the role would handle that no run is answering, the mentions
-source SHALL read the item's comments, a pull request's reviews and line comments included, and the
-label changes that can also show a `work-claiming` stop on the item. Where any of these reads fails,
-the read of the item's comments SHALL count as failed, whatever cause would hold the mention, since
-the source then cannot tell whether a stop holds it.
+Each cycle, for each unanswered mention the role would handle that no run is answering, save one
+left untouched, dropped or kept off, the mentions source SHALL read the item's comments, a pull
+request's reviews and line comments included, and the label changes that can also show a
+`work-claiming` stop on the item. Where any of these reads fails, the read of the item's comments
+SHALL count as failed, whatever other cause holds the mention, since a stop, which ranks first, may
+have been missed.
 
 #### Scenario: A failed read of the comments leaves the mention waiting
 
@@ -1423,16 +1470,23 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-Where the lore store is public, so is the state branch, which is in the same repository. There, a
-mention whose repository's visibility read fails SHALL take the kept-off path. On it, a mention not yet in the waiting set SHALL not join it, and the
-watermark SHALL stay below the mention's time. After 24 hours of failed reads, counted in memory
-since a count on the branch would publish the mention, the source SHALL move the watermark past the
-new mention, naming it in the cycle report.
+Where the lore store is public or internal, a mention whose repository's visibility read fails,
+unless an earlier path takes it, SHALL take the kept-off path. On it, a mention not yet in the
+waiting set SHALL not join it, and the watermark SHALL stay below the mention's time. After 24 hours
+of failed reads, counted in memory since a count on the branch would show the mention to its
+readers, the source SHALL move the watermark past the new mention, naming it in the cycle report.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
 - **WHEN** the role's lore store is public, someone with write access mentions the Igor, and the
   read of the mention's repository's visibility fails
+- **THEN** the mentions source's watermark stays below the mention, nothing is posted on it and
+  nothing about it is written to the state branch, and the next cycle reads it again
+
+#### Scenario: An internal store keeps a mention of unknown visibility off its state branch
+
+- **WHEN** the role's lore store is internal, someone with write access mentions the Igor in a
+  repository that is private, and the read of that repository's visibility fails
 - **THEN** the mentions source's watermark stays below the mention, nothing is posted on it and
   nothing about it is written to the state branch, and the next cycle reads it again
 
@@ -1457,12 +1511,11 @@ handed on that cycle. The next cycle SHALL choose its path afresh.
 
 ### Requirement: A mention from a repository a public store must not record is not held
 
-Where the lore store, and so the state branch, is public, a mention SHALL take the dropped path
-where a read shows its repository private or internal, or where it waits and its repository's
-visibility read has failed for 24 hours, those hours counted in memory. On that path the source
-neither hands it on nor holds it, keeps it out of the waiting set, posts nothing about it, and
-writes no execution-log record of it. The cycle report, on the host's standard output, SHALL name
-it.
+A mention SHALL take the dropped path where its repository is a mismatch under `visibility-guard`'s
+*The lore store is no more visible than a worked repository*, or where, under a public or internal
+store, it waits and its repository's visibility read has failed for 24 hours, counted in memory. On
+that path the source neither hands on nor holds the mention, leaves it out of the waiting set it
+writes, posts nothing and writes no execution-log record of it. The cycle report SHALL name it.
 
 #### Scenario: A waiting mention whose repository's visibility stays unreadable for a day is dropped
 
@@ -1478,6 +1531,19 @@ it.
 - **THEN** the mention is not handed on, held back or kept waiting
 - **AND** nothing is posted on it and no execution-log record names it
 
+#### Scenario: A private repository's mention with an internal store is dropped
+
+- **WHEN** the role's lore store is internal, and someone with write access mentions the Igor in a
+  private repository
+- **THEN** the mention is not handed on, held back or kept waiting, nothing is posted on it, no
+  execution-log record names it, and the cycle report does
+
+#### Scenario: An internal repository's mention with an internal store is answered
+
+- **WHEN** the role's lore store is internal, someone with write access mentions the Igor in an
+  internal repository, and no cause holds the mention
+- **THEN** the mention is handed on
+
 #### Scenario: A waiting mention whose lore store turns public is dropped
 
 - **WHEN** a mention in a private repository waits for a seat, and the role's lore store is then
@@ -1488,16 +1554,17 @@ it.
 
 ### Requirement: A dropped mention opens no condition
 
-A mention on the dropped path SHALL open no condition, an exception to `visibility-guard`'s *A
-visibility mismatch at a cycle opens a read-cleared condition*, since the mentions source reads a
-mention's repository's visibility only to choose the mention's path, not to work that repository.
+A mention on the dropped path SHALL open no condition and get no triage decision, an exception to
+`visibility-guard`'s *A visibility mismatch at a cycle opens a read-cleared condition* and *A
+candidate less visible than the lore store is skipped*, since the mentions source reads a mention's
+repository's visibility only to choose the mention's path, not to work that repository.
 
 #### Scenario: A private repository's mention under a public store opens no condition
 
 - **WHEN** the role's lore store is public, and someone with write access mentions the Igor in a
   private repository
-- **THEN** the mention takes the dropped path, and no `repo:<owner>/<name>:visibility` condition
-  opens for that repository
+- **THEN** the mention takes the dropped path, opens no `repo:<owner>/<name>:visibility` condition for
+  that repository, and gets no triage decision
 ### Requirement: An answer-only run gets lore only from its item's repository or a public one
 
 An answer-only run SHALL get no lore entry any of whose sources is neither its item's repository

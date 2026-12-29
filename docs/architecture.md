@@ -764,11 +764,11 @@ the same standing condition at a constant price rather than at the price of the 
 set on the state branch and reads each by id every cycle, so a mention whose run crashed, or whose
 run's seat ran out of budget, is handed on again however far the watermark has moved. Each read
 still starts 150 seconds below the watermark, to cover GitHub listing a change late, stamped with
-its earlier time. It has one bounded exception: while the lore store is public, a new mention
-whose repository's visibility cannot be read holds the watermark below it, because putting it in
-the waiting set would write it to the public state branch before anyone knows whether its
-repository is public. After 24 hours of failed reads the source moves past it, writing no record, and it
-drops a mention in a private repository the same way at once. `directed-interaction`'s decision record gives the reasoning and how its TLA+
+its earlier time. The source holds a floor in one bounded case: while the lore store is public or internal, a new
+mention whose repository's visibility cannot be read holds the watermark below it, because putting it in
+the waiting set would write it to the state branch before anyone knows whether that branch's readers
+may read its repository. After 24 hours of failed reads the source moves past it, writing no record. It
+drops a mention in a repository less visible than the store at once, also with no record. `directed-interaction`'s decision record gives the reasoning and how its TLA+
 model shows no mention lost beyond what a lost state branch costs. The model's run-over-time
 specification, `Spec`, leaves out visibility; a second specification in the same module,
 `PathSpec`, checks what one cycle does with each of those two mentions.
@@ -1183,10 +1183,10 @@ self-directed discovery is the novel part, not the only part.
      returns only when its window resets.
   4. A mention whose author's write access could not be read, since only a confirmed writer is
      told anything.
-  5. A mention in a private repository while the lore store is public: `visibility-guard` keeps
-     an Igor whose store is public from working a private repository, so that the repository's
-     words stay off the public state branch, and so the role takes no such mention at all and
-     posts nothing on it.
+  5. A mention in a repository less visible than the lore store, such as a private one while the
+     store is public or internal: taking the mention would write it to a state branch whose
+     readers may not be allowed to read that repository. The role takes no such mention and posts
+     nothing on it.
 
   No model writes the fixed replies, so they spend nothing
   (`directed-interaction`).

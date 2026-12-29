@@ -97,9 +97,9 @@ also look for a stop at that interval.
 
 ## Built after #220
 
-An answering run's transcript carries the mention's words to the state branch, as `task-execution`
-records every worker's, so a mention made in a private repository could reach a state branch in a
-public one. #220 is ahead of this change in the order the open changes archive in, and each change's
+An answering run's transcript carries the mention's words and its item's comments to the state branch, as `task-execution`
+records every worker's, so text from a private repository could reach a state branch in a
+public or internal one. #220 is ahead of this change in the order the open changes archive in, and each change's
 code is built in that order too, so this change's code is built after #220's. #220's *Nothing from a private
-repository is written to a public state branch* then withholds a private repository's words from
-a public state branch.
+repository is written to a public state branch* then keeps the text of any repository less
+visible than the lore store out of what is written to the state branch, transcripts included.
