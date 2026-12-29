@@ -5,7 +5,7 @@
       Its opening comment says what it leaves out. TLC must find a violation in each file in
       `model/negative/`: `TwoProcesses.cfg` runs a second process, and each of the others turns off
       one rule. Keep the model passing as the rules change
-- [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
+- [x] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
       pull request that is closed, unmerged, authored by the Igor's account, in the item's own
       repository, and on a branch whose name starts with the loop's branch prefix, the role and the
       item's number (`igor/<role>/<number>-`). Match that prefix, not the whole name `branchFor`
@@ -17,15 +17,15 @@
       first 20 the query reads today. Triage already reads the timeline, and the first page comes
       with that read; each further page is a request of its own, made only for an item with more
       than 20 cross-references
-- [ ] 1.2 Do this only for a candidate, after the skips for a closed item, for an item another
+- [x] 1.2 Look for a close only on a candidate, after the skips for a closed item, for an item another
       party holds and for work in flight, and post no question while a stop directed at the Igor
       holds on the item
-- [ ] 1.3 Post the question without a claim, and not in a cycle where the budget gate, asked
+- [x] 1.3 Post the question of 2.1 without a claim, and not in a cycle where the budget gate, asked
       whether the role has a seat, names none. Until it is posted, the close alone keeps the item
       from being worked. Store nothing about a post that failed: the next cycle finds the close
       again
-- [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
-- [ ] 1.5 *The Igor finds its waiting items on the tracker*, *A waiting item is watched as a
+- [x] 1.4 A merged pull request, or one that this Igor's own account did not open, is not a close
+- [x] 1.5 The requirements *The Igor finds its waiting items on the tracker*, *A waiting item is watched as a
       source's items are* and *A hand-over is looked for on each waiting item*: in each cycle that
       has the App's identity, run one more search beside the role's sources.
       - **The query** is `is:issue is:open archived:false commenter:app/<slug>`, where `<slug>` is
@@ -70,7 +70,7 @@
 
 ## 2. Asking, and deferring
 
-- [ ] 2.1 The first time a close is found, post the question on the item. **Post this text exactly;
+- [x] 2.1 The first time a close is found, post the question on the item. **Post this text exactly;
       review may reword it:**
 
       ```
@@ -86,7 +86,7 @@
       After that text, post a blank line and, as the comment's last line, the hidden marker
       `<!-- igor:closed <owner>/<repo>#<number> -->`, which names the closed pull request. Tasks
       2.2 and 2.7 find the question by it, so store no link to the question
-- [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
+- [x] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while nothing on the item answers after the close of the Igor's pull request,
       and the question is posted only where the Igor has not asked about that pull
       request since that close and nothing has answered. The question counts as posted where the
@@ -114,14 +114,14 @@
         the last comment that the verdict covers; a stop does not. The Igor's label and `igor run
         --claim` start work whatever the verdict, and do not lift it. So a claim comment answers a
         close (task 2.6), but leaves the verdict standing
-- [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
+- [x] 2.3 A hand-over, which is a person adding the Igor's label, made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
       the question is then not posted. The removal is a stop and answers nothing (task 3.2); the
       addition is a new hand-over made after the close, so it starts work as *A hand-over from
       before a close does not restart a closed pull request's item* allows. Make no
       permission read for a hand-over, whether it follows a close or is on a handed-back item
-- [ ] 2.4 *A run opens its pull request on a new branch*: every run that opens a pull request for
+- [x] 2.4 *A run opens its pull request on a new branch*: every run that opens a pull request for
       an item takes the name `branchFor` gives, or, where that is taken, the name with `-2`, `-3`
       and so on added.
       - **Create, don't look first.** `produce` (`src/github-adapter.ts`) has
@@ -143,7 +143,7 @@
         timeline, every page of it (1.1), so the next cycle finds a pull request that was opened
         though GitHub's answer was lost
 
-- [ ] 2.5 Where the work in flight is the Igor's own pull request, the waiting notice
+- [x] 2.5 Where the work in flight is the Igor's own pull request, the waiting notice
       (`inFlightNotice` in `src/claiming.ts`) says what a close does, worded so; review may reword
       it:
 
@@ -153,7 +153,7 @@
 
       Test: *Handed over while the Igor's own pull request is open*
 
-- [ ] 2.6 *A run of `igor run --claim` answers its item's close*: `igor run --claim` (`src/cli.ts`)
+- [x] 2.6 *A run of `igor run --claim` answers its item's close*: `igor run --claim` (`src/cli.ts`)
       claims the item without looking for an unanswered close. Wherever the Igor reads whether
       something answered a close, count its own claim comment, the one that holds `CLAIM_MARKER`
       (`src/claiming.ts`), posted after the close unless somebody stopped that run. The run was
@@ -165,8 +165,8 @@
       counts too, which is harmless: a cycle claims an item only once something else has answered
       the close. The claim of a catch-up holds `CATCH_UP_MARKER` instead and answers nothing
 
-- [ ] 2.7 *The question and the answers to a close are marked*, *Another Igor's close is marked
-      too*: extend the marking that the change `item-comments` builds. Where the item has no close,
+- [x] 2.7 The scenarios *The question and the answers to a close are marked* and *Another Igor's close
+      is marked too*, the second about a closed pull request that another Igor opened: extend the marking that the change `item-comments` builds. Where the item has no close,
       leave that marking as it is. Otherwise count answers from a starting point: the newest close,
       or the handoff that the item's record in `deferred.json` links, where it links one and that
       one is later. The close may be of any Igor's pull request for the item, under any role. Such
@@ -186,14 +186,15 @@
 
 ## 3. Who answers a deferral
 
-- [ ] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
+- [x] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
       `work-claiming`), its author is not a bot account (REST
       `user.type` `Bot`, GraphQL `__typename` `Bot`, as `directed-interaction`'s task 2.7 reads
       it), and the
       permission read that the change `directed-interaction`, built first, provides (`surface-adapter`'s *A tracker adapter reads
       whether a party may write to a repository*) reports write access. A failed read is neither an
       answer nor the lack of one: task 3.5 has the item wait
-- [ ] 3.2 An edit answers only where a record names a writer as its editor: GraphQL's
+- [x] 3.2 An edit answers only where GitHub's record of the edit names someone with write access as the
+      one who made it: GraphQL's
       `userContentEdits { editor editedAt }` for the body, and the `actor` of `RenamedTitleEvent`,
       `LabeledEvent`, `UnlabeledEvent`, `AssignedEvent` and `UnassignedEvent` for the rest. Two
       facts shape the read:
@@ -221,7 +222,7 @@
       close and no comment has answered it: the answer that triage turned down may have been an
       edit, and then the Igor must not ask. Where the read fails, task 3.5 skips the item with
       `held: true`
-- [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
+- [x] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
 - [x] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
       defers the item and the run started neither from a person's label nor from `igor run --claim`,
@@ -250,7 +251,7 @@
         its handoff's reason ends with the whole sentence in the block above. A catch-up that
         `igor run --claim` started ends with task 3.6's sentence instead
 
-- [ ] 3.5 *An answer that could not be read is looked for again* and *An answer that could not be read starts nothing*: where no
+- [x] 3.5 *An answer that could not be read is looked for again* and *An answer that could not be read starts nothing*: where no
       answer was found and a read that could have shown one failed (the item's comments, its edit
       history or events, or a commenter's or editor's permission), skip the item with `held: true`,
       as `dropStopped` in `src/loop.ts` does for comments it cannot read, so the source's watermark
@@ -316,39 +317,39 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
 
 Each test carries `@scenario <capability>: <Scenario name>` for each scenario it checks.
 
-- [ ] 5.1 A closed, unmerged Igor pull request defers its item and posts the question once, and
+- [x] 5.1 A closed, unmerged pull request of the Igor's defers its item, the Igor posts the question once, and
       a lost record neither restarts it nor asks again
-- [ ] 5.2 A writer's answer restarts it although the close is still linked, the restarted run
+- [x] 5.2 A writer's answer restarts the item although the closed pull request is still linked to it, the restarted run
       publishes on a new branch, and after a second close, of another pull request or of the same
       one reopened, the Igor asks again
-- [ ] 5.3 The Igor neither defers the item nor asks where its pull request was merged, where the
+- [x] 5.3 The Igor neither defers the item nor asks where its pull request was merged, where the
       closed pull request was opened by somebody else, where it is the Igor's own for the issue of
       the same number in another repository, where another party holds the item, and where somebody
       else's pull request for the item is open. A cycle with no seat to pay for triage posts no
       question, and a failed post is retried
-- [ ] 5.4 A reply from someone without write access or from a bot, and a writer's stop, leave any
+- [x] 5.4 A reply from someone without write access or from a bot, and a writer's stop, leave any
       deferral in place; a writer's reply lifts it, and an item outside
       the role's lane is then still skipped by triage
-- [ ] 5.5 An edit by an item's own author without write access, by a bot, or one no record
+- [x] 5.5 An edit by an item's own author without write access, by a bot, or one no record
       attributes, leaves any deferral in place; one by a writer lifts it, unless the role's triage
       has already turned the item down on an answer to that deferral
-- [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
-- [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
+- [x] 5.6 Closing the item removes it from discovery, and nothing is asked
+- [x] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; a person who removes the label and adds it again
       after the close restarts the item, before or after the question, with or without write
       access. On an item handed back with no close, a label added
       by someone without write access starts work too
-- [ ] 5.8 A question that fails to post is posted by a later cycle, though nothing changes the item.
+- [x] 5.8 A question that fails to post is posted by a later cycle, though nothing changes the item.
       A close from months ago is asked about, also on a role's first cycle. An item closed before
       the question and reopened later is asked about. A run with `--since` or `--plan` leaves the
       watermark of the search for waiting items as it was
-- [ ] 5.9 The search has no `repo:`. An item in a repository no source names is asked about, a
+- [x] 5.9 The search for waiting items (1.5) has no `repo:`. An item in a repository no source names is asked about, a
       writer's reply there sends it to triage, and the Igor's label there starts work. A result in a
       repository the App's installation does not cover is dropped. An item whose newest pull request
       by the Igor was merged, or is open, is not a waiting item, and neither is an issue where the
       Igor commented and opened no pull request. A stop holds the question back
       for as long as the stop holds
-- [ ] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
+- [x] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
       pull request is closed without merging. An item whose search result showed an unanswered close
       gets no question where the read before posting shows a writer's reply, a reopened pull request
       or a closed item. An item whose search result showed an answer is not worked where its pull
@@ -374,30 +375,30 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       `igor run --claim`, the handoff holds task 3.4's sentence if `shouldDefer` answers true, and not
       otherwise, for every kind of reason, with and without a cure key
 
-- [ ] 5.13 Where the name `branchFor` gives is taken, a run opens its pull request from the name with
+- [x] 5.13 Where the name `branchFor` gives is taken, a run opens its pull request from the name with
       `-2`, and from `-3` where that is taken too. This holds whether a closed pull request's branch
       or one a failed run left has the name, and the older branch still points at its commit. A `422 Reference already exists`
       moves to the next name, and any other 422 fails the run. Where opening the pull request fails
       after the branch was created, the loop gets the name that was created. An item whose pull
       request was opened though the answer was lost is skipped as work in flight, also when it is
       handed over by label
-- [ ] 5.14 A writer's reply whose permission read fails leaves the item unworked and unasked about,
+- [x] 5.14 A writer's reply whose permission read fails leaves the item unworked and unasked about,
       holds the source's watermark below it, and lifts the deferral in the next cycle whose read
       succeeds. Where another reply's author was read as a writer, the item goes through triage at
       once. A failed read of the item's comments, or of its edit history, does the same as a failed
       permission read
 
-- [ ] 5.15 `igor run --claim` works an item whose close nobody has answered. A cycle that reads the
+- [x] 5.15 `igor run --claim` works an item whose close nobody has answered. A cycle that reads the
       item after the claim, while the run works or after it ended with a pull request, a handoff or
       a failure, posts no question about that close. After a run that was stopped, the question is
       posted once the stop no longer holds. After a run that ended before its claim comment was
       posted, and after a catch-up's claim, the close is still unanswered. A second close, made
       after the claim, is asked about
 
-- [ ] 5.16 On an item no query returns, a writer replies before the question, in a cycle with no
+- [x] 5.16 On an item that no source's query returns, a writer replies before the question, in a cycle with no
       seat: a later cycle that has a seat sends the item to triage. In a second test, two roles that
       have waiting items in one repository keep separate watermarks
-- [ ] 5.17 A writer answers a close and triage turns the item down, once with the reply "no" and
+- [x] 5.17 A writer answers a close and triage turns the item down, once with the reply "no" and
       once with an edit alone. Later cycles then neither work the item, nor send it to triage, nor
       post the question. Check this also where the item's `updatedAt` moves, where the answer came
       before the question, and where anyone edits the item, a writer included, during or after the
@@ -408,7 +409,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       the item to triage. Check both where the second close came during the triage call that turned
       the item down, where it came after a later reply had sent the item to triage, and where it
       closed the pull request of a run that the label started
-- [ ] 5.18 In triage's prompt and the worker's, the question is marked as the handoff, and a "no"
+- [x] 5.18 In triage's prompt and the worker's, the question gets the mark a handoff gets, and a "no"
       given before the question is marked as an answer. So are another role's question and a reply
       to it. A handoff from before the newest close carries no mark, and an answer from before the
       last handoff carries none. The question ends with 2.1's marker, and a person's comment that
@@ -424,7 +425,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 
 ## 6. Docs
 
-- [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" and
+- [x] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" and
       `README.md`'s "left quiet until somebody answers" to say a reply or an edit from someone with
       write access, or a person's hand-over, and that no edit answers once triage has turned the
       item down

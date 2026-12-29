@@ -731,12 +731,20 @@ in `main`.
 Items handed back live there as well, in `deferred.json`. A handoff releases the claim and leaves no
 pull request, so nothing downstream stops the item returning — and the handoff comment itself lifts
 the item above the watermark, which is what makes it return. The record is what keeps the Igor quiet
-until a reply or an edit answers it, and losing it costs one repeated handoff. Once something
-answers, triage reads the answer. Where a role's triage then turns the item down, as on a reply of
-"no", nothing is posted, and the same record keeps the item deferred for that role until a later
-comment answers. An edit doesn't end that deferral, because it doesn't say to go ahead. Adding the
-Igor's label still starts work. Once the Igor has opened a pull request for the item, no "no" keeps
-the Igor from updating it, and neither does a handoff from before it was opened.
+until something answers: a reply or an edit from someone with write access, or a person adding the
+Igor's label. Losing the record costs one repeated handoff. After a reply or an
+edit, triage judges the item again. The Igor's label starts work without triage. Where a role's triage turns the item down on an answer, as on a reply of
+"no", nothing is posted, and the same record keeps the item deferred for that role until someone
+with write access replies again or a person adds the label anew. An edit doesn't end that deferral,
+because it doesn't say to go ahead. While the Igor's pull request for the item is open, the Igor keeps
+that pull request up to date in spite of a "no", and of a handoff from before it was opened.
+
+**A pull request of the Igor's that was closed without being merged defers its item too, and nothing
+is stored about it.** The close shows on the item, so each cycle reads it there: the Igor asks once,
+in a comment, whether to try a different approach, and a reply, an edit or the Igor's label
+restarts the item as after a handoff. A close
+doesn't always move the item's `updatedAt`, and the item may be in no source's query, so each cycle
+also runs one search of its own, for the open issues that the Igor has commented on.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each
