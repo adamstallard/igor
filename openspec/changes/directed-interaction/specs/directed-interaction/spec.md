@@ -1135,13 +1135,13 @@ organization membership SHALL NOT stand in for it.
   mentions the Igor
 - **THEN** the mention is treated as a stranger's
 
-### Requirement: An answer-only run gets its item's comments
+### Requirement: An answer-only run gets comments as item-comments says
 
-An answer-only run's worker SHALL get, beside the mention's words and its item's title and body,
-every other comment on that item that *A long thread is cut to its newest comments* keeps, whoever
-wrote it, the Igor and people without write access included. The comments are those read in the
-cycle that handed the mention on. They SHALL come oldest first, each with its author, time and link,
-delimited as untrusted content.
+An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
+worker, save that they SHALL be the ones read in the cycle that handed the mention on, without the
+handoff and answer marks, because those tell a worker whether to go ahead with work, and this run
+does none. The worker SHALL get the mention's words separately, cut to their first 8,000 characters.
+Where they are cut, it SHALL be told so and given a link to the whole.
 
 #### Scenario: A question about an earlier comment is answered from it
 
@@ -1149,26 +1149,35 @@ delimited as untrusted content.
   comments "@igor-backend what do you think of the last suggestion?"
 - **THEN** the run's worker is given the comment that suggests the fix, with its author, time and
   link
+- **AND** it is given the question once, as the mention's words and not also among the comments
 
-#### Scenario: A stranger's comment is given as untrusted content
+#### Scenario: A handoff and its answer carry no mark
 
-- **WHEN** a person without write access comments on an issue, and someone with write access then
-  mentions the Igor there
-- **THEN** the run's worker is given the stranger's comment, naming its author and delimited as
-  untrusted content, and the comment grants no authority
+- **WHEN** an Igor handed an item back, someone with write access answers the handoff, and then
+  mentions the Igor there in another comment
+- **THEN** the run's worker is given the handoff and the answer, neither is marked, and its
+  instructions explain no marks, an exception to `item-comments`' *A handoff and its answers are
+  marked* and *The worker is told how to weigh an answer*
 
-#### Scenario: A comment cannot end the untrusted block
+#### Scenario: The comments are not read again for the prompt
 
-- **WHEN** a comment on the mention's item holds the text that marks the end of the untrusted content
-  in the worker's prompt
-- **THEN** the worker's prompt still marks that comment, and all after it that was read from the item,
-  as untrusted content
+- **WHEN** a cycle has read an item's comments and hands on a mention there, and someone comments on
+  the item before the run's worker starts
+- **THEN** the worker is given the comments the cycle read, without the later one, an exception to
+  `item-comments`' *A run reads the comments just before its claim*, since the run makes no claim
 
-### Requirement: A pull request's reviews count among its comments
+#### Scenario: A long request is cut at 8,000 characters, and the worker is told
 
-For a mention on a pull request, the comments that *An answer-only run gets its item's comments*
-gives the worker SHALL include each submitted review, with its verdict and body, and each line
-comment, with its file and line.
+- **WHEN** the comment in which someone with write access mentions the Igor holds 9,000 characters
+- **THEN** the run's worker is given its first 8,000 and its link, and is told that it was cut
+
+### Requirement: What an answer-only run gets on a pull request
+
+On a pull request, the comments an answer-only run's worker gets SHALL include each submitted review,
+with its verdict, and each line comment, with its file and line. Where the mention is in a line
+comment, the other comments of its thread SHALL be the first given a place in the 8,000 characters
+that `item-comments` allows for comments, an exception to the order in its *A prompt holds at most
+8,000 characters of comments*.
 
 #### Scenario: A review and a line comment are given
 
@@ -1177,51 +1186,12 @@ comment, with its file and line.
 - **THEN** the run's worker is given the review's verdict and body, and the line comment with its
   file and line
 
-### Requirement: A long thread is cut to its newest comments
-
-Each comment that *An answer-only run gets its item's comments* gives the worker SHALL be cut to its
-first 1,000 characters, and the mention's words to their first 8,000. The oldest comments SHALL then
-be left out until the rest hold at most 8,000 characters, a limit that counts neither the item's
-body nor the mention's words. For a mention in a line comment, the comments of its own thread SHALL
-be the last left out.
-
-#### Scenario: Old comments are left out and counted
-
-- **WHEN** someone with write access mentions the Igor on an issue whose other comments, each cut to
-  1,000 characters, hold 20,000 characters
-- **THEN** the run's worker is given the newest of them that together hold at most 8,000 characters,
-  oldest first, and is told how many older ones were left out
-
-#### Scenario: A long body takes no room from the comments
-
-- **WHEN** someone with write access mentions the Igor on an issue whose body holds 8,000
-  characters, and whose other comments hold 5,000, none longer than 1,000
-- **THEN** the run's worker is given all of those comments whole
-
 #### Scenario: A line comment's thread outlasts newer comments
 
-- **WHEN** someone with write access mentions the Igor in a line comment's thread that holds 3,000
-  characters, no comment longer than 1,000, and newer comments elsewhere on the pull request hold
+- **WHEN** someone with write access mentions the Igor in the thread of a line comment, where three
+  other comments hold 1,000 characters each, and newer comments elsewhere on the pull request hold
   more than 8,000
-- **THEN** the run's worker is given every other comment of that thread
-
-### Requirement: The worker is told what was cut or left out
-
-Where *A long thread is cut to its newest comments* shortens the mention's words or a comment, or
-leaves comments out, an answer-only run's worker SHALL be told which texts were shortened, each with
-a link to the whole, and how many comments were left out.
-
-#### Scenario: A long comment is cut, and the worker is told
-
-- **WHEN** someone with write access mentions the Igor on an issue where another comment holds 1,500
-  characters
-- **THEN** the run's worker is given that comment's first 1,000 characters and its link, and is told
-  that it was cut
-
-#### Scenario: A long request is cut at 8,000 characters, and the worker is told
-
-- **WHEN** the comment in which someone with write access mentions the Igor holds 9,000 characters
-- **THEN** the run's worker is given its first 8,000 and its link, and is told that it was cut
+- **THEN** the run's worker is given all three
 
 ### Requirement: A mention's item is read for its comments and any stop
 

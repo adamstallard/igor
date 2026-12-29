@@ -221,7 +221,9 @@
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
       (2.2) in `src/github.ts`, not the adapter file, so that #150's task 4.1, which reads
-      whether a review's author has write access, calls the same read
+      whether a review's author has write access, calls the same read. The code of #141
+      (`defer-a-closed-pull-request`) needs the read and the cache too: reuse whichever of the two
+      it has already added
 - [ ] 2.2 Cache per requester for the cycle, so one person asking twice costs one request
 - [ ] 2.3 A mention without write access, other than a stop or a go-ahead, which `work-claiming`
       reads as it always does, is no signal: no reply, no checkout, no worker run,
@@ -230,10 +232,9 @@
       change that adds *Only a writer answers a deferral*, archives. #141 comes after this change and
       after `mention-work` (#257) in the order the open changes archive in; this change
       leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
-      lets anyone other than the Igor that set it lift one. #141's rule limits lifting to writers, and
-      a permission read shows an App's bot account without write access, so that rule closes the
-      gap. This change has Igors post more often on items they do not hold: answers, and the fixed-text
-      replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
+      lets anyone other than the Igor that set it lift one. #141's *Neither a bot nor
+      a stop answers a deferral* closes that gap. Until then this change widens it, since Igors post more often on items they do
+      not hold: answers, and the fixed-text replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
       gap as a stranger's comment lifting one, left unfixed the same way
 - [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
       post nothing. Unlike a stranger's mention, which never waits (1.1), it waits, as 1.1 says,
@@ -300,19 +301,18 @@
       words (design.md, *Built after #220*). Test each scenario of *A mention's item is read for its
       comments and any stop*, and the scenario *A mention whose item's comments stay unreadable is
       released*
-- [ ] 3.3i Give an answer-only run's worker the comments 3.3h read, in its prompt, inside the
-      untrusted block in which `workerPrompt` (`src/execute.ts`) puts the item. That block ends at
-      `</item>` and the item's body goes in unescaped, so alter that closing tag wherever ingested
-      text holds it, the body and the mention's words included. Leave out the comment holding the
-      mention, whose words 1.2 gives. Put the rest oldest first, each with its author, time and
-      link, a review also with its verdict and a line comment with its file and line. Cut each to
-      its first 1,000 characters, and leave out the oldest until the rest hold at most 8,000; for a
-      mention in a line comment, leave out the comments of its own thread last. These 8,000 are
-      apart from the 8,000 to which `workerPrompt` cuts the item's body. Say in the prompt which
-      texts were cut, the mention's words included, with a link to each whole text, and how many
-      comments the 8,000 limit left out. Test each scenario of *An answer-only run gets its item's
-      comments*, *A pull request's reviews count among its comments*, *A long thread is cut to its
-      newest comments* and *The worker is told what was cut or left out*
+- [ ] 3.3i Put the comments 3.3h read in an answer-only run's prompt, inside the `<item>` block of
+      `workerPrompt` (`src/execute.ts`), with `commentLines` from `src/comments.ts`, the module #290
+      (`item-comments`) builds. Call it with `handoff` unset and `answers` empty: the handoff and its
+      answers are then shown as any comment is, with no mark. Leave the paragraph that explains the
+      marks out of the worker's system prompt. Leave the comment holding the mention out of the call,
+      since 1.2 gives its words. Cut those words, then pass them through the module's `defused`, and
+      where they were cut say so, with the link. Have the module also show a review's verdict and a
+      line comment's file and line. Pass a file name through its `attribute`, since whoever opens a
+      pull request chooses the name and could otherwise end the comment's tag with it. The verdict, file and line count toward
+      the 8,000 characters the module allows for comments. For a mention in a line comment, have the module place
+      the other comments of that thread first. Test each scenario of *An answer-only run gets
+      comments as item-comments says* and *What an answer-only run gets on a pull request*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
