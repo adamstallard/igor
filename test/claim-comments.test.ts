@@ -5,7 +5,7 @@ import { fingerprint, type DeferralState } from '../src/deferred.js'
 /** What the stubs below serve and record. Each test runs the whole `igor run backend` command, with or without `--claim`. */
 const w = vi.hoisted(() => ({
   item: {} as Candidate, comments: [] as Comment[], readFails: false, claims: 0, posted: [] as string[], prompts: [] as string[],
-  deferred: undefined as unknown, handedOver: undefined as string | undefined, scannedFrom: [] as string[],
+  deferred: undefined as unknown, whileWorking: undefined as unknown, handedOver: undefined as string | undefined, scannedFrom: [] as string[],
 }))
 const ME = 'igor-backend[bot]'
 
@@ -53,7 +53,7 @@ vi.mock('../src/execute.js', async (a) => {
     ...actual,
     execute: (...[trees, tracker, codeHost, candidate, claimant, options]: Parameters<typeof actual.execute>) =>
       actual.execute(trees, tracker, codeHost, candidate, claimant, {
-        ...options, worker: async ({ prompt }) => { w.prompts.push(prompt); return { result: 'nothing to change', total_cost_usd: 0 } },
+        ...options, worker: async ({ prompt }) => { w.prompts.push(prompt); w.whileWorking = w.deferred; return { result: 'nothing to change', total_cost_usd: 0 } },
       }),
   }
 })
@@ -126,6 +126,17 @@ describe('igor run --claim', () => {
     expect(Date.parse(at)).toBeGreaterThanOrEqual(before)
     expect(Date.parse(at)).toBeLessThanOrEqual(Date.now())
     expect(recorded()).toBe('u')
+  })
+
+  it.each([['a new claim', undefined], ['a catch-up', conflicted]])('forgets what triage turned down once it has claimed the item, on %s', async (_run, inFlight) => {
+    w.item = { ...w.item, ...(inFlight === undefined ? {} : { inFlight }) }
+    const { items } = w.deferred as DeferralState
+    const at = '2026-12-20T12:00:00Z'
+    w.deferred = { items: { [w.item.id]: { ...items[w.item.id]!, declined: { backend: { fingerprint: 'f', updatedAt: at, readAt: at, at } } } } }
+    await claim()
+    expect(w.prompts).toHaveLength(1)
+    // Read while the worker runs: a handoff at the end of the run replaces the record anyway.
+    expect(w.whileWorking).toEqual({ items })
   })
 
   it('says so too where the item has the Igor’s own conflicting pull request', async () => {

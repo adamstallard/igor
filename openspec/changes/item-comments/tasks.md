@@ -111,7 +111,7 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
 ## 4. An answer triage turns down
 
-- [ ] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
+- [x] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
       the item's record in `deferred.json`, under `declined` and the role's name. The verdict covers
       only what the cycle had read, so store with it:
       - the item's fingerprint and `updatedAt`, as the cycle read them;
@@ -122,13 +122,16 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
       Where the item has no record in `deferred.json`, as when that change defers it, write a record
       with no handoff and only this verdict. A new handoff replaces the whole record, every role's
-      verdict included. Have `prune` count a
-      record's age from its newest verdict or its handoff, whichever is later. Write the records once
-      per cycle, beside the watermarks, and not in a preview
+      verdict included. Where an answer lifts a role's verdict (4.2), mark the verdict
+      `answered`. `dropDeferred` then keeps the item for that role as long as the mark is there.
+      Without the mark, undoing an edit that lifted the verdict would defer the item again, by the
+      verdict or by the handoff before it. Have
+      `prune` count a record's age from its newest verdict or its handoff, whichever is later. Write
+      the records once per cycle, beside the watermarks, and not in a preview
 
       When a person's hand-over or `igor run --claim` starts a run, remove every verdict under
       `declined` from the item's record once that run claims the item
-- [ ] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of this role, unless an answer,
+- [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless an answer,
       an edit or a comment, came after what the verdict covers.
       - **An edit.** A changed fingerprint shows that the item was edited, not by whom or when. Only
         where it changed, read who made each edit after the stored `updatedAt`: GraphQL's

@@ -29,8 +29,44 @@ export interface Deferral {
   handoff?: string
 }
 
+/**
+ * A role's triage having turned an item down on an answer. Triage was given the item's comments and
+ * its fields as they then were. For that role, only a later comment or edit can reopen the item.
+ */
+export interface Declined {
+  /** The item's fields and its `updatedAt`, as the cycle read them. */
+  fingerprint: string
+  updatedAt: string
+  /** The last comment the cycle read. Absent where there was none. */
+  last?: { link?: string; at: string }
+  /** When the cycle began its reads. By it one can tell whether something that is no comment or edit, such as a pull request being closed, came later. */
+  readAt: string
+  /** When triage judged. */
+  at: string
+  /**
+   * Set once something has answered this verdict. The item is then open to the role until triage
+   * turns it down again. The answer has to be recorded, because it may have been an edit that a
+   * later one undoes, and the item then looks as though nothing had answered.
+   */
+  answered?: true
+}
+
+/**
+ * What is kept of one item: the handoff that deferred it, what each role's triage turned down since,
+ * or both. A record without a handoff has none of the handoff's fields.
+ */
+export type ItemRecord = (Deferral | { [K in keyof Deferral]?: never }) & {
+  /** By role name. A new handoff drops them all, by replacing the record. */
+  declined?: Record<string, Declined>
+}
+
 export interface DeferralState {
-  items: Record<string, Deferral>
+  items: Record<string, ItemRecord>
+}
+
+/** The handoff an item's record holds, if it holds one. */
+export function handoffIn(record: ItemRecord | undefined): Deferral | undefined {
+  return record === undefined || record.at === undefined ? undefined : record
 }
 
 export const STATE_PATH = 'deferred.json'
@@ -86,6 +122,24 @@ export function stillDeferred(
   return answersTo(entry, spoken, as).length === 0
 }
 
+/** Whether a comment can answer: its author is anyone but this Igor. */
+const mayAnswer = (comment: Comment, as: string): boolean => comment.author !== as
+
+/**
+ * Whether a comment that answers came after the comments a role's triage was given when it turned
+ * the item down. `spoken` reaches back at least to the last comment it was given.
+ *
+ * By place in the thread, since two comments can share a second. Only where that last comment is
+ * gone, or has no link, are times compared.
+ */
+export function answeredSince(verdict: Declined, spoken: readonly Comment[], as: string): boolean {
+  const { last } = verdict
+  if (last === undefined) return spoken.some((c) => mayAnswer(c, as))
+  const place = last.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
+  const after = place >= 0 ? spoken.slice(place + 1) : spoken.filter((c) => Date.parse(c.at) > Date.parse(last.at))
+  return after.some((c) => mayAnswer(c, as))
+}
+
 /**
  * Which of `spoken` answer a deferral: every comment since it by anyone but this Igor, save the
  * handoff itself. Both the deferral gate and the marks in the prompts ask here, so they agree on
@@ -99,7 +153,7 @@ export function answersTo(entry: Deferral, spoken: readonly Comment[], as: strin
   const since = Date.parse(entry.at)
   return spoken.filter(
     (c) =>
-      c.author !== as &&
+      mayAnswer(c, as) &&
       (entry.handoff === undefined || c.link !== entry.handoff) &&
       // A comment whose time cannot be read counts.
       !(Date.parse(c.at) < since),
@@ -116,18 +170,21 @@ export function threadFor(entry: Deferral | undefined, comments: readonly Commen
   }
 }
 
-function newest<T extends { at: string }>(entries: Record<string, T>, floor: number): Record<string, T> {
-  const kept = Object.entries(entries)
-    .filter(([, e]) => Date.parse(e.at) > floor)
-    .sort(([, a], [, b]) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, MAX_ENTRIES)
-  return Object.fromEntries(kept)
+/** When a record last changed: its handoff or its newest verdict, whichever is later. */
+function lastChange(record: ItemRecord): number {
+  const times = [record.at, ...Object.values(record.declined ?? {}).map((v) => v.at)]
+  return Math.max(...times.map((at) => (at === undefined ? NaN : Date.parse(at))).filter((t) => !Number.isNaN(t)))
 }
 
 /** Newest kept. Age first, so a quiet Igor's record shrinks rather than only ever growing. */
 export function prune(state: DeferralState, now: number = Date.now()): DeferralState {
   const floor = now - MAX_AGE_DAYS * DAY
-  return { items: newest(state.items, floor) }
+  const kept = Object.entries(state.items)
+    .map(([id, record]) => ({ id, record, changed: lastChange(record) }))
+    .filter(({ changed }) => changed > floor)
+    .sort((a, b) => b.changed - a.changed)
+    .slice(0, MAX_ENTRIES)
+  return { items: Object.fromEntries(kept.map(({ id, record }) => [id, record])) }
 }
 
 export function defer(
@@ -153,7 +210,7 @@ export async function loadDeferrals(repo: string): Promise<DeferralState> {
 
 /** An item's own deferral, as recorded now. */
 export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
-  return (await loadDeferrals(repo)).items[candidate.id]
+  return handoffIn((await loadDeferrals(repo)).items[candidate.id])
 }
 
 export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {
@@ -188,4 +245,49 @@ export async function noteHandoff(
 ): Promise<void> {
   const state = await loadDeferrals(destination)
   await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
+}
+
+/** A verdict to store on an item: a new one, or an earlier one now answered. */
+export interface Judged {
+  candidate: Candidate
+  /** The item's record, as the cycle read it. */
+  record: ItemRecord | undefined
+  declined: Declined
+}
+
+/**
+ * Stores one cycle's verdicts for `role`, a later one on the same item over an earlier one.
+ *
+ * They are added to the file as it stands now, not as the cycle read it. An item handed back again
+ * since then is left alone: triage weighed an answer to its earlier handoff.
+ */
+export async function noteVerdicts(
+  destination: string,
+  role: string,
+  judged: readonly Judged[],
+  now: number = Date.now(),
+): Promise<void> {
+  if (judged.length === 0) return
+  const items = { ...(await loadDeferrals(destination)).items }
+  for (const { candidate, record, declined } of judged) {
+    const stored = items[candidate.id]
+    if (stored?.at !== undefined && stored.at !== record?.at) continue
+    items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
+  }
+  await saveDeferrals(destination, prune({ items }, now))
+}
+
+/**
+ * Drops every role's verdict on an item. For a run that a person started, once it has claimed the
+ * item: a "no" from before their go-ahead must not keep the Igor from updating the pull request
+ * that the run may open.
+ */
+export async function forgetDeclined(destination: string, candidate: Candidate): Promise<void> {
+  const { items } = await loadDeferrals(destination)
+  const { declined, ...handoff } = items[candidate.id] ?? {}
+  if (declined === undefined) return
+  const { [candidate.id]: _before, ...others } = items
+  // A record that held only verdicts goes with them.
+  const kept = 'at' in handoff ? { [candidate.id]: handoff as Deferral } : {}
+  await saveDeferrals(destination, { items: { ...others, ...kept } })
 }

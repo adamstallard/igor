@@ -29,7 +29,7 @@ import { serve, untilSignalled } from './serve.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
-import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
+import { deferralOf, forgetDeclined, noteHandoff, shouldDefer } from './deferred.js'
 import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
@@ -463,7 +463,9 @@ program
       const live = process.stdout.isTTY === true
       let drawn = false
       const run = await runItem(deps, item, role, identity, {
-        ...(handedOverAt === undefined ? {} : { handedOverAt }),
+        ...(handedOverAt === undefined
+          ? {}
+          : { handedOverAt, onClaimed: () => forgetDeclined(destination, item) }),
         deferral: () => deferralOf(destination, item),
         claim: { ...(directed === true ? { directed } : {}), ...(since === undefined ? {} : { since }) },
         budget: gate,
@@ -531,6 +533,7 @@ program
         if (probes.length > 0) await probe(probes, 'taken', item.id)
         const run = await catchUpItem(deps, item, role, identity, {
           budget: gate, store, handedOverAt: startedAt, deferral: () => deferralOf(destination, item),
+          onClaimed: () => forgetDeclined(destination, item),
         })
         if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)

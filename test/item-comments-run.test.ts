@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, Tracker } from '../src/adapter.js'
+import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, ItemEdit, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
 import type { Thread } from '../src/comments.js'
-import type { DeferralState } from '../src/deferred.js'
+import { type Declined, type DeferralState, fingerprint, forgetDeclined, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
-import { runItem, type CycleDeps } from '../src/loop.js'
+import { type CycleDeps, type CycleReport, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { serve } from '../src/serve.js'
 import type { ChangedFile, TreeProvider, WorkingTree } from '../src/worktree.js'
+import type { triageBatch } from '../src/triage.js'
 import { tempDir } from './tmp.js'
+
+type TriageBatch = Awaited<ReturnType<typeof triageBatch>>
 
 /** The state branch, in memory: what one cycle writes, the next one reads. */
 const branch = vi.hoisted(() => ({ files: {} as Record<string, string> }))
@@ -42,16 +45,41 @@ class World {
   setBy: HolderSetting | undefined
   /** Whether the next read of comments fails, asked at each read. */
   readFails = (): boolean => false
+  said = 0
   reads = 0
   claims = 0
   workers: WorkerInput[] = []
   triaged: { ids: string[]; threads: ReadonlyMap<string, Thread> | undefined }[] = []
+  /** What triage answers. A throw is a call that failed. */
   judge = (): 'proceed' | 'skip' => 'proceed'
   /** What a worker leaves changed. With nothing changed, its run hands the item back. */
   changed: ChangedFile[] = []
+  publishFails = false
+  /** Whether a conflict's resolution was just published. The base moves on, so the next run meets another. */
+  resolved = false
+  edits: ItemEdit[] = []
+  editReads = 0
+  editsFail = false
+  reports: CycleReport[] = []
+
+  /** Edits the item, in its fields and in its history. */
+  edit(over: Partial<Candidate>, minutesAgo: number, bot = false): void {
+    this.item = { ...this.item, ...over, updatedAt: ago(minutesAgo) }
+    this.edits.push({ at: this.item.updatedAt, bot })
+  }
+
+  /** Moves the item's `updatedAt` and changes nothing else, so that the next cycle reads it. */
+  touch(minutesAgo: number): void {
+    this.item = { ...this.item, updatedAt: ago(minutesAgo) }
+  }
+
+  record(): ItemRecord | undefined {
+    return (JSON.parse(branch.files['deferred.json'] ?? '{"items":{}}') as DeferralState).items[this.item.id]
+  }
 
   say(body: string, minutesAgo: number, over: Partial<Comment> = {}, on = '7'): string {
-    const link = `link-${Object.values(this.comments).flat().length + 1}`
+    this.said += 1
+    const link = `link-${this.said}`
     ;(this.comments[on] ??= []).push({ author: 'maya', at: ago(minutesAgo), body, link, accounts: {}, ...over })
     return link
   }
@@ -70,12 +98,25 @@ class World {
         if (this.readFails()) throw new Error('HTTP 502')
         return (this.comments[c.native] ?? []).filter((x) => !(Date.parse(x.at) < Date.parse(since)))
       },
+      editsSince: async (_c: Candidate, since: string) => {
+        this.editReads += 1
+        if (this.editsFail) throw new Error('HTTP 502')
+        return this.edits.filter((e) => Date.parse(e.at) > Date.parse(since))
+      },
       report: async (c: Candidate, body: string) => this.say(body, 0, { author: ME, bot: true }, c.native),
       release: async () => true, linkage: () => 'Closes #7',
     } as unknown as Tracker
     const codeHost = {
-      name: 'github', produce: async (): Promise<Artifact> => { throw new Error('HTTP 500') },
-      catchUp: async () => ({ outcome: 'conflict' }) as CatchUp, resolve: async () => 'sha',
+      name: 'github', produce: async (): Promise<Artifact> => {
+        if (this.publishFails) throw new Error('HTTP 500')
+        return { kind: 'pull-request', ref: '#9', url: 'u' }
+      },
+      catchUp: async () => {
+        const outcome = this.resolved ? 'current' : 'conflict'
+        this.resolved = false
+        return { outcome } as CatchUp
+      },
+      resolve: async () => { this.resolved = true; return 'sha' },
     } as unknown as CodeHost
     const trees: TreeProvider = {
       name: 'fake',
@@ -87,18 +128,26 @@ class World {
     return { tracker, codeHost, trees, destination: 'o/lore' }
   }
 
+  triage = async (candidates: readonly Candidate[], threads?: ReadonlyMap<string, Thread>) => {
+    this.triaged.push({ ids: candidates.map((c) => c.id), threads })
+    const answer: TriageBatch = { results: [], failures: [], costUsd: 0, costUnreported: 0 }
+    for (const candidate of candidates) {
+      try {
+        answer.results.push({ candidate, verdict: { outcome: this.judge(), stage: 'model', reason: 'judged' } })
+      } catch (error) {
+        answer.failures.push({ candidate, error: error as Error })
+      }
+    }
+    return answer
+  }
+
   /** One cycle of `igor serve`. */
-  async cycle(): Promise<void> {
-    await serve(this.deps(), role, ME, {
+  async cycle(as: Role = role): Promise<void> {
+    await serve(this.deps(), as, ME, {
       gate: async () => ({ exhausted: () => false, seat: 's', reason: 'room' }) as Gate,
       loreFor: () => '', sleep: async () => {}, triageModel: 'unused', maxCycles: 1,
-      triage: async (candidates, _system, _model, _env, _run, threads) => {
-        this.triaged.push({ ids: candidates.map((c) => c.id), threads })
-        return {
-          results: candidates.map((candidate) => ({ candidate, verdict: { outcome: this.judge(), stage: 'model' as const, reason: 'judged' } })),
-          costUsd: 0, costUnreported: 0, failures: [],
-        }
-      },
+      triage: (candidates, _system, _model, _env, _run, threads) => this.triage(candidates, threads),
+      onEvent: (e) => { if (e.kind === 'planned') this.reports.push(e.report) },
       worker: async (input) => {
         this.workers.push(input)
         return { result: 'I could not reproduce this.', total_cost_usd: 0 }
@@ -197,9 +246,9 @@ describe('what a run’s worker is given', () => {
 it('records the link of a handoff made because publishing failed', async () => {
   const w = new World()
   w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
+  w.publishFails = true
   await w.cycle()
-  const { items } = JSON.parse(branch.files['deferred.json'] ?? '{}') as DeferralState
-  expect(items[w.item.id]!.handoff).toBe(w.comments['7']!.find((c) => c.body.includes('HTTP 500'))!.link)
+  expect(w.record()!.handoff).toBe(w.comments['7']!.find((c) => c.body.includes('HTTP 500'))!.link)
 })
 
 describe('a read of the comments that fails', () => {
@@ -234,4 +283,388 @@ it('reads an item once for the gates and triage, and once more just before its c
   w.judge = () => { atTriage = w.reads; return 'proceed' }
   await w.cycle()
   expect([atTriage, w.reads]).toEqual([1, 2])
+})
+
+/** An item the Igor handed back, that `reply` then answered, and that triage turned down because of the reply. */
+async function turnedDown(reply = 'no'): Promise<World> {
+  const w = new World()
+  await w.cycle()
+  w.say(reply, -1)
+  w.touch(-1)
+  w.judge = () => 'skip'
+  await w.cycle()
+  expect(w.triaged).toHaveLength(2)
+  expect(w.record()!.declined!['backend']).toBeDefined()
+  return w
+}
+
+describe('an item triage turned down on an answer', () => {
+  // @scenario work-triage: A no is taken as a no
+  it('is neither claimed nor posted on, and costs no further call while nothing more answers', async () => {
+    const w = await turnedDown()
+    const posted = w.comments['7']!.length
+    expect(w.claims).toBe(1)
+    w.touch(-2)
+    await w.cycle()
+    w.touch(-3)
+    await w.cycle()
+    expect([w.triaged.length, w.claims, w.comments['7']!.length, w.editReads]).toEqual([2, 1, posted, 0])
+    expect(w.reports.at(-1)!.skipped).toMatchObject([{ stage: 'deferred', reason: 'turned down on an answer, and nothing has answered since' }])
+  })
+
+  it('has recorded what the verdict covers', async () => {
+    const w = await turnedDown()
+    const { link, at } = w.comments['7']!.at(-1)!
+    expect(w.record()!.declined!['backend']).toEqual({
+      fingerprint: w.record()!.fingerprint, updatedAt: w.item.updatedAt, last: { link, at },
+      readAt: w.reports[1]!.readAt, at: expect.any(String) as string,
+    })
+  })
+
+  // @scenario work-triage: Another role still weighs the answer
+  it('is still judged by the role that handed it back, where another role’s triage turned it down', async () => {
+    const w = new World()
+    await w.cycle()
+    w.say('yes', -1)
+    w.touch(-1)
+    w.judge = () => 'skip'
+    await w.cycle({ ...role, name: 'frontend' })
+    expect(Object.keys(w.record()!.declined!)).toEqual(['frontend'])
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+    expect(w.triaged[2]!.threads!.get(w.item.id)!.answers).toMatchObject([{ body: 'yes' }])
+    expect(Object.keys(w.record()!.declined!)).toEqual(['frontend', 'backend'])
+  })
+
+  // @scenario work-triage: A hand-over ends the no
+  it('is caught up again once a person handed it over and its run opened a pull request', async () => {
+    const w = await turnedDown()
+    w.setBy = { self: false, by: 'adam', at: ago(-2) }
+    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
+    await w.cycle()
+    expect(w.workers).toHaveLength(2)
+    expect(w.record()!.handoff).toBeDefined()
+    expect(w.record()!.declined).toBeUndefined()
+
+    w.setBy = undefined
+    w.changed = []
+    w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
+    await w.cycle()
+    expect(w.workers).toHaveLength(3)
+  })
+
+  it('is not caught up while the no stands', async () => {
+    const w = await turnedDown()
+    w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
+    await w.cycle()
+    expect(w.workers).toHaveLength(1)
+  })
+
+  it('is caught up where triage let it go ahead on a person’s label, and the label is later gone', async () => {
+    const w = await turnedDown()
+    w.edit({ labels: ['ready'] }, -2)
+    w.judge = () => 'proceed'
+    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
+    await w.cycle()
+    expect(w.workers).toHaveLength(2)
+    expect(w.record()!.handoff).toBeDefined()
+
+    w.changed = []
+    w.edit({ labels: [], inFlight: conflicted }, -3, true)
+    await w.cycle()
+    expect(w.workers).toHaveLength(3)
+  })
+
+  it.each([
+    ['adding the Igor’s label', { labels: ['igor:backend'], holders: ['igor:backend'] }, { labels: [], holders: [] }],
+    ['an edit', { body: 'It breaks on 1.2.' }, { body: 'It breaks.' }],
+  ])('is still caught up after a person let it by %s and that is later undone', async (_by, done, undone) => {
+    const w = await turnedDown()
+    // The worker resolves the conflict, so its run records no handoff that would replace the verdict.
+    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
+    w.edit({ ...done, inFlight: conflicted }, -2)
+    await w.cycle()
+    expect(w.workers).toHaveLength(2)
+    expect(w.comments['7']!.at(-1)!.body).toContain('resolved a merge conflict')
+    w.edit(undone, -3)
+    await w.cycle()
+    expect(w.workers).toHaveLength(3)
+  })
+
+  /** An item handed back and then labelled by a person. That sent it to triage, which turned it down, and the label was then removed. */
+  async function labelTakenBack(): Promise<World> {
+    const w = new World()
+    await w.cycle()
+    w.edit({ labels: ['ready'] }, -1)
+    w.judge = () => 'skip'
+    await w.cycle()
+    w.edit({ labels: [] }, -2)
+    return w
+  }
+
+  it('is judged by a later cycle where the call failed, though the item reads again as when it was handed back', async () => {
+    const w = await labelTakenBack()
+    w.judge = () => { throw new Error('overloaded') }
+    await w.cycle()
+    w.touch(-3)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(4)
+  })
+
+  it('is caught up where triage let it go ahead, though the item reads again as when it was handed back', async () => {
+    const w = await labelTakenBack()
+    w.judge = () => 'proceed'
+    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
+    await w.cycle()
+    expect(w.workers).toHaveLength(2)
+    w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
+    await w.cycle()
+    expect(w.workers).toHaveLength(3)
+  })
+
+  it('stays deferred by its next no, though the handoff is by then too old to count', async () => {
+    const w = await turnedDown()
+    const record = w.record()!
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: { ...record, at: ago(31 * 24 * 60) } } })
+    w.say('still not yet', -2)
+    w.touch(-2)
+    w.judge = () => { throw new Error('overloaded') }
+    await w.cycle()
+    w.judge = () => 'skip'
+    w.touch(-3)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(4)
+    w.touch(-4)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(4)
+  })
+
+  // @scenario work-triage: A forgotten no costs one call
+  it('goes to triage once more where the verdict is lost, and nothing is posted', async () => {
+    const w = await turnedDown()
+    const posted = w.comments['7']!.length
+    const { declined: _lost, ...handoff } = w.record()!
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: handoff } })
+    w.touch(-2)
+    await w.cycle()
+    w.touch(-3)
+    await w.cycle()
+    expect([w.triaged.length, w.claims, w.comments['7']!.length]).toEqual([3, 1, posted])
+  })
+
+  // @scenario work-triage: A failed call turns nothing down
+  it('keeps the answer standing where the call failed', async () => {
+    const w = new World()
+    await w.cycle()
+    w.say('yes', -1)
+    w.touch(-1)
+    w.judge = () => { throw new Error('overloaded') }
+    await w.cycle()
+    expect(w.record()!.declined).toBeUndefined()
+    w.judge = () => 'proceed'
+    w.touch(-2)
+    await w.cycle()
+    expect(w.claims).toBe(2)
+  })
+
+  // @scenario work-triage: An item never deferred is turned down
+  it('gets no record where it was never deferred', async () => {
+    const w = new World()
+    w.say('context', 50)
+    w.judge = () => 'skip'
+    await w.cycle()
+    expect(w.triaged).toHaveLength(1)
+    expect(branch.files['deferred.json']).toBeUndefined()
+  })
+
+  // @scenario work-triage: A preview defers nothing
+  it('gets no record from a preview, which writes nothing at all', async () => {
+    const w = new World()
+    await w.cycle()
+    w.say('no', -1)
+    w.touch(-1)
+    w.judge = () => 'skip'
+    const [files, posted] = [{ ...branch.files }, w.comments['7']!.length]
+    const report = await planCycle(w.deps(), role, {
+      identity: ME, preview: true, triage: (candidates, _system, _model, _env, _run, threads) => w.triage(candidates, threads),
+    })
+    expect(report.verdicts).toMatchObject([{ outcome: 'skip' }])
+    expect([branch.files, w.comments['7']!.length]).toEqual([files, posted])
+  })
+
+  // @scenario work-triage: Not yet, and later yes
+  it('goes to triage again on a later reply', async () => {
+    const w = await turnedDown('not yet')
+    w.say('go ahead now', -2)
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  // @scenario work-triage: A reply posted while triage judges
+  it('goes to triage again on a reply posted while triage judged, even in the same second as the last one read', async () => {
+    const w = new World()
+    await w.cycle()
+    w.say('no', -1)
+    const { at } = w.comments['7']!.at(-1)!
+    w.touch(-1)
+    w.judge = () => { w.say('sorry, yes', 0, { at }); return 'skip' }
+    await w.cycle()
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  // @scenario work-triage: An edit triage has already read
+  it('goes to triage again on a person’s later edit, not on the one triage read', async () => {
+    const w = new World()
+    await w.cycle()
+    w.comments['7'] = []
+    w.edit({ body: 'It breaks on 1.2.' }, -1)
+    w.judge = () => 'skip'
+    await w.cycle()
+    expect(w.record()!.declined!['backend']!.last).toBeUndefined()
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(2)
+    w.edit({ body: 'It breaks on 1.3.' }, -3)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  it('goes to triage again on the first comment of a thread that was empty', async () => {
+    const w = new World()
+    await w.cycle()
+    w.comments['7'] = []
+    w.edit({ body: 'It breaks on 1.2.' }, -1)
+    w.judge = () => 'skip'
+    await w.cycle()
+    w.say('it matters to us', -2)
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  // @scenario work-triage: A bot's relabel reopens nothing
+  it('does not go to triage again on a bot’s edit, and does on a person’s later reply', async () => {
+    const w = await turnedDown()
+    w.edit({ labels: ['stale'] }, -2, true)
+    await w.cycle()
+    expect([w.triaged.length, w.editReads]).toEqual([2, 1])
+    w.say('do it after all', -3)
+    w.touch(-3)
+    await w.cycle()
+    expect([w.triaged.length, w.editReads]).toEqual([3, 1])
+  })
+
+  // @scenario item-comments: Who made an edit could not be read
+  it('is considered again by the next cycle where who edited it could not be read', async () => {
+    const w = await turnedDown()
+    w.edit({ title: 'A clearer bug' }, -2)
+    w.editsFail = true
+    await w.cycle()
+    expect(w.triaged).toHaveLength(2)
+    expect(w.reports.at(-1)).toMatchObject({ skippedUnreadable: 1, skipped: [{ stage: 'unreadable', held: true }], toClaim: [] })
+    w.editsFail = false
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  it('compares times where the last comment triage read is gone, and counts none from its own second', async () => {
+    const w = new World()
+    await w.cycle()
+    const at = ago(-1)
+    w.say('said just before it', 0, { at })
+    w.say('no', 0, { at })
+    w.touch(-1)
+    w.judge = () => 'skip'
+    await w.cycle()
+    w.comments['7']!.pop()
+    w.touch(-2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(2)
+    w.say('yes', -2)
+    w.touch(-3)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+})
+
+describe('the record of what triage turned down', () => {
+  const { item } = new World()
+  const days = (n: number): string => ago(n * 24 * 60)
+  const verdict = (at: string): Declined => ({ fingerprint: 'f', updatedAt: at, readAt: at, at })
+  const handoff = (at: string) => ({ fingerprint: 'f', at, reason: 'r' })
+  const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
+  const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
+
+  // @scenario work-triage: A no lasts as long as a handoff
+  it('ages from the handoff or the newest verdict, whichever is later', () => {
+    const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record } }).items
+    expect(kept(handoff(days(31)))).toBe(false)
+    expect(kept({ ...handoff(days(31)), declined: { backend: verdict(days(29)), frontend: verdict(days(40)) } })).toBe(true)
+    expect(kept({ ...handoff(days(1)), declined: { backend: verdict(days(31)) } })).toBe(true)
+    expect(kept({ declined: { backend: verdict(days(29)) } })).toBe(true)
+    expect(kept({ declined: { backend: verdict(days(31)) } })).toBe(false)
+  })
+
+  it('is no handoff: a run on an item with only a verdict marks none of its comments', async () => {
+    const w = new World()
+    w.say('context', 50)
+    store({ [w.item.id]: { declined: { frontend: verdict(ago(40)) } } })
+    await w.cycle()
+    expect(w.workers).toHaveLength(1)
+    expect(w.triaged[0]!.threads!.get(w.item.id)).toMatchObject({ answers: [] })
+    expect(w.workers[0]!.prompt).toMatch(/link="link-1">\ncontext\n/)
+  })
+
+  it('takes no verdict on an item handed back again meanwhile, and holds only the verdict where there is no other record', async () => {
+    const [older, newer] = [handoff(days(2)), handoff(days(1))]
+    store({ [item.id]: newer })
+    await noteVerdicts('o/lore', 'backend', [{ candidate: item, record: older, declined: verdict(ago(0)) }])
+    expect(items()).toEqual({ [item.id]: newer })
+    store({})
+    const only = verdict(ago(0))
+    await noteVerdicts('o/lore', 'backend', [{ candidate: item, record: undefined, declined: only }])
+    expect(items()).toEqual({ [item.id]: { declined: { backend: only } } })
+  })
+
+  it('stores one role’s verdict beside another’s, the last one given where a cycle gives two', async () => {
+    const [handed, theirs, ours] = [handoff(days(1)), verdict(ago(5)), verdict(ago(5))]
+    const record = { ...handed, declined: { backend: ours, frontend: theirs } }
+    store({ [item.id]: record })
+    const now = verdict(ago(0))
+    await noteVerdicts('o/lore', 'backend', [
+      { candidate: item, record, declined: { ...ours, answered: true } }, { candidate: item, record, declined: now },
+    ])
+    expect(items()).toEqual({ [item.id]: { ...handed, declined: { backend: now, frontend: theirs } } })
+  })
+
+  it('costs one read of the comments for a pull request it holds, however old the last comment triage read is', async () => {
+    const w = new World()
+    w.item = { ...w.item, inFlight: conflicted }
+    const link = w.say('no', 4000)
+    const { at } = w.comments['7']![0]!
+    store({ [w.item.id]: { declined: { backend: { ...verdict(ago(3000)), fingerprint: fingerprint(w.item), last: { link, at } } } } })
+    await w.cycle()
+    expect([w.reads, w.workers.length]).toEqual([1, 0])
+  })
+
+  it('leaves nothing behind in memory where the state branch had no file', async () => {
+    await noteVerdicts('o/lore', 'backend', [{ candidate: item, record: undefined, declined: verdict(ago(0)) }])
+    branch.files = {}
+    expect(await loadDeferrals('o/lore')).toEqual({ items: {} })
+  })
+
+  it('forgets every role’s verdict on one item, and the whole record where it held nothing else', async () => {
+    const declined = { backend: verdict(ago(0)), frontend: verdict(ago(0)) }
+    const handed = handoff(days(1))
+    store({ [item.id]: { ...handed, declined }, other: { ...handed, declined } })
+    await forgetDeclined('o/lore', item)
+    expect(items()).toEqual({ [item.id]: handed, other: { ...handed, declined } })
+    store({ [item.id]: { declined } })
+    await forgetDeclined('o/lore', item)
+    expect(items()).toEqual({})
+  })
 })

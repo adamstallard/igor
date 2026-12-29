@@ -14,6 +14,7 @@ import {
   daysSince,
   extractPaths,
   type HolderSetting,
+  type ItemEdit,
   type InFlight,
   type Mergeability,
   type ResolutionRequest,
@@ -375,6 +376,53 @@ export function commentsFrom(raw: readonly RawComment[] | null | undefined, acco
   })
 }
 
+/** The two histories that name who edited an issue: its body's, newest first, and its timeline's. */
+const BODY_EDITS = `
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      edits: userContentEdits(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { at: editedAt by: editor { __typename } }
+      }
+    }
+  }
+}`
+const FIELD_EDITS = `
+query($owner: String!, $name: String!, $number: Int!, $after: String, $since: DateTime!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      edits: timelineItems(first: 100, after: $after, since: $since, itemTypes: [
+        RENAMED_TITLE_EVENT, LABELED_EVENT, UNLABELED_EVENT, ASSIGNED_EVENT, UNASSIGNED_EVENT
+      ]) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          ... on RenamedTitleEvent { at: createdAt by: actor { __typename } }
+          ... on LabeledEvent { at: createdAt by: actor { __typename } }
+          ... on UnlabeledEvent { at: createdAt by: actor { __typename } }
+          ... on AssignedEvent { at: createdAt by: actor { __typename } }
+          ... on UnassignedEvent { at: createdAt by: actor { __typename } }
+        }
+      }
+    }
+  }
+}`
+
+interface Edit {
+  at: string
+  by: { __typename: string } | null
+}
+interface EditPage {
+  repository: {
+    issue: {
+      edits: {
+        pageInfo: { hasNextPage: boolean; endCursor: string | null }
+        nodes: (Edit | null)[]
+      } | null
+    } | null
+  } | null
+}
+
 /**
  * GitHub as a tracker, for an Igor acting as a GitHub App.
  *
@@ -576,6 +624,34 @@ export class GitHubTracker implements Tracker {
     const floor = namesFrom === undefined ? NaN : Date.parse(namesFrom)
     const asked = (raw ?? []).filter((c) => !(Date.parse(c.created_at) < floor))
     return commentsFrom(raw, await this.accountsIn(asked.map((c) => c.body ?? '')))
+  }
+
+  async editsSince(candidate: Candidate, since: string): Promise<ItemEdit[]> {
+    const [owner, name] = candidate.repo.split('/')
+    const floor = Date.parse(since)
+    const edits: ItemEdit[] = []
+    for (const query of [BODY_EDITS, FIELD_EDITS]) {
+      let after: string | null = null
+      for (;;) {
+        const page: EditPage = await ghGraphql<EditPage>(query, {
+          owner, name, number: Number(candidate.native), after, ...(query === FIELD_EDITS ? { since } : {}),
+        })
+        const found = page.repository?.issue?.edits
+        if (found === undefined || found === null) throw new GhError(`no edit history for ${candidate.id}`)
+        const later = found.nodes.filter((n) => {
+          // GitHub lists an edit here but does not say what it is. It may be a person's, so the read fails.
+          if (n === null) throw new GhError(`an edit of ${candidate.id} could not be read`)
+          return Date.parse(n.at) > floor
+        }) as Edit[]
+        edits.push(...later.map((n) => ({ at: n.at, bot: n.by?.__typename === 'Bot' })))
+        // A body's history is newest first, so once a page holds an edit from `since` or before, the
+        // pages after it hold only older ones.
+        const reached = query === BODY_EDITS && later.length < found.nodes.length
+        if (reached || !found.pageInfo.hasNextPage) break
+        after = found.pageInfo.endCursor
+      }
+    }
+    return edits
   }
 
   async report(candidate: Candidate, message: string): Promise<string | undefined> {

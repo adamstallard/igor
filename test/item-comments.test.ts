@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, Comment, InFlight } from '../src/adapter.js'
 import { claimMessage, stillHeld, stopReceipt } from '../src/claiming.js'
-import { defer, NO_DEFERRALS, stillDeferred, threadFor, type Deferral } from '../src/deferred.js'
+import { defer, handoffIn, NO_DEFERRALS, stillDeferred, threadFor, type Deferral } from '../src/deferred.js'
 import { conflictPrompt, workerPrompt, workerSystemPrompt } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import { itemPrompt, systemPrompt } from '../src/triage.js'
@@ -26,7 +26,7 @@ const said = (n: number, body: string, over: Partial<Comment> = {}): Comment => 
 const igor = { author: ME, bot: true as const }
 const handoff = said(0, 'I could not reproduce this. What version is it?', { ...igor, at: '2026-12-20T10:00:28Z' })
 const record = (over: Partial<Deferral> = {}): Deferral => ({
-  ...defer(NO_DEFERRALS, candidate(), 'no repro', HANDED_BACK, handoff.link).items['github:o/r#7']!, ...over,
+  ...handoffIn(defer(NO_DEFERRALS, candidate(), 'no repro', HANDED_BACK, handoff.link).items['github:o/r#7'])!, ...over,
 })
 
 /** The three prompts that carry comments: triage's, a worker's, and that of a worker resolving a conflict. */
