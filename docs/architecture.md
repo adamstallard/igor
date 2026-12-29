@@ -732,21 +732,25 @@ Items handed back live there as well, in `deferred.json`. A handoff releases the
 pull request, so nothing downstream stops the item returning — and the handoff comment itself lifts
 the item above the watermark, which is what makes it return. The record is what keeps the Igor quiet
 until something answers: a reply or an edit from someone with write access, or a person adding the
-Igor's label. Losing the record costs one repeated handoff. After a reply or an
-edit, triage judges the item again. The Igor's label starts work without triage. Where a role's triage turns the item down on an answer, as on a reply of
-"no", nothing is posted, and the same record keeps the item deferred for that role until someone
-with write access replies again or a person adds the label anew. An edit doesn't end that deferral,
-because it doesn't say to go ahead. While the Igor's pull request for the item is open, the Igor keeps
-that pull request up to date in spite of a "no", and of a handoff from before it was opened.
+Igor's label. Losing the record costs one repeated handoff. A read of the file that fails is another
+case, because the record may still be there: the cycle fails and works nothing, since it can't tell
+which items were handed back. After a reply or an edit, triage judges the item again. The Igor's
+label starts work without triage. Where a role's triage turns the item down on an answer, as on a
+reply of "no", nothing is posted, and the same record keeps the item deferred for that role until
+someone with write access replies again or a person adds the label anew. An edit doesn't end that
+deferral: it adds no answer, so triage would weigh the same "no" again. While the Igor's pull
+request for the item is open, the Igor keeps that pull request up to date in spite of a "no", and of
+a handoff from before that pull request was opened.
 
 **A pull request of the Igor's that was closed without being merged defers its item too, and nothing
-is stored about it.** The close shows on the item, so each cycle reads it there: the Igor asks once,
-in a comment, whether to try a different approach, and a reply, an edit or the Igor's label
-restarts the item as after a handoff. A close
-doesn't always move the item's `updatedAt`, and the item may be in no source's query, so each cycle
-also runs one search of its own. Every run comments on its issue before its worker starts, so the
-search is for the open issues that the Igor has commented on. The cycle then looks at
-every one whose newest pull request by the Igor was closed without being merged, whatever the watermark.
+is stored about it.** Each cycle reads the state of the pull requests linked to the item, which
+shows the close. The Igor asks once, in a comment, whether to try a different approach, and a reply,
+an edit or the Igor's label restarts the item as after a handoff. A close doesn't always move the
+item's `updatedAt`, and the item may be in no source's query, so each cycle also runs one search of
+its own. That search is for the open issues that the Igor has commented on. It finds every issue
+with a pull request of the Igor's, because a run comments on its issue before its worker starts. The
+cycle then looks at every one whose newest pull request by the Igor was closed without being merged,
+whatever the watermark.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each

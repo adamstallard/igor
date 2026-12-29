@@ -1418,7 +1418,7 @@ export async function planCycle(
               declined: {
                 ...(last === undefined ? {} : { last: { at: last.at, ...(last.link === undefined ? {} : { link: last.link }) } }),
                 ...(close === undefined ? {} : { closedAt: close.closedAt }),
-                readAt: report.readAt, at: new Date().toISOString(),
+                at: new Date().toISOString(),
               },
             })
           }

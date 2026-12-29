@@ -114,18 +114,17 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
 - [x] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
       the item's record in `deferred.json`, under `declined` and the role's name. The verdict covers
-      only what the cycle had read, so store with it:
-      - the link and time of the last comment the cycle read on the item;
-      - the time the cycle began its reads (`readAt` in `src/loop.ts`), by which the change
-        `defer-a-closed-pull-request` tells whether a pull request was closed after them;
-      - the time of the verdict.
+      only what the cycle had read, so store with it the link and time of the last comment the cycle
+      read on the item. Store the time of the verdict too.
 
-      Where the item has no record in `deferred.json`, as when that change defers it, write a record
-      with no handoff and only this verdict. A new handoff replaces the whole record, every role's
-      verdict included. While a role has a verdict on the item, that verdict alone defers the item
-      for the role, and the handoff before it no longer counts. Have `prune` count a record's age
-      from its newest verdict or its handoff, whichever is later. Write the records once per cycle,
-      in the step that saves the watermarks, and not in a preview
+      An item can have no record in `deferred.json`, because the change
+      `defer-a-closed-pull-request` defers an item for its closed pull request and stores nothing
+      about it. Then write a record with no handoff and only this verdict. A new handoff replaces
+      the whole record, every role's verdict included. While a role has a verdict on the item, that
+      verdict alone decides whether the item goes to the role's triage, and the handoff before it no
+      longer does. Have `prune` follow *The record of deferrals has a limit of 500 items*. Store a
+      cycle's verdicts together, in the step that saves how far discovery has read, and not in a
+      preview
 
       *Only a later handoff keeps an open pull request from being updated*: for an item whose open
       pull request by this Igor needs an update, have `dropDeferred` leave the verdicts aside and
@@ -145,6 +144,11 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       verdict's linked comment in the thread. Compare places in the thread and not times, since two
       comments can share a second. Where the linked comment is gone, compare each comment's time with the
       time stored for the linked one. Where the thread was empty, every comment counts as later
+- [x] 4.3 *A failed read of the record of deferrals fails the cycle*: let a caller of `readState` ask it to
+      throw where a read fails, with only a 404 saying that the file doesn't exist. `loadDeferrals` asks
+      for that, so `planCycle` fails, and `noteHandoff` and `noteVerdicts` save nothing. `deferralOf`
+      takes a failed read for no deferral. It is read once a cycle or a person has chosen the item, only so that
+      the run's prompt marks which comment is the handoff and which answer it
 
 ## 5. Tests and docs
 

@@ -5,8 +5,8 @@
 Where something answered an item's deferral and a role's triage call then turns the item down, the
 item SHALL stay deferred for that role, and turning it down SHALL post nothing. This is an exception
 to *An item handed back is not re-worked until something answers*, whose scenario *A reply lifts the
-suppression* has it worked again. The deferral ends as *Only a new answer reopens a declined item*
-says, 30 days after that call, or when a later handoff by any role replaces it.
+suppression* has it worked again. The deferral ends only as *Only a new answer reopens a declined
+item* says, or when any role hands the item back again, which defers it anew.
 
 #### Scenario: A no is taken as a no
 
@@ -22,15 +22,15 @@ says, 30 days after that call, or when a later handoff by any role replaces it.
   frontend role, which shares the record of deferrals, finds the item outside its lane
 - **THEN** the backend role's triage still judges the item with that reply
 
-#### Scenario: A no lasts as long as a handoff
+#### Scenario: A no does not expire
 
-- **WHEN** triage turns an item down on an answer given shortly before the end of the 30 days for
-  which the record of deferrals keeps a handoff
-- **THEN** the record keeps the verdict, and the item stays deferred, for 30 days from that verdict
+- **WHEN** triage turned an answered item down, and in the year since then nothing more has answered
+- **THEN** the item stays deferred
 
 #### Scenario: A forgotten no costs one call
 
-- **WHEN** the record that triage turned an answered item down is lost
+- **WHEN** triage turned an answered item down, and that verdict is lost from the record of
+  deferrals while the handoff before it is kept
 - **THEN** the item goes to triage again, and nothing is posted on it where triage turns it down again
 
 #### Scenario: A failed call turns nothing down
@@ -115,3 +115,88 @@ is not re-worked until something answers*.
 
 - **WHEN** the Igor hands back a conflict on its open pull request for an item
 - **THEN** it does not try to update the pull request again until something answers that handoff
+
+### Requirement: The record of deferrals has a limit of 500 items
+
+The record of deferrals SHALL hold at most 500 items. Where one more would exceed that, it SHALL drop
+the item whose last handoff or verdict came longest ago. While it holds 500 items or fewer it SHALL
+drop none, however old.
+
+#### Scenario: A deferral past the limit is forgotten
+
+- **WHEN** the record holds 500 items, and an item that it doesn't hold is handed back
+- **THEN** the record holds the item just handed back, and no longer the one whose last handoff or
+  verdict came longest ago
+
+### Requirement: A failed read of the record of deferrals fails the cycle
+
+Where a cycle's request for the record of deferrals fails, the cycle SHALL fail with a reason that
+names the record, and SHALL work no item. A handoff or a verdict whose own request for the record
+fails SHALL NOT be saved. An answer that the record doesn't exist, or content that can't be parsed, is
+no failure here. `igor run --claim` SHALL still work the item a person names.
+
+#### Scenario: A cycle that can't read the record
+
+- **WHEN** GitHub answers a cycle's request for the record with a server error
+- **THEN** the cycle fails with a reason that names the record, and works no item, not even one handed
+  over by label
+- **AND** the record stays as it was
+- **AND** a later cycle that can read the record goes on as usual
+
+#### Scenario: A handoff made while the record can't be read
+
+- **WHEN** a run hands its item back, and the request for the record that comes before saving the
+  handoff fails
+- **THEN** the record keeps every deferral it held, and the new handoff is missing from it
+
+#### Scenario: A named item needs no record
+
+- **WHEN** a person names an item with `igor run --claim` while the record can't be read
+- **THEN** the item is worked
+
+## MODIFIED Requirements
+
+### Requirement: An item handed back is not re-worked until something answers
+
+Where an Igor has handed an item back rather than producing something, that outcome SHALL be
+recorded, and the item SHALL NOT be worked again while nothing has answered it. An answer is a
+reply from anyone other than the Igor, or an edit to the item itself. The item SHALL NOT be
+suppressed where the cause was a fact about the Igor rather than the item, such as a seat whose
+token is unset, a command its allowlist refuses, a capacity never observed, or an exhausted budget.
+
+#### Scenario: A handed-back item does not return unanswered
+
+- **WHEN** an item was handed back and nothing has been said on it since, and the item itself
+  is unchanged
+- **THEN** it is not worked again
+
+#### Scenario: The Igor's own handoff does not make an item fresh
+
+- **WHEN** the only activity since the handoff is the Igor's own message
+- **THEN** that alone does not make the item workable again
+
+#### Scenario: A reply lifts the suppression
+
+- **WHEN** anyone other than the Igor comments on a handed-back item
+- **THEN** it is worked again
+
+#### Scenario: An edit lifts the suppression
+
+- **WHEN** a handed-back item is retitled, rewritten, relabelled, or its holder changes
+- **THEN** it is worked again, whether or not anyone commented
+
+#### Scenario: Running out of budget is not a decision about the item
+
+- **WHEN** an item was handed back because the budget was exhausted
+- **THEN** it is not suppressed, because nothing about the item produced that outcome
+
+#### Scenario: A seat that could not be read is no more a decision about the item
+
+- **WHEN** an item was handed back because the worker could not start, its seat's token unset
+- **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
+  outcome, and the next item would meet it identically
+
+#### Scenario: The record is a cache, not a source of truth
+
+- **WHEN** the record doesn't exist, or its content can't be parsed
+- **THEN** the item is worked again rather than the cycle failing

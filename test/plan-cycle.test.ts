@@ -343,7 +343,7 @@ describe('an item nobody examined holds the mark below it', () => {
 
   it('lets the mark past a deferred item, which an answer lifts by itself', async () => {
     // A deferral is lifted by a reply or an edit, and both move `updatedAt`. Holding the mark
-    // for one would re-triage everything newer for as long as thirty days.
+    // below a deferred item would re-triage everything newer until something answers that item.
     stored.clear()
     const quiet = candidate(7, 50)
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, quiet, 'could not reproduce', NOW - 50 * 60000))

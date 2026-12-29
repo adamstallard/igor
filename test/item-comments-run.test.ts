@@ -3,7 +3,7 @@ import type { Artifact, Candidate, CatchUp, CodeHost, Comment, Edit, HolderSetti
 import type { Gate } from '../src/budget.js'
 import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
-import { type Declined, type DeferralState, type ItemRecord, loadDeferrals, noteVerdicts, prune } from '../src/deferred.js'
+import { type Declined, type DeferralState, type ItemRecord, loadDeferrals, noteHandoff, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
 import { type CycleDeps, type CycleReport, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -15,11 +15,13 @@ import { tempDir } from './tmp.js'
 type TriageBatch = Awaited<ReturnType<typeof triageBatch>>
 
 /** The state branch, in memory: what one cycle writes, the next one reads. */
-const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, writeFails: false }))
+const branch = vi.hoisted(() => ({ files: {} as Record<string, string>, writeFails: false, readFails: false }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
-  readState: async (_repo: string, path: string) =>
-    branch.files[path] === undefined ? undefined : (JSON.parse(branch.files[path]) as unknown),
+  readState: async (_repo: string, path: string, _branch?: string, failures?: string) => {
+    if (branch.readFails && failures === 'throw') throw new Error('HTTP 502')
+    return branch.files[path] === undefined || branch.readFails ? undefined : (JSON.parse(branch.files[path]) as unknown)
+  },
   writeState: async (_repo: string, path: string, value: unknown) => {
     if (branch.writeFails) throw new Error('HTTP 409')
     branch.files[path] = JSON.stringify(value)
@@ -27,7 +29,7 @@ vi.mock('../src/state.js', async (actual) => ({
   },
   appendRecord: async () => undefined,
 }))
-beforeEach(() => { Object.assign(branch, { files: {}, writeFails: false }) })
+beforeEach(() => { Object.assign(branch, { files: {}, writeFails: false, readFails: false }) })
 
 const ME = 'igor-bot'
 const role = {
@@ -62,6 +64,8 @@ class World {
   /** Whether a conflict's resolution was just published. The base moves on, so the next run meets another. */
   resolved = false
   reports: CycleReport[] = []
+  /** The reason of each failed cycle. */
+  failures: string[] = []
 
   edits: Edit[] = []
 
@@ -153,7 +157,10 @@ class World {
       gate: async () => ({ exhausted: () => false, seat: 's', reason: 'room' }) as Gate,
       loreFor: () => '', sleep: async () => {}, triageModel: 'unused', maxCycles: 1,
       triage: (candidates, _system, _model, _env, _run, threads) => this.triage(candidates, threads),
-      onEvent: (e) => { if (e.kind === 'planned') this.reports.push(e.report) },
+      onEvent: (e) => {
+        if (e.kind === 'planned') this.reports.push(e.report)
+        if (e.kind === 'cycle-failed') this.failures.push(e.error.message)
+      },
       worker: async (input) => {
         this.workers.push(input)
         return { result: 'I could not reproduce this.', total_cost_usd: 0 }
@@ -322,7 +329,7 @@ describe('an item triage turned down on an answer', () => {
     const w = await turnedDown()
     const { link, at } = w.comments['7']!.at(-1)!
     expect(w.record()!.declined!['backend']).toEqual({
-      last: { link, at }, readAt: w.reports[1]!.readAt, at: expect.any(String) as string,
+      last: { link, at }, at: expect.any(String) as string,
     })
   })
 
@@ -342,10 +349,10 @@ describe('an item triage turned down on an answer', () => {
     expect(Object.keys(w.record()!.declined!)).toEqual(['frontend', 'backend'])
   })
 
-  it('stays deferred by its next no, though the handoff is by then too old to count', async () => {
+  it('stays deferred by its next no, where its record holds a verdict and no handoff', async () => {
     const w = await turnedDown()
-    const record = w.record()!
-    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: { ...record, at: ago(31 * 24 * 60) } } })
+    const { declined } = w.record()!
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: { declined } } })
     w.say('still not yet', -2)
     w.touch(-2)
     w.judge = () => { throw new Error('overloaded') }
@@ -357,6 +364,20 @@ describe('an item triage turned down on an answer', () => {
     w.touch(-4)
     await w.cycle()
     expect(w.triaged).toHaveLength(4)
+  })
+
+  // @scenario work-triage: A no does not expire
+  it('stays deferred more than a year later, though other items were handed back since', async () => {
+    const w = await turnedDown()
+    const old = (r: Declined): Declined => ({ last: { ...r.last!, at: ago(400 * 24 * 60) }, at: ago(400 * 24 * 60) })
+    const record = w.record()!
+    const years = { ...record, at: ago(401 * 24 * 60), declined: { backend: old(record.declined!['backend']!) } }
+    branch.files['deferred.json'] = JSON.stringify({ items: { [w.item.id]: years } })
+    await noteHandoff('o/lore', { ...w.item, id: 'github:o/r#8' }, 'r')
+    w.touch(-2)
+    await w.cycle()
+    expect([w.triaged.length, w.claims]).toEqual([2, 1])
+    expect(w.record()).toEqual(years)
   })
 
   // @scenario work-triage: A forgotten no costs one call
@@ -686,14 +707,15 @@ describe('an item named to `igor run --claim`', () => {
 describe('the record of what triage turned down', () => {
   const { item } = new World()
   const days = (n: number): string => ago(n * 24 * 60)
-  const verdict = (at: string): Declined => ({ readAt: at, at })
+  const verdict = (at: string): Declined => ({ at })
   const handoff = (at: string) => ({ at, reason: 'r' })
   const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
   const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
 
-  // @scenario work-triage: A no lasts as long as a handoff
-  it('ages from the handoff or the newest verdict, whichever is later', () => {
-    const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record } }).items
+  // @scenario work-triage: A deferral past the limit is forgotten
+  it('gives way to 500 others that changed later, by the handoff or the newest verdict, whichever is later', () => {
+    const others = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`o${i}`, handoff(days(i === 0 ? 30 : 1))]))
+    const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record, ...others } }).items
     expect(kept(handoff(days(31)))).toBe(false)
     expect(kept({ ...handoff(days(31)), declined: { backend: verdict(days(29)), frontend: verdict(days(40)) } })).toBe(true)
     expect(kept({ ...handoff(days(1)), declined: { backend: verdict(days(31)) } })).toBe(true)
@@ -756,6 +778,48 @@ describe('the record of what triage turned down', () => {
     branch.writeFails = true
     await w.cycle()
     expect(w.reports.at(-1)!.failures).toContain('could not record what triage turned down: HTTP 409')
+  })
+})
+
+describe('a record of deferrals that cannot be read', () => {
+  const failure = 'the record of deferrals could not be read: HTTP 502'
+
+  // @scenario work-triage: A cycle that can't read the record
+  it('fails the cycle, which works neither a handed-back item nor one handed over by label', async () => {
+    const w = new World()
+    await w.cycle()
+    const [stored, posted] = [branch.files['deferred.json'], w.comments['7']!.length]
+    branch.readFails = true
+    w.touch(-1)
+    await w.cycle()
+    w.setBy = { self: false, by: 'adam', at: ago(-5) }
+    await w.cycle()
+    expect(w.failures).toEqual([failure, failure])
+    expect([w.workers.length, w.triaged.length, w.comments['7']!.length, branch.files['deferred.json']]).toEqual([1, 1, posted, stored])
+    branch.readFails = false
+    await w.cycle()
+    expect(w.workers).toHaveLength(2)
+  })
+
+  // @scenario work-triage: The record is a cache, not a source of truth
+  it('is not a lost one, whose handed-back items are worked again', async () => {
+    const w = new World()
+    await w.cycle()
+    branch.files = {}
+    w.touch(-1)
+    await w.cycle()
+    expect([w.claims, w.failures]).toEqual([2, []])
+  })
+
+  // @scenario work-triage: A handoff made while the record can't be read
+  it('is not saved over by a handoff or a verdict', async () => {
+    await noteHandoff('o/lore', { ...new World().item, id: 'github:o/r#8' }, 'r')
+    const stored = branch.files['deferred.json']
+    branch.readFails = true
+    const { item } = new World()
+    await expect(noteHandoff('o/lore', item, 'r')).rejects.toThrow(failure)
+    await expect(noteVerdicts('o/lore', 'backend', [{ candidate: item, record: undefined, declined: { at: ago(0) } }])).rejects.toThrow(failure)
+    expect(branch.files['deferred.json']).toBe(stored)
   })
 })
 

@@ -1,5 +1,5 @@
 import type { Candidate } from './adapter.js'
-import { readState, writeState } from './state.js'
+import { readState, StateError, writeState } from './state.js'
 
 /**
  * Why an Igor stays quiet on an item it would otherwise pick up: it handed the item back and
@@ -40,9 +40,7 @@ export interface Deferral {
 export interface Declined {
   /** The last comment the cycle read. Absent where there was none. */
   last?: { link?: string; at: string }
-  /** When the cycle began its reads. */
-  readAt: string
-  /** When the item's newest close came, by the tracker's clock, as the cycle read it. Absent where the cycle read none. */
+  /** When the Igor's pull request for the item was last closed without being merged, by the tracker's clock, as the cycle read it. Absent where the cycle read no such close. */
   closedAt?: string
   /** When triage judged. */
   at: string
@@ -81,9 +79,7 @@ export const STATE_PATH = 'deferred.json'
  */
 export const NO_DEFERRALS: DeferralState = { items: {} }
 
-const MAX_AGE_DAYS = 30
 const MAX_ENTRIES = 500
-const DAY = 24 * 60 * 60 * 1000
 
 /** When a record last changed: its handoff or its newest verdict, whichever is later. */
 function lastChange(record: ItemRecord): number {
@@ -92,24 +88,12 @@ function lastChange(record: ItemRecord): number {
 }
 
 /**
- * Whether the item was waiting on a close of the Igor's pull request at its handoff, or at any verdict
- * in its record.
+ * Drops the records that changed longest ago, past `MAX_ENTRIES`. Only this cap bounds the file. No
+ * record is dropped for its age: its item waits for an answer, however long that takes.
  */
-const onClose = (record: ItemRecord): boolean =>
-  record.closedAt !== undefined || Object.values(record.declined ?? {}).some((v) => v.closedAt !== undefined)
-
-/**
- * Drops the records that are too old, so that a quiet Igor's file shrinks, and then all but the newest
- * `MAX_ENTRIES`.
- *
- * A record for which `onClose` holds is not dropped for its age. Every cycle looks at such an item, so
- * without its record the Igor would act on an old answer again.
- */
-export function prune(state: DeferralState, now: number = Date.now()): DeferralState {
-  const floor = now - MAX_AGE_DAYS * DAY
+export function prune(state: DeferralState): DeferralState {
   const kept = Object.entries(state.items)
     .map(([id, record]) => ({ id, record, changed: lastChange(record) }))
-    .filter(({ record, changed }) => changed > floor || onClose(record))
     .sort((a, b) => b.changed - a.changed)
     .slice(0, MAX_ENTRIES)
   return { items: Object.fromEntries(kept.map(({ id, record }) => [id, record])) }
@@ -128,19 +112,31 @@ export function defer(
     ...(handoff === undefined ? {} : { handoff }),
     ...(closedAt === undefined ? {} : { closedAt }),
   }
-  return prune({ ...state, items: { ...state.items, [keyOf(candidate)]: entry } }, now)
+  return prune({ ...state, items: { ...state.items, [keyOf(candidate)]: entry } })
 }
 
+/**
+ * The record. It is empty where the file does not exist, or holds no JSON and so no deferral to keep.
+ * A read that fails throws, since the file may be whole: a cycle that took the failure for an empty
+ * record would work every handed-back item again, and its next save would erase every deferral.
+ */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
-  const stored = await readState<DeferralState>(repo, STATE_PATH).catch(() => undefined)
+  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => {
+    throw new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
+  })
   if (stored?.items === undefined) return NO_DEFERRALS
   // Projected, not spread, so a key this no longer owns does not survive the next write.
   return { items: stored.items }
 }
 
-/** An item's own deferral, as recorded now. */
+/**
+ * Reads the record now for one item's deferral. Its run's prompt uses it to mark which comments are the
+ * handoff and the answers. Returns nothing where the record cannot be read, though the item may be
+ * deferred: the prompt then has no marks, and the run goes ahead, because a cycle that did read the
+ * record, or a person, has already chosen the item.
+ */
 export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
-  return handoffIn(recordOf(await loadDeferrals(repo), candidate))
+  return handoffIn(recordOf(await loadDeferrals(repo).catch(() => NO_DEFERRALS), candidate))
 }
 
 export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {
@@ -196,7 +192,6 @@ export async function noteVerdicts(
   destination: string,
   role: string,
   judged: readonly Judged[],
-  now: number = Date.now(),
 ): Promise<void> {
   if (judged.length === 0) return
   const items = { ...(await loadDeferrals(destination)).items }
@@ -206,5 +201,5 @@ export async function noteVerdicts(
     if (stored?.at !== undefined && stored.at !== record?.at) continue
     items[key] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
   }
-  await saveDeferrals(destination, prune({ items }, now))
+  await saveDeferrals(destination, prune({ items }))
 }
