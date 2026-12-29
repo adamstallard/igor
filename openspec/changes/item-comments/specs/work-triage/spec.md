@@ -5,7 +5,8 @@
 Where something answered an item's deferral and a role's triage call then turns the item down, the
 item SHALL stay deferred for that role, and turning it down SHALL post nothing. This is an exception
 to *An item handed back is not re-worked until something answers*, whose scenario *A reply lifts the
-suppression* has it worked again.
+suppression* has it worked again. A person's go-ahead, by the Igor's label or by
+`igor run --claim`, SHALL end that deferral once its run claims the item.
 
 #### Scenario: A no is taken as a no
 
@@ -26,6 +27,14 @@ suppression* has it worked again.
 - **WHEN** triage turns an item down on an answer given shortly before the handoff's deferral would
   have expired
 - **THEN** the item stays deferred for as long after that verdict as a new handoff would keep it
+
+#### Scenario: A hand-over ends the no
+
+- **WHEN** triage turned an item down on a "no", a person then hands the item over by adding the
+  Igor's label, the run that follows opens a pull request, and that pull request later conflicts with
+  its base
+- **THEN** the earlier "no" doesn't keep the Igor from updating that pull request, as the deferral
+  would have
 
 #### Scenario: A forgotten no costs one call
 

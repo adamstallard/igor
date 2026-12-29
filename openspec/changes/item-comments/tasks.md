@@ -108,6 +108,9 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       verdict included. Have `prune` count a
       record's age from its newest verdict or its handoff, whichever is later. Write the records once
       per cycle, beside the watermarks, and not in a preview
+
+      When a person's hand-over or `igor run --claim` starts a run, remove every verdict under
+      `declined` from the item's record once that run claims the item
 - [ ] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of this role, unless an answer,
       an edit or a comment, came after what the verdict covers.
       - **An edit.** A changed fingerprint shows that the item was edited, not by whom or when. Only
