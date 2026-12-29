@@ -368,10 +368,22 @@
   repository, whose pull request is in a public one, also works on that pull request and posts
   there, so a run doing work posts nowhere a pickup does not. It also gets the issue's comments,
   which a pickup no mention started does not, since the person asking may mean something said in
-  them. No rule checks what a run doing work writes for text from a private issue, as none checks
-  what any pickup writes: that exposure is accepted for both. *An answer-only run gets an issue from
+  them. One cost is known and not settled: a run on a public pull request holds the text and comments of
+  an issue that may be private, and nothing checks its commits and replies for that text. Nothing
+  checks what an ordinary pickup writes either, though a pickup holds the issue's text alone. *An answer-only run gets an issue from
   another repository only as a link unless that repository is public* covers answer-only runs alone.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- **Rationale: A run doing work on a pull request gets its thread.**
+  A request on a pull request often points at something said there, such as "do what Alice suggested
+  above". The run doing the work, and the triage call that decides whether there is work, can follow
+  it only with the thread in hand. The issue's comments and the pull request's have a limit each, so
+  a long review does not push out the issue's discussion; the worker reads at most 8,000 characters
+  more. Where the pull request's repository is neither the issue's nor public, the run gets a link in
+  place of the thread, as an answer-only run gets another repository's issue. It may post on the
+  issue too, and the issue's readers may not be allowed to read the pull request.
+  A request there that needs the thread is asked about, so the person must repeat what they mean.
+  Evidence: a pull request can be for an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+  Evidence: triage's prompt holds the item's fields and none of its comments, [src/triage.ts](../../../src/triage.ts)
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
   A mention held under a condition about a refused command is one that triage gives work other
   than filing an issue. The run doing that work runs the role's commands, so it would meet the refused command again. It is held, and

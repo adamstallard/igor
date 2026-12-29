@@ -18,8 +18,9 @@
       needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
       `directed-interaction`'s answer where the role may comment, and nothing where it may not.
       Where the role lacks `issue` in `allow`, give its triage no filing verdict to choose (4.6).
-      Where the role's lore store is public and the item's repository is read as not public, give
-      the mention only an answer, without triage; where that read fails, keep the mention waiting,
+      Where the item's repository is less visible than the role's lore store, which the code #220
+      builds finds by comparing the two, give the mention only an answer, without triage. Where the store is public or
+      internal and the read of that visibility fails, keep the mention waiting,
       and release it after 24 hours of failed reads as `directed-interaction`'s task 1.1b releases a
       mention whose repository's visibility cannot be read
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
@@ -60,6 +61,23 @@
       Test each scenario of *A run doing work gets the issue it works in full*, *A work run's
       comments follow an answering run's rules* and *Work starts only with its issue's comments
       read*
+- [ ] 1.4b Where the mention is on the Igor's pull request, also give the run doing work the pull
+      request's comments, reviews and line comments, which `directed-interaction`'s task 3.3h
+      already read, in a block of the prompt apart from the issue's comments. Cut each of the two
+      threads to its own 8,000 characters, by the code 3.3i builds, and count the comments left out
+      of each. Where the pull request is in another repository than the issue it is for, and the
+      read of the pull request's repository's visibility that `directed-interaction` makes each
+      cycle fails or does not show it public, put a link to the pull request in their place, and say
+      in the prompt that its comments were withheld and that a request which can't be understood
+      without them is asked about, not guessed at. Test each scenario of *A run doing work on a pull request gets its thread*, *The issue's and the pull request's threads
+      have a limit each* and *A run working another repository's issue gets a private thread
+      only as a link*
+- [ ] 1.4c Give triage's model call on a mention that may get work the comments of the item the
+      mention is on, as task 3.3h read them and cut as 3.3i cuts them. `itemPrompt`
+      (`src/triage.ts`) puts the item's fields in the call and no comments; add them there as
+      untrusted content, beside the mention's words, only where a mention brought the item to
+      triage. Test the scenario of *Triage of a request gets its item's comments*, and that a
+      discovered candidate's call is unchanged
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
       item holds a claim taken by a run the mention started, but only while the process that
       started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
@@ -127,10 +145,11 @@
       a role's work wait in
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter
 - [ ] 1.10 Give only an answer, so that no second worker or claim goes to the item, to a mention
-      whose work would be on an item one of the process's workers is working; a filing request
-      there is filed, since filing works no item; the answer-only run
-      still takes a free slot, as `directed-interaction`'s task 3.3 says, and the mention waits while
-      none is free, so the answer is not lost
+      whose work would be on an item one of the process's workers is working, or on an adopted item
+      that waits for a slot or a seat; where the mention asks for an issue to be filed, the issue is
+      filed, since filing works no item; the answer-only run still takes a free slot, as
+      `directed-interaction`'s task 3.3 says, and the mention waits while none is free, so the
+      answer is not lost
 - [ ] 1.11 Test the two losses that *A lost state branch may cost a second issue* and *A lost
       question record costs its options* accept. First: a filing run opens its issue and stops before replying, the state
       branch is lost with every record the run wrote, 4.2's intent record among them, and the test

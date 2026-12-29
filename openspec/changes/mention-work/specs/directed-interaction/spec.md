@@ -143,10 +143,9 @@ Igor filed counts as an open issue, not as the Igor's artifact.
 ### Requirement: A mention on an artifact whose item cannot be worked gets only an answer
 
 A mention asking for work on an open artifact the Igor authored SHALL get only an answer, without
-triage, in two cases. In the first, the artifact is for no item. In the second, the role's lore
-store, whose repository holds the role's state branch, is public, while the repository of the
-item the artifact is for is read as not public: `visibility-guard` skips such an item before
-triage every cycle, so no triage would ever give the mention work.
+triage, in two cases. In the first, the artifact is for no item. In the second, the repository of
+the item the artifact is for is less visible than the role's lore store: `visibility-guard` skips
+such an item before triage every cycle, so no triage would ever give the mention work.
 
 #### Scenario: An artifact for no item gets a reply
 
@@ -161,12 +160,17 @@ triage every cycle, so no triage would ever give the mention work.
   repository
 - **THEN** the Igor answers the mention only, and claims and works nothing
 
+#### Scenario: Work for a private issue while the store is internal gets only an answer
+
+- **WHEN** the role's lore store is internal, and someone with write access chooses an option on the
+  Igor's pull request, which is in a public repository, for an issue in a private one
+- **THEN** the Igor answers the mention only, and claims and works nothing
+
 ### Requirement: A mention whose item's visibility cannot be read waits
 
-A mention may ask for work on an open artifact the Igor authored while the role's lore store is
-public. Where the Igor's read of the visibility of the item's repository then fails, the item
-being the one the artifact is for, the mention SHALL wait untriaged, and the read is made again
-each cycle.
+Where a mention asks for work on an open artifact the Igor authored, the role's lore store is public
+or internal, and the Igor's read of the visibility of the repository of the item the artifact is for
+fails, the mention SHALL wait untriaged, and the read is made again each cycle.
 
 #### Scenario: A read that succeeds ends the wait
 
@@ -176,10 +180,10 @@ each cycle.
 
 ### Requirement: A mention waiting on an item's visibility is released
 
-Where a mention waits under *A mention whose item's visibility cannot be read waits*, and every
-read has failed for 24 hours, counted from the first failed read, the mention SHALL be released as
-*A waiting mention no run can answer is released* releases one: it waits no longer, and gets that
-requirement's reply.
+Where a mention waits under *A mention whose item's visibility cannot be read waits*, and every read
+has failed for 24 hours, counted from the first failed read, the mention SHALL be released as *A
+waiting mention no run can answer is released* releases one: it waits no longer, and nothing is
+posted.
 
 #### Scenario: An item's visibility that stays unread releases the mention
 
@@ -284,8 +288,8 @@ answered.
 
 A pickup, or a run acting on a chosen option or doing other work on the Igor's own artifact, that a
 mention starts SHALL get the title, body and comments of the issue it works, and SHALL post only
-where a pickup of that issue that no mention started would. *An answer-only run gets an issue from another
-repository only as a link unless that repository is public* covers answer-only runs alone.
+where a pickup of that issue that no mention started would. *An answer-only run gets an issue from
+another repository only as a link unless that repository is public* covers answer-only runs alone.
 
 #### Scenario: A run acting on a chosen option gets the private issue in full
 
@@ -310,6 +314,67 @@ worker is told what was cut or left out* say for an answer-only run.
   then asks the Igor there to do the issue, and triage gives the mention a pickup
 - **THEN** the pickup's worker is given the stranger's comment, naming its author and delimited as
   untrusted content, and the comment grants no authority
+
+### Requirement: A run doing work on a pull request gets its thread
+
+Where the mention that started a run doing work is on the Igor's pull request, the run's worker
+SHALL also get that pull request's comments, reviews and line comments, save where *A run working
+another repository's issue gets a private thread only as a link* gives a link, by the rules *A work
+run's comments follow an answering run's rules* gives for the issue's.
+
+#### Scenario: A request that points at a comment on the pull request
+
+- **WHEN** a person suggests a fix in a line comment on the Igor's pull request, someone with write
+  access then comments there "@igor-backend do what Alice suggested above", and triage gives the
+  mention work
+- **THEN** the run's worker is given the line comment with its author, file and line, and the
+  comments of the issue the pull request is for
+
+### Requirement: The issue's and the pull request's threads have a limit each
+
+Where a run doing work gets the comments of both an issue and a pull request, each of the two threads
+SHALL have its own limit of 8,000 characters, so neither pushes the other out, and the worker SHALL
+be told which thread each comment is from.
+
+#### Scenario: A long pull request thread leaves the issue's comments whole
+
+- **WHEN** a mention on the Igor's pull request starts a run doing work, the pull request's comments
+  hold 20,000 characters, and the issue's hold 5,000, no comment longer than 1,000
+- **THEN** the run's worker is given all of the issue's comments, and the newest of the pull
+  request's that together hold at most 8,000
+
+### Requirement: A run working another repository's issue gets a private thread only as a link
+
+Where the Igor's pull request is in another repository than the issue it is for, and no read shows
+the pull request's repository public, a run doing work SHALL get a link to the pull request in place
+of the comments *A run doing work on a pull request gets its thread* gives, and SHALL be told that
+they were withheld, since the run may also post on the issue, whose readers may not be allowed to
+read the pull request.
+
+#### Scenario: A private pull request's thread stays out of a run on a public issue
+
+- **WHEN** the Igor's pull request is in a private repository and the issue it is for is in a public
+  one, and someone with write access to both asks, on the pull request, for work that points at an
+  earlier comment there
+- **THEN** the run's worker is given the mention's words, the issue's comments and a link to the pull
+  request, and none of the pull request's other comments
+- **AND** where the words alone do not say what to do, the run asks, as *Ambiguity is asked about
+  rather than guessed at* says
+
+### Requirement: Triage of a request gets its item's comments
+
+Triage's model call on a mention that may get work SHALL get, beside the mention's words, the
+comments of the issue or pull request the mention is on, reviews and line comments included, chosen,
+ordered, delimited as untrusted content and cut as for an answer-only run. The comments help triage
+read what the mention's words refer to; the item it judges stays the one *Work on an Igor's own
+artifact claims the item the artifact is for* names.
+
+#### Scenario: Triage reads the suggestion a request points at
+
+- **WHEN** someone suggests in a comment on the Igor's pull request that a test be added, and someone
+  with write access then asks the Igor there to "do what Alice suggested above"
+- **THEN** triage's model call is given the suggestion, and judges from it whether the mention asks
+  for work and which
 
 ### Requirement: Work starts only with its issue's comments read
 
@@ -399,16 +464,22 @@ lives; where the process stops before the filing run starts, the mention SHALL b
 ### Requirement: A mention on an item a worker is working gets only an answer
 
 Where one of the workers of the process serving the role is working the item that a mention's work
-would be on, the mention SHALL get only `directed-interaction`'s answer, so that no second worker
-or claim goes to that item, unless triage gives it a filing, which works no item. The answer comes
-as `directed-interaction`'s *A mention's candidate is not passed over for a worker on its item*
-says.
+would be on, or that item is an adopted one waiting for a slot or a seat, the mention SHALL get only
+`directed-interaction`'s answer, or a filing where triage gives it one, since a filing works no
+item. So no second worker or claim goes to that item. The answer comes as `directed-interaction`'s
+*A mention's candidate is not passed over for a worker on its item* says.
 
 #### Scenario: A request on the Igor's pull request while a worker works its issue
 
 - **WHEN** a worker of the role's process is working an issue, and someone with write access, on
   the Igor's open pull request for that issue, asks the Igor to change the pull request
 - **THEN** the Igor answers the mention, and no second worker or claim goes to the issue
+
+#### Scenario: A request on an adopted issue that still waits
+
+- **WHEN** a process that took over a role adopted an issue that still waits for a slot, and someone
+  with write access asks the Igor there to fix it
+- **THEN** the mention gets only an answer, and the adopted issue is worked once, when its slot frees
 
 ### Requirement: A mention whose work is under way or done counts as answered
 
