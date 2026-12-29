@@ -89,10 +89,13 @@
         the question. Where the record is lost, the item goes to triage once more
       - **What a verdict covers** is what had been read by the cycle whose triage gave it.
         `item-comments` stores with the verdict the time at which that cycle began to read, as
-        `readAt`. A verdict whose `readAt` is before the newest close no longer keeps the item from
-        triage, and the answer it turned down is no answer to that close. An edit made after the
-        ones the verdict covers lifts it only where task 3.2 below counts the edit as a writer's.
-        `item-comments`' task 4.2 already reads who made each such edit
+        `readAt`. Where a verdict's `readAt` is before the newest close, the verdict counts for
+        nothing, and only an answer to that close sends the item to triage. The answer that the
+        verdict turned down does not answer that close. Nor does the mark `answered` let the item
+        through, which `item-comments` puts on a verdict once something has answered it. While a
+        verdict still counts, an edit that its cycle had not read lifts it only where task 3.2
+        below counts the edit as a writer's. `item-comments`' task 4.2 already reads who made each
+        such edit
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -362,7 +365,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       `updatedAt` moves, where someone without write access edits the item, and where the "no" came
       before the question. A later reply sends the item to triage, and so does a writer's edit made
       while the triage call ran. A second close after the "no" is asked about, also where that
-      close came while the triage call ran
+      close came while the call that turned the item down ran, or after a later reply had lifted
+      the verdict
 - [ ] 5.18 In triage's prompt and the worker's, the question is marked as the handoff, and a "no"
       given before the question is marked as an answer. So are another role's question and a reply
       to it. A handoff from before the newest close carries no mark, and an answer from before the
