@@ -329,13 +329,79 @@ describe('letting go of an item this Igor holds in a less visible repository', (
     expect(w.issues[0]!.set).toBeUndefined()
   })
 
+  it('leaves an item a run claimed in the second in which this Igor last let go of it', async () => {
+    const second = ago(60_000)
+    const claimed = label(issue('acme/web#5'), ME, second)
+    claimed.releasedAt = second
+    claimed.comments.push(comment(ME, CLAIM_MARKER, second))
+    const w = world([claimed])
+    await run(w, stubGuard(mismatch))
+    expect(w.said).toEqual([])
+    expect(claimed.set).toBeDefined()
+  })
+
+  it('leaves an item a run is claiming in the second in which the run before it said how it ended', async () => {
+    const second = ago(60_000)
+    const claimed = label(issue('acme/web#5'), ME, second)
+    claimed.releasedAt = second
+    claimed.comments.push(comment(ME, 'released this', second))
+    const w = world([claimed])
+    await run(w, stubGuard(mismatch))
+    expect(w.said).toEqual([])
+    expect(claimed.set).toBeDefined()
+  })
+
+  /** An item that this Igor claimed `hours` ago, within the same clock second in which it had let go of it. */
+  const claimedInSecond = (hours: number, ...then: Comment[]): Issue => {
+    const second = ago(hours * HOUR)
+    const claimed = label(issue('acme/web#5'), ME, second)
+    claimed.releasedAt = second
+    claimed.comments.push(comment(ME, CLAIM_MARKER, second), ...then)
+    return claimed
+  }
+
+  it('lets go of such a claim once its run has said how it ended', async () => {
+    const left = claimedInSecond(2, comment(ME, 'released this', ago(HOUR)))
+    await run(world([left]), stubGuard(mismatch))
+    expect(left.set).toBeUndefined()
+  })
+
+  it('leaves an item a run claimed again after such a claim, however old the label', async () => {
+    const claimed = claimedInSecond(8, comment(ME, 'released this', ago(7.5 * HOUR)), comment(ME, CLAIM_MARKER, ago(HOUR / 2)))
+    const w = world([claimed])
+    await run(w, stubGuard(mismatch))
+    expect(w.said).toEqual([])
+    expect(claimed.set).toBeDefined()
+  })
+
+  it('lets go of an item handed over again after a run that claimed it and gave it back in one second', async () => {
+    const second = ago(HOUR)
+    const again = label(issue('acme/web#5'), 'adam', ago(60_000))
+    again.releasedAt = second
+    again.comments.push(comment(ME, CLAIM_MARKER, second))
+    const w = world([again])
+    await run(w, stubGuard(mismatch))
+    expect(w.said).toHaveLength(1)
+    expect(again.set).toBeUndefined()
+  })
+
+  it('lets go of a claim whose run ended in the second in which it set the label', async () => {
+    const second = ago(HOUR)
+    const left = label(issue('acme/web#5'), ME, second)
+    left.comments.push(comment(ME, 'released this', second))
+    const w = world([left])
+    await run(w, stubGuard(mismatch))
+    expect(left.set).toBeUndefined()
+  })
+
   it('says nothing on an item whose label came off after the search', async () => {
     const w = world([handedOver()])
     delete w.issues[0]!.set
     w.issues[0]!.comments.push(comment('adam', 'stop', ago(900 * HOUR)))
     w.tracker.directed = async () => [{ ...w.issues[0]!.item }]
-    await run(w, stubGuard(mismatch))
+    const [report] = await run(w, stubGuard(mismatch))
     expect(w.said).toEqual([])
+    expect(report!.failures).toEqual([])
   })
 
   /** Runs cycles that find an item to let go of, and calls `meanwhile` on it while they triage another item. */
@@ -586,8 +652,10 @@ describe('a stop on a handed-over item', () => {
 
   /** A claim this Igor set itself, long enough ago that no run can be on it, and what was said on it. */
   const dead = (...said: [by: string, body: string, minutes: number][]): World => {
-    const left = label(issue('acme/web#5'), ME, ago(9 * HOUR))
-    left.comments.push(...said.map(([by, body, minutes]) => comment(by, body, ago(9 * HOUR - minutes * 60_000))))
+    const start = Date.now() - 9 * HOUR
+    const at = (minutes: number): string => new Date(start + minutes * 60_000).toISOString()
+    const left = label(issue('acme/web#5'), ME, at(0))
+    left.comments.push(...said.map(([by, body, minutes]) => comment(by, body, at(minutes))))
     return world([left])
   }
 
@@ -597,8 +665,14 @@ describe('a stop on a handed-over item', () => {
     expect(w.said.map((s) => s.body.includes(RECEIPT_MARKER))).toEqual([true])
   })
 
-  it('gets the handoff where a claim after its cooldown followed it', async () => {
-    const w = dead(['adam', 'stop', 1], [ME, CLAIM_MARKER, 62])
+  it('gets its receipt though somebody said something else after it', async () => {
+    const w = dead(['adam', 'stop', 1], ['adam', 'thanks, I will look at this', 2])
+    await run(w, stubGuard({ 'acme/web': 'private' }))
+    expect(w.said.map((s) => s.body.includes(RECEIPT_MARKER))).toEqual([true])
+  })
+
+  it.each([61, 62])('gets the handoff where a claim followed it %i minutes in, its cooldown over', async (minute) => {
+    const w = dead(['adam', 'stop', 1], [ME, CLAIM_MARKER, minute])
     await run(w, stubGuard({ 'acme/web': 'private' }))
     expect(w.said.map((s) => s.body.includes(RECEIPT_MARKER))).toEqual([false])
   })
@@ -651,6 +725,14 @@ describe('the condition a mismatch opens', () => {
     const [condition] = (await plan(world([]), guard)).mismatched
     expect(describeCondition(condition!)).toContain('the store acme/lore is internal')
     expect(describeCondition(condition!)).toContain('acme/web internal or public')
+  })
+
+  it.each(['acme/lore', 'acme/web'])('keeps the visibilities that opened it where GitHub does not answer the read of %s', async (repo) => {
+    const seen: Record<string, Visibility | Error> = { 'acme/web': 'private' }
+    const guard = await opened(seen as Record<string, Visibility>)
+    seen[repo] = outage
+    const [condition] = (await plan(world([]), guard)).mismatched
+    expect(condition!.opened).toMatchObject({ storeVisibility: 'public', visibility: 'private' })
   })
 
   it('is not shown by a preview that finds its cure', async () => {

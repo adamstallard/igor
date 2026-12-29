@@ -1654,11 +1654,14 @@ async function owedAtMismatch(
 
   const last = all.filter((c) => c.author === identity && !c.body.includes(WAITING_MARKER)).at(-1)
   const lastAt = last === undefined ? Number.NEGATIVE_INFINITY : Date.parse(last.at)
-  // A claim sets the label first and posts its message after, so a label newer than this Igor's
-  // last comment is a claim whose message is still to come.
-  const startedAt = setting.self && lastAt < set ? set : last !== undefined && claims(last) ? lastAt : undefined
   const releasedAt = setting.releasedAt === undefined ? Number.NEGATIVE_INFINITY : Date.parse(setting.releasedAt)
-  const active = startedAt !== undefined && startedAt > releasedAt && now - startedAt < SWEEP_AFTER_MS
+  // A claim sets the label first and posts its message after, so a label this Igor set after `last`
+  // is a claim whose message is still to come. GitHub gives times in whole seconds. If this Igor also
+  // took its label off in the second in which it set this one, a comment of that second is read as
+  // the ended run's, and the label as a new claim.
+  const claiming = setting.self && (lastAt < set || (lastAt === set && releasedAt === set))
+  const startedAt = claiming ? set : last !== undefined && claims(last) ? lastAt : undefined
+  const active = startedAt !== undefined && (setting.self || startedAt > releasedAt) && now - startedAt < SWEEP_AFTER_MS
   // The run answers any stop itself. On an item a person handed over, a stop is answered below
   // whether or not a run is active, as `findDirected` answers one in a repository Igor may work.
   if (active && setting.self) return undefined
@@ -1671,7 +1674,7 @@ async function owedAtMismatch(
   const lifted = setting.self && latest !== undefined && spoken.slice(spoken.indexOf(latest) + 1).some(
     (c) =>
       (claims(c) && Date.parse(c.at) >= cooled) ||
-      (c.author !== identity && !isStop(c.body, identity, c.accounts) && isGoAhead(c.body, identity, c.accounts)),
+      (c.author !== identity && isGoAhead(c.body, identity, c.accounts)),
   )
   const stop = lifted ? undefined : latest
   // The last comment saying that this Igor let go. A claim after it makes it out of date, and a
