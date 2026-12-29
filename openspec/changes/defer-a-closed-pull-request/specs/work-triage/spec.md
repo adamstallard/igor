@@ -64,6 +64,13 @@ A close does not say why, and a retry could propose the same change again.
 - **WHEN** a pull request for the item was opened by somebody else and closed without merging
 - **THEN** none of this applies, because the Igor proposed nothing that was closed
 
+#### Scenario: A closed pull request in another repository is not this item's
+
+- **WHEN** the Igor's pull request for issue 12 of `acme/web` was closed without merging, and it
+  mentions issue 12 of `acme/api`
+- **THEN** that close does not keep the Igor from working issue 12 of `acme/api`, and the Igor asks
+  nothing about it there. A question there would name `acme/web`, which may be private
+
 #### Scenario: An item someone else holds is not asked about
 
 - **WHEN** an Igor's pull request for a GitHub issue was closed without merging, and the issue

@@ -6,13 +6,17 @@
       `model/negative/`: `TwoProcesses.cfg` runs a second process, and each of the others turns off
       one rule. Keep the model passing as the rules change
 - [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
-      pull request that is closed, unmerged, authored by the Igor's account, and on a branch whose
-      name starts with the loop's branch prefix, the role and the item's number
-      (`igor/<role>/<number>-`). Match that prefix, not the whole name `branchFor` gives, since
-      `branchFor` takes its slug from the item's current title, which may have changed.
-      Read every cross-reference, paging past the first 20 the query reads today. The first page
-      comes with the timeline read triage already makes; each further page is a request of its
-      own, made only for an item with more than 20 cross-references
+      pull request that is closed, unmerged, authored by the Igor's account, in the item's own
+      repository, and on a branch whose name starts with the loop's branch prefix, the role and the
+      item's number (`igor/<role>/<number>-`). Match that prefix, not the whole name `branchFor`
+      gives, since `branchFor` takes its slug from the item's current title, which may have
+      changed. Without the repository, the Igor's closed pull request for issue 12 of `acme/web`
+      would match issue 12 of `acme/api` wherever it mentions that issue. The timeline event's
+      `isCrossRepository` says whether the pull request is in another repository. Compare no
+      repository names, since a rename changes them. Read every cross-reference, paging past the
+      first 20 the query reads today. Triage already reads the timeline, and the first page comes
+      with that read; each further page is a request of its own, made only for an item with more
+      than 20 cross-references
 - [ ] 1.2 Do this only for a candidate, after the skips for a closed item, for an item another
       party holds and for work in flight, and post no question while a stop directed at the Igor
       holds on the item
@@ -148,11 +152,12 @@
       too*: extend the marking that the change `item-comments` builds. Where the item has no close,
       leave that marking as it is. Otherwise count answers from a starting point: the newest close,
       or the handoff that the item's record in `deferred.json` links, where it links one and that
-      one is later. The close is of any Igor's pull request for the item, under any role: its
-      branch name starts with `igor/<role>/<number>-`. Mark as answers only the comments that
-      answer after that point. Where the point is the close, look for the question posted since,
-      and give it the mark that a handoff gets. The question is a comment that ends with 2.1's
-      marker, from any bot account, because another Igor may have posted it
+      one is later. The close may be of any Igor's pull request for the item, under any role. Such
+      a pull request is in the item's own repository, as task 1.1 reads that, and its branch name
+      starts with `igor/<role>/<number>-`. Mark as answers only the comments that answer after that
+      point. Where the point is the close, look for the question posted since, and give it the mark
+      that a handoff gets. The question is a comment that ends with 2.1's marker, from any bot
+      account, because another Igor may have posted it
 
       The phrase `those marked "answer" reply to it.` stands in three texts of that change:
       triage's `systemPrompt`, and both texts of `workerSystemPrompt`, for new work and for
@@ -284,9 +289,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.2 A writer's answer restarts it although the close is still linked, the restarted run
       publishes on a new branch, and after a second close, of another pull request or of the same
       one reopened, the Igor asks again
-- [ ] 5.3 A merged one, one opened by somebody else, one on an item another party holds, and one
-      on an item with somebody else's open pull request, do nothing; a cycle with no seat to pay for triage posts no question
-      and a failed post is retried
+- [ ] 5.3 The Igor neither defers the item nor asks where its pull request was merged, where the
+      closed pull request was opened by somebody else, where it is the Igor's own for the issue of
+      the same number in another repository, where another party holds the item, and where somebody
+      else's pull request for the item is open. A cycle with no seat to pay for triage posts no
+      question, and a failed post is retried
 - [ ] 5.4 A reply from someone without write access or from a bot, and a writer's stop, leave any
       deferral in place; a writer's reply lifts it, and an item outside
       the role's lane is then still skipped by triage
