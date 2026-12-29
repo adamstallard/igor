@@ -18,7 +18,8 @@
       edited since: an edit is not a new request. The source keeps as waiting every mention
       it handed on or held back that the role would handle, until a path *A mention waits until it is answered* names takes it out of the set. That
       covers a mention held back (1.2g), one being answered by a run that may still
-      fail or crash (3.3), one whose author's write access could not be read (2.4), and, with the role's lore store
+      fail or crash (3.3), one whose author's write access could not be read (2.4), one whose item's
+      comments could not be read (3.3h), and, with the role's lore store
       private, one whose repository's visibility read failed that cycle.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark is its own, not governed by `work-discovery`'s or
@@ -48,8 +49,8 @@
       id, as after a rename. Count a read that reaches another repository as failed: a
       transferred issue answers its old address with `301` to its new repository, and its
       comments' old ids, read directly, fail with `404` (design.md). Where
-      every read of the mention, every read of its author's write access, or every read of its
-      repository's visibility has failed for 24
+      every read of the mention, every read of its author's write access, every read of its item's
+      comments (3.3h), or every read of its repository's visibility has failed for 24
       hours, counted for each kind on its own from that kind's first failed read, with no read of that kind succeeding since (keep the time of each kind's
       first failed read beside the mention in the waiting set), write to the execution log a
       record marking the mention unanswerable, of a kind that readers counting runs skip, since no
@@ -283,6 +284,26 @@
       read from GitHub shows that repository public. A failed read counts as not public. An
       internal repository is not public: only the members of the enterprise that owns it can read
       it, and a private repository's outside collaborators may not be among them
+- [ ] 3.3h Each cycle, for each unanswered mention the role would handle that no run is answering,
+      read every page of its item's comments and, on a pull request, of its reviews and line
+      comments, and the item's label events, since removing the `igor:<role>` label is a stop too
+      (1.2c). Read them before judging what holds the mention, since a stop on its item is found in
+      them. Where any of these reads fails, leave the mention waiting, unhanded, with no wait reply;
+      the first failure starts the 24 hours of 1.1b. Keep the comments in memory, never on the state
+      branch. Test each scenario of *A mention's item is read for its comments and any stop*, and
+      the scenario *A mention whose item's comments stay unreadable is released*
+- [ ] 3.3i Give an answer-only run's worker the comments 3.3h read, in its prompt, inside the
+      untrusted block in which `workerPrompt` (`src/execute.ts`) puts the item. Leave out the
+      comment holding the mention, whose words 1.2 gives. Put the rest oldest first, each with its
+      author, time and link, a review also with its verdict and a line comment with its file and
+      line. Cut each to its first 1,000 characters, as 1.2 cuts the mention's words, and leave out
+      the oldest until the rest hold at most 8,000; for a mention in a line comment, leave out the
+      comments of its own thread last. These 8,000 are apart from the 8,000 to which `workerPrompt`
+      cuts the item's body. Say in the prompt which texts were cut, the mention's words included,
+      with a link to each whole text, and how many comments were left out. Test each scenario of *An
+      answer-only run gets its item's comments*, *A pull request's reviews count among its
+      comments*, *A long thread is cut to its newest comments* and *The worker is told what was cut
+      or left out*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
@@ -353,7 +374,7 @@
       - A provenance item whose `source` is private while its link is missing or public.
       - A declared-public source outside GitHub.
       - A failed visibility read.
-- [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
+- [ ] 3.5 Pass a mention's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; a mention's
       text is delimited; the answer contains the change rather than describing it

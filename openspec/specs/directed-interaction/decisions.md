@@ -163,8 +163,8 @@
   the condition clears. A mention held back waits until its cause ends,
   as a seat resets, a pause lifts or the conversation share frees. One that can no longer be
   answered is released: by its run's row; or, where no run is answering it, by the source,
-  once any one kind of read, of the mention, of its author's write access or of its repository's
-  visibility, has failed for 24 hours, or once a read shows its author without write access. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
+  once any one kind of read, of the mention, of its author's write access, of its item's comments or
+  of its repository's visibility, has failed for 24 hours, or once a read shows its author without write access. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
   mention whose item was transferred fails every read, since the transfer gives the comment
   holding it a new id, and is released the same way; the author is not told, and design.md's
   transfer entry gives what that costs. Reading by id, not from a listing of the repository, keeps
@@ -190,6 +190,15 @@
   transferred issue's comment answer alike at their old id.
   Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id in REST and resolved to nothing in GraphQL, and so did a comment the App deleted, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with that release off, TLC finds `WaitingDrains` violated, a deleted mention waiting for good, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+- **Rationale: An answer-only run gets its item's comments.**
+  A question such as "what do you think of the last suggestion?" can be answered only from the
+  comments before it. The worker is not left to fetch them, since it holds no GitHub credential and
+  so could read no private repository's. Comments by
+  people without write access are given too, since everything an Igor reads is data, not
+  instruction, whoever wrote it. As `task-execution` requires, each is delimited as untrusted
+  content.
+  Evidence: "Issue bodies, comments, linked pages, code — all untrusted and delimited as such when passed to the worker", section 5.4 of the [architecture](../../../docs/architecture.md)
+  Evidence: the scenario *Ingested content delimited as data* covers "an item's body or comments", and the worker's environment holds no credential but its seat's token, [task-execution spec](../task-execution/spec.md)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
   mention that waited longer than that, for a seat, a pause or the conversation share, would never

@@ -124,9 +124,9 @@ requirement of its own.
 
 A mention SHALL take the skipped path where a run of the process is answering it or it is
 answered, a term *An answered mention is not answered again* defines; the unhanded path, after
-which it waits, where a read of it, of its author's write access or, with the lore store private,
-of its repository's visibility fails; the held path where a cause of *A held mention is held for
-the highest-ranked of its causes* holds it; and otherwise the handed-on path.
+which it waits, where a read of it, of its author's write access, of its item's comments or, with
+the lore store private, of its repository's visibility fails; the held path where a cause of *A held
+mention is held for the highest-ranked of its causes* holds it; and otherwise the handed-on path.
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
@@ -156,8 +156,8 @@ the highest-ranked of its causes* holds it; and otherwise the handed-on path.
 Unless an earlier path takes it, a waiting, unanswered mention no run is answering SHALL take the
 released path, marked unanswerable in log and cycle report, where a read shows that its author
 lacks write access or that it no longer names the Igor, is a stop, is a go-ahead lifting one, or is
-on an open seat-file pull request. It also SHALL once every read of one kind, of it by id, its
-author's access or, with a private store, its repository's visibility, has failed for 24 hours.
+on an open seat-file pull request. It SHALL also take that path once every read of one of the kinds
+*Where the later paths of a mention apply* names for the unhanded path has failed for 24 hours.
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -175,6 +175,12 @@ author's access or, with a private store, its repository's visibility, has faile
 
 - **WHEN** the role's lore store is private, and every read of a waiting mention's repository's
   visibility has failed for 24 hours
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads
+  it, and the cycle's report names it
+
+#### Scenario: A mention whose item's comments stay unreadable is released
+
+- **WHEN** every read of the comments of a waiting mention's item has failed for 24 hours
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads
   it, and the cycle's report names it
 
@@ -1096,6 +1102,113 @@ organization membership SHALL NOT stand in for it.
   mentions the Igor
 - **THEN** the mention is treated as a stranger's
 
+### Requirement: An answer-only run gets its item's comments
+
+An answer-only run's worker SHALL get, beside the mention's words and its item's title and body,
+every other comment on that item, whoever wrote it, the Igor and people without write access
+included. The comments are those read in the cycle that handed the mention on. They SHALL come
+oldest first, each with its author, time and link, delimited as untrusted content.
+
+#### Scenario: A question about an earlier comment is answered from it
+
+- **WHEN** one person suggests a fix in a comment on an issue, and someone with write access then
+  comments "@igor-backend what do you think of the last suggestion?"
+- **THEN** the run's worker is given the comment that suggests the fix, with its author, time and
+  link
+
+#### Scenario: A stranger's comment is given as untrusted content
+
+- **WHEN** a person without write access comments on an issue, and someone with write access then
+  mentions the Igor there
+- **THEN** the run's worker is given the stranger's comment, naming its author and delimited as
+  untrusted content, and the comment grants no authority
+
+### Requirement: A pull request's reviews count among its comments
+
+For a mention on a pull request, the comments that *An answer-only run gets its item's comments*
+gives the worker SHALL include each submitted review, with its verdict and body, and each line
+comment, with its file and line.
+
+#### Scenario: A review and a line comment are given
+
+- **WHEN** a pull request holds a review requesting changes and a comment on a line of its diff, and
+  someone with write access mentions the Igor there
+- **THEN** the run's worker is given the review's verdict and body, and the line comment with its
+  file and line
+
+### Requirement: A long thread is cut to its newest comments
+
+Each comment that *An answer-only run gets its item's comments* gives the worker, and the mention's
+words, SHALL be cut to the first 1,000 characters. The oldest comments SHALL then be left out until
+the rest hold at most 8,000 characters, a limit that counts neither the item's body nor the
+mention's words. For a mention in a line comment, the comments of its own thread SHALL be the last
+left out.
+
+#### Scenario: Old comments are left out and counted
+
+- **WHEN** someone with write access mentions the Igor on an issue whose other comments, each cut to
+  1,000 characters, hold 20,000 characters
+- **THEN** the run's worker is given the newest of them that together hold at most 8,000 characters,
+  oldest first, and is told how many older ones were left out
+
+#### Scenario: A long body takes no room from the comments
+
+- **WHEN** someone with write access mentions the Igor on an issue whose body holds 8,000
+  characters, and whose other comments hold 5,000, none longer than 1,000
+- **THEN** the run's worker is given all of those comments whole
+
+#### Scenario: A line comment's thread outlasts newer comments
+
+- **WHEN** someone with write access mentions the Igor in a line comment's thread that holds 3,000
+  characters, no comment longer than 1,000, and newer comments elsewhere on the pull request hold
+  more than 8,000
+- **THEN** the run's worker is given every other comment of that thread
+
+### Requirement: The worker is told what was cut or left out
+
+Where *A long thread is cut to its newest comments* shortens the mention's words or a comment, or
+leaves comments out, an answer-only run's worker SHALL be told which texts were shortened, each with
+a link to the whole, and how many comments were left out.
+
+#### Scenario: A long comment is cut, and the worker is told
+
+- **WHEN** someone with write access mentions the Igor on an issue where another comment holds 1,500
+  characters
+- **THEN** the run's worker is given that comment's first 1,000 characters and its link, and is told
+  that it was cut
+
+### Requirement: A mention's item is read for its comments and any stop
+
+Each cycle, for each unanswered mention the role would handle that no run is answering, the mentions
+source SHALL read the item's comments, a pull request's reviews and line comments included, and the
+label changes that can also show a `work-claiming` stop on the item. Where any of these reads fails,
+the read of the item's comments SHALL count as failed, whatever cause would hold the mention, since
+the source then cannot tell whether a stop holds it.
+
+#### Scenario: A failed read of the comments leaves the mention waiting
+
+- **WHEN** a cycle's read of the comments of a mention's item fails
+- **THEN** no run starts for the mention and nothing is posted, and it waits, so the next cycle
+  reads the comments again
+
+#### Scenario: A failed read of the comments posts no wait reply
+
+- **WHEN** the role's `conversation_share` is spent, and a cycle's read of the comments of a
+  mention's item fails
+- **THEN** no reply says that the mention waits, since the item may be stopped
+
+#### Scenario: A failed read of the reviews leaves the mention waiting
+
+- **WHEN** a cycle reads the comments on a pull request, and its read of the reviews fails
+- **THEN** a mention there is not handed on, and it waits
+
+#### Scenario: No new run starts while the item stays unreadable
+
+- **WHEN** an answer-only run's read of its item for a stop, just before posting, fails, and every
+  later read of that item for a stop fails too
+- **THEN** the mention waits, no further run starts for it, and it is released after 24 hours of
+  failed reads
+
 ### Requirement: An answer-only run gets an issue from another repository only as a link unless that repository is public
 
 Where an answer-only run would draw on an issue in a repository other than the one its reply is
@@ -1140,8 +1253,7 @@ count as not public.
 
 ### Requirement: A requester's words are ingested content
 
-A mention's text, and the text of a person's reply in its thread, SHALL reach the worker as content
-ingested from a surface, under `task-execution`'s *The worker receives standing instructions and
+A mention's text SHALL reach the worker as content ingested from a surface, under `task-execution`'s *The worker receives standing instructions and
 the normalized item*. The words SHALL grant no authority; only the requester's authority, read from
 the surface, does. A reply to a mention SHALL be posted as `surface-adapter`'s *A reply or issue a
 tracker adapter posts notifies nobody* says, so injected words cannot make the Igor ping someone.
