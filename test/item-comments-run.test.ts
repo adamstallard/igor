@@ -704,6 +704,7 @@ describe('the record of what triage turned down', () => {
   const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
   const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
 
+  // @scenario work-triage: A deferral past the limit is forgotten
   it('gives way to 500 others that changed later, by the handoff or the newest verdict, whichever is later', () => {
     const others = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`o${i}`, handoff(days(i === 0 ? 30 : 1))]))
     const kept = (record: ItemRecord): boolean => item.id in prune({ items: { [item.id]: record, ...others } }).items

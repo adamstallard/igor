@@ -117,13 +117,14 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       only what the cycle had read, so store with it the link and time of the last comment the cycle
       read on the item. Store the time of the verdict too.
 
-      Where the item has no record in `deferred.json`, as when that change defers it, write a record
-      with no handoff and only this verdict. A new handoff replaces the whole record, every role's
-      verdict included. While a role has a verdict on the item, that verdict alone defers the item
-      for the role, and the handoff before it no longer counts. Have `prune` drop no
-      record for its age. Past 500 records it keeps the 500 that changed last, by handoff or
-      verdict. Write the records once per cycle,
-      in the step that saves the watermarks, and not in a preview
+      An item can have no record in `deferred.json`, because the change
+      `defer-a-closed-pull-request` defers an item for its closed pull request and stores nothing
+      about it. Then write a record with no handoff and only this verdict. A new handoff replaces
+      the whole record, every role's verdict included. While a role has a verdict on the item, that
+      verdict alone decides whether the item goes to the role's triage, and the handoff before it no
+      longer does. Have `prune` follow *The record of deferrals has a limit of 500 items*. Store a
+      cycle's verdicts together, in the step that saves how far discovery has read, and not in a
+      preview
 
       *Only a later handoff keeps an open pull request from being updated*: for an item whose open
       pull request by this Igor needs an update, have `dropDeferred` leave the verdicts aside and

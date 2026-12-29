@@ -29,8 +29,8 @@ item* says, or when any role hands the item back again, which defers it anew.
 
 #### Scenario: A forgotten no costs one call
 
-- **WHEN** the record that triage turned an answered item down is lost, as where 500 other
-  items were recorded since and the record of deferrals holds no more than 500 items
+- **WHEN** triage turned an answered item down, and that verdict is lost from the record of
+  deferrals while the handoff before it is kept
 - **THEN** the item goes to triage again, and nothing is posted on it where triage turns it down again
 
 #### Scenario: A failed call turns nothing down
@@ -116,6 +116,18 @@ is not re-worked until something answers*.
 - **WHEN** the Igor hands back a conflict on its open pull request for an item
 - **THEN** it does not try to update the pull request again until something answers that handoff
 
+### Requirement: The record of deferrals has a limit of 500 items
+
+The record of deferrals SHALL hold at most 500 items. Where one more would exceed that, it SHALL drop
+the item whose last handoff or verdict came longest ago. While it holds 500 items or fewer it SHALL
+drop none, however old.
+
+#### Scenario: A deferral past the limit is forgotten
+
+- **WHEN** the record holds 500 items, and an item that it doesn't hold is handed back
+- **THEN** the record holds the item just handed back, and no longer the one whose last handoff or
+  verdict came longest ago
+
 ### Requirement: A failed read of the record of deferrals fails the cycle
 
 Where a cycle's request for the record of deferrals fails, the cycle SHALL fail with a reason that
@@ -126,7 +138,9 @@ no failure here. `igor run --claim` SHALL still work the item a person names.
 #### Scenario: A cycle that can't read the record
 
 - **WHEN** GitHub answers a cycle's request for the record with a server error
-- **THEN** the cycle works no item, not even one handed over by label, and the record stays as it was
+- **THEN** the cycle fails with a reason that names the record, and works no item, not even one handed
+  over by label
+- **AND** the record stays as it was
 - **AND** a later cycle that can read the record goes on as usual
 
 #### Scenario: A handoff made while the record can't be read
