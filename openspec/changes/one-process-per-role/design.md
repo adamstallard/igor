@@ -443,8 +443,10 @@ violation in it:
   #140 (`directed-interaction`), #257 (`mention-work`) and #150 (`follow-the-two-gate-workflow`)
   modify none of the requirements that this change modifies, so they have no copy to keep in step
   with it.
-- **This change archives after #171 and #175.** Its `seat-budget` delta waits for #171 (decision
-  27). Task 6.12 lists the eighteen of #175's requirements that are written for the role's one
+- **This change archives after #171 and #175, and once #220's code is on `main`.** Task 6.13 changes
+  #220's visibility guard, which lets go of items less visible than the lore store, so it cannot be
+  done before that code is there. The `seat-budget` delta waits for #171 (decision 27). Task 6.12
+  lists the eighteen of #175's requirements that are written for the role's one
   worker user. Once #175 is on `main`, this change adds `MODIFIED` copies of them that cover every
   slot user. The two changes agree on where a worker may run: each states properties that any
   worker must meet, and requires worker users only for workers on the process's host.
