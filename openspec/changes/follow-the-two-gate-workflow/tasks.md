@@ -378,7 +378,10 @@ Code is cited by file and name; line numbers drift.
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
 - [ ] 10.4 *A writer's reply of "build" starts the build of a spec merged unapproved*,
-      *Which reply says "build"* and
+      *Which reply says "build"*,
+      *A reply of "build" that names the Igor is not also handled as a mention*,
+      *The comment a build starts from is logged first*,
+      *A mention that is no reply of "build" gets no pickup of a merged spec's item* and
       *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment posted on
       the item after the notice starts the build only where it says "build" and its author is not a `Bot`
       account and has write access, read by the permission read of task 4.1. To tell that it says
@@ -387,16 +390,32 @@ Code is cited by file and name; line numbers drift.
       `isGoAhead` use that helper too, and what they read must not change. So give the helper an option that only
       the new function turns on. With it, quotation marks around the word are ignored, and the word
       in a code span is accepted whatever text comes after the span. The new function looks only for the word at the
-      comment's opening. `isStop` also reads a name after
-      the word, to see which Igor a stop is for. The new function reads none. A comment that opens with a mention does not say
-      "build". Read each comment's text as the cycle finds it. A comment that starts the build makes the
+      comment's opening, after skipping each mention of the Igor that opens the comment, with the
+      punctuation after it. Find those mentions with the code #140's change builds for its *What counts as a
+      mention of the Igor*, and skip a `[bot]` after the name. A name after "build"
+      makes no difference, though `isStop` reads a name after "stop" to see which Igor the stop is for. A mention of anyone else is not skipped, so a
+      comment it opens does not say "build". Read each comment's text as the cycle finds it. A comment that starts the build makes the
       next run phase two, on a fresh branch from the merged artifact's base branch, implementing
       the merged change's tasks. A comment that `work-claiming`'s stop check reads as a stop is
       left to that check, which stops the item, and is never counted as a reply of "build".
       An edit to the item's title or body starts nothing. A label edit starts
       the build only where it is the hand-over that 10.3 reads. Any other comment leaves the
-      item deferred with no triage call, except an answer to a later handoff on the item (10.6). A mention is
-      still answered by the code that answers mentions. *`igor run --claim` is the go for a spec merged
+      item deferred with no triage call, with two exceptions. An answer to a later handoff on the item is read
+      as 10.6 has it. A comment that mentions
+      the Igor and does not say "build" goes to the code that answers mentions, which starts no work on the
+      item for it while the item waits on the notice.
+
+      In the mentions source, pass over a comment that says "build" and was made after the notice and before
+      a build opened its pull request: post nothing about it, hand nothing on, and remove it from the stored
+      set of waiting mentions if it is there. Where a read this needs fails, hand the mention on to nothing in that cycle, and leave the
+      set of waiting mentions as it was.
+
+      Whenever a comment starts phase two, whether it names the Igor or not, the run writes a row to
+      the execution log before its worker starts, holding the comment's id. Give that row a kind of its
+      own, and have the code that counts runs skip the row. The mentions source passes over a comment that such a row names. Where the write fails, the run
+      starts no worker and ends without publishing, which task 13.72 counts as an unfinished end.
+
+      *`igor run --claim` is the go for a spec merged
       unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers the
       notice. Read that claim with the code #141's change builds for its *A run of `igor run --claim` answers
       its item's close*, with one difference: only a claim that `igor run --claim` posted counts, so
@@ -1275,7 +1294,7 @@ Code is cited by file and name; line numbers drift.
       #242's code is on `main`. A test for its scenario
 - [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
-      without findings, or that 13.25 ends because its run record's write failed or its
+      without findings, that 10.4 ends because the row naming the comment it started from could not be written, or that 13.25 ends because its run record's write failed or its
       pull request's state could not be read, naming that cause. Under `igor run` alone, a script that cannot run marks
       the row too, as the fourth cause. Before that run releases its claim, count
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
@@ -1354,7 +1373,7 @@ comment. By *Only a handoff that defers the item answers a mention whose run has
       ```
 
       ```text
-      <!-- igor:merged-spec-question -->
+      <!-- igor:merged-spec-notice -->
       ```
 - [ ] 14.5 The answer the worker ends phase two with (9.3, 13.32). The prompt asks for one of
       the two lines below as the last line of the worker's final message, the worker putting

@@ -2046,10 +2046,11 @@ close* has it.
 
 ### Requirement: A writer's reply of "build" starts the build of a spec merged unapproved
 
-Where a comment made after the merged-spec notice says "build", and its author has write access and is
-no `Bot` account, the item's next run SHALL be phase two, on the branch that *A spec pull request
-merged with its approval is built unasked* names. No other
-comment SHALL start the build or get a triage call, unless it answers a handoff the Igor posted there after the notice. A comment that mentions the Igor SHALL still be answered as a mention.
+A comment that says "build", in the text it has when a cycle reads it, SHALL make the item's next run
+phase two where it was made after the merged-spec notice, no build of the specification has opened its
+pull request, and its author has write access and is no `Bot` account. The branch is the one *A spec
+pull request merged with its approval is built unasked* names. Any other comment SHALL start nothing
+and get no triage call, unless it answers a later handoff on the item or mentions the Igor.
 
 #### Scenario: A reply of "build" from a person with write access starts the build
 
@@ -2065,12 +2066,6 @@ comment SHALL start the build or get a triage call, unless it answers a handoff 
   on"
 - **THEN** the item is not worked, no triage call is made on it, and the Igor posts
   no second notice
-
-#### Scenario: A mention is answered and starts no build
-
-- **WHEN** the merged-spec notice is on an item, and a person with write access then comments
-  "@igor-frontend what would this cost?", naming the Igor
-- **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
 
 #### Scenario: A reply of "build" counts after another reply
 
@@ -2088,13 +2083,19 @@ comment SHALL start the build or get a triage call, unless it answers a handoff 
 - **WHEN** a `Bot` account with write access replies "build" to the merged-spec notice
 - **THEN** the item is not worked
 
+#### Scenario: A comment edited to say "build" counts
+
+- **WHEN** a person with write access replies "not yet" after the notice, and later edits that comment
+  to say "build"
+- **THEN** the next cycle reads the comment as saying "build", and phase two starts
+
 ### Requirement: Which reply says "build"
 
-A comment says "build" where that is its first word, in any letter case. Emphasis marks, code marks and
-quotation marks around the word, and punctuation after it, SHALL make no difference. These SHALL NOT
-count: the word further on or struck through, "building", "rebuild", "build-time", and a comment that
-opens with a line quoted by `>`. Each cycle SHALL read every comment made after the merged-spec
-notice, in the text the comment has when that cycle reads it.
+A comment says "build" where that is its first word, in any letter case, once any mentions of the Igor that
+open it are skipped. Emphasis, code and quotation marks around the word, and
+punctuation after it or after such a mention, SHALL make no difference. A comment SHALL NOT say
+"build" where the word is struck through, comes further on, or follows a mention of anyone else. "Building", "rebuild" and
+"build-time" SHALL NOT count, nor SHALL a comment whose first line is quoted by `>`.
 
 #### Scenario: Marks around the word do not matter
 
@@ -2111,16 +2112,56 @@ notice, in the text the comment has when that cycle reads it.
 - **WHEN** a person with write access replies "Building this can wait" on the item
 - **THEN** the reply does not say "build", and the item keeps waiting
 
+#### Scenario: The word after a mention of somebody else does not count
+
+- **WHEN** the Igor is `igor-frontend`, and a person with write access replies "@igor-backend build" on
+  the item
+- **THEN** the reply does not say "build" to `igor-frontend`, and the item keeps waiting
+
 #### Scenario: A "build" beneath a quoted line does not count
 
 - **WHEN** a person with write access quotes the notice with `>` and writes "build" beneath the quote
 - **THEN** the reply does not say "build", and the item keeps waiting
 
-#### Scenario: A comment edited to say "build" counts
+### Requirement: A reply of "build" that names the Igor is not also handled as a mention
 
-- **WHEN** a person with write access replies "not yet" after the notice, and later edits that comment
-  to say "build"
-- **THEN** the next cycle reads the comment as saying "build", and phase two starts
+A comment that says "build", whoever wrote it, SHALL NOT be handled as a mention where it was made
+after the merged-spec notice and before a build of the specification opens its pull request. A waiting
+mention SHALL stop waiting once it is such a comment. Where a cycle cannot read whether a mention is
+one, it SHALL leave it untouched. This is an exception to #140's *A
+mention the role would handle* and #257's *A mention that may get work waits for triage even with
+answering off*.
+
+#### Scenario: A reply that names the Igor and says "build" gets one run
+
+- **WHEN** the merged-spec notice is on an item, and a person with write access then comments
+  "@igor-frontend build", naming the Igor
+- **THEN** the next run on the item is phase two
+- **AND** no run starts for the comment as a mention, before the build or after it
+
+### Requirement: The comment a build starts from is logged first
+
+Before its worker starts, a phase two that a comment started SHALL log which comment that was. Where
+that write fails, the run SHALL start no worker and SHALL end without publishing. Once logged, the comment SHALL NOT be handled as a mention, whatever its text becomes, an exception to #140's *A mention the role
+would handle*.
+
+#### Scenario: A comment edited after it started the build is no new mention
+
+- **WHEN** a reply of "build" has started phase two, and its author then edits it to
+  "@igor-frontend how is it going?", naming the Igor
+- **THEN** no run starts for that comment
+
+### Requirement: A mention that is no reply of "build" gets no pickup of a merged spec's item
+
+While an item waits on the merged-spec notice, with no later handoff on it, a mention on the item that
+is no reply of "build" SHALL be handled as #140 and #257 have it, save that it SHALL start no work on the
+item. This is an exception to #257's *A proceed on a mention's candidate names the work it gets*.
+
+#### Scenario: A mention is answered and starts no build
+
+- **WHEN** the merged-spec notice is on an item, and a person with write access then comments
+  "@igor-frontend what would this cost?", naming the Igor
+- **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
 
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 
@@ -3896,12 +3937,12 @@ Where the script fails, the loop SHALL record that in the execution log under th
 
 ### Requirement: Which causes make a run's end an unfinished end
 
-A run that ends without publishing while it holds its claim SHALL count as an *unfinished end*
-where:
+A run that ends without publishing while it holds its claim, with work to push or none, SHALL count as
+an *unfinished end* where:
 
 - its read ended without sending its report;
-- its run record could not be written or its pull request's state could not be read, whether or not
-  the run had work to push; or
+- its run record or its log of the comment it started from could not be written, or its pull request's
+  state could not be read; or
 - under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
   count, since `stuck-conditions` then stops the role's processes on that host from taking items.
 
