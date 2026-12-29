@@ -212,14 +212,22 @@ say not to go ahead or not yet, and that no answer makes an item outside the rol
 ### Requirement: The worker is told how to weigh an answer
 
 The worker's instructions SHALL say to read what an answer says about how to do the task as part of
-the item's description, and to change nothing where the answers say not to go ahead or not yet, save
-where *A person's go-ahead outranks an earlier no* applies.
+the item's description. In a run that starts new work on the item, they SHALL also say to change
+nothing where the answers, the newest counting most, say not to go ahead or not yet, save for a "no"
+that is outranked under *A person's go-ahead outranks an earlier no*.
 
 #### Scenario: The worker's instructions explain the marks
 
-- **WHEN** a worker is started on an item
+- **WHEN** a worker is started on new work on an item
 - **THEN** its system prompt explains the marks, says that an answer about how to do the task is part
   of the item's description, and says when to change nothing
+
+#### Scenario: An earlier no doesn't stop an update to an open pull request
+
+- **WHEN** a run resolves a conflict on the pull request the Igor has open for an item, and someone
+  answered "no" on the item before that pull request was opened
+- **THEN** the worker's instructions explain the marks, say that an answer about how to do the task
+  is part of the item's description, and leave out the instruction to change nothing after a "no"
 
 ### Requirement: A person's go-ahead outranks an earlier no
 
