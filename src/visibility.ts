@@ -14,11 +14,23 @@ export const isVisibility = (value: unknown): value is Visibility =>
  */
 export const mismatch = (store: Visibility, worked: Visibility): boolean => RANK[worked] < RANK[store]
 
+/** The changes that would cure a mismatch: each visibility the store, or the repository, could be given. */
+export function cureOf(repo: string, store: string, seen: { visibility: Visibility; storeVisibility: Visibility }): string {
+  const levels = Object.keys(RANK) as Visibility[]
+  const forStore = levels.filter((v) => !mismatch(v, seen.visibility))
+  const forRepo = levels.filter((v) => !mismatch(seen.storeVisibility, v))
+  return `making ${store} ${forStore.join(' or ')}, or ${repo} ${forRepo.join(' or ')}`
+}
+
 /** Reads one repository's visibility, or throws where GitHub gives none. */
 export type ReadVisibility = (repo: string) => Promise<Visibility>
 
 /** What one read came back with: a visibility, or why there is none, such as an outage, a refusal or a 404. */
 export type VisibilityRead = { visibility: Visibility } | { visibility?: undefined; error: unknown }
+
+/** Whether GitHub answered the read with a 404: the repository is gone, or the App cannot see it. */
+export const notFound = (read: VisibilityRead): boolean =>
+  read.visibility === undefined && (read.error as { status?: unknown } | undefined)?.status === 404
 
 /** What each repository's read came back with, looked up by name. Upper and lower case count as the same, as on GitHub. */
 export type VisibilityReads = (repo: string) => VisibilityRead
@@ -92,7 +104,7 @@ export async function checkStart(
     const got = reads(repo)
     if (got.visibility !== undefined) {
       if (mismatch(storeVisibility, got.visibility)) less.push(`${repo} is ${got.visibility}`)
-    } else if (!ownNames.has(repo.toLowerCase()) && (got.error as { status?: unknown } | undefined)?.status === 404) {
+    } else if (!ownNames.has(repo.toLowerCase()) && notFound(got)) {
       if (mismatch(storeVisibility, 'internal')) {
         less.push(`${repo}, which only another role's sources name, is not public: GitHub answered its read with a 404`)
       }

@@ -4,6 +4,7 @@ import type { Gate } from '../src/budget.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+import { stubGuard } from './support/guard.js'
 
 /** The state branch, in memory, so the watermark one cycle saves is the one the next reads. */
 const stored = vi.hoisted(() => new Map<string, unknown>())
@@ -61,7 +62,7 @@ function deps(found: Candidate[], claim: (c: Candidate) => Promise<boolean> = as
       changes: async () => [], release: async () => {},
     }),
   }
-  return { tracker, codeHost, trees, destination: 'o/lore' }
+  return { tracker, codeHost, trees, destination: 'o/lore', guard: stubGuard() }
 }
 
 describe('an item triaged to proceed and never taken', () => {

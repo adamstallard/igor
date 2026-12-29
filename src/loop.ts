@@ -2,14 +2,15 @@ import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, 
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
-  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
-  waitingMarker, waitingNotice,
+  CATCH_UP_MARKER, checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
+  WAITING_MARKER, waitingMarker, waitingNotice,
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
-import { handOffFrom, type HandoffReason } from './handoff.js'
+import { clearCured, lookAt, mismatchIn, openConditions, stillOpen, unreadIn, type Guard, type Standing } from './guard.js'
+import { handOffFrom, MISMATCH_MARKER, mismatchHandoff, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
@@ -17,9 +18,11 @@ import {
   advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
-import { isStop } from './signals.js'
+import { isGoAhead, isStop } from './signals.js'
 import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
+import { SWEEP_AFTER_MS } from './sweep.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
+import { notFound } from './visibility.js'
 
 /**
  * One claimed item, start to finish.
@@ -749,6 +752,8 @@ export function broughtCurrentNote(role: Role, ref: string, url: string, base: s
 export interface CycleDeps extends ItemDeps {
   /** Repository holding the state branch — the lore destination, not the worked repository. */
   destination: string
+  /** Keeps a repository less visible than `destination` from being worked. */
+  guard: Guard
 }
 
 export interface CycleCandidate {
@@ -764,6 +769,10 @@ export interface CycleCandidate {
   handedOverAt?: string
   /** For a handed-over item stopped while nothing was running: the stop to answer. */
   stop?: ClaimVerdict
+  /** For an item to let go of: a comment there already says why, so only the label is left to remove. */
+  said?: boolean
+  /** On an untriaged item: its source's watermark stays behind it, even where the cycle decided newer items. */
+  held?: true
 }
 
 export interface CycleReport {
@@ -829,6 +838,18 @@ export interface CycleReport {
    * the label and gets a receipt, so a label on an item always means it is handed over.
    */
   stopped: CycleCandidate[]
+  /**
+   * Items carrying this Igor's label in a repository less visible than the lore store, with no run
+   * of this Igor active on them. The function `letGo` posts why, unless `said`, and removes the label.
+   */
+  letGo: CycleCandidate[]
+  /**
+   * One sentence for each visibility read GitHub did not answer. The cycle leaves untriaged the
+   * candidates of each such repository, and every candidate where the store's read is one of them.
+   */
+  unread: string[]
+  /** The conditions open on repositories less visible than the lore store. */
+  mismatched: Condition[]
   /**
    * When the cycle began reading its items. A claim the cycle makes later scans for stops from
    * here, so a stop said while the cycle worked other items is seen; a stop said earlier was the
@@ -901,6 +922,9 @@ const NO_CREDENTIAL = "the chosen seat's credential could not be read"
 /** And where the cycle's own cap on model calls was reached before the candidate was. */
 const OVER_LIMIT = "this cycle's triage limit was reached first"
 
+/** Where GitHub gave no visibility for the item's repository or for the lore store. */
+export const UNTRIAGED_UNREAD = 'a visibility read was not answered'
+
 /** Where a condition stopped the role: the key that stopped it is in the cycle's `condition`. */
 export const UNTRIAGED_CONDITION = 'a condition on this role stopped it before triage'
 
@@ -936,6 +960,9 @@ export async function planCycle(
     toClaim: [],
     waiting: [],
     stopped: [],
+    letGo: [],
+    unread: [],
+    mismatched: [],
     toCatchUp: [],
     triageCostUsd: 0,
     triageCostUnreported: 0,
@@ -957,6 +984,46 @@ export async function planCycle(
     report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
   }
 
+  // Before anything decides about an item: a repository less visible than the lore store is not
+  // worked, because a cycle and a run record its content in the store, where people who may not read
+  // that repository could read it.
+  const { guard } = deps
+  const open = await guard.conditions()
+  const sourceRepos = role.sources.map((s) => s.repo)
+  const handed = holding === undefined ? [] : await readHandedOver(deps.tracker, sourceRepos, holding, report)
+  const found = [
+    ...results.flatMap((r) => r.candidates.map((c) => ({ repo: c.repo, source: r.key }))),
+    ...handed.map((c) => ({ repo: c.repo })),
+  ]
+  const look = await lookAt(guard, [...found.map((f) => f.repo), ...open.map((c) => c.scope.name)])
+  // An item handed over in a repository no source names is found in two cases: a source's query
+  // returned it, or its repository has an open condition, and is then searched for the label. A
+  // repository this App cannot see is not searched.
+  const seen = open.map((c) => c.scope.name).filter((repo) => !notFound(look.of(repo)))
+  const named = new Set(sourceRepos.map((repo) => repo.toLowerCase()))
+  if (holding !== undefined) {
+    const elsewhere = seen.filter((repo) => !named.has(repo.toLowerCase()))
+    handed.push(...(await readHandedOver(deps.tracker, elsewhere, holding, report)))
+    const returned = results.flatMap((r) => r.candidates)
+    handed.push(...returned.filter((c) => c.holders.includes(holding.holder) && look.standing(c.repo) !== 'works'))
+  }
+  report.unread = unreadIn(guard, look, [...found.map((f) => f.repo), ...seen])
+  report.mismatched = stillOpen(guard, look, open)
+  if (options.preview !== true) {
+    try {
+      await clearCured(guard, look, open)
+      report.mismatched = await openConditions(guard, look, found, report.mismatched)
+    } catch (error) {
+      report.failures.push(`could not record the visibility conditions: ${why(error)}`)
+    }
+  }
+  const mismatchedIds = new Set<string>()
+  const skipMismatched = (candidate: Candidate): void => {
+    if (mismatchedIds.has(candidate.id)) return
+    mismatchedIds.add(candidate.id)
+    report.skipped.push({ candidate, reason: mismatchIn(guard, look, candidate.repo), stage: 'visibility' })
+  }
+
   const survivors: Candidate[] = []
   // Read over everything the query returned rather than over what the watermark let through.
   // A base moving does not touch the item it came from — `main` advanced eight commits under
@@ -968,6 +1035,9 @@ export async function planCycle(
     for (const candidate of result.candidates) {
       const artifact = staleOwnArtifact(candidate, options.identity)
       if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
+      // Not recorded as skipped here: this list holds every item the query returns, so an item
+      // nobody updated would be recorded again each cycle. An updated one is recorded below.
+      if (look.standing(candidate.repo) !== 'works') continue
       if (catchingUp.has(candidate.id)) continue
       catchingUp.add(candidate.id)
       report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
@@ -978,7 +1048,15 @@ export async function planCycle(
         ? result.fresh
         : freshCandidates(result.candidates, undefined, now, options.sinceDays)
 
-    const screened = screen(role.lane, fresh, options.identity, holding)
+    const workable: Candidate[] = []
+    for (const candidate of fresh) {
+      const standing = look.standing(candidate.repo)
+      if (standing === 'works') workable.push(candidate)
+      else if (standing === 'mismatch') skipMismatched(candidate)
+      else report.untriaged.push({ candidate, reason: UNTRIAGED_UNREAD, held: true })
+    }
+
+    const screened = screen(role.lane, workable, options.identity, holding)
     const counts = countStages(screened)
     report.returned += result.returned
     report.fresh += fresh.length
@@ -998,13 +1076,18 @@ export async function planCycle(
   // with no lane and no triage: the person exercised their own judgement, which is what those
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
-    const { directed, waiting, stopped } = await findDirected(deps.tracker, role, options.identity, holding, report)
+    const { directed, waiting, stopped, letGo } = await findDirected(
+      deps.tracker, handed, role, options.identity, holding, report, look.standing, now,
+    )
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
     const notCaughtUp = (c: CycleCandidate): boolean => !catchingUp.has(c.candidate.id)
     report.toClaim.push(...directed.filter(notCaughtUp))
     report.waiting.push(...waiting.filter(notCaughtUp))
     report.stopped.push(...stopped)
+    report.letGo.push(...letGo)
+    // An item that already says why the Igor let go was recorded when that was posted.
+    for (const { candidate, said } of letGo) if (said !== true) skipMismatched(candidate)
     for (let i = survivors.length - 1; i >= 0; i -= 1) {
       if (taken.has(survivors[i]!.id)) survivors.splice(i, 1)
     }
@@ -1210,7 +1293,7 @@ export async function planCycle(
         const unexamined = new Set([
           ...held,
           ...report.untriaged
-            .filter((u) => instant(u.candidate.updatedAt) > decided)
+            .filter((u) => u.held === true || instant(u.candidate.updatedAt) > decided)
             .map((u) => u.candidate.id),
         ])
         return heldBelow([result], unexamined)
@@ -1486,100 +1569,235 @@ export async function dropStopped(
 }
 
 /**
- * Items whose holder field a person set to this Igor, read from the tracker each cycle.
+ * The open items in `repos` whose holder field names this Igor. A search that fails is reported and
+ * leaves that repository's items to the next cycle; it never ends the cycle.
+ */
+export async function readHandedOver(
+  tracker: Tracker,
+  repos: readonly string[],
+  holding: Holding,
+  report: Pick<CycleReport, 'failures'>,
+): Promise<Candidate[]> {
+  const out: Candidate[] = []
+  for (const repo of new Set(repos)) {
+    try {
+      out.push(...(await tracker.directed(repo)))
+    } catch (error) {
+      report.failures.push(`${repo}: could not look for items handed to ${holding.holder}: ${why(error)}`)
+    }
+  }
+  return out
+}
+
+/** What an item of a less visible repository that carries this Igor's label is owed. */
+interface Owed {
+  /** A stop nobody answered: the item gets its receipt instead of the handoff. */
+  stop?: ClaimVerdict
+  /** The item already says why the Igor let go, in the handoff or in a stop's receipt. */
+  said: boolean
+  /** The item already says that the label could not be taken off. */
+  held: boolean
+}
+
+/**
+ * Reads what an item of a less visible repository is owed: undefined where this Igor's label is off,
+ * or where a run of this Igor may be active on the item. The exception is a stop on an item a person
+ * handed over, which is owed its receipt during a run too.
+ *
+ * The run can belong to another process, such as an `igor run` beside a `serve`, so only the item
+ * shows it. A run starts by setting the label or posting a claim message, and ends by removing the
+ * label. So a run counts as active from its start until this Igor removes the label or posts
+ * something other than a claim message or a waiting notice. A process that died does neither, so a start older than `SWEEP_AFTER_MS`, longer
+ * than any run lasts, no longer counts.
+ */
+async function owedAtMismatch(
+  tracker: Tracker,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  now: number,
+): Promise<Owed | undefined> {
+  const setting = await tracker.holderSetBy(candidate)
+  if (setting === undefined) return undefined
+  const set = Date.parse(setting.at)
+  // Reaches back before the label was set: where a person took the label off and put it back during
+  // a run, the run's claim message is older than the label.
+  const from = new Date(Math.min(set, now - SWEEP_AFTER_MS)).toISOString()
+  const all = await tracker.commentsSince(candidate, from)
+  const spoken = notBefore(all, setting.at)
+  const mine = (c: Comment, marker: string): boolean => c.author === identity && c.body.includes(marker)
+  const claims = (c: Comment): boolean => mine(c, CLAIM_MARKER) || mine(c, CATCH_UP_MARKER)
+
+  const last = all.filter((c) => c.author === identity && !c.body.includes(WAITING_MARKER)).at(-1)
+  const lastAt = last === undefined ? Number.NEGATIVE_INFINITY : Date.parse(last.at)
+  // A claim sets the label first and posts its message after, so a label newer than this Igor's
+  // last comment is a claim whose message is still to come.
+  const startedAt = setting.self && lastAt < set ? set : last !== undefined && claims(last) ? lastAt : undefined
+  const releasedAt = setting.releasedAt === undefined ? Number.NEGATIVE_INFINITY : Date.parse(setting.releasedAt)
+  const active = startedAt !== undefined && startedAt > releasedAt && now - startedAt < SWEEP_AFTER_MS
+  // The run answers any stop itself. On an item a person handed over, a stop is answered below
+  // whether or not a run is active, as `findDirected` answers one in a repository Igor may work.
+  if (active && setting.self) return undefined
+
+  const latest = latestStop(spoken, identity)
+  // Where this Igor set the label, a stop is over once somebody said to go ahead, or once this Igor
+  // claimed the item again after the cooldown. Where a person set it, a stop ends that hand-over,
+  // and only the person removing the label and adding it again makes a new one.
+  const cooled = latest === undefined ? 0 : Date.parse(latest.at) + role.cooldownMinutes * 60_000
+  const lifted = setting.self && latest !== undefined && spoken.slice(spoken.indexOf(latest) + 1).some(
+    (c) =>
+      (claims(c) && Date.parse(c.at) >= cooled) ||
+      (c.author !== identity && !isStop(c.body, identity, c.accounts) && isGoAhead(c.body, identity, c.accounts)),
+  )
+  const stop = lifted ? undefined : latest
+  // The last comment saying that this Igor let go. A claim after it makes it out of date, and a
+  // `stillHeld` comment after it already says that the label stayed on.
+  const released = spoken.filter((c) => mine(c, MISMATCH_MARKER) || mine(c, RECEIPT_MARKER)).at(-1)
+  const since = released === undefined ? [] : spoken.slice(spoken.indexOf(released) + 1)
+  const said = released !== undefined && !since.some(claims)
+  const held = said && since.some((c) => mine(c, stillHeld(role)))
+  if (stop !== undefined && !receiptedStop(spoken, stop, identity)) return { stop: verdictOf(stop), said: false, held }
+  if (active) return undefined
+  return { said, held }
+}
+
+/**
+ * Lets go of an item at a visibility mismatch: the handoff, then the release.
+ *
+ * It reads the item again first. The cycle found the item before its triage, and a stop or a
+ * removed label since then changes what the item is owed.
+ *
+ * Unlike `handOff`, it releases only once the handoff is on the item, and throws where the post
+ * failed: a later cycle finds the item by its label and tries again.
+ */
+export async function letGo(
+  tracker: Tracker,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  now: number = Date.now(),
+): Promise<void> {
+  const owed = await owedAtMismatch(tracker, candidate, role, identity, now)
+  if (owed === undefined) return
+  if (owed.stop !== undefined) return honourIdleStop(tracker, candidate, role, identity, owed.stop)
+  if (!owed.said) await tracker.report(candidate, mismatchHandoff(role, candidate, identity))
+  const released = await tracker.release(candidate, identity).catch(() => false)
+  if (!released && !owed.held) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
+}
+
+/** Whether a receipt of this Igor's stands at or after the stop. A notice or a claim does not answer one. */
+const receiptedStop = (spoken: readonly Comment[], stop: Comment, identity: string): boolean =>
+  spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
+
+const verdictOf = (stop: Comment): ClaimVerdict => ({
+  status: 'stopped',
+  ...(stop.author === '' ? {} : { by: stop.author }),
+  at: stop.at,
+  reason: stop.body.trim().slice(0, 500),
+})
+
+const stoppedIdle = (stop: ClaimVerdict): string => `stopped by ${stop.by ?? 'somebody'} while nothing was running`
+
+/**
+ * What to do about the items `readHandedOver` found, read from the tracker each cycle.
  *
  * `directed` is what this Igor should claim now, without the settle interval. An item counts
- * only where a person, not this Igor, last set the field, and this Igor has said nothing on it
- * since apart from a waiting notice: so a person's hand-over is answered once, an Igor's own
- * leftover label is not mistaken for one, and a hand-over after a stop is a go-ahead that skips
- * the cooldown. A stop posted after the hand-over still holds it.
+ * only where a person, not this Igor, last set the field, and this Igor has posted no claim
+ * message since: so a person's hand-over is answered once, an Igor's own leftover label is not
+ * mistaken for one, and a hand-over after a stop is a go-ahead that skips the cooldown. A stop
+ * posted after the hand-over cancels it.
  *
  * `waiting` is what a person handed to this Igor while another Igor holds it, where no notice
  * about those holders has been posted since.
+ *
+ * `letGo` is every item of a repository less visible than the lore store, whoever set the field,
+ * with no run of this Igor active on it.
+ *
+ * `stopped` is every item with a stop that has no receipt, in a less visible repository too. Where
+ * GitHub did not give a visibility, a stop is the only thing acted on.
  *
  * A read that fails leaves its item to the next cycle and is reported; it never ends the cycle.
  */
 export async function findDirected(
   tracker: Tracker,
+  handed: readonly Candidate[],
   role: Role,
   identity: string,
   holding: Holding,
   report: Pick<CycleReport, 'failures'>,
-): Promise<{ directed: CycleCandidate[]; waiting: CycleCandidate[]; stopped: CycleCandidate[] }> {
+  standing: (repo: string) => Standing,
+  now: number,
+): Promise<Record<'directed' | 'waiting' | 'stopped' | 'letGo', CycleCandidate[]>> {
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
   const stopped: CycleCandidate[] = []
+  const letGo: CycleCandidate[] = []
   const seen = new Set<string>()
-  for (const repo of new Set(role.sources.map((s) => s.repo))) {
-    let found: Candidate[]
+  for (const candidate of handed) {
+    if (seen.has(candidate.id) || candidate.state === 'closed') continue
+    seen.add(candidate.id)
     try {
-      found = await tracker.directed(repo)
-    } catch (error) {
-      report.failures.push(`${repo}: could not look for items handed to ${holding.holder}: ${why(error)}`)
-      continue
-    }
-    for (const candidate of found) {
-      if (seen.has(candidate.id) || candidate.state === 'closed') continue
-      seen.add(candidate.id)
-      try {
-        const setting = await tracker.holderSetBy(candidate)
-        if (setting === undefined || setting.self) continue
-        // Created since the hand-over, not merely edited since it, which is all `since` asks
-        // of a surface that filters on the edit time.
-        const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
-        // A stop since the hand-over cancels it, and a label on an item always means it is handed
-        // over, so a stop no run of this Igor answered takes the label off. Only a receipt at or
-        // after the stop answers it: a notice or a claim after a stop is not its answer.
-        const stop = latestStop(spoken, identity)
-        const receipted =
-          stop !== undefined &&
-          spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
-        if (stop !== undefined && !receipted) {
-          stopped.push({
-            candidate,
-            reason: `stopped by ${stop.author || 'somebody'} while nothing was running`,
-            stop: { status: 'stopped', ...(stop.author === '' ? {} : { by: stop.author }), at: stop.at, reason: stop.body.trim().slice(0, 500) },
-          })
-          continue
+      const here = standing(candidate.repo)
+      if (here === 'mismatch') {
+        const owed = await owedAtMismatch(tracker, candidate, role, identity, now)
+        if (owed?.stop !== undefined) stopped.push({ candidate, reason: stoppedIdle(owed.stop), stop: owed.stop })
+        else if (owed !== undefined) {
+          letGo.push({ candidate, reason: `${candidate.repo} is less visible than the lore store`, said: owed.said })
         }
-        const others = candidate.holders.filter((h) => h !== holding.holder)
-        if (others.length > 0) {
-          const marker = waitingMarker(others)
-          if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
-            waiting.push({
-              candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
-            })
-          }
-          continue
-        }
-        // Only a claim answers a hand-over: not a waiting notice, and not the claim a catch-up
-        // of the Igor's own pull request makes.
-        const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
-        // A stop answered with a receipt still cancels the hand-over, lifted later or not: only a
-        // new hand-over, the label removed and added again, restores it.
-        const cancelled = stop !== undefined
-        if (answered || cancelled) continue
-        // Work already in flight, even this Igor's own: the hand-over waits for it to close,
-        // and says so once. The marker keeps the notice from answering the hand-over.
-        const work = candidate.inFlight
-        if (work !== undefined) {
-          if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
-            waiting.push({
-              candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
-            })
-          }
-          continue
-        }
-        if (universalSkip(candidate, identity, holding) !== undefined) continue
-        directed.push({
-          candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
-        })
-      } catch (error) {
-        report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
+        continue
       }
+      const setting = await tracker.holderSetBy(candidate)
+      if (setting === undefined || setting.self) continue
+      // Filtered by creation time, because `since` can also return an older comment that was
+      // edited after the hand-over.
+      const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
+      // A stop since the hand-over cancels it, so where no run of this Igor answered the stop, the
+      // label comes off: left on, it would still look like a hand-over. Only a receipt at or
+      // after the stop answers it: a notice or a claim after a stop is not its answer.
+      const stop = latestStop(spoken, identity)
+      if (stop !== undefined && !receiptedStop(spoken, stop, identity)) {
+        const verdict = verdictOf(stop)
+        stopped.push({ candidate, reason: stoppedIdle(verdict), stop: verdict })
+        continue
+      }
+      if (here === 'unread') continue
+      const others = candidate.holders.filter((h) => h !== holding.holder)
+      if (others.length > 0) {
+        const marker = waitingMarker(others)
+        if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
+          waiting.push({
+            candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
+          })
+        }
+        continue
+      }
+      // Only a claim answers a hand-over: not a waiting notice, and not the claim a catch-up
+      // of the Igor's own pull request makes.
+      const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
+      // A stop answered with a receipt still cancels the hand-over, lifted later or not: only a
+      // new hand-over, the label removed and added again, restores it.
+      const cancelled = stop !== undefined
+      if (answered || cancelled) continue
+      // Work already in flight, even this Igor's own: the hand-over waits for it to close,
+      // and says so once: the marker shows that the notice is already there.
+      const work = candidate.inFlight
+      if (work !== undefined) {
+        if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
+          waiting.push({
+            candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
+          })
+        }
+        continue
+      }
+      if (universalSkip(candidate, identity, holding) !== undefined) continue
+      directed.push({
+        candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+      })
+    } catch (error) {
+      report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
     }
   }
-  return { directed, waiting, stopped }
+  return { directed, waiting, stopped, letGo }
 }
 
 /**
@@ -1629,6 +1847,7 @@ export async function recordDecisions(
     report.failures.length === 0 &&
     report.toCatchUp.length === 0 &&
     report.condition === undefined &&
+    !report.skipped.some((s) => s.stage === 'visibility') &&
     !report.toClaim.some((c) => c.directed === true)
   ) return
   await write(
@@ -1664,7 +1883,10 @@ export async function recordDecisions(
       ...(report.triageCostUnreported > 0 ? { triageCostUnreported: report.triageCostUnreported } : {}),
       ...(report.triageSeat === undefined ? {} : { seat: report.triageSeat }),
       decisions: [
-        ...report.skipped.map((s) => ({ item: s.candidate.id, stage: s.stage, outcome: 'skip', reason: s.reason })),
+        // A skip for visibility says no more than that: its reason is for the terminal.
+        ...report.skipped.map((s) => ({
+          item: s.candidate.id, stage: s.stage, outcome: 'skip', ...(s.stage === 'visibility' ? {} : { reason: s.reason }),
+        })),
         // A catch-up is decided at the universal stage and reaches neither of the other two
         // lists, so without this it is the one decision a cycle makes and never records —
         // and the skip ratio the record exists to make determinable would be short by it.

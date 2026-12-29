@@ -120,6 +120,8 @@ export interface HolderSetting {
   self: boolean
   by: string
   at: string
+  /** When this Igor last took itself out of the field, however often it has been put back since. */
+  releasedAt?: string
 }
 
 export interface Source {

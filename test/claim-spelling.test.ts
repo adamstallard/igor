@@ -18,7 +18,7 @@ vi.mock('../src/app.js', async (a) => ({
   ...(await a<object>()),
   startApp: async () => ({ warnings: [], account: { login: 'igor-web[bot]', id: 7 }, tokens: { token: async () => 't', permissions: {} } }),
 }))
-vi.mock('../src/wiring.js', async () => ({ wire: async () => ({ gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {} }) }))
+vi.mock('../src/wiring.js', async () => ({ wire: async () => ({ gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {}, guard: { store: 'acme/lore', role: 'web', read: async () => 'public', conditions: async () => [], append: async () => {} } }) }))
 vi.mock('../src/loop.js', async (a) => ({
   ...(await a<object>()),
   runItem: async (_deps: unknown, item: { id: string }) => {

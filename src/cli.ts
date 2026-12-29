@@ -22,7 +22,9 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, sourcesByRole, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { sourceKey } from './discovery.js'
+import { clearUnsourced, lookAt, mismatchIn, unreadIn, type Guard } from './guard.js'
+import { catchUpItem, honourIdleStop, letGo, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -325,7 +327,8 @@ async function actAsApp(role: Role, destination: string, loreDir: string, warn: 
   for (const warning of session.warnings) warn(warning)
   const token = () => session.tokens.token()
   actAs(token)
-  const sources = [...sourcesByRole(loreDir).values()].flatMap((s) => s ?? [])
+  const byRole = [...sourcesByRole(loreDir).values()]
+  const sources = byRole.flatMap((s) => s ?? [])
   await checkStart(destination, role.sources.map((s) => s.repo), sources.map((s) => s.repo), visibilityOf)
   const tracker = new GitHubTracker({ account: session.account, role: role.name })
   const codeHost = new GitHubCodeHost({ canWriteWorkflows: canWriteWorkflows(session.tokens.permissions) })
@@ -333,7 +336,21 @@ async function actAsApp(role: Role, destination: string, loreDir: string, warn: 
     session,
     identity: session.account.login,
     deps: { tracker, codeHost, trees: new CloneProvider(1, token), destination },
+    // Every role's sources. Undefined where a role's file does not load, since that role could have
+    // any source.
+    sources: byRole.includes(undefined) ? undefined : new Set(sources.map(sourceKey)),
   }
+}
+
+/**
+ * After a passed start check, clears the visibility conditions no later read is sure to clear: see
+ * `clearUnsourced`. A failure to clear is reported, and the start goes on.
+ */
+async function clearAtStart(guard: Guard, sources: ReadonlySet<string> | undefined, warn: (line: string) => void) {
+  if (sources === undefined) return
+  await clearUnsourced(guard, sources).catch((error: unknown) => {
+    warn(`could not clear the visibility conditions: ${error instanceof Error ? error.message : String(error)}`)
+  })
 }
 
 /** A floor reads as one: a cycle that spent money it cannot account for must not look cheap. */
@@ -371,14 +388,22 @@ function conditionLines(report: CycleReport): string[] {
   return report.condition === undefined ? [] : [`stopped: ${describeCondition(report.condition)}`]
 }
 
+/** What the cycle's visibility reads found: each one not answered, and each condition open. */
+const visibilityLines = (report: CycleReport): string[] => [
+  ...report.unread.map((line) => `! ${line}`),
+  ...report.mismatched.map(describeCondition),
+]
+
 function renderCycle(report: CycleReport, verbose: boolean): string {
   const out: string[] = []
   for (const f of report.failures) out.push(`  ! ${f}`)
+  const mismatched = report.skipped.filter((s) => s.stage === 'visibility').length
   out.push(
     `${report.returned} returned, ${report.fresh} fresh${report.coldStart ? ' (cold start)' : ''}, ` +
       `${report.skippedUniversal} closed, busy or held, ${report.skippedLane} out of lane, ` +
       (report.skippedDeferred > 0 ? `${report.skippedDeferred} awaiting an answer, ` : '') +
       (report.skippedStopped > 0 ? `${report.skippedStopped} stopped, ` : '') +
+      (mismatched > 0 ? `${mismatched} less visible than the lore store, ` : '') +
       (report.skippedUnreadable > 0 ? `${report.skippedUnreadable} unreadable, ` : '') +
       `${report.triaged} triaged (${triageSpend(report)})`,
   )
@@ -401,7 +426,11 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
     out.push('', `handed to this Igor but held or in flight (${report.waiting.length}), owed a notice:`)
     for (const c of report.waiting) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
-  out.push(...conditionLines(report), ...untriagedLines(report))
+  if (report.letGo.length > 0) {
+    out.push('', `holding this Igor's label where it does not work (${report.letGo.length}), to let go of:`)
+    for (const c of report.letGo) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  }
+  out.push(...conditionLines(report), ...visibilityLines(report), ...untriagedLines(report))
   if (verbose && report.skipped.length > 0) {
     out.push('', `skipped before any model call (${report.skipped.length}):`)
     for (const s of report.skipped.slice(0, 40)) {
@@ -439,9 +468,10 @@ program
       say: (line: string) => process.stdout.write(`  ${line}\n`),
       warn: (line: string) => process.stderr.write(`  ! ${line}\n`),
     }
-    const { identity, deps } = await actAsApp(role, destination, config.destination, out.warn)
+    const { identity, deps, sources } = await actAsApp(role, destination, config.destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, probe } = await wire(config, role, destination, out)
+    const { gate: gateFor, loreFor, record, store, stopped, probe, guard } = await wire(config, role, destination, out)
+    if (opts.plan !== true) await clearAtStart(guard, sources, out.warn)
 
     const work = async (item: Candidate, directed = false, since?: string) => {
       const gate = await gateFor()
@@ -507,6 +537,13 @@ program
       ).filter((c) => c.id.toLowerCase() === String(opts.claim).toLowerCase())
       if (item === undefined) throw new RoleError(`no open item ${opts.claim}`)
 
+      const look = await lookAt(guard, [item.repo])
+      const standing = look.standing(item.repo)
+      if (standing === 'mismatch') throw new RoleError(`not claiming ${item.id}: ${mismatchIn(guard, look, item.repo)}`)
+      if (standing === 'unread') {
+        throw new RoleError(`not claiming ${item.id}: ${unreadIn(guard, look, [item.repo]).join('; ')}`)
+      }
+
       // Naming an item skips triage — a person directing an Igor is exercising their own
       // judgement, and the lane exists to substitute for one. The universal skips still
       // apply: acting on a closed item, or one already being worked, is not a preference
@@ -543,7 +580,7 @@ program
       return
     }
 
-    const report = await planCycle(deps, role, {
+    const report = await planCycle({ ...deps, guard }, role, {
       identity,
       limit: Number(opts.limit),
       ...(opts.since === undefined ? {} : { sinceDays: Number(opts.since) }),
@@ -564,13 +601,21 @@ program
 
     if (opts.plan) {
       process.stdout.write(
-        `\n${report.toClaim.length} would be claimed and ${report.toCatchUp.length} caught up. ` +
+        `\n${report.toClaim.length} would be claimed, ${report.toCatchUp.length} caught up and ` +
+          `${report.letGo.length} let go. ` +
           'Nothing was claimed, merged, posted or recorded, and the discovery mark is unchanged.\n',
       )
       for (const c of report.toClaim) {
         process.stdout.write(`  igor run ${name} --claim ${c.candidate.id}\n`)
       }
       return
+    }
+
+    // Before any work, which can take hours, because the person who handed an item over is waiting for a reply.
+    for (const c of report.letGo) {
+      await letGo(tracker, c.candidate, role, identity).catch((error: unknown) => {
+        out.warn(`could not let go of ${c.candidate.id}: ${error instanceof Error ? error.message : String(error)}`)
+      })
     }
 
     for (const c of report.toCatchUp) {
@@ -640,12 +685,13 @@ program
 
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
-    const { session, identity, deps } = await actAsApp(role, destination, config.destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, probe, appCredential } = await wire(config, role, destination, {
+    const { session, identity, deps, sources } = await actAsApp(role, destination, config.destination, (line) => say(`! ${line}`))
+    const { gate, loreFor, record, store, stopped, probe, appCredential, guard } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
-    const summary = await serve(deps, role, identity, {
+    await clearAtStart(guard, sources, (line) => say(`! ${line}`))
+    const summary = await serve({ ...deps, guard }, role, identity, {
       limit: Number(opts.limit),
       ...(opts.poll === undefined ? {} : { pollMinutes: Number(opts.poll) }),
       ...(opts.cycles === undefined ? {} : { maxCycles: Number(opts.cycles) }),
@@ -663,7 +709,8 @@ program
               `cycle ${e.cycle}: ${e.report.fresh} fresh, ${e.report.triaged} triaged, ` +
                 `${e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
             )
-            for (const line of [...conditionLines(e.report), ...untriagedLines(e.report)]) say(`  ${line}`)
+            const lines = [...conditionLines(e.report), ...visibilityLines(e.report), ...untriagedLines(e.report)]
+            for (const line of lines) say(`  ${line}`)
             for (const f of e.report.failures) say(`  ! ${f}`)
             break
           }

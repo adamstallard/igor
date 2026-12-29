@@ -5,6 +5,7 @@ import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js
 import type { Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
+import type { Visibility } from './visibility.js'
 
 /**
  * Seats, pools, and what an Igor is allowed to spend.
@@ -245,8 +246,9 @@ export interface SpendRecord {
   /**
    * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
    *   Igor takes one too. `void` marks a probe that ended with no outcome.
-   * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` says whether it met the condition.
+   * - `check`: one condition was looked at without taking an item, such as by `serve`'s mint
+   *   attempt for its App or by a cycle's read of a repository's visibility. `met` says whether
+   *   the condition held.
    */
   kind?: 'probe' | 'check'
   seat?: string
@@ -272,6 +274,12 @@ export interface SpendRecord {
   met?: boolean
   /** On a check: what it was observed against, where the key does not say. */
   discriminator?: string
+  // The next four are on a check that found a repository less visible than the lore store, and
+  // mean what they mean in `Opened`.
+  source?: string
+  store?: string
+  storeVisibility?: Visibility
+  visibility?: Visibility
   /** On a probe: it ended with no outcome. */
   void?: boolean
 }

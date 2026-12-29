@@ -556,7 +556,11 @@ export class GitHubTracker implements Tracker {
     const removed = latestLabelEvent(events, 'unlabeled', self.holder)
     if (added === undefined || (removed !== undefined && removed.id > added.id)) return undefined
     if (added.actor == null) return undefined
-    return { self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at }
+    const released = latestLabelEvent(events.filter((e) => e.actor != null && isSelf(e.actor, self)), 'unlabeled', self.holder)
+    return {
+      self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at,
+      ...(released === undefined ? {} : { releasedAt: released.created_at }),
+    }
   }
 
   async directed(repo: string): Promise<Candidate[]> {

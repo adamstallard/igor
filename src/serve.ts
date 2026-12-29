@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { catchUpItem, honourIdleStop, letGo, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
@@ -155,6 +155,12 @@ export async function serve(
       const taken = new Set<string>()
       summary.costUsd += report.triageCostUsd
       emit({ kind: 'planned', cycle, report })
+
+      // First, because the work below can take hours, and the person who handed an item over is waiting for a reply.
+      for (const { candidate } of report.letGo) {
+        if (winding) break
+        await letGo(deps.tracker, candidate, role, identity).catch(() => undefined)
+      }
 
       // Before new work. An artifact already published and no longer merging is the closest
       // thing this Igor has to unfinished business, and the ordinary case of it is one request.

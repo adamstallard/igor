@@ -20,6 +20,7 @@ import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+import { stubGuard } from './support/guard.js'
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -120,7 +121,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     },
   }
   return {
-    d: { tracker, codeHost, trees, destination: 'o/lore' } as CycleDeps,
+    d: { tracker, codeHost, trees, destination: 'o/lore', guard: stubGuard() } as CycleDeps,
     searches: () => searches,
     caughtUp: () => caughtUp,
   }

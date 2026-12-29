@@ -12,6 +12,8 @@ import {
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
+import { visibilityOf } from './github.js'
+import type { Guard } from './guard.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -54,6 +56,8 @@ export interface Wiring {
    * key, which is hashed here and goes no further.
    */
   appCredential: (key: string, check: () => Promise<true | string>) => () => Promise<true | string>
+  /** Compares each repository's visibility with the lore store's, and keeps the conditions it opens. */
+  guard: Guard
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
@@ -115,6 +119,17 @@ export async function wire(
   }
 
   return {
+    guard: {
+      store: destination,
+      role: role.name,
+      read: visibilityOf,
+      append,
+      conditions: async () => {
+        await settled()
+        return conditionsFrom(await loadLog(read), settings, Date.now()).filter((c) => c.scope.kind === 'repo')
+      },
+    },
+
     // Named in a pull request only where the store is public. Unknown visibility discloses
     // nothing, which is the side to be wrong on.
     store: { destination, isPublic: config.publicStore === true },

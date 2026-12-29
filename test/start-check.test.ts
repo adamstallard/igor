@@ -39,7 +39,7 @@ vi.mock('../src/gh.js', async (a) => {
 vi.mock('../src/wiring.js', async () => ({
   wire: async () => {
     world.started.push('wired')
-    return { gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {}, appCredential: () => async () => undefined }
+    return { gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {}, guard: { store: 'acme/lore', role: 'web', read: async () => 'public', conditions: async () => [], append: async () => {} }, appCredential: () => async () => undefined }
   },
 }))
 vi.mock('../src/serve.js', async (a) => ({
