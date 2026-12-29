@@ -83,8 +83,9 @@ again only on an answer that came after that read.
 ### Requirement: A bot's edit reopens no declined item
 
 Once a role's triage has turned an answered item down, an edit by a bot account SHALL NOT send the
-item to triage again, because a person's answer is what triage weighed. This is an exception to *An item handed back is not re-worked until
-something answers*, whose scenario *An edit lifts the suppression* has any edit answer.
+item to triage again, because bots edit items as routine, as when one adds a "stale" label. *An
+item handed back is not re-worked until something answers* counts any edit as an answer, in its
+scenario *An edit lifts the suppression*. This is an exception to that.
 
 #### Scenario: A bot's relabel reopens nothing
 
