@@ -916,12 +916,11 @@ nothing* has a dropped path shown.
 
 ### Requirement: Whom a run asks to review
 
-A two-phase run SHALL ask these people to review, if they have authority, and none if it lost
-its claim or pushed nothing, or its change has an error.
+A two-phase run SHALL ask these people to review, if they have authority, save as *Some runs ask nobody to review* has it.
 
 |run|asks|
 |-|-|
-|every run|the author of each decisive review its commits ended and it does not answer; whoever a lapsed request named, save who reviewed after that request's push|
+|every run|the author of each decisive review it outdated and does not answer; whoever an earlier run's lapsed request named, unless they gave a decisive review after that run's push|
 |first run, phase two, run made only for a read|also the role's `reviewers`|
 |revision for change requests|also their authors|
 |mention's run, catch-up|nobody else|
@@ -978,6 +977,16 @@ its claim or pushed nothing, or its change has an error.
 - **WHEN** a person whose review counts approves or requests changes while a mention's run is under way,
   and the run then pushes a commit
 - **THEN** the run posts its reply, and then requests review from that person and from nobody else
+
+### Requirement: Some runs ask nobody to review
+
+A two-phase run SHALL ask nobody to review where it lost its claim, pushed nothing, or its change
+fails spec-check's script.
+
+#### Scenario: A run that left an error asks nobody
+
+- **WHEN** a revision pushes its work, and spec-check's script reports an error in its change
+- **THEN** the run requests review from nobody, the author of the change request included
 
 ### Requirement: Just before its push a run checks its pull request and logs its record
 
@@ -1743,11 +1752,11 @@ specification.  The Igor SHALL keep no record that a merged specification waits.
 - **THEN** the next cycle considers #31, and phase two starts on it as *A resumed item passes the
   stop gate and the deferral gate* allows
 
-#### Scenario: A specification merged unapproved is asked about though nobody touches the issue
+#### Scenario: A specification merged unapproved gets its notice though nobody touches the issue
 
 - **WHEN** the Igor's phase-one artifact says `Answers #31` and is merged carrying no actionable
   approval, and nothing else moves #31's `updatedAt`
-- **THEN** the next cycle considers #31, and the Igor asks on #31 whether to build it
+- **THEN** the next cycle considers #31, and the Igor posts on #31 the notice of *A spec pull request merged without an approval defers its item*
 
 #### Scenario: A merge from while the Igor was stopped is found
 
@@ -1774,14 +1783,14 @@ specification.  The Igor SHALL keep no record that a merged specification waits.
 
 #### Scenario: An answer found in a cycle with no seat still starts the build
 
-- **WHEN** a person with write access replies to the question whether to build a merged
-  specification, and the budget gate names no seat for the role in the cycle that finds the reply
+- **WHEN** a person with write access replies "build" to the merged-spec notice, and the budget gate
+  names no seat for the role in the cycle that finds the reply
 - **THEN** each later cycle considers the item again, until its build has opened a pull request
 
-#### Scenario: A question that could not be posted is posted later
+#### Scenario: A notice that could not be posted is posted later
 
-- **WHEN** a cycle finds a specification merged unapproved, and posting its question fails
-- **THEN** the next cycle considers the item again and posts the question
+- **WHEN** a cycle finds a specification merged unapproved, and posting its notice fails
+- **THEN** the next cycle considers the item again and posts the notice
 
 #### Scenario: A stop delays the build and does not lose it
 
@@ -1827,16 +1836,16 @@ It SHALL be a candidate in every cycle, whatever a watermark says.
 
 #### Scenario: A comment after the merge brings the item back
 
-- **WHEN** a specification merged without an approval is the newest pull request of an open item, no
-  source's query returns the item, the question about building it has been asked, and a person with write access replies "yes"
-- **THEN** the next cycle considers the item, and phase two starts, as *A reply to the merged-spec question
-  needs write access* has it
+- **WHEN** a specification merged without an approval is the newest pull request of an open item, none of the
+  role's sources returns the item, the merged-spec notice is on it, and a person with write access replies "build"
+- **THEN** the next cycle considers the item, and phase two starts, as *A writer's reply of "build" starts the build of a spec merged unapproved* has it
 
 ### Requirement: What could not be read about a merged specification starts nothing
 
 Where a cycle could not read something that decides whether to build a merged specification or to
-ask about it, the cycle SHALL do neither. The next cycle considers the item again. These decide it:
-the item with its comments and hand-overs, the merged pull request with its reviews, whether a
+post its notice, the cycle SHALL do neither, and the next cycle
+considers the item again. What decides whether
+to build or to post is the item with its comments and hand-overs, the merged pull request with its reviews, whether a
 person who replied has write access, and the run records. Only the run records tell a merged
 specification from a merged implementation.
 
@@ -1844,25 +1853,25 @@ specification from a merged implementation.
 
 - **WHEN** an approved specification is merged, the next cycle's read of the execution log fails, and
   nothing touches the item afterwards
-- **THEN** that cycle builds nothing and asks nothing
+- **THEN** that cycle builds nothing and posts no notice
 - **AND** the first later cycle that reads the log considers the item, and phase two starts on it
 
 #### Scenario: A failed read of an approved merge loses no build
 
 - **WHEN** the first cycle after an approved specification merged fails to read the merged pull
   request
-- **THEN** that cycle asks nothing on the item, and the next one considers it again
+- **THEN** that cycle posts no notice on the item, and the next one considers it again
 
-#### Scenario: Comments that could not be read hold the merged-spec question back
+#### Scenario: Comments that could not be read hold the merged-spec notice back
 
-- **WHEN** the Igor has yet to ask whether to build a merged specification, and the read of the
-  item's comments fails
-- **THEN** the Igor posts no question and starts no build that cycle
+- **WHEN** the Igor has yet to post its merged-spec notice on an item, and the read of the item's
+  comments fails
+- **THEN** the Igor posts no notice and starts no build that cycle
 - **AND** the next cycle considers the item again
 
 #### Scenario: A reply whose author's access could not be read starts no build yet
 
-- **WHEN** a person with write access replies to the question, the read of that person's access
+- **WHEN** a person with write access replies "build" to the notice, the read of that person's access
   fails, and nothing touches the item afterwards
 - **THEN** no build starts that cycle
 - **AND** each later cycle reads the reply and the person's access again, and the first whose read
@@ -1872,7 +1881,7 @@ specification from a merged implementation.
 
 Where the Igor's own phase-one artifact is merged before phase two published, the Igor SHALL NOT
 start another phase one for the item. Where the artifact carried an actionable approval when it
-merged, the item's next run SHALL be phase two, asking nothing first, on a fresh branch from the
+merged, the item's next run SHALL be phase two, with no notice first, on a fresh branch from the
 merged artifact's base branch. The branch is named as the loop names an item's branch, plus
 `-build` at the end: on GitHub `igor/<role>/<n>-<slug>-build`.
 
@@ -1881,12 +1890,12 @@ merged artifact's base branch. The branch is named as the loop names an item's b
 - **WHEN** an item's phase-one artifact was merged and the item is rediscovered
 - **THEN** no second phase-one artifact is opened
 
-#### Scenario: A spec merged with its approval is built without a question
+#### Scenario: A spec merged with its approval is built without a notice
 
 - **WHEN** the Igor's phase-one artifact is merged while it carries an actionable approval
 - **THEN** the next run on the item is phase two, on a fresh branch from the merged artifact's
   base branch, implementing the merged change's tasks
-- **AND** the Igor posts no question on the item, and the item is not deferred
+- **AND** the Igor posts no notice on the item, and the item is not deferred
 - **AND** the new artifact is opened with the title and body that *Phase two rewrites the
   artifact's title and body* requires of an artifact after phase two
 
@@ -1915,93 +1924,93 @@ SHALL leave the older branch as it is.
 ### Requirement: A spec pull request merged without an approval defers its item
 
 Where the Igor's own phase-one artifact merged before phase two published and carried no actionable
-approval at its merge, the Igor SHALL ask once on the item whether to build it, saying that nothing
-is built and that a reply from a person with write access starts the build. The item SHALL wait for that reply, or for a
-hand-over or `igor run --claim` made after the merge. The
-loop SHALL tell from the item, not from a stored record, whether it asked and was answered.
+approval at its merge, the Igor SHALL comment once on the item. This *merged-spec notice* SHALL say
+that nothing is built, and that a reply of "build" from a person with write access starts the build.
+The item SHALL wait for that reply, or for a hand-over or `igor run --claim` made after the merge.
+The loop SHALL tell from the item, not a stored record, whether the notice is there and answered.
 
-#### Scenario: A spec merged without an approval is asked about once
+#### Scenario: A spec merged without an approval gets one notice
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the item
   is rediscovered
-- **THEN** the Igor asks once, on the item, whether to build it, and the item is deferred
+- **THEN** the Igor posts its notice once, on the item, and the item is deferred
 
-#### Scenario: The question is not asked twice
+#### Scenario: The notice is not posted twice
 
-- **WHEN** the Igor's question is already among the item's comments, and its record of the
-  deferral is lost
-- **THEN** the Igor posts no second question
-- **AND** the item stays unworked until a person with write access replies on it, other than with a
-  stop, or a person hands it to the Igor or names it to `igor run --claim`
+- **WHEN** the Igor's notice is already among the item's comments, and its record of the deferral is
+  lost
+- **THEN** the Igor posts no second notice
+- **AND** the item stays unworked until a person with write access replies "build" on it, or a person
+  hands it to the Igor or names it to `igor run --claim`
 
-### Requirement: The merged-spec question takes no claim and can be held back
+### Requirement: The merged-spec notice takes no claim and can be held back
 
-The Igor SHALL post its question whether to build a merged specification without a claim, so two
-cycles at once may each ask. It SHALL read the item just before
-posting, and SHALL ask nothing while a stop directed at the Igor holds on the item, while somebody
-else holds the item or has an open pull request for it, or while the budget gate names no seat (`work-triage`'s *The question
-about a closed pull request waits for a seat*). The role's lane SHALL NOT hold the question back.
+The Igor SHALL post its merged-spec notice without a claim, so two cycles may each post it, and
+SHALL read the item just before. It SHALL hold the notice back while a stop directed at
+the Igor holds on the item, and while somebody else holds the item or has an open pull request for it.
+It SHALL do so too while the budget gate names no seat, as *The question about a closed pull
+request waits for a seat* of `work-triage` does for its question. The role's lane SHALL NOT hold the notice back.
 
-#### Scenario: A run beside the serving process may ask as well
+#### Scenario: A run beside the serving process may post the notice as well
 
 - **WHEN** a person runs `igor run` for a role while a process serves it, and both read the item of a
-  specification merged unapproved before either posts the question
-- **THEN** both may post it, and no later cycle asks about that merge again
+  specification merged unapproved before either posts the notice
+- **THEN** both may post it, and no later cycle posts one about that merge again
 
-#### Scenario: A hand-over made after the search leaves nothing to ask
+#### Scenario: A hand-over made after the search leaves no notice to post
 
 - **WHEN** a cycle's search returned the item of a specification merged unapproved, and a person
   hands the item to the Igor before the Igor reads it
-- **THEN** the Igor posts no question
+- **THEN** the Igor posts no notice
 
-#### Scenario: No question while a stop holds
+#### Scenario: No notice while a stop holds
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and a stop
   directed at the Igor holds on the item
-- **THEN** the Igor asks nothing on the item, and starts no run on it
-- **AND** once the stop no longer holds, it asks its question, unless a hand-over or `igor run --claim`
-  has started the build
+- **THEN** the Igor posts no notice on the item, and starts no run on it
+- **AND** once the stop no longer holds, it posts its notice, unless a person has handed the item over since the
+  merge
 
-#### Scenario: No question on an item somebody else holds
+#### Scenario: No notice on an item somebody else holds
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the issue
   carries another Igor's `igor:` label, or is assigned to a person and carries no `igor:` label
-- **THEN** the Igor asks nothing on the item
+- **THEN** the Igor posts no notice on the item
 
-#### Scenario: No question beside somebody else's pull request
+#### Scenario: No notice beside somebody else's pull request
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and somebody
   else has a pull request open for the item
-- **THEN** the Igor asks nothing while that pull request is open
-- **AND** it asks after that pull request is closed without merging, if the item is still open
+- **THEN** the Igor posts no notice while that pull request is open
+- **AND** it posts one after that pull request is closed without merging, if the item is still open
 
-#### Scenario: No question in a cycle with no seat for the role
+#### Scenario: No notice in a cycle with no seat for the role
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the budget
   gate names no seat for the role
-- **THEN** no question is posted that cycle, and the item is not worked
+- **THEN** no notice is posted that cycle, and the item is not worked
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
 Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person,
 with or without write access, then hands the item to the Igor through its holder field (on
 GitHub, by adding the Igor's label), the item's next run SHALL be phase two, on a fresh branch
-named as *A spec pull request merged with its approval is built unasked* names it. Where the
-Igor has not yet asked, it SHALL NOT ask. A hand-over from before the merge SHALL start nothing
+named as *A spec pull request merged with its approval is built unasked* names it. An Igor yet
+to post its merged-spec notice SHALL NOT post it. A hand-over from before the merge SHALL start nothing
 after it.
 
 #### Scenario: A hand-over is the go for a spec merged unapproved
 
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and a
   person, with or without write access, adds the Igor's label to the item after the merge and
-  before the Igor has asked
-- **THEN** the Igor asks nothing and the item is not deferred
+  before the Igor has posted its notice
+- **THEN** the Igor posts no notice and the item is not deferred
 - **AND** the next run on the item is phase two on a fresh branch from the merged artifact's
   base branch, named with the suffix `-build`
 
-#### Scenario: A hand-over made after the question starts the build
+#### Scenario: A hand-over starts the build after the notice too
 
-- **WHEN** the Igor has asked on an item whether to build its merged specification, and a person
+- **WHEN** the Igor has posted its merged-spec notice on an item, and a person
   then hands the item to the Igor through its holder field
 - **THEN** the next run on the item is phase two, even where the person has no write access, as
   `work-triage`'s *A hand-over needs no write access to answer a deferral* has it
@@ -2011,71 +2020,115 @@ after it.
 - **WHEN** a person added the Igor's label to an item before its phase-one artifact was
   written, the artifact is merged carrying no actionable approval, and nobody removes the label
   and adds it again after the merge
-- **THEN** the Igor asks its question once, and the item is deferred
+- **THEN** the Igor posts its notice once, and the item is deferred
 
 ### Requirement: `igor run --claim` is the go for a spec merged unapproved
 
 Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person then
 names the item to `igor run --claim`, that run SHALL be phase two, as after a hand-over. Its claim
-SHALL answer the Igor's question, and where the Igor has not yet asked, it SHALL NOT ask. A stop of
+SHALL answer the merged-spec notice, and an Igor yet to post the notice SHALL NOT post it. A stop of
 the run SHALL cancel the answer, as `work-triage`'s *A run of `igor run --claim` answers its item's
 close* has it.
 
-#### Scenario: A named item is built though nobody has answered the question
+#### Scenario: A named item is built though nobody has answered the notice
 
-- **WHEN** the Igor has asked whether to build a merged specification, nobody has replied, and a
-  person names the item to `igor run --claim`
+- **WHEN** the Igor has posted its merged-spec notice on an item, nobody has replied, and a
+  person
+  names the item to `igor run --claim`
 - **THEN** the Igor claims the item, and the run is phase two, on a fresh branch as after a reply
 
-#### Scenario: A stopped run leaves the question open
+#### Scenario: A stopped run leaves the notice unanswered
 
-- **WHEN** the Igor has asked whether to build a merged specification, a person names the item to
-  `igor run --claim`, and somebody stops the run before it publishes
-- **THEN** once the stop no longer holds, no phase two starts until a reply, a hand-over or another
+- **WHEN** the Igor has posted its merged-spec notice on an item, a person names the item to
+  `igor run --claim`, and somebody comments "stop" before the run publishes
+- **THEN** once the stop is lifted, no phase two starts until a reply of "build", a hand-over or another
   run of `igor run --claim` calls for it
 
-### Requirement: A reply to the merged-spec question needs write access
+### Requirement: A writer's reply of "build" starts the build of a spec merged unapproved
 
-Where the Igor has asked on an item whether to build its merged specification, the item's next
-run SHALL be phase two, on a fresh branch named as *A spec pull request merged with its
-approval is built unasked* names it, once a person with write access replies, that is, comments
-on the item after the question, as `work-triage`'s *Only a writer answers a deferral* has it.
-Anyone else's reply, a `Bot` account's included, SHALL start nothing, and the Igor SHALL ask
-nothing more.
+Where a comment made after the merged-spec notice says "build", and its author has write access and is
+no `Bot` account, the item's next run SHALL be phase two, on the branch that *A spec pull request
+merged with its approval is built unasked* names. No other
+comment SHALL start the build or get a triage call, unless it answers a handoff the Igor posted there after the notice. A comment that mentions the Igor SHALL still be answered as a mention.
 
-#### Scenario: A reply from a person with write access restarts it
+#### Scenario: A reply of "build" from a person with write access starts the build
 
-- **WHEN** a person with write access replies on the item
-- **THEN** the next run on it is phase two, on a fresh branch from the merged artifact's base
+- **WHEN** the merged-spec notice is on an item, and a person with write access then replies "build"
+- **THEN** the next run on the item is phase two, on a fresh branch from the merged artifact's base
   branch, implementing the merged change's tasks
 - **AND** the new artifact is opened with the title and body that *Phase two rewrites the
   artifact's title and body* requires of an artifact after phase two
 
-#### Scenario: The reply's words are not read
+#### Scenario: Any other reply leaves the item waiting
 
-- **WHEN** a person with write access replies on the item that nothing more is wanted, and leaves
-  the item open
-- **THEN** the next run on it is still phase two, because the loop reads no meaning into the reply
-- **AND** the change is then built unless the item is closed, or stopped as `work-claiming`
-  stops any item
+- **WHEN** the merged-spec notice is on an item, and a person with write access then replies "yes, go
+  on"
+- **THEN** the item is not worked, no triage call is made on it, and the Igor posts
+  no second notice
 
-#### Scenario: A reply without write access leaves the item deferred
+#### Scenario: A mention is answered and starts no build
 
-- **WHEN** someone without write access replies on the item
+- **WHEN** the merged-spec notice is on an item, and a person with write access then comments
+  "@igor-frontend what would this cost?", naming the Igor
+- **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
+
+#### Scenario: A reply of "build" counts after another reply
+
+- **WHEN** a person with write access replies "not yet" to the merged-spec notice, and later
+  that person or another with write access replies "build", however long after
+- **THEN** the next run on the item is phase two
+
+#### Scenario: A reply of "build" without write access leaves the item deferred
+
+- **WHEN** someone without write access replies "build" to the merged-spec notice
 - **THEN** the item is not worked, and the Igor posts nothing more
 
-#### Scenario: A Bot account's reply leaves the item deferred
+#### Scenario: A Bot account's reply of "build" leaves the item deferred
 
-- **WHEN** a `Bot` account with write access replies on the item
+- **WHEN** a `Bot` account with write access replies "build" to the merged-spec notice
 - **THEN** the item is not worked
+
+### Requirement: Which reply says "build"
+
+A comment says "build" where that is its first word, in any letter case. Emphasis marks, code marks and
+quotation marks around the word, and punctuation after it, SHALL make no difference. These SHALL NOT
+count: the word further on or struck through, "building", "rebuild", "build-time", and a comment that
+opens with a line quoted by `>`. Each cycle SHALL read every comment made after the merged-spec
+notice, in the text the comment has when that cycle reads it.
+
+#### Scenario: Marks around the word do not matter
+
+- **WHEN** a person with write access replies `**"Build"**, please` on the item
+- **THEN** the reply says "build"
+
+#### Scenario: The word further on does not count
+
+- **WHEN** a person with write access replies "Don't build this yet" on the item
+- **THEN** the reply does not say "build", and the item keeps waiting
+
+#### Scenario: A longer word does not count
+
+- **WHEN** a person with write access replies "Building this can wait" on the item
+- **THEN** the reply does not say "build", and the item keeps waiting
+
+#### Scenario: A "build" beneath a quoted line does not count
+
+- **WHEN** a person with write access quotes the notice with `>` and writes "build" beneath the quote
+- **THEN** the reply does not say "build", and the item keeps waiting
+
+#### Scenario: A comment edited to say "build" counts
+
+- **WHEN** a person with write access replies "not yet" after the notice, and later edits that comment
+  to say "build"
+- **THEN** the next cycle reads the comment as saying "build", and phase two starts
 
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 
-Where the Igor has asked on an item whether to build its merged specification, a comment that
-`work-claiming` reads as a stop SHALL stop the item as `work-claiming` stops any item, from
-whoever may stop one there, and SHALL NOT count as the reply that starts the build. An edit to
-the item's title or body SHALL NOT restart it. An edit to its labels SHALL restart it only where
-it is the hand-over that *A hand-over is the go for a spec merged unapproved* counts.
+Where the Igor has posted its merged-spec notice on an item, a comment that `work-claiming` reads as
+a stop SHALL stop the item as `work-claiming` has it, and SHALL NOT count as a
+reply of "build", even where it opens with that word. An edit to the item's title or body SHALL NOT start the build,
+whatever it says. A label edit SHALL start the build only where the edit is the hand-over that *A
+hand-over is the go for a spec merged unapproved* counts.
 
 #### Scenario: A reply that is a stop starts no build
 
@@ -2084,7 +2137,7 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 
 #### Scenario: An edit to the item leaves it deferred
 
-- **WHEN** someone edits the item's title or body after the question, or changes a label
+- **WHEN** someone edits the item's title or body after the notice, or changes a label
   that is not the hand-over to the Igor, and nobody has replied
 - **THEN** the item is not worked, and the Igor posts nothing more
 
@@ -2135,7 +2188,7 @@ the next requirement.
 
 - **WHEN** a phase-one artifact that holds a change to `README.md` is merged carrying no
   actionable approval
-- **THEN** the Igor asks on the item whether to build, as for any specification merged
+- **THEN** the Igor posts its merged-spec notice on the item, as for any specification merged
   unapproved
 
 #### Scenario: Merged with its approval, it is built

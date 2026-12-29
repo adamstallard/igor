@@ -142,8 +142,7 @@ requirement, so that this change's reviewer can strike it alone:
 - Where a spec pull request merged before phase two ran, and carried an actionable approval
   (an approving review from a person with authority, current and unanswered at the merge), the
   Igor implements it unasked, in a new pull request on a fresh branch. Otherwise the Igor
-  defers the item and asks whether to build, as #141's rule has it do for a pull request closed
-  without merging.
+  defers the item and says on it that a reply of "build" from a person with write access starts the build.
 
 Explicitly out of scope:
 
@@ -169,9 +168,10 @@ body, since a late finish makes that rewrite; and
 no phase-one run starts on a commit a phase two pushed, whether it was killed after its push or
 lost its claim.
 A third model, `model/MergedSpecs.tla`, follows a merged specification from its merge until it is
-built or asked about, through failed reads, crashes and a role switched to `one-phase`
-and back. TLC checks that no merge is lost, that no build starts unless a person called for it, and
-that the question is asked at most once, and never about a merge that carried an approval.
+built or its notice is posted, through failed reads, crashes and a role switched to `one-phase`
+and back. TLC checks that no merge is lost, that no build starts unless a person called for it, that a reply
+other than "build" starts none, and that the notice is never
+posted about a merge that carried an approval, and that a role with one process posts it at most once.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of its model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that

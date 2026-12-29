@@ -38,7 +38,7 @@
   A specification's pull request only mentions its item, as `Answers #n` does, and its merge leaves
   the item's `updatedAt` as it was. Discovery returns only items updated since it last looked, so it
   does not see the merge. If only discovery looked, an approved specification would wait unbuilt,
-  and one merged without an approval would wait unasked, until somebody touched the issue. The item
+  and one merged without an approval would wait with no notice, until somebody touched the issue. The item
   and its pull requests show whether a merged specification still waits, so the Igor looks each cycle
   and stores no list of merges. A stored list could miss a merge after a failed read, a late write or
   the loss of the list.
@@ -47,10 +47,17 @@
   The two-phase workflow ends phase one when a person approves the spec, and lets the spec's
   pull request merge before its code as an exception, for which it names no second approval.
   An approval from a person with authority that was current and unanswered at the merge is the
-  same go signal that would have started phase two had the artifact stayed open. A question
+  same go signal that would have started phase two had the artifact stayed open. A notice
   would ask for a go that such a person already gave.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, that a build comes by default before the spec's
   pull request merges, and that "Merging the spec's pull request before its code is allowed as an exception to that default, though the base branch then holds a spec its code does not meet; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+- **Rationale: A writer's reply of "build" starts the build of a spec merged unapproved.**
+  A build costs a worker's whole run and opens a pull request that a person has to review. So a build starts only on a reply whose first word
+  is "build". If any reply did, "not yet" would start the build too. A
+  model call that judged each reply could misjudge one, and would cost a call for each. The notice
+  names the word, so the person who replies need not guess it. The drawbacks are that a reply such as "yes" starts
+  nothing, with no word from the Igor unless it mentions the Igor, and that a remark such as "build is broken" starts a build.
+  Evidence: `src/signals.ts` already reads a person's stop and go-ahead by a fixed word at the start of the comment, with no model call: [igor's signals.ts](https://github.com/adamstallard/igor/blob/main/src/signals.ts)
 - **Rationale: A decision record counts as a path under the specification path.**
   The spec-check skill keeps a capability's decision record outside `openspec/changes/`, and
   has the pull request that proposes a spec edit that record. A phase one confined to

@@ -69,8 +69,7 @@ that waited for work in flight takes effect once it closes* say.
 
 - **WHEN** a person added the Igor's label while the Igor's phase-one pull request was open,
   and that pull request then merged carrying no actionable approval
-- **THEN** the hand-over does not start phase two, and the Igor asks on the item whether to
-  build the merged specification
+- **THEN** the hand-over does not start phase two, and the Igor posts its merged-spec notice on the item
 
 #### Scenario: A label that outlived the implementation starts nothing
 
@@ -82,8 +81,8 @@ that waited for work in flight takes effect once it closes* say.
 
 Whatever *An Igor claims before it starts* says of producing an artifact for an unclaimed
 item, the loop SHALL take no claim for three things `two-phase-workflow` has it do between
-runs: answering an approval of a specification that holds other paths, making the writes a run left after its push, a review request included, and asking
-whether to build a specification merged unapproved.
+runs: answering an approval of a specification that holds other paths, making the writes a run left after its push, a review request included, and posting
+the notice about a specification merged unapproved.
 
 #### Scenario: A review requested on a later cycle takes no claim
 
@@ -103,8 +102,7 @@ whether to build a specification merged unapproved.
 - **WHEN** a cycle makes the writes a run record lists for a run killed after its push
 - **THEN** it posts no claim on the item
 
-#### Scenario: The question about a specification merged unapproved takes no claim
+#### Scenario: The notice about a specification merged unapproved takes no claim
 
-- **WHEN** a cycle asks on an item whether to build its specification, merged without an
-  approval
+- **WHEN** a cycle posts its notice on an item whose specification merged without an approval
 - **THEN** it posts no claim on the item

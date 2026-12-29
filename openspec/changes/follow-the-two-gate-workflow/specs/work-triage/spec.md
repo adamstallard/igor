@@ -43,19 +43,24 @@ holds for every handoff that defers the item, whatever failure caused it.
   edits it, a person hands it to the Igor, or someone submits an actionable review on the
   artifact after the handoff
 
-### Requirement: What answers the question about a merged specification
+### Requirement: What answers the notice about a merged specification
 
-Where the Igor's question whether to build a merged specification defers an item, only what these
-requirements of `two-phase-workflow` name SHALL lift the deferral: *A reply to the merged-spec
-question needs write access*, *A hand-over is the go for a spec merged unapproved* and
-*`igor run --claim` is the go for a spec merged unapproved*. A writer's edit does not, an exception
-to *Only a writer answers a deferral*.
+Where the Igor's merged-spec notice defers an item, only what these requirements of
+`two-phase-workflow` name SHALL lift the deferral: *A writer's reply of "build" starts the build of a spec merged unapproved*,
+*A hand-over is the go for a spec merged unapproved* and
+*`igor run --claim` is the go for a spec merged unapproved*. A writer's edit to the item and any other
+reply of a writer's do not, though *Only a writer answers a deferral* has them answer other deferrals.
 
-#### Scenario: An edit to the item leaves the question standing
+#### Scenario: An edit to the item leaves the item waiting
 
-- **WHEN** the Igor has asked whether to build a merged specification, and the item's body is
-  edited
+- **WHEN** the Igor has posted its merged-spec notice on an item, and the item's body is edited
 - **THEN** the item stays deferred
+
+#### Scenario: A writer's other reply leaves the item waiting
+
+- **WHEN** the Igor has posted its merged-spec notice on an item, and a person with write access
+  replies "what would this cost" without mentioning the Igor
+- **THEN** the item stays deferred, and triage does not read the reply
 
 ### Requirement: An own two-phase artifact with a review or a read waiting is not skipped as in flight
 

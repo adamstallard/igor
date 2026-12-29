@@ -1,13 +1,14 @@
 # Runs TLC on the three TLA+ models of the OpenSpec change
 # follow-the-two-gate-workflow. RunLifecycle.tla: two-phase runs on one item,
 # each worked from its worker to its review request in the process that claimed
-# the item, with kills between any two steps, runs that stop waiting for
-# the budget gate to admit a consistency read, and later runs by either of two processes. RunRecord.tla: the
+# the item, with kills between any two steps, runs that give up waiting for
+# a model account with usage left, and later runs by either of two processes. RunRecord.tla: the
 # writes a run owes after its push, made one by one by the run or, after it
 # ended, by a later pass of the Igor's loop, with kills between any two and a
-# person merging, closing or rebasing. MergedSpecs.tla: how a specification
-# merged before phase two is found, then built or asked about, with failed
-# reads, kills and a role switched to one-phase and back.
+# person merging, closing or rebasing. MergedSpecs.tla: failed
+# reads, kills and a role switched to one-phase and back, around a specification merged
+# before phase two. It is found and built, or, where nobody approved it, its item gets a
+# comment that says which reply starts the build.
 #
 # - "TLC <configuration>": the change as specified. It must pass, so a
 #   failure is a regression in the spec or the model. A configuration runs the
@@ -16,7 +17,7 @@
 #   CONSTANT of its model that switches it on or off, and each file in
 #   model/negative/lifecycle/ (RunLifecycle.tla), model/negative/record/
 #   (RunRecord.tla) and model/negative/merged/ (MergedSpecs.tla), all of which
-#   the job runs by glob, switches one of those rules off.
+#   the job runs by glob, switches one of those rules off, except that
 #   merged/TwoProcesses.cfg runs a second process instead. TLC must find a
 #   violation with each file. Where TLC finds none, the model does not show
 #   that the rule is needed, and the job fails. In merged/ the violation must

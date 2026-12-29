@@ -137,10 +137,10 @@ Code is cited by file and name; line numbers drift.
       `actionableReview` returns nothing. `universalSkip` (5.2) then lets no item through on
       account of a review, and the deferral lift of 5.7 never applies. Do not change
       `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
-- [ ] 5.10 *What answers the question about a merged specification*
-      (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the question
-      of task 10.3 until a person whom task 4.1's permission read finds to have write access
-      comments on the item, other than with a stop (10.4), any person hands the item to the Igor as
+- [ ] 5.10 *What answers the notice about a merged specification*
+      (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the notice
+      of task 10.3 until one of three things happens: a reply of "build" comes from a person whom task
+      4.1's permission read finds to have write access (10.4), any person hands the item to the Igor as
       10.3 reads a hand-over, or a run of `igor run --claim` claims the item as 10.4 reads it. No other comment lifts that deferral, and no
       edit does except the label that hands the item over.
       Tests for each of the requirement's scenarios
@@ -353,42 +353,52 @@ Code is cited by file and name; line numbers drift.
       it is unanswered. Where
       the artifact carried an actionable approval, the next run is phase two on a fresh branch
       from the merged artifact's base branch, named as `branchFor`'s result for the item with `-build`
-      added at the end, implementing the merged change's tasks, and nothing is asked
+      added at the end, implementing the merged change's tasks, and no notice is posted
 - [ ] 10.3 *A spec pull request merged without an approval defers its item* and *A hand-over
       is the go for a spec merged unapproved*: where the merged artifact carried no actionable
       approval, read the item's holder field as `work-claiming`'s hand-over check reads it,
       and read who made the hand-over, and when, from the item's timeline. Do not check whether
       that person has write access. Where the field names the Igor, a person put it there, and
-      the timeline dates the hand-over after the artifact's merge (before the Igor's question or after it),
-      nothing more is asked and the item is not deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
+      the timeline dates the hand-over after the artifact's merge (before the Igor's notice or after it),
+      the Igor posts no notice from then on, and the item is no longer deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
       approval, look for such a hand-over (a label older than the merge is none) and for a claim that
-      answers the question (10.4). Where there is neither, defer the item and post the question of task
-      14.4. Reuse #141's code for deferring and asking, and build this after that code is on `main`.
-      *The merged-spec question takes no claim and can be held back*: post
-      the question without a claim. Before posting, read the item, its pull requests and its comments
+      answers the notice (10.4). Where there is neither, defer the item and post the notice of task
+      14.4. Reuse #141's code for deferring and commenting, and build this after that code is on `main`.
+      *The merged-spec notice takes no claim and can be held back*: post
+      the notice without a claim. Before posting, read the item, its pull requests and its comments
       again, as task 1.5 of #141's change does, and make the same
       checks that tasks 1.2 and 1.3 of #141's change make before #141's question. Those look for a
       stop, another holder, somebody else's open pull request, and a budget gate that names no
-      seat. Where one of these holds the question back, the item is not worked either. The role's lane
-      does not hold the question back. The loop writes a fixed, machine-readable line in the
-      question. Before asking, look for that line among the item's comments authored by this
-      Igor's own App account. Where it is found, post no second question; the item is still
+      seat. Where one of these holds the notice back, the item is not worked either. The role's lane
+      does not hold the notice back. The loop writes a fixed, machine-readable line in the
+      notice, the second block of 14.4. Before posting, look for that line among the item's comments authored by this
+      Igor's own App account. Where it is found, post no second notice; the item is still
       deferred. So that text a worker wrote cannot carry the line, remove it from every other
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
-- [ ] 10.4 *A reply to the merged-spec question needs write access* and
-      *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment on
-      the item after the question restarts the item only where its author is not a `Bot`
-      account and has write access, read by the permission read of task 4.1. That comment makes the
+- [ ] 10.4 *A writer's reply of "build" starts the build of a spec merged unapproved*,
+      *Which reply says "build"* and
+      *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment posted on
+      the item after the notice starts the build only where it says "build" and its author is not a `Bot`
+      account and has write access, read by the permission read of task 4.1. To tell that it says
+      "build", add a function beside `isStop` (`src/signals.ts`) that tests a pattern built by the `verb`
+      helper there, which already reads the word in emphasis or alone in a code span. `isStop` and
+      `isGoAhead` use that helper too, and what they read must not change. So give the helper an option that only
+      the new function turns on. With it, quotation marks around the word are ignored, and the word
+      in a code span is accepted whatever text comes after the span. The new function looks only for the word at the
+      comment's opening. `isStop` also reads a name after
+      the word, to see which Igor a stop is for. The new function reads none. A comment that opens with a mention does not say
+      "build". Read each comment's text as the cycle finds it. A comment that starts the build makes the
       next run phase two, on a fresh branch from the merged artifact's base branch, implementing
       the merged change's tasks. A comment that `work-claiming`'s stop check reads as a stop is
-      left to that check, which stops the item, and is never counted as the restarting
-      comment. An edit to the item's title or body restarts nothing. A label edit restarts
-      the item only where it is the hand-over that 10.3 reads. A comment from
-      anyone else leaves the item deferred. *`igor run --claim` is the go for a spec merged
+      left to that check, which stops the item, and is never counted as a reply of "build".
+      An edit to the item's title or body starts nothing. A label edit starts
+      the build only where it is the hand-over that 10.3 reads. Any other comment leaves the
+      item deferred with no triage call, except an answer to a later handoff on the item (10.6). A mention is
+      still answered by the code that answers mentions. *`igor run --claim` is the go for a spec merged
       unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers the
-      question, read with the code #141's change builds for its *A run of `igor run --claim` answers
+      notice. Read that claim with the code #141's change builds for its *A run of `igor run --claim` answers
       its item's close*, with one difference: only a claim that `igor run --claim` posted counts, so
       have that command mark its claim comment. The mark is needed because a run that revises the
       artifact can claim the item just after a person merges the artifact, and that claim must not
@@ -421,7 +431,7 @@ Code is cited by file and name; line numbers drift.
         phase one, since it is an implementation. The first test asks the code host nothing where the
         log already holds a row saying that a commit has reached that pull request.
       - **Each cycle.** Offer these items whatever the watermark says, as #141's code offers an
-        item whose close the Igor has not asked about. Offer them also while the question or a handoff waits for an answer: 10.2 to 10.4
+        item whose close the Igor has not asked about. Offer them also while the notice or a handoff waits for an answer: 10.2 to 10.4
         and 10.6 tell whether something calls for the build. Store nothing about the merge
 - [ ] 10.9 Tests for each scenario of the requirements that 10.8 names. Test also that the search
       makes no request to classify a merged pull request on which the log already says a record's
@@ -429,7 +439,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.10 *What could not be read about a merged specification starts nothing*: where a read that 10.2 to
       10.4 or 10.8 needs fails (the run records, the item, its comments, its timeline, the merged pull
       request with its reviews, or a commenter's permission) and what was read does not already settle
-      whether to build or to ask, post nothing and start nothing. 10.8 offers the item
+      whether to build or to post the notice, post nothing and start nothing. 10.8 offers the item
       again in the next cycle. Tests for each scenario of that requirement
 
 ## 11. Phase-two change requests
@@ -695,7 +705,7 @@ Code is cited by file and name; line numbers drift.
       request*, *No run starts on an item whose run record is open*, *Each write a run record lists is
       made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
       finds*, *A left claim waits for its item's late finish*, *A claim keeps open the record of a run with no pull request*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
-      end the run*, *Whom a run asks to review*, *The review request is a record's last write*, *A review request asks each
+      end the run*, *Whom a run asks to review*, *Some runs ask nobody to review*, *The review request is a record's last write*, *A review request asks each
       person not yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
       on no two-phase item* and *An artifact is at phase one until phase two has published on it*.
       Every two-phase run that pushes takes one path through this task, whatever its kind and whether or not it
@@ -899,7 +909,7 @@ Code is cited by file and name; line numbers drift.
       text a worker wrote before posting it, as 3.5 and 10.3 strip theirs. *A reply that answers a review is posted whatever the role allows*:
       the three replies it names skip the `allow` check for `comment`. *A two-phase reply
       or review request the loop makes itself needs no claim* (`work-claiming`): this
-      reply, 13.25's late finish with its review request, and 10.3's question about a specification
+      reply, 13.25's late finish with its review request, and 10.3's notice about a specification
       merged unapproved post no claim, with a test for each of the three acts. Tests for each scenario of the four
       requirements this task names in italics, and for the `work-triage` scenario *An approval of a specification that
       holds other paths is not skipped*
@@ -1332,15 +1342,15 @@ comment. By *Only a handoff that defers the item answers a mention whose run has
       Continuing pull request #<number>: <what>.
       ```
 
-- [ ] 14.4 The question asked on the item after a specification merged without an approval
-      (10.3). It simplifies who may reply; task 10.4 holds the rule. Beneath it the loop adds
+- [ ] 14.4 The merged-spec notice, posted on the item after a specification merged without an approval
+      (10.3). It simplifies which replies count; task 10.4 holds the rule. Beneath it the loop adds
       the second block, an HTML comment that GitHub does not show, which is the fixed line
       10.3 looks for and is not open to rewording:
 
       ```text
-      The specification for this issue was merged in #<number> before any of it was built, and it carried no approval that starts a build. Should I build it?
+      The specification for this issue was merged in #<number> before any of it was built, and it carried no approval that starts a build.
 
-      Any reply here from a person with write access starts the build, whatever it says, unless it opens with "stop". To have nothing built, close this issue.
+      Reply "build" if you want me to build it. Only a reply that starts with that word, from a person with write access, counts. If you don't want it built, close this issue or leave it as it is.
       ```
 
       ```text
