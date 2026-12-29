@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
+import type { Thread } from './comments.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -24,6 +25,8 @@ export interface Deferral {
   /** When it was handed back, which bounds the scan for a reply. */
   at: string
   reason: string
+  /** The handoff comment's link, where the tracker gave one, by which a prompt marks it. */
+  handoff?: string
 }
 
 export interface DeferralState {
@@ -80,7 +83,37 @@ export function stillDeferred(
 ): boolean {
   if (entry === undefined) return false
   if (entry.fingerprint !== fingerprint(candidate)) return false
-  return !spoken.some((c) => c.author !== as)
+  return answersTo(entry, spoken, as).length === 0
+}
+
+/**
+ * Which of `spoken` answer a deferral: every comment since it by anyone but this Igor, save the
+ * handoff itself. Both the deferral gate and the marks in the prompts ask here, so they agree on
+ * what an answer is.
+ *
+ * By time and not by place after the handoff comment. The Igor that handed the item back may post
+ * once more before the deferral is recorded, to say that its label is still there. Another Igor
+ * reading the thread must not take that note for an answer.
+ */
+export function answersTo(entry: Deferral, spoken: readonly Comment[], as: string): Comment[] {
+  const since = Date.parse(entry.at)
+  return spoken.filter(
+    (c) =>
+      c.author !== as &&
+      (entry.handoff === undefined || c.link !== entry.handoff) &&
+      // A comment whose time cannot be read counts.
+      !(Date.parse(c.at) < since),
+  )
+}
+
+/** An item's comments for a prompt. They are marked by `entry`: which one is its handoff, and which answer that. */
+export function threadFor(entry: Deferral | undefined, comments: readonly Comment[], as: string): Thread {
+  if (entry === undefined) return { comments, answers: [] }
+  return {
+    comments,
+    answers: answersTo(entry, comments, as),
+    ...(entry.handoff === undefined ? {} : { handoff: entry.handoff }),
+  }
 }
 
 function newest<T extends { at: string }>(entries: Record<string, T>, floor: number): Record<string, T> {
@@ -102,8 +135,12 @@ export function defer(
   candidate: Candidate,
   reason: string,
   now: number = Date.now(),
+  handoff?: string,
 ): DeferralState {
-  const entry: Deferral = { fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason }
+  const entry: Deferral = {
+    fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason,
+    ...(handoff === undefined ? {} : { handoff }),
+  }
   return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)
 }
 
@@ -112,6 +149,11 @@ export async function loadDeferrals(repo: string): Promise<DeferralState> {
   if (stored?.items === undefined) return NO_DEFERRALS
   // Projected, not spread, so a key this no longer owns does not survive the next write.
   return { items: stored.items }
+}
+
+/** An item's own deferral, as recorded now. */
+export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
+  return (await loadDeferrals(repo)).items[candidate.id]
 }
 
 export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {
@@ -141,8 +183,9 @@ export async function noteHandoff(
   destination: string,
   candidate: Candidate,
   reason: string,
+  handoff?: string,
   now: number = Date.now(),
 ): Promise<void> {
   const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now))
+  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
 }

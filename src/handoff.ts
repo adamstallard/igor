@@ -355,6 +355,8 @@ export interface HandoffOutcome {
   posted: boolean
   released: boolean
   text: string
+  /** The handoff comment's link, where it was posted and the tracker gave one. */
+  link?: string
   /** Why posting failed, when it did. The handoff exists for broken situations. */
   error?: string
 }
@@ -377,10 +379,11 @@ export async function handOff(
 ): Promise<HandoffOutcome> {
   const text = composeHandoff(role, candidate, handoff, now)
   let posted = false
+  let link: string | undefined
   let error: string | undefined
 
   try {
-    await tracker.report(candidate, text)
+    link = await tracker.report(candidate, text)
     posted = true
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
@@ -404,7 +407,7 @@ export async function handOff(
     await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
   }
 
-  return { posted, released, text, ...(error === undefined ? {} : { error }) }
+  return { posted, released, text, ...(link === undefined ? {} : { link }), ...(error === undefined ? {} : { error }) }
 }
 
 /**

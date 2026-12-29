@@ -9,8 +9,9 @@ import {
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
-import { handOffFrom, type HandoffReason } from './handoff.js'
+import { handOffFrom, type HandoffOutcome, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
+import type { Thread } from './comments.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
@@ -18,7 +19,7 @@ import {
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
-import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
+import { fingerprint, loadDeferrals, stillDeferred, threadFor, type Deferral, type DeferralState } from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
 /**
@@ -98,6 +99,11 @@ export interface ItemRun {
   /** Why it was handed back, where it was — a budget handoff says nothing about the item. */
   handoff?: HandoffReason['kind']
   /**
+   * The handoff comment's link, for the item's deferral record. Absent where the tracker gave none,
+   * and on a handoff that defers nothing, such as one made because the budget ran out.
+   */
+  handoffLink?: string
+  /**
    * Every configuration of the Igor's own this run proved wrong, in the order the run met
    * them. A handoff carrying any is taken as the Igor's doing rather than the item's, so the
    * item is not suppressed over it — and all of them are kept, because a run can be refused
@@ -134,8 +140,14 @@ export const passesMark = (run: Pick<ItemRun, 'outcome' | 'spoke' | 'unanswered'
 
 export type Step = 'claiming' | 'settling' | 'working' | 'publishing' | 'completing'
 
-export interface RunOptions extends ExecuteOptions {
+export interface RunOptions extends Omit<ExecuteOptions, 'thread'> {
   claim?: ClaimOptions
+  /**
+   * Reads the item's deferral (`deferralOf`), by which the worker's prompt marks the handoff and its
+   * answers. Read by the run and not handed down from the cycle, because another Igor may have handed
+   * the item back since the cycle read it.
+   */
+  deferral?: () => Promise<Deferral | undefined>
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
   /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
@@ -165,6 +177,9 @@ function stoppedBy(candidate: Candidate, budget: RunOptions['budget']): ItemRun 
   }
 }
 
+const linkOf = (out: { link?: string }): Pick<ItemRun, 'handoffLink'> =>
+  out.link === undefined ? {} : { handoffLink: out.link }
+
 export async function runItem(
   deps: ItemDeps,
   candidate: Candidate,
@@ -178,6 +193,24 @@ export async function runItem(
 
   const step = options.onStep ?? (() => {})
   step('claiming')
+  // Read here even where triage read them, because a cycle can reach an item hours after that.
+  // Where the read fails, nothing is claimed or posted, and the run ends as it does where the
+  // tracker gives a claim no answer: refused, with the watermark held below the item. The third
+  // argument is the moment from which account names in comments are looked up. Nobody looks for a
+  // stop in these comments, so it is now, and none is.
+  let comments: Comment[]
+  try {
+    comments = await tracker.commentsSince(candidate, candidate.createdAt, new Date().toISOString())
+  } catch (error) {
+    return {
+      outcome: 'refused', candidate, costUsd: 0, spoke: false, cures: [],
+      reason: `the comments on ${candidate.id} could not be read, so it was not claimed: ${why(error)}`,
+      surfaceFailed: true, unanswered: true,
+    }
+  }
+  // After the comments: a handoff made between the two reads is then missing from the prompt, where
+  // the other order would show it marked as an answer.
+  const thread = threadFor(await options.deferral?.(), comments, identity)
   const claim = await takeClaim(tracker, candidate, role, identity, {
     ...(options.claim ?? {}),
     ...(options.catchUp === undefined ? {} : { catchUp: true }),
@@ -237,7 +270,7 @@ export async function runItem(
   // tracker 503 above finds it full. Read as item versus surface, it gets both backwards.
   const reached: Reached = {}
   try {
-    return await runClaimedItem(deps, candidate, role, identity, claim, options, reached)
+    return await runClaimedItem(deps, candidate, role, identity, claim, { ...options, thread }, reached)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     const ran = reached.result ?? standIn(reached, role, detail)
@@ -301,14 +334,14 @@ export async function runItem(
     // A directed claim's handoff says how to hand the item over again instead, since the release
     // removes the label a person added; `handOffFrom` reads that off the claim.
     const next = retryIsDear ? {} : { next: published ? ('published' as const) : ('retry' as const) }
-    const out = await handOffFrom(
+    const out: Pick<HandoffOutcome, 'posted' | 'link'> = await handOffFrom(
       tracker, candidate, role, identity, claim, { kind: 'failure', detail, ...next }, ran,
     ).catch(() => ({ posted: false }))
     return {
       ...ended,
       outcome: retryIsDear ? 'handed-off' : 'refused',
       spoke: out.posted,
-      ...(retryIsDear ? { handoff: 'failure' as const } : {}),
+      ...(retryIsDear ? { handoff: 'failure' as const, ...linkOf(out) } : {}),
     }
   }
 }
@@ -369,7 +402,7 @@ async function runClaimedItem(
   role: Role,
   identity: string,
   claim: ClaimResult,
-  options: RunOptions,
+  options: RunOptions & Pick<ExecuteOptions, 'thread'>,
   /** Filled as each point is passed, so a throw after it still knows what the run reached. */
   reached: Reached,
 ): Promise<ItemRun> {
@@ -560,7 +593,7 @@ async function runClaimedItem(
       const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
-        costUsd: execution.costUsd, spoke: out.posted, handoff: reason.kind, cures,
+        costUsd: execution.costUsd, spoke: out.posted, ...linkOf(out), handoff: reason.kind, cures,
       }
     }
   }
@@ -1019,10 +1052,10 @@ export async function planCycle(
   const limit = options.limit ?? 10
   const quiet = await loadDeferrals(deps.destination)
   const window = stopWindow(now, role.cooldownMinutes)
-  // The stop gate, the deferral gate and triage's prompt read an item through one fetch, reaching
-  // back as far as any of them asks about for that item. Triage is given the whole thread, so an item that can reach it is
-  // read from its creation: one request per 100 comments. Triage never judges a catch-up, so one is
-  // read only as far as the gates ask.
+  // The stop gate, the deferral gate and triage's prompt read an item through one fetch, which
+  // goes back to the earliest moment that any of them needs. Triage is given the whole thread, so an
+  // item that can reach it is read from its creation: one request per 100 comments. Triage never
+  // judges a catch-up, so one is read only as far as the gates ask.
   const comments = oneFetchPerItem(deps.tracker, (c) => {
     const entry = quiet.items[c.id]
     // A record whose fingerprint no longer matches is void, and a void record is not a window.
@@ -1139,11 +1172,20 @@ export async function planCycle(
         // nothing about them will lift it, and a mark let past them drops them for good.
         for (const candidate of considered) report.untriaged.push({ candidate, reason: NO_CREDENTIAL })
       } else {
+        // These reads cost no request: the gates already had each item's comments fetched. An item
+        // whose fetch failed is not in `considered`.
+        const threads = new Map<string, Thread>()
+        for (const c of considered) {
+          const spoken = await comments.commentsSince(c, c.createdAt)
+          threads.set(c.id, threadFor(quiet.items[c.id], spoken, options.identity ?? ''))
+        }
         const batch = await (options.triage ?? triageBatch)(
           considered,
           systemPrompt(role.name, role.instructions),
           options.triageModel ?? TRIAGE_MODEL,
           env,
+          undefined,
+          threads,
         )
         report.triaged = batch.results.length
         report.triageCostUsd = batch.costUsd
