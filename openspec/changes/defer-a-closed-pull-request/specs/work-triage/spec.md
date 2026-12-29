@@ -370,13 +370,15 @@ closed pull request there, because the open one may settle the item.
 
 While an item's holder field names the Igor and the Igor set it itself, the Igor SHALL NOT post on the
 item its question about a closed pull request, because a run of the Igor's, such as one that
-`igor run --claim` started, is then taken to be at work on the item.
+`igor run --claim` started, is then taken to be at work on the item. A cycle that finds this when it
+plans SHALL NOT list the question as asked among the decisions it records.
 
 #### Scenario: A cycle finds a named run at work
 
 - **WHEN** a person names an item with an unanswered close to `igor run --claim`, and a cycle of the
   serving process finds the close while that run is at work
 - **THEN** the cycle posts no question
+- **AND** the decisions that the cycle records include none to ask the question
 
 ### Requirement: A crashed run does not silence the question
 

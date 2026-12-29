@@ -1010,22 +1010,23 @@ describe('igor run --claim on an item with a close', () => {
   })
 
   // @scenario work-triage: A cycle finds a named run at work
-  it('posts no question while the run is at work', async () => {
+  it('posts no question while the run is at work, and does not record that it asked', async () => {
     const { issue } = g.closed()
+    let meanwhile: unknown
     g.works = false
     const deps = g.deps.bind(g)
     g.deps = (role) => {
       const made = deps(role)
       const provision: typeof made.trees.provision = async (...args) => {
         g.deps = deps
-        await g.cycle()
-        expect(done(issue).asked).toBe(0)
+        const report = await g.cycle()
+        meanwhile = { asked: done(issue).asked, toAsk: report.toAsk, decided: branch.decided.flatMap((d) => d.decisions).map((d) => d.stage) }
         return made.trees.provision(...args)
       }
       return { ...made, trees: { ...made.trees, provision } }
     }
     await g.named(issue)
-    expect(g.deps).toBe(deps)
+    expect(meanwhile).toEqual({ asked: 0, toAsk: [], decided: ['deferred'] })
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
@@ -1044,6 +1045,30 @@ describe('igor run --claim on an item with a close', () => {
     g.sleep(HOUR)
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
+  })
+
+  it.each([
+    ['holds the question where', 1, 0],
+    ['posts the question where the label is a crashed run\'s and', 7, 1],
+  ] as const)('%s the plan could not read who set the label', async (_does, hours, asked) => {
+    const { issue } = g.closed()
+    g.works = false
+    const deps = g.deps.bind(g)
+    g.deps = (role) => { const made = deps(role); return { ...made, tracker: { ...made.tracker, release: async () => false } } }
+    await g.named(issue)
+    g.sleep(hours * HOUR)
+    branch.decided = []
+    g.deps = (role) => {
+      const made = deps(role)
+      const holderSetBy: typeof made.tracker.holderSetBy = async (item) => {
+        if (branch.decided.length === 0) throw new Error('HTTP 502')
+        return made.tracker.holderSetBy(item)
+      }
+      return { ...made, tracker: { ...made.tracker, holderSetBy } }
+    }
+    const report = await g.cycle()
+    expect(report.toAsk).toHaveLength(1)
+    expect(done(issue).asked).toBe(asked)
   })
 
   it('is asked about where the pull request that its run opened is closed too', async () => {

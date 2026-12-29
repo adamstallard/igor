@@ -228,6 +228,17 @@ async function notWorkable(
 }
 
 /**
+ * Whether a run of this Igor's is taken to be at work on the item, such as one that `igor run --claim`
+ * started beside a serving process: the item has the Igor's label, and the Igor added it, not a person.
+ * A label older than the longest run doesn't count, since it was left by a run that crashed.
+ */
+async function runAtWork(tracker: Tracker, item: Candidate, now: number): Promise<boolean> {
+  if (!item.holders.includes(tracker.holder)) return false
+  const set = await tracker.holderSetBy(item)
+  return set?.self === true && now - instant(set.at) < SWEEP_AFTER_MS
+}
+
+/**
  * Asks on the item what the close of this Igor's pull request meant, where that is still to be asked.
  *
  * Everything is read again first. The search that found the item can lag, and the cycle may have
@@ -243,13 +254,7 @@ export async function askAboutClose(
   const reads = readsOf(tracker)
   const { ask } = await standingOf(current, undefined, selfOf(tracker, role, identity), reads)
   if (ask === undefined) return false
-  if (current.holders.includes(tracker.holder)) {
-    // Where the Igor added its label, and not a person, a run of the Igor's is at work on the item, such
-    // as one that `igor run --claim` started beside a serving process. A label older than the longest
-    // run was left by a run that crashed.
-    const set = await tracker.holderSetBy(current)
-    if (set?.self === true && now - instant(set.at) < SWEEP_AFTER_MS) return false
-  }
+  if (await runAtWork(tracker, current, now)) return false
   const unstopped = await dropStopped(
     { commentsSince: async (c, since) => notBefore(await reads.comments(c), since) },
     [current], role.cooldownMinutes, identity,
@@ -1296,7 +1301,12 @@ export async function planCycle(
   }
   for (const candidate of unstopped) {
     const { ask } = await standing(candidate)
-    if (ask !== undefined) due.push({ candidate, reason: `${ask.ref} was closed without being merged` })
+    if (ask === undefined) continue
+    // While a run is at work the question is not posted, so the decision record must not say that it was
+    // asked. Where the check for a run fails, the question stays due, since `askAboutClose` makes the
+    // same check before it posts.
+    if (await runAtWork(deps.tracker, candidate, now).catch(() => false)) continue
+    due.push({ candidate, reason: `${ask.ref} was closed without being merged` })
   }
 
   // Oldest first, because the limit below truncates and everything past it holds the mark back.
