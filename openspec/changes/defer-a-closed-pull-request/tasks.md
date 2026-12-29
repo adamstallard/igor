@@ -282,12 +282,11 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       had commented on, in a private repository. A search reading 13 open issues whole, with their
       comments and pull requests, cost 1 point of GitHub's 5,000 an hour and took 1.6 seconds
       (measured 2026-12-28 with a person's token; `work-triage`'s decision record has the details)
-- [x] 4.3 Check that an App's installation token, which task 1.5 uses, finds the same issues as the
-      person's token in 4.2. It does: the search returned both, so the query needs no `repo:`. Both
-      issues are closed, so this search ran without the `is:open` of 1.5's query. With `is:open` it
-      returned none, as expected, because the App had commented on no open issue. So the query has
-      not yet been seen to return an open issue (measured 2026-12-28; `work-triage`'s decision
-      record has the details)
+- [x] 4.3 Check that task 1.5's query also works with an App's installation token, which 1.5 uses.
+      It does, with no `repo:` in it. Once the App had commented on an open issue in a private
+      repository, the query returned that issue and nothing else. Before that, when the App had
+      commented only on the two issues of 4.2, both closed, the same search without `is:open`
+      returned those two (measured 2026-12-28; `work-triage`'s decision record has the details)
 
 ## 5. Tests
 
