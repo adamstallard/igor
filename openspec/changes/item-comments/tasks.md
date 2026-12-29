@@ -114,7 +114,6 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 - [x] 4.1 Where something answered an item's deferral and triage's verdict is a skip, add the verdict to
       the item's record in `deferred.json`, under `declined` and the role's name. The verdict covers
       only what the cycle had read, so store with it:
-      - the item's fingerprint and `updatedAt`, as the cycle read them;
       - the link and time of the last comment the cycle read on the item;
       - the time the cycle began its reads (`readAt` in `src/loop.ts`), by which the change
         `defer-a-closed-pull-request` tells whether a pull request was closed after them;
@@ -122,12 +121,10 @@ Use each text word for word. A reviewer of this change may reword it; the implem
 
       Where the item has no record in `deferred.json`, as when that change defers it, write a record
       with no handoff and only this verdict. A new handoff replaces the whole record, every role's
-      verdict included. Where an answer lifts a role's verdict (4.2), mark the verdict
-      `answered`. `dropDeferred` then keeps the item for that role as long as the mark is there.
-      Without the mark, undoing an edit that lifted the verdict would defer the item again, by the
-      verdict or by the handoff before it. Have
-      `prune` count a record's age from its newest verdict or its handoff, whichever is later. Write
-      the records once per cycle, beside the watermarks, and not in a preview
+      verdict included. While a role has a verdict on the item, that verdict alone defers the item
+      for the role, and the handoff before it no longer counts. Have `prune` count a record's age
+      from its newest verdict or its handoff, whichever is later. Write the records once per cycle,
+      in the step that saves the watermarks, and not in a preview
 
       *A role's own claim ends its deferral*: look for the claim in the thread, and delete nothing
       from `deferred.json`. The Igor's own claim message with `CLAIM_MARKER`, not `CATCH_UP_MARKER`,
@@ -138,8 +135,10 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       before it, of either marker, that no other receipt has cancelled. A run that fails before its
       worker ran, as when the clone fails, has not checked for a stop yet, so check for one there,
       and post the receipt where there was one. Where the record holds no link to the handoff's
-      comment, no claim ends the handoff, because nothing shows which came first. Have the function
-      that says which comments answer leave out every other Igor's claim message
+      comment, no claim ends the handoff, because nothing shows which came first
+
+      *One role's claim answers nothing for another*: have the function that says which comments answer
+      leave out every other Igor's claim message
 
       A run puts the Igor's own label on and takes it off, and taking it off can fail. None of that
       may count as an edit that answers a handoff, so leave the `igor:` labels out of the
@@ -149,26 +148,19 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       verdict, after the last comment the verdict covers
 
       *A verdict given during the role's own run defers nothing*: store no verdict where the item,
-      as the cycle read it, carries the Igor's own label. Store none either where the thread holds
-      the Igor's unstopped claim for new work with a time no earlier than the item's `updatedAt`:
-      the cycle then read the item before the run put the label on, and its comments after the claim
-- [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless an answer,
-      an edit or a comment, came after what the verdict covers.
-      - **An edit.** A changed fingerprint shows that the item was edited, not by whom or when. Only
-        where it changed, read who made each edit after the stored `updatedAt`: GraphQL's
-        `userContentEdits` for the body, and the actors of the rename, label and assignment events
-        for the rest. Compare with `updatedAt` and not with `readAt`: a search can return an item as it
-        was some seconds earlier, so an edit made just before `readAt` can be missing from what triage
-        judged. The item goes to triage where `stillDeferred`'s rule counts one of those edits as an
-        answer and no bot account made it. An edit for which GitHub names nobody
-        is not a bot account's. Where this read fails, skip the item and mark the skip `held: true`,
-        as 1.4 does for comments.
-      - **A comment** that answers lifts the verdict where it comes after the verdict's linked comment
-        in the thread. Compare places in the thread and not times, since two comments can share a
-        second. Where the linked comment is gone, compare each comment's time with the time stored
-        for the linked one. Where the thread was empty, every comment comes after.
-
-      Keep a catch-up too where 4.1 lets it through on the Igor's label
+      as the cycle read it, carries the Igor's own label, even one left over from an earlier run.
+      Store none either where the thread holds the Igor's unstopped claim for new work that was
+      posted at or after the `updatedAt` the cycle read. A cycle reads the item first and its
+      comments later, so a run can put the label on and post its claim between the two reads
+- [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless a
+      comment that answers, or the Igor's own claim for new work that 4.1 describes, came after what
+      the verdict covers. No edit counts, so don't compare the item's fields with anything, and
+      don't read who edited it. A comment counts as later when it follows the verdict's linked
+      comment in the thread. Compare places in the thread and not times, since two comments can
+      share a second. Where the linked comment is gone, compare each comment's time with the time
+      stored for the linked one. Where the thread was empty, every comment counts as later. Keep one
+      more kind of item: the Igor's open pull request for it needs an update, and a person added the
+      Igor's label after what the verdict covers (4.1)
 
 ## 5. Tests and docs
 

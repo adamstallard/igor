@@ -122,13 +122,6 @@ export interface HolderSetting {
   at: string
 }
 
-/** One edit of an item's title, body, labels or assignees. */
-export interface ItemEdit {
-  at: string
-  /** True only where the surface says a bot account made it. False where it does not say who did. */
-  bot: boolean
-}
-
 export interface Source {
   tracker: string
   repo: string
@@ -216,9 +209,6 @@ export interface Tracker {
    * request. Left out, names are resolved in every comment.
    */
   commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]>
-
-  /** Every edit made to an item's title, body, labels or assignees after a moment, in any order. */
-  editsSince(candidate: Candidate, since: string): Promise<ItemEdit[]>
 
   /**
    * Says something on the item, and answers what the surface recorded — the posted comment's

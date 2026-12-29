@@ -74,7 +74,6 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     directed: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
-    editsSince: async () => [],
     identity: async () => 'igor-bot',
     search: async () => {
       searches += 1

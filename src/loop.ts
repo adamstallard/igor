@@ -1077,14 +1077,13 @@ export async function planCycle(
     return catchingUp.has(c.id) ? gates : earliest(c.createdAt, gates)
   })
   const judged: Judged[] = []
-  const verdicts: Verdicts = { role: role.name, tracker: deps.tracker, judged }
   // `dropStopped` drops items a person stopped, and then `dropDeferred` drops items the Igor handed
-  // back, or its triage turned down, that no comment or edit has answered since. An item that is
-  // both is reported as stopped, because the person who wrote "stop" looks for that.
+  // back, or its triage turned down, that nothing has answered since. An item that is both is
+  // reported as stopped, because the person who wrote "stop" looks for that.
   //
-  // First they filter the catch-ups: items whose open pull request by this Igor needs an update. A
-  // stop covers the pull request too. And a conflict the worker handed back would otherwise cost
-  // another worker run every cycle.
+  // First they filter the catch-ups: items whose open pull request by this Igor needs an update.
+  // `dropStopped` applies to them because a stop covers the pull request too, and `dropDeferred`
+  // because a conflict the worker handed back would otherwise cost another worker run every cycle.
   //
   // The catch-ups' skips are collected in `asked`, and copied to `report` without `held`, the mark
   // that keeps the watermark below an item. A catch-up's item may have last changed months ago. With
@@ -1122,7 +1121,7 @@ export async function planCycle(
     options.identity ?? '',
     asked,
     Infinity,
-    verdicts,
+    role.name,
     handedOver,
   )
   for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
@@ -1132,25 +1131,19 @@ export async function planCycle(
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
-  // The same two filters on the ordinary items. Triage takes at most `limit` of them a cycle, and
-  // `slots` is how many it can still take. `dropStopped` returns once it has kept `slots` items, but
-  // `dropDeferred` may drop some of those, or all. So each round filters items no round has examined
-  // yet, until no slot or no item is left.
-  //
-  // Failed reads are bounded too. After one failed read of comments, `dropStopped` skips every item
-  // left without asking. An item whose edits cannot be read uses a slot, so at most `limit` reads of
-  // edits fail.
+  // The same two filters on the ordinary items. Triage takes at most `limit` of them a cycle.
+  // `dropStopped` returns once it has kept as many items as triage can still take, but `dropDeferred`
+  // may drop some of those, or all. So each round filters items no round has examined yet, until
+  // triage has `limit` items or none is left. Where `dropStopped` cannot read an item's
+  // comments, it skips that item and every item after it, since a failing tracker would most likely
+  // fail for those too. A skipped item counts as examined, so no later round asks for its comments again.
   const considered: Candidate[] = []
   let unexamined = survivors
-  let slots = limit
-  while (unexamined.length > 0 && slots > 0) {
-    const unreadable = report.skippedUnreadable
+  while (unexamined.length > 0 && considered.length < limit) {
     const awake = await dropStopped(
-      comments, unexamined, role.cooldownMinutes, options.identity ?? '', report, now, slots, holding,
+      comments, unexamined, role.cooldownMinutes, options.identity ?? '', report, now, limit - considered.length, holding,
     )
-    const answered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, Infinity, verdicts)
-    considered.push(...answered)
-    slots -= answered.length + report.skippedUnreadable - unreadable
+    considered.push(...await dropDeferred(comments, awake, quiet, options.identity ?? '', report, Infinity, role.name))
     const examined = new Set([...awake.map((c) => c.id), ...report.skipped.map((s) => s.candidate.id)])
     unexamined = unexamined.filter((c) => !examined.has(c.id))
   }
@@ -1243,7 +1236,6 @@ export async function planCycle(
             judged.push({
               candidate, record,
               declined: {
-                fingerprint: fingerprint(candidate), updatedAt: candidate.updatedAt,
                 ...(last === undefined ? {} : { last: { at: last.at, ...(last.link === undefined ? {} : { link: last.link }) } }),
                 readAt: report.readAt, at: new Date().toISOString(),
               },
@@ -1259,7 +1251,7 @@ export async function planCycle(
 
   if (report.skippedUnreadable > 0) {
     report.failures.push(
-      `${deps.tracker.name}: could not read comments or edits, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
+      `${deps.tracker.name}: could not read comments, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
     )
   }
 
@@ -1407,43 +1399,22 @@ export function oneFetchPerItem(tracker: CommentSource, lookback: (c: Candidate)
   }
 }
 
-/** Whose verdicts `dropDeferred` honours, and where it asks who edited an item that has one. */
-export interface Verdicts {
-  role: string
-  tracker: Pick<Tracker, 'editsSince'>
-  /** Gains each verdict found answered, for the cycle to store. */
-  judged: Judged[]
-}
-
 /** From when a turned-down item's comments are read: the last one triage was given, or all of them. */
 const lastRead = (verdict: Declined, candidate: Candidate): string => verdict.last?.at ?? candidate.createdAt
 
 /**
- * Whether anything answered an item since this role's triage turned it down.
+ * Drops the items that are still deferred: those the Igor handed back, and those this role's triage
+ * turned down after an answer. An answer ends a deferral, and so does the role's own claim
+ * (`stillDeferred`, `answeredSince`). An item that a person handed over after the handoff, or after
+ * the last comment triage read, isn't dropped either. Returns the others, and stops looking once it
+ * has `wanted` of them.
  *
- * Who edited the item is asked only where its fields changed and no comment has settled it. An edit
- * by a bot answers nothing: triage turned the item down on what a person said, and a bot's routine
- * label is no reason to ask again.
- */
-async function reopened(
-  comments: CommentSource, tracker: Verdicts['tracker'], candidate: Candidate, verdict: Declined, identity: string,
-): Promise<boolean> {
-  if (answeredSince(verdict, await comments.commentsSince(candidate, lastRead(verdict, candidate)), identity)) return true
-  if (verdict.fingerprint === fingerprint(candidate)) return false
-  return (await tracker.editsSince(candidate, verdict.updatedAt)).some((edit) => !edit.bot)
-}
-
-/**
- * Drops two kinds of items: those the Igor handed back and nobody has answered since, and those this
- * role's triage turned down after an answer, where nobody has answered again. Returns the others,
- * and stops looking once it has `wanted` of them.
+ * For a handed-back item it reads the comments since the handoff, unless an edit has already answered
+ * the handoff. For an item that the triage of `role` turned down, it reads the comments since the
+ * last one triage was given. Without `role`, it looks at handoffs only.
  *
- * For a handed-back item it reads the comments since the handoff, unless an edit has already
- * answered the handoff. For a turned-down item not yet marked `answered`, `reopened` reads the
- * comments, and the edits where they may matter.
- *
- * Where one of those reads fails, the item is skipped: it may have an answer that triage would not
- * see. The skip is marked `held`, so that the next cycle can consider the item again.
+ * Where such a read fails, nothing shows whether somebody answered, so the item is skipped. The skip
+ * is marked `held`, so that the next cycle can consider the item again.
  */
 export async function dropDeferred(
   tracker: CommentSource,
@@ -1452,7 +1423,7 @@ export async function dropDeferred(
   identity: string,
   report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'skippedUnreadable'>,
   wanted = Infinity,
-  verdicts?: Verdicts,
+  role?: string,
   /** When a person last put this Igor in an item's holder field, by item id. A deferral older than that keeps no item back. */
   handedOver: ReadonlyMap<string, string> = new Map(),
 ): Promise<Candidate[]> {
@@ -1460,48 +1431,36 @@ export async function dropDeferred(
   for (const candidate of survivors) {
     if (kept.length >= wanted) break
     const record = deferrals.items[candidate.id]
-    const verdict = verdicts === undefined ? undefined : record?.declined?.[verdicts.role]
+    const verdict = role === undefined ? undefined : record?.declined?.[role]
     const entry = handoffIn(record)
     const handOver = handedOver.get(candidate.id)
     const deferredAt = verdict === undefined ? entry?.at : verdict.last?.at ?? verdict.readAt
-    if (handOver !== undefined && (deferredAt === undefined || instant(handOver) > instant(deferredAt))) {
+    if (
+      deferredAt === undefined || (handOver !== undefined && instant(handOver) > instant(deferredAt)) ||
+      (verdict === undefined && entry?.fingerprint !== fingerprint(candidate))
+    ) {
       kept.push(candidate)
       continue
     }
-    if (verdicts !== undefined && verdict !== undefined) {
-      try {
-        if (verdict.answered === true) {
-          kept.push(candidate)
-        } else if (await reopened(tracker, verdicts.tracker, candidate, verdict, identity)) {
-          verdicts.judged.push({ candidate, record, declined: { ...verdict, answered: true } })
-          kept.push(candidate)
-        } else {
-          report.skipped.push({ candidate, reason: 'turned down on an answer, and nothing has answered since', stage: 'deferred' })
-          report.skippedDeferred += 1
-        }
-      } catch {
-        report.skipped.push({ candidate, reason: 'its comments or edits could not be read', stage: 'unreadable', held: true })
-        report.skippedUnreadable += 1
-      }
-      continue
-    }
-    if (entry === undefined || entry.fingerprint !== fingerprint(candidate)) {
-      kept.push(candidate)
-      continue
-    }
-    let spoken
+    let waits: string | undefined
     try {
-      spoken = await tracker.commentsSince(candidate, entry.at)
+      if (verdict !== undefined) {
+        const spoken = await tracker.commentsSince(candidate, lastRead(verdict, candidate))
+        if (!answeredSince(verdict, spoken, identity)) waits = 'turned down on an answer, and no comment has answered since'
+      } else if (entry !== undefined) {
+        const spoken = await tracker.commentsSince(candidate, entry.at)
+        if (stillDeferred(entry, candidate, spoken, identity)) waits = `handed back, unanswered: ${entry.reason}`
+      }
     } catch {
       report.skipped.push({ candidate, reason: 'its comments could not be read', stage: 'unreadable', held: true })
       report.skippedUnreadable += 1
       continue
     }
-    if (stillDeferred(entry, candidate, spoken, identity)) {
-      report.skipped.push({ candidate, reason: `handed back, unanswered: ${entry.reason}`, stage: 'deferred' })
-      report.skippedDeferred += 1
-    } else {
+    if (waits === undefined) {
       kept.push(candidate)
+    } else {
+      report.skipped.push({ candidate, reason: waits, stage: 'deferred' })
+      report.skippedDeferred += 1
     }
   }
   return kept

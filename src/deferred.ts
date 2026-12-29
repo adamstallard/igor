@@ -31,25 +31,17 @@ export interface Deferral {
 }
 
 /**
- * A role's triage having turned an item down on an answer. Triage was given the item's comments and
- * its fields as they then were. For that role, only a later comment or edit can reopen the item.
+ * A role's triage having turned an item down on an answer. For that role, only a later comment that
+ * answers or a new claim by the role itself can reopen the item, and an edit cannot: it doesn't say
+ * to go ahead, and triage would weigh the same answer again.
  */
 export interface Declined {
-  /** The item's fields and its `updatedAt`, as the cycle read them. */
-  fingerprint: string
-  updatedAt: string
   /** The last comment the cycle read. Absent where there was none. */
   last?: { link?: string; at: string }
-  /** When the cycle began its reads. By it one can tell whether something that is no comment or edit, such as a pull request being closed, came later. */
+  /** When the cycle began its reads. Shows whether an event other than a comment, such as the closing of a pull request, came later. */
   readAt: string
   /** When triage judged. */
   at: string
-  /**
-   * Set once something has answered this verdict. The item is then open to the role until triage
-   * turns it down again. The answer has to be recorded, because it may have been an edit that a
-   * later one undoes, and the item then looks as though nothing had answered.
-   */
-  answered?: true
 }
 
 /**
@@ -263,7 +255,7 @@ export async function noteHandoff(
   await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
 }
 
-/** A verdict to store on an item: a new one, or an earlier one now answered. */
+/** A verdict to store on an item. */
 export interface Judged {
   candidate: Candidate
   /** The item's record, as the cycle read it. */
@@ -272,9 +264,9 @@ export interface Judged {
 }
 
 /**
- * Stores one cycle's verdicts for `role`, a later one on the same item over an earlier one.
+ * Stores one cycle's verdicts for `role`.
  *
- * They are added to the file as it stands now, not as the cycle read it. An item handed back again
+ * They are added to the file as it stands now, not as the cycle read it. An item handed back
  * since then is left alone: triage weighed an answer to its earlier handoff.
  */
 export async function noteVerdicts(

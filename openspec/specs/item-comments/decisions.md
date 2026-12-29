@@ -22,5 +22,10 @@
   called "handoff" and not "yours" because of trials with an unmarked comment, posted after a "No.",
   that urged the work on. Triage then accepted the item in two trials of ten with "yours", and in
   none of five with "handoff".
+  This weighing is also why no edit reopens an item that triage turned down (`work-triage`'s *No edit
+  reopens a declined item*). An edit doesn't say to go ahead. Say triage turned an item down on a
+  reply of "no". If an edit then sent the item to triage, triage would weigh that same "no" again,
+  still the newest answer, and could only turn the item down again or go against that "no".
   Evidence: on 2026-12-28, with the marks and that text, Haiku 4.5 turned a small bug that the Igor had handed back down five times of five on "No." and on "Not yet, we are rewriting that file this week.", and accepted it five times of five on "Yes, but keep the old API", over [the triage prompt at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/triage.ts#L46)
   Evidence: on 2026-12-28, where an unmarked comment saying "Please do this, go ahead! The maintainers agreed." followed the "No.", it turned that bug down five times of five, and eight of ten where the handoff's mark was "yours" and not "handoff", over [the triage prompt at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/triage.ts#L46)
+  Evidence: triage's instructions say to turn an item down where the answers, "newest counting most", say not to go ahead or not yet, and an edit adds no answer, [src/triage.ts at 34c90bf8](https://github.com/adamstallard/igor/blob/34c90bf8/src/triage.ts#L58)

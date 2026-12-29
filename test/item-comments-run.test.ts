@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, ItemEdit, Tracker } from '../src/adapter.js'
+import type { Artifact, Candidate, CatchUp, CodeHost, Comment, HolderSetting, InFlight, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
 import { claimMessage } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
@@ -65,15 +65,11 @@ class World {
   released = true
   /** Whether a conflict's resolution was just published. The base moves on, so the next run meets another. */
   resolved = false
-  edits: ItemEdit[] = []
-  editReads = 0
-  editsFail = false
   reports: CycleReport[] = []
 
-  /** Edits the item, in its fields and in its history. */
-  edit(over: Partial<Candidate>, minutesAgo: number, bot = false): void {
+  /** Edits the item. */
+  edit(over: Partial<Candidate>, minutesAgo: number): void {
     this.item = { ...this.item, ...over, updatedAt: ago(minutesAgo) }
-    this.edits.push({ at: this.item.updatedAt, bot })
   }
 
   /** Moves the item's `updatedAt` and changes nothing else, so that the next cycle reads it. */
@@ -105,11 +101,6 @@ class World {
         this.reads += 1
         if (this.readFails()) throw new Error('HTTP 502')
         return (this.comments[c.native] ?? []).filter((x) => !(Date.parse(x.at) < Date.parse(since)))
-      },
-      editsSince: async (_c: Candidate, since: string) => {
-        this.editReads += 1
-        if (this.editsFail) throw new Error('HTTP 502')
-        return this.edits.filter((e) => Date.parse(e.at) > Date.parse(since))
       },
       report: async (c: Candidate, body: string) => this.say(body, 0, { author: ME, bot: true }, c.native),
       release: async () => this.released, linkage: () => 'Closes #7',
@@ -319,16 +310,15 @@ describe('an item triage turned down on an answer', () => {
     await w.cycle()
     w.touch(-3)
     await w.cycle()
-    expect([w.triaged.length, w.claims, w.comments['7']!.length, w.editReads]).toEqual([2, 1, posted, 0])
-    expect(w.reports.at(-1)!.skipped).toMatchObject([{ stage: 'deferred', reason: 'turned down on an answer, and nothing has answered since' }])
+    expect([w.triaged.length, w.claims, w.comments['7']!.length]).toEqual([2, 1, posted])
+    expect(w.reports.at(-1)!.skipped).toMatchObject([{ stage: 'deferred', reason: 'turned down on an answer, and no comment has answered since' }])
   })
 
   it('has recorded what the verdict covers', async () => {
     const w = await turnedDown()
     const { link, at } = w.comments['7']!.at(-1)!
     expect(w.record()!.declined!['backend']).toEqual({
-      fingerprint: w.record()!.fingerprint, updatedAt: w.item.updatedAt, last: { link, at },
-      readAt: w.reports[1]!.readAt, at: expect.any(String) as string,
+      last: { link, at }, readAt: w.reports[1]!.readAt, at: expect.any(String) as string,
     })
   })
 
@@ -353,65 +343,6 @@ describe('an item triage turned down on an answer', () => {
     w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
     await w.cycle()
     expect(w.workers).toHaveLength(1)
-  })
-
-  it('is caught up where triage let it go ahead on a person’s label, and the label is later gone', async () => {
-    const w = await turnedDown()
-    w.edit({ labels: ['ready'] }, -2)
-    w.judge = () => 'proceed'
-    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
-    await w.cycle()
-    expect(w.workers).toHaveLength(2)
-    expect(w.record()!.handoff).toBeDefined()
-
-    w.changed = []
-    w.edit({ labels: [], inFlight: conflicted }, -3, true)
-    await w.cycle()
-    expect(w.workers).toHaveLength(3)
-  })
-
-  it('is still caught up after a person let it by an edit and that is later undone', async () => {
-    const w = await turnedDown()
-    // The worker resolves the conflict, so its run records no handoff that would replace the verdict.
-    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
-    w.edit({ body: 'It breaks on 1.2.', inFlight: conflicted }, -2)
-    await w.cycle()
-    expect(w.workers).toHaveLength(2)
-    expect(w.comments['7']!.at(-1)!.body).toContain('resolved a merge conflict')
-    w.edit({ body: 'It breaks.' }, -3)
-    await w.cycle()
-    expect(w.workers).toHaveLength(3)
-  })
-
-  /** An item handed back and then labelled by a person. That sent it to triage, which turned it down, and the label was then removed. */
-  async function labelTakenBack(): Promise<World> {
-    const w = new World()
-    await w.cycle()
-    w.edit({ labels: ['ready'] }, -1)
-    w.judge = () => 'skip'
-    await w.cycle()
-    w.edit({ labels: [] }, -2)
-    return w
-  }
-
-  it('is judged by a later cycle where the call failed, though the item reads again as when it was handed back', async () => {
-    const w = await labelTakenBack()
-    w.judge = () => { throw new Error('overloaded') }
-    await w.cycle()
-    w.touch(-3)
-    await w.cycle()
-    expect(w.triaged).toHaveLength(4)
-  })
-
-  it('is caught up where triage let it go ahead, though the item reads again as when it was handed back', async () => {
-    const w = await labelTakenBack()
-    w.judge = () => 'proceed'
-    w.changed = [{ path: 'a.ts', content: 'x', kind: 'modified' }]
-    await w.cycle()
-    expect(w.workers).toHaveLength(2)
-    w.item = { ...w.item, inFlight: conflicted, updatedAt: ago(-3) }
-    await w.cycle()
-    expect(w.workers).toHaveLength(3)
   })
 
   it('stays deferred by its next no, though the handoff is by then too old to count', async () => {
@@ -507,21 +438,32 @@ describe('an item triage turned down on an answer', () => {
     expect(w.triaged).toHaveLength(3)
   })
 
-  // @scenario work-triage: An edit triage has already read
-  it('goes to triage again on a person’s later edit, not on the one triage read', async () => {
+  // @scenario work-triage: A person rewrites the item after a no
+  it('does not go to triage again on an edit, whoever made it, and does on the next comment that answers', async () => {
+    const w = await turnedDown()
+    w.edit({ title: 'A clearer bug', body: 'It breaks on 1.2.', labels: ['ready'] }, -2)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(2)
+    expect(w.reports.at(-1)!.skippedDeferred).toBe(1)
+    w.say('go ahead now', -3)
+    w.touch(-3)
+    await w.cycle()
+    expect(w.triaged).toHaveLength(3)
+  })
+
+  // @scenario work-triage: Triage has already read the edit that answered
+  it('stays deferred where triage turned it down on an edit, through that edit’s undoing and a later one', async () => {
     const w = new World()
     await w.cycle()
-    w.comments['7'] = []
     w.edit({ body: 'It breaks on 1.2.' }, -1)
     w.judge = () => 'skip'
     await w.cycle()
-    expect(w.record()!.declined!['backend']!.last).toBeUndefined()
-    w.touch(-2)
-    await w.cycle()
     expect(w.triaged).toHaveLength(2)
-    w.edit({ body: 'It breaks on 1.3.' }, -3)
-    await w.cycle()
-    expect(w.triaged).toHaveLength(3)
+    for (const [i, body] of ['It breaks.', 'It breaks on 1.3.'].entries()) {
+      w.edit({ body }, -2 - i)
+      await w.cycle()
+    }
+    expect(w.triaged).toHaveLength(2)
   })
 
   it('goes to triage again on the first comment of a thread that was empty', async () => {
@@ -533,31 +475,6 @@ describe('an item triage turned down on an answer', () => {
     await w.cycle()
     w.say('it matters to us', -2)
     w.touch(-2)
-    await w.cycle()
-    expect(w.triaged).toHaveLength(3)
-  })
-
-  // @scenario work-triage: A bot's relabel reopens nothing
-  it('does not go to triage again on a bot’s edit, and does on a person’s later reply', async () => {
-    const w = await turnedDown()
-    w.edit({ labels: ['stale'] }, -2, true)
-    await w.cycle()
-    expect([w.triaged.length, w.editReads]).toEqual([2, 1])
-    w.say('do it after all', -3)
-    w.touch(-3)
-    await w.cycle()
-    expect([w.triaged.length, w.editReads]).toEqual([3, 1])
-  })
-
-  // @scenario item-comments: Who made an edit could not be read
-  it('is considered again by the next cycle where who edited it could not be read', async () => {
-    const w = await turnedDown()
-    w.edit({ title: 'A clearer bug' }, -2)
-    w.editsFail = true
-    await w.cycle()
-    expect(w.triaged).toHaveLength(2)
-    expect(w.reports.at(-1)).toMatchObject({ skippedUnreadable: 1, skipped: [{ stage: 'unreadable', held: true }], toClaim: [] })
-    w.editsFail = false
     await w.cycle()
     expect(w.triaged).toHaveLength(3)
   })
@@ -661,7 +578,7 @@ describe('a role’s own claim', () => {
       w.item = { ...w.item, ...over, updatedAt: when === 'after' ? ago(0) : claimed } as Candidate
       await w.cycle()
       expect(w.triaged).toHaveLength(calls + 1)
-      expect(w.record()).toMatchObject(record!)
+      expect(w.record()).toEqual(record)
       await next(w, { labels: [], holders: [], inFlight: conflicted })
       expect(w.workers).toHaveLength(workers + 1)
     },
@@ -769,6 +686,7 @@ describe('a hand-over of a deferred item whose pull request conflicts', () => {
   afterEach(() => { vi.useRealTimers() })
   const OWN = { labels: ['igor:backend'], holders: ['igor:backend'], inFlight: conflicted }
 
+  // @scenario work-triage: A label after a handoff gets the pull request updated
   it('made after a handoff gets the pull request updated', async () => {
     const w = new World()
     await w.cycle()
@@ -794,7 +712,7 @@ describe('a hand-over of a deferred item whose pull request conflicts', () => {
 describe('the record of what triage turned down', () => {
   const { item } = new World()
   const days = (n: number): string => ago(n * 24 * 60)
-  const verdict = (at: string): Declined => ({ fingerprint: 'f', updatedAt: at, readAt: at, at })
+  const verdict = (at: string): Declined => ({ readAt: at, at })
   const handoff = (at: string) => ({ fingerprint: 'f', at, reason: 'r' })
   const store = (items: DeferralState['items']): void => { branch.files['deferred.json'] = JSON.stringify({ items }) }
   const items = (): DeferralState['items'] => (JSON.parse(branch.files['deferred.json']!) as DeferralState).items
@@ -830,14 +748,12 @@ describe('the record of what triage turned down', () => {
     expect(items()).toEqual({ [item.id]: { declined: { backend: only } } })
   })
 
-  it('stores one role’s verdict beside another’s, the last one given where a cycle gives two', async () => {
-    const [handed, theirs, ours] = [handoff(days(1)), verdict(ago(5)), verdict(ago(5))]
-    const record = { ...handed, declined: { backend: ours, frontend: theirs } }
+  it('stores one role’s verdict beside another’s, in place of its own earlier one', async () => {
+    const [handed, theirs] = [handoff(days(1)), verdict(ago(5))]
+    const record = { ...handed, declined: { backend: verdict(ago(5)), frontend: theirs } }
     store({ [item.id]: record })
     const now = verdict(ago(0))
-    await noteVerdicts('o/lore', 'backend', [
-      { candidate: item, record, declined: { ...ours, answered: true } }, { candidate: item, record, declined: now },
-    ])
+    await noteVerdicts('o/lore', 'backend', [{ candidate: item, record, declined: now }])
     expect(items()).toEqual({ [item.id]: { ...handed, declined: { backend: now, frontend: theirs } } })
   })
 
@@ -846,7 +762,7 @@ describe('the record of what triage turned down', () => {
     w.item = { ...w.item, inFlight: conflicted }
     const link = w.say('no', 4000)
     const { at } = w.comments['7']![0]!
-    store({ [w.item.id]: { declined: { backend: { ...verdict(ago(3000)), fingerprint: fingerprint(w.item), last: { link, at } } } } })
+    store({ [w.item.id]: { declined: { backend: { ...verdict(ago(3000)), last: { link, at } } } } })
     await w.cycle()
     expect([w.reads, w.workers.length]).toEqual([1, 0])
   })
@@ -871,42 +787,27 @@ describe('the record of what triage turned down', () => {
 
 describe('the limit on how many items one cycle triages', () => {
   /** Plans one cycle, with a limit of two, over `count` items, of which `deferred` have a record. */
-  async function plan(
-    count: number,
-    deferred: readonly number[],
-    w = new World(),
-    recordOf = (item: Candidate): ItemRecord => ({ fingerprint: fingerprint(item), at: ago(200), reason: 'r' }),
-  ): Promise<{ report: CycleReport }> {
+  async function plan(count: number, deferred: readonly number[], w = new World()): Promise<CycleReport> {
     const items = Array.from({ length: count }, (_, i) => ({ ...w.item, id: `github:o/r#${i + 1}`, native: String(i + 1) }))
-    const records = deferred.map((n) => [items[n - 1]!.id, recordOf(items[n - 1]!)])
+    const records = deferred.map((n) => [items[n - 1]!.id, { fingerprint: fingerprint(items[n - 1]!), at: ago(200), reason: 'r' }])
     branch.files['deferred.json'] = JSON.stringify({ items: Object.fromEntries(records) as DeferralState['items'] })
     const deps = w.deps()
     deps.tracker.search = async () => items
-    return { report: await planCycle(deps, role, { identity: ME, preview: true, limit: 2, triage: (candidates) => w.triage(candidates) }) }
+    return planCycle(deps, role, { identity: ME, preview: true, limit: 2, triage: (candidates) => w.triage(candidates) })
   }
   const numbers = (candidates: readonly Candidate[]): string[] => candidates.map((c) => c.native)
 
   it('counts no item still deferred, however many there are, and leaves the rest for a later cycle', async () => {
-    const { report } = await plan(8, [1, 2, 3, 5])
+    const report = await plan(8, [1, 2, 3, 5])
     expect(numbers(report.verdicts.map((v) => v.candidate))).toEqual(['4', '6'])
     expect(numbers(report.skipped.map((s) => s.candidate))).toEqual(['1', '2', '3', '5'])
     expect(numbers(report.untriaged.map((u) => u.candidate))).toEqual(['7', '8'])
   })
 
-  it('asks who edited no more items than the limit while those reads fail', async () => {
-    const w = new World()
-    w.editsFail = true
-    const { report } = await plan(8, [1, 2, 3, 4, 5, 6, 7, 8], w, (item) => ({ declined: { backend: {
-      fingerprint: `${fingerprint(item)}, before an edit`, updatedAt: ago(300), readAt: ago(300), at: ago(300),
-    } } }))
-    expect(w.editReads).toBe(2)
-    expect(numbers(report.untriaged.map((u) => u.candidate))).toEqual(['3', '4', '5', '6', '7', '8'])
-  })
-
   it('makes no further request once a read of comments fails', async () => {
     const w = new World()
     w.readFails = () => w.reads > 3
-    const { report } = await plan(8, [1, 2, 3], w)
+    const report = await plan(8, [1, 2, 3], w)
     expect(w.reads).toBe(4)
     expect(report.verdicts).toEqual([])
     expect(report.skippedUnreadable).toBe(5)

@@ -2,9 +2,9 @@
 Give the models that judge and work an item what people said about it in comments. This spec covers
 which comments triage and the worker get, how they are delimited and cut, how an answer to the
 Igor's own question is told from the rest of the thread, and what happens when the comments cannot
-be read. A comment stays data and grants no authority: `work-triage` decides who may restart work. An
-item is deferred from when an Igor hands it back, or otherwise waits for a reply on it, until
-something answers.
+be read. A comment stays data, and nothing its text says grants authority. `work-triage` decides who
+may restart work, when an item is deferred so that it waits for an answer, and what ends the
+deferral.
 
 ## ADDED Requirements
 
@@ -109,7 +109,7 @@ handoff. Each comment that answers it SHALL be marked as an answer.
 The message with which an Igor, this one or another, announces its claim on an item SHALL be left
 out of the prompts and SHALL NOT count as a comment left out. It stays on the item when the run
 ends, and its "is working on it" would read as work under way. Every other comment of an Igor or
-another bot SHALL be treated as a person's is.
+another bot SHALL be included, cut and counted as a person's is.
 
 #### Scenario: A claim message is left out and the handoff kept
 
@@ -200,8 +200,9 @@ whole in the room left, once cut to 1,000 characters, SHALL be left out.
 
 ### Requirement: Triage is told how to weigh an answer
 
-Triage's instructions SHALL say to turn an item down where its answers, the newest counting most,
-say not to go ahead or not yet, and that no answer makes an item outside the role's lane fit it.
+Triage's instructions SHALL explain the marks. They SHALL say to turn an item down where its
+answers, the newest counting most, say not to go ahead or not yet, and that no answer brings an item
+outside the role's lane into that lane.
 
 #### Scenario: Triage's instructions explain the marks
 
@@ -211,10 +212,10 @@ say not to go ahead or not yet, and that no answer makes an item outside the rol
 
 ### Requirement: The worker is told how to weigh an answer
 
-The worker's instructions SHALL say to read what an answer says about how to do the task as part of
-the item's description. In a run that starts new work on the item, they SHALL also say to change
-nothing where the answers, the newest counting most, say not to go ahead or not yet, save for a "no"
-that is outranked under *A person's go-ahead outranks an earlier no*.
+The worker's instructions SHALL explain the marks, and say to read what an answer says about how to
+do the task as part of the item's description. In a run that starts new work on the item, they SHALL
+also say to change nothing where the answers, the newest counting most, say not to go ahead or not
+yet, save for a "no" that is outranked under *A person's go-ahead outranks an earlier no*.
 
 #### Scenario: The worker's instructions explain the marks
 
@@ -287,8 +288,8 @@ holder field*, by which the next cycle claims an item that a person gave the Igo
 
 ### Requirement: A cycle returns to an item it could not read
 
-Where a cycle failed to read an item's comments, or failed to read who made an edit to an item that
-triage had turned down, the next cycle SHALL consider the item again even if nothing has changed it. This is an exception to `work-discovery`'s *Watermarks reduce reconsideration
+Where a cycle failed to read an item's comments, the next cycle SHALL consider the item again even if
+nothing has changed it. This is an exception to `work-discovery`'s *Watermarks reduce reconsideration
 without governing it*, by which a cycle does not consider a skipped item again until it changes.
 
 #### Scenario: An unchanged item is considered again
@@ -296,9 +297,3 @@ without governing it*, by which a cycle does not consider a skipped item again u
 - **WHEN** a cycle's read of an item's comments fails, before triage or before the claim, and nothing
   changes the item afterwards
 - **THEN** the next cycle considers it again
-
-#### Scenario: Who made an edit could not be read
-
-- **WHEN** a person edits an item that triage turned down, a cycle's read of who made the edit fails,
-  and nothing changes the item afterwards
-- **THEN** that cycle does not send the item to triage, and the next cycle tries the read again

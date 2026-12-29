@@ -132,7 +132,7 @@ describe('igor run --claim', () => {
   it('claims an item triage turned down, and leaves the record of that as it was', async () => {
     const { items } = w.deferred as DeferralState
     const at = '2026-12-20T12:00:00Z'
-    w.deferred = { items: { [w.item.id]: { ...items[w.item.id]!, declined: { backend: { fingerprint: 'f', updatedAt: at, readAt: at, at } } } } }
+    w.deferred = { items: { [w.item.id]: { ...items[w.item.id]!, declined: { backend: { readAt: at, at } } } } }
     const before = structuredClone(w.deferred)
     await claim()
     expect(w.prompts).toHaveLength(1)

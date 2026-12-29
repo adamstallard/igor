@@ -68,7 +68,6 @@ function tracker(
     directed: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
-    editsSince: async () => [],
     identity: async () => 'igor-bot',
     search: async () => [],
     claim: async (_c, as) => {

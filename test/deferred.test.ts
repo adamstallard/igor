@@ -128,6 +128,7 @@ describe('whether the Igor’s own claim ends a handoff', () => {
     expect(holds(unlinked, claim, handoff)).toBe(true)
   })
 
+  // @scenario work-triage: An update's claim ends nothing
   it('does not where it only updates the open pull request, or is quoted in another message', () => {
     expect(holds(entry, handoff, catchUp)).toBe(true)
     expect(holds(entry, handoff, own(`${claim.body}\n\nThat is what I said.`, 'quote'))).toBe(true)
