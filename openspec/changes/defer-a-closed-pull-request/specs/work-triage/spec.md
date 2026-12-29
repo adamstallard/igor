@@ -32,8 +32,9 @@ A close does not say why, and a retry could propose the same change again.
 
 #### Scenario: An answer restarts it
 
-- **WHEN** someone with write access replies on the item after the close, or edits it after the
-  close other than by naming the Igor in the holder field
+- **WHEN** no verdict by which the role's triage turned the item down on an answer to the close
+  stands, and someone with write access replies on the item after the close, or edits it after the
+  close other than by changing whether the holder field names the Igor
 - **THEN** the item goes through triage like any other candidate, and is worked if triage accepts
   it, although the closed pull request is still linked to it
 
@@ -104,18 +105,27 @@ answered since its pull request was closed, and whether it has already asked abo
 ### Requirement: A turned-down answer leaves nothing to ask
 
 Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
-that close, because somebody has already answered it. The item goes to triage again only on a newer
-answer, as *Only a new answer reopens a declined item* says in the change `item-comments`. For that
-rule, the Igor SHALL read from the record of handed-back items that triage turned the item down,
-because nothing on the item shows it.
+that close, because somebody has already answered it. The item goes to triage again only on a
+writer's newer comment that answers, as *Only a new answer reopens a declined item* says in the
+change `item-comments`. To follow that requirement, the Igor SHALL read from the record of
+handed-back items whether triage turned the item down, since nothing on the item shows it.
 
 #### Scenario: A no leaves the item alone until a later go-ahead
 
 - **WHEN** a writer replies "no" to the question about a close, and the role's triage turns the item
   down
 - **THEN** no later cycle asks about that close again
-- **AND** while the record holds that verdict, no cycle works the item or sends it to triage again
-- **AND** once a writer replies later to go ahead, the item goes to triage again
+- **AND** while the record holds that verdict, no cycle sends the item to triage again until a writer
+  replies later, for example to go ahead, even where a writer has edited the item
+- **AND** until then no cycle starts new work on it, unless a person hands it over or names it to
+  `igor run --claim`
+
+#### Scenario: A run a person starts leaves the no standing
+
+- **WHEN** triage turned an item down on a writer's "no" to a close, a person then names the item to
+  `igor run --claim`, and that run ends with neither a pull request nor a handoff, so that it leaves
+  people nothing new to answer
+- **THEN** no cycle sends the item to triage again until a writer replies
 
 #### Scenario: A no before the question leaves nothing to ask
 
@@ -123,11 +133,25 @@ because nothing on the item shows it.
   triage turns the item down
 - **THEN** no later cycle asks about that close
 
+### Requirement: A new close outranks an earlier no
+
+Where the Igor's pull request for an item is closed without merging after the start of the cycle
+whose triage turned the item down, that verdict SHALL no longer stand, because that cycle may not
+have read the close. The new close then defers the item, and a writer's edit can answer it, an
+exception to *No edit reopens a declined item*, from the change `item-comments`.
+
 #### Scenario: A close after a no is asked about
 
 - **WHEN** triage turned an item down on a writer's "no" to a close, and a person then reopens that
   pull request and closes it again without merging
 - **THEN** the Igor asks about the second close
+
+#### Scenario: The pull request of a run that overrode the no is closed
+
+- **WHEN** triage turned an item down on a "no", a person then had the Igor work it by adding the
+  Igor's label, and the pull request of that run is closed without merging
+- **THEN** the Igor asks about that close
+- **AND** a writer's edit of the item after the close sends it to triage
 
 ### Requirement: The question and the answers to a close are marked
 
@@ -407,12 +431,11 @@ closed pull request there, because a stop tells it to leave the item alone.
 
 ### Requirement: Only a writer answers a deferral
 
-A reply SHALL answer a deferred item, whether handed back or deferred by a closed pull request, only
-where its author has write access to the repository, as `surface-adapter`'s *A tracker adapter reads
-whether a party may write to a repository* reports it, and an edit SHALL answer only where a record
-names such a writer as its editor. A reply or an edit from a bot account SHALL NOT answer a
-deferral, whatever its permission read shows, and neither SHALL a stop, as `work-claiming` defines
-one.
+A reply SHALL answer a deferred item, whether handed back or deferred by a closed pull request,
+only where its author has write access to the repository, as `surface-adapter`'s *A tracker adapter
+reads whether a party may write to a repository* reports it. An edit SHALL answer only where the
+tracker names such a writer as its editor. While a verdict by which the role's triage turned the
+item down stands, no edit SHALL send it to triage (*No edit reopens a declined item*).
 
 #### Scenario: A reply from someone without write access does not
 
@@ -429,6 +452,11 @@ one.
 
 - **WHEN** a deferred item changed, and no record of the change names who made it
 - **THEN** it is not worked again
+
+### Requirement: Neither a bot nor a stop answers a deferral
+
+A reply or an edit from a bot account SHALL NOT answer a deferral, even where that account has write
+access, and neither SHALL a stop, as `work-claiming` defines one.
 
 #### Scenario: A bot's reply or edit does not
 
@@ -570,9 +598,9 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 
 #### Scenario: An edit lifts the suppression
 
-- **WHEN** someone with write access retitles, rewrites or relabels a handed-back item, or
-  changes its holder, and the edit neither names the Igor in the holder field nor is a stop, as
-  removing the Igor's own label is
+- **WHEN** no verdict by which the role's triage turned a handed-back item down stands, and someone
+  with write access retitles, rewrites or relabels the item, or changes its holder, in an edit that
+  neither names the Igor in the holder field nor is a stop, such as removing the Igor's own label
 - **THEN** it goes through triage like any other candidate, whether or not anyone commented
 
 #### Scenario: Running out of budget is not a decision about the item
@@ -591,11 +619,3 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 - **WHEN** the record of a handed-back item is missing or unreadable
 - **THEN** the item is worked again rather than the cycle failing, unless *A pull request closed
   without merging defers its item, and asks why* still defers it
-
-## REMOVED Requirements
-
-### Requirement: A bot's edit reopens no declined item
-
-**Reason**: An item that triage turned down stays deferred, and *Only a writer answers a deferral*
-says that a bot account's edit answers no deferral.
-**Migration**: None. The behaviour stays the same.

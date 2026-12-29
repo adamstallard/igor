@@ -87,22 +87,25 @@
       below, does
       - **An answer triage turned down** (*A turned-down answer leaves nothing to ask*). The change
         `item-comments`, built first, stores the verdict under `declined` in the item's record in
-        `deferred.json`, and its `dropDeferred` keeps the item from triage until a newer answer.
-        Have `dropDeferred` do so too where the answer that triage turned down answered a close.
-        `planCycle` stores a verdict only where the item's record holds a handoff or an earlier
-        verdict of the role. Have `planCycle` store a verdict also where triage turned the item
-        down on an answer to a close. That answer still counts as an answer to its close when the
-        Igor decides whether to post the question. Where the record is lost, the item goes to
-        triage once more
+        `deferred.json`, and its `dropDeferred` keeps the item from triage until a writer posts a
+        newer comment that answers. Have `dropDeferred` do so too where the answer that triage
+        turned down answered a close. As `item-comments` leaves it, `planCycle` stores a verdict
+        only where the item's record holds a handoff or an earlier verdict of the role. Have
+        `planCycle` store a verdict also where triage turned the item down on an answer to a close.
+        That answer still counts as an answer to its close when the Igor decides whether to post
+        the question. Where the record is lost, the item goes to triage once more, which is
+        accepted, since it costs one model call
       - **What a verdict covers** is what had been read by the cycle whose triage gave it.
-        `item-comments` stores with the verdict the time at which that cycle began to read, as
-        `readAt`. Where a verdict's `readAt` is before the newest close, the verdict counts for
-        nothing, and only an answer to that close sends the item to triage. The answer that the
-        verdict turned down does not answer that close. Nor does the mark `answered` let the item
-        through, which `item-comments` puts on a verdict once something has answered it. While a
-        verdict still counts, an edit that its cycle had not read lifts it only where task 3.2
-        below counts the edit as a writer's. `item-comments` reads every edit made after the
-        `updatedAt` stored with the verdict, using `editsSince`, which task 3.2 extends
+        `item-comments` stores with the verdict the last comment that cycle read and, as `readAt`,
+        the time at which it began to read. Where a verdict's `readAt` is before the newest close,
+        the verdict counts for nothing (*A new close outranks an earlier no*), and only an answer
+        to that close sends the item to triage, a writer's edit included. A reply or an edit from
+        before that close does not answer it
+      - **What lifts a verdict.** While a verdict counts, no edit lifts it, whoever made it (*No
+        edit reopens a declined item*). Only a writer's comment that answers lifts it, posted after
+        the last comment that the verdict covers; a stop does not. The Igor's label and `igor run
+        --claim` start work whatever the verdict, and do not lift it. So a claim comment answers a
+        close (task 2.6), but leaves the verdict standing
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -196,11 +199,17 @@
       Igor's own label is a stop (`work-claiming`), which answers nothing. A `LabeledEvent` by which
       a person adds the Igor's own label is a hand-over, which task 2.3 covers and this task does not
 
-      `item-comments` reads these records with `editsSince` (`src/github-adapter.ts`), but its
-      `ItemEdit` (`src/adapter.ts`) holds only an edit's time and whether a bot made it. Add an
-      editor field for the permission read. It holds the editor's login, as `loginOf` spells it,
-      and is absent where GitHub names nobody. For a label event, add the label and whether the
-      event added or removed it, so that the Igor's own label can be told from the rest
+      Read these records with a new method of the tracker adapter (`src/adapter.ts`), implemented
+      for GitHub in `src/github-adapter.ts` and stubbed in the tests' trackers, that returns the
+      edits made to an item after a given time. Each edit holds its time, its editor's login, as
+      `loginOf` spells it and absent where GitHub names nobody, and whether a bot account made it.
+      For a label event, it also holds the label and whether the event added or removed it, so that
+      the Igor's own label can be told from the rest. Read the edits only for an item that a
+      handoff or a close defers. Where a verdict of the role still counts (task 2.2), no edit can
+      send the item to triage, so read them only where the Igor has not asked about the newest
+      close and no comment has answered it: the answer that triage turned down may have been an
+      edit, and then the Igor must not ask. Where the read fails, task 3.5 skips the item with
+      `held: true`
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
 - [ ] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
@@ -306,7 +315,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       deferral in place; a writer's reply lifts it, and an item outside
       the role's lane is then still skipped by triage
 - [ ] 5.5 An edit by an item's own author without write access, by a bot, or one no record
-      attributes, leaves any deferral in place; one by a writer lifts it
+      attributes, leaves any deferral in place; one by a writer lifts it, unless the role's triage
+      has already turned the item down on an answer to that deferral
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; a person who removes the label and adds it again
@@ -375,32 +385,33 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       seat: a later cycle that has a seat sends the item to triage. An answered item whose triage
       call failed is offered again after it stops matching its source's query. Two roles that have
       waiting items in one repository keep separate watermarks
-- [ ] 5.17 After a writer's "no" and triage turning the item down, later cycles neither work the
-      item, nor send it to triage, nor post the question. Check this also where the item's
-      `updatedAt` moves, where someone without write access edits the item, and where the "no" came
-      before the question. A later reply sends the item to triage, and so does a writer's edit made
-      while the triage call ran. A second close after the "no" is asked about, also where that
-      close came while the call that turned the item down ran, or after a later reply had lifted
-      the verdict
+- [ ] 5.17 A writer answers a close and triage turns the item down, once with the reply "no" and
+      once with an edit alone. Later cycles then neither work the item, nor send it to triage, nor
+      post the question. Check this also where the item's `updatedAt` moves, where the answer came
+      before the question, and where anyone edits the item, a writer included, during or after the
+      triage call. A writer's later reply sends the item to triage, unless it is a stop. The Igor's
+      label and `igor run --claim` each start work on the item. Where the run they started ends
+      with neither a pull request nor a handoff, a writer's edit afterwards sends nothing to
+      triage. Then check a second close: the Igor asks about it, and a writer's edit after it sends
+      the item to triage. Check both where the second close came during the triage call that turned
+      the item down, where it came after a later reply had sent the item to triage, and where it
+      closed the pull request of a run that the label started
 - [ ] 5.18 In triage's prompt and the worker's, the question is marked as the handoff, and a "no"
       given before the question is marked as an answer. So are another role's question and a reply
       to it. A handoff from before the newest close carries no mark, and an answer from before the
       last handoff carries none. The question ends with 2.1's marker, and a person's comment that
       quotes the marker does not count as the question
-- [ ] 5.19 This change removes the requirement *A bot's edit reopens no declined item*, and with it
-      the scenario *A bot's relabel reopens nothing*. Keep that scenario's test, in
-      `test/item-comments-run.test.ts`, and change its tag to name the bot scenario of *Only a
-      writer answers a deferral*, whose whole name is *A bot's reply or edit does not*
 
 ## 6. Docs
 
 - [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" and
       `README.md`'s "left quiet until somebody answers" to say a reply or an edit from someone with
-      write access, or a person's hand-over
+      write access, or a person's hand-over, and that no edit answers once triage has turned the
+      item down
 - [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
-      until "answered by anyone", to say that a writer's reply or edit, or a
-      person's hand-over, answers, and to name the deferral of an item whose
-      Igor pull request was closed unmerged
+      until "answered by anyone", to say that a writer's reply or edit, or a person's hand-over,
+      answers, and that no edit does once triage has turned the item down. Have it also name the
+      deferral of an item whose Igor pull request was closed unmerged
 - [ ] 6.3 In the commit that archives this change, move its `model/` directory to
       `openspec/specs/work-triage/model/`, where spec-check keeps a capability's models. Change
       `.github/workflows/tla-closed-pull-requests.yml` to match: its two `paths` lists, `MODEL` and its

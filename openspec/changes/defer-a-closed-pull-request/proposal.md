@@ -14,7 +14,8 @@ item an Igor handed back, so on a public repository anyone can restart work the 
 
 - In `work-triage`, an Igor defers an item whose pull request it opened was closed unmerged,
   and asks why. A reply or an edit from someone with write access sends any deferred item back
-  through triage. Anyone who can add the Igor's label can hand the item over again, which starts
+  through triage. While a verdict by which triage turned the item down stands, only such a
+  person's reply does. Anyone who can add the Igor's label can hand the item over, which starts
   work without triage. A run whose branch name is taken, whether by a closed pull request's branch
   or by one a failed run left, creates its branch with the lowest free number added to that name. In `work-claiming`, a hand-over
   made before the close does not restart the item. In `graceful-handoff`, where an Igor hands an item back
