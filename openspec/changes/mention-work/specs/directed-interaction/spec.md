@@ -70,10 +70,11 @@ its URL record and any record that marks the mention unanswerable.
 
 ### Requirement: One filing at a time for a mention
 
-The process SHALL start no filing, and no run, for a mention while a filing of its own for that
-mention is under way, or where such a filing ended after the current cycle had read the mention. It SHALL check
-this in its own memory, as *A process checks its own live runs before starting one for a mention*
-has it check its runs.
+While a filing of its own for a mention is under way, the process SHALL start no other filing and no
+run for that mention, and only that filing SHALL post to it. The same SHALL hold in a cycle whose
+read of the mention came before the filing ended, or less than 60 seconds after, since that read may
+not show the filing's reply. The process SHALL check this in its own memory, as *A process checks
+its own live runs before starting one for a mention* has it check its runs.
 
 #### Scenario: A filing under way keeps a second one from starting
 
@@ -86,6 +87,12 @@ has it check its runs.
 - **WHEN** a cycle reads a mention as unanswered, and the filing for that mention then replies with
   the issue's link and ends, before the cycle starts anything for the mention
 - **THEN** that cycle posts no second link, and starts no filing and no run for the mention
+
+#### Scenario: A mention whose reply does not show yet gets no second reply
+
+- **WHEN** a filing replies that it could not file the issue and ends, and a cycle that reads the
+  mention 10 seconds later does not see the reply
+- **THEN** that cycle starts no filing for the mention and posts nothing to it
 
 ### Requirement: Work a mention gets is claimed first
 
@@ -159,11 +166,10 @@ only where a person moves one of them afterwards, as by transferring the issue.
 ### Requirement: A mention's pickup is not answering
 
 A mention's pickup, a `work-claiming` pickup that a mention starts to do the work of an open issue,
-SHALL NOT count as answering, an exception to *Conversation is bounded by budget, not by a count of
-exchanges*: its run spends as any pickup does, and may start while `conversation_share` is spent
-or 0.
-The triage call that chose it is answering spend, as *A mention's triage call is answering spend*
-says. Every other run a mention starts is answering.
+SHALL NOT count as answering: its run spends as any pickup does, and may start while
+`conversation_share` is spent or 0. Every other run a mention starts, such as one acting on an
+option, is answering: *Conversation is bounded by budget, not by a count of exchanges* SHALL apply to
+it as to an answer-only run, and its execution-log row SHALL be marked as answering.
 
 #### Scenario: Work on an open issue is not answering
 
@@ -574,7 +580,7 @@ claim given back at a takeover SHALL hold nothing back, and the mention is hande
 - **THEN** the mentions source skips the mention while the adopted claim is held, and the run
   working that claim answers it
 
-### Requirement: A triaged mention keeps its verdict until its run starts
+### Requirement: A triaged mention keeps its verdict while it waits
 
 A mention that triage gave any verdict but a filing, a skip included, SHALL keep it, whatever it waits for, and SHALL
 NOT be triaged again, until a run for it ends without leaving it waiting. The log
@@ -806,7 +812,8 @@ work, matched against the record, never the artifact alone.
 
 ### Requirement: A filing records its intent before it files
 
-Before it calls `createIssue`, a filing SHALL record the mention, the repository, the title and a
+Each time before it calls `createIssue`, a filing SHALL record a new intent: the mention, the
+repository, the title, when the cycle that gave the filing verdict read the mention's item, and a new
 random identifier that the issue's body carries. Once the issue is open, and before replying, it
 SHALL record the issue's URL.
 
@@ -879,11 +886,24 @@ correctness never depends on it*.
 
 ### Requirement: An unfinished filing is finished, not triaged again
 
-Where an intent record names a mention neither answered nor marked unanswerable, and no URL record follows it, the process SHALL
-go on with that filing at the next cycle, without triage, even while a condition or a stop holds the mention. Where its listing finds no issue
-with the intent's identifier, it SHALL open the issue under the intent's title or, where
-`visibility-guard` left the title out of the intent, SHALL end, and the mention SHALL be triaged as
-one that has no verdict.
+Where a mention is neither answered nor marked unanswerable, and its latest intent has no URL record,
+the process SHALL go on with the filing, without triage, at the next cycle that takes the mention down
+the held or handed-on path (*Each cycle takes a mention down one path*). If the listing finds no issue
+with the intent's identifier, the filing SHALL open one under the intent's title. If
+`visibility-guard` left that title out, the mention SHALL instead be triaged as one with no verdict.
+
+#### Scenario: A filing taken up again records a new intent
+
+- **WHEN** a filing's process stops before `createIssue` opens an issue, and a later cycle's listing
+  finds none
+- **THEN** the filing records a new intent with a new identifier before it calls `createIssue`, so
+  that a listing after that call waits from the new intent's time
+
+#### Scenario: An unfinished filing waits while the store's visibility cannot be read
+
+- **WHEN** a filing is unfinished, and the cycle's read of the lore store's visibility fails, so the
+  cycle leaves every mention untouched
+- **THEN** that cycle files, records and posts nothing for the mention, and a later one goes on
 
 #### Scenario: An intent written without its content gets a title from triage
 
@@ -894,11 +914,11 @@ one that has no verdict.
 
 ### Requirement: A stop before the issue is opened prevents the filing
 
-Just before it calls `createIssue`, a filing SHALL read the mention's item for a stop aimed at its
-Igor. Only a stop said since triage's cycle last read the item SHALL count. On such a stop it SHALL
-file and post nothing, and SHALL mark the mention unanswerable, as *A waiting mention no run can
-answer is released* marks one, so that its wait ends. Where that read fails, the filing SHALL end,
-for a later cycle to finish.
+Just before it calls `createIssue`, and before it replies that it could not file, a filing SHALL read
+the mention's item for a stop aimed at its Igor. A stop SHALL count only if said after the item read
+whose time the intent holds, since triage saw any earlier one. On such a stop the filing SHALL file
+and post nothing, and mark the mention unanswerable, as *A waiting mention no run can answer is
+released* marks one. If its read for a stop fails, the filing SHALL end, for a later cycle to finish.
 
 #### Scenario: A stop said before the issue is opened
 
@@ -906,12 +926,24 @@ for a later cycle to finish.
   before the filing calls `createIssue`
 - **THEN** nothing is filed or posted, and no later cycle files for the mention
 
+#### Scenario: A stop said while a failed filing lists
+
+- **WHEN** a filing's `createIssue` call fails, and someone stops the Igor on the mention's item before
+  the filing has listed the App's issues and found none
+- **THEN** no reply that it could not file is posted, and no later cycle files for the mention
+
+#### Scenario: A new process knows which stop counts
+
+- **WHEN** a process takes up a filing that an earlier process left unfinished, and a stop on the
+  mention's item was said after the item read whose time the intent holds
+- **THEN** it opens no issue and posts nothing
+
 ### Requirement: A filed issue's link is posted once, despite a stop
 
-Once an issue's URL is recorded, the filing SHALL reply to the mention with the issue's link. Where
-the URL is recorded, no reply answers the mention, and it is not marked unanswerable, the next cycle
-SHALL post that reply. Its text is fixed. It SHALL be posted even where a stop is said on the
-mention's item after the issue was opened, an exception to *A stop is read as a stop, never as a
+Once an issue's URL is recorded, the filing SHALL reply to the mention with the issue's link, in a
+fixed text. Where no reply then answers the mention and it is not marked unanswerable, the next cycle
+that takes it down the held or handed-on path SHALL post that reply. A stop said after
+the issue was opened SHALL NOT hold it back, an exception to *A stop is read as a stop, never as a
 request*, because it reports what was done before the stop.
 
 #### Scenario: Filed, but the reply was never posted

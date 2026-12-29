@@ -62,7 +62,11 @@ Init ==
    and no reply answers it, the cycle posts the reply with the issue's link
    (*A filed issue's link is posted once, despite a stop*). Otherwise, where
    no reply answers the mention, it starts a filing or goes on with an
-   unfinished one. *)
+   unfinished one. A cycle here sees every reply already posted, which *One
+   filing at a time for a mention* ensures for a process's own filings by
+   waiting 60 seconds after one ends. The model leaves out the one case it
+   does not cover, a process that stops within those 60 seconds, whose
+   successor may repeat the reply. *)
 LiveFiling == step # "none"
 
 Cycle ==

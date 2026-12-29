@@ -448,7 +448,11 @@
 - **Rationale: One filing at a time for a mention.**
   A filing can wait a minute before it lists, long enough for the next cycle to read the mention. That
   cycle finds the URL record, or an intent without one, and would post the link a second time or file
-  again. Checking the process's own memory is enough, since one process serves a role.
+  again. The same can happen just after a filing ends, while a read does not show its reply yet, so
+  the check also covers the 60 seconds after it, the margin *A filing looks for an issue it may
+  already have opened* uses. The process checks its own memory, since one process serves a role. If it
+  stops within those 60 seconds, the next process has no such memory and may repeat the reply once,
+  which is accepted, as it costs one repeated comment.
   Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveFiling.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
   Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: Filing an issue for a mention is not a run.**

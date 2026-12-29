@@ -21,7 +21,7 @@ and the model stage SHALL judge whether the mention asks for work.
 - **AND** the Igor answers, and the mention's run neither claims nor works the issue
 - **AND** triage's record shows a skip, with the reason that the mention asks for no work
 
-#### Scenario: A request for work on a handed-back issue waits for an answer to the handoff
+#### Scenario: A request for work on a handed-back issue gets only an answer
 
 - **WHEN** the Igor opened a pull request for an issue and later handed the issue back, nobody has
   replied on the issue since, and someone with write access asks the Igor, on the pull request, to

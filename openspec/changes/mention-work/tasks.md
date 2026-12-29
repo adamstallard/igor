@@ -150,7 +150,8 @@
 
 - [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
       answering: its run spends as any pickup does and starts with the share spent or at 0. A run
-      acting on a chosen option is answering; filing an issue spends nothing beyond its triage call (4.2). With
+      acting on a chosen option is answering, so mark its row and hold it to the share as an answer-only
+      run; filing an issue spends nothing beyond its triage call (4.2). With
       `conversation_share` at 0, a mention may still start a pickup, and one held back for a seat
       or a pause still waits, as `directed-interaction`'s task 1.1 keeps waiting mentions. It waits
       until triage judges it, and then, given a pickup, until that run starts; no reply
@@ -206,9 +207,11 @@
       mention filing from filing from chat
 - [ ] 4.2 Where triage's verdict on a mention names a filing, have the serving process file the issue
       in that cycle, beside its runs and not as one: no run row, claim, worker slot, seat or share.
-      Keep the filings under way, and those ended since the current cycle read the mention, in memory
-      beside the runs that `directed-interaction`'s task 3.3 keeps there, and start no filing and no
-      run for a mention that has one. File the title the verdict gives (1.2), the mention's words, its
+      Keep in memory the filings under way, and each ended filing with the time it ended,
+      beside the runs that `directed-interaction`'s task 3.3 keeps there. While a filing for a
+      mention is under way, start no other filing and no run for it, and let only that filing post to
+      it. Do the same in a cycle that read the mention before the filing ended or less than 60 seconds
+      after. File the title the verdict gives (1.2), the mention's words, its
       link and who asked, in the mention's repository. The filed issue links the issue or pull request
       the mention is on and, for the Igor's pull request, the issue that pull request is for, and
       carries none of their text. Have the GitHub adapter's `createIssue` escape the title and body
@@ -217,15 +220,17 @@
       posts notifies nobody* says; that requirement's entry in
       `openspec/specs/surface-adapter/decisions.md` holds the measurements of which `@` GitHub reads
       as a mention
-- [ ] 4.2a Write the intent record before calling `createIssue`: the mention, the repository, the
-      title and a random identifier, with the title in the part of the record that #220 counts
-      as content and the identifier outside it, so that
-      `visibility-guard` writes it even where it drops the content. Put the identifier in the issue's
+- [ ] 4.2a Write a new intent record each time before calling `createIssue`: the mention, the
+      repository, the title, when the cycle that gave the filing verdict read the mention's item (a
+      filing taken up again copies this time from the earlier intent), and a new random identifier. Put
+      only the title in the part of the record that `visibility-guard` (#220) counts as content, so that
+      where the guard drops the content it still writes the rest. Put the identifier in the issue's
       body. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API response
       received just before writing the record. Write the issue's URL in a record naming the mention
-      before replying. At each cycle, go on with a filing whose intent has no URL record and whose
-      mention is neither answered nor marked unanswerable, without triage and even while a condition
-      or a stop holds the mention (4.6a has a stop keep it from opening an issue); where the record keeps no
+      before replying. At each cycle, go on with a filing whose latest intent has no URL record and whose
+      mention is neither answered nor marked unanswerable, without triage, where the mention takes the held or handed-on
+      path of `directed-interaction`'s *Each cycle takes a mention down one path*. Under 4.6a a stop
+      prevents opening the issue; where the record keeps no
       title and the listing below finds no issue, triage the mention as one that has no verdict
 - [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
       since a call that timed out may still have opened the issue. List every page of the issues the
@@ -255,7 +260,8 @@
       mark nothing: the mention waits, and a later cycle goes on with the filing
 - [ ] 4.3 Where a URL record names a mention that is unanswered and not marked unanswerable, and no
       filing for it is under way, post the reply with the issue's link in that cycle, starting no run,
-      even where a stop or a condition holds the mention. Its text is fixed
+      where the mention takes the held or handed-on path of *Each cycle takes a mention down one path*. The
+      reply's text is fixed
 - [x] 4.4 Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
       as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
@@ -266,9 +272,9 @@
       requester without write access gets nothing, as for any mention of theirs
 - [ ] 4.6a File even for a mention on a handed-back item that nobody has replied to since: filing does
       not work the item, so the deferral gate does not hold it (1.2). Just before calling
-      `createIssue`, read the mention's item for a stop said after the cycle that gave the filing
-      verdict read the item, as `directed-interaction`'s task 3.3a has an answer-only run do before it
-      posts. On a stop, file and post nothing, and write the record that marks the mention
+      `createIssue`, and before replying that the issue could not be filed, read the mention's item
+      for a stop said after the item read whose time the intent holds. `directed-interaction`'s task 3.3a
+      has an answer-only run make the same kind of read before it posts. On a stop, file and post nothing, and write the record that marks the mention
       unanswerable, as `directed-interaction`'s task 1.1b writes it. Where that read fails, end the
       filing and leave it to a later cycle. A stop said once the issue is open does not hold back the
       reply with its link
