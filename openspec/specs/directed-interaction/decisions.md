@@ -334,7 +334,7 @@
   A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
   since it did not author the artifact; a person who wants that Igor's role to do the work opens
   an issue for that role, or asks for one to be filed. So a person's choice of an option never makes an Igor act on another Igor's artifact.
-  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
+  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/issues)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the mention's repository, whose readers can already read the mention. Filing grants nothing, since a person with write access to the repository it lands in could
@@ -375,20 +375,21 @@
   issue's repository, which of the two repositories' private text the run may be given, and what a
   filed issue may say. An answer needs none of them, and the person can ask on the issue instead.
   Evidence: `execute` passes the item's own repository to `codeHost.produce`, which opens the pull request there, [src/execute.ts at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/execute.ts#L2028)
-  Evidence: GitHub transfers an open issue to another repository and leaves its pull request behind, [GitHub docs on transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
+  Evidence: a person can transfer an open issue to another repository, [GitHub docs on transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
 - **Rationale: A problem on the Igor's side leaves a mention waiting.**
   A failure reply counts as the mention's answer and asks the person to mention the Igor again. Where
   the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
   once its own problem is gone. So the mention waits, and the handoff does not link it, since a
   handoff that links a mention ends its wait. The tests in *What counts as a problem on the Igor's
-  side* name no cause, so a cause that another change adds needs no edit here. Each test also bounds
-  the retries. A cause that holds mentions, such as the lack of a seat, starts no new run while it
-  lasts. A fault with a cure key opens a condition at its third occurrence, and the condition then
-  holds the mention, so such a fault costs at most three failed runs, each leaving a handoff on the
-  item. A rule that has a run started over sets its own limit. `work-triage` draws the same line for items: it does not suppress an
+  side* name no cause, so a cause that another change adds needs no edit here. Repeated
+  runs are limited differently for each of the three tests. A cause that holds mentions, such as the lack of a seat, starts no new run while it
+  lasts. A fault with a cure key opens a condition at its third
+  occurrence in a row, and the condition then holds the mention. A run of the same scope that does not
+  meet the fault sets that count back to zero, so while other items' runs succeed, one mention can cost more
+  than three failed runs, each leaving a handoff on the item. A rule that has a run started over, the third test, sets its own limit. `work-triage` draws the same line for items: it does not suppress an
   item handed back for a fact about the Igor, so the next run is free to work it.
   Evidence: *An item handed back is not re-worked until something answers* excepts an unset seat token, a refused command and a spent budget, [work-triage spec](../work-triage/spec.md)
-  Evidence: a condition opens at the third occurrence of its cure key, `CONDITION_DEFAULTS`, [src/conditions.ts](../../../src/conditions.ts)
+  Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
   Evidence: a two-phase run that cannot finish in its process ends without publishing and is started over by any Igor of the role, with a limit on repeated unfinished ends, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
@@ -425,7 +426,8 @@
   leaves alone how chat finds an issue it already filed, which is by search; issue
   [#258](https://github.com/adamstallard/igor/issues/258) is to give chat an intent record too.
   Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
-  Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57)
+  Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: on 2026-12-29 the issue listing with `creator=` and `state=all` answered 200 for torvalds/linux, where issues are turned off (`has_issues` is false), so in a repository like that a filing whose `createIssue` call is refused can still list before it replies that it failed, [torvalds/linux through GitHub's API](https://api.github.com/repos/torvalds/linux)
   Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
 - **Rationale: One filing at a time for a mention.**
   A filing can wait a minute before it lists, long enough for the next cycle to read the mention. That

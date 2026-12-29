@@ -102,8 +102,8 @@
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
-      the pause reply unless `conversation_share` is 0 or it got the share reply after the
-      condition opened. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer needs
+      the pause reply unless `conversation_share` is 0 or, after the condition opened, it got the reply
+      that it waits for the share. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer needs
       no triage to decide whether it is held, and is answered, since under that task 3.3f a
       refused-command condition ends no answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
@@ -145,7 +145,8 @@
       until triage judges it, and then, given a pickup, until that run starts; no reply
       says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, it stops waiting unanswered, posting
       nothing
-- [ ] 2.2 Keep every mention's triage verdict until its run starts, whatever it waits for (the
+- [ ] 2.2 Keep every mention's triage verdict until a run for it ends whose row records a state
+      other than waiting (1.5), whatever the mention waits for (the
       share, a pause, a seat, a read of its issue's comments), in the execution log as
       the kind of work its verdict names and any chosen option, with none of the mention's words,
       so that the verdict survives a restart, and so that a cycle that hands the mention on again
@@ -166,9 +167,10 @@
       counts. Test all four: a call counted toward the share and the part, a mention waiting on a
       spent share, one waiting on a spent part, and `conversation_share` at 0
 - [ ] 2.4 Where a discovery source and the mentions source return the same item and the mention's
-      candidate gets a pickup verdict, leave discovery's copy untriaged, holding its watermark
-      back, until a run for the mention claims the item; where the mention's candidate gets a
-      filing verdict or a skip for asking no work, triage discovery's copy on its own
+      candidate gets a verdict whose work claims the item, a pickup or work on the Igor's own
+      artifact, leave discovery's copy untriaged, holding its watermark
+      back, until a run for the mention claims the item; under any other verdict or skip, triage
+      discovery's copy on its own
 
 ## 3. The record
 
@@ -212,7 +214,7 @@
       received just before writing the record. Write the issue's URL in a record naming the mention
       before replying. At each cycle, go on with a filing whose intent has no URL record and whose
       mention is unanswered, without triage and whatever holds the mention; where the record keeps no
-      title and the listing below finds no issue, triage the mention again for one
+      title and the listing below finds no issue, triage the mention as one that has no verdict
 - [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
       since a call that timed out may still have opened the issue. List every page of the issues the
       App opened in the intent's repository since 150 seconds before the intent
@@ -283,8 +285,9 @@
       does not count where the run pushed nothing and answered nothing (*An option no run acted on
       stays open*): its row records the mention waiting and no push, or it has no run row, its
       process having died. Where it has no run row, tell from the
-      tracker: the run pushed and answered nothing where the Igor has pushed no commit to the item's
-      branch, and its App has posted no comment on the item, since the record's time. Where the record
+      tracker: the run neither pushed nor answered where, since the record's time, the Igor has pushed
+      no commit to the item's branch and no comment from the role's bot account links the mention. A
+      claim message, or the comment that gives a claim back, links no mention. Where the record
       does not count, the later run acts on the option and records it anew
 - [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it

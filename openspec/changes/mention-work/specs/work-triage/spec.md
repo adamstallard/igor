@@ -4,9 +4,8 @@
 
 A mention's candidate that *A mention narrows what an Igor may do* lets get work SHALL be triaged
 as a discovered one, an exception to *A mention's candidate is answered without the lane or model
-stage* and *Items with work already in flight are skipped*: it keeps the held and closed skips and
-the deferral gate, keeps the in-flight skip but passes a mention on the Igor's own pull request with
-no other work in flight, and the model stage judges whether the mention asks for work.
+stage*. Triage SHALL still apply to it the held, closed and in-flight skips and the deferral gate,
+and the model stage SHALL judge whether the mention asks for work.
 
 #### Scenario: A request is screened like anything else
 
@@ -22,13 +21,6 @@ no other work in flight, and the model stage judges whether the mention asks for
 - **AND** the Igor answers, and the mention's run neither claims nor works the issue
 - **AND** triage's record shows a skip, with the reason that the mention asks for no work
 
-#### Scenario: A writer's mention on the Igor's own pull request passes
-
-- **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
-  choosing an option it offered
-- **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
-  on the option
-
 #### Scenario: A request for work on a handed-back issue waits for an answer to the handoff
 
 - **WHEN** the Igor opened a pull request for an issue and later handed the issue back, nobody has
@@ -36,12 +28,24 @@ no other work in flight, and the model stage judges whether the mention asks for
   fix it
 - **THEN** the deferral gate holds the issue, and the mention gets only an answer
 
+### Requirement: The pull request a request is made on is no reason to skip it
+
+For a mention on the Igor's open pull request that may get work, triage SHALL NOT count that pull
+request as work in flight on its item, an exception to *Items with work already in flight are
+skipped*. Any other work in flight on the item SHALL still skip it.
+
+#### Scenario: A writer's mention on the Igor's own pull request passes
+
+- **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
+  choosing an option it offered
+- **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
+  on the option
+
 ### Requirement: A mention's candidate that gets no work is answered
 
 Where the model stage finds that a mention asks for no work, or triage skips the candidate that *A
 requested candidate enters triage as an ordinary candidate* triages, triage SHALL record a skip, and
-the mention SHALL be answered, save at `conversation_share` 0, where `directed-interaction`'s *A
-mention that may get work waits for triage even with answering off* has it stop waiting unanswered.
+the mention SHALL be answered, as `directed-interaction` says.
 
 #### Scenario: A mention on an item outside the lane is answered
 
@@ -51,8 +55,8 @@ mention that may get work waits for triage even with answering off* has it stop 
 ### Requirement: A mention's candidate meets the deferral gate after its verdict
 
 Triage SHALL apply the deferral gate to a mention's candidate after the model stage. This is an
-exception to `seat-files`' *Triage's model call is made only where a seat can pay for it*, which
-runs the gate before the call. Triage SHALL let a verdict naming a filing through the gate. A mention
+exception to *Triage's model call is made only where a seat can pay for it*, under which the gate
+runs before the call. Triage SHALL let a verdict naming a filing through the gate. A mention
 whose candidate gets any other verdict, on an item the gate holds, SHALL get only an answer.
 
 #### Scenario: A filing verdict on a handed-back item passes the gate
@@ -141,14 +145,15 @@ waits until it is answered* says, and a later cycle reads it by its id and triag
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
 Where a discovery source and the mentions source return the same item in a cycle, and *A mention
-narrows what an Igor may do* lets the mention get work, triage SHALL consider the item once, as the
-mention's candidate, an exception to *The mentions source is considered first*, under which discovery's copy would be
-considered too, after the mention's.
+narrows what an Igor may do* lets the mention get work, triage SHALL consider the item as the
+mention's candidate, and discovery's copy only as *Discovery's copy of a mention's item waits for the
+mention's claim* says. This is an exception to *The mentions source is considered first*, which has
+both copies considered, the mention's first.
 
 #### Scenario: An item both sources return is the mention's
 
 - **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
-  mention asks for work
+  mention gets a pickup verdict
 - **THEN** triage considers it once, as the mention's candidate
 
 ### Requirement: Discovery's copy of a mention's item waits for the mention's claim
