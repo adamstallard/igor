@@ -315,16 +315,13 @@ whole change before any hunt. The *state branch* is where Igor records each item
 49. **`skills` is declared in a requirement of the `role-config` capability that holds it
     alone, with its merge kind: how its values combine across role files, here by append.**
     This change adds that requirement, *A role declares the skills its worker uses*.
-    #140's (`directed-interaction`) *A role file accepts each key a capability declares* lets any
-    capability add a role-file key by declaring it, with its merge kind, in a requirement of its
-    own. #140 archives before this change, so that rule is already in `openspec/specs/` when
-    this change's requirement joins it.
+    It says that a role file may set `skills` and how inheritance merges it. The list of keys in
+    *A role declares its sources, lane, behaviour, permissions, and reviewers* does not claim to be
+    complete, so it need not name `skills`.
     *Rejected:* restating *A role declares its sources, lane, behaviour, permissions, and
     reviewers* and *Merge semantics differ by field kind* in this change's delta with `skills`
     added. Each copy replaces the whole of the requirement it restates when this change
-    archives, so it would have to hold what every other change adds to that requirement. The
-    copies would also list every key a role file may set, where #140 lets each capability add
-    its key to that list from a requirement of its own.
+    archives, so a copy that lacks what another change added to that requirement would drop it.
 
 **Reported to other changes**, not edited here:
 
