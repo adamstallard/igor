@@ -9,12 +9,12 @@ Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
-Builds on: item-comments (adamstallard/igor#290)
+Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
 
 Every change the `Builds on:` lines above name is ahead of this one in the order the open changes archive in.
 
-#228, #174, #242, #143, #171, #220, #100 and #290 add or rewrite requirements, terms or fields this change
-cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three
+#228, #174, #242, #143, #171, #220, #100 and #141 add or rewrite requirements, terms or fields this change
+cites or copies. #290 does too; it has no line above because #141's proposal has one for it, which puts it ahead of this change as well. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three
 are listed because another listed change needs them applied first: #175 for #242, #113 for #171,
 and #82 for #220.
 
@@ -47,7 +47,9 @@ to reply to.
   organization: the org is too coarse, and would let someone with read access to one
   repository direct work in it.
 
-  Read it from `user.permissions.push`, never from the coarse `permission` string. Measured
+  An Igor looks up a person's write access as `surface-adapter`'s *A tracker adapter reads whether a
+  party may write to a repository* says, which #141 adds. The lookup goes by `user.permissions.push`, never by the coarse
+  `permission` string. Measured
   against the live endpoint: the response carries `permission`, a `user.permissions` map of
   `{admin, maintain, push, triage, pull}`, and `user.role_name`. The string reports `admin`
   for an admin and `write` for a maintainer, so comparing it to `"write"` excludes the people
@@ -166,8 +168,7 @@ Explicitly out of scope:
   exception: it stops no answer-only run, and such a run's refusals do not help open it.
 
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
-  the requester; reads whether a party may write to a repository; and posts replies in which no
-  `@` notifies anybody, by a rule that also covers the issues `mention-work` has the adapter open.
+  the requester, and posts replies in which no `@` notifies anybody, by a rule that also covers each issue the adapter opens for `mention-work`.
 
 ## Impact
 

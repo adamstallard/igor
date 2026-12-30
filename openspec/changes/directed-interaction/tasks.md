@@ -226,14 +226,11 @@
       MCP server a user's own settings name, which `--setting-sources user` still loads
 - [ ] 2.0d Start the worker of 2.0a with the two flags #174 passes, `--setting-sources user` and
       `--strict-mcp-config`, which 2.0a's rule on the tree's settings needs. Waits for #174
-- [x] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
-      string — it reports `admin` for an admin and `write` for a maintainer, so a string
-      comparison excludes the people with the most authority. Put the read and its cache
-      (2.2) in `src/github.ts`, not the adapter file, so that #150's task 4.1, which reads
-      whether a review's author has write access, calls the same read. The code of #141
-      (`defer-a-closed-pull-request`) needs the read and the cache too: reuse whichever of the two
-      it has already added
-- [x] 2.2 Cache each requester's write access (2.1) for the cycle, so one person asking twice costs one request
+- [x] 2.1 Read write access with `mayWrite` (`src/github.ts`). #141 (`defer-a-closed-pull-request`)
+      adds both that function and the requirement it meets, `surface-adapter`'s *A tracker adapter
+      reads whether a party may write to a repository*
+- [x] 2.2 Cache each requester's write access (2.1) for the cycle with #141's `readOnce`
+      (`src/github.ts`), so one person asking twice in one repository costs one request
 - [x] 2.3 A mention whose author has no write access, other than a stop or a go-ahead, which `work-claiming`
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item stays as eligible as it was
