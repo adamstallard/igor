@@ -425,7 +425,15 @@ contradicts it, and then `design.md` records the measurement.
       encrypted_token: <ciphertext>
       ```
 
-- [ ] 7.4 An existing seat naming `encrypted_token`: replace it and change nothing else. One naming
+- [ ] 7.4 An existing seat naming `encrypted_token`: replace that key's value and change nothing
+      else in the file. If the holder gives `--reserve` or `--roles` for such a seat, refuse before the token is read, with this message,
+      not to be reworded:
+
+      ```
+      Rotating seat "<id>" changes only its token, so igor seat add does not take --reserve or --roles for it. To change its reserve, its roles or anything else, open a pull request that edits seats/<id>.yaml. To rotate the token, run igor seat add <id> without them.
+      ```
+
+      An existing seat naming
       `token_env` is refused before the token is read, worded so:
 
       ```
@@ -449,7 +457,8 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
-      `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4).
+      `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
+      a rotation given `--reserve` or `--roles` (7.4).
       Outside a clone, a missing `--lore`. For a new seat, a bad `--reserve` or `--roles`, by the
       checks 7.1b makes of the prompts' answers. An empty token is refused too, once it
       is read. The refusals of a bad flag, worded so, with <names> the roles a seat can serve:
@@ -471,7 +480,8 @@ contradicts it, and then `design.md` records the measurement.
       igor seat add opens your pull request through gh, so it needs gh installed and signed in: https://cli.github.com, then `gh auth login`.
       ```
 - [ ] 7.7 Tests, with `gh` faked, signed out and absent: the scenarios of *`igor seat add` lends a
-      seat in one step* and of *`igor seat add` checks the reserve and roles before the token*, and that no argument list, written file or child environment contains the
+      seat in one step*, *`igor seat add` checks the reserve and roles before the token* and
+      *Rotating a seat changes only its token*, and that no argument list, written file or child environment contains the
       unencrypted token
 
 ## 8. `igor doctor`

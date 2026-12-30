@@ -562,6 +562,22 @@ answer that fails.
   `roles/docx.yaml`
 - **THEN** the command names `docx` as unknown and asks for the roles again
 
+### Requirement: Rotating a seat changes only its token
+
+Where `seats/<id>.yaml` on the lore repository's default branch names `encrypted_token`, `igor seat
+add <id>` *rotates* the seat: it changes only that key's value. Given `--reserve` or `--roles`, it
+SHALL refuse before it reads the token, saying that it changes only the token, and that the holder
+changes the reserve or roles by editing the seat's file in a pull request of their own.
+
+#### Scenario: A rotation given a reserve or roles is refused
+
+- **WHEN** a holder runs `igor seat add bob` with `--reserve 0.5`, or with `--roles generalist`, and
+  the default branch's `seats/bob.yaml` names `encrypted_token`
+- **THEN** the command refuses before asking for the token, saying that rotating changes only the
+  token, and that the holder changes the reserve or roles by editing `seats/bob.yaml` in a pull
+  request of their own
+- **AND** it writes and pushes nothing
+
 ### Requirement: A lender is told that Anthropic has not confirmed lending
 
 Before it reads a token, `igor seat add` SHALL quote what Anthropic's terms say about sharing account
