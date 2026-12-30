@@ -36,7 +36,8 @@ report the match as unchecked. Where no `seatKey` is declared, `seat-budget`'s *
 
 Where the configuration loads, `igor doctor` SHALL report as a finding each fault its validation
 found in the name or the content of a file under `seats/`, a missing `seatKey` that the file needs
-included, naming the file.
+included, naming the file. Where the fault is in the file's name or content,
+the finding SHALL say that the seat's holder or the operator has to correct the file.
 
 #### Scenario: Two malformed seat files are both reported
 

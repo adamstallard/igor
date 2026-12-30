@@ -504,10 +504,11 @@ the lore repository, and the remote it came from where `--lore` did not name it.
 
 ### Requirement: `igor seat add` commits through the GitHub API
 
-`igor seat add` SHALL commit through the GitHub API, on a new branch of the lore repository
-where the holder may push there, and otherwise of their fork, which the command creates where there is
-none. It SHALL NOT clone the lore repository, and SHALL NOT commit in a clone on the holder's disk or
-push from one, since its git may act as another account than `gh` does.
+`igor seat add` SHALL commit through the GitHub API, on a new branch that starts at the tip of
+the lore repository's default branch. The branch SHALL be in the lore repository where the holder may
+push there, and otherwise in their fork. The command SHALL NOT clone the lore
+repository, commit in a clone on the holder's disk or push from one, since git in a clone may act as
+another account than `gh` does.
 
 #### Scenario: A holder without write access lends from a fork
 
@@ -536,11 +537,11 @@ push from one, since its git may act as another account than `gh` does.
 
 ### Requirement: `igor seat add` readies a fork before it asks for the token
 
-Where the holder may not push to the lore repository, `igor seat add` SHALL ready their fork before it
-asks for the token: create it where there is none, wait at most 60 seconds for a fork that GitHub is
-still creating, whichever run asked for it, and update it where the command's new branch could not otherwise start at the tip of the
-lore repository's default branch. Where one of these fails, it SHALL end without asking for the token,
-saying what failed and what the holder can do.
+Where the holder may not push to the lore repository, `igor seat add` SHALL ready their fork as its last
+step before asking for the token: create it where there is none, wait at most 60 seconds where GitHub is
+still creating it, and update it where GitHub cannot start the new branch without that. Where the
+fork is still not ready, it SHALL end without asking for the token, saying what
+failed and what the holder can do.
 
 #### Scenario: Forking is forbidden
 

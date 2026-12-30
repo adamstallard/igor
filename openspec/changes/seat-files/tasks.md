@@ -454,13 +454,18 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
 - [ ] 7.5a Ready the fork before the token is read (*`igor seat add` readies a fork before it asks for
-      the token*). Create a missing one with `gh repo fork --clone=false`. GitHub creates a fork in the
+      the token*), once every check of 7.6 that comes before the token has
+      passed and the reserve and roles are known. Create a missing one with `gh repo fork --clone=false`. GitHub creates a fork in the
       background, so ask for the fork's own default branch every 5 seconds, for at most 60
       seconds, until GitHub serves it. Before building this, measure whether the API lets a fork's
       branch start at a commit that only the lore repository has, and record the answer in `design.md`.
       If the API does not allow that, have the command update the fork's default branch through GitHub's
-      `merge-upstream` call wherever the fork lacks that commit; if it does, build neither the update nor
-      the third message below. The messages, worded so, where <reason> is what GitHub answered:
+      `merge-upstream` call wherever the fork lacks that commit. Where the fork's default branch has
+      commits of its own, the call would add a merge commit to a branch the holder uses for other work:
+      do not make it, and end with the third message below, whose <reason> is then `it has commits that
+      <owner/repo> does not have`. If the API does
+      allow it, build neither the update nor the third message, and remove from the requirement its clause on
+      updating the fork and the scenario *The fork cannot be updated*. The messages, worded so, where <reason> is otherwise what GitHub answered:
 
       ```
       igor seat add could not create your fork of <owner/repo>: <reason>. Ask the operator to allow forks or to give you write access, then run igor seat add <id> again. You have not given a token.
@@ -471,10 +476,10 @@ contradicts it, and then `design.md` records the measurement.
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
       a seat file that is not valid YAML or names neither token key (7.4);
-      a rotation given `--reserve` or `--roles` (7.4); a fork that cannot be readied (7.5a).
+      a rotation given `--reserve` or `--roles` (7.4).
       Outside a clone, a missing `--lore`. For a new seat, a bad `--reserve` or `--roles`, by the
       checks 7.1b makes of the prompts' answers. An empty token is refused too, once it
-      is read. The refusals of a bad flag, worded so, with <names> the roles a seat can serve:
+      is read. The fork is readied (7.5a) after all of these but the empty token. The refusals of a bad flag, worded so, with <names> the roles a seat can serve:
 
       ```
       --reserve is <given>. It must be a number from 0 to 1: how much of each usage window Igors try to leave for you.
@@ -620,8 +625,9 @@ leaks.
     runs `igor seat add`); a leaked key (rotate, and every holder revokes at Anthropic and
     re-issues, because old ciphertext in history decrypts with the old key)
   - **Taking in a seat:** what to check in the pull request (the file's `roles` and `reserve`, and
-    that `recipient.txt` is untouched), that lenders need no access beyond opening it, from a fork
-    if need be, and that the seat takes effect once the operator updates the server's lore checkout and restarts Igor
+    that `recipient.txt` is untouched), that lenders need no access beyond what opening a pull request takes, from a
+    fork if need be, that the operator of a private lore repository, whose forks GitHub lets an owner
+    forbid, has to allow forks or give each lender write access, and that the seat takes effect once the operator updates the server's lore checkout and restarts Igor
   - **Declaring a seat by hand:** a seat file naming `token_env: IGOR_SEAT_<ID>`, and the token in
     `/etc/igor/env`; a secret store's output goes there too. Give the steps for creating the
     token, as 9.5 gives them: `claude setup-token`, signed in with the Claude account whose
