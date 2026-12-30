@@ -12,19 +12,18 @@ a handed-back item from being worked again.
   the artifact saying so
 - **THEN** the item is not recorded as handed back
 
-### Requirement: An actionable review answers a handoff
+### Requirement: A decisive review answers a handoff
 
-Where a handoff defers an item, whatever failure caused it, and the Igor's own two-phase artifact for the
-item is open, some reviews on that artifact SHALL answer the handoff, beside the answers that *An item handed back is
-not re-worked until something answers* lists: those that approve or request changes, submitted after the handoff by
-a person with authority (`two-phase-workflow`). A later commit, or the Igor's reply to the
-review, SHALL NOT undo that answer.
+Where a handoff, whatever its cause, defers an item and the Igor's own two-phase artifact for the item is
+open, a person with authority (`two-phase-workflow`) who approves or requests changes on that artifact after
+the handoff SHALL thereby answer it. This adds to the answers that *An item handed back is not re-worked until
+something answers* lists. A later commit, or the Igor's reply to the review, SHALL NOT undo the answer.
+Dismissing the review SHALL undo it.
 
-#### Scenario: An actionable review answers a handoff
+#### Scenario: A change request answers a handoff
 
 - **WHEN** an item was handed back with a message on the item while the Igor's own two-phase
-  artifact for it is open, and a person then submits a review on that artifact that
-  `two-phase-workflow` counts as actionable
+  artifact for it is open, and a person with authority then requests changes on that artifact
 - **THEN** the deferral no longer holds the item, although nobody replied on the item or
   edited it
 
@@ -46,16 +45,15 @@ review, SHALL NOT undo that answer.
 - **WHEN** phase two failed and handed the item off with a message on the item, having committed
   nothing and replied to nothing on the artifact, so that the approval that started it is still
   actionable
-- **THEN** the item stays deferred until a person with write access replies on the item or
-  edits it, a person hands it to the Igor, or someone submits an actionable review on the
-  artifact after the handoff
+- **THEN** the item stays deferred until something answers that handoff
 
 ### Requirement: Only a handoff made since the artifact opened holds work on it
 
-On the Igor's own open two-phase artifact, a revision, a phase two, a consistency read and a late finish SHALL be
-held back by no verdict of triage, and by no handoff but one that this Igor posted after it opened the artifact and
-that nothing has answered. So `item-comments`' *Only a later handoff keeps an open pull request from being
-updated* covers this work too.
+On the Igor's own open two-phase artifact, the only handoff that SHALL hold back a revision, a phase two, a
+consistency read or a late finish is an unanswered one that this Igor posted after it opened the artifact. No verdict
+of triage SHALL hold them back. This is an exception to *An item handed back is not re-worked until
+something answers*, *An item triage turns down on an answer stays deferred* and *Only a new answer reopens a
+declined item*.
 
 #### Scenario: An approval after a no starts phase two
 

@@ -129,11 +129,11 @@ Code is cited by file and name; line numbers drift.
       has a deferral gate, `dropDeferred`. Its caller hands it a function that says whether an item is
       deferred, which for `toCatchUp` is `catchUpStanding` (`src/answers.ts`). Hand it `catchUpStanding` for `toResume` (5.4) too, for the resume of a due
       read (13.15) and for a late finish on an open pull request (13.25), and write no second function.
-      *An actionable review answers a handoff* (`work-triage`): in `catchUpStanding`, for the open artifact of a two-phase
+      *A decisive review answers a handoff* (`work-triage`): in `catchUpStanding`, for the open artifact of a two-phase
       role, count the handoff as answered where a person whom 4.1 finds to have authority approved or requested
       changes after it. 3.1 reads those reviews, and leaves out any that was dismissed, so a dismissed one answers nothing. Do not ask whether the
       review is still current, or whether the Igor has replied to it
-- [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff*, *Only a handoff made since the artifact opened holds work on it* and *A two-phase reply on the pull request defers
+- [ ] 5.8 Tests for each scenario of *A decisive review answers a handoff*, *Only a handoff made since the artifact opened holds work on it* and *A two-phase reply on the pull request defers
       nothing* (all requirements of `work-triage`), and for the scenarios *A specification of one's own
       whose read is due is a candidate* and *A change request past phase one is a candidate* of
       *An own two-phase artifact with a review or a read waiting is not skipped as in flight*
@@ -837,8 +837,8 @@ Code is cited by file and name; line numbers drift.
       `Makes` in `model/RunRecord.tla` give them. The run calls it after its push and after each
       write; a late finish calls it on each cycle. The order is: a lost claim's opening line, then its
       message; then the title and body, the reply or handoff, and each follow-up issue with its two
-      rows (9.10); then the link commit, logged before it is pushed; then the review request. A lost claim's message
-      counts as answered where a handoff would: by a reply or an edit that `work-triage` takes as an answer, or by a review, as 5.7 has it. Each write is followed by
+      rows (9.10); then the link commit, logged before it is pushed; then the review request. Whatever answers a handoff under
+      `work-triage` answers a lost claim's message too, and that includes a review (*A decisive review answers a handoff*). Each write is followed by
       its row. Where the table then has the record close, a row closing it follows. The record of a run
       that lost its claim stays open on an open pull request until its message is answered, even with
       no write left to make.

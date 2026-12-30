@@ -454,7 +454,7 @@
   old handoff would then hold back a killed run's request for review, while a conflict on the same pull request was resolved.
   Evidence: at commit 7f7c7c33 of [adamstallard/igor#141](https://github.com/adamstallard/igor/pull/141), `catchUpStanding` lets an update through past a verdict, past a handoff from before the pull request and past one that another account posted, [src/answers.ts](https://github.com/adamstallard/igor/blob/7f7c7c33/src/answers.ts)
 - **Rationale: A resume for a read and a late finish pass the item's gates.**
-  At the deferral gate, a review given after a handoff answers it for good (`work-triage`'s *An actionable review answers a handoff*).
+  At the deferral gate, an approval or a change request that a person with authority gives after a handoff answers it for good, unless it is dismissed (`work-triage`'s *A decisive review answers a handoff*).
   The review can start a run, and that run's push then makes the review out of date. A run killed after its push
   leaves its last writes to a late finish, which has to pass the deferral gate. If an out-of-date review no longer answered the handoff, the
   old handoff would hold those writes back until a person answered it again.

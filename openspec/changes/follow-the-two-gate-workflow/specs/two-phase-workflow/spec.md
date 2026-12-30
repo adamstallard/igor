@@ -3958,9 +3958,10 @@ directory the loop SHALL keep outside the tree.
 
 ### Requirement: `igor run` links spec-check for a two-phase role
 
-Where the directory `skills_dir` names does not exist, #174's *Without the server's directory, igor run loads
-the person's skills* has `igor run` assemble a plugin directory that links some of the person's skills: only those whose script Igor's code runs for every
-role. As an exception, for a two-phase role that directory SHALL also link the person's `spec-check`, where they have it installed.
+Without `skills_dir`, #174's *Without the server's directory, igor run loads the person's skills* has `igor run` link into a
+plugin directory only skills with a script that Igor's code runs whatever the role, and assemble no directory
+where the person has none. As an exception, `igor run` for a two-phase role SHALL also link the person's
+`spec-check`, and assemble the directory for it where no other skill qualifies.
 
 #### Scenario: The person's spec-check is linked for a two-phase role
 
@@ -3972,7 +3973,7 @@ role. As an exception, for a two-phase role that directory SHALL also link the p
 #### Scenario: A one-phase role gets no spec-check
 
 - **WHEN** a person starts `igor run` on the same machine for a role whose `workflow` is `one-phase`
-- **THEN** the directory links neither
+- **THEN** `igor run` links neither `spec-check` nor `slack-post`, and loads no skills
 
 ### Requirement: A read that could not be made is retried by a new run
 
