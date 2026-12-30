@@ -383,8 +383,8 @@ request they opened.
 `igor seat add <id>`, run by a holder, SHALL encrypt `<id>:` and the token the holder pastes, as *A
 seat's token travels as ciphertext in its file* requires, to the key in `seats/recipient.txt` on the
 lore repository's default branch on GitHub, and open a pull request against that branch with `gh`,
-adding `seats/<id>.yaml` or changing only its `encrypted_token`. The token SHALL reach no disk,
-argument list or process environment.
+adding `seats/<id>.yaml` or changing only its `encrypted_token`. The `owner` of a file it adds SHALL
+be the holder's GitHub login as `gh` reports it.
 
 #### Scenario: A first seat is lent
 
@@ -397,6 +397,20 @@ argument list or process environment.
   `0.5` and its `roles` list `generalist`
 - **AND** its `encrypted_token` is ciphertext only the server's key decrypts, of `bob:` followed by
   the token, base64-encoded on one line
+
+#### Scenario: The key comes from the default branch
+
+- **WHEN** the holder's working tree has a `seats/recipient.txt` different from the default
+  branch's
+- **THEN** the token is encrypted to the default branch's key
+
+### Requirement: `igor seat add` checks the reserve and roles before the token
+
+For a new seat, before it asks for the token, `igor seat add` SHALL ask for a reserve where
+`--reserve` is not given, and for roles where `--roles` is not, saying what each means. It SHALL
+accept a reserve from 0 to 1, and any list of roles, even an empty one, whose role files are on the
+lore repository's default branch and none of which is the org base, the role others extend. On any
+other value it SHALL refuse a flag, before it asks for the token, and ask again after an answer.
 
 #### Scenario: A left-out reserve and roles are asked for
 
@@ -415,42 +429,26 @@ argument list or process environment.
 - **WHEN** a holder lending a new seat gives an empty answer to the roles prompt
 - **THEN** the seat file it writes lists no roles
 
-#### Scenario: A rotation asks for neither
+#### Scenario: A bad flag is refused before the token
 
-- **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
-  `seats/bob.yaml` exists on the default branch
-- **THEN** the command asks for neither, and the pull request changes only `encrypted_token`
+- **WHEN** a holder lending a new seat runs `igor seat add bob` with `--reserve 50`, or with
+  `--roles docx` where the default branch has no `roles/docx.yaml`
+- **THEN** the command refuses before asking for the token, naming the flag, the value given and
+  what it accepts
+- **AND** it writes and pushes nothing
 
-#### Scenario: A branch left from an earlier pull request does not stop a rotation
+#### Scenario: An unknown role typed at the prompt is asked for again
 
-- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
-  command would push
-- **THEN** the command pushes to a new branch, `seat/bob-2` or the next number that is free, and
-  opens the pull request from it
-- **AND** the branch `seat/bob` is unchanged
+- **WHEN** a holder answers the roles prompt with `docx`, and the default branch has no
+  `roles/docx.yaml`
+- **THEN** the command names `docx` as unknown and asks for the roles again
 
-#### Scenario: A holder without write access lends from a fork
+### Requirement: `igor seat add` finds the lore repository and prints it
 
-- **WHEN** `gh` is signed in and the holder cannot push to the lore repository
-- **THEN** the branch is pushed to their fork and the pull request opened from there
-
-#### Scenario: Outside a clone, a holder without write access commits in their fork
-
-- **WHEN** a holder who cannot push to `acme/igor-lore` runs `igor seat add bob --lore
-  acme/igor-lore` in a directory that is no clone
-- **THEN** the commit is made on a new branch of their fork through the GitHub API, and the pull
-  request opened from there
-
-#### Scenario: A seat is lent from outside a clone
-
-- **WHEN** a holder who may push to `acme/igor-lore` runs `npx igor-agent@<version> seat add bob
-  --lore acme/igor-lore --reserve 0.5 --roles generalist`, with the version the lender guide names,
-  on a machine without Igor installed and in a directory that is no clone
-- **THEN** a pull request against `acme/igor-lore` adds `seats/bob.yaml`, committed on a new branch
-  of `acme/igor-lore` through the GitHub API
-- **AND** nothing is cloned to the holder's disk
-- **AND** before the token is read, the command prints `acme/igor-lore` as the repository the
-  token is encrypted for and the pull request opened against
+`--lore <owner/repo>` names the lore repository. Without it, `igor seat add` SHALL use, inside a
+clone of it or of a fork, the repository of the `upstream` remote, or of `origin` where there is no
+`upstream`, and outside a clone SHALL refuse before it asks for the token. Before it reads the token it SHALL print
+the lore repository, and the remote it came from where `--lore` did not name it.
 
 #### Scenario: Outside a clone, --lore is required
 
@@ -479,37 +477,79 @@ argument list or process environment.
 - **AND** before the token is read, the command prints `acme/igor-lore` and that it came from the
   `upstream` remote
 
+### Requirement: `igor seat add` commits on a new branch, in a fork if need be
+
+`igor seat add` SHALL commit on a new branch, named `seat/<id>`. Where a branch of that name exists,
+the name SHALL be `seat/<id>-2`, or the next number that is free. The branch SHALL be in the lore
+repository where the holder may push there, and otherwise in their fork of it, which the command
+creates where there is none. Outside a clone, the command SHALL commit through the GitHub API
+and clone nothing to the holder's disk.
+
+#### Scenario: A branch left from an earlier pull request does not stop a rotation
+
+- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
+  command would push
+- **THEN** the command pushes to a new branch, `seat/bob-2` or the next number that is free, and
+  opens the pull request from it
+- **AND** the branch `seat/bob` is unchanged
+
+#### Scenario: A holder without write access lends from a fork
+
+- **WHEN** `gh` is signed in and the holder cannot push to the lore repository
+- **THEN** the branch is pushed to their fork and the pull request opened from there
+
+#### Scenario: A seat is lent from outside a clone
+
+- **WHEN** a holder who may push to `acme/igor-lore` runs `npx igor-agent@<version> seat add bob
+  --lore acme/igor-lore --reserve 0.5 --roles generalist`, with the version the lender guide names,
+  on a machine without Igor installed and in a directory that is no clone
+- **THEN** a pull request against `acme/igor-lore` adds `seats/bob.yaml`, committed on a new branch
+  of `acme/igor-lore` through the GitHub API
+- **AND** nothing is cloned to the holder's disk
+- **AND** before the token is read, the command prints `acme/igor-lore` as the repository the
+  token is encrypted for and the pull request opened against
+
+#### Scenario: Outside a clone, a holder without write access commits in their fork
+
+- **WHEN** a holder who cannot push to `acme/igor-lore` runs `igor seat add bob --lore
+  acme/igor-lore` in a directory that is no clone
+- **THEN** the commit is made on a new branch of their fork through the GitHub API, and the pull
+  request opened from there
+
+### Requirement: `igor seat add` acts as the holder's own `gh` login
+
+Every GitHub call `igor seat add` makes SHALL act as the holder's own `gh` login, and not as a role's
+GitHub App. The command SHALL neither read nor store the credential, which `gh` keeps.
+
+#### Scenario: `igor seat add` acts as the holder's own `gh` login
+
+- **WHEN** `igor seat add` makes a GitHub call
+- **THEN** the call acts as the holder's own `gh` login, and not as a role's GitHub App
+- **AND** the command neither reads nor stores the holder's GitHub credential, which `gh` keeps
+
+### Requirement: `igor seat add` refuses what it can before reading the token
+
+Before it asks for the token, `igor seat add` SHALL refuse, saying why and writing and pushing
+nothing, where `gh` is not installed or not signed in, where `<id>` does not have a seat id's form, where the lore
+repository's default branch has no `seats/recipient.txt`, and where that branch's `seats/<id>.yaml`
+names `token_env`.
+
 #### Scenario: A holder without `gh` is refused
 
 - **WHEN** `gh` is not installed, or not signed in
 - **THEN** the command refuses before asking for the token, saying it needs `gh` signed in
 - **AND** it writes and pushes nothing
 
-#### Scenario: `igor seat add` acts as the holder's own `gh` login
+#### Scenario: An invalid id is refused before the token
 
-- **WHEN** `igor seat add` makes a GitHub call
-- **THEN** the call acts as the holder's own `gh` login, as a command that takes no role does, and
-  not as an App
-- **AND** Igor holds none of the holder's GitHub credentials; `gh` keeps its own login
+- **WHEN** the holder runs `igor seat add Bob_1`, whose capital letter and underscore no seat id has
+- **THEN** the command refuses before asking for the token, and opens no pull request
 
-#### Scenario: The holder is told how to create the token
+#### Scenario: No public key, no token read
 
-- **WHEN** `igor seat add` reaches the point of reading the token
-- **THEN** it first prints the steps for creating one: run `claude setup-token` in another
-  terminal, signed in to the subscription being lent, and paste the token it prints
-- **AND** only then reads the token, without echoing it
-
-#### Scenario: The key comes from the default branch
-
-- **WHEN** the holder's working tree has a `seats/recipient.txt` different from the default
-  branch's
-- **THEN** the token is encrypted to the default branch's key
-
-#### Scenario: The token is not echoed or kept
-
-- **WHEN** the holder pastes the token
-- **THEN** it is not shown on the terminal, and it is in no file, argument list or process's
-  environment
+- **WHEN** the default branch has no `seats/recipient.txt`
+- **THEN** the command refuses before asking for the token, saying the operator commits the
+  server's public key there
 
 #### Scenario: An operator's seat is not rotated this way
 
@@ -518,46 +558,43 @@ argument list or process environment.
 - **THEN** the command refuses before asking for the token, saying that seat's token is set on the
   server by its operator
 
-#### Scenario: An empty token or an invalid id is refused
+### Requirement: `igor seat add` reads the token without showing or keeping it
 
-- **WHEN** the holder enters an empty token, or runs `igor seat add Bob_1`
+Before it reads the token, `igor seat add` SHALL print the steps for creating one. It SHALL read the
+token without showing it on the terminal, and refuse an empty one. The unencrypted token SHALL
+reach no disk, argument list or process environment.
+
+#### Scenario: The holder is told how to create the token
+
+- **WHEN** `igor seat add` reaches the point of reading the token
+- **THEN** it first prints the steps for creating one: run `claude setup-token` in another
+  terminal, signed in to the subscription being lent, and paste the token it prints
+- **AND** only then reads the token, without echoing it
+
+#### Scenario: The token is not echoed or kept
+
+- **WHEN** the holder pastes the token
+- **THEN** it is not shown on the terminal, and it is in no file, argument list or process's
+  environment
+
+#### Scenario: An empty token is refused
+
+- **WHEN** the holder enters an empty token
 - **THEN** the command refuses, and opens no pull request
-- **AND** it refuses an invalid id before asking for the token
-
-#### Scenario: No public key, no token read
-
-- **WHEN** the default branch has no `seats/recipient.txt`
-- **THEN** the command refuses before asking for the token, saying the operator commits the
-  server's public key there
-
-### Requirement: `igor seat add` checks the reserve and roles before the token
-
-For a new seat, `igor seat add` SHALL accept a reserve only where it is a number from 0 to 1, and a
-role only where it has a role file on the lore repository's default branch and is not the org base.
-A `--reserve` or `--roles` value that fails this SHALL end the command before it asks for the token.
-Where a flag is left out and the command asks the holder for its value, it SHALL ask again after an
-answer that fails.
-
-#### Scenario: A bad flag is refused before the token
-
-- **WHEN** a holder lending a new seat runs `igor seat add bob` with `--reserve 50`, or with
-  `--roles docx` where the default branch has no `roles/docx.yaml`
-- **THEN** the command refuses before asking for the token, naming the flag, the value given and
-  what it accepts
-- **AND** it writes and pushes nothing
-
-#### Scenario: An unknown role typed at the prompt is asked for again
-
-- **WHEN** a holder answers the roles prompt with `docx`, and the default branch has no
-  `roles/docx.yaml`
-- **THEN** the command names `docx` as unknown and asks for the roles again
 
 ### Requirement: Rotating a seat changes only its token
 
 Where `seats/<id>.yaml` on the lore repository's default branch names `encrypted_token`, `igor seat
-add <id>` *rotates* the seat: it changes only that key's value. Given `--reserve` or `--roles`, it
-SHALL refuse before it reads the token, saying that it changes only the token, and that the holder
-changes the reserve or roles by editing the seat's file in a pull request of their own.
+add <id>` *rotates* the seat: it changes only that key's value, and asks for no reserve or roles.
+Given `--reserve` or `--roles`, it SHALL refuse before it reads the token, saying that it changes only
+the token, and that the holder changes the reserve or roles by editing the seat's file in a pull
+request of their own.
+
+#### Scenario: A rotation asks for neither
+
+- **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
+  the default branch's `seats/bob.yaml` names `encrypted_token`
+- **THEN** the command asks for neither, and the pull request changes only `encrypted_token`
 
 #### Scenario: A rotation given a reserve or roles is refused
 

@@ -357,7 +357,7 @@ Answers to the questions this change left open:
 68. **Task 3.12 is confirmed before gate two**, the review of the implementation: on a server set up by the operator guide, the
     service user's home holds no stored Claude login.
 69. **`igor seat add` prompts for `--reserve` and `--roles` when they are left out**, explaining
-    each. *`igor seat add` lends a seat in one step*; task 7.1b.
+    each. *`igor seat add` checks the reserve and roles before the token*; task 7.1b.
 
 More smaller choices:
 

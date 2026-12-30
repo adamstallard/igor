@@ -480,9 +480,9 @@ contradicts it, and then `design.md` records the measurement.
       ```
       igor seat add opens your pull request through gh, so it needs gh installed and signed in: https://cli.github.com, then `gh auth login`.
       ```
-- [ ] 7.7 Tests, with `gh` faked, signed out and absent: the scenarios of *`igor seat add` lends a
-      seat in one step*, *`igor seat add` checks the reserve and roles before the token* and
-      *Rotating a seat changes only its token*, and that no argument list, written file or child environment contains the
+- [ ] 7.7 Tests, some with a fake `gh` that works, some with one signed out and some with none installed: the scenarios of every requirement
+      from *`igor seat add` lends a seat in one step* to *Rotating a seat changes only its token*, as
+      they stand in the `seat-budget` delta, and that no argument list, written file or child environment contains the
       unencrypted token
 
 ## 8. `igor doctor`
