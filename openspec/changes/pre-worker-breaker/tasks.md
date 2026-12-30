@@ -95,8 +95,8 @@
       It may be reworded only to keep it true of *What lifts a set-down*. Where the Igor has
       an open pull request for the item under #150's two-phase workflow, "replies here or edits this item" becomes
       "replies here, edits this item, or approves or requests changes on its pull request", since
-      such a review lifts a deferral too (`work-triage`'s *An actionable review answers a handoff*,
-      from #150). An undirected handoff's "It
+      such a review lifts the item's deferral, and a set-down is a deferral (`work-triage`'s
+      *A decisive review answers a handoff*, from #150). An undirected handoff's "It
       will try again next cycle" becomes this sentence. A directed handoff, whose tail is its
       relabel sentence alone, gets this sentence first and keeps the relabel sentence after it.
       Where `igor run --claim` started the run, the posts of that run about a failure before the
