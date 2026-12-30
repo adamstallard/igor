@@ -9,7 +9,8 @@
 - [ ] 1.1 Keep `assistantTurns` in the execution record on every run, not only where `costUsd`
       is undefined (`src/execute.ts:1520-1523`).
 - [ ] 1.2 Add `reviewLabel` to the execution record: the label set, or the error that stopped it
-      being set.
+      being set. A role whose `allow` does not list `label` leaves the
+      field out.
 - [ ] 1.3 Add `linesChanged` to the execution record: the lines the run's published paths add
       plus the lines they remove. For a catch-up resolution, count paths and lines only from
       what the Igor's own resolution changed, never from what the base brought in.
@@ -17,6 +18,10 @@
       `Role` in `src/role.ts`, merged by override (the most specific level wins), and shown with
       their provenance in `igor role explain`. Document both in `README.md`'s roles section and
       `templates/org.yaml`.
+
+- [ ] 1.5 Add `skim_label` (default `review: skim`) and `read_label` (default `review: read`) to `ROLE_KEYS`
+      and `Role` in the same way, with the refusals of *A role names its two review labels*. Document both
+      beside the thresholds, and say there that no review label is set until `allow` lists `label`.
 
 ## 2. The table and the label
 
@@ -132,12 +137,13 @@
       `redact-state-branch` (#217) adds. Task 5.1 has #217 built before this change.
       Redacting before the 200-character cut means a token the cut would split is still found. To quote: a newline becomes a space, `|` becomes `\|`, and a value holding
       a backtick is quoted with a longer run of backticks.
-- [ ] 2.2 Write `reviewLabel(record, role)`, returning `review: skim` only when all four
-      conditions of *A pull request is labelled skim only when its evidence is clean* hold and no
-      Tests row or scope part says `not checked`, as that requirement says,
+- [ ] 2.2 Write `reviewLabel(record, role)`, returning the role's `skim_label` only when all four
+      conditions of *A pull request is labelled skim only when its evidence is clean* hold, neither the Tests row nor the scope result it uses is
+      `not checked`, and every push since the last one
+      `scope-check` checked was a catch-up resolution (*An unchecked push other than a resolution makes the review label read*),
       with the role's `skim_max_paths` and `skim_max_lines` as the role file resolves them (task
-      1.4), and `review: read` otherwise. A `ci_only` line is left out of the label's test
-      (proposal, decision 3). Test: *A CI-only check does not keep a pull request from skim*. The label names are the deliverable and may not be reworded:
+      1.4). In every other case return the role's `read_label`. A `ci_only` line is left out of the label's test
+      (proposal, decision 3). Test: *A CI-only check does not keep a pull request from skim*. A role may set other names (1.5), but the two defaults may not be reworded:
 
       ```text
       review: skim
@@ -152,11 +158,11 @@
       run `prose verify-post` on the span #153 defines. A signed description that holds
       the marker or the heading is not edited, since that would break its footer: it goes back to
       the prose pass, as #153 returns any text that fails.
-- [ ] 2.4 Add `CodeHost.setReviewLabel(artifact, label)`, which adds one label and removes the
+- [ ] 2.4 Add `CodeHost.setReviewLabel(artifact, add, remove)`, which adds one of the role's two labels and removes the
       other, `CodeHost.replaceBody(artifact, body)` for 2.5's pushes that replace the body, and `CodeHost.replaceEvidence(artifact, table)`, which replaces the body from
       `<!-- igor:evidence -->` to its end. Where the body has no marker, as on a pull request
       opened before this change shipped, it appends the section. Implement both in `src/github.ts`.
-- [ ] 2.5 Call `setReviewLabel` after `produce()`, which opens every new pull request with its
+- [ ] 2.5 Make each `setReviewLabel` call below only where the role's effective `allow` lists `label`. Call it after `produce()`, which opens every new pull request with its
       section already in the body (2.3), phase one's included. Call `setReviewLabel` and
       `replaceEvidence` after a catch-up's
       `resolve()`, after a failed action log write (2.1), and, for a `two-phase` role, after phase two's and each revision's publish (#150

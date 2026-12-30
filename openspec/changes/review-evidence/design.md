@@ -65,15 +65,24 @@ pull request lists each one for the reviewer to confirm or overturn.
     makes** (*The Spec scenarios row is read from spec-trace*). The worker's tree is released
     when its run ends (the in-force *A published artifact is kept mergeable*), and only a
     checkout of the head holds exactly what the pull request carries.
+11. **A role sets a review label only where its `allow` lists `label`** (*A review label is set only where
+    the role may label*). The in-force *Only reversible artifacts are produced*
+    confines execution to what `allow` permits, and `label` is one of the actions that list can name. Where the org
+    base sets `allow` to `[draft-pr, comment]`, pull requests get the evidence table and no label until the org adds `label` to it. *Rejected:* exempting
+    the label as the loop's own act, which would label the pull requests of a role whose own `allow` leaves labels out.
+12. **The label names are role keys with defaults** (*A role names its two review labels*). Teams name labels
+    their own way, and `docs/architecture.md`, section 6.0, keeps a team's convention out of the code. They
+    merge as `skim_max_paths` does. A name starting `igor:` is refused, because a label of that form claims
+    an item. A pull request labelled before a name was changed keeps its old label. *Rejected:* names fixed in the code.
+13. **An unchecked push makes the label `review: read`, except a resolution: after a resolution the label is worked out from
+    the last checked scope result** (*An unchecked push
+    other than a resolution makes the review label read*). A revision, or the fixes of a run made only for a consistency
+    read, can add code outside scope, and `scope-check` (#187) checks neither, so an earlier clean result does not cover it. A resolution mostly
+    carries what the base changed, and proposal decision 6 rejects relabelling a reviewed pull request each time
+    the base moves. *Rejected:* `review: read` after a resolution too.
 
 ## Open Questions
 
-- **Which rule labels a resolution?** A resolution's Files changed row says its push was not
-  checked, which *A pull request is labelled skim only when its evidence is clean* makes
-  `review: read`, while that requirement's scenario *A resolution keeps the scope condition it
-  last met* expects `review: skim`. The proposal records this under *Still open*, *The label*,
-  and it is not decided here. Proposal decision 6 rejects making every resolution
-  `review: read`, which favours `review: skim`.
 - **Does the Igor image carry the OpenSpec CLI that `spec_trace.py report` needs?** The script
   reads scenarios only through `openspec show --json`, from version 1.15.0. Without it the
   Spec scenarios row says `not checked: spec-trace failed`. Task 3.2 measures it.
@@ -82,10 +91,6 @@ pull request lists each one for the reviewer to confirm or overturn.
   change's Sandbox denials row lists whole commands, and a signed description is such an
   excerpt. The proposal's *Withheld runs* covers the summary, the transcript pointer and the
   Commands run lines, not the Sandbox denials row's whole commands or a signed description.
-- **The label and `allow` under #216.** #216's text of *Only reversible artifacts are
-  produced* closes the list of exceptions to `allow` at two, citations and question-branch files, and the
-  review label is neither. The proposal's *For Adam* item raises the conflict with the in-force
-  text of that requirement.
 - **How `spec_trace.py` reads the worker's tree under `worker-user` (#175).** #175 has Igor read
   a file from the worker's tree only when it is a regular file with one link, follow no
   symbolic link, run git with no system or global configuration, and read only after every
@@ -95,7 +100,3 @@ pull request lists each one for the reviewer to confirm or overturn.
 - **A revert a person authorised under `answer-a-refused-revert` (#138).** #138 reports such a
   revert exactly as a declared one, naming who authorised it. This change marks the Files
   changed row, and withholds `review: skim`, only for a base change the run declared.
-- **The skim keys in role-config's list of settings.** `seat-from-stream` (#143) and
-  `directed-asks` (#140) each restate role-config's list of settings merged by override, and
-  #140 its list of keys, without `skim_max_paths` and `skim_max_lines`. If either archives after
-  this change, its list replaces role-config's without them.

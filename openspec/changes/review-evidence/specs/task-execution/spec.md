@@ -360,27 +360,43 @@ it did.
 ### Requirement: One review label sorts a pull request for triage, never for merging
 
 Each time a run opens a pull request or publishes the worker's changes onto one, the Igor SHALL
-set exactly one of the labels `review: skim` and `review: read` on it, chosen as *A pull request
-is labelled skim only when its evidence is clean* says, and SHALL remove the other. The loop sets
-this label itself, so the role's `allow` list need not include `label`.
+set on it, where *A review label is set only where the role may label* allows, one of the role's two review
+labels, chosen as *A pull request is labelled skim only when its
+evidence is clean* says, and SHALL remove the other. *A role names its two review labels* gives their
+names, written here by their defaults, `review: skim` and `review: read`.
+
+#### Scenario: The role's own label names are used
+
+- **WHEN** a role whose `allow` lists `label` sets `skim_label: quick-look`, and its run's evidence is clean
+- **THEN** the pull request is labelled `quick-look`, and not `review: skim`
 
 #### Scenario: A later push swaps the label
 
 - **WHEN** a pull request labelled `review: skim` gets a resolution whose check fails
 - **THEN** it is labelled `review: read`, and `review: skim` is removed
 
+### Requirement: A review label is set only where the role may label
+
+The Igor SHALL set or remove a review label only where the role's effective `allow` lists `label`, as
+*Only reversible artifacts are produced* requires of every action.
+
+#### Scenario: A role that may not label sets no review label
+
+- **WHEN** a role whose effective `allow` is `[draft-pr, comment]` opens a pull request
+- **THEN** the pull request has the evidence section and no review label
+
 ### Requirement: A pull request is labelled skim only when its evidence is clean
 
 The label SHALL be `review: skim` only when all four hold:
 
 - every check Igor ran passed, as the Tests row shows;
-- the Files changed scope result found no path outside scope (for a push `scope-check` skips,
+- the scope result found no path outside scope (for a push `scope-check` skips,
   the last checked push's);
 - the run is small (*A run is small only within the role's skim thresholds*);
 - the Sandbox denials row says `none`.
 
-Otherwise it SHALL be `review: read`, as where the Tests row or scope part says `not checked`.
-Its effect on a resolution is open (design.md).
+Otherwise it SHALL be `review: read`, as where the Tests row, or the
+scope result the second condition uses, is `not checked`.
 
 #### Scenario: A CI-only check does not keep a pull request from skim
 
@@ -412,6 +428,26 @@ Its effect on a resolution is open (design.md).
 - **WHEN** the worker ran `npm test`, saw it fail, then fixed the code, and the loop's run of
   the check passed
 - **THEN** the label is set from the conditions above, and the failed command does not count
+
+### Requirement: An unchecked push other than a resolution makes the review label read
+
+After a push that `scope-check` does not check and that is no catch-up resolution, the review label SHALL be
+`review: read` until the next push that `scope-check` checks, whatever the last checked push's scope
+result was. Such a push can add a path outside the scope. One is a *revision*, which answers a reviewer's
+change request, or a mention treated as one. Another is the push of a #150 run made only for a
+consistency read, whose fixes can edit any file.
+
+#### Scenario: A revision makes the label read
+
+- **WHEN** a pull request labelled `review: skim` gets a revision, after which every other condition for
+  `review: skim` holds
+- **THEN** it is labelled `review: read`
+
+#### Scenario: A resolution after a revision keeps the label read
+
+- **WHEN** a pull request got a revision, then a resolution after which every other condition for
+  `review: skim` holds
+- **THEN** it is labelled `review: read`
 
 ### Requirement: A run is small only within the role's skim thresholds
 

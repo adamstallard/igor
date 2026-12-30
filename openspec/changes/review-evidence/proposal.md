@@ -21,7 +21,7 @@ service; *the Igor* is the one that opened the pull request. From that table the
    - every one of the role's `checks` (`loop-verifies-commands`) passed when the loop ran it. A
      CI-only check, which the repository's own CI runs and Igor never does, is left out, since
      Igor checked nothing about it;
-   - the scope result for the run's push (decision 6) found no changed path outside scope;
+   - the scope result that counts for the run's push (decision 6) found no changed path outside scope;
    - the run's change is small, and it did not declare that it undoes a change the base branch
      made. A catch-up resolution, a run that merges the base branch into the pull request and
      resolves its conflicts, must declare such an undo, under the in-force `task-execution`
@@ -47,7 +47,8 @@ service; *the Igor* is the one that opened the pull request. From that table the
    For a push `scope-check` does not check, such as a resolution, the scope result shown is the
    last checked one, marked as from an earlier push. `scope-check` supplies both the result and
    that marking; this change only shows them. *Rejected:* making every resolution `review: read`, which would
-   relabel a reviewed pull request each time the base moved.
+   relabel a reviewed pull request each time the base moved. A revision can add a path outside the scope unchecked, so
+   it does make the label `review: read`, until the next push that `scope-check` checks (`design.md`, decision 13).
 
 **Settled, and not asked of the reviewer:**
 
@@ -71,10 +72,11 @@ service; *the Igor* is the one that opened the pull request. From that table the
   every command, path and output in the table, and is built before this change (see
   *Dependencies*).
   *Rejected:* keeping #188 as the rule's owner, which would have #217 and #188 each define it.
-- **The loop sets the label without `label` in the role's `allow`**, as it sets its
-  `igor:<role>` claim label. `allow` governs what the worker's output may become; the label is
-  the loop's own. *Rejected:* requiring `label` in `allow`, under which the org base's default
-  `allow` list, `[draft-pr, comment]`, would label nothing.
+- **The loop sets the label only where the role's `allow` lists `label`**, since the in-force *Only
+  reversible artifacts are produced* confines execution to that list. Where the org base sets `allow` to
+  `[draft-pr, comment]`, pull requests carry the evidence table and no label (`design.md`, decision 11).
+- **The two label names are settings**, `skim_label` and `read_label`, whose defaults are `review: skim` and
+  `review: read` (`design.md`, decision 12). This change's text writes the labels by their defaults.
 - **"Small" is a setting:** at most `skim_max_paths` changed paths (default 5) and at most
   `skim_max_lines` changed lines (default 200), both holding. The org base and a role may set
   each, and the most specific level wins. The defaults are a starting point, to be tuned from
@@ -150,11 +152,6 @@ as exactly the span between the opening block and the marker, and `prose verify-
   include this one.
 - **From the consistency read of 2026-10-21's last round.** None is decided, and the rules
   above hold until each is settled.
-  - For Adam: the loop sets the label though the role's `allow` need not list `label`, while
-    the in-force *Only reversible artifacts are produced* confines execution to what `allow`
-    permits, and no requirement here exempts the label. And the two label names are fixed in
-    code, though `docs/architecture.md` §6.0 records a fixed, canonical label as a past
-    mistake, since teams name labels their own way.
   - For whoever next edits this text: #217 redacts the whole pull request body after #153 has
     signed the description, so a description quoting a secret no longer verifies. Igor cuts a
     command the sandbox denied to 200 characters as it reads the run, before this change
@@ -209,10 +206,8 @@ as exactly the span between the opening block and the marker, and `prose verify-
   - **The spec itself.** Several SHALLs have no scenario, and the Sandbox denials row reads
     `none` for model steps whose denials nothing records.
   - **Further open points:**
-    - **The label.** A resolution's scope part reads "this push was not checked", which the
-      label rule makes `review: read`, while the scenario *A resolution keeps the scope
-      condition it last met* expects `skim`. The label also judges only the latest push: a
-      small push after a large phase two relabels the whole pull request `skim`. Judging only
+    - **The label** judges the checks, the size and the denials of the latest push only: a
+      small resolution after a large phase two relabels the whole pull request `skim`. Judging only
       the latest push, and tasks.md's caps of 10 paths outside scope and 10 denied commands,
       are choices the decisions above do not list.
     - **spec-trace.** As merged in shared-skills PR #21, it finds tags by searching the
@@ -256,7 +251,8 @@ request. No requirement governs the body: the 700-character limit exists only in
   the turn count is kept only when the provider reported no cost (`src/execute.ts:1520-1523`).
 - Two role keys, `skim_max_paths` and `skim_max_lines`, set how small a change must be for
   `review: skim`.
-- Igor sets one label on the pull request, `review: skim` or `review: read`.
+- Igor sets one label on the pull request, `review: skim` or `review: read`, where the role's `allow` lists
+  `label`. Two more role keys, `skim_label` and `read_label`, name the labels.
 - A later run that publishes onto the pull request replaces both the table and the label. A
   merge the code host makes without a worker changes neither.
 
@@ -295,11 +291,11 @@ None.
 
 - `task-execution`: adds requirements for what the body holds, what each evidence row
   reports, how the Spec scenarios row is read, and the review label.
-- `role-config`: adds `skim_max_paths` and `skim_max_lines`.
+- `role-config`: adds `skim_max_paths`, `skim_max_lines`, `skim_label` and `read_label`.
 
 ## Impact
 
 - `src/execute.ts`: `prBody`, the publish and catch-up paths, and the execution record.
 - `src/adapter.ts` `CodeHost` and `src/github.ts`: replacing a pull request's evidence table
   and setting its label.
-- `src/role.ts`: the two thresholds.
+- `src/role.ts`: the two thresholds and the two label names.
