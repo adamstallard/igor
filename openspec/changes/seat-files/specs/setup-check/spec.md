@@ -35,9 +35,8 @@ report the match as unchecked. Where no `seatKey` is declared, `seat-budget`'s *
 ### Requirement: The check shows each seat-file fault that lets the configuration load
 
 Where the configuration loads, `igor doctor` SHALL report as a finding each fault its validation
-found in a file under `seats/`. The finding SHALL name the file, say what is wrong and what fixes it,
-and say who can fix it. For these findings `igor doctor` SHALL open no key file, decrypt nothing and
-read no token's variable.
+found in the name or the content of a file under `seats/`, a missing `seatKey` that the file needs
+included, naming the file.
 
 #### Scenario: Two malformed seat files are both reported
 

@@ -534,6 +534,35 @@ push from one, since its git may act as another account than `gh` does.
 - **AND** before the token is read, the command prints `acme/igor-lore` as the repository the
   token is encrypted for and the pull request opened against
 
+### Requirement: `igor seat add` readies a fork before it asks for the token
+
+Where the holder may not push to the lore repository, `igor seat add` SHALL ready their fork before it
+asks for the token: create it where there is none, wait at most 60 seconds for a fork that GitHub is
+still creating, whichever run asked for it, and update it where the command's new branch could not otherwise start at the tip of the
+lore repository's default branch. Where one of these fails, it SHALL end without asking for the token,
+saying what failed and what the holder can do.
+
+#### Scenario: Forking is forbidden
+
+- **WHEN** a holder who cannot push to the lore repository, and has no fork of it, runs
+  `igor seat add bob`, and GitHub refuses to create the fork
+- **THEN** the command ends without asking for the token, giving GitHub's reason and saying that the
+  operator can allow forks or give the holder write access
+
+#### Scenario: GitHub is still creating the fork after 60 seconds
+
+- **WHEN** `igor seat add bob` has created the holder's fork, and GitHub does not yet serve it 60
+  seconds later
+- **THEN** the command ends without asking for the token, saying to run it again in a few minutes
+- **AND** the next run uses that fork, and creates no other
+
+#### Scenario: The fork cannot be updated
+
+- **WHEN** the new branch cannot start at the tip of the lore repository's default branch until the
+  holder's fork is updated, and GitHub refuses to update it
+- **THEN** the command ends without asking for the token, naming the fork and saying to update it on
+  GitHub
+
 ### Requirement: `igor seat add` names a branch that does not exist yet
 
 The branch `igor seat add` creates SHALL be named `seat/<id>`, or, where the repository it creates the

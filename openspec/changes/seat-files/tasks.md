@@ -438,13 +438,10 @@ contradicts it, and then `design.md` records the measurement.
       ```
 - [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
       free number. Commit in the lore repository if `gh api` says the holder may push there.
-      Otherwise commit in their fork, creating it with `gh repo fork` if it does not exist. Create the
+      Otherwise commit in their fork, which 7.5a readies before the token is read. Create the
       branch and commit the file through the GitHub API with `gh api`, inside a clone as outside one,
       and run no `git` command that writes to a clone or pushes. Start the branch at the tip of the
-      lore repository's default branch. Before building this, measure whether the API lets a
-      fork's branch start at a commit that only the lore repository has, and record the answer in
-      `design.md`. If it does not, have the command update the holder's fork before it creates the
-      branch. Open the pull request through `gh`. Its body:
+      lore repository's default branch. Open the pull request through `gh`. Its body:
 
       ```
       Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. Revoking it at Anthropic stops the seat. The seat takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
@@ -456,10 +453,25 @@ contradicts it, and then `design.md` records the measurement.
       Rotates seat <id>'s token. Nothing else about the seat changes. The new token takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
       ```
 
+- [ ] 7.5a Ready the fork before the token is read (*`igor seat add` readies a fork before it asks for
+      the token*). Create a missing one with `gh repo fork --clone=false`. GitHub creates a fork in the
+      background, so ask for the fork's own default branch every 5 seconds, for at most 60
+      seconds, until GitHub serves it. Before building this, measure whether the API lets a fork's
+      branch start at a commit that only the lore repository has, and record the answer in `design.md`.
+      If the API does not allow that, have the command update the fork's default branch through GitHub's
+      `merge-upstream` call wherever the fork lacks that commit; if it does, build neither the update nor
+      the third message below. The messages, worded so, where <reason> is what GitHub answered:
+
+      ```
+      igor seat add could not create your fork of <owner/repo>: <reason>. Ask the operator to allow forks or to give you write access, then run igor seat add <id> again. You have not given a token.
+      GitHub is still creating your fork <login/repo>. Run igor seat add <id> again in a few minutes. You have not given a token.
+      igor seat add could not update your fork <login/repo> to match <owner/repo>: <reason>. Update the fork on GitHub, then run igor seat add <id> again. You have not given a token.
+      ```
+
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
       a seat file that is not valid YAML or names neither token key (7.4);
-      a rotation given `--reserve` or `--roles` (7.4).
+      a rotation given `--reserve` or `--roles` (7.4); a fork that cannot be readied (7.5a).
       Outside a clone, a missing `--lore`. For a new seat, a bad `--reserve` or `--roles`, by the
       checks 7.1b makes of the prompts' answers. An empty token is refused too, once it
       is read. The refusals of a bad flag, worded so, with <names> the roles a seat can serve:

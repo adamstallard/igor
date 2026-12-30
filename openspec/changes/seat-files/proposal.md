@@ -124,9 +124,8 @@ The specs of the changes named above archive before this one's. The code of #175
     as well, which would mention a lender twice for one change, and which GitHub does not start for a push made with a workflow's own `GITHUB_TOKEN`, though such a push is the very commit a push trigger was meant to catch.
 27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change**. Decisions 12 and 14 and section 8 of `tasks.md` add to the command #113 builds.
 28. **`igor seat add` takes `--lore <owner/repo>`, required outside a clone and inferred inside
-    one**. Outside a clone it commits the seat file and opens the pull request
-    through the GitHub API with `gh`, with no local clone. Inside a clone it commits on a new
-    branch and opens the pull request with `gh`. Either way `gh` is required (decision 22).
+    one**. It commits through the GitHub API, inside a clone or outside one, and opens the
+    pull request with `gh`. Either way `gh` is required (decision 22).
 29. **A lent seat whose file the server cannot decrypt is ineligible**: seat
     choice never picks it, and #143's probe skips it. It is under a condition on the seat, as
     every seat whose token cannot be read is. For a wrong key or a corrupt file, that
