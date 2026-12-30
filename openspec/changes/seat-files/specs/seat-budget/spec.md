@@ -390,11 +390,11 @@ request they opened.
 
 ### Requirement: `igor seat add` lends a seat in one step
 
-`igor seat add <id>`, run by a holder (as `npx igor-agent seat add <id>` where Igor is not
-installed), SHALL encrypt `<id>:<token>`, as *A seat's token travels as ciphertext in its file*
-requires, to the key in `seats/recipient.txt` on the lore repository's default branch on GitHub,
-and open a pull request against that branch with `gh`, adding `seats/<id>.yaml` or changing only
-its `encrypted_token`. The token SHALL reach no disk, argument list or process environment.
+`igor seat add <id>`, run by a holder, SHALL encrypt `<id>:` and the token the holder pastes, as *A
+seat's token travels as ciphertext in its file* requires, to the key in `seats/recipient.txt` on the
+lore repository's default branch on GitHub, and open a pull request against that branch with `gh`,
+adding `seats/<id>.yaml` or changing only its `encrypted_token`. The token SHALL reach no disk,
+argument list or process environment.
 
 #### Scenario: A first seat is lent
 
@@ -453,8 +453,9 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
 
 #### Scenario: A seat is lent from outside a clone
 
-- **WHEN** a holder who may push to `acme/igor-lore` runs `npx igor-agent seat add bob --lore
-  acme/igor-lore --reserve 0.5 --roles generalist` in a directory that is no clone
+- **WHEN** a holder who may push to `acme/igor-lore` runs `npx igor-agent@<version> seat add bob
+  --lore acme/igor-lore --reserve 0.5 --roles generalist`, with the version the lender guide names,
+  on a machine without Igor installed and in a directory that is no clone
 - **THEN** a pull request against `acme/igor-lore` adds `seats/bob.yaml`, committed on a new branch
   of `acme/igor-lore` through the GitHub API
 - **AND** nothing is cloned to the holder's disk
