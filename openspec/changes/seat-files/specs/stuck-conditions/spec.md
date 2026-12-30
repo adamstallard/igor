@@ -85,8 +85,8 @@ conditions no read clears* says.
 
 #### Scenario: A seat-scoped condition passes the seat over for a role with another seat
 
-- **WHEN** a seat's token cannot be read, and a role drawing on it is served by another eligible
-  seat
+- **WHEN** a seat that serves a role is under an open condition, and the role's other seat is
+  eligible
 - **THEN** that role draws on the other seat and does not stop
 
 #### Scenario: A role left with no eligible seat follows seat-budget

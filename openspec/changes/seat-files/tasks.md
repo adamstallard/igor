@@ -888,8 +888,10 @@ its requirements and adds requirements that except four others. Build each again
       private key file that `seatKey` names, or says to have the lender lend the seat again; *A
       decryption condition's report names the cure, not the lender* says which fault gets which. It
       never names a token file path
-- [ ] 11.3 *A seat's condition spares a role with another seat*: an unreadable seat, including one whose token
-      cannot be decrypted, is taken out of every role's choice, and a role stops where every seat
+- [ ] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is taken
+      out of every role's choice. An unset `token_env` variable alone takes no seat out: #143's *A
+      seat whose token is missing is reported unreadable* still judges that seat by its recorded
+      usage. A role stops where every seat
       serving it is under an open condition that is not read-cleared; a seat
       whose file Igor could not decrypt, or whose file is malformed, stops no role (3.9, 2.2a). A role with no eligible seat
       where only some seats are under conditions, and the rest are at their lines, hands off
