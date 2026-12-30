@@ -770,9 +770,11 @@ leaks.
 - [ ] 10.1 `templates/seat-notice.yml`, worded so. The comment's text is the deliverable too:
 
       ```yaml
-      # Tells a seat's owner about every pull request that changes their seat file, by mentioning
+      # Tells a seat's owner about a pull request that changes their seat file, by mentioning
       # them on it, and again on every push to it that changes that file. Revoking their token is a lender's veto over how their seat is used, and this
       # workflow is how they hear about a change before it lands. It posts nothing after a change lands.
+      # GitHub does not run it for anything another workflow does with its GITHUB_TOKEN. Before
+      # merging a seat-file change made that way, tell the seat's owner yourself.
       #
       # It runs on pull_request_target, so it also runs for pull requests from forks, with a token
       # that can comment. That trigger runs with this repository's permissions, so this job takes
@@ -896,7 +898,9 @@ leaks.
 - [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
       an ordinary small pull request that changes a seat file, from a fork, then push a second
       commit that changes the file again. Confirm both the opening and the push mention the
-      seat's owner. Record the result in `design.md`, *The lender hears about a change to their
+      seat's owner. Then, on a pull request from a branch of the scratch repository, have
+      another workflow push a change to the seat file with its `GITHUB_TOKEN`, and confirm that no run starts (*A push made with a workflow's token mentions
+      nobody*). Record the result in `design.md`, *The lender hears about a change to their
       seat file*
 
 ## 11. Matching condition-backoff (#101)
@@ -1046,5 +1050,6 @@ its requirements and adds requirements that except four others. Build each again
       Tag a test for each scenario this change adds. Add no line to the baseline,
       as its header says, and remove the baseline lines for scenarios
       this change removes or renames. For a scenario
-      no test in this repository can run, such as *A pull request from a fork is noticed too*,
+      no test in this repository can run, such as *A pull request from a fork is noticed too* or *A push made with a
+      workflow's token mentions nobody*,
       do what spec-trace provides for such a scenario, or ask Adam if it provides nothing

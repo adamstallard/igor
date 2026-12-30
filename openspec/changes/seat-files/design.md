@@ -453,11 +453,14 @@ commits only (`--filter=blob:none`), with no checkout, so no file of the pull re
 to disk, and git runs no hook or filter from it. Running on every pull request costs one such
 fetch per push; on a pull request with no seat file the job exits after the diff.
 
-**No one is mentioned for what another workflow does with its own `GITHUB_TOKEN`.** When a workflow
-opens a pull request or pushes to one with that token, GitHub
-[starts no `pull_request_target` run](https://docs.github.com/en/actions/concepts/security/github_token)
-for the event. So a seat-file change made that way can be merged with its lender never mentioned; the
-first they hear is the notice Igor posts after the change lands (`lore-pull`, #208). `igor doctor`
+**No one is mentioned for what another workflow does with its own `GITHUB_TOKEN`.** Whatever a
+workflow does to a pull request with that token (opening it, pushing to it, reopening it, marking it
+ready or changing its base), GitHub
+[starts no `pull_request_target` run](https://docs.github.com/en/actions/concepts/security/github_token).
+So a seat-file change made that way can be merged with its lender never mentioned. Where it changes
+or adds the file, the lender first hears from the notice Igor posts after the change lands
+(`lore-pull`, #208). Where it deletes the file, #208 posts no notice, and the lender hears nothing.
+`igor doctor`
 cannot report it, since there is no failed run to find. Someone who can push a branch to the lore
 repository can do it on purpose: their pull request adds a workflow that pushes the seat-file change
 to that same pull request. A person still has to merge that pull request, and the operator guide has

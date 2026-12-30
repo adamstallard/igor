@@ -323,9 +323,7 @@ session window is stated by *A seat with no session window is judged on its week
 
 The lore repository SHALL carry a workflow, shipped as `templates/seat-notice.yml` and installed by
 `igor init`, that comments on each pull request changing, renaming or deleting `seats/<id>.yaml`,
-@-mentioning the `owner` in the default branch's copy of that file. GitHub does not run the workflow
-for a pull request opened, or a push made, by another workflow with its `GITHUB_TOKEN`, so nobody is
-mentioned then.
+@-mentioning the `owner` in the default branch's copy of that file.
 
 #### Scenario: An operator's change mentions the lender
 
@@ -357,6 +355,22 @@ mentioned then.
 
 - **WHEN** a pull request adds `seats/carol.yaml`, which the default branch does not have
 - **THEN** no one is mentioned for it, and the workflow's run passes
+
+### Requirement: What a workflow's `GITHUB_TOKEN` does mentions nobody
+
+As an exception to *A pull request that changes a seat file mentions that seat's owner* and *A
+seat-file notice is posted on each event that changes the file*, no owner is mentioned for an event
+that another workflow causes with its `GITHUB_TOKEN`, because GitHub starts no run of the seat-notice
+workflow for one. The operator guide SHALL say that whoever merges a seat-file
+change a workflow made that way tells the lender first.
+
+#### Scenario: A push made with a workflow's token mentions nobody
+
+- **WHEN** another workflow of the lore repository, using its `GITHUB_TOKEN`, pushes a change to
+  `seats/bob.yaml` to an open pull request
+- **THEN** no run of the seat-notice workflow starts, and `@bob` is not mentioned for that push
+- **AND** `@bob` is mentioned when a person who is not `bob` then pushes another change to
+  `seats/bob.yaml` to that pull request
 
 ### Requirement: The seat-notice workflow skips an owner's own events
 
@@ -1238,8 +1252,8 @@ reason to defer.
 
 On a pull request that changes a seat file, its owner SHALL be mentioned at every opening, reopening,
 marking ready for review and change of base branch, and at every push that changes the file,
-except where GitHub does not run the workflow, as *A pull request that changes a seat file mentions
-that seat's owner* says, or *The seat-notice workflow skips an owner's own events* applies. An
+unless *The seat-notice workflow skips an owner's own events* or *What a workflow's `GITHUB_TOKEN`
+does mentions nobody* excepts the event. An
 edit that leaves the base branch unchanged SHALL mention nobody.
 
 #### Scenario: Reopening mentions the owner again
