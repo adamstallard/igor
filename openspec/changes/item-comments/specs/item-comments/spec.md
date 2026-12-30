@@ -104,6 +104,19 @@ handoff. Each comment that answers it SHALL be marked as an answer.
 - **WHEN** an item with comments was never deferred
 - **THEN** no comment in either prompt carries a mark
 
+### Requirement: A run goes ahead unmarked if the record can't be read
+
+Where a run's own request for the record of deferrals fails, the run SHALL go ahead, because a cycle or
+a person has already chosen its item. Without the record, its prompt SHALL mark no comment as the
+handoff or as an answer, an exception to *A handoff and its answers are marked*. So a "no" that came
+too late for triage to weigh reaches the worker as a comment like any other.
+
+#### Scenario: The record can't be read before a run
+
+- **WHEN** a cycle has chosen an item that was handed back and answered, and GitHub answers the run's
+  own request for the record of deferrals with a server error
+- **THEN** the run goes ahead, and its prompt holds the handoff and the answer with no mark on either
+
 ### Requirement: Igors' claim messages are left out
 
 The message with which an Igor, this one or another, announces its claim on an item SHALL be left
