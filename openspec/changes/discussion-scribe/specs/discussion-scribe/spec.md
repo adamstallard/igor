@@ -1114,8 +1114,9 @@ names, or at every Igor if it names none*.
 
 ### Requirement: A link to work already filed is posted despite a stop
 
-A stop SHALL NOT keep the scribe from posting the link to work it filed before the stop, as
-`directed-interaction`'s *A filed issue's link is posted despite a stop* has it for an issue.
+The scribe SHALL post the link to an issue, or to an OpenSpec change's pull request, that it filed
+before a stop, even while it is stopped. For an issue that a mention asked for, the requirement *A
+filed issue's link is posted once, despite a stop*, in `directed-interaction`, sets the same rule.
 
 #### Scenario: A stop just after an issue was filed
 
