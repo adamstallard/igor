@@ -270,6 +270,20 @@ until that requirement lets the watermark pass.
   which mentions it may record on the state branch, as *A cycle that cannot read its lore store's
   visibility leaves every mention untouched* says
 
+### Requirement: A cycle that cannot read the deferrals takes up no mention
+
+In a cycle that fails as `work-triage`'s *A failed read of the record of deferrals fails the cycle*
+says, every mention SHALL take the untouched path, as *A cycle that cannot read its lore store's
+visibility leaves every mention untouched* describes it. The watermark SHALL then stay where it was,
+an exception to *The mentions source keeps a watermark of its own*.
+
+#### Scenario: A mention made before a failed cycle is found by the next
+
+- **WHEN** a cycle fails because GitHub answers its request for the record of deferrals with a server
+  error, and someone with write access mentioned the Igor shortly before that cycle
+- **THEN** the failed cycle hands on no mention, and the next cycle that can read the record lists
+  that person's mention
+
 ### Requirement: The mentions source's timings are fixed in code
 
 The mentions source's 150-second margin below its watermark, its release of a waiting mention
@@ -1213,8 +1227,8 @@ SHALL get its words separately, cut to 8,000 characters, and SHALL be told of a 
 
 - **WHEN** an Igor handed an item back, someone without write access then comments there, and someone
   with write access mentions the Igor on the item
-- **THEN** the run's worker is given the stranger's comment, since `work-triage`'s *Triage isn't shown
-  comments that can't answer the question* leaves comments out of triage's prompt only
+- **THEN** the run's worker is given the stranger's comment, though that person can't answer the
+  handoff
 
 #### Scenario: The comments are not read again for the prompt
 

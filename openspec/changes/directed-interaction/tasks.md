@@ -522,7 +522,8 @@
 
 - [ ] 10.1 Call the mentions source from the serving loop (`src/serve.ts`, `src/loop.ts`) each cycle,
       start the answering runs, and put the source's report lines and each run whose reply failed
-      in the cycle report. Until this task is done, no cycle takes up a mention. It waits for:
+      in the cycle report. Call it only once the cycle has read the record of deferrals, as *A cycle that
+      cannot read the deferrals takes up no mention* needs. Until this task is done, no cycle takes up a mention. This task waits for:
       - #220 and 1.1c, which keep a private repository's mentions off a public state branch;
       - #242 and 3.3j, which give each role one process, without which two could answer one mention;
       - #174 and 2.0d, which keep a tree's own settings out of the worker;

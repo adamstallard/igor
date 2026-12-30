@@ -153,3 +153,22 @@ records every worker's, so text from a private repository could reach a state br
 public or internal one. No cycle takes up a mention before #220's code is in (task 10.1). #220's *Nothing from a private
 repository is written to a public state branch* then keeps the text of any repository less
 visible than the lore store out of what is written to the state branch, transcripts included.
+
+## Known gap: a mention lost while there is no watermark
+
+*A public store's mention of unknown visibility is kept off the state branch* has the next cycle read
+such a mention again. In one case it doesn't, and the code does not handle that case. It needs a public or internal lore store, and a mentions source with no
+watermark, as at a role's first start or after the state branch is lost. A cycle finds a mention but
+can't read the visibility of the mention's repository, so it writes neither the mention nor a
+watermark. The next cycle, still without a watermark, lists open items only, as *A mentions source with
+no watermark finds what still waits* says. If the mention's item was closed in between, that cycle
+doesn't find the mention: it goes unanswered, and no cycle report names it.
+
+A fix would keep the mention itself in memory. For each such mention, the source already keeps there
+the time at which the reads of its repository's visibility began to fail. With the mention beside that
+time, the next cycle could read it by its id, as it reads a waiting one, and would need no listing to
+find it. A restart in between would still lose the mention.
+
+Writing a watermark just below the mention instead does not work. The next cycle then lists every
+change since that watermark, which can be 30 days back, on closed items too. It then hands on old mentions
+on those closed items, which the rule for a source with no watermark leaves unanswered on purpose.

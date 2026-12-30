@@ -148,9 +148,11 @@
 - **Rationale: Each cycle takes a mention down one path.**
   The path list gives only the order of the paths, and each path's condition and effect are stated
   once, in the requirement that names the path. A list that restated those conditions would need
-  every restatement kept in step with the requirement it copied.  TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
-  a cycle can meet and checks that the path the list picks satisfies each requirement, stated on
-  its own terms. The order matters where two paths apply at once: under a public or internal store, a waiting mention
+  every restatement kept in step with the requirement it copied. TLC checks the order, rather than a
+  reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
+  except a failed read of the record of deferrals, triage's list of the items it skips until someone
+  answers, since a cycle in which that read fails takes up no mention. TLC checks that the path the
+  list picks satisfies each requirement, stated on its own terms. The order matters where two paths apply at once: under a public or internal store, a waiting mention
   of unknown visibility whose author has lost write access must take the kept-off path, which
   leaves it waiting, since release would write the mention to the execution log on the store's
   state branch. The kept-off and dropped paths write no
@@ -163,7 +165,9 @@
   one in a single case, for at most 24 hours: below a new mention that *A public store's mention of
   unknown visibility is kept off the state branch* keeps out of the waiting set. Every other
   mention that waits for an answer is in a set on the state branch, and the source reads each by id
-  every cycle, so in every other case its watermark moves to each cycle's read. A cycle can move the watermark past a
+  every cycle, so in every other case its watermark moves to each
+  cycle's read, unless the cycle fails to list what changed, to read the lore
+  store's visibility or to read the record of deferrals. A cycle can move the watermark past a
   mention whose run is still going; if that run ends in a way for which *How an answer-only run ends* leaves the mention waiting, such
   as a crash or a spent seat, the mention still waits, and the first cycle after the run ends reads it by id and
   treats it as any waiting mention, handing it on or holding it back. Where that requirement has a failed run post a failure reply, the reply

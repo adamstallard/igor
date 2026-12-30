@@ -15,11 +15,9 @@ answering it.
 
 ### Requirement: A mention on a deferred item is answered
 
-A deferred item is one that triage skips until someone answers a question about it. A mention there
-SHALL still be answered, an exception to *An item handed back is not re-worked until
-something answers*, *A pull request closed without merging defers its item, and asks why* and *An
-item triage turns down on an answer stays deferred*. Those rules SHALL still decide whether the item
-itself is worked.
+A deferred item is one that triage skips because the Igor's work on it ended with a question to people
+that is not settled yet. No rule that defers an item SHALL keep a mention on it, or on the Igor's pull
+request for it, from being answered. Those rules SHALL still decide whether the item itself is worked.
 
 #### Scenario: A mention on a handed-back item is answered
 
@@ -35,9 +33,8 @@ itself is worked.
 
 #### Scenario: A mention on the Igor's closed pull request is answered
 
-- **WHEN** the Igor's pull request for an item was closed without merging, nobody has answered the
-  Igor's question about that close, and someone with write access mentions the Igor on the closed
-  pull request
+- **WHEN** an item is deferred until somebody says why the Igor's pull request for it was closed, and
+  someone with write access mentions the Igor on that pull request
 - **THEN** the Igor answers the mention, and the item stays deferred
 
 ### Requirement: The mentions source is considered first
