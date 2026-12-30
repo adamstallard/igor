@@ -518,11 +518,11 @@ choice of each. One that names two options of the same question SHALL choose nei
 
 ### Requirement: Filed work is matched to its choice, not to its message
 
-Before it files work for a choice, the scribe SHALL record its intent as `directed-interaction`'s
-*A filing run records its intent before it files* has it, with an identifier in the body of the
-issue or pull request, so that a crash files nothing twice. This is an exception to
-`work-claiming`'s *Before making an issue from chat, an Igor looks for one that links the message*,
-which would mistake the first issue a message confirmed for the second.
+Before it files work for a choice, the scribe SHALL record an intent, as `directed-interaction`'s
+*A filing records its intent before it files* describes, and put the intent's identifier in the body
+of the issue or pull request. It SHALL look for work it already filed by that identifier, not by the
+message's link, since one message can confirm two issues. This is an exception to `work-claiming`'s
+*Before making an issue from chat, an Igor looks for one that links the message*.
 
 #### Scenario: A crash between two issues one message confirmed
 

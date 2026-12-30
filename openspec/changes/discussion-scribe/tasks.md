@@ -119,9 +119,10 @@
       the one it is filed in, confirms, and only with an action the role grants
 - [ ] 4.3 File an issue without claiming it, linking the message that confirmed it
 - [ ] 4.3a Record each choice before acting on it, carry out each option once, and finish after a
-      crash what was recorded and not finished. Act without triage, whatever is left of
-      `conversation_share`. Before filing, record the intent that #257's *A filing run records its
-      intent before it files* defines, one for each choice
+      crash what was recorded and not finished. Act without triage, and even where
+      `conversation_share` is spent, since a person has already confirmed the work. Before filing,
+      record an intent for each choice, as *A filing records its intent before it files* describes, a
+      requirement that pull request #257 adds to `directed-interaction`
 - [ ] 4.4 Open a confirmed OpenSpec change whose pull request description, and whose entries in
       `decisions.md`, link the MADR where the spec allows the link; suggest an issue where the
       repository has no `openspec/`
