@@ -330,7 +330,7 @@ Code is cited by file and name; line numbers drift.
       starting commit; where no phase two has landed, it is this run. After the push the loop
       files each listed issue through the tracker adapter and replaces that task's `(issue:
       <title>)` in the archived `tasks.md` with the issue's link, in a commit of the loop's own,
-      logged in a row of the record and then pushed. Where a task's pointer names a
+      which it pushes and then logs. The row it logs in the record names this link commit. Where a task's pointer names a
       heading that fails that test, the archive is discarded as in 9.3 and the body names the
       task. A heading no task carries is left unfiled and named in the body. This serves *A follow-up issue is filed for a task,
       after the archive is checked* and *A follow-up issue is filed only for a task the approved
@@ -762,7 +762,8 @@ Code is cited by file and name; line numbers drift.
       each write the run owes*, *A run owes each write a requirement gives it*, *A lost
       claim's message says when nothing was published*, *A run record's
       commit has landed once its pull request held it*, *What is still written depends on the pull
-      request*, *No run starts on an item whose run record is open*, *Each write a run record lists is
+      request*, *No run starts on an item whose run record is open*, *`igor run --claim` refuses an item that is owed a
+      write*, *`igor run --claim` closes a record that owes nothing*, *Each write a run record lists is
       made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
       finds*, *A left claim waits for its item's late finish*, *A claim keeps open the record of a run with no pull request*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
       end the run*, *Whom a run asks to review*, *Some runs ask nobody to review*, *The review request is a record's last write*, *A review request asks each
@@ -837,7 +838,7 @@ Code is cited by file and name; line numbers drift.
       `Makes` in `model/RunRecord.tla` give them. The run calls it after its push and after each
       write; a late finish calls it on each cycle. The order is: a lost claim's opening line, then its
       message; then the title and body, the reply or handoff, and each follow-up issue with its two
-      rows (9.10); then the link commit, logged before it is pushed; then the review request. Whatever answers a handoff under
+      rows (9.10); then the link commit; then the review request. Whatever answers a handoff under
       `work-triage` answers a lost claim's message too, and that includes a review (*A decisive review answers a handoff*). Each write is followed by
       its row. Where the table then has the record close, a row closing it follows. The record of a run
       that lost its claim stays open on an open pull request until its message is answered, even with
@@ -863,10 +864,26 @@ Code is cited by file and name; line numbers drift.
       no claim here, and #242's code adopts it or gives it back only after its item's record is closed,
       or gives it back at once where a gate holds the item. Before the late finish makes a write that has no row it looks for that write on the code
       host: the line above in a comment by the Igor's App or in the body, 14.21's line in the body, a title with no
-      specification marker, for an issue, the list of issues the App opened, as 9.10 searches it, the link commit on the branch, or the request on the timeline. Where
+      specification marker, for an issue, the list of issues the App opened, as 9.10 searches it, or, for the review request, the timeline. For the link
+      commit, it looks for a commit of the Igor's App that changes only the archived `tasks.md`, anywhere on the branch after the record's commit. Where
       it finds the write it logs the row alone. `planCycle` starts no run, a catch-up that needs a worker included, on an item of which the role
       has a record not closed.
-      **Its words.** It calls no model. The title loses its specification marker after a phase two and
+      **A named item.** Before `igor run --claim` claims the item (`src/cli.ts`), it reads the item's open record and works out
+      every write that the table still calls for, taking a lost claim's message as answered. Where there is one, it
+      claims nothing and prints the first of the texts below, or the second where all that is left waits for an answer to a
+      message already posted. Both may be reworded. `<writes>` names each write in words, such as
+      `one follow-up issue`. Where no write is called for, the run claims the item and then logs the row that closes the record. Where the
+      records cannot be read, it claims nothing and says so, since it cannot tell.
+
+      ```text
+      <item> was not claimed. An earlier run still has to write: <writes>. The role's next cycle goes on with that.
+      ```
+
+      ```text
+      <item> was not claimed. An earlier run still has to write: <writes>. The role does that once somebody answers the run's message on the item.
+      ```
+
+      **A late finish's words.** A late finish calls no model. The title loses its specification marker after a phase two and
       otherwise stays. The body keeps its text and gains 14.23's, with `linkage` after a phase two.
       The reply is 14.24's, an error's handoff 14.26's, and an issue's body 14.25's. The lost claim's message and the opening line
       are the same whether the run or a late finish writes them, since they hold nothing but fixed words, names and links.

@@ -492,6 +492,15 @@
   Rejected: finishing only the newest record, which leaves the older one open for good; and finishing
   several, where an older title or body could replace a newer one.
   Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a record that never closes with `OneRecord` switched off.
+- **Rationale: `igor run --claim` closes a record that owes nothing.**
+  A person who names an item to `igor run --claim` has decided that it is worked, and a deferral does not hold
+  the run back. Sometimes the one thing that keeps a record open is that nobody has answered a lost claim's message. Such a record has no write
+  left, so it does not hold the run back either. The run closes it, because an
+  item has one open record at a time. Where a write is still owed, such as a follow-up issue, the run refuses: closing the record
+  would drop that write.
+  Rejected: refusing every named item whose record is open, which makes a person answer a message though no write depends on the answer; and
+  letting every named run go ahead, which drops the writes still owed.
+  Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `NamedRefuses` switched off.
 - **Rationale: A late finish writes in fixed words.**
   A run record names the writes a run owes and holds none of their texts, so it is the same on a
   public state branch and a private one, whatever the run read. The words a killed run meant to post

@@ -22,9 +22,11 @@
 (*                                                                         *)
 (* At most one process serves the role (#242), so a run and a cycle's work *)
 (* on a record are both one process's, and a kill ends both. An `igor run` *)
-(* beside that process is left out. While that run holds its claim, the    *)
-(* cycle leaves its record alone unless the pull request is merged or      *)
-(* closed. The cycle can                                                   *)
+(* beside that process is left out, save one case: a person names the item *)
+(* to `igor run --claim` at a moment when no other run or write is under   *)
+(* way. That run is a revision here. In the model, while any run holds its *)
+(* claim, the cycle leaves that run's record alone unless the pull request *)
+(* is merged or closed. The cycle can                                      *)
 (* still overlap a run of its own process that lost its claim, since that  *)
 (* run holds nothing the cycle would see. A run killed while it held its   *)
 (* claim leaves the claim standing. The process that takes over gives it   *)
@@ -62,7 +64,8 @@ CONSTANTS
     SkipsLiveRun,   \* a cycle leaves the record of a run still going alone
     HoldsForAnswer, \* a lost claim's follow-up issues wait for an answer
     HandsOff,       \* what cannot be written is handed off to a person
-    PassesLeftClaim \* a claim a killed run left holds no late finish back
+    PassesLeftClaim, \* a claim a killed run left holds no late finish back
+    NamedRefuses       \* `igor run --claim` refuses while a write is owed
 
 Runs == 1..MaxRuns
 PRs == 0..MaxRuns          \* a pull request is named by the run opening it
@@ -329,6 +332,34 @@ Late ==
     /\ UNCHANGED <<pr, cur, head, onBr, run, appr, cr, broken, stale, badPush,
                    counts>>
 
+(* A person names the item to `igor run --claim` while its record is open. *)
+(* The run refuses while the table calls for a write now, or, after a lost *)
+(* claim, would call for one once the message is answered. Otherwise it    *)
+(* closes the record and goes ahead, even with that message unanswered.    *)
+(* The step is modelled only while the item's newest pull request is open  *)
+(* and no killed run's claim is left. The record can be of an older one.   *)
+StillOwed(r) ==
+    IF ~Landed(r) THEN {}
+    ELSE CASE pr[rec[r].on].st = "open" ->
+                Unmade(r) \ (IF RequestDrops(r) THEN {"request"} ELSE {})
+           [] pr[rec[r].on].st = "merged" -> Unmade(r) \cap {"issue"}
+           [] OTHER -> {}
+OpenRecs == {r \in Runs : rec[r].st = "open"}
+Named ==
+    /\ run.pc = "idle" /\ late = NoWrite /\ ~stale /\ runs < MaxRuns
+    /\ CurSt = "open" /\ OpenRecs # {}
+    /\ NamedRefuses => \A r \in OpenRecs : StillOwed(r) = {}
+    /\ rec' = [r \in Runs |-> IF r \in OpenRecs
+                              THEN [rec[r] EXCEPT !.st = "closed"] ELSE rec[r]]
+    /\ badClose' = (badClose \/ \E r \in OpenRecs : ~RightClose(r))
+    /\ runs' = runs + 1
+    /\ run' = [NoRun EXCEPT !.pc = "check", !.id = runs + 1, !.kind = "rev",
+                            !.on = cur]
+    /\ hist' = [hist EXCEPT ![runs + 1] = run']
+    /\ UNCHANGED <<pr, cur, head, onBr, late, host, appr, cr, msg, broken,
+                   stale, kills, losses, reviews, approvals, rebases,
+                   badWrite, badPush, earlyIssue>>
+
 (* The process that takes over gives a left claim back. The catch-up it    *)
 (* makes first is not modelled: since that may need a run, which an open   *)
 (* record forbids, the claim stands while a record is open.                *)
@@ -389,7 +420,7 @@ Rebase ==
 
 RunStep == Start \/ Check \/ Record \/ Push \/ Open \/ RunWrites
            \/ RunWithoutRecord
-Next == \/ RunStep \/ LoseClaim \/ Late \/ GiveBack
+Next == \/ RunStep \/ LoseClaim \/ Late \/ GiveBack \/ Named
         \/ (\E r \in Runs : Tire(r))
         \/ Kill \/ Break \/ Approve \/ RequestChanges \/ Answer
         \/ End("merged") \/ End("closed") \/ Rebase

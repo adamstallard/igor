@@ -1379,6 +1379,31 @@ lost its claim and is still writing.
   finds its record open and the item unclaimed
 - **THEN** the cycle makes none of that record's writes
 
+### Requirement: `igor run --claim` refuses an item that is owed a write
+
+Before it claims an item whose run record is open, `igor run --claim` SHALL refuse where *What is still written
+depends on the pull request* calls for a write, or would once a lost claim's message is answered. It names each such
+write. This is an exception to #141's *`igor run --claim` works a deferred item*.
+
+#### Scenario: A named item still owed an issue is refused
+
+- **WHEN** a phase two lost its claim after its archive commit, its run record still lists one follow-up issue,
+  nobody has answered its message, and a person names the item to `igor run --claim`
+- **THEN** the run claims nothing, and says that the follow-up issue is still to be filed
+
+### Requirement: `igor run --claim` closes a record that owes nothing
+
+Once a run of `igor run --claim` has claimed an item whose run record is open, it SHALL close that record and go ahead,
+even where a lost claim's message is unanswered, which otherwise keeps the record open. No write is lost, since *`igor run --claim` refuses an
+item that is owed a write*.
+
+#### Scenario: A named item that waits only for an answer is worked
+
+- **WHEN** a run lost its claim and posted its message, its run record lists no other write, nobody has answered,
+  a read is due on the item's artifact, and a person names the item to `igor run --claim`
+- **THEN** the run claims the item, closes that record and makes the read
+- **AND** the run's claim does not count as an answer to the message
+
 ### Requirement: A run record is finished whatever its role's workflow becomes
 
 Each cycle SHALL make the late finish of each open run record of its role, whatever the role's
