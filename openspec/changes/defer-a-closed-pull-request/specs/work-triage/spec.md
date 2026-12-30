@@ -72,17 +72,24 @@ in one comment per close. A close does not say why, and a retry could propose th
 - **THEN** that close does not keep the Igor from working issue 12 of `acme/api`, and the Igor asks
   nothing about it there. A question there would name `acme/web`, which may be private
 
+#### Scenario: Closing the item is still how to say no
+
+- **WHEN** the item itself is closed
+- **THEN** it leaves discovery, and the Igor asks no question about a closed pull request there, so
+  closing the item says no just as a reply can
+
+### Requirement: A close is not asked about while someone else holds the item
+
+While someone else holds an item, as `work-claiming`'s *An item someone else holds is not claimed*
+counts it, the Igor SHALL NOT ask what a close of its pull request for the item meant. This is an
+exception to *A pull request closed without merging defers its item, and asks why*.
+
 #### Scenario: An item someone else holds is not asked about
 
 - **WHEN** an Igor's pull request for a GitHub issue was closed without merging, and the issue
   carries another Igor's `igor:` label, or is assigned to a person and carries no `igor:` label
 - **THEN** the Igor asks nothing, since *An item someone else holds is not claimed* counts the issue
   as held by someone else
-
-#### Scenario: Closing the item is still how to say no
-
-- **WHEN** the item itself is closed
-- **THEN** it leaves discovery, and nothing is asked
 
 ### Requirement: The item itself shows whether a close was answered
 
@@ -107,10 +114,9 @@ answer leaves nothing to ask* has it read from that record.
 ### Requirement: A turned-down answer leaves nothing to ask
 
 Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
-that close, because somebody has already answered it. The item goes to triage again only on a
-writer's newer comment that answers, as *Only a new answer reopens a declined item* says. To follow
-that requirement, the Igor SHALL read from the record of handed-back items whether triage turned the
-item down, since nothing on the item shows it.
+that close, because somebody has already answered it. *Only a new answer reopens a declined item* says
+when the item goes to triage again. To follow both requirements, the Igor SHALL read from the record of
+handed-back items whether triage turned the item down, since nothing on the item shows it.
 
 #### Scenario: A no leaves the item alone until a later go-ahead
 
@@ -230,9 +236,9 @@ question and the answers to a close are marked*.
 
 `item-comments`' *A handoff and its answers are marked* marks an item's last handoff and what
 answered it. As an exception, where the newest close of a pull request for the item without merging
-came after that handoff, the question about the close SHALL carry the handoff's mark instead, in
-what triage and the worker read. Each comment that answers the close SHALL be marked as an answer,
-even before the question is posted. No comment from before the close SHALL carry either mark.
+came after that handoff, or no handoff exists, the question about that close SHALL carry the handoff's
+mark, in what triage and the worker read. Each comment that answers that close SHALL be marked as an
+answer, even before the question is posted. No comment from before it SHALL carry a mark.
 
 #### Scenario: A no before the question is marked as an answer
 
@@ -253,13 +259,25 @@ pull request for the item, whichever role opened it.
 - **THEN** it reads the backend role's question marked as the handoff, and the reply marked as an
   answer
 
+### Requirement: A close is marked even if the record can't be read
+
+Where a run can't read the record of deferrals, its prompt SHALL mark the question about the newest
+close and the comments that answer that close, since the tracker shows them. This is an exception to
+`item-comments`' *A run goes ahead unmarked if the record can't be read*.
+
+#### Scenario: A no to a close is marked without the record
+
+- **WHEN** the Igor asked about a close, a writer replied, and GitHub answers the run's own request for
+  the record of deferrals with a server error
+- **THEN** the run's prompt marks the question as the handoff and the reply as an answer
+
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
-repositories its App's installation covers. Its *waiting items* are those among them on which a pull
-request from a run of the Igor's role was closed without merging. An item stops being one while a
-pull request of the role's that was opened after the closed one is open, and once any pull request of
-the role's has been merged since the close.
+repositories its App's installation covers. Its *waiting items* are those among them for which a run of
+the Igor's role opened a pull request, in the item's own repository, that was closed without merging.
+An item is not waiting while a pull request that the role opened for it after the closed one is open,
+nor once any pull request of the role's for it has been merged since the close.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -393,9 +411,10 @@ takes on, since it already worked the item.
 ### Requirement: A waiting item with nothing new leaves no decision record
 
 Where no source returned a waiting item as new, and a cycle skips it without asking the model about
-it, the Igor SHALL record no decision about it, unless the cycle skips it because a read failed. This is an exception to *Every
-decision records its reason, including skips*, because the same skip would be recorded in every
-cycle for as long as the item waits.
+it, the Igor SHALL record no decision about it, unless the cycle skips it because a read failed. This
+is an exception to *Every decision records its reason, including skips* and to pull request #220's
+(`visibility-guard`) *A candidate less visible than the lore store is skipped*, because the same skip
+would be recorded in every cycle for as long as the item waits.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
@@ -407,6 +426,14 @@ cycle for as long as the item waits.
 
 - **WHEN** a cycle cannot read the comments of a waiting item that no source returned as new
 - **THEN** the cycle's decision record names the item and says that it could not be read
+
+#### Scenario: A waiting item less visible than the lore store is not recorded
+
+- **WHEN** a waiting item that no source returned as new is in the private repository `acme/payroll`,
+  and the lore store, the repository that holds the Igor's records, is public
+- **THEN** the cycle works nothing on the item, asks nothing there, and records no decision about it
+- **AND** an operator learns why the Igor does nothing there from the condition, a recorded fault with
+  its cure, that `visibility-guard` has the Igor open on `repo:acme/payroll:visibility`
 
 ### Requirement: A search result alone starts nothing
 

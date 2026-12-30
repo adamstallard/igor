@@ -62,6 +62,10 @@
       is passed and calls where it reached that limit. Have `commented`, the search for waiting items
       (`src/github-adapter.ts`), take one as well, and add the failure to the cycle's report when it is
       called. Test a cycle at the limit and one below it
+- [ ] 1.8 With #220 (`visibility-guard`), which records each item it skips because the item's
+      repository is less visible than the lore store: where no source returned a waiting item as new,
+      leave such a skip of it out of the decision record. Still open the condition, the recorded
+      fault, that #220 opens on the repository. Test both
 
 ## 2. Asking, and deferring
 
@@ -200,10 +204,12 @@
 - [x] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
       `work-claiming`), its author is not a bot account (REST
       `user.type` `Bot`, GraphQL `__typename` `Bot`, as `directed-interaction`'s task 2.7 reads
-      it), and the
-      permission read that the change `directed-interaction`, built first, provides (`surface-adapter`'s *A tracker adapter reads
-      whether a party may write to a repository*) reports write access. A failed read is neither an
-      answer nor the lack of one: task 3.5 has the item wait
+      it), and a permission read reports write access. This change adds that read, `mayWrite`, to the
+      tracker adapter (`src/adapter.ts`), implemented for GitHub in `src/github.ts`. The change
+      `directed-interaction` (#140) reuses `mayWrite`, since its branch starts from this change's code.
+      It also states the rule that `mayWrite` follows, `surface-adapter`'s *A tracker adapter reads
+      whether a party may write to a repository*, so its spec is archived before this change's. A failed read is neither an answer nor the lack of one, so the cycle
+      skips the item and a later one reads again (task 3.5)
 - [x] 3.2 An edit answers only where GitHub's record of the edit names someone with write access as the
       one who made it: GraphQL's
       `userContentEdits { editor editedAt }` for the body, and the `actor` of `RenamedTitleEvent`,
@@ -436,6 +442,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.20 With #220 (`visibility-guard`), which withholds a post about a private repository's item
       while the store, the repository that holds the Igor's records, is public: the Igor does not ask
       about such an item while the store is public, and asks once the store is private
+- [ ] 5.23 Test *A close is marked even if the record can't be read*: have a run's request for the
+      record of deferrals fail. Tag the test with the requirement's scenario
 
 ## 6. Docs
 
