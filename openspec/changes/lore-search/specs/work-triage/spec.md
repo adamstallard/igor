@@ -243,11 +243,12 @@ it, and `igor release` SHALL append it when it names the item, on any host, sinc
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
-A flagged-held item's release SHALL start only from `igor release` naming the item,
-`igor release --batch`, or an attributable edit to the item, a relabel or a change of assignee or
-claim holder included, by someone with write access to its repository, read as `lore-firing` reads
-it, so a bot, the Igor's own included, counts as no writer. A reply, a review, an actionable review
-that #150 counts as answering a handoff, or any other edit SHALL start none.
+A flagged-held item's release SHALL start only from `igor release` naming the item, from
+`igor release --batch`, or from an attributable edit to the item by someone with write access to its
+repository. A relabel and a change of assignee or claim holder are such edits. By `lore-firing`'s
+rule, no bot has write access, the Igor's own included. No other edit, reply or review SHALL
+start a release, not even a decisive review (an approval or change request), which by PR #150
+answers a handoff.
 
 #### Scenario: The operator releases a flagged-held item on the host
 
