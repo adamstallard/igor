@@ -13,13 +13,17 @@ export interface Thread {
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
+  /** Entries of `comments` that get room before every other, the newest of them first. */
+  first?: readonly Comment[]
+  /** The most characters to spend, where the prompt has already spent part of `COMMENT_ROOM`. */
+  room?: number
 }
 
 /**
  * The most characters one prompt spends on comments, their authors, links and delimiters included.
  * Only the note of how many were left out comes on top.
  */
-const ROOM = 8000
+export const COMMENT_ROOM = 8000
 
 /** How many characters are shown of a comment that is not an answer. */
 const PER_COMMENT = 1000
@@ -64,14 +68,18 @@ function announcesClaim(comment: Comment): boolean {
   return last === CLAIM_MARKER || last === CATCH_UP_MARKER
 }
 
-/** One comment as a prompt shows it, cut to its first `shown` characters. */
-function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: number): string {
+/** One comment as a prompt shows it, cut to its first `shown` characters. A cut adds a note, which ends in the text `whole`. */
+function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: number, whole = ''): string {
   const all = lengthOf(comment.body)
   const link = comment.link === undefined ? '' : ` link="${attribute(comment.link)}"`
+  const review = comment.verdict === undefined ? '' : ` review="${attribute(comment.verdict)}"`
+  // Anyone who opens a pull request can put a quote or a tag in a file's name.
+  const file = comment.file === undefined ? '' : ` file="${attribute(comment.file)}"`
+  const line = comment.line === undefined ? '' : ` line="${comment.line}"`
   return [
-    `<comment by="${attribute(comment.author)}" at="${attribute(comment.at)}"${link}${mark}>`,
+    `<comment by="${attribute(comment.author)}" at="${attribute(comment.at)}"${link}${review}${file}${line}${mark}>`,
     defused(firstCharacters(comment.body, shown)),
-    ...(shown < all ? [`[cut: the first ${grouped(shown)} of ${grouped(all)} characters]`] : []),
+    ...(shown < all ? [`[cut: the first ${grouped(shown)} of ${grouped(all)} characters${whole}]`] : []),
     '</comment>',
   ].join('\n')
 }
@@ -81,25 +89,25 @@ const grouped = (n: number): string => n.toLocaleString('en-US')
 /**
  * The lines that show an item's comments in a prompt. None where there is no comment to show.
  *
- * The handoff gets room first, then the answers, then the rest, the newest first in each group.
- * Nothing is added after the first comment that does not fit whole, even where an older, shorter one
- * would. An answer that does not fit whole is cut to the room left; any other is left out.
+ * The comments in `first` get room first, then the handoff, then the answers, then the rest, the
+ * newest first in each group.
+ * Each is shown up to its own limit. Nothing is added after the first comment that does not fit at
+ * that length, even where an older, shorter one would. An answer that does not fit is cut to the room
+ * left; any other is left out.
  */
-export function commentLines({ comments, handoff, answers }: Thread): string[] {
+export function commentLines({ comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread): string[] {
   const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 
   const answering = new Set(answers)
-  const newestFirst = [...thread].reverse()
-  const inTurn = [
-    ...newestFirst.filter(isHandoff),
-    ...newestFirst.filter((c) => !isHandoff(c) && answering.has(c)),
-    ...newestFirst.filter((c) => !isHandoff(c) && !answering.has(c)),
-  ]
+  const ahead = new Set(first)
+  const turn = (c: Comment): number => (ahead.has(c) ? 0 : isHandoff(c) ? 1 : answering.has(c) ? 2 : 3)
+  // The sort is stable, so each group stays newest first.
+  const inTurn = [...thread].reverse().sort((a, b) => turn(a) - turn(b))
 
   const heading = 'comments, oldest first'
-  let room = ROOM - lengthOf(`${heading}:`)
+  let room = given - lengthOf(`${heading}:`)
   const shown = new Map<Comment, string>()
   for (const comment of inTurn) {
     const all = lengthOf(comment.body)
@@ -134,3 +142,15 @@ function most(limit: number, fits: (n: number) => boolean): number {
   }
   return low
 }
+
+/**
+ * The comment a run answers, shown on its own and cut to its first `COMMENT_ROOM` characters. Where
+ * it is cut, a note after its text says so and gives the comment's link, if it has one.
+ */
+export function answeredComment(comment: Comment): string {
+  const whole = comment.link === undefined ? '' : `; the whole comment is at ${attribute(comment.link)}`
+  return block(comment, '', Math.min(lengthOf(comment.body), COMMENT_ROOM), whole)
+}
+
+/** The characters `lines` take in a prompt, counted as `commentLines` counts its own. */
+export const roomTaken = (lines: readonly string[]): number => lengthOf(lines.join('\n'))

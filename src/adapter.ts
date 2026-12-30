@@ -171,6 +171,14 @@ export interface Comment {
   link?: string
   /** Set where the surface says a bot account posted it. */
   bot?: true
+  /** Set on a submitted review of a pull request: its verdict, such as `changes requested`. */
+  verdict?: string
+  /** Set on a comment on a pull request's diff: the file it is on. */
+  file?: string
+  /** The line of `file`. Absent where the comment is on the whole file. */
+  line?: number
+  /** Set on a comment on a diff: the link of the first comment in its thread, which may be this one. */
+  thread?: string
   /**
    * For a comment that opens with a stop or a go-ahead: the kind of each name mentioned there,
    * `igor` or `other`, as the surface resolved it. A name it could not resolve is missing. The record is empty in a
