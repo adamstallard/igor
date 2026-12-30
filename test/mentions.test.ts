@@ -759,6 +759,7 @@ describe('a held mention', () => {
 describe('a role that answers no mention', () => {
   // @scenario directed-interaction: A mention waiting when the share becomes 0 takes the ignored path
   // @scenario directed-interaction: A conversation share of 0 turns answering off
+  // @scenario directed-interaction: A role that may not comment handles no mention
   it.each([{ conversationShare: 0 }, { allow: [] }])('%o drops what waits, names it, and posts and records nothing', async (over) => {
     const w = await World.started()
     const m = w.mention(w.item())

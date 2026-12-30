@@ -229,6 +229,7 @@ describe('the mentions in a repository', () => {
     // @scenario surface-adapter: A quoted or code mention is not a mention
     ['> @acme-backend fix this', 0],
     ['ask with `@acme-backend`', 0],
+    ['see https://example.com/@acme-backend', 0],
     // @scenario surface-adapter: A longer name is not a mention
     ['@acme-backend-2 fix this', 0],
   ])('reads %j as %i mentions', async (body, count) => {

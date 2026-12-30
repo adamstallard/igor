@@ -67,6 +67,11 @@ no mention.
   `seat-budget`'s *Igor's own seat-file notice comes only after the change lands* lets no Igor
   comment on
 
+#### Scenario: A role that may not comment handles no mention
+
+- **WHEN** someone with write access mentions the Igor of a role whose `allow` lacks `comment`
+- **THEN** the Igor posts nothing, and the mention does not wait
+
 ### Requirement: A mention the role would not handle is ignored
 
 A mention that is not one the role would handle SHALL take the ignored path: the source posts
@@ -616,10 +621,9 @@ What ended an answer-only run SHALL decide what it posts and its mention's state
 
 #### Scenario: A removed seat file leaves the mention waiting
 
-- **WHEN** a pull of the lore checkout removes the file of the seat an answer-only run is using, and
-  the process ends the run's worker
-- **THEN** the run posts nothing, an exception to the handoff of `seat-budget`'s *A removed seat file
-  always takes effect*, since the run holds no claim to give back
+- **WHEN** an answer-only run's worker is ended because the file of the seat it was using was removed
+- **THEN** the run posts no handoff, since it holds no claim to give back, and no failure reply,
+  since a new run will answer the mention
 - **AND** its row records the mention waiting, and a new run answers the mention once the role has a
   seat it can spend
 
@@ -767,7 +771,7 @@ just before posting* says.
 
 - **WHEN** someone stops the Igor on an item, and a person with write access then mentions it
   there before the role's cooldown after a stop ends
-- **THEN** the Igor answers once the item is eligible again, not before
+- **THEN** the Igor answers once a go-ahead lifts the stop or the cooldown ends, not before
 
 #### Scenario: A stop drafted in a review counts from its submission
 
@@ -1181,10 +1185,10 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, except that they SHALL be those read in the cycle that handed the mention to the run, and a
-handoff or an answer to one SHALL be neither marked nor given room before newer comments. The
-mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
-characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
+worker, except that they SHALL be those read in the cycle that handed the mention to the run. A
+handoff, an Igor's question on why its pull request was closed, and an answer to either SHALL be
+neither marked nor given room before newer comments. The mention SHALL NOT be among them: the worker
+SHALL get its words separately, cut to 8,000 characters, and SHALL be told of a cut and given its link.
 
 #### Scenario: A question about an earlier comment is answered from it
 
@@ -1204,6 +1208,13 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
   and this run does none
 - **AND** neither is given room before newer comments, an exception to the order in
   `item-comments`' *A prompt holds at most 8,000 characters of comments*
+
+#### Scenario: A stranger's comment after a handoff is given to the run
+
+- **WHEN** an Igor handed an item back, someone without write access then comments there, and someone
+  with write access mentions the Igor on the item
+- **THEN** the run's worker is given the stranger's comment, since `work-triage`'s *Triage isn't shown
+  comments that can't answer the question* leaves comments out of triage's prompt only
 
 #### Scenario: The comments are not read again for the prompt
 

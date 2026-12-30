@@ -153,14 +153,3 @@ records every worker's, so text from a private repository could reach a state br
 public or internal one. No cycle takes up a mention before #220's code is in (task 10.1). #220's *Nothing from a private
 repository is written to a public state branch* then keeps the text of any repository less
 visible than the lore store out of what is written to the state branch, transcripts included.
-
-## Open Questions
-
-- Should an answer also trust a commit only where GitHub verified its signature? *Which commits an
-  answer trusts* goes by the accounts GitHub names as a commit's author and committer, and GitHub
-  takes those from the commit's email addresses, which whoever makes the commit can set. So a commit
-  made by an outsider under a writer's email address passes, once somebody who can push puts it on a
-  branch of the repository, and the role's `commands` then run its code.
-  1. No: whoever pushed the commit has write access, and vouches for it.
-  2. Yes: a commit that is unverified and not the App's stops the commands. In a repository where
-     people don't sign their commits, answers on their pull requests then run no commands.

@@ -144,8 +144,9 @@ SHALL NOT count.
 
 #### Scenario: A quoted or code mention is not a mention
 
-- **WHEN** a person comments a line opening `> @acme-backend fix this`, or writes
-  `` `@acme-backend` `` while explaining how to ask it
+- **WHEN** a person comments a line opening `> @acme-backend fix this`, writes `` `@acme-backend` ``
+  while explaining how to ask the Igor for something, or posts the link
+  `https://example.com/@acme-backend`
 - **THEN** the adapter does not return the item for that comment
 
 #### Scenario: A longer name is not a mention

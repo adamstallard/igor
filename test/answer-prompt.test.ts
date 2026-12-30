@@ -48,6 +48,16 @@ describe('the comments an answering run gets', () => {
     expect(answerSystemPrompt(role, role.commands)).not.toMatch(/marked|"handoff"|"answer"/)
   })
 
+  // @scenario directed-interaction: A stranger's comment after a handoff is given to the run
+  it('gives what a stranger and the Igor said after a handoff', () => {
+    const handoff = said(1, 'handing back: which one?', { author: 'igor-backend[bot]', bot: true })
+    const stranger = said(2, 'it also breaks on Windows', { author: 'stranger' })
+    const own = said(3, 'It is a cache.', { author: 'igor-backend[bot]', bot: true })
+    const text = prompt({ comments: [handoff, stranger, own] })
+    for (const c of [handoff, stranger, own]) expect(text).toContain(c.body)
+    expect(text).not.toContain('left out')
+  })
+
   it('hides the comments by which an Igor claims an item', () => {
     const claim = said(1, `I am on this.\n\n${CLAIM_MARKER}`, { author: 'igor-backend[bot]', bot: true })
     expect(prompt({ comments: [claim] })).not.toContain('I am on this')
