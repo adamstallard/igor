@@ -163,10 +163,10 @@
       store, where a two-phase run keeps its writes until it ends. #150's task 13.63 holds the
       citations. Of the questions-branch files it holds only those for a question that this
       change "stores aside rather than answers", in 13.63's words, so build the store to hold
-      every questions-branch file a run reports. A
-      two-phase run then pushes them as it ends, and only if it ends unflagged, so a step after a
-      handoff that flags the run still keeps them unpushed. A test for *A flagged run pushes no
-      citations* in a two-phase run that hands off and is then flagged by a later step
+      every questions-branch file a run reports. The
+      Igor pushes a two-phase run's citations and files as the run ends, and only if it ends
+      unflagged, so a flag raised by any step after the one that reported them keeps them unpushed. A test for *A flagged run pushes no citations* in a
+      two-phase run whose worker reports a citation and which a later step then flags
 - [ ] 3.14 Once #228 lands, each citation, questions-branch file and lore-entry pull request the
       Igor pushes for a run goes through #228's gate *A run rechecks the stop just before each
       write outside the execution log*, as #228's task 2.18 asks of this change. A test that the
@@ -255,9 +255,6 @@
 - [ ] 5.7 A flagged two-phase run under #150 gives only how many paths it left out of its commit,
       in its reply on the pull request and in the pull request's body, and names none. A test for
       *A two-phase run flagged in its fix round names no left-out path*
-- [ ] 5.8 A handoff a two-phase run posts before it ends follows the flagged-run handoff rules,
-      flagged or not. A test for *A handoff posted before a two-phase run ends quotes nothing of
-      its worker*
 - [ ] 5.9 The prompt of #150's consistency read ends with igor's fixed instruction to send the
       completed report 3.1 defines, as 8.1's MODIFIED delta of #150's read-prompt
       requirement has it. A test for that delta's scenario
