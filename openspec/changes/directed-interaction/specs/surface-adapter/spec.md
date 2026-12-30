@@ -154,31 +154,6 @@ SHALL NOT count.
 - **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
   `acme-backend[bot]`
 - **THEN** the adapter does not return the item for that comment
-### Requirement: A tracker adapter reads whether a party may write to a repository
-
-A tracker adapter for a surface with repositories SHALL report whether a party has write access to
-a repository, from the surface's own permission record: on GitHub, `user.permissions.push` from the
-collaborator permission endpoint, never the `permission` string. A read that fails SHALL report
-that it could not read, a result distinct from no write access, and one that grants no authority; a
-read the surface answers by saying the party's account does not exist SHALL report no write access.
-
-#### Scenario: An admin has write access
-
-- **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
-- **THEN** the adapter reports write access, though the `permission` string is not `write`
-
-#### Scenario: An account that does not exist has no write access
-
-- **WHEN** the permission endpoint answers that the party's account does not exist, as for a
-  login that names no account, however the
-  surface came to answer so
-- **THEN** the adapter reports no write access, not a failed read
-
-#### Scenario: A failed read is reported as a failed read
-
-- **WHEN** the permission endpoint returns an error
-- **THEN** the adapter reports that it could not read, not that the party lacks write access
-
 ### Requirement: A reply or issue a tracker adapter posts notifies nobody
 
 No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it

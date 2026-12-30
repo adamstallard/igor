@@ -226,14 +226,11 @@
       MCP server a user's own settings name, which `--setting-sources user` still loads
 - [ ] 2.0d Start the worker of 2.0a with the two flags #174 passes, `--setting-sources user` and
       `--strict-mcp-config`, which 2.0a's rule on the tree's settings needs. Waits for #174
-- [x] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
-      string — it reports `admin` for an admin and `write` for a maintainer, so a string
-      comparison excludes the people with the most authority. Put the read and its cache
-      (2.2) in `src/github.ts`, not the adapter file, so that #150's task 4.1, which reads
-      whether a review's author has write access, calls the same read. The code of #141
-      (`defer-a-closed-pull-request`) needs the read and the cache too: reuse whichever of the two
-      it has already added
-- [x] 2.2 Cache each requester's write access (2.1) for the cycle, so one person asking twice costs one request
+- [x] 2.1 Read write access with `mayWrite` (`src/github.ts`). #141 (`defer-a-closed-pull-request`)
+      adds both that function and the requirement it meets, `surface-adapter`'s *A tracker adapter
+      reads whether a party may write to a repository*
+- [x] 2.2 Cache each requester's write access (2.1) for the cycle with #141's `readOnce`
+      (`src/github.ts`), so one person asking twice in one repository costs one request
 - [x] 2.3 A mention whose author has no write access, other than a stop or a go-ahead, which `work-claiming`
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item stays as eligible as it was
@@ -530,7 +527,15 @@
       returns it, until its visibility is read. After 24 hours of failed visibility reads, name it in
       the cycle report and drop it, as the source does today. Test it with no watermark: the
       visibility read fails in one cycle, the item closes, the read succeeds in the next cycle, and
-      that cycle hands the mention on to be answered. Then delete the section *Known gap*
+      that cycle hands the mention on to be answered. Then delete the section *Known gap*, and add
+      the sentence below, which may be reworded, to the decision record *A public store's mention of
+      unknown visibility is kept off the state branch* in
+      `openspec/specs/directed-interaction/decisions.md`, just before its evidence:
+
+      ```
+      The source keeps such a mention only in memory. If the source has no watermark, a restart
+      therefore loses the mention when its item has closed.
+      ```
 - [ ] 10.1 Call the mentions source from the serving loop (`src/serve.ts`, `src/loop.ts`) each cycle,
       start the answering runs, and put the source's report lines and each run whose reply failed
       in the cycle report. Call it only once the cycle has read the record of deferrals, as *A cycle that

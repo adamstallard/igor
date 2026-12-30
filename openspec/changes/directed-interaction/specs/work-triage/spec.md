@@ -15,9 +15,11 @@ answering it.
 
 ### Requirement: A mention on a deferred item is answered
 
-A deferred item is one that a rule keeps the Igor from working until something new happens on it, such
-as a reply. No rule that defers an item SHALL keep a mention on it, or on the Igor's pull request for
-it, from being answered. Those rules SHALL still decide whether the item itself is worked.
+A rule *defers* an item when it keeps the Igor from working the item until a person replies there or
+something else new happens on it. No such rule SHALL keep a mention on the item, or on the Igor's
+pull request for it, from being answered. The rule SHALL still decide whether the item itself is
+worked. A person's stop (`work-claiming`) does not defer an item: it holds back answers too, as
+`directed-interaction`'s *A stop is read as a stop, never as a request* says.
 
 #### Scenario: A mention on a handed-back item is answered
 
