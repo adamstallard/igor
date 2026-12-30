@@ -1010,22 +1010,33 @@ its requirements and adds requirements that except four others. Build each again
       - #75 and #217, whose text task 13.2 edits;
       - #174, #120 and #137, which archive before this change although nothing in it rests on them (proposal, *Impact*).
 
+      Archive it also only after the code of `lore-pull` (#208) is on main. That code is what does
+      the work of four requirements here, and its tests are the only ones their scenarios have
+      (tasks 3.7b and 10.8a): *A removed seat file always takes effect*, *A removed seat need not
+      end a run whose worker is done*, *A handoff after a removed seat's later step defers nothing*
+      and *A seat file added back also tells the owner it last named*. #208's own archive still
+      comes after this change's, because its specs cite requirements this change adds.
+
       Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action
 - [ ] 13.2 Just before archiving, search `openspec/specs/` for each rule or scenario that rests on a
       case this change makes impossible: an organization that declares no seats, a seat that names no
-      token, and a model call on a stored login. For each one still there, add to this change's delta
-      the edit that removes it: a `MODIFIED` block where only a requirement's text changes, or
+      token, a token command or token file, and a model call on a stored login. For each such rule or scenario still there, add to this
+      change's delta the edit that removes it: a `MODIFIED` block where only a requirement's text changes, or
       `REMOVED` and a re-added copy under a new title where a scenario goes, because
       `openspec archive` refuses a `MODIFIED` block that drops a scenario. In the changes that
       archive before this one, the known cases are:
       - #75: *A refusal with no seat behind it records nothing*, *A refusal with no seat stops the
         stage too*, and "whether or not a seat was named for it" in *One refusal is one observation,
-        however many calls met it*;
+        however many calls met it*; and in *A refused triage call leaves one triage refusal
+        record*, three things: the scenario *A refusal with no seat is still kept*, the words
+        ", whether or not a seat was named for the call", and the words "where one was named";
       - #113: in *A role with no seat*, the line saying that the finding holds "even where
         `seat-budget` lets the deployment run with no seats, since such a role spends through a
         stored login"; and in *A base is not checked as a role*, the words "and a role would have
-        to name one", since no role has to name a seat;
+        to name one", since a seat file lists the roles it serves, so a role need not name its seat; and in *The check invokes Igor's existing
+        checks and validates without reading a secret*, the words ", and no token command run",
+        since no seat file can name a command;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
       - #217: *A credential handed to a worker is redacted*, whose seat names no token
 - [ ] 13.2a In the archive commit, correct the entry *Rationale: A proxy URL in the Igor's environment
@@ -1042,7 +1053,9 @@ its requirements and adds requirements that except four others. Build each again
       ```
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
-      Tag a test for each scenario this change adds, and remove the baseline lines for scenarios
-      it removes or renames. For a scenario
+      Tag a test for each scenario this change adds, except those of the four requirements
+      that 13.1 lists, whose tests #208's code brings already tagged. Add no line to the baseline,
+      as its header says, and remove the baseline lines for scenarios
+      this change removes or renames. For a scenario
       no test in this repository can run, such as *A pull request from a fork is noticed too*,
       do what spec-trace provides for such a scenario, or ask Adam if it provides nothing
