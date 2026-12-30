@@ -691,9 +691,9 @@ in `openspec/specs/stuck-conditions/spec.md`.
       passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
       scenario 15.3 names. Igor's code does not read the specs, so the gap changes no behaviour.
       `role-config`'s two lists of a role file's keys do not name `reserve`. This change's
-      *A role's reserve is raised by inheritance and never lowered* declares it, and #140's *A role file
-      accepts each key a capability declares* accepts a key so declared, so neither list needs it. A third `work-triage` passage, in *An item handed back is not re-worked until
-      something answers*, says "a capacity never observed". #141 replaces that requirement:
+      *A role's reserve is raised by inheritance and never lowered* says that a role file may
+      declare it and how inheritance merges it, and neither list claims to be complete, so neither needs it. Another `work-triage` requirement, *An item handed back is not re-worked until
+      something answers*, says "a capacity never observed". #141, not #171, replaces that requirement:
       before this change archives, check that #141's copy says "a seat nothing has read" there.
       Before archiving, check too that #171's copies of *Seats are named configuration entities
       with an owner and a reserve* and *`budget_share` is a ceiling, not a reservation* carry this change's current text, and that no requirement #171 adds repeats or
