@@ -1,6 +1,5 @@
 # Defer a closed pull request
 
-Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: item-comments (adamstallard/igor#290)
 
 ## Why
@@ -27,3 +26,5 @@ item an Igor handed back, so on a public repository anyone can restart work the 
   to restart it. After a run started by a person adding the Igor's label, that is to add the label
   again. After a run started with `igor run --claim` that published nothing, it is to run that command
   again. After any other run, it is a reply from someone with write access.
+- In `surface-adapter`, a tracker adapter reads whether an account has write access to a repository,
+  from the tracker's own permission record.
