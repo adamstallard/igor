@@ -211,12 +211,12 @@ holds a mention for either. Every other cause that requirement lists still holds
 
 ### Requirement: A mention's triage call is answering spend
 
-Where `conversation_share` is above 0, a model call triaging a mention that may get work SHALL be
-answering spend: it counts toward the role's budget, `conversation_share` and, where
-`requester_share` is set, its requester's part, its cost row naming the mention's author as
-requester. Once the share or that part is spent, the mention SHALL wait untriaged, with the reply
-that it waits for the share. With `conversation_share` at 0, the call SHALL count only toward the
-budget.
+Unless `conversation_share` is 0, a model call triaging a mention that may get work SHALL be
+answering spend. It counts toward the role's budget, toward `conversation_share` where that is set,
+and toward the part `requester_share` gives the mention's author, where that is set; its cost row
+names the author as requester. Once the share or that part is spent, the mention SHALL wait
+untriaged, with the reply given for a spent share. At a share of 0, the call SHALL count only toward
+the budget.
 
 #### Scenario: A triage call's cost is charged to the person who asked
 
@@ -309,6 +309,19 @@ answer-only run gets on a pull request* gives them to an answer-only run.
 - **THEN** the run's worker is given the line comment with its author, file and line, and the
   comments of the issue the pull request is for
 
+### Requirement: A run doing work runs no commands on untrusted code
+
+A run doing work for a mention on the Igor's pull request SHALL follow *An answer runs no commands on
+code from a fork or a bot* as an answer-only run does. Where that keeps it from running the role's
+`commands`, it SHALL still do the work, without them.
+
+#### Scenario: An option is acted on over a bot's commit without running commands
+
+- **WHEN** the Igor's pull request holds a commit from a bot without write access, and someone with
+  write access chooses there an option the Igor offered
+- **THEN** the run acts on the option, and runs none of the role's `commands` on the pull request's
+  head
+
 ### Requirement: The issue's and the pull request's threads have a limit each
 
 Where one prompt holds the comments of both an issue and a pull request, each of the two threads
@@ -398,11 +411,16 @@ item. So no second worker or claim goes to that item. The answer comes as `direc
 
 ### Requirement: What ends a run doing work decides its mention's state
 
-The run row of a run doing work that a mention started SHALL name the mention and record
-its state: waiting where *A problem on the Igor's side leaves a mention waiting* applies, and
-otherwise the state *How an answer-only run ends* gives for what ended the run. Where that state is
-not waiting, a handoff the run posts SHALL link the mention and be its one reply. A failure reply
-SHALL say that the Igor could not do the work.
+The row of a run doing work that a mention started SHALL name the mention and record its state. That
+is waiting where *A problem on the Igor's side leaves a mention waiting* applies. Otherwise *How an
+answer-only run ends* gives it, finished work counting as an answer. Unless the state is waiting, a
+handoff the run posts SHALL link the mention and be the mention's one reply. After a failure, that
+handoff, or else a failure reply, SHALL say that the Igor could not do the work.
+
+#### Scenario: A pickup that opens a pull request answers the mention
+
+- **WHEN** a pickup a mention started opens a pull request for the issue
+- **THEN** the run replies, linking the mention, and its row records the mention answered
 
 #### Scenario: A handoff answers the mention
 
@@ -423,6 +441,21 @@ SHALL say that the Igor could not do the work.
 
 - **WHEN** a person's stop ends a pickup a mention started, and the stop's cooldown later ends
 - **THEN** the run's row records the mention answered, and no run starts for that mention again
+
+### Requirement: A failed run's handoff may ask for a new mention
+
+Where a run doing work for a mention failed and its handoff is the mention's one reply, the handoff
+SHALL say that the person may mention the Igor again once what is stuck is fixed, even where the
+handoff defers nothing. This is an exception to `graceful-handoff`'s *A handoff that defers its item
+says how to restart it*, under which a handoff that defers nothing offers no reply as a way to
+restart the item.
+
+#### Scenario: A refused command's last handoff asks for a new mention
+
+- **WHEN** a mention's third pickup in a row ends because the role does not allow a command it needs,
+  so its handoff is the mention's reply, as *A mention's third run ended by a fault ends its wait*
+  says, and the item is not deferred, since `work-triage` defers no item for a refused command
+- **THEN** the handoff says that the person may mention the Igor again once that is fixed
 
 ### Requirement: A problem on the Igor's side leaves a mention waiting
 
@@ -460,10 +493,10 @@ SHALL hand the mention on to a new run.
 
 ### Requirement: What counts as a problem on the Igor's side
 
-A problem that ends a run SHALL count as on the Igor's side where it has a cure key, the key by which
+A problem that ends a run or a filing SHALL count as on the Igor's side where it has a cure key, the key by which
 `stuck-conditions` opens a condition for a fault; where *How an answer-only run ends* leaves a
-mention waiting after such a problem; where *A held mention is held for the highest-ranked of its
-causes* would hold a mention on any item for it; or where the rule that ended the run has the run's
+mention waiting after it; where *A held mention is held for the highest-ranked of its
+causes* would hold every mention for it, not only those on one item; or where the rule that ended the run has the run's
 work started over. No other problem SHALL count, and neither SHALL a person's stop.
 
 #### Scenario: A cause these tests do not name is sorted by them
@@ -597,20 +630,10 @@ claim given back at a takeover SHALL hold nothing back, and the mention is hande
 
 ### Requirement: A triaged mention keeps its verdict while it waits
 
-A mention that triage gave any verdict but a filing, a skip included, SHALL keep it, whatever it waits for, and SHALL
-NOT be triaged again, until a run for it ends without leaving it waiting. The log
-SHALL hold the verdict's kind of work and any chosen option, without the mention's words. As each run
-starts, triage's held, closed and in-flight skips SHALL run again; where one skips it, or its
-artifact has closed, the mention SHALL get only an answer, or at `conversation_share` 0 nothing.
-
-#### Scenario: A waiting mention whose item changed gets only an answer
-
-- **WHEN** someone with write access answers a question the Igor asked on a pull request it
-  authored by choosing one of its options, in a comment that mentions the Igor and would start an
-  answering run, while
-  answering has spent the conversation share, and the pull request is closed before the share has
-  room again
-- **THEN** once the share has room, the Igor answers the mention and pushes nothing
+A mention SHALL keep the verdict triage gave it, even a skip, unless it is a filing, and SHALL NOT be
+triaged again while it waits, whatever it waits for. Where a run for the mention ends and the mention
+still waits, it SHALL keep the verdict too. The log SHALL hold the verdict's kind of work and any
+chosen option, without the mention's words.
 
 #### Scenario: A mention waiting for the share is not triaged again
 
@@ -623,6 +646,29 @@ artifact has closed, the mention SHALL get only an answer, or at `conversation_s
 
 - **WHEN** a pickup a mention started ends because its seat's budget ran out, and a seat then returns
 - **THEN** a later cycle starts a new pickup for the mention, and no model call triages it again
+
+### Requirement: A waiting mention's item is checked again before its run
+
+Just before a run doing work for a mention starts, triage's held, closed and in-flight skips and its
+deferral gate SHALL run again on the item, as they did when the mention was triaged, so the Igor's own
+pull request still doesn't count as work in flight. Where one of them stops the work, or the artifact the
+mention is on has closed, no such run SHALL start, and the mention SHALL get only an answer. At
+`conversation_share` 0 it SHALL get nothing, and stop waiting.
+
+#### Scenario: A waiting mention whose item changed gets only an answer
+
+- **WHEN** someone with write access mentions the Igor on its pull request, choosing an option it
+  offered, the mention waits because the conversation share is spent, and the pull request is closed
+  before the share has room again
+- **THEN** once the share has room, the Igor answers the mention and pushes nothing
+
+#### Scenario: A waiting pickup on an issue handed back since gets only an answer
+
+- **WHEN** a mention with a pickup verdict waits for a seat, a person has the Igor work the issue with
+  `igor run --claim` meanwhile, and that run hands the issue back because it does not say enough to
+  act on
+- **THEN** once a seat returns, the deferral gate holds the issue, since nothing has answered the
+  handoff, so the Igor answers the mention and does not work the issue
 
 #### Scenario: A waiting option choice whose pull request's issue someone else took gets only an answer
 
@@ -681,11 +727,10 @@ author told why it waits as *A held mention is told why it waits, once for each 
 
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
-While only conditions about a refused command stop the role, a mention that may get work SHALL be
-held back only where triage gives it work other than filing, an exception to *A
-held mention is held for the highest-ranked of its causes*. It SHALL get the pause reply. As an
-exception to *A held mention is told why it waits, once for each cause*, it SHALL get none where
-`conversation_share` is 0 or its author was told, after the condition opened, that it waits for the share.
+A condition about a refused command SHALL NOT hold a mention that may get work until triage gives it
+work other than filing, an exception to *A held mention is held for the highest-ranked of its causes*.
+Once such a condition holds it, the mention SHALL get the pause reply, except as *When a
+refused-command hold gets no pause reply* says.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -697,18 +742,25 @@ exception to *A held mention is told why it waits, once for each cause*, it SHAL
 - **AND** only where triage gives the mention work is it held back, and the pause reply posted;
   otherwise it is answered
 
-#### Scenario: A role with no conversation share sends no pause reply under a refused-command condition
-
-- **WHEN** a role's `conversation_share` is 0, a condition about a refused command stops it, and
-  someone with write access asks the Igor to work an open issue, and triage gives the mention a pickup
-- **THEN** the mention is held with its verdict and gets no pause reply
-
 #### Scenario: A mention held under a refused-command condition keeps its verdict
 
 - **WHEN** triage gives a mention a pickup while a condition about a refused command stops the
   role, so the mention is held, and a later cycle hands it on again while the condition holds
 - **THEN** it keeps its earlier verdict, from the execution log, no model call triages it again,
   and it stays held with no second pause reply
+
+### Requirement: When a refused-command hold gets no pause reply
+
+A mention that a condition about a refused command holds after triage gave it work SHALL get no pause
+reply where `conversation_share` is 0, or where its author was told, after the condition opened, that
+the mention waits for the share, so that one mention gets one waiting reply. This is an exception to *A
+held mention is told why it waits, once for each cause*.
+
+#### Scenario: A role with no conversation share sends no pause reply under a refused-command condition
+
+- **WHEN** a role's `conversation_share` is 0, a condition about a refused command stops it, and
+  someone with write access asks the Igor to work an open issue, and triage gives the mention a pickup
+- **THEN** the mention is held with its verdict and gets no pause reply
 
 #### Scenario: A mention told it waits for the share gets no pause reply too
 

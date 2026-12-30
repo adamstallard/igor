@@ -63,7 +63,8 @@
       issue's or the pull request's. A "no" from before the pull request does not
       stop this run, so give it the text `item-comments`' task 3.3 has for a run that resolves a
       conflict, which leaves out the sentence on a "no". Test each scenario of *A run doing
-      work on a pull request gets its thread* and *The issue's and the pull request's threads have a
+      work on a pull request gets its thread*, of *A run doing work runs no commands on untrusted
+      code*, where the run calls the check that `directed-interaction`'s task 2.0a builds, and *The issue's and the pull request's threads have a
       limit each*
 - [ ] 1.4c Give triage's model call on a mention that may get work the mention's words, and, for a
       mention on the Igor's pull request, the pull request's thread, shown as in 1.4b, beside the
@@ -77,7 +78,10 @@
       started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
       #242's *A process that takes over adopts or gives back every claim of its role* counts as
       that process's: skip the mention while it is held, and have the run working the adopted
-      claim answer the mention that the predecessor's run record names. Test a takeover: the
+      claim answer that mention. Find the mention by the kept verdicts (2.2): it is the waiting
+      mention, on the issue whose claim was adopted, that has a pickup verdict. Where several have one,
+      take the oldest verdict; any would do, since each asked for that issue to be worked. The others are
+      handed on once the claim ends. Test a takeover: the
       skip, and the adopted run's answer. While a run doing work is under way, the
       check of the process's own runs in memory, which task 3.3 in the tasks of the change
       `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
@@ -85,7 +89,8 @@
       In that row record the mention answered, unanswerable or waiting, as `directed-interaction`'s
       task 3.3 has an answer-only run's row do, and by the table in `directed-interaction`'s *How an answer-only run ends*.
       Before the table, test whether what ended the run is on the Igor's side (*What counts as a
-      problem on the Igor's side*): the run published nothing although its `cures`, the cure keys of
+      problem on the Igor's side*, which 4.2c applies to a filing). What ended it is on the Igor's side in each of these cases: the run published
+      nothing although its `cures`, the cure keys of
       the faults it met (`src/loop.ts`), is not empty; or the run ended for want of budget
       or a seat; its seat's file was removed; a condition's stop ended it; the run ended because the
       Igor could not read whether a stop holds; or the rule that ended the run
@@ -118,9 +123,9 @@
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
       the pause reply unless `conversation_share` is 0 or, after the condition opened, it got the reply
-      that it waits for the share. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer needs
-      no triage to decide whether it is held, and is answered, since under that task 3.3f a
-      refused-command condition ends no answer-only run. A held mention keeps its verdict as 2.2 says
+      that it waits for the share. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer is
+      answered at once, without triage, since under `directed-interaction`'s task 3.3f a
+      refused-command condition neither holds back nor ends an answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. The mentions source hands such a go-ahead on to triage as a mention, and the
       no-watermark listing (`directed-interaction`'s task 1.1a) lists it, though both keep out any
@@ -168,15 +173,15 @@
       so that the verdict survives a restart, and so that a cycle that hands the mention on again
       makes no second model call for it. A filing verdict needs no such record, since the issue is
       filed in the cycle that gave the verdict (4.2). Still
-      run triage's held, closed and in-flight skips on it again when its run starts, the in-flight
+      run triage's held, closed and in-flight skips and triage's deferral gate again on the mention's item just before its run starts, the in-flight
       skip still letting through the Igor's own pull request as 1.2 does, since the item may have
-      changed while it waited; where one skips it, or its artifact has closed, the run only
-      answers, or, with `conversation_share` at 0, the mention stops waiting, unanswered, posting
+      changed while it waited; where one of these checks stops the work, or the artifact the mention is on has closed, start an answer-only run
+      instead, or, with `conversation_share` at 0, the mention stops waiting, unanswered, posting
       nothing
-- [ ] 2.3 Where `conversation_share` is above 0, mark the model call that triages a mention that
+- [ ] 2.3 Unless `conversation_share` is 0, mark the model call that triages a mention that
       may get work as answering spend: count it toward the role's budget, toward
-      `conversation_share` and, where `requester_share` is set, toward its requester's part, the
-      part `requester_share` sizes, writing the call's cost row with the mention's author as its
+      `conversation_share` where that is set and, where `requester_share` is set, toward the part it gives the
+      mention's author, writing the call's cost row with the mention's author as its
       requester. Where the share or that part is spent, leave the mention waiting untriaged with
       the reply `directed-interaction`'s task 1.2h gives for a spent share, which says the answer waits until the share has room again.
       With the share at 0, count the call only toward the role's budget, as any candidate's triage
@@ -341,6 +346,14 @@
       to `../../changes/directed-interaction/specs/directed-interaction/spec.md`, which
       `directed-interaction`'s archive leaves dangling, to the `spec.md` in the same directory as
       that decisions.md
+
+- [ ] 7.3 On archiving, replace the second sentence of `directed-interaction`'s Purpose with this one,
+      which may be reworded. The first says that people with write access direct Igors by mentioning them:
+
+      ```
+      Such a mention gets an answer, or work that the mentioned Igor's role permits and triage gives; it
+      never widens what the role permits.
+      ```
 
 ## 8. Asking rather than guessing
 
