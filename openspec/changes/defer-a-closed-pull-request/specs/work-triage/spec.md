@@ -72,17 +72,24 @@ in one comment per close. A close does not say why, and a retry could propose th
 - **THEN** that close does not keep the Igor from working issue 12 of `acme/api`, and the Igor asks
   nothing about it there. A question there would name `acme/web`, which may be private
 
+#### Scenario: Closing the item is still how to say no
+
+- **WHEN** the item itself is closed
+- **THEN** it leaves discovery, and the Igor asks no question about a closed pull request there, so
+  closing the item says no just as a reply can
+
+### Requirement: A close is not asked about while someone else holds the item
+
+While someone else holds an item, as `work-claiming`'s *An item someone else holds is not claimed*
+counts it, the Igor SHALL NOT ask what a close of its pull request for the item meant. This is an
+exception to *A pull request closed without merging defers its item, and asks why*.
+
 #### Scenario: An item someone else holds is not asked about
 
 - **WHEN** an Igor's pull request for a GitHub issue was closed without merging, and the issue
   carries another Igor's `igor:` label, or is assigned to a person and carries no `igor:` label
 - **THEN** the Igor asks nothing, since *An item someone else holds is not claimed* counts the issue
   as held by someone else
-
-#### Scenario: Closing the item is still how to say no
-
-- **WHEN** the item itself is closed
-- **THEN** it leaves discovery, and nothing is asked
 
 ### Requirement: The item itself shows whether a close was answered
 
@@ -230,9 +237,9 @@ question and the answers to a close are marked*.
 
 `item-comments`' *A handoff and its answers are marked* marks an item's last handoff and what
 answered it. As an exception, where the newest close of a pull request for the item without merging
-came after that handoff, the question about the close SHALL carry the handoff's mark instead, in
-what triage and the worker read. Each comment that answers the close SHALL be marked as an answer,
-even before the question is posted. No comment from before the close SHALL carry either mark.
+came after that handoff, or no handoff exists, the question about that close SHALL carry the handoff's
+mark, in what triage and the worker read. Each comment that answers that close SHALL be marked as an
+answer, even before the question is posted. No comment from before it SHALL carry a mark.
 
 #### Scenario: A no before the question is marked as an answer
 
@@ -256,10 +263,10 @@ pull request for the item, whichever role opened it.
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
-repositories its App's installation covers. Its *waiting items* are those among them on which a pull
-request from a run of the Igor's role was closed without merging. An item stops being one while a
-pull request of the role's that was opened after the closed one is open, and once any pull request of
-the role's has been merged since the close.
+repositories its App's installation covers. Its *waiting items* are those among them for which a run of
+the Igor's role opened a pull request, in the item's own repository, that was closed without merging.
+An item is not waiting while a pull request that the role opened for it after the closed one is open,
+nor once any pull request of the role's for it has been merged since the close.
 
 #### Scenario: A close made while the Igor was stopped is found
 
