@@ -3,7 +3,6 @@ Builds on: worker-user (adamstallard/igor#175)
 Builds on: probe-claim (adamstallard/igor#228)
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
-Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: mention-work (adamstallard/igor#257)
@@ -102,13 +101,13 @@ Questions* lists two facts that nobody has measured yet, each with a fallback.
   that can no longer merge already is. The same holds for its own artifact past phase one that
   carries a change request, and any own two-phase artifact on which a consistency read is due.
 
-This change is stacked on ten open changes, which this proposal's `Builds on:` lines name: #120,
-#175, #228, #143, #82, #100, #242, #140, #257 and #141. Each must be archived into `main`'s specs
-before this change archives. The six that #140's own `Builds on:` lines name and these do not, #217, #174,
-#113, #171, #220 and #290, must be archived first too, and spec-check finds them through #140. This
-change relies on #171 and states an exception to requirements of #290. Any other change is listed where this change's deltas modify its
-requirements, state an exception to one of them or rely on them, and also where another listed
-change builds on it. What this change takes from four of the ten:
+This change is stacked on nine open changes, which this proposal's `Builds on:` lines name: #120,
+#175, #228, #143, #82, #242, #140, #257 and #141. Each must be archived into `main`'s specs
+before this change archives. #140's own `Builds on:` lines name seven more: #217, #174,
+#113, #171, #220, #100 and #290. They must be archived first too. This change relies on #171 and states
+exceptions to requirements of #290, but spec-check asks for no `Builds on:` line for a change that it
+already finds through another. What this change takes from #120, #143, #82 and #242 is listed here, and
+what it takes from the other five is said below the list or in the spec deltas:
 
 - This change relies on #120's rule that a run with a path it cannot read publishes nothing, whether
   or not it holds its claim: a phase-one run stops on such a path even where the path is outside the
@@ -121,9 +120,6 @@ change builds on it. What this change takes from four of the ten:
   that the service keeps running meanwhile.
 - This change relies on #242's `role-process` rules, under which a process adopts a dead
   process's claims. This change makes one exception to them: a build whose process died is not triaged again.
-
-#100 is listed only because #140, another listed change, builds on it. #242 is listed for that
-kind of reason too, since #257 builds on it, as well as because this change relies on it.
 
 One of #175's rules reaches a file this change adds. Phase two's archive step lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a

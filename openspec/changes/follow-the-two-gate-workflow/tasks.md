@@ -127,9 +127,13 @@ Code is cited by file and name; line numbers drift.
       the Igor itself opened for it carries an actionable review submitted after the handoff
       that deferred the item. Compare the `submittedAt` that task 3.1 reads for the review with
       the time of that handoff, and keep that time in the deferral record if it holds none.
-      *No verdict of triage holds a run on the Igor's open artifact* (`work-triage`): call
-      `dropDeferred` for `toResume` with its `role` argument left out, as #290's code calls it for
-      `toCatchUp`, so that it reads no verdict of triage
+      *No verdict of triage holds a run on the Igor's open artifact* (`work-triage`): for
+      `toResume` and for a late finish (13.25), the deferral gate reads no verdict of triage. #141's
+      code gives its gate, `dropDeferred`, a function that says whether an item is deferred. Pass one
+      written for this case, not the `catchUpStanding` that #141 passes for `toCatchUp`: that one also
+      lets an item through after an unanswered handoff that came before the pull request or from
+      another Igor, and such a handoff holds a resume until something answers it, as
+      a later actionable review does
 - [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff*, *No verdict of triage
       holds a run on the Igor's open artifact* and *A two-phase reply on the pull request defers
       nothing* (all requirements of `work-triage`), and for the scenarios *A specification of one's own
@@ -278,7 +282,11 @@ Code is cited by file and name; line numbers drift.
       ```
 
       Build this after #290's code is on `main`. Tests for each scenario of *The review that
-      starts a run outranks an earlier no*
+      starts a run outranks an earlier no*. *Steps after the worker are not told to stop at a no*: the
+      system prompt of a fix round (13.14) and of the archive step (9.3) leaves out #290's sentence that has
+      the worker make no edits where the answers say not to go ahead, and the sentence on the
+      exception that follows it, in #290's wording and in this task's. #290's code already leaves out
+      both for a run that resolves a conflict. Test its scenario
 - [ ] 9.3 *Phase two's worker says whether the change is ready to archive*, *The archive is a
       second step, after the consistency read* and *An archive that is not checked is
       discarded*: phase two's system prompt (`workerSystemPrompt`, `src/execute.ts`) asks the
@@ -987,9 +995,11 @@ Code is cited by file and name; line numbers drift.
       themselves (a window's reset, a reserve, the role's `budget_share`, the Igor's next reading
       of the seat's usage, another run's end). A refusal because no seat
       serves the role is one a person must cure. One reason belongs to neither group: after the run
-      used a seat, that seat's file was removed or stopped listing the role. The function then
+      used a seat, that seat's file was removed. The function then
       returns the cause *seat file removed*, whose row in the cause table stands above *needs a
-      person* and *clears by itself*, and 13.49 builds what the run does on that cause. A unit test fails on a refusal
+      person* and *clears by itself*, and 13.49 builds what the run does on that cause.
+      Where the file is there but stopped listing the role, the role no longer draws on that seat, so
+      its other seats decide the cause, and with none left no seat serves the role. A unit test fails on a refusal
       reason the function does not sort, so that a change adding a reason must sort it. The cause clears by itself where any seat has
       only reasons of the second kind, where a bound on answering mentions refused the step, and
       where a seat's limit cut the step off.
@@ -1174,8 +1184,8 @@ Code is cited by file and name; line numbers drift.
       mention as the probe before any waiting resume, for a condition that takes a held mention
       as its probe (the spec-check condition takes none), with a test for the scenario
 - [ ] 13.49 The removed-seat-file row of *The cause table decides how a run goes on*: a model
-      step after the worker can end with the cause *seat file removed*, beside the causes 13.37
-      sorts. No code in this change ends a step with it, because seat files are files of the lore repository, and no running process
+      step after the worker can be refused or ended with the cause *seat file removed*. 13.37's
+      function returns it for a refusal. No code in this change ends a step with it, because seat files are files of the lore repository, and no running process
       sees one removed until `lore-pull` (#208) builds the fetch of that repository; #208's task 4.2 ends the
       step and passes the cause, and the tests here pass it themselves. On that cause `runItem`
       waits as 13.59 has it, and only where the run then ends without publishing posts 14.22's
@@ -1186,7 +1196,7 @@ Code is cited by file and name; line numbers drift.
       run before it may spend into the reserve* would otherwise admit. Build this after #171's code
       is on `main`. Tests for the scenarios *A read whose seat file is removed runs on another
       seat*, *A removed seat file with no other seat ends the run at once* and *A fix round does not run
-      on a seat whose file was removed*, and for a seat whose file no longer lists the role
+      on a seat whose file was removed*, and that the gate also refuses a fix round on a seat whose file no longer lists the role
 - [ ] 13.50 *A model step is any model run the loop makes for a run*: the code that applies
       13.49, 13.59's wait and 13.70's cut-off rule to a run's model steps treats the worker, the read, the fix round,
       the archive step and each step a change in force adds before a push alike; a test for its

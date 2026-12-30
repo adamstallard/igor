@@ -45,11 +45,11 @@ holds for every handoff that defers the item, whatever failure caused it.
 
 ### Requirement: No verdict of triage holds a run on the Igor's open artifact
 
-A verdict by which a role's triage turned an item down SHALL NOT hold back a revision, a phase two or
-a consistency read on the Igor's own open two-phase artifact for that item. This is an exception to
+A verdict by which a role's triage turned an item down SHALL NOT hold back a revision, a phase two,
+a consistency read or a late finish on the Igor's own open two-phase artifact for that item. This is an exception to
 *An item triage turns down on an answer stays deferred* and *Only a new answer reopens a declined
-item*. *Only a later handoff keeps an open pull request from being updated* makes the same exception
-for bringing a pull request up to date with its base.
+item*. A handoff on the item still holds it until something answers the handoff, such as an actionable
+review.
 
 #### Scenario: An approval after a no starts phase two
 

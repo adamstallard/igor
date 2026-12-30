@@ -580,8 +580,8 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 Where a review starts a revision or phase two, the loop SHALL tell the worker in its prompt when that
 review was submitted, and that it outranks a comment from before then that says not to go ahead. This
 is an exception to `item-comments`' *The worker is told how to weigh an answer*, beside the one in
-its *A person's go-ahead outranks an earlier no*. On a "no" made after the review, the worker SHALL
-still be told to change nothing.
+its *A person's go-ahead outranks an earlier no*. An answer made after the review keeps the weight
+`item-comments` gives it, so a later "no" SHALL still have the worker change nothing.
 
 #### Scenario: An approval after a no is built
 
@@ -599,11 +599,24 @@ still be told to change nothing.
 
 #### Scenario: A no after the approval still counts
 
-- **WHEN** a person with authority approves the specification, and someone who can answer replies
-  "not yet" on the item before phase two starts
+- **WHEN** an Igor had handed the item back, a person with authority later approves the specification,
+  and someone who can answer then replies "not yet" on the item before phase two starts
 - **THEN** phase two's worker is told that the approval outranks only what was said before it
 - **AND** its instructions still say to change nothing where the newest answer says not yet, as
   `item-comments` has them say
+
+### Requirement: Steps after the worker are not told to stop at a no
+
+The instructions of a fix round and of the archive step SHALL leave out `item-comments`' instruction
+to change nothing after a "no", whenever the "no" was said. This is an exception to its *The worker is
+told how to weigh an answer*. That instruction decides whether to start the work, and these steps
+only finish work already in the run's tree or on the pull request. A person still ends a run with a stop.
+
+#### Scenario: A fix round after a no still amends the change
+
+- **WHEN** someone answered "no" on an item before the Igor opened its artifact, and a run made only
+  for a read reports findings on that artifact
+- **THEN** the fix round's instructions do not say to change nothing after a "no"
 
 ### Requirement: Phase two's worker says whether the change is ready to archive
 
