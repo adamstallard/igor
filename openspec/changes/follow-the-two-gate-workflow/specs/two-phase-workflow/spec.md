@@ -1381,8 +1381,9 @@ lost its claim and is still writing.
 
 ### Requirement: `igor run --claim` refuses an item that is owed a write
 
-Before it claims an item whose run record is open, `igor run --claim` SHALL refuse where *What is still written
-depends on the pull request* calls for a write, or would once a lost claim's message is answered. It names each such
+`igor run --claim` SHALL refuse an item, before it claims it, in three cases: it cannot read the item's run records, a run
+of the Igor's is at work on the item, or an earlier run still has a write to make there by *What is still written depends on
+the pull request*, now or once a lost claim's message is answered. It SHALL say which case holds, and in the third name each
 write. This is an exception to #141's *`igor run --claim` works a deferred item*.
 
 #### Scenario: A named item still owed an issue is refused
@@ -1391,11 +1392,22 @@ write. This is an exception to #141's *`igor run --claim` works a deferred item*
   nobody has answered its message, and a person names the item to `igor run --claim`
 - **THEN** the run claims nothing, and says that the follow-up issue is still to be filed
 
+#### Scenario: A named item that a run is still working on is refused
+
+- **WHEN** a run of a serving process has logged its run record and not yet pushed, and a person names its item to
+  `igor run --claim`
+- **THEN** the named run claims nothing, says that a run is at work on the item, and leaves the record open
+
+#### Scenario: A named item whose records cannot be read is refused
+
+- **WHEN** a person names an item to `igor run --claim`, and the execution log cannot be read
+- **THEN** the run claims nothing, and says that it cannot tell whether an earlier run still owes a write
+
 ### Requirement: `igor run --claim` closes a record that owes nothing
 
 Once a run of `igor run --claim` has claimed an item whose run record is open, it SHALL close that record and go ahead,
-even where a lost claim's message is unanswered, which otherwise keeps the record open. No write is lost, since *`igor run --claim` refuses an
-item that is owed a write*.
+even where a lost claim's message is unanswered, which otherwise keeps the record open. By then no write is left to make, since
+*`igor run --claim` refuses an item that is owed a write*.
 
 #### Scenario: A named item that waits only for an answer is worked
 
@@ -3984,20 +3996,21 @@ directory the loop SHALL keep outside the tree.
 ### Requirement: `igor run` links spec-check for a two-phase role
 
 Without `skills_dir`, #174's *Without the server's directory, igor run loads the person's skills* has `igor run` link into a
-plugin directory only skills with a script that Igor's code runs whatever the role, and assemble no directory
-where the person has none. As an exception, `igor run` for a two-phase role SHALL also link the person's
-`spec-check`, and assemble the directory for it where no other skill qualifies.
+plugin directory only skills with a script that Igor's code runs whatever the role. Where the person has no such skill, it
+assembles no directory. `igor run` for a two-phase role SHALL also link the person's `spec-check`, and assemble the directory
+even for it alone. This is an exception to both and to #153's *igor run links the skills the role lists*.
 
 #### Scenario: The person's spec-check is linked for a two-phase role
 
-- **WHEN** a person starts `igor run` for a two-phase role on a machine where `skills_dir` does not exist, and
+- **WHEN** a person starts `igor run` for a two-phase role that lists no `skills`, on a machine where `skills_dir` does not exist, and
   their `~/.claude/skills` holds `spec-check` and `slack-post`
 - **THEN** the directory the run assembles links `spec-check` and not `slack-post`
 - **AND** the loop runs spec-check's script from that directory
 
 #### Scenario: A one-phase role gets no spec-check
 
-- **WHEN** a person starts `igor run` on the same machine for a role whose `workflow` is `one-phase`
+- **WHEN** a person starts `igor run` for a `one-phase` role that lists no `skills`, on a machine where `skills_dir` does not
+  exist, and their `~/.claude/skills` holds `spec-check` and `slack-post`
 - **THEN** `igor run` links neither `spec-check` nor `slack-post`, and loads no skills
 
 ### Requirement: A read that could not be made is retried by a new run

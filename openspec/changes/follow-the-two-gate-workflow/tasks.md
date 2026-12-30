@@ -868,8 +868,10 @@ Code is cited by file and name; line numbers drift.
       commit, it looks for a commit of the Igor's App that changes only the archived `tasks.md`, anywhere on the branch after the record's commit. Where
       it finds the write it logs the row alone. `planCycle` starts no run, a catch-up that needs a worker included, on an item of which the role
       has a record not closed.
-      **A named item.** Before `igor run --claim` claims the item (`src/cli.ts`), it reads the item's open record and works out
-      every write that the table still calls for, taking a lost claim's message as answered. Where there is one, it
+      **A named item.** Before `igor run --claim` claims the item (`src/cli.ts`), it refuses where the check that
+      #141's code makes for a run at work (`runAtWork`, `src/loop.ts`) finds one on the item, and says so. Otherwise it reads the item's open record and works out
+      every write that the table of *What is still written depends on the pull request* still calls for, taking a lost claim's message as answered. It leaves out a review request
+      that would lapse by *The review request is a record's last write*. Where a write is left, it
       claims nothing and prints the first of the texts below, or the second where all that is left waits for an answer to a
       message already posted. Both may be reworded. `<writes>` names each write in words, such as
       `one follow-up issue`. Where no write is called for, the run claims the item and then logs the row that closes the record. Where the
