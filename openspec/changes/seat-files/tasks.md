@@ -538,8 +538,14 @@ first.
       seats/<id>.yaml names owner <owner>, which is not a GitHub user's login, so the notice workflow cannot reach the seat's holder about a change to that file. The seat's holder, or the operator for a holder with no GitHub account, sets owner to a GitHub login in a pull request.
       ```
 
-      An `owner` not in a login's form is reported without calling `gh api`; an `owner`
-      that `gh api users/<owner>` reports as an organization gets the same finding
+      An `owner` not in a login's form is reported without calling `gh api`, and without showing it,
+      since a report shows only inert text from a seat file (proposal, decision 48), worded so:
+
+      ```
+      seats/<id>.yaml names an owner that is not in a GitHub login's form, so the notice workflow cannot reach the seat's holder about a change to that file. The seat's holder, or the operator for a holder with no GitHub account, sets owner to a GitHub login in a pull request.
+      ```
+
+      An `owner` that `gh api users/<owner>` reports as an organization gets the first finding above
 
 ## 9. Docs and templates
 

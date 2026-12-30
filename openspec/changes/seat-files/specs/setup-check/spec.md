@@ -83,11 +83,11 @@ workflow has never run, since nothing then shows that it works.
 
 ### Requirement: The check says whether each seat's owner is a GitHub login
 
-For each seat file naming an `owner`, `igor doctor` SHALL first check that the `owner` has a
-GitHub login's form, letters, digits and single hyphens, and only then check with `gh api
-users/<owner>` that the login exists and belongs to a user, not an organization. It SHALL report
-a finding naming the seat file where either check fails, and SHALL NOT pass an `owner` of any
-other form to `gh api`. Where the check cannot reach GitHub, the owner check is unchecked.
+For each seat file naming an `owner`, `igor doctor` SHALL first check that the `owner` has a GitHub
+login's form: letters, digits and single hyphens. One that does not SHALL be a finding that names
+the seat file and shows none of the `owner`, which could be any text, and SHALL NOT go to `gh api`.
+One that does SHALL be a finding naming the seat file where `gh api users/<owner>` finds no user, or
+an organization. Where that call cannot reach GitHub, the owner check is unchecked.
 
 #### Scenario: An owner that is no GitHub user
 
@@ -100,7 +100,7 @@ other form to `gh api`. Where the check cannot reach GitHub, the owner check is 
 #### Scenario: An owner not in a login's form is not sent to GitHub
 
 - **WHEN** `seats/bob.yaml` names `owner: x/../../repos/acme/igor-lore`
-- **THEN** it is reported as a finding, naming `seats/bob.yaml`
+- **THEN** it is reported as a finding, naming `seats/bob.yaml` and showing none of the `owner`
 - **AND** no `gh api` call is made with that `owner`
 
 #### Scenario: An owner that is an organization
