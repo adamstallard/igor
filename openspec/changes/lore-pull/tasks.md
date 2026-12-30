@@ -225,8 +225,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       read the object store and decrypt nothing. Leave each such seat out of the configuration in
       force until a read that passes holds its file again, through later refused reads and
       restarts. The read of the `applied` commit that a start falls back to does not bring a seat back. A process with no `applied` ref removes nothing
-- [ ] 4.2 Build the removal itself, which task 3.7b of `seat-files` (#171) leaves to this
-      change: drop the seat's token from memory, give the seat to no new worker, kill each
+- [ ] 4.2 Build the removal itself: drop the seat's token from memory, give the seat to no new worker, kill each
       worker using the seat (its `claude -p` child and every process owned by the
       operating-system user that worker runs as), and hand off that worker's item, with the Igor
       process still running. Do the second and third in that order: take the seat from the set new
