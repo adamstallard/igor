@@ -99,6 +99,18 @@ const mergedSince = (candidate: Candidate, self: Pick<Self, 'role' | 'identity'>
   ownAttempts(candidate, self).some((a) => a.state === 'merged' && instant(a.closedAt ?? '') >= instant(at))
 
 /**
+ * The newest close of any Igor's pull request for the item, leaving out each close that a merge has
+ * ended. That merge is of a pull request opened by the Igor whose pull request was closed, or by this Igor.
+ */
+function markedClose(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
+  const standing = anyIgorsAttempts(candidate).filter(({ author, branch, closedAt }) => {
+    const theirs = { role: branch.split('/')[1]!, identity: author }
+    return closedAt === undefined || ![self, theirs].some((igor) => mergedSince(candidate, igor, closedAt))
+  })
+  return newestClose(standing)
+}
+
+/**
  * The newest close of a pull request that this Igor opened for the item. Returns nothing where the
  * item no longer waits on it: another pull request of the Igor's was merged since the close, or was
  * opened after the closed one and is still open.
@@ -194,19 +206,22 @@ async function writes(repo: string, who: { login: string; bot: boolean }, reads:
   return reads.mayWrite(repo, who.login).catch(() => undefined)
 }
 
-/** Which of `comments` answer: each a writer's, and not a stop. */
+/** Which of `comments` are by somebody who may answer, and which of those answer: a stop does not. */
 async function replies(
   candidate: Candidate, comments: readonly Comment[], identity: string, reads: Pick<Reads, 'mayWrite'>,
-): Promise<{ found: Comment[]; failed: boolean }> {
+): Promise<{ byWriters: Comment[]; found: Comment[]; failed: boolean }> {
+  const byWriters: Comment[] = []
   const found: Comment[] = []
   let failed = false
   for (const c of comments) {
-    if (isStop(c.body, identity, c.accounts)) continue
+    const stop = isStop(c.body, identity, c.accounts)
     const may = await writes(candidate.repo, { login: c.author, bot: c.bot === true || c.author === identity }, reads)
-    if (may === undefined) failed = true
-    else if (may) found.push(c)
+    if (may === true) {
+      byWriters.push(c)
+      if (!stop) found.push(c)
+    } else if (may === undefined && !stop) failed = true
   }
-  return { found, failed }
+  return { byWriters, found, failed }
 }
 
 /**
@@ -351,20 +366,27 @@ export async function closeAnswered(candidate: Candidate, close: Close, self: Se
  * The item's comments for a prompt, with the deferral and the replies to it marked. The deferral is the
  * later of the recorded handoff and the newest close of any Igor's pull request for the item. A close
  * has no comment of its own, so the question about it is marked, where one was posted. Nothing is
- * marked for a deferral that a merge of this Igor's own pull request has ended, since an old "no"
- * marked as an answer would have triage turn the item down on it again.
+ * marked for a deferral that the merge of a pull request of this Igor's has ended, nor for another
+ * Igor's close once a pull request of that Igor's was merged after it. An old "no" marked as an answer
+ * would have triage turn the item down on it again.
+ *
+ * `cannotAnswer` holds only comments after the marked one, so what somebody said between a close and
+ * the question about it is not in it. Where no comment is marked, it goes back to the start of the
+ * deferral.
  */
 export async function threadOf(
   candidate: Candidate, entry: Deferral | undefined, comments: readonly Comment[], self: Pick<Self, 'role' | 'identity'>,
   reads: Pick<Reads, 'mayWrite'>,
 ): Promise<Thread> {
-  const close = newestClose(anyIgorsAttempts(candidate))
+  const close = markedClose(candidate, self)
   const handoff = handoffStanding(candidate, entry, comments, self)
-  const closed = close === undefined || mergedSince(candidate, self, close.closedAt) ? undefined : atClose(close, comments)
+  const closed = close === undefined ? undefined : atClose(close, comments)
   const byHandoff = handoff !== undefined && (closed === undefined || instant(handoff.at) > instant(closed.at))
   const point = byHandoff ? handoff : closed
   if (point === undefined) return { comments, answers: [] }
   const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.bot === true && isQuestion(c, close!))?.link
-  const { found } = await replies(candidate, point.since, self.identity, reads)
-  return { comments, answers: found, ...(marked === undefined ? {} : { handoff: marked }) }
+  const { byWriters, found } = await replies(candidate, point.since, self.identity, reads)
+  const place = marked === undefined ? -1 : point.since.findIndex((c) => c.link === marked)
+  const cannotAnswer = point.since.slice(place + 1).filter((c) => !byWriters.includes(c))
+  return { comments, answers: found, cannotAnswer, ...(marked === undefined ? {} : { handoff: marked }) }
 }

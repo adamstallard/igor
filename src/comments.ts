@@ -15,8 +15,14 @@ export interface Thread {
   answers: readonly Comment[]
   /** Entries of `comments` that get room before every other, the newest of them first. */
   first?: readonly Comment[]
-  /** The most characters to spend, where the prompt has already spent part of `COMMENT_ROOM`. */
+  /** What is left of `COMMENT_ROOM`, where the prompt has already spent part of it. */
   room?: number
+  /**
+   * The entries of `comments` after the handoff that are by bots, by people without write access to
+   * the repository, or by people whose access could not be read. Where `handoff` is absent, "after the
+   * handoff" means after an Igor handed the item back, or after an Igor's pull request for it was closed.
+   */
+  cannotAnswer?: readonly Comment[]
 }
 
 /**
@@ -87,15 +93,21 @@ function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: numbe
 const grouped = (n: number): string => n.toLocaleString('en-US')
 
 /**
- * The lines that show an item's comments in a prompt. None where there is no comment to show.
+ * The lines that show an item's comments in a prompt. None where every comment on the
+ * item is a claim message, which an Igor posts as it takes an item.
  *
- * The comments in `first` get room first, then the handoff, then the answers, then the rest, the
- * newest first in each group.
- * Each is shown up to its own limit. Nothing is added after the first comment that does not fit at
- * that length, even where an older, shorter one would. An answer that does not fit is cut to the room
- * left; any other is left out.
+ * The comments share the room in this order: those in `first`, then the handoff, then the answers, then
+ * the rest, the newest first in each group. An answer is shown whole, and any other comment up to
+ * `PER_COMMENT` characters. At the first comment that does not fit, it stops: an answer is cut to the
+ * room left, any other comment is left out, and so is every comment after it in that order. Skipping
+ * ahead to a shorter one could show an older comment without the newer one that overruled it.
+ *
+ * The comments in `without` are never shown. A line says how many comments were left out, those in
+ * `without` included. Claim messages are left out uncounted.
  */
-export function commentLines({ comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread): string[] {
+export function commentLines(
+  { comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread, without: readonly Comment[] = [],
+): string[] {
   const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
@@ -104,7 +116,7 @@ export function commentLines({ comments, handoff, answers, first = [], room: giv
   const ahead = new Set(first)
   const turn = (c: Comment): number => (ahead.has(c) ? 0 : isHandoff(c) ? 1 : answering.has(c) ? 2 : 3)
   // The sort is stable, so each group stays newest first.
-  const inTurn = [...thread].reverse().sort((a, b) => turn(a) - turn(b))
+  const inTurn = thread.filter((c) => !without.includes(c)).reverse().sort((a, b) => turn(a) - turn(b))
 
   const heading = 'comments, oldest first'
   let room = given - lengthOf(`${heading}:`)

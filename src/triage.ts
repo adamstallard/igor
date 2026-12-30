@@ -71,7 +71,12 @@ export function systemPrompt(roleName: string, instructions: readonly string[]):
   ].join('\n')
 }
 
-/** Fenced, and truncated: a very long body costs tokens without improving a triage decision. */
+/**
+ * Fenced, and truncated: a very long body costs tokens without improving a triage decision.
+ *
+ * What anyone who can't answer a handoff says after it is left out, because telling the model that an
+ * unmarked comment is no answer is not enough: a stranger's "go ahead" can still outweigh a "no".
+ */
 export function itemPrompt(candidate: Candidate, bodyLimit = 4000, thread?: Thread): string {
   return [
     'Decide on this item.',
@@ -83,7 +88,7 @@ export function itemPrompt(candidate: Candidate, bodyLimit = 4000, thread?: Thre
     `paths named: ${candidate.paths.join(', ') || '(none)'}`,
     'body:',
     defused(cutTo(candidate.body, bodyLimit)),
-    ...(thread === undefined ? [] : commentLines(thread)),
+    ...(thread === undefined ? [] : commentLines(thread, thread.cannotAnswer)),
     '</item>',
   ].join('\n')
 }

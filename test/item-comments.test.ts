@@ -127,10 +127,13 @@ describe('the handoff and its answers', () => {
   // @scenario item-comments: A note after the handoff takes no mark
   it('leaves the note that the label is still there unmarked', async () => {
     const note = said(1, stillHeld(role), { ...igor, at: '2026-12-20T10:00:29Z' })
-    each(await prompts([handoff, note, answer], record()), (p) => expect(marks(p)).toEqual(['handoff', '', 'answer']))
+    const [triage, ...work] = await prompts([handoff, note, answer], record())
+    for (const p of work) expect(marks(p)).toEqual(['handoff', '', 'answer'])
+    // Triage is not shown the note, since a bot can't answer the handoff.
+    expect(marks(triage!)).toEqual(['handoff', 'answer'])
     // The same thread as another Igor reads it.
     const thread = await threadOf(candidate(), record(), [handoff, note, answer], { role: 'frontend', identity: 'igor-frontend[bot]' }, everyoneWrites)
-    expect(marks(itemPrompt(candidate(), undefined, thread))).toEqual(['handoff', '', 'answer'])
+    expect(marks(workerPrompt(candidate(), 'Closes #7', { thread }))).toEqual(['handoff', '', 'answer'])
   })
 
   // @scenario item-comments: Earlier comments carry no mark
@@ -225,10 +228,13 @@ describe('the limits, in each prompt', () => {
   // @scenario item-comments: Other comments do not push an answer out
   it('gives the handoff and its answer room before newer comments', async () => {
     const newer = Array.from({ length: 20 }, (_, n) => long(n + 10, 1000, igor))
-    each(await prompts([handoff, said(5, 'yes'), ...newer], record()), (p) => {
+    const [triage, ...work] = await prompts([handoff, said(5, 'yes'), ...newer], record())
+    for (const p of work) {
       expect(marks(p).slice(0, 3)).toEqual(['handoff', 'answer', ''])
       expect(first(p).at(-1)).toBe('29')
-    })
+    }
+    // Triage is shown none of the twenty comments, since a bot posted them and can't answer the handoff.
+    expect(marks(triage!)).toEqual(['handoff', 'answer'])
   })
 
   // @scenario item-comments: A comment of 1,500 characters
