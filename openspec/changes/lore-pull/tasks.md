@@ -325,17 +325,27 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       takes effect only then. Remove every sentence
       saying that a lore change reaches the server only once a person pulls it, or needs a
       restart; a change to the unit's environment file still needs a restart
-- [ ] 6.3 In `docs/deployment.md`, replace the sentence `seat-files` (#171) writes, that a seat
-      takes effect once the server's lore checkout is updated, with one saying that the seat takes effect within one poll
-      interval of the merge. The two pull request bodies that `igor seat add` writes lose
-      their last sentence, `After merging, the operator updates the server's lore checkout.`
+- [ ] 6.3 Correct the text of `seat-files` (#171) that has the operator update the server's lore
+      checkout and restart Igor after a seat file changes. In `docs/deployment.md`, the passages on
+      rotating a lent seat, taking in a seat and removing one say instead that the running Igor picks
+      the change up by itself: a removal within one poll interval of the merge, since it
+      must stop spending at once, and any other change at the first cycle start after the fetch that
+      brings it. `igor seat add` writes one pull request body for a new seat and one for a rotation.
+      The first line below replaces the last sentence of the new seat's body, and the second that of
+      the rotation's:
+
+      ```
+      Igor starts using the seat by itself soon after this is merged.
+      Igor starts using the new token by itself soon after this is merged.
+      ```
 
 - [ ] 6.4 Before archiving, search the specs, decision records, docs and shipped templates,
       as main holds them at that time, for text that has a person pull or reset the lore checkout, has a restart apply a
-      lore change, or has a lore file read only at start, and fix each hit. `seat-files` (#171)
-      ships two known hits, and the search may find more: the code comment in the seat-notice workflow file saying the Igor posts its notice `when it pulls the
-      change into its lore checkout`, and the test of #171's task 3.9: that test writes the changed seat file straight
-      into the checkout, and has to bring the change by a fetched commit instead
+      lore change, or has a lore file read only at start, and fix each hit. Fix two known
+      places as well. The test that task 3.9 of `seat-files` (#171) adds writes the changed seat file
+      straight into the checkout; have it bring the change by a fetched commit. The code comment at
+      the top of `templates/seat-notice.yml` says `It posts nothing after a change lands.`; add after
+      it `Igor itself posts a notice once the change has landed.`
 
 ## 7. Closing out
 
