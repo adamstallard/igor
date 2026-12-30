@@ -1319,9 +1319,10 @@ edit that leaves the base branch unchanged SHALL mention nobody.
 
 ### Requirement: A push changes a seat file only where the pull request does
 
-A pull request changes the seat files that differ between its base and its head. Of
-those files, a push SHALL count as changing the ones that also differ between the head before the
-push and the head after it, or all of them where the earlier head cannot be fetched.
+The seat files a pull request changes SHALL be those that differ between its head and the newest
+commit its head shares with its base branch. Of those files, a push SHALL count as changing the ones
+that also differ between the head before the push and the head after it, or all of them where the
+earlier head cannot be fetched.
 
 #### Scenario: Merging the default branch mentions nobody for others' changes
 
@@ -1329,11 +1330,18 @@ push and the head after it, or all of them where the earlier head cannot be fetc
   where `seats/bob.yaml` has since changed
 - **THEN** no one is mentioned
 
+#### Scenario: A change made only on the base branch mentions nobody
+
+- **WHEN** the default branch changes `seats/bob.yaml` after a pull request branched off it, and the
+  pull request, which changes only `roles/triage.yaml`, is marked ready for review
+- **THEN** no one is mentioned
+
 #### Scenario: A push whose earlier head cannot be fetched compares against the base
 
 - **WHEN** a force-push to a pull request that changes `seats/bob.yaml` leaves the earlier head
   unfetchable, and the push itself changes only `roles/triage.yaml`
-- **THEN** `@bob` is mentioned, since `seats/bob.yaml` differs between the base and the new head
+- **THEN** `@bob` is mentioned, since without the earlier head the push counts as changing every
+  seat file the pull request changes
 
 ### Requirement: The seat-notice workflow runs on every pull request, from `pull_request_target` alone
 
