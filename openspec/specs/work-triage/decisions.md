@@ -98,9 +98,14 @@
   `updatedAt` past the watermark. A reply on the Igor's pull request moves nothing on the issue, but
   discovery skips that issue anyway while the pull request is open.
   A mention can also stop waiting with nothing posted, and its issue then stays unworked until
-  something updates it. A mention stops waiting that way in these cases:
+  something updates it. The exception is an issue where the Igor waits for an answer to its handoff or
+  its closed pull request. Every cycle checks such an issue for an answer, and triages it once it has one,
+  even if nothing updated it since.
+  A mention stops waiting with nothing posted in these cases:
   - The mention is released: its author lost write access, it was deleted or edited so that it no
     longer asks, or it could not be read for 24 hours.
+  - For 24 hours the Igor could not read whether the mention's repository is private. Until it knows, it
+    neither answers the mention nor records it, so that no private words reach a public record.
   - The role stops answering mentions.
   - `conversation_share` is 0, so nothing is posted for a mention that gets no work, and one of
     triage's skips or its deferral gate stops the pickup before it starts, as when the issue was closed

@@ -180,6 +180,7 @@ mentions source is considered first*, which has both copies triaged.
 
 #### Scenario: A mention that ends without a reply may leave its issue unworked
 
-- **WHEN** the author of a mention with a pickup verdict loses write access, so the mention is marked
+- **WHEN** a mention with a pickup verdict is on an issue that waits for no answer to an Igor's handoff or
+  closed pull request, and its author loses write access, so the mention is marked
   unanswerable before any run claims the issue, and discovery's watermark has passed the issue
 - **THEN** nothing is posted, and discovery considers the issue again only once something updates it
