@@ -198,6 +198,14 @@
       not judged an answer yet, or the item could not be read. `handedOver` (`src/answers.ts`)
       counts a person's hand-over as taken back when anyone but the Igor's own account has removed
       the label since
+- [x] 2.11 *Triage isn't shown comments that can't answer the question* and *Triage's prompt
+      counts what it isn't shown*. `threadOf` (`src/answers.ts`) lists the comments, after the one
+      marked as the handoff, whose authors can't answer, by the same reads of write access that
+      decide the marks. Where no comment is marked, the list starts where the deferral did.
+      `itemPrompt` (`src/triage.ts`) has `commentLines` leave those comments out and count them.
+      The worker's prompts show them. A writer's stop is no answer, but triage is shown it, since
+      its author could answer. For another Igor's close, both the marks and this list ignore the
+      close once a later pull request of that Igor's is merged
 
 ## 3. Who answers a deferral
 
@@ -435,6 +443,9 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       off, either way, changes nothing. The random walk merges pull requests too
 - [x] 5.22 For task 2.10, a bot's label starts no work on a deferred item, and does start it on an item
       that nothing defers. A person's label that a bot has taken off answers nothing
+- [x] 5.24 For task 2.11, test each scenario of its two requirements. Also run triage's prompt
+      itself against the model, with a "No." that a stranger's "go ahead" follows, and record the
+      result in `work-triage`'s `decisions.md`
 - [ ] 5.19 With #99 (`structured-failure-record`), for task 3.7: an item carried
       since its triage call failed is still carried after a cycle in which a read that task 3.5 lists fails. In
       that cycle the watermark moves up to an item of the same source that was updated later, and is

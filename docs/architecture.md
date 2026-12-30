@@ -734,14 +734,16 @@ the item above the watermark, which is what makes it return. The record is what 
 until something answers: a reply or an edit from someone with write access, or a person adding the
 Igor's label. Losing the record costs one repeated handoff. A read of the file that fails is another
 case, because the record may still be there: the cycle fails and works nothing, since it can't tell
-which items were handed back. After a reply or an edit, triage judges the item again. The Igor's
-label starts work without triage. Where a role's triage turns the item down on an answer, as on a
-reply of "no", nothing is posted, and the same record keeps the item deferred for that role until
-someone with write access replies again or a person adds the label anew. An edit doesn't end that
-deferral: it adds no answer, so triage would weigh the same "no" again. Once a pull request of the
-Igor's for the item is merged, nothing from before the merge defers the item for that Igor's role
-any more. While the Igor's pull request for the item is open, the Igor keeps that pull request up to
-date in spite of a "no", and of a handoff from before that pull request was opened.
+which items were handed back. After a reply or an edit, triage judges the item again. Triage is not
+shown what anyone without write access said after the Igor's handoff comment, because a stranger's
+"go ahead" can sway it after a writer's "no". The Igor's label starts work without triage. Where a
+role's triage turns the item down on an answer, as on a reply of "no", nothing is posted, and the
+same record keeps the item deferred for that role until someone with write access replies again or a
+person adds the label anew. An edit doesn't end that deferral: it adds no answer, so triage would
+weigh the same "no" again. Once a pull request of the Igor's for the item is merged, nothing from
+before the merge defers the item for that Igor's role any more. While the Igor's pull request for
+the item is open, the Igor keeps that pull request up to date in spite of a "no", and of a handoff
+from before that pull request was opened.
 
 **A pull request of the Igor's that was closed without being merged defers its item too, and nothing
 is stored about it.** Each cycle reads the state of the pull requests linked to the item, which

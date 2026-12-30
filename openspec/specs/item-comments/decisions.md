@@ -21,7 +21,9 @@
   "answer", and says what the two marks mean. With that, triage reads a reply as the person meant it.
   A comment that is no answer, as `work-triage` counts answers, carries no mark, yet can still sway
   triage. In 25 trials, such a comment stood after a "No." and urged the work on, and triage accepted
-  the item twice. It did so about as often where the handoff's mark was "yours".
+  the item twice. So `work-triage`'s *Triage isn't shown comments that can't answer the question*
+  leaves such a comment out where it came after the comment marked "handoff". The wording of that mark
+  made no difference: with "yours" in place of "handoff", triage accepted the item about as often.
   This weighing is also why no edit reopens an item that triage turned down (`work-triage`'s *No edit
   reopens a declined item*). An edit doesn't say to go ahead. Say triage turned an item down on a
   reply of "no". If an edit then sent the item to triage, triage would weigh that same "no" again,

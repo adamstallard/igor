@@ -13,6 +13,11 @@ export interface Thread {
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
+  /**
+   * The entries of `comments` after the handoff whose authors can't answer it, or whose access could
+   * not be read. Where no comment is the handoff, these are the entries since the deferral began.
+   */
+  cannotAnswer?: readonly Comment[]
 }
 
 /**
@@ -79,19 +84,21 @@ function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: numbe
 const grouped = (n: number): string => n.toLocaleString('en-US')
 
 /**
- * The lines that show an item's comments in a prompt. None where there is no comment to show.
+ * The lines that show an item's comments in a prompt. None where the item has no comment but claim messages.
  *
  * The handoff gets room first, then the answers, then the rest, the newest first in each group.
  * Nothing is added after the first comment that does not fit whole, even where an older, shorter one
  * would. An answer that does not fit whole is cut to the room left; any other is left out.
+ *
+ * The comments in `without` are never shown. They count as left out, apart from claim messages.
  */
-export function commentLines({ comments, handoff, answers }: Thread): string[] {
+export function commentLines({ comments, handoff, answers }: Thread, without: readonly Comment[] = []): string[] {
   const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 
   const answering = new Set(answers)
-  const newestFirst = [...thread].reverse()
+  const newestFirst = thread.filter((c) => !without.includes(c)).reverse()
   const inTurn = [
     ...newestFirst.filter(isHandoff),
     ...newestFirst.filter((c) => !isHandoff(c) && answering.has(c)),
