@@ -519,13 +519,23 @@ first.
       The finding, worded so:
 
       ```
-      seats/<id>.yaml carries an encrypted token, and igor.config.yaml names no seatKey, so Igor cannot read that seat. Set seatKey to the private key whose public half is seats/recipient.txt.
+      seats/<id>.yaml carries an encrypted token, and igor.config.yaml names no seatKey, so Igor cannot decrypt the token and does not use that seat. The operator sets seatKey, in a pull request, to the path of the private key whose public half is seats/recipient.txt.
       ```
 - [ ] 8.3a `igor doctor` as #113 builds it reports the one failure at which the configuration's
       validation stops, and nothing where the validation passes. Have it also print, where the
       configuration loads, every fault the validation found in a file under `seats/`: 8.3's finding, and
-      each refusal that 2.2a says does not keep the configuration from loading. Tests: the scenarios of *The check shows each seat-file fault that
-      lets the configuration load*
+      each refusal that makes a seat file malformed and takes only that seat out (2.2a). The first
+      line below is for a malformed file. The second replaces it, and the refusal's text, for a file
+      whose name is not a seat id. Both may be reworded, but must name the file, the fault, the
+      remedy and who makes it:
+
+      ```
+      <the refusal's text>. The seat's holder, or the operator, corrects the file in a pull request.
+      seats/<file> declares no seat: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit. The seat's holder, or the operator, renames the file in a pull request.
+      ```
+
+      Tests: the scenarios of *The check
+      shows each seat-file fault that lets the configuration load*
 - [ ] 8.4 Test that worker-user's (#175) start check covers `seatKey`: the worker user cannot
       read the file `seatKey` names, and a start where it can is refused, naming the path. #175
       already lists that path (its task 0.1), so this task is the test alone, with the start

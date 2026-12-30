@@ -92,14 +92,12 @@ id.
 - **THEN** the configuration loads, and roles served by `adam` keep working
 - **AND** `bob` is never chosen or probed, and `seat:bob:file` opens, its report naming
   `seats/bob.yaml` and saying it is malformed
-- **AND** `igor doctor` shows the refusal naming the key `reserv`
 
 #### Scenario: A reserve outside 0 to 1 takes only its seat out
 
 - **WHEN** `seats/bob.yaml` declares `reserve: 50`, which *A seat's reserve is a fraction of its
   remaining window* does not allow, and `seats/adam.yaml` is well formed
 - **THEN** the configuration loads, `bob` is never chosen or probed, and `seat:bob:file` opens
-- **AND** `igor doctor` shows the refusal naming `seats/bob.yaml`, `reserve` and `50`
 - **AND** only this file's validation fails, not the configuration's, an exception to *A seat
   reserve out of range is refused*, a scenario of *A seat's reserve is a fraction of its remaining
   window*
@@ -850,15 +848,13 @@ The report of `seat:<id>:file` SHALL name the file and say it is malformed, quot
 from it. A file whose name is not a seat id names no seat, and its `roles` are not read: all such
 files share one read-cleared condition, `seats:filename`, whose report SHALL say only that a file
 under `seats/` has a name that is not a seat id. The refusal's own text, naming the offending key or
-value, SHALL be shown by the configuration's validation, and so by `igor doctor`, and by `igor
-budget`.
+value, SHALL be reported by the configuration's validation and shown by `igor budget`.
 
 #### Scenario: A file whose name is not a seat id names no seat
 
 - **WHEN** `seats/Bob_1.yaml` is present beside well-formed seat files
 - **THEN** the configuration loads, and `seats:filename` opens, its report saying a file under
   `seats/` has a name that is not a seat id, without the name
-- **AND** `igor doctor` names `seats/Bob_1.yaml`
 
 #### Scenario: `igor budget` shows a malformed file's refusal
 
@@ -955,9 +951,7 @@ saying the private key must live outside the repository.
 
 Where no `seatKey` is declared, the configuration's validation, which reads no secret, SHALL report
 each seat file that carries `encrypted_token`, naming the file. The finding SHALL NOT fail the
-configuration: Igor starts, and the seat is under `seat:<id>:decrypt`, whose report names the missing `seatKey`. `igor
-doctor` shows the finding, as `setup-check`'s *The check shows each seat-file fault that lets the
-configuration load* says.
+configuration: Igor starts, and the seat is under `seat:<id>:decrypt`, whose report names the missing `seatKey`.
 
 #### Scenario: Validation reports ciphertext with no key
 

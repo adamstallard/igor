@@ -35,9 +35,9 @@ report the match as unchecked. Where no `seatKey` is declared, `seat-budget`'s *
 ### Requirement: The check shows each seat-file fault that lets the configuration load
 
 Where the configuration loads, `igor doctor` SHALL report as a finding each fault its validation
-found in a file under `seats/`, naming the file and what is wrong, and SHALL read no key and no token
-to do so. #113's *The check invokes Igor's existing checks and validates without reading a secret*
-covers only an error that keeps the configuration from loading, which none of these faults does.
+found in a file under `seats/`. The finding SHALL name the file, say what is wrong and what fixes it,
+and say who can fix it. For these findings `igor doctor` SHALL open no key file, decrypt nothing and
+read no token's variable.
 
 #### Scenario: Two malformed seat files are both reported
 
@@ -45,16 +45,19 @@ covers only an error that keeps the configuration from loading, which none of th
   configuration loads
 - **THEN** `igor doctor` reports two findings, one naming `seats/bob.yaml` and `reserv`, the other
   naming `seats/dana.yaml`, `reserve` and `50`
+- **AND** each says that the seat's holder or the operator corrects the file in a pull request
 
 #### Scenario: A file whose name is not a seat id is reported
 
 - **WHEN** the lore repository holds `seats/Bob_1.yaml`, and the configuration loads
-- **THEN** `igor doctor` reports a finding naming `seats/Bob_1.yaml` and saying it declares no seat
+- **THEN** `igor doctor` reports a finding naming `seats/Bob_1.yaml` and saying that it declares no
+  seat, and that the seat's holder or the operator renames it in a pull request
 
 #### Scenario: A seat file with ciphertext and no `seatKey` is reported
 
 - **WHEN** `seats/bob.yaml` carries `encrypted_token`, and `igor.config.yaml` declares no `seatKey`
-- **THEN** `igor doctor` reports a finding naming `seats/bob.yaml` and the missing `seatKey`
+- **THEN** `igor doctor` reports a finding naming `seats/bob.yaml` and the missing `seatKey`, and
+  saying that the operator sets it
 
 ### Requirement: A seat file with the wrong extension is a finding
 

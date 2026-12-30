@@ -203,8 +203,8 @@ too much.
 
 The condition's report names the file and says it is malformed, and quotes nothing else from it,
 since a handoff may carry it to a public issue. The refusal's own text, which names the key or
-value at fault, goes only where the operator reads: the configuration's validation, and so `igor
-doctor`, and `igor budget`. A file whose name is not a seat id names no seat, so every such file
+value at fault, goes only where the operator reads: the configuration's validation, `igor doctor` and
+`igor budget`. A file whose name is not a seat id names no seat, so every such file
 shares one condition, `seats:filename`, and its report names none of them. Its `roles` are not
 read.
 
