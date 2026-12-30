@@ -50,10 +50,10 @@
 
 ## 4. Who may authorise
 
-- [ ] 4.1 Write access to the artifact's repository, asked of the host, through the adapter's read of
-      whether a party may write to a repository. If
-      [#140](https://github.com/adamstallard/igor/pull/140), which adds that read, has not merged,
-      add the read here
+- [ ] 4.1 An answer authorises a revert only where its author has write access to the artifact's
+      repository. Ask GitHub, with the tracker adapter's `mayWrite`, which
+      [#141](https://github.com/adamstallard/igor/pull/141) adds. If #141 has not merged, add
+      `mayWrite` as part of this change
 - [ ] 4.2 Never read from the comment, and never from configuration
 - [ ] 4.3 An answer from an account without write access authorises nothing, and the refusal stands.
       The same goes for an answer from a bot, and for one whose author's access could not be read
