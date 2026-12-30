@@ -759,10 +759,10 @@ using it and all it started, but no other, hand off their items, and keep runnin
 #### Scenario: A removal that leaves a role no seat keeps the last configuration that passed
 
 - **WHEN** a pull removes `seats/bob.yaml`, the only seat file listing `generalist`, and also
-  changes `roles/docs.md`
+  changes `roles/docs.yaml`
 - **THEN** the rest of the pull is refused, since `generalist`, left with no seat serving it, fails the checks a starting process makes
-- **AND** the process runs on the last configuration that passed with `seats/bob.yaml` taken out,
-  and without the change to `roles/docs.md`
+- **AND** the process stays on the last configuration that passed, now without `bob`, and does not
+  apply the change to `roles/docs.yaml`
 - **AND** the next pull is checked as usual
 
 #### Scenario: A removal applies even when the rest of the pull is refused
