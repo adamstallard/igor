@@ -28,10 +28,17 @@ const record = (permission: string, push: boolean) => ({
 describe('whether an account may write to a repository', () => {
   beforeEach(() => { asked.length = 0 })
 
+  // @scenario surface-adapter: An admin has write access
   it('says yes for an admin, whose permission is not called "write"', async () => {
     answer = () => record('admin', true)
     expect(await mayWrite('o/r', 'dana')).toBe(true)
     expect(asked).toEqual(['repos/o/r/collaborators/dana/permission'])
+  })
+
+  // @scenario directed-interaction: Organization membership is not authority
+  it('says no for an organization member who can only read the repository', async () => {
+    answer = () => record('read', false)
+    expect(await mayWrite('o/r', 'dana')).toBe(false)
   })
 
   it('goes by the push permission and not by the name of the role', async () => {
@@ -39,11 +46,13 @@ describe('whether an account may write to a repository', () => {
     expect(await mayWrite('o/r', 'dana')).toBe(false)
   })
 
+  // @scenario surface-adapter: An account that does not exist has no write access
   it('says no for a login that names no account', async () => {
     answer = () => { throw new FakeGhError('gh: ghost-1 is not a user (HTTP 404)', 404) }
     expect(await mayWrite('o/r', 'ghost-1')).toBe(false)
   })
 
+  // @scenario surface-adapter: A failed read is reported as a failed read
   // An answer that does not hold the permission counts as a failed read, and a failed read throws.
   it.each([
     ['a server error', () => { throw new FakeGhError('gh: HTTP 502', 502) }],
