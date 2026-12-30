@@ -389,9 +389,9 @@
   the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
   once its own problem is gone. So the mention waits, and the handoff does not link it, since a
   handoff that links a mention ends its wait. The tests in *What counts as a problem on the Igor's
-  side* name no cause, so a cause that another change adds needs no edit here. The three
-  tests limit repeated runs differently. While a cause that holds mentions lasts, such as the lack of
-  a seat, no new run starts for the mention. A fault with a cure key ends the wait at the
+  side* name no cause, so a cause that another change adds needs no edit here. What
+  limits repeated runs depends on the kind of cause. While a cause that holds mentions lasts, such as the lack of
+  a seat, no new run starts for the mention. A seat whose file was removed is offered to no later run. A fault with a cure key ends the wait at the
   mention's third failed try, as *A mention's third run ended by a fault ends its wait* says. A rule
   that has a run started over sets its own limit.
   `work-triage` treats items the same way as mentions that ask for work: it does not suppress an item

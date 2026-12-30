@@ -1,7 +1,6 @@
 Builds on: directed-interaction (adamstallard/igor#140)
 
-In the order the open changes archive in, `directed-interaction` is archived immediately before
-this change. This change's text is checked on top of `directed-interaction` and of every change
+In the order the open changes archive in, `directed-interaction` is archived before this change. This change's text is checked on top of `directed-interaction` and of every change
 that `directed-interaction`'s own `Builds on:` lines name, so it must agree with those too. Under
 `directed-interaction` an Igor answers a mention and acts on nothing the mention asks; this change
 lets a mention get work. Each requirement in this change's spec files names the
@@ -79,7 +78,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
   Asking about ambiguity is the existing hand-back phrased as a question rather than a new path: an item the
   worker cannot act on already produces a message carrying its own account of why. The
   deferral record already supplies the waiting: a handed-back item stays quiet until something
-  `work-triage` names lifts the hold, such as a reply or an edit.
+  `work-triage` names lifts the hold, such as a reply from someone with write access.
 
 ## Capabilities
 

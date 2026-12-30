@@ -96,10 +96,11 @@ its own live runs before starting one for a mention* has it check its runs.
 
 ### Requirement: Work a mention gets is claimed first
 
-A run doing work for a mention, such as acting on an option, SHALL first take a claim on the
-item the work is for, which for an artifact the Igor authored is the item that artifact is for, as *Work on an
-Igor's own artifact claims the item the artifact is for* says.
-Where a claim this requires cannot be taken, the mention SHALL get only an answer.
+A run doing work for a mention, such as acting on an option, SHALL first take a claim on the item the
+work is for. For work on an artifact the Igor authored, *Work on an Igor's own artifact claims the
+item the artifact is for* says which item that is. Where the tracker gives no answer to the claim,
+the Igor SHALL post nothing, the mention SHALL wait, and a later cycle SHALL try again. Where the
+claim fails in any other way, the mention SHALL get only an answer.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -113,6 +114,13 @@ Where a claim this requires cannot be taken, the mention SHALL get only an answe
 - **WHEN** someone with write access asks the Igor to fix an open issue, and the claim on it
   cannot be taken because another Igor claimed it first
 - **THEN** the Igor answers the mention and does no work
+
+#### Scenario: A claim the tracker did not answer is tried again
+
+- **WHEN** triage gives a mention a pickup, and its claim fails because the tracker answers with a
+  server error
+- **THEN** nothing is posted, the mention waits with its verdict, and a later cycle tries the claim
+  again, even where `conversation_share` is 0
 
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
@@ -168,8 +176,8 @@ only where a person moves one of them afterwards, as by transferring the issue.
 A mention's pickup, a `work-claiming` pickup that a mention starts to do the work of an open issue,
 SHALL NOT count as answering: its run spends as any pickup does, and may start while
 `conversation_share` is spent or 0. Every other run a mention starts, such as one acting on an
-option, is answering: *Conversation is bounded by budget, not by a count of exchanges* SHALL apply to
-it as to an answer-only run, and its execution-log row SHALL be marked as answering.
+option, is answering: *Conversation is bounded by budget, not by a count of exchanges* and *One
+requester's answers are bounded by spend* SHALL apply to it as to an answer-only run.
 
 #### Scenario: Work on an open issue is not answering
 
@@ -179,7 +187,14 @@ it as to an answer-only run, and its execution-log row SHALL be marked as answer
 #### Scenario: Work on the Igor's own pull request is answering
 
 - **WHEN** a mention gets the Igor to act on a chosen option on its own pull request
-- **THEN** that run's spend counts against `conversation_share`
+- **THEN** that run's spend counts against `conversation_share`, and its execution-log row is marked
+  as answering
+
+#### Scenario: A requester whose part is spent waits to have an option acted on
+
+- **WHEN** a person chooses an option on the Igor's pull request, triage gives the mention that work,
+  and on every seat the role can spend, runs answering that person have used the person's part
+- **THEN** no run starts for the mention until the person's part has room again
 
 ### Requirement: A mention's pickup is not held for a spent share
 
@@ -445,18 +460,18 @@ SHALL hand the mention on to a new run.
 
 ### Requirement: What counts as a problem on the Igor's side
 
-A problem SHALL count as on the Igor's side where it has a cure key, the key by
-which `stuck-conditions` opens a condition for a fault; where *A held mention is held for the
-highest-ranked of its causes* would hold a mention for it, whatever item the mention is on; or where
-the rule that ends the run leaves its work to be started over by another run. No other problem SHALL
-count, and neither SHALL a person's stop.
+A problem that ends a run SHALL count as on the Igor's side where it has a cure key, the key by which
+`stuck-conditions` opens a condition for a fault; where *How an answer-only run ends* leaves a
+mention waiting after such a problem; where *A held mention is held for the highest-ranked of its
+causes* would hold a mention on any item for it; or where the rule that ended the run has the run's
+work started over. No other problem SHALL count, and neither SHALL a person's stop.
 
 #### Scenario: A cause these tests do not name is sorted by them
 
 - **WHEN** a pickup a mention started ends because its seat was removed from the role while it ran,
-  and the role has no other seat
-- **THEN** the problem counts as on the Igor's side, since the lack of a seat holds a mention on any
-  item, and the mention waits
+  and the role has another seat
+- **THEN** the problem counts as on the Igor's side, since *How an answer-only run
+  ends* leaves a mention waiting when its seat's file is removed, and a new pickup starts for the mention on the other seat
 
 #### Scenario: A stop on the item is not on the Igor's side
 

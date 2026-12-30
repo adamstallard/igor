@@ -15,7 +15,7 @@
       1.4 says, nobody but the Igor holds or is assigned. It gets work only where triage then gives
       it work.
       Claim the work first, on the item the work is for, except filing an issue (4.2), which
-      needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
+      needs the same conditions but takes no claim. Elsewhere, and where the claim fails other than for want of the tracker's answer (1.4), the mention gets
       `directed-interaction`'s answer where the role may comment, and nothing where it may not.
       Where the role lacks `issue` in `allow`, give its triage no filing verdict to choose (4.6).
       Where the artifact is for no item, or is in another repository than the item it is for, give the
@@ -26,8 +26,9 @@
       candidate, and keeps triage's held and closed skips and the deferral gate, which it meets after
       the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on an
       item the gate holds gets only an answer. For a mention on the Igor's open pull request, use
-      `handoffHolds` (`src/loop.ts`), the test #290 adds for an item whose open pull request needs an
-      update: only an unanswered handoff posted after the pull request was opened holds the item (*Only a later handoff holds a request on the Igor's pull request*). Of triage's skips, a mention that may get work gets past only the
+      `catchUpStanding` (`src/answers.ts`), the test #141 has for an item whose open pull request
+      needs an update: only an unanswered handoff posted after the pull request was opened holds the
+      item (*Only a later handoff holds a request on the Igor's pull request*). Of triage's skips, a mention that may get work gets past only the
       in-flight skip, and only where discovery's item would pass it, or where the mention is on the
       Igor's own open pull request and that pull request is the only work in flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
@@ -42,7 +43,9 @@
 - [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
       first; filing an issue takes none (4.2). On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
-      needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
+      needs that claim too, and the artifact itself holds no claim. Where the tracker gives no answer to the claim
+      (`unanswered` in `src/loop.ts`), post nothing and keep the mention waiting with its verdict
+      (2.2), whatever `conversation_share` is. Where the claim fails in any other way, answer only
 - [ ] 1.4a Give a run doing work for a mention the mention's words, cut to 8,000 characters and
       passed through `defused` (`src/comments.ts`, the module #290 builds) as
       `directed-interaction`'s task 3.3i passes an answer-only run's, inside the `<item>` block and
@@ -84,8 +87,9 @@
       Before the table, test whether what ended the run is on the Igor's side (*What counts as a
       problem on the Igor's side*): the run published nothing although its `cures`, the cure keys of
       the faults it met (`src/loop.ts`), is not empty; or the run ended for want of budget
-      or a seat; a condition's stop ended it, or a failed read for one; or the rule that ended it
-      leaves it to be started over, as `follow-the-two-gate-workflow` (#150) has a run that waited
+      or a seat; its seat's file was removed; a condition's stop ended it; the run ended because the
+      Igor could not read whether a stop holds; or the rule that ended the run
+      has it started over, as `follow-the-two-gate-workflow` (#150) has a run that waited
       too long for a seat. Write this as one function that returns yes or no, so that a change adding a cause edits
       only it. On yes, post no reply, leave the mention out of any handoff, and record it waiting.
       `work-triage` already keeps an item handed back for such a cause out of the deferral record, so
@@ -150,8 +154,8 @@
 
 - [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
       answering: its run spends as any pickup does and starts with the share spent or at 0. A run
-      acting on a chosen option is answering, so mark its row and hold it to the share as an answer-only
-      run; filing an issue spends nothing beyond its triage call (4.2). With
+      acting on a chosen option is answering, so mark its row as answering, and start it only where
+      `conversation_share` and its requester's `requester_share` have room, as for an answer-only run; filing an issue spends nothing beyond its triage call (4.2). With
       `conversation_share` at 0, a mention may still start a pickup, and one held back for a seat
       or a pause still waits, as `directed-interaction`'s task 1.1 keeps waiting mentions. It waits
       until triage judges it, and then, given a pickup, until that run starts; no reply
@@ -178,11 +182,12 @@
       With the share at 0, count the call only toward the role's budget, as any candidate's triage
       counts. Test all four: a call counted toward the share and the part, a mention waiting on a
       spent share, one waiting on a spent part, and `conversation_share` at 0
-- [ ] 2.4 Where a discovery source and the mentions source return the same item and the mention's
-      candidate gets a verdict whose work claims the item, a pickup or work on the Igor's own
-      artifact, leave discovery's copy untriaged, holding its watermark
-      back, until a run for the mention claims the item; under any other verdict or skip, triage
-      discovery's copy on its own
+- [ ] 2.4 Where a cycle considers one item both as a mention's candidate and as discovery's copy,
+      from a source's query or by any other way the cycle finds items, and the mention has a verdict,
+      new or kept, whose work claims the item, a pickup or work on the Igor's own artifact, count the
+      copy as decided in that cycle: make no model call for it, and let its source's watermark pass
+      it. Otherwise triage the copy on its own. Test each scenario of *Discovery's copy of an
+      item follows the mention's verdict*
 
 ## 3. The record
 
@@ -319,13 +324,15 @@
 
 ## 7. Archiving
 
-- [ ] 7.1 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
-      `allow` names only actions from a closed vocabulary*. This change adds `issue` to that same
-      requirement. `lore-from-corrections` comes after this change in the order the open changes archive in, and
-      its `MODIFIED` copy replaces the whole requirement when it archives, so that copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Adding both to that copy is `lore-from-corrections`' work: issue #267 tracks `lore-from-corrections`, and lists the addition among
-      what `lore-from-corrections` must do before `lore-from-corrections` archives. When archiving
-      this change, check whether that copy carries both; where it lacks either, tick this task with
-      a pointer to issue #267, which holds the work from then on
+- [ ] 7.1 `lore-from-corrections`, another open change, adds `propose-lore` to `role-config`'s *A role's
+      `allow` names only actions from a closed vocabulary*, the requirement this change adds `issue`
+      to. Each change's `MODIFIED` copy replaces the whole requirement when it archives, so the copy
+      that archives second must carry both actions, with both changes' scenarios. When archiving this
+      change after `lore-from-corrections`, add `propose-lore`, what that change's copy says of it, and
+      that change's scenarios to this change's copy. When archiving this change first, check that the copy in `lore-from-corrections` carries
+      `issue` and the scenario *Opening an issue is an action a role may list*, and where it lacks
+      either, tick this task and write beside it a pointer to issue #267, which tracks
+      `lore-from-corrections` and lists the addition, since the rest is that change's work
 - [ ] 7.2 On archiving, move `model/` to `openspec/specs/directed-interaction/model/mention-work/`,
       point `.github/workflows/tla-mention-work.yml` there, both its path filters and its working
       directory, and repoint every link in `openspec/specs/directed-interaction/decisions.md` and
