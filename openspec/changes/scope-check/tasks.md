@@ -22,13 +22,14 @@
       #175 reads files the worker wrote. `archive` under `openspec/changes/` is not a change
 - [ ] 1.4 Count a carried path as named when its file name has the same non-empty stem as a file
       named as a file in 1.1 or 1.3
-- [ ] 1.5 Compare every path `carried` returns, written and removed, on the new-pull-request path
-      and on gate two's push. A resolution and a revision are not checked
-- [ ] 1.6 For a `two-gate` role (after `follow-the-two-gate-workflow`, #150, ships): at gate one,
-      the named set is the one change directory the artifact adds; with none or more than one,
-      the result is not checked. At gate two, add to the item's named set each change directory
+- [ ] 1.5 Compare every path `carried` returns, written and removed, where a run opens a new pull request
+      and on phase two's push, there over every commit it pushes: the worker's, a fix round's and the archive's. A resolution and a revision are not checked
+- [ ] 1.6 For a `two-phase` role (after `follow-the-two-gate-workflow`, #150, ships): at phase one,
+      the named set is the one change directory the artifact adds and each
+      `openspec/specs/<capability>/decisions.md`; with no such directory, or more than one,
+      the result is not checked. At phase two, add to the item's named set each change directory
       the pull request's diff held before the worker ran, the paths its scope files name as in
-      1.3, and their stems as in 1.4
+      1.3, each file sharing a stem with a file they name as in 1.4, and the paths of the commit that archives the change (#150's task 9.3)
 - [ ] 1.7 On a push that is not checked, read the pull request's latest scope result from
       `executions.ndjson`, for the body only; record no new result
 
@@ -38,8 +39,9 @@
       #190's task 2.1 gives, including the earlier-push form for a push that is not checked.
       Write nothing else into the body
 - [ ] 2.2 The execution row gains `scope: { checked: boolean, basis, reason, change, compared:
-      number, outside: string[] }`: `basis` is `issue`, `gate-one` or `gate-two`; `reason` names
-      why it was not checked; `change` is gate one's change directory; `compared` is how many
+      number, outside: string[] }`: `basis` says what the paths were compared with: `issue` for a one-phase
+      role's pull request, `phase-one` or `phase-two` for those phases' rules; `reason` names
+      why it was not checked; `change` is phase one's change directory; `compared` is how many
       paths were compared. With these, the table after a later push that is not checked can
       state the same result again
 

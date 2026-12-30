@@ -24,8 +24,8 @@
    test. A failing
    test is evidence the change is wrong; an unnamed path is often only evidence that the issue was
    written briefly.
-6. **A new pull request is checked. Of the pushes onto an existing pull request, only gate two's
-   is checked, under the two-gate workflow (below); a resolution, or a revision answering a
+6. **A new pull request is checked. Of the pushes onto an existing pull request, only phase two's
+   is checked, under the two-phase workflow (below); a resolution, or a revision answering a
    change request, is not.** A resolution brings the base branch into an existing pull request, so it carries the base's
    changes, which no item names. Rejected: checking resolutions too, which would flag every path
    the base brought in. A push that is not checked leaves the last checked result in force, and a
@@ -38,31 +38,34 @@
    puts `openspec/specs/task-execution/` in scope, plus any file, directory or glob its files name.
    A capability those files mention adds nothing more, and `openspec/changes/archive/` is no
    change. The files read are a capability's `spec.md` and `decisions.md`, and a change's
-   `proposal.md`, `tasks.md`, `design.md` and spec deltas, the same set at gate two. They are read
+   `proposal.md`, `tasks.md`, `design.md` and spec deltas, and so are those of the change approved at phase one. They are read
    before the worker runs, so a worker cannot widen its own scope by editing them. Specs rarely
    name a source file, but a decision record's `Paths:` lines do, so naming a capability brings
    in the source its record governs. spec-check fails on a `Paths:` entry the tree lacks, which
    keeps those lines current. Rejected: a separate table mapping each capability to source paths. Nothing would keep it
    current, and a stale table hides exactly the paths it forgot.
 
-**Decided: the check understands both gates of the two-gate workflow**
+**Decided: the check understands both phases of the two-phase workflow**
 (`follow-the-two-gate-workflow`, #150; this part applies only once that change ships):
 
-- **Gate one** expects only the pull request's own change directory under `openspec/changes/`.
-  Anything else is flagged, even a path the issue names: gate one publishes a specification, and
-  a path outside that specification's directory is not what gate one is for. *Rejected:*
-  checking gate one against what the issue names, which flags every spec pull request, since
-  no issue can name a change directory before it exists.
-- **Gate two's** push onto that pull request is checked against what the issue names plus what
+- **Phase one** expects only the pull request's own change directory under `openspec/changes/`,
+  and decision records, `openspec/specs/<capability>/decisions.md`. #150 has phase one publish both
+  and nothing outside `openspec/changes/` and the decision records. So the paths this flags are
+  those of other changes, even where the issue names them. *Rejected:*
+  checking phase one against what the issue names, which flags every spec pull request, since
+  an issue is written before the change directory exists and rarely names it.
+- **Phase two's** push onto that pull request is checked against what the issue names plus what
   the approved change names. The approved change is the specification a reviewer approved at
-  gate one. It names its directory, the paths its files name (decision 7), and files sharing
-  those named files' stems. Decision 6 says which other pushes are checked. *Rejected:* leaving
-  gate two unchecked, which leaves the implementation, the push most likely to stray, with no
+  phase one. It names its directory, the paths its files name (decision 7), and files sharing
+  those named files' stems. The paths of the commit that archives the change are in scope too, since
+  #150 has phase two make that commit. No other push onto the pull request is checked (decision 6). *Rejected:* leaving
+  phase two unchecked, which leaves the implementation, the push most likely to stray, with no
   scope check at all.
 
 **Also decided:**
 
-- The pull request's own change is the one directory the gate-one artifact adds. An artifact
+- The pull request's own change is the one directory the phase-one artifact adds directly under
+  `openspec/changes/`. An artifact
   that adds none, or more than one, is reported as not checked rather than guessed at.
   *Rejected:* taking every change directory the artifact touches as its own, which would never
   flag a spec pull request that edits someone else's change.
@@ -85,8 +88,8 @@ of the comparison: `Candidate.paths`, read from the item's text by `extractPaths
 
 - The loop compares every path the artifact carries with the paths the item names, and with what
   any OpenSpec capability or change the item names points at, before opening a new pull request.
-- Under the two-gate workflow, gate one's new pull request is compared with its own change
-  directory instead. Gate two's push onto that pull request is compared with the issue and the
+- Under the two-phase workflow, phase one's new pull request is compared with its own change
+  directory and the decision records instead. Phase two's push onto that pull request is compared with the issue and the
   approved change, before it is published.
 - The pull request body states the result after the worker's summary, outside the summary's
   length limit, where `review-evidence` (#190) places it.
@@ -101,22 +104,23 @@ None.
 
 ### Modified Capabilities
 
-- `task-execution`: twelve added requirements:
+- `task-execution`: fourteen added requirements:
   - the comparison itself, *A pull request states which changed paths its item does not name*;
   - three for what counts as named: by the item's text, through a named capability or change, and
     by stem;
   - where the result is stated, and that it never blocks publishing;
   - two for pushes onto a pull request: which are checked, and what #190's evidence table states
     when no result is recorded;
-  - three for the two-gate workflow: gate one, gate two, and when gate two is not checked;
+  - five for the two-phase workflow: phase one, which change is a phase-one pull request's own,
+    phase two, the archive phase two makes, and when phase two is not checked;
   - that the files read for scope follow no link, as #175 requires of files the worker wrote.
 
 ## Overlaps
 
 - **Which paths an artifact carries** is governed by open changes `carry-only-what-happened`
   (PR #125) and `carry-what-a-tree-holds` (PR #137). This check compares whatever paths the artifact
-  carries. A new pull request and gate two's push carry only what the worker changed, since only
-  a resolution merges the base in. A resolution can also carry what the base changed, such as a submodule the base
+  carries, which can lack a path the worker changed: #150's phase one leaves out each one outside
+  the specification. A resolution merges the base in, so it can also carry paths the base changed, such as a submodule the base
   moved (#137's *A submodule carried through a resolution*), and this change never checks a
   resolution.
 - **Where the result appears** is `review-evidence` (PR #190): this result fills the scope part of
@@ -131,13 +135,13 @@ None.
 - **`signed-publishing`** (PR #153) has a model step write and sign the description. The result
   is assembled by the code, so it sits in #190's evidence section, after the marker
   `<!-- igor:evidence -->` that ends the signed description.
-- **`follow-the-two-gate-workflow`** (PR #150) defines the gates this check follows. Without it,
-  every role is checked as a one-gate role.
+- **`follow-the-two-gate-workflow`** (PR #150) defines the phases this check follows. Without it,
+  every role is checked as a one-phase role.
 
 ## Impact
 
 - `src/execute.ts`: the comparison, the scope part of the Files changed row, and a field on the
-  execution row; and, for a `two-gate` role, reading which gate is running, as #150 determines
+  execution row; and, for a `two-phase` role, reading which phase is running, as #150 determines
   it.
 - No change to what is published, to draft status, or to the rule that a person approves every
   Igor pull request.

@@ -8,10 +8,10 @@ The decisions behind this change are in the proposal's *Decisions for the review
   its files name* counts a capability or change as named when the item contains its directory
   name as a whole word. It does not say whether a hyphen ends a word. With capabilities `budget`
   and `budget-pacing`, an item that writes `budget-pacing` may or may not also name `budget`.
-- **Should a gate-two revision, or a resolution's own edits, be checked?** Only gate two's push is
-  checked, so a revision answering a change request at gate two can add a path nothing names, and
+- **Should a phase-two revision, or a resolution's own edits, be checked?** Of the pushes onto an
+  open pull request, only phase two's implementation push is checked, so a revision answering a change request at phase two can add a path nothing names, and
   #190 keeps `review: skim` on the last checked push's result. Such a revision can carry source
-  code, since #150 lets a gate-two revision touch `src/`. Resolutions go unchecked because they
+  code, since #150 lets a phase-two revision touch `src/`. Resolutions go unchecked because they
   carry what the base changed, but #190, when it measures a run's size for its label, already
   counts only what a resolution itself changed and leaves out what the base brought in. Checking
   revisions and a resolution's own edits would close the gap; it is a change to decision 6.

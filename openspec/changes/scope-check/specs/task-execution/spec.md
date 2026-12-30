@@ -6,11 +6,11 @@ Before opening a new pull request, execution SHALL compare every path the artifa
 or removed, with the paths its item names, using only the rules of *What an item names* and no
 model call, and SHALL state the result in the pull request body and the run's record: **in scope**
 (every carried path is named), **outside** (each unnamed path listed), or **not checked**, with its
-reason (the item names nothing, or a reason the two-gate requirements add).
+reason (the item names nothing, or a reason the two-phase requirements add).
 
 #### Scenario: An item that names nothing
 
-- **WHEN** a role not under the two-gate workflow works an issue whose title and body name no
+- **WHEN** a role not under the two-phase workflow works an issue whose title and body name no
   path, directory, glob, capability or change
 - **THEN** the pull request states that scope was not checked, and lists no path as outside
 
@@ -40,7 +40,7 @@ first segment), names nothing. Nor do the item's comments or the role's `lane.pa
 
 #### Scenario: A file name with no slash names nothing
 
-- **WHEN** a role not under the two-gate workflow works an issue whose body names `README.md` and
+- **WHEN** a role not under the two-phase workflow works an issue whose body names `README.md` and
   nothing else, and the artifact changes `README.md`
 - **THEN** scope is not checked, because the item names nothing
 
@@ -131,9 +131,9 @@ to review it.
 
 ### Requirement: A push that is not checked keeps the last scope result
 
-Of pushes onto a pull request, only gate two's implementation push SHALL be checked. Any other,
+Of pushes onto a pull request, only phase two's implementation push SHALL be checked. Any other,
 such as a resolution (a push that merges the base branch in) or a revision answering a change
-request at either gate, records no scope result, leaving the last in force. The evidence table built after it states the pull request's last
+request at either phase, records no scope result, leaving the last in force. The evidence table built after such a push states the pull request's last
 recorded result, marked as an earlier push's, or, where none is recorded, what *With no scope
 result recorded, the table says so* requires.
 
@@ -147,7 +147,7 @@ result recorded, the table says so* requires.
 
 #### Scenario: A revision is not checked
 
-- **WHEN** a gate-one revision answering a change request is pushed onto the pull request
+- **WHEN** a phase-one revision answering a change request is pushed onto the pull request
 - **THEN** the run records no scope result, and the pull request's last result stays in force
 
 ### Requirement: With no scope result recorded, the table says so
@@ -165,75 +165,100 @@ checked, because it cannot tell those two causes apart.
   recorded
 - **AND** it does not state that no push was checked
 
-### Requirement: Under the two-gate workflow, scope follows the gate
+### Requirement: Under the two-phase workflow, scope follows the phase
 
-For a role whose effective `workflow` setting is `two-gate` (#150's
-`follow-the-two-gate-workflow`), each gate SHALL be checked against what it is expected to
-change. At gate one, only paths in the pull request's own change are named, whatever the item
-names: the one directory directly under `openspec/changes/`, other than
-`archive`, that the artifact adds and the base lacks. With none or several, scope SHALL
-be not checked, and the result says which.
+For a role whose effective `workflow` setting is `two-phase` (#150's
+`follow-the-two-gate-workflow`), each phase SHALL be checked against what it is expected to
+change. At phase one, only two kinds of path count as named, whatever the item says: a path in the pull
+request's own change, and a decision record, `openspec/specs/<capability>/decisions.md`, which #150's
+*A decision record counts as a path under the specification path* has phase one publish too.
 
-#### Scenario: Gate one's own change is in scope
+#### Scenario: Phase one's own change is in scope
 
-- **WHEN** a gate-one artifact adds `openspec/changes/rate-limits/proposal.md` and
+- **WHEN** a phase-one artifact adds `openspec/changes/rate-limits/proposal.md` and
   `openspec/changes/rate-limits/specs/api/spec.md`
 - **THEN** both paths are in scope
 
-#### Scenario: Gate one flags another change's files
+#### Scenario: Phase one flags another change's files
 
-- **WHEN** a gate-one artifact adds `openspec/changes/rate-limits/` and also edits
+- **WHEN** a phase-one artifact adds `openspec/changes/rate-limits/` and also edits
   `openspec/changes/budget-pacing/tasks.md`, which the issue names
 - **THEN** `openspec/changes/budget-pacing/tasks.md` is outside
 
-#### Scenario: Gate one checks its own change even when the item names nothing
+#### Scenario: Phase one checks its own change even when the item names nothing
 
-- **WHEN** an issue names nothing, and a gate-one artifact adds
-  `openspec/changes/rate-limits/proposal.md` and changes `src/auth.ts`
-- **THEN** the proposal is in scope and `src/auth.ts` is outside
+- **WHEN** an issue names nothing, and a phase-one artifact adds
+  `openspec/changes/rate-limits/proposal.md` and changes `openspec/changes/budget-pacing/tasks.md`
+- **THEN** the proposal is in scope, and `openspec/changes/budget-pacing/tasks.md` is outside
 
-#### Scenario: Gate one with no change directory, or several
+#### Scenario: Phase one's decision record is in scope
 
-- **WHEN** a gate-one artifact adds no directory under `openspec/changes/`, or adds two
+- **WHEN** a phase-one artifact adds `openspec/changes/rate-limits/` and edits
+  `openspec/specs/task-execution/decisions.md`, which the issue does not name
+- **THEN** every path is in scope
+
+### Requirement: A phase-one pull request's own change is the one directory it adds
+
+A phase-one pull request's own change SHALL be the one directory directly under
+`openspec/changes/`, other than `archive`, that the artifact adds and the base lacks. With none or
+several, scope SHALL be not checked, and the result says which.
+
+#### Scenario: Phase one with no change directory, or several
+
+- **WHEN** a phase-one artifact adds no directory under `openspec/changes/`, or adds two
 - **THEN** scope is not checked, and the result says whether none or several were added
 
-### Requirement: Gate two is checked against the item and the approved change
+### Requirement: Phase two is checked against the item and the approved change
 
-Gate two's push SHALL be checked before it is published, comparing every path it carries with what
+Phase two's push SHALL be checked before it is published, comparing every path its commits carry with what
 the item and the approved change name. The approved change is every change directory the pull
-request's diff held before gate two's worker ran, all of them where there are several. Each names:
+request's diff held before phase two's worker ran, however many there are. Each directory names:
 every path in it; every path its scope files name, as *Naming a capability or change names what its
 files name* defines them; and every file sharing a stem with a file its scope files name as a file.
 
-#### Scenario: Gate two is checked against the approved change
+#### Scenario: Phase two is checked against the approved change
 
-- **WHEN** the approved change's `tasks.md` names `src/budget.ts`, and gate two's push changes
+- **WHEN** the approved change's `tasks.md` names `src/budget.ts`, and phase two's push changes
   `src/budget.ts`, `test/budget.test.ts` and `src/auth.ts`, none of which the issue names
 - **THEN** `src/auth.ts` is outside, and the other two are in scope
 
-### Requirement: At gate two, scope is not checked only when nothing is named
+### Requirement: The archive phase two makes is in scope
 
-At gate two, an item that names nothing SHALL NOT make the result not checked, because the approved
-change is still compared. Where the pull request's diff held no change directory before gate two's
+At phase two, the paths of the commit in which the run archives its change (#150's *The archive is
+a second step, after the consistency read*) SHALL be named: those under `openspec/changes/archive/`,
+and the files under `openspec/specs/` that the archive updates.
+
+#### Scenario: A phase two that archives its change flags none of the archive
+
+- **WHEN** phase two implements the approved change `rate-limits` and archives it, and the archive
+  updates `openspec/specs/api/spec.md`, which neither the issue nor the change names
+- **THEN** `openspec/specs/api/spec.md` and every path under `openspec/changes/archive/` that the
+  commit adds are in scope
+
+### Requirement: At phase two, scope is not checked only when nothing is named
+
+At phase two, scope SHALL be checked even where the item names nothing, because the approved
+change is still compared. Where the pull request's diff held no change directory before phase two's
 worker ran, so the approved change names nothing, and the item names nothing too, the result is not
-checked. Gate two's result is stated and recorded as for a new pull request.
+checked. Phase two's result is recorded as for a new pull request, and
+stated wherever #190 rebuilds the evidence table.
 
-#### Scenario: Gate two with an item that names nothing
+#### Scenario: Phase two with an item that names nothing
 
 - **WHEN** an issue names nothing, and the approved change's `tasks.md` names `src/budget.ts`
-- **AND** gate two's push changes `src/budget.ts` and `src/auth.ts`
+- **AND** phase two's push changes `src/budget.ts` and `src/auth.ts`
 - **THEN** scope is checked, not reported as not checked because the item names nothing
 - **AND** `src/auth.ts` is outside, and `src/budget.ts` is in scope
 
-#### Scenario: Gate two with nothing named
+#### Scenario: Phase two with nothing named
 
 - **WHEN** an issue names nothing, and the pull request's diff held no change directory before
-  gate two's worker ran, so the approved change names nothing
-- **THEN** gate two's push is reported as not checked, because nothing is named
+  phase two's worker ran, so the approved change names nothing
+- **THEN** phase two's push is reported as not checked, because nothing is named
 
-#### Scenario: Gate two's result is recorded like a new pull request's
+#### Scenario: Phase two's result is recorded like a new pull request's
 
-- **WHEN** gate two's push is checked and finds `src/auth.ts` outside
+- **WHEN** phase two's push is checked and finds `src/auth.ts` outside
 - **THEN** the run's row in `executions.ndjson` records that scope was checked and that
   `src/auth.ts` is outside, and the Files changed row states it
 
