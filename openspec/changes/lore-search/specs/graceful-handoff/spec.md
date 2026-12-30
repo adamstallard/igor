@@ -28,6 +28,20 @@ stand before the comment's first line.
 - **WHEN** an Igor posts a claim comment on an item whose text quotes `<!-- igor:handback -->`
 - **THEN** the comment's first line is not the marker
 
+### Requirement: A handoff that answers a mention names it on its second line
+
+Where a handoff answers a mention, its second line SHALL be the line that opens every other reply to a
+mention, `In reply to <the mention's link>`. That handoff SHALL count as the Igor's reply
+to the mention, under `directed-interaction`'s *An answered mention is not answered again*.
+
+#### Scenario: A handoff that answers a mention is counted as its reply
+
+- **WHEN** the run that a mention started hands the item off, its handoff answers the mention, and a later
+  cycle reads the item
+- **THEN** the handoff's first line is `<!-- igor:handback -->` and its second is `In reply to` and the
+  mention's link
+- **AND** the later cycle starts no run for the mention
+
 ### Requirement: A handoff declares its questions in three regions
 
 Each `?` in a handoff, except one inside an `http://` or `https://` URL, SHALL sit in a list item

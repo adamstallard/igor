@@ -176,8 +176,12 @@
 ## 4. The handback
 
 - [ ] 4.1 `composeHandoff` (`src/handoff.ts`) starts every handoff with the marker line, which
-      no other comment the Igor posts starts with. Tests for *Every handoff comment starts with
-      igor's handback marker*
+      no other comment the Igor posts starts with. Where the handoff answers a mention, build
+      its text with `replyTo` (`src/mentions.ts`) and then put the marker line above the result. `replyTo`
+      breaks up every HTML comment in the text passed to it, so a marker passed in would be lost.
+      `repliesTo` (also in `src/mentions.ts`) looks for the `In reply to` line only on a comment's first
+      line, so have it skip a first line that is the marker. Tests for *Every handoff comment starts with
+      igor's handback marker* and *A handoff that answers a mention names it on its second line*
 - [ ] 4.2 A handoff's questions sit in the three regions, each with its concerns line,
       person-required line and tag line, and a held-back question is not stated. Tests for each
       scenario of the `graceful-handoff` requirements from *A handoff declares its questions in
