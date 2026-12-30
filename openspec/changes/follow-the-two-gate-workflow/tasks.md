@@ -104,7 +104,7 @@ Code is cited by file and name; line numbers drift.
       one with a change request, and 13.15 one whose read is due
 - [ ] 5.3 `planCycle` finds these by scanning every result, next to the catch-up scan
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
-      (`src/loop.ts`), carrying whether they are to be revised or implemented. An item goes into it even where a
+      (`src/loop.ts`), carrying whether they are to be revised or implemented. An item that belongs in `toResume`, in `toCatchUp` or in the build of 10.2 goes there even where a
       mention that waits has a verdict for work on that item, though task 2.4 of #257's change has the
       cycle pass over the same item as discovery returned it (*A mention's verdict does not hold back a resume*, `work-triage`, with a
       test for its scenario). A conflicting
@@ -285,7 +285,7 @@ Code is cited by file and name; line numbers drift.
       ```
 
       Build this after #290's code is on `main`. Tests for each scenario of *The review that
-      starts a run outranks an earlier no*. *Steps after the worker are not told to stop at a no*: the
+      starts a run outranks an earlier no* and *A marked no after the review still counts*. *Steps after the worker are not told to stop at a no*: the
       system prompt of a fix round (13.14) and of the archive step (9.3) leaves out #290's sentence that has
       the worker make no edits where the answers say not to go ahead, and the sentence on the
       exception that follows it, in #290's wording and in this task's. #290's code already leaves out
@@ -543,11 +543,12 @@ Code is cited by file and name; line numbers drift.
       finish); a failed write of the record stops the push, so no push goes without one. A late finish and a read-due
       resume are acts of their own that take up no run
 - [ ] 12.6 `docs/deployment.md`, in the table of symptoms: the row "an item was claimed and nothing
-      happened" says that every path that holds a claim posts before releasing. Replace the row with this
-      one, which may be reworded:
+      happened" says that every path that holds a claim posts before releasing. Keep the causes that other
+      changes have added to the row before this task is built, such as #242's (its task 8.4), replace what the row still says
+      of every path, and add this cause, which may be reworded:
 
       ```text
-      | an item was claimed and nothing happened | for a role with `workflow: two-phase`, the run ended before it could publish, for a cause that clears without a person, such as a spent seat. It gave its claim back without a comment, and a later run starts the item over. For any other role, every run that holds a claim posts before it gives the claim back, so a claim given back with no comment is a bug |
+      A run of a role with `workflow: two-phase` that ends before it could publish can give its claim back without a comment, and a later run starts the item over. Where the cause was a spent seat, it clears by itself. Where the cause was that spec-check's script or `openspec` is missing, somebody has to install the missing one; after a few such runs, `igor conditions` lists a condition that says so.
       ```
 
 - [ ] 12.7 `docs/architecture.md` §6.7.2, the paragraph that opens "Age is the only safe signal": it
@@ -942,7 +943,7 @@ Code is cited by file and name; line numbers drift.
       two-phase pull request at phase one (by 13.25's phase test), `runItem` publishes the run's work through the phase-one path filter of
       6.2, runs the read of 13.10, then posts the reply to the mention, which names each dropped path. It never starts phase two. The mention's run takes every step in its process; where it ends without
       publishing (13.59), it posts no reply, and #140's mentions source offers the mention again
-      as unanswered. Build this after #257's code is on `main`. Tests for the
+      as unanswered, save where 13.72 has the run hand the item off, which answers the mention. Build this after #257's code is on `main`. Tests for the
       scenarios of the requirements this task names
 - [ ] 13.32 *A fix round answers again whether every requirement is met*:
       the loop parses the answer line of task 14.5 from the worker's final message; the fix round's
@@ -1166,7 +1167,7 @@ Code is cited by file and name; line numbers drift.
       exists and runs `openspec --version` against the minimum 15.1 holds as a constant, reading
       nothing of the script's output. A failed check before a call takes 13.11's path; a passing
       check at a cycle's start appends the `check` row with `met: false` that 13.26 reads as the clear. The report of
-      13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.36 and 13.49. Tests for the scenarios of these requirements
+      13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.49 and 13.72, and give each handoff that answers a mention there the opening line that section 14 describes. Tests for the scenarios of these requirements
 - [ ] 13.30 Before archiving this change, do every step that this change's tracking issue, #149, lists as
       owed before the archive
 - [ ] 13.31 *The consistency read is spec-check's read of
@@ -1382,12 +1383,14 @@ pull request counts as having published nothing. These four handoffs take nothin
 **A comment that answers a mention** opens with the line that `replyTo` (`src/mentions.ts`) writes, `In reply
 to` and the mention's link, with a blank line beneath it. #140's mentions source counts only such a
 comment as a reply, so without the line it would hand the mention on again. By *Only a handoff that
-defers the item answers a mention whose run has not replied*, 14.22 is never such a comment. By *The
-person who mentioned the Igor is answered where they asked*, for a mention on
-the item, the handoff of 14.20, 14.26 or 14.28 is the comment, and opens with the line. For a mention
+defers the item answers a mention whose run has not replied*, a handoff that defers nothing, such as
+14.22's, is no such comment. The one exception is a handoff on the third failed run of a mention, which that requirement allows. For a mention on
+the item, a handoff that defers it, such as 14.20's, 14.26's or 14.28's, is the comment, and opens with the line. For a mention
 on the pull request, the comment is a separate reply there, which task 1.5 of #257's change builds and
 which links the handoff, so the handoff has no such line. The reply of 14.24 opens with the line where
-the run record that the late finish works from names a mention.
+the run record that the late finish works from names a mention. `replyTo` breaks up every HTML comment
+in the text it is given, so add 13.25's hidden line, by which a late finish knows a run's own writes, to
+what `replyTo` returns and not to what it is given.
 
 - [ ] 14.1 The specification marker in a phase-one pull request's title (6.6). The marker is
       the prefix in the block below, which shows it with `<issue's title>` after it, one space

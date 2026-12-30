@@ -48,8 +48,7 @@ holds for every handoff that defers the item, whatever failure caused it.
 A verdict by which a role's triage turned an item down SHALL NOT hold back a revision, a phase two,
 a consistency read or a late finish on the Igor's own open two-phase artifact for that item. This is an exception to
 *An item triage turns down on an answer stays deferred* and *Only a new answer reopens a declined
-item*. A handoff on the item still holds it until something answers the handoff, such as an actionable
-review.
+item*. An unanswered handoff still holds such a run.
 
 #### Scenario: An approval after a no starts phase two
 
@@ -57,6 +56,13 @@ review.
   its label, that run opened a phase-one artifact, and a person with authority approves it
 - **THEN** the item passes the deferral gate, though nobody has commented on it since the "no"
 - **AND** phase two starts once the item passes the other gates a resumed item goes through
+
+#### Scenario: A handoff from before the pull request still holds a due read
+
+- **WHEN** an Igor handed an item back and nothing has answered, a person then named the item to
+  `igor run --claim`, that run opened a phase-one artifact, and a consistency read of it falls due
+- **THEN** the read waits until something answers the handoff, though a conflict on the same pull
+  request would be resolved meanwhile
 
 ### Requirement: What answers the notice about a merged specification
 
@@ -79,8 +85,8 @@ reply of a writer's do not, though *Only a writer answers a deferral* has them a
 ### Requirement: A mention's verdict does not hold back a resume
 
 Triage can decide that a mention gets work on an item, and the mention can then wait, as for a seat or
-for `conversation_share`. Meanwhile the Igor SHALL still resume its own open two-phase artifact for that
-item as `two-phase-workflow` says. This is an exception to #257's *Discovery's copy of an item follows
+for `conversation_share`. Meanwhile the Igor SHALL still bring its own open two-phase artifact for that
+item up to date, resume it, and build its merged specification, as `two-phase-workflow` says. This is an exception to #257's *Discovery's copy of an item follows
 the mention's verdict*, under which a cycle does nothing with the item that discovery returned.
 
 #### Scenario: An approval is built while a mention waits for its share

@@ -175,8 +175,10 @@ read due is recorded.
 ### Requirement: Only a handoff that defers the item answers a mention whose run has not replied
 
 While a run that a mention started has not replied to it, a handoff on the item SHALL serve as that
-reply only where `work-triage` then defers the item until a person responds. This is an exception to #257's *What ends a run doing work
-decides its mention's state*, which has a handoff answer a mention even where it defers nothing.
+reply only where `work-triage` then defers the item until a person responds. One handoff that defers
+nothing replies too: the one on the third failed run of #257's *A mention's third run ended by a fault
+ends its wait*. This is an exception to #257's *What ends a run doing work decides its mention's state*,
+by which any handoff can be the reply.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
@@ -187,23 +189,10 @@ decides its mention's state*, which has a handoff answer a mention even where it
 
 #### Scenario: A handoff from a run that ends without publishing answers nothing
 
-- **WHEN** a mention's run ends without publishing, and its cause requires a handoff that defers
+- **WHEN** a run that a mention started ends without publishing, no earlier run for that mention failed, and its cause requires a handoff that defers
   nothing
 - **THEN** that handoff links no mention, as #257's *A problem on the Igor's side leaves a mention
   waiting* has it, and the mention waits for the next run
-
-### Requirement: The person who mentioned the Igor is answered where they asked
-
-Where a handoff on the item serves as the reply to a mention that is on the item, the handoff SHALL
-link the mention. Where the mention is on the pull request, the run SHALL reply to it there and link
-the handoff, as #257's *A request on a pull request is replied to there* has it.
-
-#### Scenario: A handoff on the issue is linked in a reply on the pull request
-
-- **WHEN** a mention on the Igor's pull request started a run, and the loop posts on the issue the
-  handoff for an error that spec-check's script reports in the change, for which `work-triage` defers
-  the item
-- **THEN** the run replies to the mention on the pull request, linking that handoff
 
 ### Requirement: A phase one with nothing to publish hands off
 
@@ -592,8 +581,7 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 Where a review starts a revision or phase two, the loop SHALL tell the worker in its prompt when that
 review was submitted, and that it outranks a comment from before then that says not to go ahead. This
 is an exception to `item-comments`' *The worker is told how to weigh an answer*, beside the one in
-its *A person's go-ahead outranks an earlier no*. An answer made after the review keeps the weight
-`item-comments` gives it, so a later "no" SHALL still have the worker change nothing.
+its *A person's go-ahead outranks an earlier no*.
 
 #### Scenario: An approval after a no is built
 
@@ -608,6 +596,12 @@ its *A person's go-ahead outranks an earlier no*. An answer made after the revie
   authority later requests changes on that artifact
 - **THEN** the revision's worker is told when the change request was submitted, and that it outranks
   the earlier "no"
+
+### Requirement: A marked no after the review still counts
+
+An answer made after the review that starts a run keeps the weight `item-comments` gives it. So where
+the prompt marks a comment from after the review as an answer, and it says not to go ahead or not yet,
+the worker SHALL still be told to change nothing. A comment the prompt does not mark stops nothing.
 
 #### Scenario: A no after the approval still counts
 
@@ -4046,9 +4040,9 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
 ### Requirement: That handoff answers the mention that started the run
 
 Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
-handoff SHALL answer the mention, as *The person who mentioned the Igor is answered where they asked*
-says. This is an exception to #257's *A problem on the Igor's side leaves a mention
-waiting*, since the handoff defers the item, so no later run would answer the mention.
+handoff SHALL answer the mention, on the item or, by #257's *A request on a pull request is replied to
+there*, through a reply on the pull request. This is an exception to #257's *A problem on the Igor's
+side leaves a mention waiting*: the handoff defers the item, so the work would not go on by waiting.
 
 #### Scenario: A mention's run tells the person who mentioned the Igor
 
