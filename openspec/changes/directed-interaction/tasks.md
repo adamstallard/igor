@@ -520,6 +520,17 @@
 
 ## 10. Switching it on
 
+- [ ] 10.0 Before 10.1, build the fix that `design.md` gives in its section *Known gap*. While the
+      source has no watermark, as at a role's first start, it lists open items only, so a new mention
+      is lost if its item closes before the next cycle and nothing holds the mention. That happens
+      where the store is public or internal and the visibility of the mention's repository can't be
+      read: `MentionsSource` (`src/mentions.ts`) then keeps just one thing, in its in-memory map
+      `unseen`, which is the time the visibility reads began to fail. Store the whole mention in that
+      map beside the time. In each later cycle, read the mention by its id, whether or not a listing
+      returns it, until its visibility is read. After 24 hours of failed visibility reads, name it in
+      the cycle report and drop it, as the source does today. Test it with no watermark: the
+      visibility read fails in one cycle, the item closes, the read succeeds in the next cycle, and
+      that cycle hands the mention on to be answered. Then delete the section *Known gap*
 - [ ] 10.1 Call the mentions source from the serving loop (`src/serve.ts`, `src/loop.ts`) each cycle,
       start the answering runs, and put the source's report lines and each run whose reply failed
       in the cycle report. Call it only once the cycle has read the record of deferrals, as *A cycle that
