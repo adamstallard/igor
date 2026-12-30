@@ -712,6 +712,39 @@ the triage role or higher add a label, while anyone can comment on a public repo
   adds the Igor's `igor:<role>` label, removing it first if it was still there
 - **THEN** the Igor starts work on the item without triage
 
+### Requirement: A bot's hand-over answers no deferral
+
+A bot's hand-over, such as the Igor's label that a bot adds, SHALL NOT start work on a deferred
+item, because only a person may say that the work should go on. Nor SHALL it start work where
+somebody has answered the deferral and triage has not judged that answer yet, since the answer can
+be a "no". A person's hand-over that anyone but the Igor itself has since taken back, a bot
+included, SHALL NOT answer the deferral.
+
+#### Scenario: A label a bot adds to a deferred item starts nothing
+
+- **WHEN** an Igor handed an item back, or its triage turned the item down on an answer, and a bot
+  then adds the Igor's `igor:<role>` label
+- **THEN** no work starts on the item
+
+#### Scenario: A label a bot adds leaves an answer to triage
+
+- **WHEN** an Igor handed an item back, a source's query still returns the item, so that triage can
+  judge it, a writer replied "no", and a bot adds the Igor's label before triage has judged that reply
+- **THEN** the item goes to triage, and the label alone starts no work
+
+#### Scenario: A label a bot added counts after a merge
+
+- **WHEN** an Igor handed an item back, its pull request for the item was merged later, the item is
+  still open, and it carries the Igor's label that a bot added, before the merge or after it
+- **THEN** the label starts work without triage, as a bot's label does on an item that was never
+  deferred
+
+#### Scenario: A label that a bot takes off answers nothing
+
+- **WHEN** a person adds the Igor's label to a deferred item, and before the Igor's next cycle a bot
+  takes the label off
+- **THEN** the item stays deferred, and a question the Igor owes about a close is still asked
+
 ## MODIFIED Requirements
 
 ### Requirement: An item handed back is not re-worked until something answers

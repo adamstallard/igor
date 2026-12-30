@@ -239,13 +239,16 @@ async function answeredSince(
 const isPerson = (e: Edit): boolean => e.login !== undefined && e.bot !== true
 
 /**
- * Whether a person put this Igor in the holder field, with neither a person taking it out nor anybody
- * saying stop since. `holding` is the holder field's changes that name this Igor, oldest first.
+ * Whether a person put this Igor in the holder field, and nobody has taken it out or said stop since.
+ * It is also taken back where a bot takes the Igor out, unless that bot is this Igor, releasing its claim.
+ * `holding` is the holder field's changes that name this Igor, oldest first.
  */
 function handedOver(since: readonly Comment[], holding: readonly Edit[], self: Self): boolean {
-  const last = holding.filter(isPerson).at(-1)
-  if (last?.added !== true) return false
-  return !since.some((c) => !(instant(c.at) < instant(last.at)) && isStop(c.body, self.identity, c.accounts))
+  const added = holding.filter((e) => e.added === true && isPerson(e)).at(-1)
+  if (added === undefined) return false
+  const later = holding.slice(holding.indexOf(added) + 1)
+  if (later.some((e) => e.added === false && e.login !== self.identity)) return false
+  return !since.some((c) => !(instant(c.at) < instant(added.at)) && isStop(c.body, self.identity, c.accounts))
 }
 
 /** What an item's deferral lets the Igor do. */

@@ -23,7 +23,9 @@ import {
 import { laneVerdict, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
 import { SWEEP_AFTER_MS } from './sweep.js'
-import { handoffIn, loadDeferrals, noteVerdicts, recordOf, shouldDefer, type Deferral, type Judged } from './deferred.js'
+import {
+  handoffIn, loadDeferrals, NO_DEFERRALS, noteVerdicts, recordOf, shouldDefer, type Deferral, type DeferralState, type Judged,
+} from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
 /**
@@ -1192,12 +1194,13 @@ export async function planCycle(
     }
   }
 
+  const quiet = await loadDeferrals(deps.destination)
   // Items a person handed to this Igor go ahead of everything the model would decide about,
   // with no lane and no triage: the person exercised their own judgement, which is what those
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
     const { directed, waiting, stopped } = await findDirected(
-      deps.tracker, role, options.identity, holding, report, waitedOn,
+      deps.tracker, role, options.identity, holding, report, waitedOn, quiet,
     )
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
@@ -1213,7 +1216,6 @@ export async function planCycle(
   }
 
   const limit = options.limit ?? 10
-  const quiet = await loadDeferrals(deps.destination)
   const window = stopWindow(now, role.cooldownMinutes)
   // The stop gate, the deferral gate and triage's prompt read an item through one fetch, which
   // goes back to the earliest moment that any of them needs. Triage is given the whole thread, so an
@@ -1752,16 +1754,18 @@ export async function dropStopped(
 }
 
 /**
- * Items whose holder field a person set to this Igor, read from the tracker each cycle.
+ * Items whose holder field anybody but this Igor set to it, read from the tracker each cycle.
  *
- * `directed` is what this Igor should claim now, without the settle interval. An item counts
- * only where a person, not this Igor, last set the field, and this Igor has said nothing on it
- * since apart from a waiting notice: so a person's hand-over is answered once, an Igor's own
- * leftover label is not mistaken for one, and a hand-over after a stop is a go-ahead that skips
- * the cooldown. A stop posted after the hand-over still holds it.
+ * `directed` is what this Igor should claim now, without the settle interval. A hand-over counts until
+ * this Igor claims the item, and a stop posted after it cancels it. The role's cooldown after a stop
+ * does not hold back an item handed over after that stop: the new hand-over is a go-ahead.
  *
- * `waiting` is what a person handed to this Igor while another Igor holds it, where no notice
- * about those holders has been posted since.
+ * Another bot's hand-over counts as a person's does, except on an item that `standingOf` says is
+ * deferred, or answered with no verdict from triage yet.
+ *
+ * `waiting` is the items that this Igor can't take yet, because another Igor holds them or a pull
+ * request for them is open, and that need a notice saying so. `stopped` is the items whose hand-over
+ * a stop has cancelled, where the stop has no receipt yet.
  *
  * A read that fails leaves its item to the next cycle and is reported; it never ends the cycle.
  */
@@ -1773,12 +1777,15 @@ export async function findDirected(
   report: Pick<CycleReport, 'failures'>,
   /** The items this Igor waits on, which can be in repositories that no source names. */
   waitedOn: readonly Candidate[] = [],
+  deferrals: DeferralState = NO_DEFERRALS,
 ): Promise<{ directed: CycleCandidate[]; waiting: CycleCandidate[]; stopped: CycleCandidate[] }> {
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
   const stopped: CycleCandidate[] = []
   const seen = new Set<string>()
   const handed: Candidate[][] = []
+  const self: Self = { role: role.name, identity, holder: holding.holder }
+  const reads = readsOf(tracker)
   for (const repo of new Set(role.sources.map((s) => s.repo))) {
     try {
       handed.push(await tracker.directed(repo))
@@ -1813,10 +1820,12 @@ export async function findDirected(
           continue
         }
         // A hand-over from before a pull request of this Igor's was closed starts nothing: the Igor
-        // asks what the close meant instead. A bot's hand-over starts nothing
-        // either where there is a close, since it does not answer one.
-        const close = closeOf(candidate, { role: role.name, identity })
-        if (close !== undefined && (setting.bot === true || !(instant(setting.at) > instant(close.closedAt)))) continue
+        // asks what the close meant instead.
+        const close = closeOf(candidate, self)
+        if (close !== undefined && !(instant(setting.at) > instant(close.closedAt))) continue
+        // A bot's hand-over starts nothing on a deferred item, since it is no answer. It starts nothing
+        // on an answered item either: the answer can be a "no", so triage has to judge it first.
+        if (setting.bot === true && (await standingOf(candidate, recordOf(deferrals, candidate), self, reads)).deferral !== 'none') continue
         const others = candidate.holders.filter((h) => h !== holding.holder)
         if (others.length > 0) {
           const marker = waitingMarker(others)

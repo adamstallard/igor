@@ -789,6 +789,68 @@ describe('a hand-over and a close', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
   })
 
+  // @scenario work-triage: A label that a bot takes off answers nothing
+  it.each([
+    ['a bot', BOT], ['somebody GitHub does not name', {}],
+  ])('answers nothing once %s has taken the label off, on a close or on a handed-back item', async (_who, who) => {
+    const closed = g.closed().issue
+    g.label(closed)
+    g.unlabel(closed, 'igor:backend', who)
+    const back = await handedBack()
+    g.label(back)
+    g.unlabel(back, 'igor:backend', who)
+    back.updatedAt = g.stamp()
+    await g.cycle()
+    expect(done(closed)).toEqual({ asked: 1, triaged: 0, worked: 0 })
+    expect(done(back)).toEqual({ asked: 0, triaged: 0, worked: 0 })
+  })
+
+  // @scenario work-triage: A label a bot adds to a deferred item starts nothing
+  it.each([
+    ['handed back', handedBack],
+    ['turned down on an answer', async () => { const issue = await handedBack(); await turnedDown(issue); return issue }],
+    ['turned down on an edit', async () => { const issue = await handedBack(); await turnedDown(issue, () => g.rewrite(issue)); return issue }],
+  ])('starts nothing where a bot made it on an item that was %s, with no pull request', async (_what, deferred) => {
+    const issue = await deferred()
+    const was = done(issue)
+    g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue)).toEqual(was)
+    g.relabel(issue)
+    await g.cycle()
+    expect(done(issue).worked).toBe(was.worked + 1)
+  })
+
+  // @scenario work-triage: A label a bot adds leaves an answer to triage
+  it('leaves it to triage where a bot made it on a handed-back item that a writer has answered', async () => {
+    const issue = await handedBack()
+    g.say(issue, 'no')
+    g.judge = () => 'skip'
+    g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue)).toMatchObject({ triaged: 1, worked: 0 })
+  })
+
+  it('answers still, where the Igor’s own run took the label off and a bot adds it again', async () => {
+    const issue = await handedBack()
+    g.label(issue)
+    const deps = g.deps.bind(g)
+    g.deps = (role) => ({ ...deps(role), trees: { name: 'fake', provision: async () => { throw new Error('clone failed') } } })
+    await g.cycle()
+    g.deps = deps
+    expect(issue.labels).not.toContain('igor:backend')
+    g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue)).toMatchObject({ triaged: 1 })
+  })
+
+  it('starts work where a bot made it on an item that nothing defers', async () => {
+    const issue = g.issue()
+    g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 0, worked: 1 })
+  })
+
   it('leaves the question owed where a stop cancelled it', async () => {
     const { issue } = g.closed()
     g.label(issue)
@@ -1396,5 +1458,18 @@ describe('a merged pull request of the Igor’s', () => {
     expect(await standing()).toBe('unanswered')
     g.merge(g.pull(issue))
     expect(await standing()).toBe('none')
+  })
+
+  // @scenario work-triage: A label a bot added counts after a merge
+  it.each(['before', 'after'])('lets a bot’s label start work on an item that was handed back before it, where the bot added it %s it', async (when) => {
+    const issue = await handedBack()
+    const pull = g.pull(issue)
+    if (when === 'before') g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue).worked).toBe(0)
+    g.merge(pull)
+    if (when === 'after') g.label(issue, 'igor:backend', BOT)
+    await g.cycle()
+    expect(done(issue)).toMatchObject({ triaged: 0, worked: 1 })
   })
 })

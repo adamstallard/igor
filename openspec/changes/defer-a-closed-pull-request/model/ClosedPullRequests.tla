@@ -57,6 +57,8 @@
 (*  - A `--plan` preview, which posts and saves nothing.                   *)
 (*  - A merged pull request, which ends every deferral from before it.    *)
 (*    A random walk (test/closed-pull-request-walk.test.ts) checks merges. *)
+(*  - A bot's hand-over, which answers nothing. Tests check it, in         *)
+(*    test/closed-pull-request.test.ts.                                    *)
 (***************************************************************************)
 EXTENDS Naturals
 
