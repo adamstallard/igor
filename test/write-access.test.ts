@@ -35,6 +35,7 @@ describe('whether an account may write to a repository', () => {
     expect(asked).toEqual(['repos/o/r/collaborators/dana/permission'])
   })
 
+  // @scenario surface-adapter: An account that may not push has no write access
   it('goes by the push permission and not by the name of the role', async () => {
     answer = () => record('write', false)
     expect(await mayWrite('o/r', 'dana')).toBe(false)
