@@ -575,6 +575,36 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 - **THEN** the claim is released and the worker's work is not committed onto the branch, as a
   stop ends any run; a stop is not a lost claim
 
+### Requirement: The review that starts a run outranks an earlier no
+
+Where a review starts a revision or phase two, the loop SHALL tell the worker in its prompt when that
+review was submitted, and that it outranks a comment from before then that says not to go ahead. This
+is an exception to `item-comments`' *The worker is told how to weigh an answer*, beside the one in
+its *A person's go-ahead outranks an earlier no*. On a "no" made after the review, the worker SHALL
+still be told to change nothing.
+
+#### Scenario: An approval after a no is built
+
+- **WHEN** someone answered "no" on an item, a person then had the Igor work it, and a person with
+  authority later approves the specification that the Igor opened for it
+- **THEN** phase two's worker is told when the approval was submitted, and that it outranks the
+  earlier "no"
+
+#### Scenario: A change request after a no is worked
+
+- **WHEN** someone answered "no" on an item before the Igor opened its artifact, and a person with
+  authority later requests changes on that artifact
+- **THEN** the revision's worker is told when the change request was submitted, and that it outranks
+  the earlier "no"
+
+#### Scenario: A no after the approval still counts
+
+- **WHEN** a person with authority approves the specification, and someone who can answer replies
+  "not yet" on the item before phase two starts
+- **THEN** phase two's worker is told that the approval outranks only what was said before it
+- **AND** its instructions still say to change nothing where the newest answer says not yet, as
+  `item-comments` has them say
+
 ### Requirement: Phase two's worker says whether the change is ready to archive
 
 While the change is open, the loop SHALL ask phase two's worker, and each later worker past phase one,
@@ -2873,11 +2903,6 @@ For the cause table's words (*The cause table decides how a run goes on*), the r
   cause that needs a
   person, the one `seat-budget` or `stuck-conditions` requires for a worker so refused or failed,
   if any.
-
-#### Scenario: A handoff waits for the end of the wait
-
-- **WHEN** a removed seat file ended a run's read, and the run gets another seat within the hour
-- **THEN** no handoff is posted
 
 #### Scenario: A read that waits while its role is stopped gets no handoff of its own
 

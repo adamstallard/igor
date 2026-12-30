@@ -104,9 +104,11 @@ Questions* lists two facts that nobody has measured yet, each with a fallback.
 
 This change is stacked on ten open changes, which this proposal's `Builds on:` lines name: #120,
 #175, #228, #143, #82, #100, #242, #140, #257 and #141. Each must be archived into `main`'s specs
-before this change archives. A change is listed where this change's deltas modify its
+before this change archives. The six that #140's own `Builds on:` lines name and these do not, #217, #174,
+#113, #171, #220 and #290, must be archived first too, and spec-check finds them through #140. This
+change relies on #171 and states an exception to requirements of #290. Any other change is listed where this change's deltas modify its
 requirements, state an exception to one of them or rely on them, and also where another listed
-change builds on it. Four of the ten, as examples:
+change builds on it. What this change takes from four of the ten:
 
 - This change relies on #120's rule that a run with a path it cannot read publishes nothing, whether
   or not it holds its claim: a phase-one run stops on such a path even where the path is outside the

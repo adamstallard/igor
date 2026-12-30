@@ -43,6 +43,21 @@ holds for every handoff that defers the item, whatever failure caused it.
   edits it, a person hands it to the Igor, or someone submits an actionable review on the
   artifact after the handoff
 
+### Requirement: No verdict of triage holds a run on the Igor's open artifact
+
+A verdict by which a role's triage turned an item down SHALL NOT hold back a revision, a phase two or
+a consistency read on the Igor's own open two-phase artifact for that item. This is an exception to
+*An item triage turns down on an answer stays deferred* and *Only a new answer reopens a declined
+item*. *Only a later handoff keeps an open pull request from being updated* makes the same exception
+for bringing a pull request up to date with its base.
+
+#### Scenario: An approval after a no starts phase two
+
+- **WHEN** triage turned an item down on a "no", a person then had the Igor work the item by adding
+  its label, that run opened a phase-one artifact, and a person with authority approves it
+- **THEN** the item passes the deferral gate, though nobody has commented on it since the "no"
+- **AND** phase two starts once the item passes the other gates a resumed item goes through
+
 ### Requirement: What answers the notice about a merged specification
 
 Where the Igor's merged-spec notice defers an item, only what these requirements of

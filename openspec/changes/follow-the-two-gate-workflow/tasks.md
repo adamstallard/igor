@@ -126,9 +126,13 @@ Code is cited by file and name; line numbers drift.
       puts `toResume` through (`src/loop.ts`), a deferred item passes where the open artifact
       the Igor itself opened for it carries an actionable review submitted after the handoff
       that deferred the item. Compare the `submittedAt` that task 3.1 reads for the review with
-      the time of that handoff, and keep that time in the deferral record if it holds none
-- [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff* and *A two-phase reply on
-      the pull request defers nothing*, and for the scenarios *A specification of one's own
+      the time of that handoff, and keep that time in the deferral record if it holds none.
+      *No verdict of triage holds a run on the Igor's open artifact* (`work-triage`): call
+      `dropDeferred` for `toResume` with its `role` argument left out, as #290's code calls it for
+      `toCatchUp`, so that it reads no verdict of triage
+- [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff*, *No verdict of triage
+      holds a run on the Igor's open artifact* and *A two-phase reply on the pull request defers
+      nothing* (all requirements of `work-triage`), and for the scenarios *A specification of one's own
       whose read is due is a candidate* and *A change request past phase one is a candidate* of
       *An own two-phase artifact with a review or a read waiting is not skipped as in flight*
 - [ ] 5.9 *The phase rules bind only while the role's workflow is two-phase*: `planCycle`
@@ -222,7 +226,9 @@ Code is cited by file and name; line numbers drift.
       (`src/execute.ts`). It provisions at the artifact's branch and publishes through 7.1,
       never through `produce`
 - [ ] 8.2 The worker is given the review body and inline comments inside the untrusted-data
-      delimiters, and phase one's filter applies
+      delimiters, and phase one's filter applies. Its prompts also hold what 9.2 gives
+      on an earlier "no": the changed sentence of the system prompt, and the line that names a
+      change request
 - [ ] 8.3 After a commit: reply on the pull request naming the change requests answered and
       saying what changed, request review as 13.25 has it, and release
 - [ ] 8.4 With nothing to commit: a reply on the pull request naming the change requests it
@@ -248,7 +254,31 @@ Code is cited by file and name; line numbers drift.
       `src/claiming.ts`). Its existing sentence telling a person how to stop the Igor is
       unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
-      review's comments are data. No path filter applies, and the role's action space does
+      review's comments are data. No path filter applies, and the role's action space does.
+      *The review that starts a run outranks an earlier no*: a run that a review starts gets one line
+      below the item in the worker's prompt (`src/execute.ts`), where #290's code puts the line of
+      a person's go-ahead. `<time>` is the review's `submittedAt` (3.1), or the newest one where the
+      run answers several reviews. In phase two the line is this, word for word:
+
+      ```text
+      A person approved the specification at <time>. This outranks any comment from before then that says not to go ahead.
+      ```
+
+      In a revision (8.2) it is this instead, word for word:
+
+      ```text
+      A person requested changes on your pull request at <time>. This outranks any comment from before then that says not to go ahead.
+      ```
+
+      In such a run, `workerSystemPrompt` replaces #290's sentence that starts "The exception is
+      where a line below the item" with this one, word for word:
+
+      ```text
+      The exception is where a line below the item gives a time at which a person gave you the item, approved the specification or requested changes: an answer from before then that says not to go ahead no longer counts.
+      ```
+
+      Build this after #290's code is on `main`. Tests for each scenario of *The review that
+      starts a run outranks an earlier no*
 - [ ] 9.3 *Phase two's worker says whether the change is ready to archive*, *The archive is a
       second step, after the consistency read* and *An archive that is not checked is
       discarded*: phase two's system prompt (`workerSystemPrompt`, `src/execute.ts`) asks the
@@ -953,9 +983,13 @@ Code is cited by file and name; line numbers drift.
       the topmost; a test gives it each pair of causes.
       **Sorting a refusal.** `budgetGate`'s result says why each seat the role draws on was passed
       over. One function sorts those reasons into those a person must cure (an open stuck
-      condition on the seat, a seat file missing, no seat serving the role) and those that end by
+      condition on the seat) and those that end by
       themselves (a window's reset, a reserve, the role's `budget_share`, the Igor's next reading
-      of the seat's usage, another run's end). A unit test fails on a refusal
+      of the seat's usage, another run's end). A refusal because no seat
+      serves the role is one a person must cure. One reason belongs to neither group: after the run
+      used a seat, that seat's file was removed or stopped listing the role. The function then
+      returns the cause *seat file removed*, whose row in the cause table stands above *needs a
+      person* and *clears by itself*, and 13.49 builds what the run does on that cause. A unit test fails on a refusal
       reason the function does not sort, so that a change adding a reason must sort it. The cause clears by itself where any seat has
       only reasons of the second kind, where a bound on answering mentions refused the step, and
       where a seat's limit cut the step off.
