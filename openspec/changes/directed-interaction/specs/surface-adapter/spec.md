@@ -171,10 +171,8 @@ read the surface answers by saying the party's account does not exist SHALL repo
 
 No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it
 opens, SHALL notify anybody. On GitHub the adapter SHALL first decode outside code each HTML entity
-GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@` outside code, a package
-scope included, except one inside a URL or right after a letter, digit or `_`, as in
-`git@github.com`, leaving `@` in code as written and writing U+200B where unsure whether an `@` is
-in code or a URL.
+GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@`, a package scope in prose
+included, except those that *At signs left as written* names.
 
 #### Scenario: A copied mention notifies nobody
 
@@ -213,11 +211,6 @@ in code or a URL.
 - **WHEN** text the adapter posts holds a backtick, a blank line, `@alice` and another backtick
 - **THEN** nobody is notified, since a code span does not cross a blank line
 
-#### Scenario: Code keeps its at sign
-
-- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
-- **THEN** the `@` is written unchanged, so the command can be copied as it stands
-
 #### Scenario: A package scope in prose gets a zero-width space
 
 - **WHEN** text the adapter posts names `@types/node` outside code
@@ -229,8 +222,37 @@ in code or a URL.
 - **WHEN** text the adapter posts holds `cc.@alice` and `x-@alice`
 - **THEN** U+200B follows each `@`, and Alice is not notified
 
+#### Scenario: A mention in underscore italics notifies nobody
+
+- **WHEN** text the adapter posts holds `_@alice_`
+- **THEN** U+200B follows the `@`, since GitHub reads the underscores as italics and would mention
+  `alice`
+
+#### Scenario: A mention right after an email address notifies nobody
+
+- **WHEN** text the adapter posts holds `foo@bar.com@alice`
+- **THEN** U+200B follows the second `@` and not the first, since GitHub links `foo@bar.com` and
+  would mention `alice` after it
+
 #### Scenario: An identifier keeps its at sign
 
 - **WHEN** text the adapter posts holds `git@github.com:acme/web.git` and
   `https://example.com/@alice`
 - **THEN** the `@` in each is written unchanged, so each can be copied as it stands
+
+### Requirement: At signs left as written
+
+In a reply or issue it posts on GitHub, a tracker adapter SHALL leave as written an `@` in code, one
+in a URL, and one right after a letter or digit with no other `@` between it and the space
+before it, as in `git@github.com`. Where it is unsure whether an `@` is in code or a URL, it SHALL
+write U+200B after it.
+
+#### Scenario: Code keeps its at sign
+
+- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
+- **THEN** the `@` is written unchanged, so the command can be copied as it stands
+
+#### Scenario: A URL keeps its at sign
+
+- **WHEN** text the adapter posts holds `https://example.com/@alice` in a sentence
+- **THEN** the `@` is written unchanged, so the link still leads there, and nobody is notified

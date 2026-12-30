@@ -75,13 +75,27 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   igor-generalist App opened in igor-throwaway-tests, GitHub read no mention in an `@` inside a
   URL or written right after a letter (both on issue 55), or right after a digit or `_` (issue
   57), and did mention an account written after `.` or `-` (issue 57). Each case was measured
-  once. So the reply escaper leaves those three cases as written, and the source's matcher counts
+  once. So the reply escaper leaves an `@` in a URL as written, and the first `@` of a word where it is
+  right after a letter or digit. It adds U+200B to one after `_`, because in `_@alice_` GitHub reads
+  the `_` as the start of italics, and mentions `alice`. The source's matcher counts
   an `@` after `.` or `-` as a mention and one after a letter, digit or `_` as none.
 - **An `@` inside code**, for *A reply or issue a tracker adapter posts notifies nobody*. A comment on PR 51 in
   igor-throwaway-tests naming an account only in an inline code span and in a fenced block left
   the pull request out of `issues?mentioned=` for that account, which lists every item where
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule
   leaving an `@` in a reply's code as written holds.
+- **Why the escaper uses no Markdown parser**, for *A reply or issue a tracker adapter posts notifies
+  nobody*. On 2026-12-30 the code spans that micromark 4 finds were compared with those of cmark-gfm
+  0.29.0.gfm.13, a build of GitHub's own library. They differ even on ordinary prose: in
+  ``Use ``` to open a fence, then `npm i` and `@types/node`.`` micromark reads the last span as code,
+  and cmark-gfm as text, where its `@` would notify. An escaper that used micromark, with a check
+  added for each difference found, still let mentions through in shapes no check covered. So the
+  escaper takes text for code or a URL only where task 8.1's plain rules on lines show it to be one.
+  With those rules, cmark-gfm found no mention in 2,400,000 texts put together at random from
+  backticks, fences, lists, tables, HTML, addresses and mentions; 666,000 of them kept an `@` as
+  written. The cost is that the escaper adds a U+200B to some real code, which a reader who copies it
+  gets too: code in a fence of tildes, in a fence inside a quote or indented four spaces, and in a
+  code span that is in a table, runs over two lines or shares a paragraph with HTML.
 - **What an Igor answers when asked if it is working**, for *An answer-only run is told whether work
   on its item is under way*. On 2026-12-29 Claude Sonnet 5, the model Igor's runs use by default, was
   asked "@igor-backend are you working on this?" with a draft of the answering prompt and no tools.

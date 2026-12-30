@@ -476,18 +476,25 @@
       outside fenced code blocks and inline code spans, since GitHub does not turn an `@` inside code into a mention
       (measured on PR 51, design.md), so code the reply carries, such as a suggested patch, still
       works when copied, which an invisible U+200B inside it would break. Leave as written also an
-      `@` inside a URL, as GFM's autolink extension finds one, or right after a letter, digit or
-      `_`, as in `git@github.com`: GitHub reads no mention there (issues 55 and 57 of
-      igor-throwaway-tests, 2026-12-13), and a reader may copy it. Where unsure whether an `@` is
-      in a URL, write U+200B. Find code spans by GFM's
-      rules, as for the fences below (a run of backticks closed by a run of the same length,
-      possibly across a line break). A run that no such run closes is literal backticks, as GFM's
-      section 6.1, Code spans, says (https://github.github.com/gfm/#code-spans). Wherever the implementation cannot tell whether an `@` is
-      inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including
-      `~~~` fences and fences inside blockquotes and list items; a fence line inside an HTML
-      block, such as one `<details>` opens, is raw HTML and no fence, so U+200B goes after an `@`
-      there. Treat an unclosed fence as no fence and write U+200B inside it too: GFM would run it
-      to the end of its container, and writing U+200B inside such a fence costs only that rare reply's code
+      `@` inside a URL, or right after a letter or digit with no other `@` between it and the space
+      before it, as in `git@github.com`: GitHub reads no mention there
+      (issues 55 and 57 of igor-throwaway-tests, 2026-12-13), and a reader may copy it. An `@` after
+      `_` does get U+200B: in `_@alice_` the underscores are italics, and the mention stands. Where
+      unsure whether an `@` is in a URL, write U+200B. Use no Markdown parser, since GitHub's own
+      parser and others disagree on where code is (design.md, *Why the escaper uses no Markdown parser*).
+      Write U+200B by default, and leave an `@` in code or a URL as written only where one of these
+      holds:
+      - It is in a fence of backticks indented at most three spaces, closed by a line indented the
+        same, with no line between them indented less. A fence line inside an HTML block, such as one
+        `<details>` opens, is no fence. After a fence that is never closed, take nothing for code or
+        a URL.
+      - It is in a code span of single backticks on one line, where each line of its paragraph holds
+        an even number of backticks and none holds a double backtick, an escaped one or a `|`, where
+        no `<` stands outside a span, and where no word outside a span holds both a backtick and an email or web address.
+      - It is in an `http(s)://` URL made only of letters, digits and `-._~/@:%?#=&+,`, in a
+        paragraph that meets the code span rule's conditions and has no `[`.
+      Where one of these leaves an `@` that GitHub reads as a mention, make the rule narrower or drop
+      it: checks added beside a rule, one for each text that got through, kept missing others
 - [x] 8.2 Measure how a copied `@` can notify nobody. `&#64;name` still mentions
       ([issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23)). `@`, U+200B,
       then the name renders as plain text with no `mentioned` event
