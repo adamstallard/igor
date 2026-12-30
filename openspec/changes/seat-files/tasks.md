@@ -95,7 +95,8 @@ contradicts it, and then `design.md` records the measurement.
       working
 - [ ] 2.5 Tests in `test/config.test.ts` and `test/budget.test.ts`: each scenario of *A seat is a
       file under `seats/`, and its filename is its id*, *A malformed seat file takes only its own
-      seat out*, *A malformed seat file's condition quotes nothing from it*, *A role a malformed
+      seat out*, *A malformed seat file's condition quotes nothing from it*, *A malformed file
+      whose roles are all known still serves them*, *A role a malformed
       seat file may serve hands off*, *A seat file accepts only `owner`,
       `reserve`, `roles` and a token key* and *A seat file's `roles` lists role files other than
       the org base*; no `seats/` refuses each role at load (4.1's third refusal);

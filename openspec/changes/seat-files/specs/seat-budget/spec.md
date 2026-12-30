@@ -906,13 +906,11 @@ budget`.
 - **THEN** `igor budget` shows the refusal naming the key `reserv`
 - **AND** the report of `seat:bob:file` does not contain `reserv`
 
-### Requirement: A role a malformed seat file may serve hands off
+### Requirement: A malformed file whose roles are all known still serves them
 
-Where a malformed file's `roles` reads as a list of known roles, its ineligible seat serves them, so
-they hand off rather than stop. While a malformed file whose `roles` is anything else, one unknown name
-among known ones included, or whose name is not a seat id, is present, a role no other seat file lists SHALL NOT be refused at load for want
-of a seat, and SHALL hand off any item it holds, naming each
-such file's open condition.
+Where every entry of a malformed file's `roles` is a known role, its seat SHALL still count as
+serving those roles, though ineligible. A role with no other eligible seat SHALL then not be refused
+at load, and SHALL hand off any item it holds rather than stop.
 
 #### Scenario: A role whose only seat file is malformed hands off
 
@@ -920,6 +918,13 @@ such file's open condition.
   `[generalist]`
 - **THEN** `generalist` is not refused at load, does not stop, and hands off any item it holds
   naming `seat:<id>:file`
+
+### Requirement: A role a malformed seat file may serve hands off
+
+A malformed file whose `roles` cannot be read or has an unknown entry, or whose name is not a seat
+id, may be meant for any role. While one is present, a role that only such files list, or that no seat file
+lists, SHALL NOT be refused at load for want of a seat, and SHALL hand off any item it holds, naming
+each such file's open condition.
 
 #### Scenario: A seat file that does not parse leaves unlisted roles handing off
 
