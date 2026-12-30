@@ -53,7 +53,8 @@ describe('whether an account may write to a repository', () => {
   })
 
   // @scenario surface-adapter: A failed read is reported as a failed read
-  // An answer that does not hold the permission counts as a failed read, and a failed read throws.
+  // `mayWrite` throws where the request fails, and where GitHub's answer has no `push` field. Only a
+  // 404 saying that the login "is not a user" gives `false` instead, as the test above checks.
   it.each([
     ['a server error', () => { throw new FakeGhError('gh: HTTP 502', 502) }],
     ['a repository the token cannot see', () => { throw new FakeGhError('gh: Not Found (HTTP 404)', 404) }],
