@@ -352,6 +352,27 @@ claims the item the artifact is for* names.
 - **THEN** triage's model call is given the suggestion, and judges from it whether the mention asks
   for work and which
 
+### Requirement: Triage of a request hides no pull request comment for its author
+
+For a mention on the Igor's open pull request, triage's prompt SHALL NOT leave out a comment on that
+pull request because of who wrote it, since the request may point at what a stranger or a bot said
+there. The limit of 8,000 characters still applies. This is an exception to `work-triage`'s *Triage isn't
+shown comments that can't answer the question*, which SHALL still hold for the issue's comments.
+
+#### Scenario: A stranger's suggestion on the pull request is shown to triage
+
+- **WHEN** an Igor handed an issue back, a later run opened a pull request for it, a person without
+  write access suggests a fix on that pull request, and someone with write access asks the Igor there
+  to do what that person suggested
+- **THEN** triage's model call is given the suggestion
+
+#### Scenario: A stranger's suggestion on a handed-back issue is not shown to triage
+
+- **WHEN** an Igor handed an issue back, a person without write access then suggests a fix on the
+  issue, and someone with write access asks the Igor there to do what that person suggested
+- **THEN** triage's model call is given the request, and not the suggestion
+- **AND** where triage gives the mention a pickup, the pickup's worker is given both
+
 ### Requirement: An earlier no does not turn down a request on the Igor's pull request
 
 Triage's instructions tell it to turn an item down where a person's answer to a handoff says not to
@@ -501,7 +522,7 @@ work started over. No other problem SHALL count, and neither SHALL a person's st
 
 #### Scenario: A cause these tests do not name is sorted by them
 
-- **WHEN** a pickup a mention started ends because its seat was removed from the role while it ran,
+- **WHEN** a pickup a mention started ends because the file of the seat it was using was removed,
   and the role has another seat
 - **THEN** the problem counts as on the Igor's side, since *How an answer-only run
   ends* leaves a mention waiting when its seat's file is removed, and a new pickup starts for the mention on the other seat

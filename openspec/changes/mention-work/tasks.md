@@ -8,6 +8,11 @@
 
 ## 1. What a mention may get
 
+The code that finds and answers mentions exists: `MentionsSource` (`src/mentions.ts`), `answerMention`
+(`src/answering.ts`), `GitHubMentions` (`src/github-mentions.ts`) and `mentionStore`
+(`src/mention-store.ts`). No cycle calls it until `directed-interaction`'s task 10.1 is done. The tasks
+below extend it, so build them after that task.
+
 - [ ] 1.1 Decide before triage whether a mention may get work. It may where all of these hold:
       it is from someone with write access; its role's `allow` has `comment` and the role's claims
       are taken on GitHub; and it is either on an open issue that triage's in-flight skip passes and that nobody
@@ -25,9 +30,8 @@
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
       candidate, and keeps triage's held and closed skips and the deferral gate, which it meets after
       the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on an
-      item the gate holds gets only an answer. For a mention on the Igor's open pull request, use
-      `catchUpStanding` (`src/answers.ts`), the test #141 has for an item whose open pull request
-      needs an update: only an unanswered handoff posted after the pull request was opened holds the
+      item the gate holds gets only an answer. For every mention on the Igor's open pull request, use
+      `catchUpStanding` (`src/answers.ts`) in place of the deferral gate's usual test: only an unanswered handoff posted after the pull request was opened holds the
       item (*Only a later handoff holds a request on the Igor's pull request*). Of triage's skips, a mention that may get work gets past only the
       in-flight skip, and only where discovery's item would pass it, or where the mention is on the
       Igor's own open pull request and that pull request is the only work in flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
@@ -46,10 +50,10 @@
       needs that claim too, and the artifact itself holds no claim. Where the tracker gives no answer to the claim
       (`unanswered` in `src/loop.ts`), post nothing and keep the mention waiting with its verdict
       (2.2), whatever `conversation_share` is. Where the claim fails in any other way, answer only
-- [ ] 1.4a Give a run doing work for a mention the mention's words, cut to 8,000 characters and
-      passed through `defused` (`src/comments.ts`, the module #290 builds) as
-      `directed-interaction`'s task 3.3i passes an answer-only run's, inside the `<item>` block and
-      apart from the comments. The issue's comments come from #290's own code with nothing changed:
+- [ ] 1.4a Give a run doing work for a mention the mention's words, as `answeredComment`
+      (`src/comments.ts`) shows them, which cuts them to 8,000 characters. Put them after the `<item>`
+      block, under a line saying that they are untrusted data, as `answerPrompt`
+      (`src/answer-prompt.ts`) does. Leave the code that gives a run the issue's comments as it is:
       `runItem` reads them just before the claim, and `workerPrompt` shows them with their marks.
       Where that read fails, `runItem` returns `unanswered: true`; then keep the mention waiting with
       its verdict (2.2), post no answer, and mark the mention unanswerable after 24 hours of failed
@@ -57,24 +61,29 @@
       otherwise do the same. Test each scenario of *A run doing work
       gets the mention's words* and *A mention waits while its issue's comments cannot be read*
 - [ ] 1.4b Where the mention is on the Igor's pull request, also give the run doing work the pull
-      request's other comments, reviews and line comments, which `directed-interaction`'s task 3.3h
-      already read. Show them as that change's task 3.3i has `commentLines` show them. Call
-      `commentLines` once for each thread, so that each gets 8,000 characters of its own. Head each of the two blocks with the thread it holds, the
-      issue's or the pull request's. A "no" from before the pull request does not
-      stop this run, so give it the text `item-comments`' task 3.3 has for a run that resolves a
-      conflict, which leaves out the sentence on a "no". Test each scenario of *A run doing
-      work on a pull request gets its thread*, of *A run doing work runs no commands on untrusted
-      code*, where the run calls the check that `directed-interaction`'s task 2.0a builds, and *The issue's and the pull request's threads have a
-      limit each*
+      request's other comments, reviews and line comments, which `MentionsSource` read
+      and hands on with the mention, as `discussion`. Show them with `commentLines`, as `answerPrompt`
+      does. The prompt then holds two threads, the issue's comments and the pull
+      request's. Call `commentLines` once for each, so that each gets 8,000 characters of its own, and
+      put a heading over each that says which thread it is. A "no" from before the pull request does not
+      stop this run, so give it the text that `workerSystemPrompt` (`src/execute.ts`) gives a
+      run that resolves a conflict, which leaves out the sentence on a "no". Before the run starts its worker, have it
+      call `GitHubMentions`' `trusts` as `answerMention` does, and give the worker no `commands` where
+      that returns false. Test each scenario of *A run doing work on a pull request gets its thread*,
+      *A run doing work runs no commands on untrusted code* and *The issue's and the pull request's
+      threads have a limit each*
 - [ ] 1.4c Give triage's model call on a mention that may get work the mention's words, and, for a
       mention on the Igor's pull request, the pull request's thread, shown as in 1.4b, beside the
-      issue's comments, which #290's `itemPrompt` (`src/triage.ts`) already holds. For a mention on
+      issue's comments, which `itemPrompt` (`src/triage.ts`) already shows. `itemPrompt` leaves out the
+      issue's comments that can't answer a deferral (`cannotAnswer`); keep that, but leave out none of the pull
+      request's comments for who wrote them, only for the limit of 8,000 characters. For a mention on
       that pull request, leave out of `systemPrompt` the sentence that starts "Say false where the
-      answers". Test each scenario of *Triage of a request gets its words and its thread* and *An
+      answers". Test each scenario of *Triage of a request gets its words and its thread*,
+      *Triage of a request hides no pull request comment for its author* and *An
       earlier no does not turn down a request on the Igor's pull request*, and that a discovered
       candidate's call is unchanged
-- [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
-      item holds a claim taken by a run the mention started, but only while the process that
+- [ ] 1.5 Have `MentionsSource` also skip a mention while a run it started holds a claim on the item
+      the mention's work is for, but only while the process that
       started the run still serves the role, as the serving record shows that `one-process-per-role` (#242) adds with its capability `role-process`. A claim the serving process adopted from its predecessor under
       #242's *A process that takes over adopts or gives back every claim of its role* counts as
       that process's: skip the mention while it is held, and have the run working the adopted
@@ -82,12 +91,10 @@
       mention, on the issue whose claim was adopted, that has a pickup verdict. Where several have one,
       take the oldest verdict; any would do, since each asked for that issue to be worked. The others are
       handed on once the claim ends. Test a takeover: the
-      skip, and the adopted run's answer. While a run doing work is under way, the
-      check of the process's own runs in memory, which task 3.3 in the tasks of the change
-      `directed-interaction` (#140) builds, counts it as a run answering its mention. It writes a run row naming the mention, as that task has
-      an answer-only run write.
-      In that row record the mention answered, unanswerable or waiting, as `directed-interaction`'s
-      task 3.3 has an answer-only run's row do, and by the table in `directed-interaction`'s *How an answer-only run ends*.
+      skip, and the adopted run's answer. While a run doing work is under way, `AnswerRuns` (`src/mentions.ts`), the process's memory of its answering runs, must hold its mention
+      too: call `begin` and `end` as `answerMention` does. The run's row names the mention in a
+      `MentionMark` (`src/budget.ts`).
+      In that row record the mention answered, unanswerable or waiting, by the table in `directed-interaction`'s *How an answer-only run ends*, as *What ends a run doing work decides its mention's state* says.
       Before the table, test whether what ended the run is on the Igor's side (*What counts as a
       problem on the Igor's side*, which 4.2c applies to a filing). What ended it is on the Igor's side in each of these cases: the run published
       nothing although its `cures`, the cure keys of
@@ -98,16 +105,22 @@
       too long for a seat. Write this as one function that returns yes or no, so that a change adding a cause edits
       only it. On yes, post no reply, leave the mention out of any handoff, and record it waiting.
       `work-triage` already keeps an item handed back for such a cause out of the deferral record, so
-      the next run can work it. Where the function returns no, a handoff links the mention and is its one reply, and a run
-      that fails without handing off replies with this form of `directed-interaction`'s failure line (its
-      task 3.3a), which may be reworded under that task's rules:
+      the next run can work it. Where the function returns no, the run replies once. A run that did the work replies through
+      `replyTo` (`src/mentions.ts`). Where the run posts a handoff, the handoff is the reply: open it
+      with the line `In reply to <the mention's link>`, the first line that `replyTo`
+      writes, because `MentionsSource` counts only a comment that opens so as a reply. Don't pass the
+      handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A failed run says the following,
+      in its handoff where it posts one, and otherwise in a reply of its own. The line is a form of
+      `answerMention`'s failure line. It may be
+      reworded, as long as it says that the Igor could not do the work, names what is stuck only by its
+      kind, and invites a new mention:
 
       ```
       I could not do this (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
 
-      Fill `<what is stuck>` as `directed-interaction`'s task 3.3a fills it in its own failure
-      line: with the kind of blocker, never with a cure key. Where that run posts a handoff, put this line in it rather than in a reply of its own
+      Fill `<what is stuck>` with `faultKind` (`src/conditions.ts`), as `answerMention` does. It gives the
+      kind of blocker, never a cure key.
 - [ ] 1.5a Where the function of 1.5 returns yes, count the mention's failed tries before posting. Read
       the run rows already in the execution log, and store nothing new. Count each row that names the
       mention, records it waiting, and has a non-empty `cures`. Leave out a row whose `outcome` is
@@ -127,9 +140,9 @@
       answered at once, without triage, since under `directed-interaction`'s task 3.3f a
       refused-command condition neither holds back nor ends an answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
-      one does not. The mentions source hands such a go-ahead on to triage as a mention, and the
-      no-watermark listing (`directed-interaction`'s task 1.1a) lists it, though both keep out any
-      other go-ahead that lifts a stop. The choice, unlike the go-ahead, is held back for a seat
+      one does not. `MentionsSource` hands such a go-ahead on to triage as a mention, whether it finds the go-ahead by
+      its watermark or, with no watermark, among the open items' comments. It hands on no other
+      go-ahead that lifts a stop. The choice, unlike the go-ahead, is held back for a seat
       like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
       first; a claim that fails leaves only an answer; a mention on a held or closed item that
@@ -162,7 +175,7 @@
       acting on a chosen option is answering, so mark its row as answering, and start it only where
       `conversation_share` and its requester's `requester_share` have room, as for an answer-only run; filing an issue spends nothing beyond its triage call (4.2). With
       `conversation_share` at 0, a mention may still start a pickup, and one held back for a seat
-      or a pause still waits, as `directed-interaction`'s task 1.1 keeps waiting mentions. It waits
+      or a pause still waits, kept by `MentionsSource` as any waiting mention is. It waits
       until triage judges it, and then, given a pickup, until that run starts; no reply
       says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, it stops waiting unanswered, posting
       nothing
@@ -183,7 +196,7 @@
       `conversation_share` where that is set and, where `requester_share` is set, toward the part it gives the
       mention's author, writing the call's cost row with the mention's author as its
       requester. Where the share or that part is spent, leave the mention waiting untriaged with
-      the reply `directed-interaction`'s task 1.2h gives for a spent share, which says the answer waits until the share has room again.
+      the reply `waitText` (`src/mentions.ts`) gives for a spent share.
       With the share at 0, count the call only toward the role's budget, as any candidate's triage
       counts. Test all four: a call counted toward the share and the part, a mention waiting on a
       spent share, one waiting on a spent part, and `conversation_share` at 0
@@ -218,18 +231,14 @@
 - [ ] 4.2 Where triage's verdict on a mention names a filing, have the serving process file the issue
       in that cycle, beside its runs and not as one: no run row, claim, worker slot, seat or share.
       Keep in memory the filings under way, and each ended filing with the time it ended,
-      beside the runs that `directed-interaction`'s task 3.3 keeps there. While a filing for a
+      beside the runs that `AnswerRuns` holds. While a filing for a
       mention is under way, start no other filing and no run for it, and let only that filing post to
       it. Do the same in a cycle that read the mention before the filing ended or less than 60 seconds
       after. File the title the verdict gives (1.2), the mention's words, its
       link and who asked, in the mention's repository. The filed issue links the issue or pull request
       the mention is on and, for the Igor's pull request, the issue that pull request is for, and
-      carries none of their text. Have the GitHub adapter's `createIssue` escape the title and body
-      with `directed-interaction`'s task 8.1 escaper, so that no issue it opens notifies anybody, an
-      issue the chat path opens included, as `surface-adapter`'s *A reply or issue a tracker adapter
-      posts notifies nobody* says; that requirement's entry in
-      `openspec/specs/surface-adapter/decisions.md` holds the measurements of which `@` GitHub reads
-      as a mention
+      carries none of their text. File through the GitHub adapter's `createIssue`,
+      which already changes the title and body so that no `@` in them notifies anybody
 - [ ] 4.2a Write a new intent record each time before calling `createIssue`: the mention, the
       repository, the title, when the cycle that gave the filing verdict read the mention's item (a
       filing taken up again copies this time from the earlier intent), and a new random identifier. Put
@@ -256,15 +265,14 @@
       open the issue. On 2026-12-13 the listing left out issue 57 of igor-throwaway-tests 5 seconds
       after the App opened it and showed it 12 seconds after, a lag measured once, so 60 seconds is
       five times it. Where the listing fails, end the filing and leave it to a later cycle
-- [ ] 4.2c Where `createIssue` fails and the listing finds no issue, reply with this form of
-      `directed-interaction`'s failure line (its task 3.3a), which may be reworded under that task's
-      rules:
+- [ ] 4.2c Where `createIssue` fails and the listing finds no issue, reply with this form of the
+      failure line in 1.5, which may be reworded as that one may:
 
       ```
       I could not file the issue (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
 
-      Fill `<what is stuck>` as that task does, with the kind of blocker, never with a cure key. Where
+      Fill `<what is stuck>` as 1.5 does. Where
       a filing's reply fails, mark the mention unanswerable. Where `createIssue` or a reply fails on a
       problem on the Igor's side, such as a refused App credential (1.5's function), post nothing and
       mark nothing: the mention waits, and a later cycle goes on with the filing
@@ -283,9 +291,8 @@
 - [ ] 4.6a File even for a mention on a handed-back item that nobody has replied to since: filing does
       not work the item, so the deferral gate does not hold it (1.2). Just before calling
       `createIssue`, and before replying that the issue could not be filed, read the mention's item
-      for a stop said after the item read whose time the intent holds. `directed-interaction`'s task 3.3a
-      has an answer-only run make the same kind of read before it posts. On a stop, file and post nothing, and write the record that marks the mention
-      unanswerable, as `directed-interaction`'s task 1.1b writes it. Where that read fails, end the
+      for a stop said since the cycle that gave the verdict read it, the time the intent holds. `answerMention` makes the same kind of read before it posts, with `stopsOn` (`src/mentions.ts`). On a stop, file and post nothing, and mark the mention
+      unanswerable with `mentionStore`'s `recordReleased`. Where that read fails, end the
       filing and leave it to a later cycle. A stop said once the issue is open does not hold back the
       reply with its link
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
