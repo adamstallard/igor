@@ -27,8 +27,7 @@ as the way to restart the item.
   resolve it, and its handoff defers the item, which carries the `igor:<role>` label a person added
 - **THEN** the handoff says that someone with write access can reply on the item to have the Igor
   try again
-- **AND** it does not say to add the label again: a label starts no work while that pull request is
-  open, but a reply lets the Igor try the conflict again
+- **AND** it does not say to add the label again, since the label did not start this run
 
 #### Scenario: An item handed over by label keeps its label instruction
 
