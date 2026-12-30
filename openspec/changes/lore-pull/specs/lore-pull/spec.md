@@ -633,6 +633,32 @@ configuration and SHALL NOT exit.
 - **AND** once the App is installed on the repository again, the next read of that commit passes
   and clears the condition
 
+### Requirement: The last read of a seat file is the last one that passed
+
+Wherever another capability speaks of a seat file, or of its seat's token, as Igor last read or loaded
+it, those words SHALL mean the file or token as Igor's last passing lore read found it. They SHALL leave
+out a seat that *A removed seat stays out until a passing read holds it* keeps out. A read that does not
+pass SHALL change nothing about any seat; a removal in a refused commit applies through the fetch.
+
+#### Scenario: A seat broken only in a refused commit stays in use
+
+- **WHEN** a process whose applied commit holds a good `seats/bob.yaml` refuses a commit in which that
+  file is malformed
+- **THEN** the process goes on giving `bob` to workers and probing it, with the token it holds
+
+### Requirement: Only a passing read lets a process reopen a condition another cleared
+
+`seat-budget`'s *A stale process does not reopen a malformed file's condition* and *A failing process
+does not reopen a condition another cleared* keep a process from reopening a seat-file condition that
+another process cleared, until a lore read of its own finds the file good or removed. Only a read that
+passed SHALL count as that read.
+
+#### Scenario: A refused read does not let a stale process reopen a condition
+
+- **WHEN** a process's last passing read found `seats/bob.yaml` malformed, another process has since
+  cleared `seat:bob:file`, and the first process refuses a commit in which the file is well formed
+- **THEN** a later read by the first process of its older commit does not reopen `seat:bob:file`
+
 ### Requirement: Only a passing read opens or clears a seat-file condition
 
 Only a lore read that passes SHALL open or clear `seat:<id>:file`, `seats:filename` or

@@ -4,8 +4,8 @@
       `one-process-per-role` (#242), `stopped-scope-visible` (#82), `follow-the-two-gate-workflow`
       (#150) and `deploy-image` (#192). This change uses #175's token helper for git children
       and its killing of every process owned by a worker's operating-system user, #171's seat files and read-cleared condition, #242's role lock
-      and serving record, #82's exit statuses, #150's code that ends a model step whose seat
-      was removed (which this change's task 4.2 calls), and `tini`, the init program in #192's image that passes signals to `igor serve`
+      and serving record, #82's exit statuses, #150's code that carries a run on after the
+      code of task 4.2 ends one of its model steps for a removed seat, and `tini`, the init program in #192's image that passes signals to `igor serve`
 
 ## 1. Fetching
 
@@ -225,22 +225,23 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       read the object store and decrypt nothing. Leave each such seat out of the configuration in
       force until a read that passes holds its file again, through later refused reads and
       restarts. The read of the `applied` commit that a start falls back to does not bring a seat back. A process with no `applied` ref removes nothing
-- [ ] 4.2 Build the removal itself: drop the seat's token from memory, give the seat to no new worker, kill each
+- [ ] 4.2 Build the removal itself: drop the seat's token, except the copy that credential redaction
+      (built by #217) keeps, start no worker, triage call or probe on the seat, kill each
       worker using the seat (its `claude -p` child and every process owned by the
       operating-system user that worker runs as), and hand off that worker's item, with the Igor
-      process still running. Do the second and third in that order: take the seat from the set new
+      process still running. A triage call or probe already running finishes. Take the seat from the set new
       workers draw on before ending the workers using it, so that no worker started during the
-      removal receives its token. The handoff has an exception. Once a run's worker has done
-      the item's work, the run may make more Claude calls, such as one that checks the work; these
-      are not workers. Where the removal ends one of those calls, it does not by itself end the
-      run or hand off the item. If that run later ends without publishing, its handoff does not
-      make the item wait for a person's answer, as other handoffs do. In a two-phase run, end such a
-      later call, though not the worker itself, with the cause *seat file removed*, which #150's
-      task 13.49 gives `runItem`. #150's code then waits for another seat, and where no seat
-      comes, it ends the run and posts the handoff that makes nobody wait. Tests: the
+      removal receives its token. Where the ended worker belongs to an answer-only run
+      (#140), post no handoff.
+      Once a run's worker has done the item's work, the run may make more Claude calls, such as one that
+      checks the work; these are not workers. Where the removal ends one of those calls, it does not by
+      itself end the run or hand off the item. The run may make such a
+      call again on another of the role's seats. In a run of #150's two-phase workflow, report such an
+      ended call to `runItem` with the cause *seat file removed*, which #150's task 13.49 adds. #150's code
+      then waits up to an hour for another seat, and where none comes, ends the run and posts its handoff. Tests: the
       scenarios of `seat-budget`'s *A removed seat file always takes effect*, *A removed seat need
-      not end a run whose worker is done* and *A handoff after a removed seat's later step defers
-      nothing*
+      not end a run whose worker is done*, *A removed seat leaves an answer-only run's mention waiting*
+      and *A removed seat's token is dropped*
 - [ ] 4.3 Tests: the scenarios of *A removed seat file applies as soon as a fetch brings it*, *A
       worker started during a removal does not keep the seat*, *A removed seat stays out until a
       passing read holds it* and *A seat removal holds across a restart*

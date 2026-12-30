@@ -3,9 +3,9 @@
 ### Requirement: A removed seat file always takes effect
 
 Where `lore-pull`'s *A removed seat file applies as soon as a fetch brings it* applies a removal, Igor
-SHALL give the seat to no new worker, end each worker that uses the seat and every process such a
-worker started, hand off those workers' items, and keep running. It SHALL end no other worker. It
-SHALL drop the seat's token, keeping only the copy that credential redaction matches text against.
+SHALL start no worker, triage call or seat probe on the seat, SHALL end each worker that uses it, with
+every process such a worker started, SHALL hand off those workers' items, and SHALL keep running. Igor
+SHALL end no other worker. A triage call or a seat probe already running on the seat SHALL finish.
 
 #### Scenario: Removing a seat file stops Igor's use of the seat
 
@@ -29,6 +29,12 @@ SHALL drop the seat's token, keeping only the copy that credential redaction mat
 - **AND** it takes no new item, keeps running, and makes no model call on a Claude login stored on
   the server
 
+#### Scenario: A triage call under way finishes
+
+- **WHEN** a fetch brings the removal of `seats/bob.yaml` while a triage call is running on `bob`
+- **THEN** the call finishes, and Igor uses its answer
+- **AND** the next triage call and every probe run on another seat, or not at all
+
 ### Requirement: A removed seat need not end a run whose worker is done
 
 A run may make further model calls after its worker has done the item's work, such as one that checks
@@ -44,15 +50,27 @@ run or hand its item off.
 - **AND** the run may go on with another of the role's seats, and its item is not handed off because
   of the removal alone
 
-### Requirement: A handoff after a removed seat's later step defers nothing
+### Requirement: A removed seat leaves an answer-only run's mention waiting
 
-Where Igor ended a later step of a run because its seat was removed, and the run then ends without
-publishing, the handoff comment Igor posts on the item SHALL NOT make the item wait for a person's
-answer. This is an exception to `work-triage`'s *An item handed back is not re-worked until something
-answers*, because the removed seat is no fault of the item's.
+As an exception to *A removed seat file always takes effect*, where the worker that Igor ends belongs to
+an answer-only run (`directed-interaction`), Igor SHALL post no handoff, since a handoff gives back a
+claim and such a run holds none. The mention SHALL wait for a new run, as *How an answer-only run ends* says.
 
-#### Scenario: A handoff after such a run defers nothing
+#### Scenario: A removed seat file ends an answer-only run without a handoff
 
-- **WHEN** a run whose later step Igor ended because its seat was removed then ends without
-  publishing, and Igor hands its item off
-- **THEN** a later cycle can take the item up with nobody having answered
+- **WHEN** a fetch brings the removal of `seats/bob.yaml` while an answer-only run's worker is using
+  `bob`
+- **THEN** Igor ends the worker, and the run posts nothing
+- **AND** a new run answers the mention once the role has a seat it can spend
+
+### Requirement: A removed seat's token is dropped
+
+When Igor applies the removal of a seat's file, it SHALL drop the token it holds for the seat, keeping
+only the copy that credential redaction matches text against (`task-execution`).
+
+#### Scenario: A removed seat's token starts nothing new
+
+- **WHEN** Igor has applied the removal of `seats/bob.yaml`, whose token it had decrypted
+- **THEN** no worker, triage call or probe started afterwards receives that token
+- **AND** where an ended worker's text contains the token, Igor still redacts it before posting the
+  text
