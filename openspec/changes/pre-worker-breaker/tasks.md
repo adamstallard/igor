@@ -86,10 +86,10 @@
       seat's token redacted before the masks run, for each way the count stops,
       for a run row marked `workerless` skipped, and for the outage exclusion
 - [ ] 3.2 A `failure` handoff's `next` gains `'set-down'`, whose tail is, exactly, with `<N>` the
-      number of identical failures in a row, 3 or more:
+      number of identical failures in a row, 3 or more, and "It" the role's Igor:
 
       ```
-      It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, or another role's work on it succeeds
+      It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, or until this role's own pull request for it is merged or another role's work on it succeeds
       ```
 
       It may be reworded only to keep it true of *What lifts a set-down*. Where the Igor has
@@ -99,8 +99,22 @@
       from #150). An undirected handoff's "It
       will try again next cycle" becomes this sentence. A directed handoff, whose tail is its
       relabel sentence alone, gets this sentence first and keeps the relabel sentence after it.
+      Where `igor run --claim` started the run, the posts of that run about a failure before the
+      worker, 3.3's included, say neither that a reply restarts the item nor that the Igor will try
+      again next cycle, since only running the command again starts such a run again (#141's *A handoff after `igor run --claim` names the command*). Each such post ends with the
+      sentence of #141's task 3.6, "To have **<role>** try again, run `igor run <role> --claim <item>`
+      again." Just before that sentence, a set-down's post has the one below, where "It" is again the role's Igor, instead of "It has failed
+      the same way <N> times in a row before starting work, so it will not try again until …":
+
+      ```
+      It has failed the same way <N> times in a row before starting work, so it has stopped retrying.
+      ```
+
+      It may be reworded.
       The post of a refused run that a mention started leaves out "It will try again next cycle",
-      because no later cycle runs for the mention (#257's *A failed work run says so*).
+      because by #257's *What ends a run doing work decides its mention's state* no later cycle runs
+      for the mention. The post keeps the sentence where the fault is one of #257's *What counts as a
+      problem on the Igor's side*, since a later cycle then does run for the mention.
       In place of the raw error message the in-force handoff quotes, a set-down's post names the
       failure from the row's `source` and status, such as "Setting up the working tree failed
       (exit code 128)", and quotes no part of the message. The refused runs
@@ -118,9 +132,9 @@
       does not; the in-force code posts nothing in either case. Test each scenario of *A claim
       nobody was told of is given back silently*. Before a set-down, a claim-window refusal's
       `claimWithdrawn` or `claimStuck` names the failure in the plain words of 3.2 and, unless the
-      claim is directed or was taken for a mention, says it will try again next cycle. Where the set-down's post fails, refuse
-      the run instead of deferring it (`design.md`, agents' decision A1). Tests for each case, and
-      for a set-down posted where the claim message never landed
+      claim is directed, was made for a mention (save where 3.2 keeps the sentence) or was made by `igor run --claim`, says it will try
+      again next cycle. Where the set-down's post fails, refuse the run instead of deferring it (`design.md`,
+      agents' decision A1). Tests for each case, and for a set-down posted where the claim message never landed
 - [ ] 3.4 In `runItem`, on a failure before the worker (a refused claim window, a throw raised
       before `execute` spawned the worker, or a failure `execute` returns before spawning it;
       #101's `workerless` mark on a run row tells that last kind apart from a worker that
@@ -146,19 +160,23 @@
       does for a result `execute` returns, so 3.4 does not count it. Test: a throw that
       carries a cure key writes a run row with it, marked `workerless`, writes no `pre-worker` row,
       and counts toward no item's breaker
-- [ ] 3.4c In `src/deferred.ts`, keep every deferral under the item's redacted id and then the role,
-      and have `dropDeferred` and `noteHandoff` read and write only the deferrals of the role the
-      Igor runs. Tests: one per scenario of `work-triage`'s *Each role has its own deferral of an
-      item*
+- [ ] 3.4c In `src/deferred.ts`, keep each role's set-down under the item's redacted id and then the
+      role, beside the handoff and the triage verdicts that #290's code keeps for the item. Saving a
+      set-down changes neither that handoff nor those verdicts. Saving a new handoff that is no
+      set-down replaces the stored handoff and verdicts, and changes no set-down. Of the set-downs, have `noteHandoff`
+      and `standingOf`, which says whether something answered, use only those of the role the Igor runs.
+      Tests: one per scenario of `work-triage`'s *Each role has its own set-down of an item* and *An item's record keeps each role's set-down*
 - [ ] 3.5 The threshold is a named constant, 3, with a comment saying why three
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
       a reply followed by an identical failure
 - [ ] 3.7 A set-down's record in `deferred.json` says it is a set-down. #141's check of who replied
-      or edited decides whether a set-down has lifted, as for any deferral. For a set-down, also
+      or edited, and its check for a merge, decide whether a set-down has lifted, as for any
+      deferral. For a set-down, also
       read `executions.ndjson` and lift it where a run row of another role, for the same item in its
       redacted form, dated after the set-down, has `outcome` `produced` and no `workerless` mark; a
-      log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down* and
+      log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down*,
+      *A merge of the role's own pull request lifts its set-down* and
       *Another role's successful run lifts a set-down*
 - [ ] 3.7a At the start of a cycle, where `deferred.json` holds set-downs by this role, read
       `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
@@ -169,7 +187,7 @@
       Tests: one per scenario in *A lifted set-down brings its item back to discovery*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
       handed back, to add that another role's successful run lifts a set-down, and that each role has
-      its own deferral of an item
+      its own set-down of an item
 
 ## 4. The record
 

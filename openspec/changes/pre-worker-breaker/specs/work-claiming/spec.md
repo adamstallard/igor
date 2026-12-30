@@ -269,6 +269,7 @@ be refused instead.
 - **WHEN** an item failed before the worker the same way twice under `igor serve`, and then
   `igor run --claim` on it fails the same way
 - **THEN** the `igor run --claim` run sets the item down
+- **AND** its post says to run the command on the item again, as `graceful-handoff`'s *A handoff after `igor run --claim` names the command* has it
 - **AND** it ends no cycle, and no `outage` row excludes its failure from the count. An `outage` row is the
   row a cycle writes when a *two-in-a-row rule* ends it: *Two runs in a row that the surface failed
   stop a cycle* or *Two identical failures before the worker on different items end the cycle*
@@ -702,9 +703,10 @@ identifier and SHALL NOT end a probe, an exception to
 ### Requirement: What lifts a set-down
 
 A set-down SHALL lift on whatever `work-triage` accepts as an answer to a deferral, such as a reply or
-an edit that *Only a writer answers a deferral* accepts. It SHALL also lift on another role's success
-(*Another role's successful run lifts a set-down*). Nothing an Igor posts or edits SHALL lift it, and
-neither SHALL a later run of the role that set the item down, even one that succeeds.
+an edit that *Only a writer answers a deferral* accepts. It SHALL also lift on a merge, as every deferral
+does (*A merge of the role's own pull request lifts its set-down*), and on another role's success (*Another role's
+successful run lifts a set-down*). Nothing an Igor posts or edits SHALL lift it, and neither SHALL a
+later run of the role that set the item down, even one that succeeds.
 
 #### Scenario: A writer's reply lifts a set-down
 
@@ -737,9 +739,20 @@ neither SHALL a later run of the role that set the item down, even one that succ
 
 - **WHEN** a role has set an item down, and a person's `igor run --claim` for that role then opens a
   pull request for the item
-- **THEN** the set-down stays: the role's cycles skip the item while that pull request is open, as
-  work in flight, and after it closes, until something lifts the set-down
+- **THEN** the set-down stays: the role's cycles skip the item as work in flight while that pull request
+  is open. Once it has closed without merging, they skip the item until something lifts the set-down
 - **AND** the item's count starts again, because that run started its worker
+
+### Requirement: A merge of the role's own pull request lifts its set-down
+
+A role's set-down of an item SHALL lift when the role's own pull request for the item is merged after
+the set-down, as `work-triage`'s *A merged pull request ends earlier deferrals* has it for every deferral.
+
+#### Scenario: A merge after a set-down lets the role claim the item again
+
+- **WHEN** a role has set an item down, a person's `igor run --claim` for that role then opens a pull
+  request for the item, the pull request is merged, and the item is open or is later reopened
+- **THEN** the set-down has lifted, and the role may claim the item again as it may any other
 
 ### Requirement: Another role's successful run lifts a set-down
 

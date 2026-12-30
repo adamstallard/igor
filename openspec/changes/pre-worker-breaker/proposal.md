@@ -36,9 +36,10 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
 5. **Two identical failures before the worker, on different items in a row, end the cycle**, and neither counts toward its item's breaker. Decision 31 covers refused calls.
 6. **After a deferral lifts, one identical failure sets the item down again**, not three. The answer that lifted it did not cure the failure.
 7. **An item alone in its cycle counts a failure every item would meet, once per cycle**. With one run, nothing tells the item's failure from the environment's.
-8. **A set-down lifts only on a reply or an edit from someone with write access, or on another
-   role's successful run on the item**, such as a run that opened a pull request. The first half is #141's
-   *Only a writer answers a deferral*, under which no post or edit by a bot account counts as an answer.
+8. **A set-down lifts only on a reply or an edit from someone with write access, on a merge of the
+   role's own pull request for the item, or on another role's successful run on the item**, such as a
+   run that opened a pull request. The merge is #141's *A merged pull request ends earlier
+   deferrals*. The reply and the edit are #141's *Only a writer answers a deferral*, under which no post or edit by a bot account counts as an answer.
    So another role's set-down, comment or label lifts nothing. Without this, two roles that
    meet one failure lift each other's set-downs, and each claims and posts every cycle with no
    bound.
@@ -153,7 +154,7 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     failure sets it down again and posts again.
 24. **The count is per role and item**, so with several roles each may post
     three times before setting an item down. Each role is a separate Igor with its own label
-    and its own deferral, and a fault in one role's setup says nothing about another's.
+    and its own set-down, and a fault in one role's setup says nothing about another's.
 25. **A failure `execute` returns before the worker is retried twice and set down on the
     third**, like every other failure before the worker. In the in-force
     code such a failure, for example a catch-up whose merge fails, is handed off as a `failure`
@@ -256,9 +257,9 @@ first two failures are refused and retried.
   of #101's cure keys never counts toward the breaker. It writes its ordinary run row (the log's
   row for a run, which carries no `kind`), from which #101 builds its conditions, and no
   `pre-worker` row.
-- **A set-down lifts on a reply or an edit from someone with write access, or on another role's
-  successful run on the item.** The first half is the rule
-  [#141](https://github.com/adamstallard/igor/pull/141) gives every deferral. Nothing else an Igor
+- **A set-down lifts on a reply or an edit from someone with write access, on a merge of the role's
+  own pull request for the item, or on another role's successful run on the item.** The reply, the edit and the
+  merge are rules [#141](https://github.com/adamstallard/igor/pull/141) gives every deferral. Nothing an Igor
   posts or edits lifts a set-down, so two roles cannot keep lifting each other's.
 
 **Only a tracker or code host that did not answer is a surface failure.** The cycle's two-in-a-row rule counts a run only where a call to the tracker or the
@@ -322,9 +323,8 @@ None.
 - Readers of `executions.ndjson`: #101's `stuck-conditions` requires every reader that counts
   runs to skip rows carrying a `kind`, and its task 2.3 makes the readers do so. The two kinds
   added here rely on that rule.
-- `src/deferred.ts`: a deferral is kept per item and role, and its record says whether it is a
-  set-down; the check that decides whether a deferral has lifted applies decision 8's rule to a
-  set-down.
+- `src/deferred.ts`: a set-down is kept per item and role, beside the item's deferral by any other handoff; the
+  check that decides whether a deferral has lifted applies decision 8's rule to a set-down.
 - `src/worktree.ts`: a clone runs with git's HTTP trace on and a limit on silence, and its failure
   says whether the code host answered.
 - The Igor process's own log: the full message of each failure before the worker, after #213's

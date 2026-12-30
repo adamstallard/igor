@@ -388,19 +388,21 @@ the item too (task 4.1).
 
 ## What lifts a set-down
 
-**A reply or an edit from someone with write access, or another role's successful run on the
-item** (the proposal's decision 8). A successful run is one that produced the role's work, such as
-a pull request it opened for the item. An Igor's other activity on the item lifts nothing: another
-role's set-down post, its comments, its label. Each role is a separate Igor, so without this rule
+**A reply or an edit from someone with write access, a merge of the role's own pull request for the
+item, or another role's successful run on the item** (the proposal's decision 8). A run of
+another role is successful when it produced that role's work, such as a pull request it opened for the
+item. An Igor's other activity on the item lifts nothing: another role's set-down post, its comments,
+its label. Each role is a separate Igor, so without this rule
 two roles that both meet one failure would lift each other's set-downs with their own posts, and
 each would claim and post every cycle with no bound.
 
-#141 (`defer-a-closed-pull-request`), which archives before this change, supplies the first half
-for every deferral, with *Only a writer answers a deferral*. It reads who made each reply and edit
-from GitHub's records, and accepts none made by a bot account. An Igor acts as a GitHub App, which
+#141 (`defer-a-closed-pull-request`), which archives before this change, already lifts every
+deferral on a reply or an edit (*Only a writer answers a deferral*) and on a merge (*A merged pull
+request ends earlier deferrals*). It reads who made each reply and edit from GitHub's records, and accepts none made by a bot account. An Igor acts as a GitHub App, which
 is a bot account. So a set-down is not lifted when another role adds its label, or when the
-set-down itself removes its own role's label. This change adds only the second half: a set-down's record in `deferred.json` says it is
-a set-down, so that another role's successful run lifts it.
+set-down itself removes its own role's label. This change adds only the lift by another role's
+successful run. A set-down's record in `deferred.json` says that it is a set-down, so that the check
+applies that lift to it alone.
 
 **The execution log shows that success, not the item.** Every run row already carries the item, the
 role, its time, its `outcome` and the `workerless` mark, and `outcome` is `produced` only where the
@@ -414,8 +416,9 @@ post, and so cannot take another role's comment or set-down for a success.
 **A role's own later success does not lift its set-down.** `igor run --claim` can work an item its
 role has set down. If that run opens a pull request, the set-down makes no difference: while the
 pull request is open the item is work in flight, and if it is closed without merging, #141 defers
-the item until a writer answers, which lifts the set-down too. `work-triage` already lifts a
-deferral only on a writer's answer, and in the TLA+ model a run that starts its worker leaves an
+the item until a writer answers, which lifts the set-down too. If the pull request is merged,
+that merge lifts the set-down. `work-triage` lets no run of the role itself lift a deferral, and in the
+TLA+ model a run that starts its worker leaves an
 existing set-down in place.
 
 ## What the model proves
@@ -528,9 +531,10 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A1. A set-down whose post fails is refused, not deferred.** A deferred item nobody was told
   about waits for a person who has no reason to look. Refused, the item comes back next cycle, and
   its next identical failure, at a count already past three, sets it down again and posts again.
-- **A2. A deferral is keyed by item and role** (`work-triage`'s *Each role has its own deferral of
-  an item*). One record per item would let a second role's set-down replace the first's, and one
-  set-down per deferral checks the item's record for its own role.
+- **A2. A set-down is keyed by item and role** (`work-triage`'s *Each role has its own set-down of
+  an item*). One set-down per item would let a second role's set-down replace the first's.
+  *One set-down per deferral* looks in the item's record only for a set-down by the run's own role. Any other handoff defers its item
+  for every role, as #290 has it.
 - **A3. The run row and deferral record of a failure before the worker carry the plain words its
   post uses, not the error message.** `work-claiming`'s *A failure's run row and deferral record
   hold no message text* states it; the reason is that those records are on the state branch, which may be public, and
@@ -542,9 +546,10 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   compares failures across items, which differ in exactly those parts. Decision 33's accepted limit, a short secret, is unchanged.
 - **A6. A status not on decision 4's list counts as answered**, for the reason `work-claiming`'s
   decision record gives.
-- **A7. A set-down pruned from `deferred.json` is accepted.** `deferred.json` drops records after
-  30 days or past 500. The pruned item is claimed again, and its next identical failure, at a
-  count past three, sets it down again at once: one claim and one post per pruning.
+- **A7. Losing a set-down from `deferred.json` is an accepted cost.** `deferred.json` holds at most 500 items
+  (#290's *The record of deferrals has a limit of 500 items*). An item whose set-down is dropped is claimed again, and
+  its next identical failure, at a count past three, sets it down again at once: one claim and one
+  post each time.
 - **A8. A cycle the identical-failure rule ends is recorded as failed,** as one the outage rule
   ends is, since its remaining items were not attempted.
 - **A9. A claim the tracker refuses before its claim message posts lets the watermark pass the
