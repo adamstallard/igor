@@ -64,8 +64,8 @@ contradicts it, and then `design.md` records the measurement.
       shares one condition, `seats:filename`. A lore read also clears `seat:<id>:file` where its commit
       lacks the seat's file, and `seats:filename` where every `*.yaml` file in
       `seats/` is named for a seat id (*Removing a broken seat file clears its condition*). 3.2's plain-token refusal still fails the
-      configuration. The refusal's own text goes to the configuration's validation, and so to
-      `igor doctor`, and to `igor budget`. The condition's report quotes nothing from the file but
+      configuration. For every other refusal, the configuration's validation reports its text without failing,
+      and `igor doctor` (8.3a) and `igor budget` show it. The condition's report quotes nothing from the file but
       its name, worded so (may be reworded; it must name no key, value or owner from the file):
 
       ```
@@ -529,12 +529,16 @@ first.
       Tests: *An edited notice workflow is reported* and *The workflow `igor init` writes passes*
 - [ ] 8.3 The configuration's validation, which reads no secret, reports a seat file carrying
       `encrypted_token` while `igor.config.yaml` declares no `seatKey` (proposal, decision 43).
-      `igor doctor` shows it because #113 has `doctor` invoke that validation; `doctor` has no
-      check of its own for it. The finding, worded so:
+      The finding, worded so:
 
       ```
       seats/<id>.yaml carries an encrypted token, and igor.config.yaml names no seatKey, so Igor cannot read that seat. Set seatKey to the private key whose public half is seats/recipient.txt.
       ```
+- [ ] 8.3a `igor doctor` as #113 builds it reports the one failure at which the configuration's
+      validation stops, and nothing where the validation passes. Have it also print, where the
+      configuration loads, every fault the validation found in a file under `seats/`: 8.3's finding, and
+      each refusal that 2.2a says does not keep the configuration from loading. Tests: the scenarios of *The check shows each seat-file fault that
+      lets the configuration load*
 - [ ] 8.4 Test that worker-user's (#175) start check covers `seatKey`: the worker user cannot
       read the file `seatKey` names, and a start where it can is refused, naming the path. #175
       already lists that path (its task 0.1), so this task is the test alone, with the start

@@ -1003,8 +1003,8 @@ saying the private key must live outside the repository.
 Where no `seatKey` is declared, the configuration's validation, which reads no secret, SHALL report
 each seat file that carries `encrypted_token`, naming the file. The finding SHALL NOT fail the
 configuration: Igor starts, and the seat is under `seat:<id>:decrypt`, whose report names the missing `seatKey`. `igor
-doctor` shows that finding by invoking the validation (#113's `check-a-lore-repository`), and checks nothing
-itself.
+doctor` shows the finding, as `setup-check`'s *The check shows each seat-file fault that lets the
+configuration load* says.
 
 #### Scenario: Validation reports ciphertext with no key
 

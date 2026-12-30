@@ -32,6 +32,30 @@ report the match as unchecked. Where no `seatKey` is declared, `seat-budget`'s *
 - **WHEN** the two match
 - **THEN** no finding about the key is reported
 
+### Requirement: The check shows each seat-file fault that lets the configuration load
+
+Where the configuration loads, `igor doctor` SHALL report as a finding each fault its validation
+found in a file under `seats/`, naming the file and what is wrong, and SHALL read no key and no token
+to do so. #113's *The check invokes Igor's existing checks and validates without reading a secret*
+covers only an error that keeps the configuration from loading, which none of these faults does.
+
+#### Scenario: Two malformed seat files are both reported
+
+- **WHEN** `seats/bob.yaml` declares `reserv: 0.5`, `seats/dana.yaml` declares `reserve: 50`, and the
+  configuration loads
+- **THEN** `igor doctor` reports two findings, one naming `seats/bob.yaml` and `reserv`, the other
+  naming `seats/dana.yaml`, `reserve` and `50`
+
+#### Scenario: A file whose name is not a seat id is reported
+
+- **WHEN** the lore repository holds `seats/Bob_1.yaml`, and the configuration loads
+- **THEN** `igor doctor` reports a finding naming `seats/Bob_1.yaml` and saying it declares no seat
+
+#### Scenario: A seat file with ciphertext and no `seatKey` is reported
+
+- **WHEN** `seats/bob.yaml` carries `encrypted_token`, and `igor.config.yaml` declares no `seatKey`
+- **THEN** `igor doctor` reports a finding naming `seats/bob.yaml` and the missing `seatKey`
+
 ### Requirement: A seat file with the wrong extension is a finding
 
 `igor doctor` SHALL report a finding for each file in `seats/` whose name ends in `.yml`, saying
