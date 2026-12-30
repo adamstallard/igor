@@ -5,8 +5,9 @@
       #190 is itself built after `keep-action-log` (#188), so waiting for #190 covers #188
 - [ ] 0.2 Measure how many of an Igor's recent issues name anything under these rules: a file
       as `extractPaths` reads it, a directory with a trailing `/`, a glob, or a capability or
-      change by whole word. Record the share in design.md; if most name nothing, the check
-      mostly reports "not checked", and design.md's open question on it needs an answer
+      change by whole word, a hyphen counting as part of a word. Record the share in design.md, *To measure*;
+      if most name nothing, bring that to the reviewer before building, since the check would then
+      mostly report "not checked"
 
 ## 1. The comparison
 
@@ -15,8 +16,8 @@
       unchanged, because lane routing uses it and a wider reading would change which items a role
       takes
 - [ ] 1.2 Drop a directory or glob whose first segment is not literal
-- [ ] 1.3 For each capability or open change the item names by directory name, add that
-      directory and the paths its scope files name by the reading in 1.1: a capability's
+- [ ] 1.3 For each capability or open change the item names by directory name, as a whole word with a
+      hyphen counting as part of it, add that directory and the paths its scope files name by the reading in 1.1: a capability's
       `spec.md` and `decisions.md`, a change's `proposal.md`, `tasks.md`, `design.md` and
       `specs/**`. Read them from the working tree before the worker runs, following no link, as
       #175 reads files the worker wrote. `archive` under `openspec/changes/` is not a change

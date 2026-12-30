@@ -59,11 +59,10 @@ first segment), names nothing. Nor do the item's comments or the role's `lane.pa
 
 ### Requirement: Naming a capability or change names what its files name
 
-A path SHALL be treated as named when the item's title or body contains, as a whole word, the
-directory name of a capability under `openspec/specs/` or an open change under `openspec/changes/`
-(not `archive`), as the tree was before the worker ran, and the path is in that directory or is
-named, by *What an item names*'s rules, in its scope files: a capability's `spec.md` and
-`decisions.md`; a change's `proposal.md`, `tasks.md`, `design.md` and files under `specs/`.
+An item names a capability under `openspec/specs/`, or an open change under `openspec/changes/` (not
+`archive`), when its title or body holds that directory's name as a whole word, a hyphen counting as part
+of a word. A path SHALL then be treated as named when it is in that directory, or its scope files name it
+as a file, a directory or a glob, by *What an item names*'s rules.
 
 #### Scenario: An item that names an OpenSpec change
 
@@ -71,11 +70,24 @@ named, by *What an item names*'s rules, in its scope files: a capability's `spec
   the artifact changes `openspec/changes/budget-pacing/tasks.md` and `src/budget.ts`
 - **THEN** both paths are in scope
 
+#### Scenario: A longer hyphenated name does not name the shorter one
+
+- **WHEN** the tree holds the capabilities `budget` and `budget-pacing`, an issue's text contains
+  `budget-pacing` and `seat-budget`, but neither `budget` alone nor any path, and the artifact changes
+  `openspec/specs/budget/spec.md`
+- **THEN** that path is outside
+
 #### Scenario: A capability's decision record names source paths
 
 - **WHEN** an issue names the capability `task-execution`, whose `decisions.md` has an entry with
   `Paths: src/execute.ts`, and the artifact changes `src/execute.ts`
 - **THEN** `src/execute.ts` is in scope
+
+### Requirement: Scope files are read as they were before the worker ran
+
+The *scope files* of a capability SHALL be its `spec.md` and `decisions.md`, and those of a change its
+`proposal.md`, `tasks.md`, `design.md` and every file under its `specs/`. Each SHALL be read as it was
+before the worker ran.
 
 #### Scenario: The worker cannot widen scope by editing a named change
 

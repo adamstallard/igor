@@ -32,7 +32,8 @@
    body written after it says that result came from an earlier push. Rejected: stating "not
    checked" after every resolution, which would discard a result that still describes the pull
    request's own changes, and which #190 would turn into `review: read` on every resolved pull
-   request. The result carried forward may itself say "not checked", as when the issue named
+   request. A revision, unlike a resolution, still makes #190's label `review: read` (`design.md`, decision 2).
+   The result carried forward may itself say "not checked", as when the issue named
    nothing.
 7. **A capability or change points only at what its own files say.** Naming `task-execution`
    puts `openspec/specs/task-execution/` in scope, plus any file, directory or glob its files name.
@@ -104,10 +105,11 @@ None.
 
 ### Modified Capabilities
 
-- `task-execution`: fourteen added requirements:
+- `task-execution`: fifteen added requirements:
   - the comparison itself, *A pull request states which changed paths its item does not name*;
   - three for what counts as named: by the item's text, through a named capability or change, and
     by stem;
+  - which files of a capability or change are read for scope, and when;
   - where the result is stated, and that it never blocks publishing;
   - two for pushes onto a pull request: which are checked, and what #190's evidence table states
     when no result is recorded;
