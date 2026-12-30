@@ -115,6 +115,28 @@ id.
 - **THEN** the configuration is refused at load, and the refusal tells the holder to revoke the
   token
 
+### Requirement: A stale process does not reopen a malformed file's condition
+
+As an exception to *A malformed seat file takes only its own seat out*, once another process's lore
+read has cleared `seat:<id>:file` or `seats:filename`, a process whose own
+last lore read before the clearing found the file malformed, or any file badly named, SHALL NOT
+reopen the condition until a lore read of its own finds that no longer so. Otherwise a process whose
+fetches fail would reopen it from its older commit at each cycle start.
+
+#### Scenario: A process whose fetches fail does not reopen the condition
+
+- **WHEN** processes A and B have both read a commit in which `seats/bob.yaml` is malformed, B then
+  reads a newer commit that fixes the file and clears `seat:bob:file`, and A's fetches fail, so
+  that A's next lore read is of the older commit again
+- **THEN** A's read appends no condition row, and A still gives `bob` to no worker
+- **AND** B can use `bob`
+
+#### Scenario: A file malformed again after the fix opens the condition again
+
+- **WHEN** B's lore read of a commit that fixes `seats/bob.yaml` has cleared `seat:bob:file`, A has
+  read that commit too, and a later commit makes the file malformed again
+- **THEN** the first lore read of that later commit, whether A's or B's, opens `seat:bob:file`
+
 ### Requirement: Removing a broken seat file clears its condition
 
 As `stuck-conditions`' *A rule may name the reads that clear its read-cleared condition* allows, a

@@ -78,8 +78,10 @@ contradicts it, and then `design.md` records the measurement.
       file whose `roles` cannot be read, or whose name is not a seat id, may be meant for any role.
       So as long as one is present, a role that no seat file is known to list is not refused at
       load, and hands off naming the open conditions. A role whose `seat:` names a malformed file's
-      seat is not refused. Tests: the scenarios of *A malformed seat file takes only its own seat
-      out* and of *Removing a broken seat file clears its condition*, except the one on
+      seat is not refused. Each process keeps in memory whether its last lore read found each
+      seat's file malformed, and whether it found any file badly named, so that it can tell when *A
+      stale process does not reopen a malformed file's condition* applies to it. Tests: the scenarios of *A malformed seat file takes only its own seat out*, of
+      *A stale process does not reopen a malformed file's condition* and of *Removing a broken seat file clears its condition*, except the one on
       `seat:<id>:decrypt`, which task 3.9 tests
 - [ ] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
