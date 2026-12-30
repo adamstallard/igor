@@ -9,6 +9,7 @@ function inFlight(over: Partial<InFlight> = {}): InFlight {
     ref: '#99',
     url: 'u',
     draft: false,
+    createdAt: '2026-12-01T00:00:00Z',
     author: 'someone-else',
     mergeable: 'clean',
     branch: 'igor/fixer/1-a-bug',

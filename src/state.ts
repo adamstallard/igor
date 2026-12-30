@@ -77,19 +77,29 @@ export async function readStateRaw(
   }
 }
 
-/** Returns undefined rather than throwing when absent — state is a cache, not a dependency. */
+/**
+ * Returns undefined rather than throwing when absent — state is a cache, not a dependency. A read that
+ * fails returns undefined too, unless `failures` is `throw`. Only a 404 says that the file is absent.
+ */
 export async function readState<T>(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
+  failures: 'absent' | 'throw' = 'absent',
 ): Promise<T | undefined> {
+  let file: { content: string }
   try {
-    const file = (await ghJson([
+    file = (await ghJson([
       'api',
       `repos/${repo}/contents/${path}?ref=${branch}`,
       '--jq',
       '{content}',
     ])) as { content: string }
+  } catch (error) {
+    if (failures === 'throw' && !(error instanceof GhError && error.status === 404)) throw error
+    return undefined
+  }
+  try {
     return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T
   } catch {
     return undefined

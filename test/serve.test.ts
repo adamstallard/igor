@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   Artifact,
   Candidate,
@@ -20,6 +20,10 @@ import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+
+// Stands in for a state branch that holds nothing. Without it `gh`, which tests may not call, would
+// refuse each read, and every cycle here would fail.
+vi.mock('../src/state.js', async (a) => ({ ...(await a<object>()), readState: async () => undefined }))
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -72,6 +76,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
+    mayWrite: async () => true, commented: async () => [], read: async (c) => c, editsSince: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
     identity: async () => 'igor-bot',
@@ -445,6 +450,7 @@ const rotting = (n: number, over: Partial<InFlight> = {}): Candidate => ({
     ref: `#${n}1`,
     url: `https://example.test/${n}1`,
     draft: true,
+    createdAt: '2026-12-01T00:00:00Z',
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: `igor/triage/${n}-issue`,

@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+class FakeGhError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
+
+const asked: string[] = []
+let answer: () => unknown = () => null
+
+vi.mock('../src/gh.js', () => ({
+  GhError: FakeGhError,
+  gh: async (args: readonly string[]) => {
+    asked.push(args[1] ?? '')
+    return answer()
+  },
+  ghPaginated: async () => [],
+}))
+
+const { mayWrite, readOnce } = await import('../src/github.js')
+
+/** The endpoint's answer, whose `permission` string is what the read must not go by. */
+const record = (permission: string, push: boolean) => ({
+  permission, user: { login: 'dana', permissions: { admin: permission === 'admin', push, pull: true } },
+})
+
+describe('whether an account may write to a repository', () => {
+  beforeEach(() => { asked.length = 0 })
+
+  it('says yes for an admin, whose permission is not called "write"', async () => {
+    answer = () => record('admin', true)
+    expect(await mayWrite('o/r', 'dana')).toBe(true)
+    expect(asked).toEqual(['repos/o/r/collaborators/dana/permission'])
+  })
+
+  it('goes by the push permission and not by the name of the role', async () => {
+    answer = () => record('write', false)
+    expect(await mayWrite('o/r', 'dana')).toBe(false)
+  })
+
+  it('says no for a login that names no account', async () => {
+    answer = () => { throw new FakeGhError('gh: ghost-1 is not a user (HTTP 404)', 404) }
+    expect(await mayWrite('o/r', 'ghost-1')).toBe(false)
+  })
+
+  // An answer that does not hold the permission counts as a failed read, and a failed read throws.
+  it.each([
+    ['a server error', () => { throw new FakeGhError('gh: HTTP 502', 502) }],
+    ['a repository the token cannot see', () => { throw new FakeGhError('gh: Not Found (HTTP 404)', 404) }],
+    ['a refusal', () => { throw new FakeGhError('gh: Resource not accessible by integration (HTTP 403)', 403) }],
+    ['an answer without the permission', () => ({ permission: 'write', user: null })],
+    ['an empty answer', () => null],
+  ])('throws on %s, rather than saying no', async (_name, answers) => {
+    answer = answers
+    await expect(mayWrite('o/r', 'dana')).rejects.toThrow()
+  })
+})
+
+describe('reading each account once', () => {
+  it('asks once for each account and repository, whatever the case of the login', async () => {
+    const reads: string[] = []
+    const read = readOnce(async (repo, login) => { reads.push(`${repo} ${login}`); return login === 'dana' })
+    expect(await Promise.all([read('o/r', 'dana'), read('o/r', 'Dana'), read('o/r', 'eli'), read('o/s', 'dana')]))
+      .toEqual([true, true, false, true])
+    expect(reads).toEqual(['o/r dana', 'o/r eli', 'o/s dana'])
+  })
+
+  it('keeps a failure as a failure', async () => {
+    let reads = 0
+    const read = readOnce(async () => { reads += 1; throw new Error('502') })
+    await expect(read('o/r', 'dana')).rejects.toThrow('502')
+    await expect(read('o/r', 'dana')).rejects.toThrow('502')
+    expect(reads).toBe(1)
+  })
+})
