@@ -1201,7 +1201,7 @@ that is another person.
 ### Requirement: An added seat file's notice mentions the owner it names
 
 For an added file Igor SHALL mention the owner the file names. Where an earlier commit on the lore
-repository's default branch removed a file of the same name, Igor SHALL also mention the owner the
+checkout's branch removed a file of the same name, Igor SHALL also mention the owner the
 removed file last named, once if the two are the same person. Igor SHALL mention
 both even where one of them opened the pull request and pushed the change, an exception to *A notice
 skips an owner who opened and pushed the change*.

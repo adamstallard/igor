@@ -331,8 +331,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       the change up by itself: a removal within one poll interval of the merge, since it
       must stop spending at once, and any other change at the first cycle start after the fetch that
       brings it. `igor seat add` writes one pull request body for a new seat and one for a rotation.
-      The first line below replaces the last sentence of the new seat's body, and the second that of
-      the rotation's:
+      The first line below replaces the last sentence of the new seat's body, and the second
+      replaces the last sentence of the rotation's body. Both may be reworded:
 
       ```
       Igor starts using the seat by itself soon after this is merged.
@@ -345,7 +345,11 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       places as well. The test that task 3.9 of `seat-files` (#171) adds writes the changed seat file
       straight into the checkout; have it bring the change by a fetched commit. The code comment at
       the top of `templates/seat-notice.yml` says `It posts nothing after a change lands.`; add after
-      it `Igor itself posts a notice once the change has landed.`
+      it this line, which may be reworded:
+
+      ```
+      # Igor itself posts a notice once a changed or added seat file has landed.
+      ```
 
 ## 7. Closing out
 

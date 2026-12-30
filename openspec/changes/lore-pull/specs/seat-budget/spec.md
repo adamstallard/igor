@@ -3,15 +3,16 @@
 ### Requirement: A removed seat file always takes effect
 
 Where `lore-pull`'s *A removed seat file applies as soon as a fetch brings it* applies a removal, Igor
-SHALL drop the seat's token from memory, give the seat to no new worker, end each worker using it with
-every process that worker started, hand off those workers' items, and keep running. It SHALL end no
-other worker. Where the Igor process starts workers itself, it ends one by killing its `claude -p`
-child and every process of the worker user that only this worker runs as (`task-execution`).
+SHALL give the seat to no new worker, end each worker that uses the seat and every process such a
+worker started, hand off those workers' items, and keep running. It SHALL end no other worker. It
+SHALL drop the seat's token, keeping only the copy that credential redaction matches text against.
 
 #### Scenario: Removing a seat file stops Igor's use of the seat
 
-- **WHEN** a fetch brings the removal of `seats/bob.yaml` while a worker is using `bob`
-- **THEN** Igor kills that worker and every process its worker user owns, and hands off its item
+- **WHEN** a fetch brings the removal of `seats/bob.yaml` while a worker that the Igor process
+  started on its own host is using `bob`
+- **THEN** Igor kills that worker's `claude -p` child and every process of the operating-system
+  user that only this worker's slot runs as (`role-process`), and hands off the worker's item
 - **AND** no new worker is given `bob`, and the Igor process keeps running
 
 #### Scenario: A removal reaches no other worker
@@ -46,9 +47,9 @@ run or hand its item off.
 ### Requirement: A handoff after a removed seat's later step defers nothing
 
 Where Igor ended a later step of a run because its seat was removed, and the run then ends without
-publishing, for whatever reason, the handoff comment Igor posts on the item SHALL NOT make the item
-wait for a person's answer. This is an exception to `work-triage`'s *An item handed back is not
-re-worked until something answers*, because losing the seat may have cost the run its result.
+publishing, the handoff comment Igor posts on the item SHALL NOT make the item wait for a person's
+answer. This is an exception to `work-triage`'s *An item handed back is not re-worked until something
+answers*, because the removed seat is no fault of the item's.
 
 #### Scenario: A handoff after such a run defers nothing
 
