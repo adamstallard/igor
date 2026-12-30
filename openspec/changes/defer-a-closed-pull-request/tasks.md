@@ -37,8 +37,9 @@
         `src/github-adapter.ts` makes for a source, with its page size and its limit of 1,000
         results. Each result's own repository is the item's.
       - **Which results are waiting items:** those on which a pull request recognised as in 1.1
-        was closed unmerged, unless one opened after it is open or was merged since that close. Drop the rest before anything else
-        reads them.
+        was closed unmerged. Leave out an item where another pull request that the role opened for
+        it, later than the closed one, is still open, and one where any pull request of the role's
+        for it has been merged since the close. Drop those before anything else reads them.
       - **No watermark.** Make every waiting item a candidate in every cycle, whatever
         `discovery.json` holds, and store nothing about the search. Whether anything is left to do on one is read
         from the item and from `deferred.json`. An item that both this search and
@@ -211,12 +212,11 @@
 
 - [x] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
       `work-claiming`), its author is not a bot account (REST
-      `user.type` `Bot`, GraphQL `__typename` `Bot`, as `directed-interaction`'s task 2.7 reads
-      it), and a permission read reports write access. This change adds that read, `mayWrite`, to the
-      tracker adapter (`src/adapter.ts`), implemented for GitHub in `src/github.ts`. The change
-      `directed-interaction` (#140) reuses `mayWrite`, since its branch starts from this change's code.
-      It also states the rule that `mayWrite` follows, `surface-adapter`'s *A tracker adapter reads
-      whether a party may write to a repository*, so its spec is archived before this change's. A failed read is neither an answer nor the lack of one, so the cycle
+      `user.type` `Bot`, GraphQL `__typename` `Bot`), and a permission read reports write access.
+      That read is `mayWrite` in the tracker adapter (`src/adapter.ts`), implemented for GitHub in
+      `src/github.ts` as `surface-adapter`'s *A tracker adapter reads whether a party may write to a
+      repository* says. The change `directed-interaction` (#140), which builds on this one, calls
+      `mayWrite` too. A failed read is neither an answer nor the lack of one, so the cycle
       skips the item and a later one reads again (task 3.5)
 - [x] 3.2 An edit answers only where GitHub's record of the edit names someone with write access as the
       one who made it: GraphQL's
