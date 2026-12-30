@@ -26,14 +26,16 @@ pull request lists each one for the reviewer to confirm or overturn.
    is exactly the heading (*A summary cannot pose as evidence*). The scenario of that name
    already says "contains", and a line that quotes the heading inside other text can pose as
    evidence just as well. Task 2.3 drops such lines.
-5. **A revision replaces a worker's summary with the revision run's, capped, and the transcript
-   pointer follows the new summary; every other publish keeps the summary and the pointer**
-   (*Each publish onto a pull request rebuilds its evidence section*). On a revision #153
+5. **A revision, or phase two's push, replaces a worker's summary with the summary of the run that
+   pushed, capped, with a transcript pointer only where the new summary was cut; every other publish keeps
+   the summary and the pointer**
+   (*A push that replaces the body replaces its summary*). Phase two's push replaces the whole
+   body under #150's *Phase two rewrites the artifact's title and body*. On a revision #153
    rewrites a signed description, and decision 23 of `loop-verifies-commands` (#189) publishes the
    summary of the last worker run on a later push,
    so keeping the earlier summary only for roles without `prose` would treat the two kinds of
-   role differently for no reason. Whether every later push, not only a revision, replaces the
-   summary stays open: see proposal, *Still open*, *Gate two's push*, and #189's question on it
+   role differently for no reason. Whether #189 should have
+   other later pushes replace the summary too stays open: see #189's question on it
    for Adam, the repository's owner.
 6. **The sandbox is the worker's permission check**, not an operating-system sandbox around the
    worker's process, which nothing in Igor records denials from. The check lets the worker run

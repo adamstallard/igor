@@ -34,7 +34,7 @@ service; *the Igor* is the one that opened the pull request. From that table the
    runs it and watches it fail.
 4. **The label sorts pull requests and does nothing else.** A person still approves every Igor
    pull request (`task-execution`, *A person approves every Igor pull request*). Under #150, the
-   two-gate workflow that reviews a spec before its code, the go signal for gate two, the implementation, is still a person's approving review. The label never approves, merges, skips a
+   two-phase workflow that reviews a spec before its code, the go signal for phase two, the implementation, is still a person's approving review. The label never approves, merges, skips a
    reviewer request or marks a draft ready.
    *Rejected:* requesting no reviewer on a `skim` pull request.
 5. **The evidence section is assembled by Igor's code, so it is not signed.** Under #153
@@ -85,13 +85,15 @@ service; *the Igor* is the one that opened the pull request. From that table the
 - **The body is the opening block, then the summary or signed description, then the marker
   `<!-- igor:evidence -->` and everything else the loop adds**, in the requirement *A pull
   request body holds a capped summary, then the loop's evidence*. The opening block is the text
-  #150 places first, then the linkage line; it is the only code-added text before the
-  description, and every other code-added line comes after the marker. At gate two, #150's
-  note that the item changed after approval and bug-hunter's open decisions go in the opening
-  block, so rebuilding the evidence section never drops them. `loop-verifies-commands` (#189)
+  #150 places first, bug-hunter's open decisions, the questions that #150 says a rewritten body keeps, then
+  the linkage line; it is the only code-added text before the
+  description, and every other code-added line comes after the marker. #150's lines, such as the
+  note that the item changed after approval, and bug-hunter's open decisions, which #153's code writes,
+  go in the opening block, so rebuilding the evidence section never drops them. `loop-verifies-commands` (#189)
   and `scope-check` (#187) write only into this change's table, never a line of their own; build
   and archive order is #217, #188, then this change, then #187 and #189. *Rejected:* signing the whole
-  body, which puts code-assembled text under the model's signature; placing gate two's notes
+  body, which puts code-assembled text under the model's signature; placing #150's lines and bug-hunter's
+  open decisions
   after the marker, where a rebuilt section drops them; and letting #187 and #189 write lines of
   their own before the table exists, which gives one result two wordings.
 
@@ -120,10 +122,11 @@ service; *the Igor* is the one that opened the pull request. From that table the
   those cases. *Rejected:* a scope rule of this change's own, which could drift from #187's.
 
 - **The opening block is defined once, in this change's requirement *What the opening block
-  holds*; #153 points at it.** On a revision, a push
-  answering a reviewer's change request under #150, it is recomputed from the latest
-  bug-hunter run, and the "item changed" note compares the item with
-  the version approved at gate one. *Rejected:* keeping gate two's block
+  holds*; #153 points at it.** It is recomputed on phase two's
+  push and on each revision (under #150, a push answering a reviewer's change request, or a mention treated as one). Bug-hunter's
+  open decisions are those #153 gives for that push, and the "item changed" note compares the item with
+  the version approved at phase one. After an upkeep run of #150's (a catch-up whose worker resolved a conflict, or a run
+  made only for a consistency read), the loop rewrites #150's lines in it, since #150 has the body tell of such a run. *Rejected:* keeping phase two's block
   unchanged, which would show bug-hunter decisions a revision has already settled.
 - **The Commands row, renamed "Commands run", shows the shell calls of every model step #188
   logs**: the worker (its subagents included) and #153's bug-hunter step and prose pass. #188
@@ -161,9 +164,6 @@ as exactly the span between the opening block and the marker, and `prose verify-
 - **For whoever next edits this change,** from a consistency read on 2026-10-21. None is
   decided, and none is fixed in this text; the rules above hold until each is. Each needs this change amended, unless the change
   named settles it the other way:
-  - **Gate two's push.** The spec keeps the opening block and the description on every later
-    push except a revision. Gate two's push is not a revision, so gate one's opening block and
-    description would stay, where #150 and #153 have gate two replace both.
   - **What #189 asks.** #189 (`loop-verifies-commands`) makes checks and their time limit,
     `check_minutes`, belong to the repository, not the role, where this change's wording says
     the role's. It posts a comment of its own after a later push, against the 2026-10-13
@@ -187,15 +187,12 @@ as exactly the span between the opening block and the marker, and `prose verify-
       need both the in-force `lore-review` spec's body for a lore proposal and this change's.
     - The CI-only wording is carried verbatim here and in #189: this change's task 2.1 says it
       may not be reworded, and #189's task says whoever builds it may reword it.
-    - #153 is built first and defines the opening block and "revision" itself, so until this
-      change ships there are two definitions, whose contents differ.
     - This change's text names #189's `repos` and `ci_only` keys, which #189 adds after this
       change archives, and nothing records that citing those keys before #189 archives was
       accepted.
-    - On a gate-one revision, the recomputed opening block leaves out #150's list of dropped
-      paths.
-    - At gate one, where the checks run on the base's own code, nearly every small
-      specification pull request would be `review: skim`, though gate one is the one gate whose
+    - At phase one the pull request holds no code, so the checks run on the base's own code and
+      nearly always pass. Nearly every small
+      specification pull request would then be `review: skim`, though phase one is the one whose
       point is that a person reads the specification closely.
     - Running `spec_trace.py` passes the loop's environment, App credentials included, to `git
       grep` in the worker's tree, whose git configuration can run commands.
@@ -215,7 +212,7 @@ as exactly the span between the opening block and the marker, and `prose verify-
     - **The label.** A resolution's scope part reads "this push was not checked", which the
       label rule makes `review: read`, while the scenario *A resolution keeps the scope
       condition it last met* expects `skim`. The label also judges only the latest push: a
-      small push after a large gate two relabels the whole pull request `skim`. Judging only
+      small push after a large phase two relabels the whole pull request `skim`. Judging only
       the latest push, and tasks.md's caps of 10 paths outside scope and 10 denied commands,
       are choices the decisions above do not list.
     - **spec-trace.** As merged in shared-skills PR #21, it finds tags by searching the
@@ -226,8 +223,8 @@ as exactly the span between the opening block and the marker, and `prose verify-
     - **#153.** It runs a cold-read step, a fresh model step that reads the description (#153's
       design), which none of #188's three labels names, so the Commands run table cannot label
       its calls.
-    - **The opening block.** It lists the paths gate one refused to publish, which the worker
-      chose, and bug-hunter's open decisions, both unquoted. Either can hold
+    - **The opening block.** It lists the paths phase one left out, whose names come from the worker,
+      and bug-hunter's open decisions. Either can hold
       `<!-- igor:evidence -->`, and the next rebuild of the evidence section would then cut
       the body at that copy, dropping the description after it.
     - **Smaller gaps.** An adapter that links an item by branch name has no linkage line for
@@ -248,7 +245,8 @@ request. No requirement governs the body: the 700-character limit exists only in
 
 ## What Changes
 
-- The body is the opening block (the linkage line, after any opening text #150 places first),
+- The body is the opening block (the lines #150's code writes, bug-hunter's open decisions and the
+  questions a rewritten body keeps, each where it applies, and then the linkage line),
   then the worker's summary capped at 700 characters, or for a role under #153 the signed
   description uncut, then the marker and the evidence section. The cap becomes a requirement.
 - The table has six rows, each from the loop's own record: tests, commands the worker ran,
@@ -272,8 +270,8 @@ applied to every command, path and output in the table:
   one (the Commands row).
 - **`redact-state-branch`** (#217): *credential redaction*, which every command, path and output
   in the table goes through.
-- **`scope-check`** (#187): the scope result (the Files row), including, under the two-gate
-  workflow (#150), the result for each gate.
+- **`scope-check`** (#187): the scope result (the Files row), including, under the two-phase
+  workflow (#150), the result for each phase.
 
 **This change is built and archived after `redact-state-branch` (#217) and `keep-action-log`
 (#188),** because it cites #217's *credential redaction* and reads the shell calls #188

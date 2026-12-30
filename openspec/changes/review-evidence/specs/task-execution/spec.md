@@ -22,28 +22,36 @@ Every line the loop adds outside the opening block SHALL come after the marker.
 
 The opening block SHALL hold, in order:
 
-- for a role under the two-gate workflow (#150), the text #150 places first, as *The text #150
-  places first in a pull request body* lists it;
+- under #150, *The text #150 places first in a pull request body*;
+- for a role whose `skills` lists `bug-hunter`, the text of #153's *Bug-hunter's open decisions go
+  in the opening block*;
+- under #150, each question *A rewritten body keeps the questions the Igor has open* keeps;
 - for every role, the line linking the pull request to its item by the adapter's convention, or
-  at gate one the reference #150 requires, which does not close the item.
+  at phase one the reference #150 requires, which does not close the item.
 
-#153 points to this one definition.
-
-#### Scenario: A role outside the two-gate workflow opens with the item link
+#### Scenario: A role outside the two-phase workflow opens with the item link
 
 - **WHEN** a role not under #150 opens a pull request
 - **THEN** the body opens with the line linking the pull request to its item, then the summary
 
 ### Requirement: The text #150 places first in a pull request body
 
-For a role under #150, the opening block SHALL start, at gate one, with the "specification only"
-opening and the paths outside `openspec/changes/` that gate one refused to publish; and at gate
-two, with the note that the item changed after the spec was approved, and the open decisions
-bug-hunter left for a person.
+For a role under #150, the opening block SHALL start with every line that `two-phase-workflow`, the
+capability #150 adds, has the loop write into the body, in the order #150 gives them. At phase one
+these include the "specification only" opening and the paths the loop left out of what it published,
+each outside the specification path #150 defines, which takes in decision records. At phase two they include the note
+that the item changed after the spec was approved.
 
-#### Scenario: Gate two's notes open the body
+#### Scenario: Phase one's notes open the body
 
-- **WHEN** a role under `follow-the-two-gate-workflow` (#150) publishes gate two, the item
+- **WHEN** a phase-one worker changed `openspec/changes/rate-limits/proposal.md`,
+  `openspec/specs/api/decisions.md` and `src/api.ts`
+- **THEN** the body opens with the "specification only" opening, then `src/api.ts` as a path left
+  out, then the reference to the item, and only then the summary
+
+#### Scenario: Phase two's notes open the body
+
+- **WHEN** a role under #150 publishes phase two, the item
   changed after its spec was approved, and bug-hunter left an open decision for a person
 - **THEN** the body opens with the note that the item changed and that decision, then the line
   linking the pull request to its item, and only then the summary
@@ -62,19 +70,6 @@ cut keeps the `.`. For a role whose `skills` lists `prose`, the description `sig
 - **WHEN** the worker's summary is 1,500 characters, and its last sentence end in the first 700
   characters falls at character 600
 - **THEN** the body holds the summary's first 600 characters
-
-### Requirement: A revision recomputes the opening block
-
-A revision, under #150, is a push answering a reviewer's change request. On a revision the loop
-SHALL recompute the opening block: bug-hunter's open decisions come from the latest bug-hunter
-run (none where the role does not list bug-hunter), and the note that the item changed, which
-only gate two's opening block holds, compares the item with the version approved at gate one.
-
-#### Scenario: A revision drops a settled bug-hunter decision
-
-- **WHEN** gate two's body lists an open bug-hunter decision, and a revision's bug-hunter run
-  leaves none open
-- **THEN** after the revision, the opening block lists no bug-hunter decision
 
 ### Requirement: Every evidence value comes from the loop's own record
 
@@ -125,16 +120,47 @@ fenced block, each quoted so that it cannot end its code span or block, its cell
 
 ### Requirement: Each publish onto a pull request rebuilds its evidence section
 
-Each time a run publishes the worker's changes onto an existing pull request, the loop SHALL
-replace the evidence section with one built from that run. It SHALL leave the opening block, the
-summary or description, and the transcript pointer or its absence as they are, except on a
-revision. On a revision the loop recomputes the opening block, #153 rewrites a description, and a
-summary is replaced by the revision run's, capped, with a pointer only where that one is cut.
+Each time a run publishes the worker's changes onto an existing pull request, save as *A body #150
+leaves as it is gets no new evidence* has it, the loop SHALL replace the evidence section with one built from that run. It SHALL leave the opening block, the
+summary or description, and the transcript pointer or its absence as they are, except after a
+push that replaces the body or an upkeep run, which the next requirements define.
 
 #### Scenario: A later push replaces the table
 
 - **WHEN** a catch-up run pushes a resolution to the pull request
 - **THEN** the evidence table describes the catch-up run, and the earlier table is gone
+
+#### Scenario: A merge the code host makes leaves the table
+
+- **WHEN** the code host merges the base into the pull request without a worker
+- **THEN** the evidence table is left as it is
+
+### Requirement: A push that replaces the body recomputes the opening block
+
+Under #150 two pushes replace the body: phase two's push, and a *revision*, a push answering a
+reviewer's change request or a mention that #150 has the loop treat as one. On either the loop SHALL
+recompute the opening block. Bug-hunter's open decisions are then what #153's *Bug-hunter's open
+decisions go in the opening block* has them be. The note that the item changed, which only phase
+two's opening block holds, compares the item with the version approved at phase one.
+
+#### Scenario: Phase two's push drops the specification-only opening
+
+- **WHEN** phase two pushes its implementation onto a pull request whose body opens with "specification
+  only"
+- **THEN** the body no longer says that the pull request holds only a specification
+- **AND** the description or summary is that of phase two's run
+
+#### Scenario: A revision drops a settled bug-hunter decision
+
+- **WHEN** phase two's body lists an open bug-hunter decision, and a revision's bug-hunter run
+  leaves none open
+- **THEN** after the revision, the opening block lists no bug-hunter decision
+
+### Requirement: A push that replaces the body replaces its summary
+
+On a push that replaces the body, the loop SHALL replace a worker's summary with the summary of the run
+that pushed, capped, with a transcript pointer only where the new summary was cut. For a role whose
+`skills` lists `prose`, a new signed description from #153 replaces the old one instead.
 
 #### Scenario: A revision replaces the worker's summary
 
@@ -143,10 +169,31 @@ summary is replaced by the revision run's, capped, with a pointer only where tha
 - **THEN** the body holds the revision run's summary in place of the earlier one, with no
   transcript pointer, and the evidence section is rebuilt from the revision run
 
-#### Scenario: A merge the code host makes leaves the table
+### Requirement: An upkeep run rewrites only #150's lines above the marker
 
-- **WHEN** the code host merges the base into the pull request without a worker
-- **THEN** the evidence table is left as it is
+An *upkeep run* of #150's is a catch-up whose worker resolved a conflict, or a run made only for a
+consistency read. After one, the loop SHALL rewrite #150's lines in the opening block, so that they
+hold each line `two-phase-workflow` requires in the body after that run, and SHALL leave everything
+else above the marker as it is.
+
+#### Scenario: A catch-up that ended a review says so in the opening block
+
+- **WHEN** a catch-up whose worker resolved a conflict pushes its merge onto an approved phase-one
+  pull request
+- **THEN** the opening block says that the merge ended the approver's review, and the summary or
+  description is unchanged
+
+### Requirement: A body #150 leaves as it is gets no new evidence
+
+After some pushes, such as one made after a lost claim, `two-phase-workflow` lets the loop change
+nothing in the pull request's body, or only its opening line. After such a push the loop SHALL leave
+the evidence section as it is too.
+
+#### Scenario: A revision that lost its claim leaves the body
+
+- **WHEN** a revision loses its claim after its worker finished, and pushes the worker's work onto
+  the open pull request
+- **THEN** the body stays as it is, its evidence section included
 
 ### Requirement: Each evidence row reports what the loop recorded, or says it was not checked
 
@@ -261,7 +308,7 @@ no model call for the row. The Spec scenarios row SHALL NOT change the review la
 
 #### Scenario: A scenario without a test is shown
 
-- **WHEN** a pull request's spec delta adds two scenarios, and after gate two's push a test in
+- **WHEN** a pull request's spec delta adds two scenarios, and after phase two's push a test in
   the pull request tags only one
 - **THEN** the Spec scenarios row names the scenario no test tags
 
@@ -282,8 +329,8 @@ loop passes it no patterns.
 
 ### Requirement: The Spec scenarios row says not checked where spec-trace cannot apply
 
-The Spec scenarios row SHALL say `not checked`, with the reason, on a gate-one pull request under
-`follow-the-two-gate-workflow` (#150), which carries no tests; where the repository has no
+The Spec scenarios row SHALL say `not checked`, with the reason, while a pull request is at phase one
+under #150, when it carries no tests; where the repository has no
 `openspec/specs/`; where the skill is not installed in the pinned skills directory; where the
 script fails; and where it finds no test files.
 
@@ -356,7 +403,7 @@ Its effect on a resolution is open (design.md).
 
 #### Scenario: A resolution keeps the scope condition it last met
 
-- **WHEN** a pull request whose gate-two push was checked and found nothing outside scope gets a
+- **WHEN** a pull request whose phase-two push was checked and found nothing outside scope gets a
   resolution, after which every other condition for `review: skim` holds
 - **THEN** it is labelled `review: skim`
 

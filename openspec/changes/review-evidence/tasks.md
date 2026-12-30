@@ -62,7 +62,7 @@
       | Files changed | `<n>, not checked against scope: this pull request's specification adds no change directory` |
       | Files changed | `<n>, not checked against scope: this pull request's specification adds more than one change directory` |
       | Files changed | `<n>, not checked against scope: this push was not checked, and no earlier result is recorded` |
-      | Files changed | `<n>, not checked against scope: neither the issue nor the approved change names a path` (gate two, where the change gate one approved names nothing either) |
+      | Files changed | `<n>, not checked against scope: neither the issue nor the approved change names a path` (phase two, where the change phase one approved names nothing either) |
       | Spec scenarios | ``**<k> of <n> changed have no test:** `<capability>: <Scenario>`, `<capability>: <Scenario>` `` |
       | Spec scenarios | `none changed` |
       | Spec scenarios | `not checked: a specification pull request carries no tests` |
@@ -73,9 +73,9 @@
       | Sandbox denials | ``**<n>**: `<command>`, `<command>` `` |
       | Cost | `not reported, <n> turns` |
 
-      `<scope>` is what `scope-check` (#187) compared against: `the issue's scope` for a role
-      with one gate, `this pull request's specification change` at gate one, and
-      `the issue's and the approved change's scope` at gate two. Where the push was not checked
+      `<scope>` is what `scope-check` (#187) compared against: `the issue's scope` for a
+      one-phase role, `this pull request's specification` at phase one, and
+      `the issue's and the approved change's scope` at phase two. Where the push was not checked
       and an earlier result is recorded, even one that was itself a `not checked against scope`
       value, the scope part is that earlier result's, followed by
       ` (from an earlier push; this push was not checked)`.
@@ -144,8 +144,8 @@
       review: read
       ```
 - [ ] 2.3 In `prBody`, build the body in the order of *A pull request body holds a capped
-      summary, then the loop's evidence*: the opening block (with #150's opening text, gate
-      two's note and bug-hunter's open decisions, where #150 applies), the summary or signed
+      summary, then the loop's evidence*: the opening block (with the lines #150's code writes, bug-hunter's open
+      decisions as #153's code writes them, and the questions that #150 says a rewritten body keeps, each where it applies), the summary or signed
       description, then the section from 2.1. Before that, remove every occurrence of
       `<!-- igor:evidence -->` from the summary and drop every summary line that contains
       `**Checked by Igor, not reported by the worker**`. For a role whose `skills` lists `prose`,
@@ -153,17 +153,19 @@
       the marker or the heading is not edited, since that would break its footer: it goes back to
       the prose pass, as #153 returns any text that fails.
 - [ ] 2.4 Add `CodeHost.setReviewLabel(artifact, label)`, which adds one label and removes the
-      other, `CodeHost.replaceBody(artifact, body)` for 2.5's revisions, and `CodeHost.replaceEvidence(artifact, table)`, which replaces the body from
+      other, `CodeHost.replaceBody(artifact, body)` for 2.5's pushes that replace the body, and `CodeHost.replaceEvidence(artifact, table)`, which replaces the body from
       `<!-- igor:evidence -->` to its end. Where the body has no marker, as on a pull request
       opened before this change shipped, it appends the section. Implement both in `src/github.ts`.
 - [ ] 2.5 Call `setReviewLabel` after `produce()`, which opens every new pull request with its
-      section already in the body (2.3), gate one's included. Call both after a catch-up's
-      `resolve()`, after a failed action log write (2.1), and, for a `two-gate` role, after gate two's and each revision's publish (#150
+      section already in the body (2.3), phase one's included. Call `setReviewLabel` and
+      `replaceEvidence` after a catch-up's
+      `resolve()`, after a failed action log write (2.1), and, for a `two-phase` role, after phase two's and each revision's publish (#150
       task 7.1), not after a clean
-      server-side `catchUp` that ran no worker. On a revision, also replace the body before the
-      marker: the recomputed opening block, then the revision run's summary, capped as in 2.3, or
-      the description #153 rewrites, with `CodeHost.replaceBody(artifact, body)`, which replaces
-      the whole body. A failure of any of these calls is recorded in
+      server-side `catchUp` that ran no worker. Where #150 leaves the body as it is, such as for a revision that lost its claim, replace no
+      evidence. On a revision and on phase two's push, call `CodeHost.replaceBody(artifact, body)` in place of `replaceEvidence`, with the whole new body: the recomputed opening block, then that run's summary, capped as in 2.3, or
+      the description #153 rewrites, then the new evidence section. After an upkeep run of #150's, call it
+      too, with the body as it stands but for #150's lines in the opening block and the new evidence
+      section. A failure of any of these calls is recorded in
       `reviewLabel` (1.2) and leaves the pull request open as it is.
 
 ## 3. Rows filled here
@@ -176,9 +178,9 @@
       `pinned-skills` (#174), passing no test patterns. First measure whether the Igor image carries
       the OpenSpec CLI, 1.15.0 or later, which `report` reads scenarios through, and record the
       answer in design.md in place of its open question on it. Keep the scenarios of the spec files the
-      pull request changes against its base. At gate one, where the tree has no
-      `openspec/specs/`, where the script is missing, where it exits non-zero, or where it finds
-      no test files, use the matching `not checked` value from 2.1.
+      pull request changes against its base. In each of these cases use the matching `not checked` value from 2.1: the
+      pull request is at phase one, the tree has no `openspec/specs/`, the script is missing, it exits
+      non-zero, or it finds no test files.
 
 The Tests row is filled by `loop-verifies-commands` (#189, task 3.2) and the scope part of the
 Files changed row by `scope-check` (#187, task 2.1), each when it ships after this change. Until
