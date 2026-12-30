@@ -212,8 +212,8 @@ shares one condition, `seats:filename`, and its report names none of them. Its `
 read.
 
 Where a malformed file's `roles` still reads as a list of known roles, those roles are served by
-a seat that is ineligible, and hand off rather than stop. Where it cannot be read, or the file's name is not a seat id, Igor cannot
-tell which roles the file serves. So while such a file is present, a role that no other seat file
+a seat that is ineligible, and hand off rather than stop. Where it does not, as when one name in it
+is a typo, or where the file's name is not a seat id, Igor cannot tell every role the file was meant to serve. So while such a file is present, a role that no other seat file
 lists is not refused at load for want of a seat; it hands off naming the open conditions on
 malformed seat files (proposal, decision 72).
 

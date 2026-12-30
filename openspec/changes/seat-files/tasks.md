@@ -75,7 +75,8 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       A malformed file whose `roles` reads as a list of known roles serves them, ineligibly. A
-      file whose `roles` cannot be read, or whose name is not a seat id, may be meant for any role.
+      file whose `roles` is not such a list, as when it names one unknown role beside known ones, or
+      whose name is not a seat id, may be meant for any role.
       So as long as one is present, a role that no seat file is known to list is not refused at
       load, and hands off naming the open conditions. A role whose `seat:` names a malformed file's
       seat is not refused. Each process keeps in memory whether its last lore read found each

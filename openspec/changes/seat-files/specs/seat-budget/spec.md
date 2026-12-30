@@ -886,8 +886,8 @@ budget`.
 ### Requirement: A role a malformed seat file may serve hands off
 
 Where a malformed file's `roles` reads as a list of known roles, its ineligible seat serves them, so
-they hand off rather than stop. While a malformed file whose `roles` cannot be read, or whose name
-is not a seat id, is present, a role no other seat file lists SHALL NOT be refused at load for want
+they hand off rather than stop. While a malformed file whose `roles` is anything else, one unknown name
+among known ones included, or whose name is not a seat id, is present, a role no other seat file lists SHALL NOT be refused at load for want
 of a seat, and SHALL hand off any item it holds, naming each
 such file's open condition.
 
@@ -903,6 +903,13 @@ such file's open condition.
 - **WHEN** `seats/bob.yaml` is not valid YAML, and no other seat file lists `generalist`
 - **THEN** `generalist` is not refused at load, and hands off any item it holds naming
   `seat:bob:file`
+
+#### Scenario: One unknown role in a seat file gets no role refused
+
+- **WHEN** the roles that exist are `generalist` and `frontend`, the only seat file, `seats/bob.yaml`,
+  lists `generalist` and `frontnd`, and `frontnd` is thus an unknown role
+- **THEN** neither `generalist` nor `frontend` is refused at load, and each hands off any item it
+  holds naming `seat:bob:file`
 
 ### Requirement: A role naming a malformed file's seat is not refused
 
