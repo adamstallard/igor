@@ -809,9 +809,9 @@ a close on it.
 ### Requirement: A hand-over needs no write access to answer a deferral
 
 Where a person's hand-over of a deferred item starts work by `work-claiming`'s rules, the deferral
-SHALL NOT hold that work back. The hand-over SHALL answer the deferral, with one exception: where
-the role's triage has turned the item down on an answer, the hand-over starts work but the item
-stays deferred, as *An item triage turns down on an answer stays deferred* says. As an exception to
+SHALL NOT hold that work back. The hand-over SHALL answer the deferral, except in two cases: an item
+that triage turned down stays deferred although work starts (*An item triage turns down on an answer
+stays deferred*), and *A hand-over that somebody takes back answers nothing*. As an exception to
 *Only a writer answers a deferral*, the person needs no write access.
 
 #### Scenario: A label from someone with only the triage role restarts a handed-back item
@@ -851,7 +851,8 @@ on an item that triage turned down. As an exception, a bot's label starts none t
 
 Where a person hands a deferred item over by adding the Igor's label, the hand-over SHALL NOT answer
 the deferral once a person, or any bot but the Igor itself, has taken the label off again. Where the
-Igor takes it off, as when it releases a claim, the hand-over still answers.
+Igor takes it off as it releases a claim, the hand-over still answers. Nor SHALL it answer once a
+comment telling the Igor to stop has cancelled it (`work-claiming`, *A stop cancels a hand-over*).
 
 #### Scenario: A label that a bot takes off answers nothing
 
