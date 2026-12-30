@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
 import {
-  AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
+  AMBIENT_TOKENS, credentialCure, credentialFingerprint, type MentionMark, resolveToken, type TokenSource, type Window,
 } from './budget.js'
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
@@ -142,6 +142,10 @@ export interface ExecutionResult {
    * not carried here is lost when the worker process exits.
    */
   limitEnvelope?: WorkerOutput
+  /** Set on a run that answered a mention: which one, and what became of it. */
+  mention?: MentionMark
+  /** Set where someone stopped this Igor on the item during the run, so that its reply was not posted. */
+  stopped?: true
   reason: string
 }
 
@@ -718,7 +722,7 @@ function inSidechain(event: WorkerEvent): boolean {
 }
 
 /** Token usage is on an assistant event's `message`, not on the event itself. */
-function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
+export function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
   const message = event['message']
   if (typeof message !== 'object' || message === null) return undefined
   const usage = (message as { usage?: unknown }).usage
@@ -1174,8 +1178,11 @@ export const PR_BODY_LIMIT = 700
  * Where an item's transcript is written on the state branch. The code that writes it and the
  * pull request's pointer to it both call this, so the pointer cannot name a different file.
  */
-export function transcriptPath(candidate: Candidate): string {
-  return `transcripts/${candidate.tracker}/${candidate.repo}/${candidate.native}.md`
+export function transcriptPath(candidate: Candidate, mention?: Pick<MentionMark, 'id'>): string {
+  // A run that answers a mention has a file of its own, so that it does not replace the account of
+  // the run that worked the item.
+  const answer = mention === undefined ? '' : `-answer-${mention.id.replace(/[^\w]+/g, '-')}`
+  return `transcripts/${candidate.tracker}/${candidate.repo}/${candidate.native}${answer}.md`
 }
 
 /**
@@ -2154,7 +2161,7 @@ export async function recordExecution(
   seat?: string,
   notice: (error: unknown) => void = () => {},
 ): Promise<void> {
-  const path = transcriptPath(candidate)
+  const path = transcriptPath(candidate, result.mention)
   const at = new Date().toISOString()
   // Read once for both the refusal capture and the capacity observation. Each write below is a
   // round trip to the state branch, so a reset just over a session length away when this is
@@ -2260,6 +2267,8 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.mention === undefined ? {} : { mention: result.mention }),
+      ...(result.stopped === undefined ? {} : { stopped: true }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },

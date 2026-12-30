@@ -45,6 +45,10 @@ vi.mock('../src/gh.js', async (actual) => {
 const { GitHubTracker } = await import('../src/github-adapter.js')
 const { GhError } = await import('../src/gh.js')
 const { GitHubMentions } = await import('../src/github-mentions.js')
+const { answerMention } = await import('../src/answering.js')
+const { AnswerRuns } = await import('../src/mentions.js')
+const { roleNamed } = await import('./github-world.js')
+const { World } = await import('./mentions-world.js')
 
 const ME = { login: 'acme-backend[bot]', id: 99, type: 'Bot' }
 const DANA = { login: 'dana', id: 5, type: 'User' }
@@ -360,6 +364,21 @@ describe('what is said on an item', () => {
   })
 })
 
+// @scenario directed-interaction: A failed read of the reviews leaves the mention waiting
+it('leaves a mention waiting where a page of its pull request\'s reviews could not be read', async () => {
+  itemIs(pull({ reviews: { pageInfo: { hasNextPage: true, endCursor: 'p2' }, nodes: [review()] } }))
+  at('repos/o/r/issues/7/comments', [comment()])
+  const w = await World.started()
+  const surface = w.surface()
+  w.surface = () => ({ ...surface, discussion: () => reader().discussion({ repo: 'o/r', native: '7' }) })
+  w.start()
+  const m = w.mention(w.item())
+  expect((await w.cycle()).on).toEqual([])
+  expect(w.waiting).toEqual([m.id])
+  itemIs(pull({}, [review()]), 'o/r#7@p2')
+  expect((await w.cycle()).on).toEqual([m.id])
+})
+
 describe('whether a pull request\'s commits are trusted', () => {
   const on = { repo: 'o/r', native: '7' }
   const WEB = { login: 'web-flow', id: 19864447, type: 'User' }
@@ -415,6 +434,56 @@ describe('whether a pull request\'s commits are trusted', () => {
     expect(await trusts(commit(DANA))).toBe(true)
     itemIs(pull({ commits: { totalCount: 251 } }))
     expect(await trusts(commit(DANA))).toBe(false)
+  })
+
+  /** The commands given to the worker of a run that answers a mention on the pull request `item`. */
+  const commandsOf = async (item: Record<string, unknown>, ...commits: unknown[]): Promise<readonly string[] | undefined> => {
+    itemIs(item)
+    at('repos/o/r/pulls/7/commits', commits)
+    at('repos/o/r/issues/7/comments', [comment()])
+    at('repos/o/r/issues/comments', [comment()])
+    let given: readonly string[] | undefined
+    const read = reader()
+    const [mention] = await read.mentionsSince('o/r', T('09:00'))
+    const discussion = await read.discussion(on)
+    await answerMention(new AnswerRuns(), { candidate: mentionCandidate(discussion.item, mention!), discussion }, {
+      role: roleNamed('backend', { commands: ['npm test'] }), identity: ME.login, igors: [], lore: '', surface: reader,
+      provider: { name: 'fake', provision: async () => ({ path: '/t', outbox: '/o', head: async () => 'head', release: async () => undefined }) as never },
+      worker: async ({ allowedTools }) => { given = allowedTools; return { is_error: false, result: 'Read, not run.' } as never },
+      visibility: async () => 'private', record: async () => undefined, notice: (error) => { throw error },
+    })
+    expect(JSON.parse(github.sent.at(-1)!)).toMatchObject({ body: expect.stringContaining('Read, not run.') })
+    return given
+  }
+  const DEPENDABOT = { login: 'dependabot[bot]', id: 8, type: 'Bot' }
+
+  it.each([
+    // @scenario directed-interaction: A fork's pull request is answered without running its code
+    ['from a fork', pull({ isCrossRepository: true }), [commit(DANA)]],
+    // @scenario directed-interaction: A Dependabot pull request is answered without running its code
+    ['by Dependabot', pull(), [commit(DEPENDABOT, WEB)]],
+    // @scenario directed-interaction: A pull request with more commits than GitHub lists runs no commands
+    ['of 300 commits', pull({ commits: { totalCount: 300 } }), [commit(DANA)]],
+    // @scenario directed-interaction: A commit linked to no account is treated as a bot's
+    // No commands run on a bot's commit either: see Dependabot's, above.
+    ['with a commit linked to no account', pull(), [commit(null)]],
+    // @scenario directed-interaction: A commit made in the web interface runs no commands
+    ['with a commit made in the web interface', pull(), [commit(DANA, WEB)]],
+  ])('answers on a pull request %s without running a command', async (_name, item, commits) => {
+    expect(await commandsOf(item, ...commits)).toEqual([])
+  })
+
+  // @scenario directed-interaction: A commit whose author's access cannot be read runs no commands
+  it('answers without running a command where an author\'s access cannot be read', async () => {
+    at('repos/o/r/collaborators/dana/permission', new GhError('502', 502))
+    expect(await commandsOf(pull(), commit(DANA))).toEqual([])
+  })
+
+  // @scenario directed-interaction: Commands may run on the Igor's own pushed commits
+  // An Igor pushes by asking GitHub's API to make each commit, and GitHub then names itself, `web-flow`,
+  // as the committer.
+  it('runs the role\'s commands on the App\'s own commits', async () => {
+    expect(await commandsOf(pull(), commit(ME, WEB))).toEqual(['Bash(npm test)'])
   })
 
   it('trusts none where the commit checked out is not among those listed', async () => {
