@@ -408,8 +408,8 @@ be the holder's GitHub login as `gh` reports it.
 - **WHEN** a holder runs `igor seat add bob --reserve 0.5 --roles generalist` in a clone of the
   lore repository, which they may push to, and `seats/bob.yaml` does not exist on the default
   branch
-- **THEN** a new branch pushed to the lore repository opens a pull request against its default
-  branch that adds `seats/bob.yaml`
+- **THEN** a pull request from a new branch of the lore repository, against its default branch, adds
+  `seats/bob.yaml`
 - **AND** that file's `owner` is the holder's GitHub login as `gh` reports it, its `reserve` is
   `0.5` and its `roles` list `generalist`
 - **AND** its `encrypted_token` is ciphertext only the server's key decrypts, of `bob:` followed by
@@ -494,26 +494,26 @@ the lore repository, and the remote it came from where `--lore` did not name it.
 - **AND** before the token is read, the command prints `acme/igor-lore` and that it came from the
   `upstream` remote
 
-### Requirement: `igor seat add` commits on a new branch, in a fork if need be
+### Requirement: `igor seat add` commits through the GitHub API
 
-`igor seat add` SHALL commit on a new branch, named `seat/<id>`. Where a branch of that name exists,
-the name SHALL be `seat/<id>-2`, or the next number that is free. The branch SHALL be in the lore
-repository where the holder may push there, and otherwise in their fork of it, which the command
-creates where there is none. Outside a clone, the command SHALL commit through the GitHub API
-and clone nothing to the holder's disk.
-
-#### Scenario: A branch left from an earlier pull request does not stop a rotation
-
-- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
-  command would push
-- **THEN** the command pushes to a new branch, `seat/bob-2` or the next number that is free, and
-  opens the pull request from it
-- **AND** the branch `seat/bob` is unchanged
+`igor seat add` SHALL commit through the GitHub API, on a new branch of the lore repository
+where the holder may push there, and otherwise of their fork, which the command creates where there is
+none. It SHALL NOT clone the lore repository, and SHALL NOT commit in a clone on the holder's disk or
+push from one, since its git may act as another account than `gh` does.
 
 #### Scenario: A holder without write access lends from a fork
 
-- **WHEN** `gh` is signed in and the holder cannot push to the lore repository
-- **THEN** the branch is pushed to their fork and the pull request opened from there
+- **WHEN** a holder who cannot push to the lore repository, and has no fork of it, runs
+  `igor seat add bob`
+- **THEN** the command creates their fork, commits on a new branch there, and opens the pull request
+  from that branch
+
+#### Scenario: A clone's own git account is not used
+
+- **WHEN** a holder signed in to `gh` as `bob` runs `igor seat add bob` in a clone of the lore
+  repository whose git pushes as `robert`
+- **THEN** the branch and commit are made on GitHub as `bob`
+- **AND** the clone gains no branch and no commit
 
 #### Scenario: A seat is lent from outside a clone
 
@@ -521,17 +521,23 @@ and clone nothing to the holder's disk.
   --lore acme/igor-lore --reserve 0.5 --roles generalist`, with the version the lender guide names,
   on a machine without Igor installed and in a directory that is no clone
 - **THEN** a pull request against `acme/igor-lore` adds `seats/bob.yaml`, committed on a new branch
-  of `acme/igor-lore` through the GitHub API
+  of `acme/igor-lore`
 - **AND** nothing is cloned to the holder's disk
 - **AND** before the token is read, the command prints `acme/igor-lore` as the repository the
   token is encrypted for and the pull request opened against
 
-#### Scenario: Outside a clone, a holder without write access commits in their fork
+### Requirement: `igor seat add` names a branch that does not exist yet
 
-- **WHEN** a holder who cannot push to `acme/igor-lore` runs `igor seat add bob --lore
-  acme/igor-lore` in a directory that is no clone
-- **THEN** the commit is made on a new branch of their fork through the GitHub API, and the pull
-  request opened from there
+The branch `igor seat add` creates SHALL be named `seat/<id>`, or, where the repository it creates the
+branch in has a branch of that name, `seat/<id>-2` or the next number that is free.
+
+#### Scenario: A branch left from an earlier pull request does not stop a rotation
+
+- **WHEN** a holder runs `igor seat add bob`, and the branch `seat/bob` already exists where the
+  command would create it
+- **THEN** the command commits on a new branch, `seat/bob-2` or the next number that is free, and
+  opens the pull request from it
+- **AND** the branch `seat/bob` is unchanged
 
 ### Requirement: `igor seat add` acts as the holder's own `gh` login
 

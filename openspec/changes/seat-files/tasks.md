@@ -429,10 +429,13 @@ contradicts it, and then `design.md` records the measurement.
       ```
 - [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
       free number. Commit in the lore repository if `gh api` says the holder may push there.
-      Otherwise commit in their fork, creating it with `gh repo fork` if it does not exist. Inside
-      a clone, commit locally and push the branch. Outside a clone, create the
-      branch and commit the file through the GitHub API with `gh api`, cloning nothing. Open the
-      pull request through `gh`. Its body:
+      Otherwise commit in their fork, creating it with `gh repo fork` if it does not exist. Create the
+      branch and commit the file through the GitHub API with `gh api`, inside a clone as outside one,
+      and run no `git` command that writes to a clone or pushes. Start the branch at the tip of the
+      lore repository's default branch. Before building this, measure whether the API lets a
+      fork's branch start at a commit that only the lore repository has, and record the answer in
+      `design.md`. If it does not, have the command update the holder's fork before it creates the
+      branch. Open the pull request through `gh`. Its body:
 
       ```
       Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. Revoking it at Anthropic stops the seat. The seat takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.

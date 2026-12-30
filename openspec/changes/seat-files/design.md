@@ -553,8 +553,8 @@ default branch.
 ## How `igor seat add` opens the pull request
 
 **`igor seat add` requires `gh`, installed and signed in.** It commits
-the seat file on a branch, pushes it to the lore repository where the holder may push and
-otherwise to their fork, and opens the pull request with `gh`. Without `gh`, or signed out, it
+the seat file through the GitHub API on a new branch, in the lore repository where the holder may push
+and otherwise in their fork, and opens the pull request with `gh`. Without `gh`, or signed out, it
 refuses before reading the token. Igor never holds the lender's GitHub credentials: `gh` holds its
 own login.
 
@@ -565,10 +565,14 @@ rotation could not use it, because the new-file link cannot replace a file that 
 
 **`--lore <owner/repo>` names the lore repository**, required outside
 a clone and inferred inside one from the clone's `upstream` remote, or `origin` where there is
-no `upstream`. Outside a clone, the command creates the
-branch, commits the seat file and opens the pull request through the GitHub API with `gh`, so a
-lender with only Node and `gh` clones nothing. Inside a clone it commits on a new branch and
-opens the pull request with `gh`.
+no `upstream`. The command reads a clone only to find the lore repository.
+It creates the branch and commits through the GitHub API wherever it runs, so a lender with only Node
+and `gh` clones nothing.
+
+*Rejected:* committing locally and running `git push` inside a clone. The clone's git may push with
+an SSH key or credential helper of another account than the `gh` login that opens the pull request
+and becomes the file's `owner`, and the command would need the API anyway, to commit where there is no
+clone. Committing through the API alone costs the holder a local branch in their clone.
 
 ## Publishing to npm
 
