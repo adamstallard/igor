@@ -637,9 +637,9 @@ configuration and SHALL NOT exit.
 
 Only a lore read that passes SHALL open or clear `seat:<id>:file`, `seats:filename` or
 `seat:<id>:decrypt`, because after any other read the process keeps the applied commit's seat
-files. This is an exception to `seat-budget`'s *A malformed seat file takes only its own seat out*
-and *A failed decryption opens `seat:<id>:decrypt` on the seat*, under which any lore read opens
-and clears them.
+files. This is an exception to `seat-budget`'s *A malformed seat file takes only its own seat out*,
+*A failed decryption opens `seat:<id>:decrypt` on the seat* and *Removing a broken seat file clears
+its condition*, under which any lore read opens or clears them.
 
 #### Scenario: Broken seat files in a refused commit open no condition
 
@@ -655,6 +655,14 @@ and clears them.
   the process refuses a later commit that fixes that file and breaks `igor.config.yaml`
 - **THEN** `seat:bob:file` stays open, and the process gives `bob` to no worker
 - **AND** the condition clears at the first passing read that finds `seats/bob.yaml` well formed
+
+#### Scenario: A removal in a refused commit does not yet clear the condition
+
+- **WHEN** `seat:bob:file` is open, and a lore read refuses a commit that removes `seats/bob.yaml`
+  and breaks `igor.config.yaml`
+- **THEN** `seat:bob:file` stays open, although *A removed seat file applies as soon as a fetch brings
+  it* already keeps `bob` out of use
+- **AND** it clears at the first later passing read whose commit lacks the file
 
 #### Scenario: A start that falls back judges the applied commit's seat files
 
@@ -1192,10 +1200,11 @@ that is another person.
 
 ### Requirement: An added seat file's notice mentions the owner it names
 
-For an added file Igor SHALL mention the owner the file names. Where `seat-budget`'s *A seat file
-added back also tells the owner it last named* applies, Igor SHALL mention both the added
-file's owner and the removed file's last owner, and *A notice skips an owner who opened and pushed
-the change* SHALL skip neither.
+For an added file Igor SHALL mention the owner the file names. Where an earlier commit on the lore
+repository's default branch removed a file of the same name, Igor SHALL also mention the owner the
+removed file last named, once if the two are the same person. Igor SHALL mention
+both even where one of them opened the pull request and pushed the change, an exception to *A notice
+skips an owner who opened and pushed the change*.
 
 #### Scenario: A seat file added back from history is announced
 
@@ -1209,6 +1218,12 @@ the change* SHALL skip neither.
 - **WHEN** `seats/bob.yaml`, last naming `owner: bob`, was removed, and `mallory` opens and pushes
   a pull request that adds it back naming `owner: mallory`, which is merged
 - **THEN** Igor's notice mentions both `@mallory` and `@bob`
+
+#### Scenario: An owner named by both the removed and the added file is mentioned once
+
+- **WHEN** `seats/bob.yaml`, last naming `owner: bob`, was removed, and a pull request by `carol` that
+  adds it back naming `owner: bob` is merged
+- **THEN** Igor's notice mentions `@bob` once
 
 ### Requirement: A seat notice goes where its change landed
 

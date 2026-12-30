@@ -31,3 +31,28 @@ the server and, for a file read only at start, restarts the Igor
   `igor serve` makes on its configuration. No person pulls or restarts.
 - `destination` in `igor.config.yaml` must be the root of the repository that holds
   `igor.config.yaml`. With any other path, the configuration fails to load.
+
+## Requirements of `seat-files` that this change qualifies
+
+`seat-files` (#171) archives first, with each lore change read only at a start. Once this change is
+built, these requirements of its `seat-budget` delta hold with a limit that this change's own
+requirements, named in parentheses, set:
+
+- *A malformed seat file takes only its own seat out*, *A failed decryption opens
+  `seat:<id>:decrypt` on the seat* and *Removing a broken seat file clears its condition*: a lore read
+  that is refused opens and clears none of their conditions (*Only a passing read opens or clears a
+  seat-file condition*).
+- *A seat's token is decrypted only on a lore read*: a process that another process has replaced in
+  its role makes no lore read, and so decrypts nothing (*A stopped process makes no lore read*). The
+  Purpose of `lore-pull` defines a lore read.
+- *A lent seat a process holds no token for is read again before use*: once a fetch brings a
+  commit that removes a seat's file, the process does not read that file again, although the commit it
+  last applied still holds it (*A removed seat stays
+  out until a passing read holds it*).
+- *A role no seat file serves is refused at load*: a running process that loses its role's last seat
+  file keeps running and takes no item (`seat-budget`'s *A removed seat file always takes effect*). The
+  startup checks would refuse the configuration it then runs on. Running on it is safe, because it is
+  one that passed them, less the removed seats, and having fewer seats can make the process take no
+  work but cannot make it spend wrongly.
+  A start whose newest commit fails this check runs on the applied commit where that one passes
+  (*A start falls back to the applied commit*).

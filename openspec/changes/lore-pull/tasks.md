@@ -293,8 +293,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 5.5 Tests: the scenarios of every requirement from *Igor announces each applied seat-file
       change* through *A notice that may not have landed is posted again*. The
       test of *A rotated token is announced once* has the processes of three roles apply one
-      commit and finds exactly one notice. Also test `seat-budget`'s scenarios *A re-added seat file names a new owner* and *A re-added seat
-      file with the same owner mentions it once*
+      commit and finds exactly one notice.
 
 - [ ] 5.6 Add a GitHub workflow that runs TLC, the TLA+ model checker, as
       `.github/workflows/tla-probe-claim.yml` of `probe-claim` (#228) does. It checks
