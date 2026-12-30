@@ -539,6 +539,28 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
 - **THEN** the command refuses before asking for the token, saying the operator commits the
   server's public key there
 
+### Requirement: `igor seat add` checks the reserve and roles before the token
+
+For a new seat, `igor seat add` SHALL accept a reserve only where it is a number from 0 to 1, and a
+role only where it has a role file on the lore repository's default branch and is not the org base.
+A `--reserve` or `--roles` value that fails this SHALL end the command before it asks for the token.
+Where a flag is left out and the command asks the holder for its value, it SHALL ask again after an
+answer that fails.
+
+#### Scenario: A bad flag is refused before the token
+
+- **WHEN** a holder lending a new seat runs `igor seat add bob` with `--reserve 50`, or with
+  `--roles docx` where the default branch has no `roles/docx.yaml`
+- **THEN** the command refuses before asking for the token, naming the flag, the value given and
+  what it accepts
+- **AND** it writes and pushes nothing
+
+#### Scenario: An unknown role typed at the prompt is asked for again
+
+- **WHEN** a holder answers the roles prompt with `docx`, and the default branch has no
+  `roles/docx.yaml`
+- **THEN** the command names `docx` as unknown and asks for the roles again
+
 ### Requirement: A lender is told that Anthropic has not confirmed lending
 
 Before it reads a token, `igor seat add` SHALL quote what Anthropic's terms say about sharing account

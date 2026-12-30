@@ -365,7 +365,7 @@ contradicts it, and then `design.md` records the measurement.
 - [ ] 7.1b For a new seat, prompt for whichever of `--reserve` and `--roles` is left out, before
       the token is read (proposal, decision 69). A rotation prompts for neither. The reserve is
       asked again until it is a number from 0 to 1; the roles are asked again while a name has no
-      role file on the default branch, and an empty answer writes `roles: []`. Worded so; Adam
+      role file on the default branch or is the org base, and an empty answer writes `roles: []`. Worded so; Adam
       may reword it:
 
       ```
@@ -449,8 +449,16 @@ contradicts it, and then `design.md` records the measurement.
 
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4).
-      Outside a clone, a missing `--lore`. After it is read: an empty token. The `--lore`
-      refusal, worded so:
+      Outside a clone, a missing `--lore`. For a new seat, a bad `--reserve` or `--roles`, by the
+      checks 7.1b makes of the prompts' answers. An empty token is refused too, once it
+      is read. The refusals of a bad flag, worded so, with <names> the roles a seat can serve:
+
+      ```
+      --reserve is <given>. It must be a number from 0 to 1: how much of each usage window Igors try to leave for you.
+      --roles names "<role>", which is not a role a seat can serve in <owner/repo>. Roles: <names>
+      ```
+
+      The `--lore` refusal, worded so:
 
       ```
       igor seat add is not running in a clone of the lore repository, so it needs --lore <owner/repo> to know where to open the pull request.
@@ -462,8 +470,8 @@ contradicts it, and then `design.md` records the measurement.
       igor seat add opens your pull request through gh, so it needs gh installed and signed in: https://cli.github.com, then `gh auth login`.
       ```
 - [ ] 7.7 Tests, with `gh` faked, signed out and absent: the scenarios of *`igor seat add` lends a
-      seat in one step*, and that no argument list, written file or child environment contains the
-      token
+      seat in one step* and of *`igor seat add` checks the reserve and roles before the token*, and that no argument list, written file or child environment contains the
+      unencrypted token
 
 ## 8. `igor doctor`
 
