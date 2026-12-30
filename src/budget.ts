@@ -245,10 +245,12 @@ export interface SpendRecord {
   /**
    * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
    *   Igor takes one too. `void` marks a probe that ended with no outcome.
-   * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` says whether it met the condition.
+   * - `check`: an observation of one condition that spent no item, such as `serve`
+   *   trying to get a GitHub token for its App. `met` says whether it met the condition: here,
+   *   that GitHub refused.
+   * - `mention`: a waiting mention was given up, with no run. Its `mention` names it.
    */
-  kind?: 'probe' | 'check'
+  kind?: 'probe' | 'check' | 'mention'
   seat?: string
   role?: string
   costUsd?: number
@@ -274,6 +276,20 @@ export interface SpendRecord {
   discriminator?: string
   /** On a probe: it ended with no outcome. */
   void?: boolean
+  /** On a run that answered a mention, and on a `mention` row. Such a run claims no item. */
+  mention?: MentionMark
+  /** On a run that a stop ended. */
+  stopped?: boolean
+}
+
+/** What a row of `executions.ndjson` says of a mention. It holds none of the mention's words. */
+export interface MentionMark {
+  /** `MentionRef.id`. Rows of two roles can hold the same id, since one comment can mention two Igors. */
+  id: string
+  link: string
+  state: 'answered' | 'unanswerable' | 'waiting'
+  /** On a run's row, the login of the person who wrote the mention, whose `requester_share` the run spends. */
+  requester?: string
 }
 
 const LINE = /^Current (session|week)(?:\s*\(([^)]+)\))?:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/gim

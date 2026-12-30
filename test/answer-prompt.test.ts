@@ -150,6 +150,7 @@ describe('the issue a pull request is for', () => {
 
 describe('what an answering worker is told', () => {
   // @scenario directed-interaction: The worker judges what is short
+  // @scenario directed-interaction: A longer change is described
   // The prompt names no length, which leaves that to the worker.
   it('may post nothing, and puts a short change in its reply but describes a longer one', () => {
     const system = answerSystemPrompt(role, role.commands, 'LORE')
