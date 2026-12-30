@@ -92,11 +92,11 @@
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
       body, comments, review bodies and pull request line comments (`pulls/comments`, as 1.1
       reads) for mentions of the Igor (1.1's matching) posted in those 30
-      days, and hand on each mention that meets three conditions: it is by someone with write
+      days, and choose a path under 1.1's rules for each mention that meets three conditions: it is by someone with write
       access and is not a stop or go-ahead (1.2d); no stop follows it on its item, since the source
       cannot tell whether such a stop ended a run of it; and no reply that counts as its answer
-      under 1.2c links it; a reply giving only the hour seats return, or saying the role is paused
-      or waits for the share, does not count. Hand them on as a read since the watermark would. A
+      under 1.2c links it; a reply that says only when seats return, that the role is paused,
+      or that the mention waits for the share, does not count. Treat each such mention as one that a cycle with a watermark finds. A
       waiting mention on an item closed meanwhile is not found, since the listing reads open
       items only; that loss is accepted rather than also reading closed items' history, and
       the person can mention the Igor again. Never GitHub
@@ -445,7 +445,7 @@
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 - [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
-      look-back as constants in code, with no role-file key, environment variable or other
+      look-back, with no watermark or when a repository joins its reads, as constants in code, with no role-file key, environment variable or other
       configuration for any of them, as *The mentions source's timings are fixed in code* requires
 
 ## 7. Documentation
@@ -484,15 +484,19 @@
       parser and others disagree on where code is (design.md, *Why the escaper uses no Markdown parser*).
       Write U+200B by default, and leave an `@` in code or a URL as written only where one of these
       holds:
-      - It is in a fence of backticks indented at most three spaces, closed by a line indented the
-        same, with no line between them indented less. A fence line inside an HTML block, such as one
-        `<details>` opens, is no fence. After a fence that is never closed, take nothing for code or
-        a URL.
-      - It is in a code span of single backticks on one line, where each line of its paragraph holds
-        an even number of backticks and none holds a double backtick, an escaped one or a `|`, where
-        no `<` stands outside a span, and where no word outside a span holds both a backtick and an email or web address.
+      - It is in a fence. A fence opens with a line of 3 to 255 backticks, indented at most three
+        spaces, and ends at the first line of only backticks, at least as many. That line has the
+        opening line's indent, and no line between them that isn't blank has less. GitHub counts no more than 255
+        backticks, and ends a longer fence at a shorter line.
+      - Nothing in the rest of the text is code or a URL after a line outside these fences that holds
+        three backticks or tildes in a row, or after a `<` outside code that a letter, `/`, `!` or
+        `?` follows: raw HTML can hold what looks like a fence, and its end is in doubt.
+      - It is in a code span of single backticks on one line, in a paragraph where each
+        line holds an even number of backticks, and none holds a double backtick, an escaped one or a
+        `|`. The paragraph has no `<` or `[` outside its spans, and no span touches an email or web
+        address.
       - It is in an `http(s)://` URL made only of letters, digits and `-._~/@:%?#=&+,`, in a
-        paragraph that meets the code span rule's conditions and has no `[`.
+        paragraph that meets the conditions the code span rule sets for a paragraph.
       Where one of these leaves an `@` that GitHub reads as a mention, make the rule narrower or drop
       it: checks added beside a rule, one for each text that got through, kept missing others
 - [x] 8.2 Measure how a copied `@` can notify nobody. `&#64;name` still mentions

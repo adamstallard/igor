@@ -74,8 +74,8 @@ mention's text.
 ### Requirement: A mention's `updatedAt` is when its text last changed
 
 A mention's candidate SHALL carry as its `updatedAt` the time its text last changed, not its
-item's: for a comment or a line comment, its `updated_at`; for a review or an item's body, GraphQL's
-`lastEditedAt`, or, if never edited, the time the review was submitted or the item was created.
+item's: for a comment or a line comment, its `updated_at`; for a review, the later of its submission
+and GraphQL's `lastEditedAt`; for an item's body, `lastEditedAt`, or, if never edited, the item's creation.
 
 #### Scenario: A mention's candidate carries its own time
 
@@ -86,6 +86,11 @@ item's: for a comment or a line comment, its `updated_at`; for a review or an it
 
 - **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
 - **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
+
+#### Scenario: A review edited before it was submitted carries its submission time
+
+- **WHEN** a review mentioning the Igor was last edited as a draft at 09:50 and submitted at 10:00
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
 
 #### Scenario: A mention in a body never edited carries its item's creation time
 

@@ -33,8 +33,9 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   request #245 into `main` made in GitHub's web interface, gave committer login `web-flow`, and a
   permission read of `web-flow` on that repository gave `permission: read` and `push: false`. An
   "Update branch" merge into a pull request's own branch was not measured, and is taken to name
-  `web-flow` the same way. The rule checks a commit's author and its committer, each of which must
-  be the App or a writer, so a pull request holding such a commit runs no commands when answered.
+  `web-flow` the same way. *Which commits an answer trusts* trusts `web-flow` as the committer only of
+  a commit the App authored, so a pull request holding a
+  commit made in the web interface runs no commands when answered.
 - **The permission read**, for *Authority to instruct is write access on the artifact*. The
   igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
   as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
@@ -91,11 +92,22 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   and cmark-gfm as text, where its `@` would notify. An escaper that used micromark, with a check
   added for each difference found, still let mentions through in shapes no check covered. So the
   escaper takes text for code or a URL only where task 8.1's plain rules on lines show it to be one.
-  With those rules, cmark-gfm found no mention in 2,400,000 texts put together at random from
-  backticks, fences, lists, tables, HTML, addresses and mentions; 666,000 of them kept an `@` as
-  written. The cost is that the escaper adds a U+200B to some real code, which a reader who copies it
-  gets too: code in a fence of tildes, in a fence inside a quote or indented four spaces, and in a
-  code span that is in a table, runs over two lines or shares a paragraph with HTML.
+  2,500,000 texts, put together at random from backticks, fences, lists, footnotes, links, tables,
+  HTML, addresses and mentions, went through an escaper with those rules. cmark-gfm read no mention in
+  what came out, and 737,000 of the texts still had an `@` with no U+200B.
+
+  The cost is that the escaper adds a U+200B to some real code, which a reader who copies it gets too:
+  - in a code span that is in a table, runs over two lines, or shares a paragraph with HTML or a link;
+  - in a fence of tildes, in a quote, on a list marker's line or indented four spaces, and in all code
+    after any of these fences;
+  - in all code after an HTML tag or comment. A browser takes everything after a tag with an unclosed
+    quote, such as `<p align='center>`, for part of the tag, blank lines and code included;
+  - in all code after a paragraph that shows a tag in a code span and also holds a `[` or a `|`.
+- **Which commits of a long pull request GitHub lists**, for *An answer runs no commands on code from a
+  fork or a bot* and *Which commits an answer trusts*. On 2026-12-30 GitHub's REST listing gave 250
+  commits of [NixOS/nixpkgs#580394](https://github.com/NixOS/nixpkgs/pull/580394), its newest among
+  them, and GraphQL's `commits.totalCount` gave all 3,076. So finding the checked-out commit in the
+  list does not show that the list is whole, and the run compares the count with 250.
 - **What an Igor answers when asked if it is working**, for *An answer-only run is told whether work
   on its item is under way*. On 2026-12-29 Claude Sonnet 5, the model Igor's runs use by default, was
   asked "@igor-backend are you working on this?" with a draft of the answering prompt and no tools.
@@ -121,10 +133,6 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
-*An answer runs no commands on code from a fork or a bot* has the run check who wrote each commit, so
-it runs none where a pull request holds more than the 250 commits GitHub lists. That number is
-documented, not measured: the listing "[lists a maximum of 250
-commits](https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request)".
 Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run keeps it from posting only when the run reads for the stop at its end, which is acceptable
 only if such runs are short. Task 3.3g measures how long they last once they exist. If the
 longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a

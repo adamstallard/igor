@@ -84,7 +84,7 @@
   Ignoring bots also keeps one Igor from directing another through a mention. This stands until
   someone needs Igors to question each other.
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
-  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+  Evidence: a reply an Igor posts is a bot's, since #156 settles that on GitHub every Igor is a GitHub App, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
   A mention whose run's reply fails, as on a repository archived since the mention, may never take
   a reply. Without its run row marking it unanswerable, it would wait for good, read by id and handed on

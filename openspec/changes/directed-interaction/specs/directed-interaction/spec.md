@@ -197,6 +197,20 @@ on an open seat-file pull request. It SHALL also take that path once every read 
   and no longer reads it, and the cycle's report names it
 - **AND** whether the edit also stops work on the item is for `work-claiming` to say
 
+#### Scenario: A waiting mention edited into a go-ahead is released
+
+- **WHEN** a mention waits, a stop was already in force on its item when the mention was posted, and
+  its author edits the mention into a go-ahead
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, hands nothing on, and no
+  longer reads it, and the cycle's report names it
+
+#### Scenario: A waiting mention whose pull request gains a seat file is released
+
+- **WHEN** a mention waits on an open pull request in the lore store, and a later push makes that pull
+  request change a seat file
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, hands nothing on, and no
+  longer reads it, and the cycle's report names it
+
 ### Requirement: A waiting mention is read by its id
 
 Each cycle, the mentions source SHALL read by id each waiting mention, and choose its path under
@@ -254,15 +268,16 @@ until that requirement lets the watermark pass.
 ### Requirement: The mentions source's timings are fixed in code
 
 The mentions source's 150-second margin below its watermark, its release of a waiting mention
-after 24 hours of failed reads and its 30-day look-back when it has no watermark SHALL be fixed in
-code, and no role file or other configuration SHALL set them, an exception to `role-config`'s
+after 24 hours of failed reads, and its 30-day look-back, both when it has no watermark and when a
+repository joins its reads, SHALL be fixed in code, and no role file or other configuration SHALL set them, an exception to `role-config`'s
 *Timing values are configurable with stated defaults*.
 
 #### Scenario: A role cannot change the mentions source's timing
 
 - **WHEN** a role file sets every interval it can
 - **THEN** the mentions source still reads from 150 seconds below its watermark, releases a
-  waiting mention after 24 hours of failed reads and looks back 30 days
+  waiting mention after 24 hours of failed reads, and looks back 30 days with no watermark and at
+  most 30 days in a repository that joins its reads
 
 ### Requirement: A cycle that cannot read its lore store's visibility leaves every mention untouched
 
@@ -841,9 +856,8 @@ causes.
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
-Where a held mention's author has write access, and *What each wait reply says* gives a reply for the
-cause the mention is held for, the source SHALL post that reply, linking the mention, once for each
-such cause.
+Where *What each wait reply says* gives a reply for the cause a mention is held for, the source
+SHALL post that reply, linking the mention, once for each such cause.
 
 #### Scenario: The hour a seat is back is given
 
@@ -1110,6 +1124,12 @@ names its own `web-flow` account as committer of the commits the App makes throu
   commits under a name of its own
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
+
+#### Scenario: A commit whose author's access cannot be read runs no commands
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork, and the read of the
+  write access of one of its commits' authors fails
+- **THEN** the run executes none of the role's `commands`
 
 #### Scenario: Commands may run on the Igor's own pushed commits
 
@@ -1475,6 +1495,13 @@ held as *A held mention is held for the highest-ranked of its causes* holds it.
 - **THEN** the other person's mention is answered
 - **AND** the first person's next mention waits, is told so once, and is answered once their part
   allows
+
+#### Scenario: A requester share with no conversation share is a part of the budget share
+
+- **WHEN** a role sets `requester_share: 0.25` and `budget_share: 0.4`, and neither it nor any base it
+  extends sets `conversation_share`
+- **THEN** no run answering a person's mention starts on a seat where runs answering that person have
+  used 0.1 of the seat's window, since an unset `conversation_share` allows all the role may use there
 
 #### Scenario: An unset requester share leaves only the conversation share
 
