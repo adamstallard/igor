@@ -633,47 +633,21 @@ configuration and SHALL NOT exit.
 - **AND** once the App is installed on the repository again, the next read of that commit passes
   and clears the condition
 
-### Requirement: The last read of a seat file is the last one that passed
-
-Wherever another capability speaks of a seat file, or of its seat's token, as Igor last read or loaded
-it, those words SHALL mean the file or token as Igor's last passing lore read found it. They SHALL leave
-out a seat that *A removed seat stays out until a passing read holds it* keeps out. A read that does not
-pass SHALL change nothing about any seat; a removal in a refused commit applies through the fetch.
-
-#### Scenario: A seat broken only in a refused commit stays in use
-
-- **WHEN** a process whose applied commit holds a good `seats/bob.yaml` refuses a commit in which that
-  file is malformed
-- **THEN** the process goes on giving `bob` to workers and probing it, with the token it holds
-
-### Requirement: Only a passing read lets a process reopen a condition another cleared
-
-`seat-budget`'s *A stale process does not reopen a malformed file's condition* and *A failing process
-does not reopen a condition another cleared* keep a process from reopening a seat-file condition that
-another process cleared, until a lore read of its own finds the file good or removed. Only a read that
-passed SHALL count as that read.
-
-#### Scenario: A refused read does not let a stale process reopen a condition
-
-- **WHEN** a process's last passing read found `seats/bob.yaml` malformed, another process has since
-  cleared `seat:bob:file`, and the first process refuses a commit in which the file is well formed
-- **THEN** a later read by the first process of its older commit does not reopen `seat:bob:file`
-
 ### Requirement: Only a passing read opens or clears a seat-file condition
 
-Only a lore read that passes SHALL open or clear `seat:<id>:file`, `seats:filename` or
-`seat:<id>:decrypt`, because after any other read the process keeps the applied commit's seat
-files. This is an exception to `seat-budget`'s *A malformed seat file takes only its own seat out*,
-*A failed decryption opens `seat:<id>:decrypt` on the seat* and *Removing a broken seat file clears
-its condition*, under which any lore read opens or clears them.
+Wherever another capability speaks of a lore read of a seat file, or of a seat file as Igor last read or
+loaded it, it SHALL mean a lore read that passed, because after any other read the process keeps the
+seats it had. Only a passing read SHALL open or clear `seat:<id>:file`, `seats:filename` or
+`seat:<id>:decrypt`. A token obtained by `seat-budget`'s *A lent seat a process holds no token for is
+read again before use*, which is no lore read, SHALL count as read.
 
 #### Scenario: Broken seat files in a refused commit open no condition
 
 - **WHEN** a running process holds working tokens for seats `bob` and `carol`, and refuses a
   commit whose `igor.config.yaml` fails validation, whose `seats/bob.yaml` is malformed and whose
   `seats/carol.yaml` does not decrypt
-- **THEN** neither `seat:bob:file` nor `seat:carol:decrypt` opens, and the process goes on using
-  both seats
+- **THEN** neither `seat:bob:file` nor `seat:carol:decrypt` opens, and the process goes on giving
+  both seats to workers and probing them
 
 #### Scenario: A seat file fixed in a refused commit clears no condition
 

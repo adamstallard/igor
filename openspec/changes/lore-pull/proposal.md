@@ -31,9 +31,10 @@ the server and, for a file read only at start, restarts the Igor
   `igor serve` makes on its configuration. No person pulls or restarts.
 - `destination` in `igor.config.yaml` must be the root of the repository that holds
   `igor.config.yaml`. With any other path, the configuration fails to load.
-- A running Igor whose role loses its last seat file keeps running and takes no work, although a start
-  on such a configuration is refused. Running on is safe: the configuration passed the startup checks
-  while it still held the seat, and having fewer seats cannot make the Igor spend wrongly.
+- A running Igor whose role loses its last seat file keeps running and takes no work, because a removal
+  applies as soon as it is fetched, even from a commit that fails the startup checks. Running on is
+  safe: the Igor uses the last configuration that passed those checks, less the removed seats, and
+  having fewer seats cannot make it spend wrongly.
 
 ## A rule this change deliberately does not add
 

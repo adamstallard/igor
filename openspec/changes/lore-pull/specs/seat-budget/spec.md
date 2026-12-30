@@ -3,9 +3,9 @@
 ### Requirement: A removed seat file always takes effect
 
 Where `lore-pull`'s *A removed seat file applies as soon as a fetch brings it* applies a removal, Igor
-SHALL start no worker, triage call or seat probe on the seat, SHALL end each worker that uses it, with
+SHALL start no model step (`pinned-skills`) or seat probe on the seat, SHALL end each worker that uses it, with
 every process such a worker started, SHALL hand off those workers' items, and SHALL keep running. Igor
-SHALL end no other worker. A triage call or a seat probe already running on the seat SHALL finish.
+SHALL end no other worker. A triage call, startup check or seat probe already running on the removed seat SHALL finish.
 
 #### Scenario: Removing a seat file stops Igor's use of the seat
 
@@ -29,11 +29,12 @@ SHALL end no other worker. A triage call or a seat probe already running on the 
 - **AND** it takes no new item, keeps running, and makes no model call on a Claude login stored on
   the server
 
-#### Scenario: A triage call under way finishes
+#### Scenario: A triage call or a probe under way finishes
 
-- **WHEN** a fetch brings the removal of `seats/bob.yaml` while a triage call is running on `bob`
-- **THEN** the call finishes, and Igor uses its answer
-- **AND** the next triage call and every probe run on another seat, or not at all
+- **WHEN** a fetch brings the removal of `seats/bob.yaml` while a triage call or a seat probe is running
+  on `bob`
+- **THEN** the triage call finishes and its answer is used, and the probe finishes
+- **AND** no later triage call or probe runs on `bob`
 
 ### Requirement: A removed seat need not end a run whose worker is done
 
@@ -71,6 +72,4 @@ only the copy that credential redaction matches text against (`task-execution`).
 #### Scenario: A removed seat's token starts nothing new
 
 - **WHEN** Igor has applied the removal of `seats/bob.yaml`, whose token it had decrypted
-- **THEN** no worker, triage call or probe started afterwards receives that token
-- **AND** where an ended worker's text contains the token, Igor still redacts it before posting the
-  text
+- **THEN** no model step or seat probe started afterwards receives that token

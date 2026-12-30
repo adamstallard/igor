@@ -1,11 +1,12 @@
 ## 0. Before building
 
-- [ ] 0.1 Build after six changes are built: `worker-user` (#175), `seat-files` (#171),
+- [ ] 0.1 Build after eight changes are built: `worker-user` (#175), `seat-files` (#171),
       `one-process-per-role` (#242), `stopped-scope-visible` (#82), `follow-the-two-gate-workflow`
-      (#150) and `deploy-image` (#192). This change uses #175's token helper for git children
+      (#150), `directed-interaction` (#140), `redact-state-branch` (#217) and `deploy-image` (#192). This change uses #175's token helper for git children
       and its killing of every process owned by a worker's operating-system user, #171's seat files and read-cleared condition, #242's role lock
-      and serving record, #82's exit statuses, #150's code that carries a run on after the
-      code of task 4.2 ends one of its model steps for a removed seat, and `tini`, the init program in #192's image that passes signals to `igor serve`
+      and serving record, #82's exit statuses, #150's code that carries a run on after one of
+      the run's model steps was ended for a removed seat (task 4.2), #140's
+      answer-only runs, #217's credential redaction, and `tini`, the init program in #192's image that passes signals to `igor serve`
 
 ## 1. Fetching
 
@@ -148,7 +149,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 3.3 At the start of each cycle, read the commit `fetched` names, decrypting seat files as
       `seat-budget` says. A configuration that no longer declares the process's role, or lacks
       its role file, fails. Only a passing read opens or clears `seat:<id>:file`, `seats:filename`
-      and `seat:<id>:decrypt`. An App check GitHub does not answer, or whose credential GitHub
+      and `seat:<id>:decrypt`. By tasks 2.2 and 3.9b of `seat-files` (#171), a process also
+      remembers which files it found malformed or undecryptable; only a passing read changes that. An App check GitHub does not answer, or whose credential GitHub
       refuses, neither passes nor refuses the read: `applied` stays where it is, and the cycle runs
       on the applied commit with no condition. A passing
       read moves `applied` to it. A refused read keeps the commit `applied` names, with the seats
@@ -226,10 +228,10 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       force until a read that passes holds its file again, through later refused reads and
       restarts. The read of the `applied` commit that a start falls back to does not bring a seat back. A process with no `applied` ref removes nothing
 - [ ] 4.2 Build the removal itself: drop the seat's token, except the copy that credential redaction
-      (built by #217) keeps, start no worker, triage call or probe on the seat, kill each
+      (built by #217) keeps, start no model step or probe on the seat, kill each
       worker using the seat (its `claude -p` child and every process owned by the
       operating-system user that worker runs as), and hand off that worker's item, with the Igor
-      process still running. A triage call or probe already running finishes. Take the seat from the set new
+      process still running. A triage call, startup check or probe already running finishes. Take the seat from the set new
       workers draw on before ending the workers using it, so that no worker started during the
       removal receives its token. Where the ended worker belongs to an answer-only run
       (#140), post no handoff.
@@ -238,7 +240,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       itself end the run or hand off the item. The run may make such a
       call again on another of the role's seats. In a run of #150's two-phase workflow, report such an
       ended call to `runItem` with the cause *seat file removed*, which #150's task 13.49 adds. #150's code
-      then waits up to an hour for another seat, and where none comes, ends the run and posts its handoff. Tests: the
+      then decides how the run goes on. Tests: the
       scenarios of `seat-budget`'s *A removed seat file always takes effect*, *A removed seat need
       not end a run whose worker is done*, *A removed seat leaves an answer-only run's mention waiting*
       and *A removed seat's token is dropped*
