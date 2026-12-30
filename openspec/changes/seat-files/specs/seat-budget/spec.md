@@ -1126,14 +1126,12 @@ hyphens, and otherwise saying the `owner` is not a GitHub login, with none of it
   runs `igor budget`
 - **THEN** the seat's line says its `owner` is not a GitHub login, and shows none of its text
 
-### Requirement: A command a person runs checks seat files without a lore read
+### Requirement: A person's command without key access shows seats not checked
 
-A command a person runs, such as `igor budget`, makes no lore read: it opens or clears no condition
-and appends no condition row. It MAY decrypt seat files itself if it can read the key.
-Where it cannot, it SHALL show a lent seat as not checked, naming the path, not as unreadable for
-that failure.
-Where it cannot decrypt a seat, it SHALL say its credential hash was not computed. Where the
-execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name it.
+As an exception to *A seat Igor cannot decrypt is unreadable and passed over*, where a command
+that reports seats to a person, such as `igor budget`, cannot read the key file, it SHALL show each
+lent seat as not checked, naming the key's path, and not as unreadable, because the person running
+it may lack access that the server has.
 
 #### Scenario: A person's command that cannot read the key shows the seat not checked
 
@@ -1142,6 +1140,14 @@ execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name
 - **THEN** the lent seat `bob` is shown as not checked, naming the key's path, and its credential
   hash as not computed
 - **AND** no condition opens and no condition row is appended
+
+### Requirement: A command a person runs checks seat files without a lore read
+
+A command that reports seats to a person, such as `igor budget`, makes no lore read, so it opens or
+clears no condition and appends no condition row. It MAY decrypt the seats' tokens itself if it can
+read the key.
+Where it cannot decrypt a seat, it SHALL say its credential hash was not computed. Where the
+execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name it.
 
 #### Scenario: A person's command names an open decryption condition
 

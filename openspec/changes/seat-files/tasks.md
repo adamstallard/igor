@@ -239,7 +239,8 @@ contradicts it, and then `design.md` records the measurement.
       the seat and never its `owner`, since a handoff may sit on a public issue (proposal,
       decision 58). `igor budget` names the `owner` on the seat's line, shown only where it has a
       GitHub login's form. Task 3.4's line is the seat's unreadable report, which `igor budget`
-      shows. Where the plaintext names another seat's id, or none, the condition's
+      shows, unless the user running it cannot read the key file: then it shows the seat as not
+      checked, naming the key's path. Where the plaintext names another seat's id, or none, the condition's
       report adds task 3.4's line for that case. For a missing `seatKey` or a key file that
       cannot be read, the condition's report is task 3.4's line for that case, which names the key. Worded so, one line per case (may be reworded;
       each must name the seat and who re-lends it, and no owner):

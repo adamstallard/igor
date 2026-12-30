@@ -608,7 +608,7 @@ rules, or because it is cheap to reverse.
 Each paragraph explains the requirement it names in bold, including requirements of #101 and of triage that this change modifies. The requirement states the rule; this
 is why.
 
-**A command a person runs checks seat files without a lore read.** An operator other than the
+**A person's command without key access shows seats not checked.** An operator other than the
 service user usually cannot read the file `seatKey` names, so `igor budget` run by them shows each
 lent seat as not checked. A failed read in that process says nothing about the seat, which is why
 it is never shown as unreadable on that ground.
