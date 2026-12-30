@@ -530,7 +530,15 @@
       returns it, until its visibility is read. After 24 hours of failed visibility reads, name it in
       the cycle report and drop it, as the source does today. Test it with no watermark: the
       visibility read fails in one cycle, the item closes, the read succeeds in the next cycle, and
-      that cycle hands the mention on to be answered. Then delete the section *Known gap*
+      that cycle hands the mention on to be answered. Then delete the section *Known gap*, and add
+      the sentence below, which may be reworded, to the decision record *A public store's mention of
+      unknown visibility is kept off the state branch* in
+      `openspec/specs/directed-interaction/decisions.md`, just before its evidence:
+
+      ```
+      The source keeps such a mention only in memory. If the source has no watermark, a restart
+      therefore loses the mention when its item has closed.
+      ```
 - [ ] 10.1 Call the mentions source from the serving loop (`src/serve.ts`, `src/loop.ts`) each cycle,
       start the answering runs, and put the source's report lines and each run whose reply failed
       in the cycle report. Call it only once the cycle has read the record of deferrals, as *A cycle that
