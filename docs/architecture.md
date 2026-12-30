@@ -917,6 +917,10 @@ commands:                               # MONOTONIC — subset of inherited
   - "npm test:*"                        # what the worker may run, so it can check itself
   - "npx tsc --noEmit"
 budget_share: 0.4                       # MONOTONIC — at most inherited
+conversation_share: 0.2                 # MONOTONIC — the most of budget_share that may go to
+                                        #   answering mentions; 0 turns answering off
+requester_share: 0.5                    # MONOTONIC — the most of conversation_share that may go to
+                                        #   any one person's mentions; above 0
 
 reviewers: [sarah, miguel]              # who reviews changes to this role
 ```
