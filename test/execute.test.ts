@@ -1823,6 +1823,20 @@ describe('a seat with no capacity left is not a crash', () => {
     expect(usageLimit({ is_error: true, result: `Claude AI usage limit reached|${past}` })).toEqual({})
   })
 
+  it('keeps a reset time only between now and the length of the longest window', () => {
+    const now = Date.parse('2026-12-29T10:00:00.000Z')
+    const reset = (resetsAt: string) => usageLimit({ api_error_status: 429, rate_limit_info: { resetsAt } }, now)
+
+    // Where this host's clock runs behind the provider's, a real weekly reset can look a little
+    // over seven days away, so up to a minute over is kept.
+    expect(reset('2027-01-05T10:00:00.000Z')).toEqual({ resetsAt: '2027-01-05T10:00:00.000Z' })
+    expect(reset('2027-01-05T10:01:00.000Z')).toEqual({ resetsAt: '2027-01-05T10:01:00.000Z' })
+    expect(reset('2027-01-05T10:01:00.001Z')).toEqual({})
+    // The near end: a reset at this very moment has already come.
+    expect(reset('2026-12-29T10:00:00.000Z')).toEqual({})
+    expect(reset('2026-12-29T10:00:00.001Z')).toEqual({ resetsAt: '2026-12-29T10:00:00.001Z' })
+  })
+
   it('reports an ordinary failure as one where the envelope is ambiguous', () => {
     // A crash announced as "out of budget" buries a bug under a reason nobody questions, so
     // every carrier that stops short of naming the seat's capacity has to fall through.
@@ -2388,6 +2402,29 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
   it('reads an absent or unusable reset as the session, which is the low estimate', async () => {
     expect(limitWindow(undefined, NOW)).toBe('session')
     expect(limitWindow('whenever', NOW)).toBe('session')
+  })
+
+  // @scenario seat-budget: A reset months away is not recorded
+  it('records no reset, and the session, where the text quotes a date months away', async () => {
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const quoted = new Date(Date.now() + 60 * 24 * HOUR).toISOString()
+
+    const r = await execute(provider, t, host, item, role(), {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1', {
+          is_error: true,
+          result: `The item says "usage limit reached, closed until ${quoted}"`,
+        })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), r, 'fleet-1')
+
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+    ])
   })
 
   // @scenario seat-budget: A window named in the envelope is not used

@@ -550,6 +550,9 @@ export function structuralLimit(envelope: WorkerOutput): boolean {
   return limitSignals(envelope).some((signal) => signal !== PROSE_SIGNAL)
 }
 
+/** The longest window, plus a minute in case this host's clock runs behind the provider's. */
+const FURTHEST_RESET_MS = WINDOW_LENGTH.week.total({ unit: 'millisecond' }) + 60_000
+
 /**
  * Whether the terminal envelope is a seat with no capacity left, and when capacity returns.
  *
@@ -574,8 +577,12 @@ export function usageLimit(
   const info = asRecord(envelope.rate_limit_info)
   // A time already gone reads as "capacity is back" on a message releasing the item, which is
   // worse than naming no time at all: the envelope can be repeating a limit from hours ago.
+  // Past `FURTHEST_RESET_MS` no window can reset, so such a time is likely a date that `result`
+  // quotes from the item the worker was on.
   const resetsAt = resetFrom(envelope, info)
-  return resetsAt === undefined || Date.parse(resetsAt) <= now ? {} : { resetsAt }
+  if (resetsAt === undefined) return {}
+  const away = Date.parse(resetsAt) - now
+  return away <= 0 || away > FURTHEST_RESET_MS ? {} : { resetsAt }
 }
 
 /** Recorded verbatim in the ledger, so it has to explain itself with nothing beside it. */

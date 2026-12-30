@@ -154,6 +154,10 @@
       only one the Igor starts while it works an item, so nothing else calls the two functions
       for an item. Test that a second reading recorded through them, as a later session's would
       be, appends its rows against the seat it is recorded for, timed at arrival
+- [x] 3.8 `usageLimit` (`src/execute.ts`) drops a reset more than seven days and one minute away,
+      as it drops one already past (*A reset further away than any window lasts is ignored*). Test
+      that a refusal whose text quotes a date months away is recorded against the session with no
+      reset, and that a reset exactly seven days away is kept
 
 
 ## 4. Feeding the gate and the report, in `src/capacity.ts`

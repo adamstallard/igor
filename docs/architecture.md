@@ -1466,7 +1466,9 @@ shows room. The gate checks it against the line as it checks any reading. It is 
 run's last `rate_limit_event` where that event is the refusal and names its window and reset, and
 otherwise from the run's envelope, the final result object the run prints, which states the
 refusal and the hour the limit resets, and needs no event. A reset more than five hours away
-marks the week as the refused window, and any other the session.
+marks the week as the refused window, and any other the session. A refusal whose envelope gives no
+reset marks the session too. So does one whose reset is more than seven days and one minute away: no
+window lasts that long, even if the server's clock is a little slow, so Igor ignores that reset.
 
 **A seat that a reading keeps shut is probed at most once an hour.** The provider sometimes
 returns a seat's usage to 0 before the window's reset. A role's Igor starts no work on a refused

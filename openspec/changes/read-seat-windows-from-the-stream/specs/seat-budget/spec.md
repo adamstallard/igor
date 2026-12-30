@@ -231,6 +231,18 @@ session.
   with a reset two hours away
 - **THEN** the refusal is recorded against the seat's session
 
+### Requirement: A reset further away than any window lasts is ignored
+
+Where an envelope gives a reset more than seven days and one minute away, Igor SHALL record the
+refusal with no reset, because no window lasts longer than seven days. The minute allows for Igor's
+clock running behind the provider's.
+
+#### Scenario: A reset months away is not recorded
+
+- **WHEN** a run is refused, its envelope has no reset field, and the envelope's result text says the
+  limit lasts until a date months away
+- **THEN** the refusal is recorded against the seat's session, with no reset
+
 ### Requirement: The provider's warning is shown and decides nothing
 
 A reading whose status is `allowed_warning` SHALL be shown in budget reporting with its threshold,
@@ -1400,9 +1412,8 @@ SHALL record that model. The reset SHALL be recorded as an instant comparable wi
 #### Scenario: A limit error becomes an observation at 100%
 
 - **WHEN** the provider refuses a run because a window is exhausted, and the run's stream
-  reported no refusal
-- **THEN** an observation is recorded at 100% for that window, with the reset the provider
-  stated and source `limit`
+  reported no refusal, and its envelope gives a reset two hours away
+- **THEN** an observation is recorded at 100% for that window, with that reset and source `limit`
 
 #### Scenario: A reading becomes an observation
 
