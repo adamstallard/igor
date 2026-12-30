@@ -47,9 +47,10 @@ Where the model stage finds that a mention asks for no work, or triage skips the
 requested candidate enters triage as an ordinary candidate* triages, triage SHALL record a skip, and
 the mention SHALL be answered, as `directed-interaction` says.
 
-#### Scenario: A mention on an item outside the lane is answered
+#### Scenario: The Igor answers a request that triage turns down
 
-- **WHEN** someone with write access asks the Igor to fix an open issue outside the role's lane
+- **WHEN** someone with write access asks the Igor to fix an open issue in the role's lane, and the
+  model stage finds it not worth doing
 - **THEN** triage records a skip, and the Igor answers the mention
 
 ### Requirement: A mention's candidate meets the deferral gate after its verdict

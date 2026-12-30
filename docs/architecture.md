@@ -1238,8 +1238,9 @@ No task in `directed-interaction` builds these. Building them is #162, which rem
 - **Requested work, which is served ahead of discovered work, is bounded per requester**, so one
   person's requests cannot crowd out the role's discovered work. This bound covers a mention's
   pickup, the run that works an open issue a mention asks to have worked. The rest of what
-  a mention can get is bounded already, by `conversation_share`: a run that acts on an option the
-  Igor offered spends from it, as does the triage call by which a mention gets an issue filed.
+  a mention can get spends from `conversation_share`, which bounds it already: a run that acts on an
+  option the Igor offered, and the model call that triages a request to file an issue. At a share of
+  0 only the role's budget bounds that call, and no such run starts.
 - **Lore is queryable by humans, not only injected into agents.** "What's our convention for
   X?" is a legitimate question to put to an Igor. A question lore cannot answer is a
   repeated-retrieval miss, which is already a consolidation salience signal (§3.5), so questions

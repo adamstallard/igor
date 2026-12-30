@@ -32,9 +32,12 @@ below extend it, so build them after that task.
       the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on an
       item the gate holds gets only an answer. For every mention on the Igor's open pull request, use
       `catchUpStanding` (`src/answers.ts`) in place of the deferral gate's usual test: only an unanswered handoff posted after the pull request was opened holds the
-      item (*Only a later handoff holds a request on the Igor's pull request*). Of triage's skips, a mention that may get work gets past only the
-      in-flight skip, and only where discovery's item would pass it, or where the mention is on the
-      Igor's own open pull request and that pull request is the only work in flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
+      item (*Only a later handoff holds a request on the Igor's pull request*). Give a mention on an issue that has an open pull request only an answer, without triage. That
+      includes an issue whose open pull request is the Igor's own and can no longer merge. Triage lets
+      discovery's copy of such an issue through, so that a run updates the pull request, but a mention's
+      pickup of the issue would open a second pull request. Let a mention on the
+      Igor's own open pull request past the in-flight skip where that pull request is the only work in
+      flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
       work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
       the last with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
@@ -70,7 +73,7 @@ below extend it, so build them after that task.
       run that resolves a conflict, which leaves out the sentence on a "no". Before the run starts its worker, have it
       call `GitHubMentions`' `trusts` as `answerMention` does, and give the worker no `commands` where
       that returns false. Test each scenario of *A run doing work on a pull request gets its thread*,
-      *A run doing work runs no commands on untrusted code* and *The issue's and the pull request's
+      *A run doing work runs no commands on untrusted code*, *A run on the Igor's pull request does not stop at an answer of no on the issue* and *The issue's and the pull request's
       threads have a limit each*
 - [ ] 1.4c Give triage's model call on a mention that may get work the mention's words, and, for a
       mention on the Igor's pull request, the pull request's thread, shown as in 1.4b, beside the
@@ -79,8 +82,7 @@ below extend it, so build them after that task.
       request's comments for who wrote them, only for the limit of 8,000 characters. For a mention on
       that pull request, leave out of `systemPrompt` the sentence that starts "Say false where the
       answers". Test each scenario of *Triage of a request gets its words and its thread*,
-      *Triage of a request hides no pull request comment for its author* and *An
-      earlier no does not turn down a request on the Igor's pull request*, and that a discovered
+      *Triage of a request hides no pull request comment for its author* and *An answer of no on the issue does not turn down a request on the Igor's pull request*, and that a discovered
       candidate's call is unchanged
 - [ ] 1.5 Have `MentionsSource` also skip a mention while a run it started holds a claim on the item
       the mention's work is for, but only while the process that
@@ -109,8 +111,11 @@ below extend it, so build them after that task.
       `replyTo` (`src/mentions.ts`). Where the run posts a handoff, the handoff is the reply: open it
       with the line `In reply to <the mention's link>`, the first line that `replyTo`
       writes, because `MentionsSource` counts only a comment that opens so as a reply. Don't pass the
-      handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A failed run says the following,
-      in its handoff where it posts one, and otherwise in a reply of its own. The line is a form of
+      handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A mention on the Igor's pull
+      request has its handoff on the issue, where `MentionsSource` doesn't look for a reply to it, so
+      leave that line out of the handoff and reply on the pull request through `replyTo`, linking the
+      handoff (*A request on a pull request is replied to there*). A failed run says the following,
+      in its handoff where that is its reply, and otherwise in a reply of its own. The text is a form of
       `answerMention`'s failure line. It may be
       reworded, as long as it says that the Igor could not do the work, names what is stuck only by its
       kind, and invites a new mention:
@@ -194,8 +199,9 @@ below extend it, so build them after that task.
 - [ ] 2.3 Unless `conversation_share` is 0, mark the model call that triages a mention that
       may get work as answering spend: count it toward the role's budget, toward
       `conversation_share` where that is set and, where `requester_share` is set, toward the part it gives the
-      mention's author, writing the call's cost row with the mention's author as its
-      requester. Where the share or that part is spent, leave the mention waiting untriaged with
+      mention's author, writing the call's cost in a row of its own, with the mention's author as its requester and a
+      `kind` (5.1). `runsOf` (`src/budget.ts`) skips every row that has a `kind`, so add these rows to
+      the sums of the role's budget, of `conversation_share` and of the author's part of it. Where the share or that part is spent, leave the mention waiting untriaged with
       the reply `waitText` (`src/mentions.ts`) gives for a spent share.
       With the share at 0, count the call only toward the role's budget, as any candidate's triage
       counts. Test all four: a call counted toward the share and the part, a mention waiting on a
@@ -249,8 +255,9 @@ below extend it, so build them after that task.
       before replying. At each cycle, go on with a filing whose latest intent has no URL record and whose
       mention is neither answered nor marked unanswerable, without triage, where the mention takes the held or handed-on
       path of `directed-interaction`'s *Each cycle takes a mention down one path*. Under 4.6a a stop
-      prevents opening the issue; where the record keeps no
-      title and the listing below finds no issue, triage the mention as one that has no verdict
+      prevents opening the issue; where the listing of 4.2b finds
+      no issue, and either the record keeps no title or the role's `allow` no longer has `issue`, triage
+      the mention as one that has no verdict
 - [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
       since a call that timed out may still have opened the issue. List every page of the issues the
       App opened in the intent's repository since 150 seconds before the intent
@@ -310,8 +317,8 @@ below extend it, so build them after that task.
       question's and option's text, with the records of the run that asks, so that #220's guard
       re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row; its value here may be
       `question`. Code counting runs from the log, such as spend attribution, then skips the record.
-      Every other record this change adds that is no run row needs a kind too, each a value of its own, five values in all with the question's: the kept
-      verdict (2.2), the filing intent (4.2), the filed issue's URL (4.2), and the record of acting
+      Every other record this change adds that is no run row needs a kind too, each a value of its own, six values in all with the question's: the kept
+      verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2), the filed issue's URL (4.2), and the record of acting
       on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone. Before the run's

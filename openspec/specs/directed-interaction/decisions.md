@@ -13,7 +13,8 @@
   - *A lost state branch may cost a second issue* (`work-discovery`'s *State is a cache and correctness never depends on it*)
   - *A lost question record costs its options* (the same `work-discovery` rule)
   - *The issue's and the pull request's threads have a limit each* (`item-comments`' *A prompt holds at most 8,000 characters of comments*)
-  - *An earlier no does not turn down a request on the Igor's pull request* (`item-comments`' *Triage is told how to weigh an answer* and *The worker is told how to weigh an answer*)
+  - *An answer of no on the issue does not turn down a request on the Igor's pull request* (`item-comments`' *Triage is told how to weigh an answer*)
+  - *A run on the Igor's pull request does not stop at an answer of no on the issue* (`item-comments`' *The worker is told how to weigh an answer*)
   - *Triage of a request hides no pull request comment for its author* (`work-triage`'s *Triage isn't shown comments that can't answer the question*)
   - *A failed run's handoff may ask for a new mention* (`graceful-handoff`'s *A handoff that defers its item says how to restart it*)
   Holds while: no read finds a new kind of finding in it, the set of exceptions listed beside its title, a new kind being one that list leaves out.

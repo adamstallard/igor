@@ -4,7 +4,7 @@
 
 A mention that may get work is one by a person with write access, to a role that allows `comment` and
 claims on GitHub, about an item nobody but the Igor holds or is assigned. The mention is
-either on that item, an open issue that triage would not skip for work in flight, or on an open
+on that item, where the item is an open issue for which no pull request is open, not even the Igor's, or on an open
 artifact the Igor authored for that item, in the item's repository. Such a
 mention SHALL get work only where triage gives it. Any other mention SHALL get at most an answer.
 
@@ -18,6 +18,13 @@ mention SHALL get work only where triage gives it. Any other mention SHALL get a
 
 - **WHEN** someone with write access asks the Igor to fix something on a closed issue
 - **THEN** the Igor answers, and does not reopen or work the issue
+
+#### Scenario: Asked on an issue whose pull request conflicts
+
+- **WHEN** the Igor's open pull request for an issue can no longer merge into its base, and someone
+  with write access asks the Igor on the issue to fix the issue
+- **THEN** the mention gets only an answer, and no second pull request is opened
+- **AND** the Igor still brings the pull request up to date when discovery finds the issue
 
 #### Scenario: Asked to work on a pull request the Igor did not author
 
@@ -324,8 +331,8 @@ code from a fork or a bot* as an answer-only run does. Where that keeps it from 
 
 ### Requirement: The issue's and the pull request's threads have a limit each
 
-Where one prompt holds the comments of both an issue and a pull request, each of the two threads
-SHALL have the 8,000 characters that `item-comments`' *A prompt holds at most 8,000 characters of
+Where the prompt of a run doing work for a mention, or of the mention's triage, holds the comments of
+both an issue and a pull request, each of the two threads SHALL have the 8,000 characters that `item-comments`' *A prompt holds at most 8,000 characters of
 comments* allows a prompt, an exception to that requirement, so that neither pushes the other out.
 The prompt SHALL say which thread each comment is from.
 
@@ -373,21 +380,32 @@ shown comments that can't answer the question*, which SHALL still hold for the i
 - **THEN** triage's model call is given the request, and not the suggestion
 - **AND** where triage gives the mention a pickup, the pickup's worker is given both
 
-### Requirement: An earlier no does not turn down a request on the Igor's pull request
+### Requirement: An answer of no on the issue does not turn down a request on the Igor's pull request
 
 Triage's instructions tell it to turn an item down where a person's answer to a handoff says not to
 go ahead. For a mention on the Igor's open pull request, they SHALL leave that out, an exception to
-`item-comments`' *Triage is told how to weigh an answer*. The decision to do the item's work was already made when the
-pull request was opened. For the same reason, a run doing that work SHALL count as one that starts no
-new work under `item-comments`' *The worker is told how to weigh an answer*.
+`item-comments`' *Triage is told how to weigh an answer*. Such a "no" says not to start the issue's
+work, which the pull request has already started. One said after the pull request was opened is left
+out too: a stop, or closing the pull request, is what ends that work.
 
 #### Scenario: A choice on a pull request opened after a no
 
 - **WHEN** someone answered "no" to a handoff on an issue, a person later added the Igor's label, the
   run that followed opened a pull request, and someone with write access chooses there an option the
   Igor offered
-- **THEN** neither triage nor the run's worker is told to stop at the "no", and the Igor acts on the
-  option
+- **THEN** triage is not told to turn the request down for the "no", and gives the mention that work
+
+### Requirement: A run on the Igor's pull request does not stop at an answer of no on the issue
+
+A run that a mention on the Igor's open pull request starts SHALL count as one that starts no new
+work under `item-comments`' *The worker is told how to weigh an answer*, an exception to that
+requirement, for the reason *An answer of no on the issue does not turn down a request on the Igor's pull request* gives.
+
+#### Scenario: The worker acts on a choice made after a no
+
+- **WHEN** someone answered "no" to a handoff on an issue, a pull request for it was opened later, and
+  a run acts on an option that someone with write access chose on that pull request
+- **THEN** the run's worker is not told to stop at the "no", and it acts on the option
 
 ### Requirement: A mention waits while its issue's comments cannot be read
 
@@ -434,9 +452,9 @@ item. So no second worker or claim goes to that item. The answer comes as `direc
 
 The row of a run doing work that a mention started SHALL name the mention and record its state. That
 is waiting where *A problem on the Igor's side leaves a mention waiting* applies. Otherwise *How an
-answer-only run ends* gives it, finished work counting as an answer. Unless the state is waiting, a
-handoff the run posts SHALL link the mention and be the mention's one reply. After a failure, that
-handoff, or else a failure reply, SHALL say that the Igor could not do the work.
+answer-only run ends* gives it, finished work counting as an answer. Unless the state is waiting, a handoff the run posts
+on the issue or pull request the mention was written on SHALL link the mention and be its one reply. After a failure, the reply
+SHALL say that the Igor could not do the work.
 
 #### Scenario: A pickup that opens a pull request answers the mention
 
@@ -462,6 +480,20 @@ handoff, or else a failure reply, SHALL say that the Igor could not do the work.
 
 - **WHEN** a person's stop ends a pickup a mention started, and the stop's cooldown later ends
 - **THEN** the run's row records the mention answered, and no run starts for that mention again
+
+### Requirement: A request on a pull request is replied to there
+
+Where a run that a mention on the Igor's pull request started posts a handoff on the issue, and the
+mention's state is not waiting, the run SHALL also reply to the mention on the pull request, linking
+the handoff. Otherwise the person who asked would see nothing where they asked.
+
+#### Scenario: A handoff on the issue is linked where the person asked
+
+- **WHEN** someone with write access asks, on the Igor's pull request, for a change, and the run
+  hands the issue off because a person must first choose between two designs
+- **THEN** the handoff is posted on the issue, and the mention gets one reply on the pull request,
+  which links the handoff
+- **AND** the run's row records the mention answered
 
 ### Requirement: A failed run's handoff may ask for a new mention
 
@@ -977,8 +1009,8 @@ correctness never depends on it*.
 Where a mention is neither answered nor marked unanswerable, and its latest intent has no URL record,
 the process SHALL go on with the filing, without triage, at the next cycle that takes the mention down
 the held or handed-on path (*Each cycle takes a mention down one path*). If the listing finds no issue
-with the intent's identifier, the filing SHALL open one under the intent's title. If
-`visibility-guard` left that title out, the mention SHALL instead be triaged as one with no verdict.
+with the intent's identifier, the filing SHALL open one under the intent's title, unless *An
+unfinished filing that cannot go on is triaged again* applies.
 
 #### Scenario: A filing taken up again records a new intent
 
@@ -993,12 +1025,25 @@ with the intent's identifier, the filing SHALL open one under the intent's title
   cycle leaves every mention untouched
 - **THEN** that cycle files, records and posts nothing for the mention, and a later one goes on
 
+### Requirement: An unfinished filing that cannot go on is triaged again
+
+Where the listing for an unfinished filing finds no issue, and `visibility-guard` left the intent's
+title out or the role's `allow` no longer has `issue`, the filing SHALL open none. The mention SHALL be
+triaged as one with no verdict.
+
 #### Scenario: An intent written without its content gets a title from triage
 
 - **WHEN** `visibility-guard` had an intent record written without its title, the process stopped
   before recording the issue's URL, and the listing finds no issue carrying the intent's identifier
 - **THEN** the mention is triaged again, and where triage gives a filing, the issue is filed with the
   title it gives
+
+#### Scenario: A role that lost the `issue` action files nothing unfinished
+
+- **WHEN** a filing's process stops before `createIssue` opens an issue, `issue` is then taken out of the
+  role's `allow`, and a later cycle's listing finds no issue with the intent's identifier
+- **THEN** no issue is opened, triage gives no filing verdict, and the mention is answered that the
+  role may not file issues
 
 ### Requirement: A stop before the issue is opened prevents the filing
 
@@ -1026,6 +1071,12 @@ released* marks one. If its read for a stop fails, the filing SHALL end, for a l
   mention's item was said after the item read whose time the intent holds
 - **THEN** it opens no issue and posts nothing
 
+#### Scenario: A failed read for a stop leaves the filing to a later cycle
+
+- **WHEN** a filing's read of the mention's item for a stop fails, just before it would call
+  `createIssue`
+- **THEN** it opens no issue and posts nothing, and a later cycle goes on with the filing
+
 ### Requirement: A filed issue's link is posted once, despite a stop
 
 Once an issue's URL is recorded, the filing SHALL reply to the mention with the issue's link, in a
@@ -1033,12 +1084,6 @@ fixed text. Where no reply then answers the mention and it is not marked unanswe
 that takes it down the held or handed-on path SHALL post that reply. A stop said after
 the issue was opened SHALL NOT hold it back, an exception to *A stop is read as a stop, never as a
 request*, because it reports what was done before the stop.
-
-#### Scenario: Filed, but the reply was never posted
-
-- **WHEN** the execution log records an issue filed for a mention, and no reply from the role's bot
-  account answers the mention
-- **THEN** the process files nothing, and posts a reply with the issue's link, starting no run
 
 #### Scenario: A mention whose issue was opened before a stop still gets the link
 

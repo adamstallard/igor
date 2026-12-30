@@ -98,14 +98,14 @@
   `updatedAt` past the watermark. A reply on the Igor's pull request moves nothing on the issue, but
   discovery skips that issue anyway while the pull request is open.
   A mention can also stop waiting with nothing posted, and its issue then stays unworked until
-  something updates it. That happens in three cases:
+  something updates it. A mention stops waiting that way in these cases:
   - The mention is released: its author lost write access, it was deleted or edited so that it no
     longer asks, or it could not be read for 24 hours.
   - The role stops answering mentions.
   - `conversation_share` is 0, so nothing is posted for a mention that gets no work, and one of
     triage's skips or its deferral gate stops the pickup before it starts, as when the issue was closed
-    meanwhile. Discovery could not have worked such an issue either.
-  This is accepted: each case is rare, and any later comment, edit or label brings the issue back.
+    meanwhile, or the pickup's claim is refused. Whatever stopped the pickup would have stopped discovery's copy in that cycle too.
+  Leaving the issue unworked in these cases is accepted, since any later comment, edit or label on it brings it back.
   Evidence: a watermark that waits below unfinished work, a "floor", is rejected because it re-reads everything newer on every run, the [architecture](../../../docs/architecture.md)
   Evidence: the igor-generalist App's comment of 2026-12-29T04:54:37Z set issue 53's `updated_at` to that same second, [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: discovery considers the candidates whose `updatedAt` is after the watermark, whoever updated them, [src/discovery.ts](../../../src/discovery.ts)
