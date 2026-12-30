@@ -176,8 +176,9 @@ read due is recorded.
 
 While a run that a mention started has not replied, a handoff on the mention's item SHALL link
 the mention's comment only where `work-triage` defers the item until a person answers. The linked
-handoff is then the reply to the mention, and the run posts no second reply. This is an exception to #257's *A mention whose work is under way or done counts as answered* and *A
-failed work run says so*, which have a handoff answer the mention even where it defers nothing.
+handoff is then the reply to the mention, and the run posts no second reply. This is an exception
+to #257's *What ends a run doing work decides its mention's state*, which has a handoff answer the
+mention even where it defers nothing.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
@@ -189,8 +190,8 @@ failed work run says so*, which have a handoff answer the mention even where it 
 
 - **WHEN** a mention's run ends without publishing, and its cause requires a handoff that defers
   nothing
-- **THEN** that handoff links no mention, as #257's *A run that ends to be started over leaves its
-  mention waiting* has it, and the mention waits for the next run
+- **THEN** that handoff links no mention, as #257's *A problem on the Igor's side leaves a mention
+  waiting* has it, and the mention waits for the next run
 
 ### Requirement: A phase one with nothing to publish hands off
 
@@ -814,8 +815,8 @@ reference to the item.
 Just before filing an issue a run record lists, the loop SHALL log in that record a row
 with a random identifier that the issue's body carries, and just after, a row with the issue's URL. Where a late finish
 (*What is still written depends on the pull request*) finds the first row and not the second, it
-SHALL look for the issue as #257's *A filing run records its intent before it files* has a filing run look, and file it only
-where it finds none.
+SHALL look for the issue in the way #257's *A filing looks for an issue it may already have opened*
+sets, and file it only where it finds none.
 
 #### Scenario: A run killed between two filings has only the rest filed
 
@@ -1677,9 +1678,12 @@ apply to it unchanged.
 
 - **WHEN** the Igor's phase-two pull request on a `-build` branch was closed without merging,
   and the merged specification carried an actionable approval
-- **THEN** no later cycle starts phase two for the item until a reply, an edit, a
-  hand-over or a run of `igor run --claim` answers the deferral after the close, as `work-triage`'s *A pull request closed without merging defers its item,
-  and asks why* has it
+- **THEN** no later cycle starts phase two for the item until a hand-over, or a writer's reply or edit,
+  made after the close answers the deferral, as `work-triage`'s *A pull request closed without merging
+  defers its item, and asks why* has it
+- **AND** a person can still have the Igor work the item by naming it to `igor run --claim`, though the
+  run's claim does not answer the deferral, as `work-triage`'s *`igor run --claim` works a deferred
+  item* has it
 
 ### Requirement: The answer to a closed build starts a new phase two
 
@@ -2026,9 +2030,9 @@ after it.
 
 Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person then
 names the item to `igor run --claim`, that run SHALL be phase two, as after a hand-over. Its claim
-SHALL answer the merged-spec notice, and an Igor yet to post the notice SHALL NOT post it. A stop of
-the run SHALL cancel the answer, as `work-triage`'s *A run of `igor run --claim` answers its item's
-close* has it.
+SHALL NOT answer the merged-spec notice, as `work-triage`'s *`igor run --claim` works a deferred
+item* has it for other deferrals. While the run is at work, the Igor SHALL NOT post the notice, as
+*No question while the Igor's own run is at work* has it for a closed pull request's question.
 
 #### Scenario: A named item is built though nobody has answered the notice
 
@@ -2043,6 +2047,13 @@ close* has it.
   `igor run --claim`, and somebody comments "stop" before the run publishes
 - **THEN** once the stop is lifted, no phase two starts until a reply of "build", a hand-over or another
   run of `igor run --claim` calls for it
+
+#### Scenario: A named run that opens no pull request leaves the notice to post
+
+- **WHEN** a specification merged with no actionable approval, the Igor has not posted its merged-spec
+  notice, a person names the item to `igor run --claim`, and that run ends without publishing
+- **THEN** no cycle posts the notice before the run has ended, and once it has, a cycle posts the notice
+- **AND** no cycle starts phase two because of that run
 
 ### Requirement: A writer's reply of "build" starts the build of a spec merged unapproved
 
@@ -2121,9 +2132,9 @@ by `>`.
 
 Where the Igor's own phase-one artifact merged with no actionable approval, triage SHALL give a mention
 on its item no work there but an answer, even where the mention reads "@igor-frontend build". That
-holds from the merge on, while no reply of "build", no hand-over and no `igor run --claim` calls for
-the build (`work-triage`'s *What answers the notice about a merged specification*). It is an
-exception to #257's *A proceed on a mention's candidate names the work it gets*, which can give work.
+holds from the merge on, while no reply of "build" and no hand-over calls for the build
+(`work-triage`'s *What answers the notice about a merged specification*). It is an exception to #257's
+*A proceed on a mention's candidate names the work it gets*, by which triage can give a mention work.
 
 #### Scenario: A mention is answered and starts no build
 
@@ -2131,13 +2142,6 @@ exception to #257's *A proceed on a mention's candidate names the work it gets*,
   "@igor-frontend build", naming the Igor
 - **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
 - **AND** the same holds where the comment came after the merge and before the notice
-
-#### Scenario: A mention after a stopped run starts no build
-
-- **WHEN** a specification merged with no actionable approval, a person names its item to
-  `igor run --claim`, and somebody stops that run before it publishes, so that it no longer calls for
-  the build
-- **THEN** once the stop is lifted, a later "@igor-frontend build" on the item is answered and starts no phase two
 
 #### Scenario: A handoff that asks for no answer lets no mention start the build
 
@@ -2321,6 +2325,19 @@ SHALL then ignore the artifacts the Igor opened for the item before it.
 - **THEN** the item's next run is a first run, which asks the worker for a new OpenSpec change
 - **AND** the pull request that merged earlier, or both where the specification merged apart
   from its implementation, is read as neither this run's phase-one nor its phase-two artifact
+
+### Requirement: No triage and no old label restarts a merged implementation
+
+`work-triage`'s *A merged pull request ends earlier deferrals* has a reopened item go to triage, and
+its *A bot's hand-over answers no deferral* lets a bot's label, even one from before a merge, start
+work once the merge has ended the deferral. As an exception to both, an item whose phase-two artifact has merged SHALL start again only as *An
+item whose implementation merged starts again only on a new hand-over* says.
+
+#### Scenario: A bot's label from before the merge starts nothing
+
+- **WHEN** a bot added the Igor's label before the item's phase-two artifact merged, and the item is
+  still open with that label
+- **THEN** the Igor starts no run on the item
 
 ### Requirement: The consistency read is spec-check's read of a change against everything else
 
@@ -3976,8 +3993,8 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
 ### Requirement: That handoff answers the mention that started the run
 
 Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
-handoff SHALL link the mention and be the reply to it: an exception to #257's *A run that ends to
-be started over leaves its mention waiting*, since no run starts over.
+handoff SHALL link the mention and be the reply to it: an exception to #257's *A problem on the
+Igor's side leaves a mention waiting*, since no later run follows to answer it.
 
 #### Scenario: A mention's run tells the person who mentioned the Igor
 

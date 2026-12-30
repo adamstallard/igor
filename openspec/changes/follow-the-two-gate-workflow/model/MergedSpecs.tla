@@ -47,11 +47,10 @@
 (*  - Several items, repositories and roles, and visibility.               *)
 (*  - Whether a commenter has write access, how a comment's words are      *)
 (*    read, and edits. In the model, "reply" is a writer's comment that    *)
-(*    says "build" or that answers a build's handoff, "hand-over" is a     *)
-(*    hand-over or a run of `igor run --claim`, and OtherReply is any      *)
-(*    other comment after the notice.                                      *)
-(*  - A person stopping a run of `igor run --claim`, which takes back the  *)
-(*    answer that run's claim gave.                                        *)
+(*    says "build" or that answers a build's handoff, and OtherReply is    *)
+(*    any other comment after the notice, whoever wrote it.                *)
+(*  - A run of `igor run --claim`, which builds because a person started   *)
+(*    it, and whose claim answers no notice.                               *)
 (*  - The role's lane, which holds back the build and not the notice.      *)
 (*  - A closed build, which ClosedPullRequests.tla covers, and claims and  *)
 (*    the run's steps, which RunLifecycle.tla and RunRecord.tla cover.     *)
@@ -260,7 +259,7 @@ TypeOK ==
     /\ \A p \in Procs : pc[p] \in {"idle", "consider", "consider unread", "post"}
 
 \* No build starts without an approval at the merge, a writer's reply of
-\* "build", a hand-over after the merge or a run of `igor run --claim`, nor
+\* "build" or a hand-over after the merge, nor
 \* while a build's handoff waits for an answer: *A spec pull request merged
 \* without an approval defers its item*, *A writer's reply of "build" starts
 \* the build of a spec merged unapproved*, *What could not be read about a

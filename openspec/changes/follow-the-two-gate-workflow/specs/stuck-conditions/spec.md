@@ -138,6 +138,12 @@ highest-ranked of its causes*.
   access mentions the Igor, on an item that instance watches, asking a question
 - **THEN** triage gives it only an answer, and it is not held, gets no pause reply, and is answered
 
+#### Scenario: A filing request on a host without spec-check is filed
+
+- **WHEN** the spec-check condition stops an instance, and someone with write access comments on an
+  item that instance watches, asking the Igor to file an issue, and triage gives the mention a filing
+- **THEN** the issue is filed and the mention answered, with no pause reply
+
 #### Scenario: Another cause still holds a mention back
 
 - **WHEN** the spec-check condition stops an instance, every seat of the role has an unset token, and
@@ -167,11 +173,11 @@ condition opened, that this share is spent.
 - **WHEN** the role's `conversation_share` is 0, and the spec-check condition holds a mention
 - **THEN** the mention gets no pause reply
 
-### Requirement: An answer-only or filing run under the spec-check condition settles nothing
+### Requirement: An answer-only run leaves the spec-check condition as it is
 
 As an exception to *A condition that recurs stops the affected scope from taking new work* and
 *A run that claims nothing is held to every condition but a refused command's*, the run of a mention that #257 allows only an answer, or to
-which triage gives only an answer or a filing, SHALL neither be stopped
+which triage gives only an answer, SHALL neither be stopped
 by the spec-check condition nor have its row counted under that key or clear it: the run needs
 no spec-check script.
 
@@ -181,13 +187,6 @@ no spec-check script.
   an answer
 - **THEN** the answering run starts and replies
 - **AND** its row neither counts toward the condition nor clears it
-
-#### Scenario: A filing request on a host without spec-check is filed
-
-- **WHEN** the spec-check condition stops an instance, and someone with write access asks the
-  Igor to file an issue on an item that instance watches, and triage gives the mention a filing
-- **THEN** the issue is filed and the mention answered, with no pause reply
-- **AND** the filing run's row neither counts toward the condition nor clears it
 
 ### Requirement: The listing says what clears a spec-check condition
 

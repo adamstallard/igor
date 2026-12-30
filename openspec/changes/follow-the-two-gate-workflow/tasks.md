@@ -139,9 +139,10 @@ Code is cited by file and name; line numbers drift.
       `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
 - [ ] 5.10 *What answers the notice about a merged specification*
       (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the notice
-      of task 10.3 until one of three things happens: a reply of "build" comes from a person whom task
-      4.1's permission read finds to have write access (10.4), any person hands the item to the Igor as
-      10.3 reads a hand-over, or a run of `igor run --claim` claims the item as 10.4 reads it. No other comment lifts that deferral, and no
+      of task 10.3 until one of two things happens: a reply of "build" comes from a person whom task
+      4.1's permission read finds to have write access (10.4), or any person hands the item to the Igor as
+      10.3 reads a hand-over. A run of `igor run --claim` works the item and lifts nothing.
+      No other comment lifts that deferral, and no
       edit does except the label that hands the item over.
       Tests for each of the requirement's scenarios
 
@@ -304,7 +305,8 @@ Code is cited by file and name; line numbers drift.
       before filing, the loop logs a row of 13.25's record kind, naming the record's commit, the task's
       number and a random identifier, puts that identifier in the issue's body as #257's code does, and just
       after logs a row with the issue's URL; where that first row cannot be written, it files nothing.
-      Where a late finish finds the first row and not the second, it calls the function #257's filing run uses.
+      Where a late finish finds the first row and not the second, it calls the function with which
+      #257's filing looks for an issue it may already have opened.
       That function waits until an issue filed at that moment would be listed, then lists the issues
       the App opened. The late finish logs the URL of the one that carries the identifier, or files
       the issue where none does, as *A late finish files a follow-up issue from the pushed tasks* has
@@ -362,8 +364,8 @@ Code is cited by file and name; line numbers drift.
       the timeline dates the hand-over after the artifact's merge (before the Igor's notice or after it),
       the Igor posts no notice from then on, and the item is no longer deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
-      approval, look for such a hand-over (a label older than the merge is none) and for a claim that
-      answers the notice (10.4). Where there is neither, defer the item and post the notice of task
+      approval, look for such a hand-over (a label older than the merge does not count) and for a reply that
+      starts the build (10.4). Where there is neither, defer the item and post the notice of task
       14.4. Reuse #141's code for deferring and commenting, and build this after that code is on `main`.
       *The merged-spec notice takes no claim and can be held back*: post
       the notice without a claim. Before posting, read the item, its pull requests and its comments
@@ -402,17 +404,15 @@ Code is cited by file and name; line numbers drift.
       the code that answers mentions, and triage gives that comment no work on the item but
       an answer. Mentions get only an answer from the
       unapproved merge on, whether or not the notice is posted yet, until the build is called for by a reply of
-      "build", by a hand-over or by a claim of `igor run --claim`. A claim whose run was stopped does not call
-      for it, and neither does a handoff the Igor posts on the item. A comment that says "build" and mentions the Igor after the word starts
+      "build" or by a hand-over. A run of `igor run --claim` is itself the build, but does not end
+      that period for mentions, and neither does a handoff the Igor posts on the item. A comment that says "build" and mentions the Igor after the word starts
       the build and goes to that code too.
 
       *`igor run --claim` is the go for a spec merged
-      unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers the
-      notice. Read that claim with the code #141's change builds for its *A run of `igor run --claim` answers
-      its item's close*, with one difference: only a claim that `igor run --claim` posted counts, so
-      have that command mark its claim comment. The mark is needed because a run that revises the
-      artifact can claim the item just after a person merges the artifact, and that claim must not
-      start a build
+      unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers
+      nothing, as #141's *`igor run --claim` works a deferred item* has it. While that run is at
+      work, post no notice: use the check that #141's change builds for its *No question while the
+      Igor's own run is at work*
 - [ ] 10.5 Tests for each scenario of the requirements that 10.2 to 10.4 name, and for
       the scenario *A review on a merged artifact is judged as it stood at the merge*
 - [ ] 10.6 *A phase two on a fresh branch that implements nothing hands off on the item*: where
@@ -861,7 +861,8 @@ Code is cited by file and name; line numbers drift.
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
-      implementation merged starts again only on a new hand-over*: `planCycle` starts no two-phase run on an item whose phase-two pull
+      implementation merged starts again only on a new hand-over* and *No triage and no old label
+      restarts a merged implementation*: `planCycle` starts no two-phase run on an item whose phase-two pull
       request merged, unless the item's timeline dates a hand-over after that merge. Such a
       hand-over starts a first run, and the phase and review checks that tasks 3.5 and 5.1 build then ignore
       every pull request of the Igor's for the item that was opened before it. This rule on a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. *A closed build is not
@@ -1161,14 +1162,15 @@ Code is cited by file and name; line numbers drift.
       on `main`. Tests for the requirement's scenario and for *A role the spec-check
       condition stops leaves the service running*
 - [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition*, *A mention held for the
-      spec-check condition gets the pause reply* and *An answer-only or filing run under the spec-check
-      condition settles nothing*: where nothing but that condition and conditions about a refused command would
+      spec-check condition gets the pause reply* and *An answer-only run leaves the
+      spec-check condition as it is*: where nothing but that condition and conditions about a refused command would
       hold a mention, one that #257 allows only an answer is answered, and one on an item where work may start,
       as #257 defines such an item, goes to triage, as #257's code sends it under `directed-interaction`'s *Under a
       refused-command condition a mention is held only once triage gives it work*; only a
-      mention to which triage gives work other than a filing is held, and the run of a mention
-      to which triage gives only an answer or a filing starts, its row neither counted under the
-      condition's key nor clearing an open condition; a test for each scenario. Build this after #257's
+      mention to which triage gives work other than a filing is held. A mention that #257 or triage allows
+      only an answer has its run start, and that run's row is neither counted under the condition's
+      key nor clears an open condition. A filing is no run and writes no run row, as
+      #257's *Filing an issue for a mention is not a run* has it; a test for each scenario. Build this after #257's
       code is on `main`
 - [ ] 13.58 *A check row of the spec-check condition counts but starts no cooldown*: in `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true`
       under the spec-check key as one occurrence and starts no cooldown from it,
