@@ -475,8 +475,9 @@ Further answers:
     holding lending back until Anthropic confirms the reading, which it may never do; and giving up
     lending, which leaves a team only the operator's own seats. If Anthropic says that lending is
     not allowed, people stop it by hand, and no code is added for it. The operator removes the lent
-    seats' files, and `seats/recipient.txt`, without which `igor seat add` refuses to lend a seat. A
-    removed seat file stops its seat when the server's lore checkout next updates. A lender can also
+    seats' files, and `seats/recipient.txt`, without which `igor seat add` refuses to lend a seat. Once the
+    removal is merged into the lore repository, Igor stops using the seat when someone updates the
+    server's lore checkout and restarts Igor or, with `lore-pull` (#208) built, by itself. A lender can also
     revoke their token; how soon Anthropic then refuses it is not measured yet (task 1.3).
 
 **Still open.** What remains open is listed below:
