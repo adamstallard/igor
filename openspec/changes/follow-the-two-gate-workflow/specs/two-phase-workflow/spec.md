@@ -3805,7 +3805,8 @@ the reserve* where:
 - the seat is at 100% of a window, or a stuck condition on it is open;
 - it is passed over for want of a usage reading, as #143's *A seat with no reading is drawn on
   only where its line is the whole window* has it;
-- a person removed its file (#171), or its file no longer lists the role;
+- when the call comes, the Igor's configuration has no file for the seat, or that file does not list
+  the run's role (#171);
 - a worker running now spends from it.
 
 #### Scenario: A seat at its limit still refuses the fix round
@@ -3824,15 +3825,15 @@ the reserve* where:
 
 #### Scenario: A fix round does not run on a seat whose file was removed
 
-- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and that
-  seat's file is then removed (by #171's *A role's seats are the seats whose
-  files list it*, a seat with no file serves no role)
+- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and by
+  the time the fix round is due the Igor's configuration has no file for that seat any more
 - **THEN** the gate refuses the fix round on that seat
 
 #### Scenario: A fix round does not run on a seat whose file dropped the role
 
-- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and the
-  seat's file is then changed so that it no longer lists the role
+- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and by
+  the time the fix round is due the seat's file in the Igor's configuration no longer lists the run's
+  role
 - **THEN** the gate refuses the fix round on that seat
 
 #### Scenario: A fix round does not run on a seat another worker spends from
