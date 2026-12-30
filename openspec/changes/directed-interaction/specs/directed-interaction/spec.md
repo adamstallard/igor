@@ -574,13 +574,12 @@ run ends* gives the mention. A run whose process died or stopped its workers may
 
 What ended an answer-only run SHALL decide what it posts and its mention's state:
 
-|What ended the run|Posts|Mention|
+|Ended by|Posts|Mention|
 |-|-|-|
-|its process ending, or stopping it|nothing|waiting|
+|the serving process dying, or stopping its workers|nothing|waiting|
 |a `work-claiming` stop|nothing|answered|
-|a condition's stop, or a failed read for any stop|nothing|waiting|
-|its seat's budget running out|nothing|waiting|
-|a condition's fault, met by its probe|nothing|waiting|
+|a condition's stop, its fault in its probe's run, or a failed read for either stop|nothing|waiting|
+|its seat's budget spent or file removed|nothing|waiting|
 |another failure|failure reply|answered|
 |its answer|answer|answered|
 |a failed post|nothing|unanswerable|
@@ -599,6 +598,22 @@ What ended an answer-only run SHALL decide what it posts and its mention's state
 - **WHEN** an answer-only run's read of its item for a stop, just before it posts its reply, fails
 - **THEN** the run posts nothing and writes a run row recording the mention waiting; the row counts
   the run's spend, and a new run answers the mention later
+
+#### Scenario: A removed seat file leaves the mention waiting
+
+- **WHEN** a pull of the lore checkout removes the file of the seat an answer-only run is using, and
+  the process ends the run's worker
+- **THEN** the run posts nothing, an exception to the handoff of `seat-budget`'s *A removed seat file
+  always takes effect*, since the run holds no claim to give back
+- **AND** its row records the mention waiting, and a new run answers the mention once the role has a
+  seat it can spend
+
+#### Scenario: A worker killed for silence or length gets the failure reply
+
+- **WHEN** an answer-only run's worker is killed under `task-execution`, for producing no event for
+  too long or at its time ceiling, before it reported its result
+- **THEN** the table's "another failure" applies: the run posts the failure reply, and its row
+  records the mention answered
 
 ### Requirement: A mention whose run a condition ends waits for a new run
 
@@ -661,8 +676,9 @@ The failure reply that *How an answer-only run ends* gives a failed run SHALL sa
 
 #### Scenario: A failed run says so once
 
-- **WHEN** a run answering a mention fails for a reason other than its seat's spent budget or the
-  fault of a condition it is probing, and neither a stop nor a condition ends it before it replies
+- **WHEN** a run answering a mention fails for a reason other than its seat's spent budget, its
+  seat file's removal or the fault of a condition it is probing, and no stop, no failed read
+  for one and no condition ends it before it replies
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
@@ -1138,8 +1154,8 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, except that they SHALL be those read in the cycle that handed the mention to the run, SHALL
-include Igors' claim messages, and SHALL NOT be marked as a handoff or as an answer to one. The
+worker, except that they SHALL be those read in the cycle that handed the mention to the run, and a
+handoff or an answer to one SHALL be neither marked nor given room before newer comments. The
 mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
 characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
 
@@ -1151,13 +1167,6 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
   link
 - **AND** it is given the question once, as the mention's words and not also among the comments
 
-#### Scenario: A question about a claim is answered from the claim message
-
-- **WHEN** an Igor claimed an item, and someone with write access then asks there "@igor-backend are
-  you working on this?"
-- **THEN** as an exception to `item-comments`' *Igors' claim messages are left out*, the run's worker
-  is given the message that announced the claim, with its author and time
-
 #### Scenario: A handoff and its answer carry no mark
 
 - **WHEN** an Igor handed an item back, someone with write access answers the handoff, and then
@@ -1166,6 +1175,8 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
   is told how to weigh an answer*, the run's worker is given the handoff and the answer with no mark,
   and that worker's instructions explain no marks, since the marks tell a worker whether to go ahead with work,
   and this run does none
+- **AND** neither is given room before newer comments, an exception to the order in
+  `item-comments`' *A prompt holds at most 8,000 characters of comments*
 
 #### Scenario: The comments are not read again for the prompt
 
@@ -1200,6 +1211,41 @@ that `item-comments` allows for comments, an exception to the order in its *A pr
   other comments hold 1,000 characters each, and newer comments elsewhere on the pull request hold
   more than 8,000
 - **THEN** the run's worker is given all three
+
+### Requirement: An answer-only run is told whether work on its item is under way
+
+When the process serving the role starts an answer-only run, it SHALL tell the run's worker, outside
+the content delimited as untrusted, whether a run of that process, other than an answer-only one, is
+at work on the mention's item, and since when. For a mention on a pull request the Igor opened, a run at work on
+the issue the pull request is for SHALL count too.
+
+#### Scenario: Asked during a run, the worker is told when the run began
+
+- **WHEN** a run of the role's process has been at work on an issue for 12 minutes, and someone with
+  write access asks there "@igor-backend are you working on this?"
+- **THEN** the answering run's worker is told, outside the content delimited as untrusted, that a run
+  is at work on the issue, and when it began
+
+#### Scenario: Asked after a run has ended, the worker is told that none is at work
+
+- **WHEN** a run opened a pull request for an issue and ended, someone with write access then asks on
+  the issue "@igor-backend are you working on this?", and an answer-only run is already answering an
+  earlier question there
+- **THEN** the worker given this question is told that no run is at work on the issue, since an
+  answer-only run does not count
+
+#### Scenario: A run on the issue counts for a mention on its pull request
+
+- **WHEN** a run is at work on an issue, updating the pull request its Igor opened for it, and
+  someone with write access mentions the Igor on that pull request
+- **THEN** the answering run's worker is told that a run is at work, and when it began
+
+#### Scenario: A run started by hand is not ruled out
+
+- **WHEN** somebody has started a run on an item with `igor run --claim`, and someone with write
+  access mentions the Igor there
+- **THEN** the answering run's worker is told that the process serving the role has no run at work on
+  the item, not that no run is at work there, since the process does not know of one started by hand
 
 ### Requirement: A mention's item is read for its comments and any stop
 
@@ -1410,10 +1456,11 @@ semantics differ by field kind*: a role MAY lower what it inherits and MUST NOT 
 
 ### Requirement: One requester's answers are bounded by spend
 
-Answering runs for mentions from one person SHALL spend at most the role-file fraction
-`requester_share` of what `conversation_share` allows, counted per seat and window as `conversation_share` is. With `requester_share` unset, only `conversation_share` bounds them. A
-mention left unanswered because its requester's part is spent SHALL be answered later, held as *A
-held mention is held for the highest-ranked of its causes* holds it.
+One person's part of a seat is the role-file fraction `requester_share` of what `conversation_share`
+allows there, counted per window as `conversation_share` is. No run answering a person's mention
+SHALL start on a seat where runs answering that person have used their part. Runs under way may
+exceed it. A mention left unanswered because its requester's part is spent SHALL be answered later,
+held as *A held mention is held for the highest-ranked of its causes* holds it.
 
 #### Scenario: A requester's part frees when the share's window resets
 
@@ -1477,8 +1524,9 @@ readers, the source SHALL move the watermark past the new mention, naming it in 
 
 ### Requirement: A waiting mention on the kept-off path stays waiting
 
-A mention that already waits when it takes the kept-off path SHALL stay waiting and SHALL NOT be
-handed on that cycle. The next cycle SHALL choose its path afresh.
+A mention that already waits when it takes the kept-off path SHALL stay waiting, unless the cycle
+found it answered, and SHALL NOT be handed on that cycle. The next cycle SHALL choose its path
+afresh.
 
 #### Scenario: A waiting mention of unknown visibility stays waiting
 

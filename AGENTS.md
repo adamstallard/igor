@@ -26,6 +26,13 @@ implements it, who was not in the conversation the wording came out of. Put the 
 task, in a fenced block, and say whether it may be reworded. A line worth arguing over is worth
 transcribing.
 
+**A change that adds a role key declares it in the requirement that uses it.** That requirement
+says that a role file may set the key, and names its merge kind from those defined in *Merge
+semantics differ by field kind*, in the `role-config` spec. The change never restates that spec's
+list of keys: OpenSpec replaces a whole requirement when a change archives, so when two changes
+carry copies of the list, the one archived second drops the other's keys. The copies that pull
+requests #216 and #153 carried would have dropped keys that #140 and #242 add.
+
 Issues are the atomic unit of work here for the same reason they are everywhere else in this
 design, and an Igor can eventually pick up its own backlog.
 

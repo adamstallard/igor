@@ -74,9 +74,8 @@ mention's text.
 ### Requirement: A mention's `updatedAt` is when its text last changed
 
 A mention's candidate SHALL carry as its `updatedAt` the time its text last changed, not its
-item's, since `work-triage` drops a candidate sharing its `updatedAt` with one its source triaged
-that cycle: for a comment, a line comment or a body, its `updated_at`; for a review, GraphQL's
-`lastEditedAt`, or its submission time if never edited.
+item's: for a comment or a line comment, its `updated_at`; for a review or an item's body, GraphQL's
+`lastEditedAt`, or, if never edited, the time the review was submitted or the item was created.
 
 #### Scenario: A mention's candidate carries its own time
 
@@ -87,6 +86,13 @@ that cycle: for a comment, a line comment or a body, its `updated_at`; for a rev
 
 - **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
 - **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
+
+#### Scenario: A mention in a body never edited carries its item's creation time
+
+- **WHEN** an issue whose body mentions the Igor was opened at 10:00, its body was never edited, and
+  a comment at 10:30 moved the issue's `updated_at`
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
 ### Requirement: A mention is found by reading the repositories, not by search
 
 A tracker adapter for a surface with repositories SHALL find a mention by listing the items, in the

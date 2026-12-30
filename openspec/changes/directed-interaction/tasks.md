@@ -229,9 +229,9 @@
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
       hand-back (an item deferred until someone answers) under `work-triage`, until #141, the
-      change that adds *Only a writer answers a deferral*, archives. #141 comes after this change and
-      after `mention-work` (#257) in the order the open changes archive in; this change
-      leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
+      change that adds *Only a writer answers a deferral*, archives. #141 comes after this change
+      in the order the open changes archive in. This change
+      does not stop a stranger's comment from lifting a hand-back. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
       lets anyone other than the Igor that set it lift one. #141's *Neither a bot nor
       a stop answers a deferral* closes that gap. Until then this change widens it, since Igors post more often on items they do
       not hold: answers, and the fixed-text replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
@@ -259,7 +259,7 @@
       `comment` in its `allow` answers no mention, since *A mention the role would handle*
       counts no mention as one such a role would handle
 - [ ] 3.2 A mention from someone with write access gets past triage's skips of held,
-      in-flight and closed items, bypasses the lane and the model stage, and is recorded as a
+      in-flight and closed items. It also bypasses triage's deferral gate, the lane and the model stage, and is recorded as a
       skip of work, with why
 - [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post
       anything, and hands its reply to the loop, which posts it through the adapter (8.1); the loop
@@ -304,8 +304,7 @@
 - [ ] 3.3i Put the comments 3.3h read in an answer-only run's prompt, inside the `<item>` block of
       `workerPrompt` (`src/execute.ts`), with `commentLines` from `src/comments.ts`, the module #290
       (`item-comments`) builds. Call it with `handoff` unset and `answers` empty: the handoff and its
-      answers are then shown as any comment is, with no mark. `commentLines` leaves out Igors' claim
-      messages: give it an option to keep them, set only for an answer-only run. Omit from the worker's system
+      answers are then shown as any comment is, with no mark. Omit from the worker's system
       prompt the paragraph that explains the marks. Leave the comment holding the mention out of the call,
       since 1.2 gives its words. Cut those words, then pass them through the module's `defused`, and
       where they were cut say so, with the link. Have the module also show a review's verdict and a
@@ -313,18 +312,40 @@
       pull request chooses the name and could otherwise end the comment's tag with it. The verdict, file and line count toward
       the 8,000 characters the module allows for comments. For a mention in a line comment, have the module place
       the other comments of that thread first. Test each scenario of *An answer-only run gets
-      comments as item-comments says* and *What an answer-only run gets on a pull request*
+      comments as item-comments says* and *What an answer-only run gets on a pull request*.
+
+      Below the `<item>` block, outside it, put one of the two texts below. Choose it by looking at
+      the process's own runs in memory, skipping answer-only runs. Where a run that does the item's
+      work is under way, use this one, with the time that run began:
+
+      ```
+      When you were started, a run of this Igor, <role>, was at work on <this item>. It began at <time>.
+      ```
+
+      Where none is, use this one:
+
+      ```
+      When you were started, the server that runs this Igor, <role>, had no run at work on <this item>, whatever the labels say. A run that has ended may have worked on it, and may have opened a pull request that you are not shown. You only answer the comment below: you are not at work on the item, and answering does not start work on it.
+      ```
+
+      `<this item>` is `this item`, or on a pull request the Igor opened, `this pull request, or on
+      the issue it is for`. Use both texts word for word, since the trials used
+      them as they stand, and the model answered worse with other wordings of the second (design.md, *What an
+      Igor answers when asked if it is working*). Test each scenario of *An answer-only run is told whether work on its item is under
+      way*
 - [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
       for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
       it. On such
       a stop, post nothing and have the run's row record the mention answered, since the stop tells
-      the Igor to leave the item's work, answering included; where that read fails, post nothing
+      the Igor to leave the item's work, answering included. Also mark that row as ended by a stop: `stuck-conditions`' *A run row
+      marked as ended by a stop counts as nothing* requires the mark for a person's stop too. Where that read fails, post nothing
       and have the row record the mention waiting. A run that failed because its seat's budget ran out,
+      one whose worker was ended because its seat's file was removed,
       or a run on a condition's probe item (the item a role stopped by a `stuck-conditions`
       condition takes to test whether the condition's fault is gone) that failed on that fault, posts no failure reply,
       and its row records the mention waiting; one that failed for any other reason, such as an
-      unset seat token, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
+      unset seat token, or a worker killed for producing no event for too long or at its time ceiling before it reported its result, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
       stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is
       unset`, as *A fixed-text reply names no cure key* says, and otherwise only as `a run failed`. In neither case quote the failure's own words,
       which can carry a cure key, a refused command or a host path.
@@ -414,13 +435,10 @@
       `conversation_share` that answering one person's mentions may spend in the same window.
       Refuse it at load where it is 0, since every requester's mentions that would be
       answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
-- [ ] 5.1b Build the loader's accepted role-file keys, with each key's merge kind, from
-      `role-config`'s own keys plus a declaration in the module of each capability whose
-      requirements declare a key, as `role-config`'s *A role file accepts each key a capability
-      declares* says. Declare `conversation_share` and `requester_share` in the
-      module that implements `directed-interaction`, not in the single list of accepted keys in
-      `src/role.ts`; the keys main's role-config lists stay in that list, and #143's `reserve` and
-      #242's `workers` stay wherever those changes put them
+- [ ] 5.1b Add `conversation_share` and `requester_share` to `ROLE_KEYS` in `src/role.ts`, and
+      their monotonic merge to `capabilitiesOf` there, beside `budget_share`'s. Test for each key
+      that a role file setting it loads, that a role may lower the value it inherits, and that a
+      role raising that value is refused at load
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 1.2h's reply, waits as 5.0

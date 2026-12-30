@@ -82,6 +82,24 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   the pull request out of `issues?mentioned=` for that account, which lists every item where
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule
   leaving an `@` in a reply's code as written holds.
+- **What an Igor answers when asked if it is working**, for *An answer-only run is told whether work
+  on its item is under way*. On 2026-12-29 Claude Sonnet 5, the model Igor's runs use by default, was
+  asked "@igor-backend are you working on this?" with a draft of the answering prompt and no tools.
+  "Before", the model saw the comments in which the Igor had claimed the item, and was told nothing
+  about runs. "After", those were hidden and it got one of the two texts of task 3.3i.
+
+  | Asked on | Right answer | Before, right | After, right |
+  | --- | --- | --- | --- |
+  | an issue, its run under way | yes | 5 of 5 | 5 of 5 |
+  | an issue the Igor handed back | no | 5 of 5 | 5 of 5 |
+  | (a) an issue whose run ended after opening a pull request | no | 0 of 5 | 15 of 15 |
+  | (b) an issue whose pull request a run finished updating, a person's label left on | no | 0 of 5 | 15 of 15 |
+  | the Igor's pull request, a run under way | yes | not tried | 5 of 5 |
+  | the Igor's pull request, no run under way | no | not tried | 5 of 5 |
+
+  In 5 of the 30 "After" answers for (a) and (b), the model wrongly added that no run had started
+  yet. Six other wordings of the text for no run under way were tried on (a) and (b). With each, at
+  least 3 of every 10 answers said that no run had started yet or promised to start the work.
 
 *Waiting.* *A waiting mention no run can answer is released* assumes that reading a comment on a
 deleted item by id fails; the rule releases on any failure, and only a deleted comment was
@@ -89,6 +107,10 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
+*An answer runs no commands on code from a fork or a bot* has the run check who wrote each commit, so
+it runs none where a pull request holds more than the 250 commits GitHub lists. That number is
+documented, not measured: the listing "[lists a maximum of 250
+commits](https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request)".
 Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run keeps it from posting only when the run reads for the stop at its end, which is acceptable
 only if such runs are short. Task 3.3g measures how long they last once they exist. If the
 longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a

@@ -3,8 +3,9 @@
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
 A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model
-stage, which choose the items a role works, and the deferral gate *An item handed back is not
-re-worked until something answers* sets, since answering does no work on the item. Triage SHALL
+stage, which choose the items a role works, and the deferral gate that *An item handed back is not
+re-worked until something answers* and *An item triage turns down on an answer stays deferred* set,
+since answering does no work on the item. Triage SHALL
 record it as a skip of work, with why, and leave the mention to `directed-interaction`'s rules for
 answering it.
 
@@ -19,6 +20,12 @@ answering it.
 - **WHEN** a mention waits for a seat on an item, and the role then hands the item back to a
   person, who has not yet answered the handback
 - **THEN** the mention is still answered once a seat returns, and the item is not worked
+
+#### Scenario: A mention on an item turned down after a no is answered
+
+- **WHEN** someone answered "no" to a handoff, triage turned the item down, which keeps it deferred,
+  and someone with write access then asks the Igor a question there
+- **THEN** the Igor answers the question
 
 ### Requirement: The mentions source is considered first
 
