@@ -61,8 +61,7 @@ contradicts it, and then `design.md` records the measurement.
       file takes only its own seat out*). The configuration loads; the seat is ineligible and
       skipped by #143's probe, under the read-cleared condition `seat:<id>:file`, which a later
       lore read finding the file well formed clears. Every file whose name is not a seat id
-      shares one condition, `seats:filename`. Where a lore read's commit passes
-      the checks a starting process makes, the read also clears `seat:<id>:file` where that commit
+      shares one condition, `seats:filename`. A lore read also clears `seat:<id>:file` where its commit
       lacks the seat's file, and `seats:filename` where every `*.yaml` file in
       `seats/` is named for a seat id (*Removing a broken seat file clears its condition*). 3.2's plain-token refusal still fails the
       configuration. The refusal's own text goes to the configuration's validation, and so to
@@ -184,8 +183,8 @@ contradicts it, and then `design.md` records the measurement.
       condition report and file on the state branch that the run wrote, and of the argument
       lists of processes Igor started, finds the value nowhere; a forced spawn failure and a
       forced crash print the seat's id and not the value
-- [ ] 3.7b When a pull of the lore checkout (#176) removes a seat file, apply the removal even
-      where the rest of the pull is refused: drop the token from memory, give the seat to no new
+- [ ] 3.7b When a pull of the lore checkout (`lore-pull`, #208) removes a seat file, take its seat out
+      of use: drop the token from memory, give the seat to no new
       worker, kill each worker using it (the `claude -p` child and every process its worker user
       owns), and hand off its item, with the Igor process still
       running. Ending a later step hands no item off by itself (*A removed seat need not end a run
@@ -234,7 +233,7 @@ contradicts it, and then `design.md` records the measurement.
       a seat, so the tests of decryption under `serve`, such as task 3.9's, stand in a fake
       worker-user setup for #175's, passed to the code under test.
 - [ ] 3.9 A seat whose file Igor fails to decrypt, for any reason, on a lore read, opens a condition on the seat, and a later read that decrypts it
-      clears the condition, as does a lore read whose commit lacks the file and passes the checks a starting process makes
+      clears the condition, as does a lore read whose commit lacks the file
       (*Removing a broken seat file clears its condition*). The seat is ineligible, #143's probe skips it,
       and its condition stops no role: a role with no other
       usable seat hands off rather than stops, with a condition handoff naming the condition and

@@ -82,8 +82,7 @@ operator must get right:
   seat's condition when handoffs keep naming it, and clears it with #143's probe, the minimal
   model call that reads how full a seat is. A seat that is never
   picked causes no handoff, and the probe skips it, so neither path reaches it. Instead Igor
-  opens the condition when a lore read (loading the configuration and seat files from one
-  commit, at start and at each cycle start) fails to decrypt the seat's file, and clears it when a later lore read decrypts
+  opens the condition when a lore read, `lore-pull`'s (#208) term defined above, fails to decrypt the seat's file, and clears it when a later lore read decrypts
   the file, as when the lender re-lends. Removing the file clears it too, as *Removing a broken seat file
   clears its condition* says. The condition stops no role: a role with no other
   usable seat hands off rather than stops. Its handoff is a condition handoff, naming the
@@ -160,11 +159,11 @@ from that rule. Where no seat is
 declared, no role has a seat, so the configuration fails validation, and `igor serve` refuses to
 start unless `lore-pull` (#208) gives it an earlier commit that passed to start on. An organization with no
 lenders declares one seat from its own token, with `claude setup-token` and either `igor seat add`
-or a `token_env` seat file, and the operator guide gives those steps. When Igor pulls its lore checkout
-(`lore-pull`, #208) and the pull removes the last seat file serving a role, it leaves the role with no usable
-seat. The process is already running, so it does not refuse to start: it keeps running, hands off
-what its workers held and takes nothing new. The removal always applies, but the configuration
-it leaves serves the role with no seat, which fails the checks a starting process makes on its configuration, so the pull's other changes are refused and only the removal applies. The process keeps running, on the last configuration that passed with the removed seat file taken out (seat-budget's *A removed seat file always takes effect*).
+or a `token_env` seat file, and the operator guide gives those steps. When a pull of the lore checkout
+removes the last seat file serving a role, the role has no usable seat. Its `igor serve` process,
+which serves that role alone, is already running, so it does not refuse to start: it keeps running,
+hands off what its workers held and takes nothing new (seat-budget's *A removed seat file always takes effect*). `lore-pull` (#208) says when a
+removal applies, and what becomes of the pull's other changes.
 
 "Never uses" means Igor never passes a stored login in place of a seat's token. Under `igor run`,
 on a developer's machine, Claude Code may itself prefer a stored login there over the token Igor
@@ -636,9 +635,10 @@ real cause is that the gate is holding every seat back.
 because a stored login is whatever account last signed in on that host, a pay-per-use API key or a
 person's own subscription, and nothing records whose it is.
 
-**A removed seat file always takes effect.** Running on the last configuration that passed, with
-the removed seat file taken out, is the one case where a process runs on a configuration the
-startup checks would refuse. It is safe because that configuration differs from one that passed
+**A removed seat file always takes effect.** Where the rest of a pull is refused, `lore-pull` (#208)
+keeps the process on the last configuration that passed, with the removed seat file taken out. Where
+the file was the last one serving the role, the process then runs on a configuration the
+startup checks would refuse, and no other case allows that. It is safe because that configuration differs from one that passed
 only by having less to spend, which can make the process take no work but cannot make it spend
 wrongly.
 

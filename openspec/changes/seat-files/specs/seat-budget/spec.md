@@ -141,9 +141,8 @@ fetches fail would reopen it from its older commit at each cycle start.
 
 As `stuck-conditions`' *A rule may name the reads that clear its read-cleared condition* allows, a
 lore read SHALL also clear `seat:<id>:file` and `seat:<id>:decrypt` where its commit lacks the seat's
-file, because no read can find a removed file good, and `seats:filename` where every `*.yaml` file in
-`seats/` is named for a seat id. A commit that fails the checks a starting process makes SHALL clear
-none of them, because Igor keeps the last configuration that passed.
+file, because no read can find a removed file good, and `seats:filename` where the name of every `*.yaml` file
+in `seats/` has a seat id's form.
 
 #### Scenario: Removing a malformed seat file clears its condition
 
@@ -170,15 +169,6 @@ none of them, because Igor keeps the last configuration that passed.
 - **WHEN** `seat:bob:file` has cleared because a commit removed `seats/bob.yaml`, and a later commit
   adds the file back, still malformed
 - **THEN** `seat:bob:file` opens on the first lore read that finds it malformed
-
-#### Scenario: A removal in a refused commit does not yet clear the condition
-
-- **WHEN** `seat:bob:file` is open, and a lore read refuses a commit that removes `seats/bob.yaml`
-  and breaks `igor.config.yaml`
-- **THEN** `seat:bob:file` stays open, although *A removed seat file always takes effect* already
-  keeps `bob` out of use
-- **AND** it clears on the first later lore read whose commit lacks the file and passes the checks a
-  starting process makes
 
 ### Requirement: A seat's token travels as ciphertext in its file
 
@@ -729,10 +719,8 @@ the token. This covers what Igor writes, not what a worker does with the token.
 
 ### Requirement: A removed seat file always takes effect
 
-When a pull of the lore checkout (`lore-pull`, #208) removes a seat file, the removal SHALL apply
-as soon as a fetch brings it, even where the checks a starting process makes refuse the rest of the
-pull.
-Igor SHALL drop its token from memory, give the seat to no new worker, end every worker
+When a pull of the lore checkout removes a seat file, at the moment `lore-pull` (#208) says the
+removal applies, Igor SHALL drop its token from memory, give the seat to no new worker, end every worker
 using it and all it started, but no other, hand off their items, and keep running. A host running workers itself meets this by killing the `claude -p` child and every process its #175 worker user owns.
 
 #### Scenario: Removing a seat file stops Igor's use of the seat
@@ -741,20 +729,10 @@ using it and all it started, but no other, hand off their items, and keep runnin
 - **THEN** Igor kills that worker and every process its worker user owns, and hands off its item
 - **AND** no new worker is given `bob`, and the Igor process keeps running
 
-#### Scenario: A removal does not wait for the next cycle
-
-- **WHEN** a fetch made while workers run brings the removal of `seats/bob.yaml`
-- **THEN** Igor ends the worker using `bob` then, not at the next cycle's start
-
 #### Scenario: A removal reaches no other worker
 
 - **WHEN** a pull removes `seats/bob.yaml` while one worker is using `bob` and another `carol`
 - **THEN** the worker using `carol`, and every process it started, keeps running
-
-#### Scenario: Under `igor run`, a removal kills nothing
-
-- **WHEN** a pull removes a seat file while `igor run` is running
-- **THEN** no worker is killed, since none uses a seat file's seat
 
 #### Scenario: Removing the last seat file leaves the role with no seat, not on a login
 
@@ -762,30 +740,6 @@ using it and all it started, but no other, hand off their items, and keep runnin
   worker is using `bob`
 - **THEN** Igor kills that worker and hands off its item
 - **AND** the process takes no new item, keeps running, and makes no model call on a stored login
-
-#### Scenario: A restart after a role's last seat is removed starts without the seat
-
-- **WHEN** a merged commit removes `seats/bob.yaml`, the only seat file listing `generalist`, and
-  `generalist`'s `igor serve` then restarts
-- **THEN** that commit is refused, since no seat serves `generalist`, and the process starts on the
-  last commit that passed, leaving out `bob`, whose file the newer commit removed
-- **AND** as it would without a restart, that process gives `bob` to no worker, takes no new item, and
-  makes no model call on a stored login
-
-#### Scenario: A removal that leaves a role no seat keeps the last configuration that passed
-
-- **WHEN** a pull removes `seats/bob.yaml`, the only seat file listing `generalist`, and also
-  changes `roles/docs.yaml`
-- **THEN** the rest of the pull is refused, since `generalist`, left with no seat serving it, fails the checks a starting process makes
-- **AND** the process stays on the last configuration that passed, now without `bob`, and does not
-  apply the change to `roles/docs.yaml`
-- **AND** the next pull is checked as usual
-
-#### Scenario: A removal applies even when the rest of the pull is refused
-
-- **WHEN** a pull removes `seats/bob.yaml` and also brings a role file that fails validation
-- **THEN** the role file is refused and the last configuration that passed is kept
-- **AND** the removal of `bob` still takes effect
 
 ### Requirement: A removed seat need not end a run whose worker is done
 
@@ -1024,7 +978,7 @@ itself.
 
 ### Requirement: A seat's token is decrypted only on a lore read
 
-`igor serve` SHALL decrypt a seat's token only on a lore read: `lore-pull`'s (#208) term for an Igor process loading its configuration, role files and seat files from one commit, at start and at each cycle start, as #208 provides. `igor run` decrypts nothing (*A lent seat is decrypted only where the worker has a user of its own*).
+`igor serve` SHALL decrypt a seat's token only on a *lore read*: a process's loading of one commit of the lore repository, which `lore-pull` (#208) defines and times. `igor run` decrypts nothing (*A lent seat is decrypted only where the worker has a user of its own*).
 Starting a worker or a probe SHALL decrypt nothing: each gets the plaintext Igor holds from its last
 read.
 
@@ -1409,8 +1363,8 @@ token SHALL be limited to reading contents and writing pull requests.
 
 ### Requirement: Igor's own seat-file notice comes only after the change lands
 
-Igor SHALL NOT comment on an open lore pull request about a seat file; its own notice comes only
-after a seat-file change lands and Igor has fetched it.
+Igor SHALL NOT comment about a seat file on any open pull request of the lore repository. `lore-pull` (#208) says when
+and where Igor posts its own notice of a seat-file change that has landed.
 
 #### Scenario: Igor itself does not comment on an open seat-file pull request
 
@@ -1421,8 +1375,7 @@ after a seat-file change lands and Igor has fetched it.
 
 Where a commit adds a seat file under an id whose file an earlier commit on the default branch
 removed, Igor's notice of the commit adding it SHALL mention the `owner` in the added file and the
-`owner` the removed file last named, once if they are the same, and each only where it has a GitHub
-login's form.
+`owner` the removed file last named, once if they are the same.
 
 #### Scenario: A re-added seat file names a new owner
 
