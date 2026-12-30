@@ -15,9 +15,9 @@ answering it.
 
 ### Requirement: A mention on a deferred item is answered
 
-A deferred item is one that triage skips because the Igor's work on it ended with a question to people
-that is not settled yet. No rule that defers an item SHALL keep a mention on it, or on the Igor's pull
-request for it, from being answered. Those rules SHALL still decide whether the item itself is worked.
+A deferred item is one that a rule keeps the Igor from working until something new happens on it, such
+as a reply. No rule that defers an item SHALL keep a mention on it, or on the Igor's pull request for
+it, from being answered. Those rules SHALL still decide whether the item itself is worked.
 
 #### Scenario: A mention on a handed-back item is answered
 
