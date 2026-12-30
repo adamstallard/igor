@@ -619,7 +619,8 @@ leaks.
   - **The first seat, for an organization with no lenders:** Igor never uses a stored Claude
     login, so nothing runs until a seat file lists each role. The operator creates a token from
     the organization's own subscription and declares it by hand, as above, or lends it with
-    `igor seat add` like any lender. Until the lore repository holds its first seat file, `igor serve` refuses to
+    `igor seat add` like any lender. No lent seat can be used until `igor serve` runs each worker as
+    an operating-system user of its own (#175), because Igor decrypts no seat before that. With no seat file at all, `igor serve` refuses to
     start, naming each role that no seat serves
   - **What to show a lender first:** before taking a token from a person who does not run
     `igor seat add`, the operator shows that person the lender guide's paragraph on Anthropic's

@@ -22,8 +22,8 @@ SHALL run as they otherwise would; the gate is consulted where the model call is
 
 #### Scenario: Seats that could not be used at all are refused on the same terms
 
-- **WHEN** one of three holds: no seat serves the role, as after a pull removes the last seat
-  file listing it; every seat serving it is unreadable; or every seat serving it holds a reserve
+- **WHEN** one of three holds: no seat serves the role, for example because the
+  last seat file listing the role was removed while Igor ran (`lore-pull`, #208); every seat serving it is unreadable; or every seat serving it holds a reserve
   and has not been read
 - **THEN** the model stage does not run either
 - **AND** the reason recorded is that one, not exhaustion
@@ -56,9 +56,9 @@ all, and where a reset is known it SHALL state when capacity returns.
 
 #### Scenario: Spent is told apart from unusable
 
-- **WHEN** the role's seats could not be used for a reason that is not spend, such as a role no
-  seat serves, as after a pull removes the last seat file listing it, a seat whose credential
-  cannot be read, or a reserved seat nothing has read
+- **WHEN** the role's seats could not be used for a reason that is not spend, such as a seat whose
+  credential cannot be read, a reserved seat nothing has read, or a role no seat serves because the
+  last seat file listing the role was removed while Igor ran (`lore-pull`, #208)
 - **THEN** the report names that reason
 - **AND** it does not report the budget as exhausted
 

@@ -358,11 +358,12 @@ The lore repository SHALL carry a workflow, shipped as `templates/seat-notice.ym
 
 ### Requirement: What a workflow's `GITHUB_TOKEN` does mentions nobody
 
-As an exception to *A pull request that changes a seat file mentions that seat's owner* and *A
-seat-file notice is posted on each event that changes the file*, no owner is mentioned for an event
-that another workflow causes with its `GITHUB_TOKEN`, because GitHub starts no run of the seat-notice
-workflow for one. The operator guide SHALL say that whoever merges a seat-file
-change a workflow made that way tells the lender first.
+GitHub starts no run of the seat-notice workflow for an event that another workflow causes with its
+`GITHUB_TOKEN`, so no owner SHALL be mentioned for such an event. Nothing has to be built for this. This is an
+exception to three requirements: *A pull
+request that changes a seat file mentions that seat's owner*, *A seat-file notice is posted on each
+event that changes the file* and *The seat-notice workflow runs on every pull request, from
+`pull_request_target` alone*.
 
 #### Scenario: A push made with a workflow's token mentions nobody
 
