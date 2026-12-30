@@ -161,9 +161,6 @@ Explicitly out of scope:
   discovery, carries its requester, and is ordered ahead of discovered work by being its own
   source listed first. A mention that gets only an answer bypasses the lane (the role's filter on which items it
   works) and triage's model stage.
-- `role-config`: a role file accepts each key another requirement declares for role files, merged
-  by the kind that requirement names, in place of one list of every key. This change declares
-  `conversation_share` and `requester_share` in `directed-interaction`.
 - `stuck-conditions`: a condition, which stops a role's or a seat's runs after a fault recurs, also
   governs answer-only runs, though they claim nothing. A condition about a refused command is the
   exception: it stops no answer-only run, and such a run's refusals do not help open it.

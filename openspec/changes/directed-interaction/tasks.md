@@ -435,13 +435,10 @@
       `conversation_share` that answering one person's mentions may spend in the same window.
       Refuse it at load where it is 0, since every requester's mentions that would be
       answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
-- [ ] 5.1b Build the loader's accepted role-file keys, with each key's merge kind, from
-      `role-config`'s own keys plus a declaration in the module of each capability whose
-      requirements declare a key, as `role-config`'s *A role file accepts each key a capability
-      declares* says. Declare `conversation_share` and `requester_share` in the
-      module that implements `directed-interaction`, not in the single list of accepted keys in
-      `src/role.ts`; the keys main's role-config lists stay in that list, and #143's `reserve` and
-      #242's `workers` stay wherever those changes put them
+- [ ] 5.1b Add `conversation_share` and `requester_share` to `ROLE_KEYS` in `src/role.ts`, and
+      their monotonic merge to `capabilitiesOf` there, beside `budget_share`'s. Test for each key
+      that a role file setting it loads, that a role may lower the value it inherits, and that a
+      role raising that value is refused at load
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 1.2h's reply, waits as 5.0
