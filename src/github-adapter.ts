@@ -1,5 +1,6 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import { notifyingNobody } from './github-text.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
   AdapterError,
@@ -856,7 +857,7 @@ export class GitHubTracker implements Tracker {
   async createIssue(repo: string, title: string, body: string): Promise<string> {
     const created = await gh<{ html_url?: string }>(
       ['api', `repos/${repo}/issues`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ title, body }),
+      JSON.stringify({ title: notifyingNobody(title), body: notifyingNobody(body) }),
     )
     if (typeof created?.html_url !== 'string') throw new AdapterError(`GitHub did not say where the issue in ${repo} is`)
     return created.html_url
