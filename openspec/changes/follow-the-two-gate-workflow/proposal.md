@@ -124,10 +124,9 @@ what it takes from the other five is said below the list or in the spec deltas:
 One of #175's rules reaches a file this change adds. Phase two's archive step lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
 worker cannot make it read a file outside the tree. This change applies that rule to the
-file unchanged. From
-#140's `directed-interaction` it uses
-#140's lookup of whether a person has write access, and from #257's `mention-work` the `issue`
-action, with which it files those follow-up issues. This change also limits what a mention may get
+file unchanged. To tell whether a reviewer
+has write access, this change uses #141's lookup. The loop files the issues for unfinished tasks
+with the `issue` action, an entry of a role's `allow` that #257's `mention-work` adds. This change also limits what a mention may get
 done on a phase-one pull request under `mention-work`. It is stacked on #141's change
 `defer-a-closed-pull-request` too. #141's rule defers the item of a pull request closed
 without merging and asks why. That rule covers a specification's pull request closed that

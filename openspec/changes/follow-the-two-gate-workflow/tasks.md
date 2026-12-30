@@ -615,7 +615,8 @@ Code is cited by file and name; line numbers drift.
       for an admin. Measured 2026-12-05 on `adamstallard/igor`: the string is `admin` and
       `push` is true. A maintainer's string is not measured, and nothing is built on it. The
       rule that rests on this is `surface-adapter`'s *A tracker adapter reads whether a party
-      may write to a repository*, which #140 adds with its own decision-record entry
+      may write to a repository*, which #141 adds, along with the rule's entry in
+      `openspec/specs/surface-adapter/decisions.md`
 - [ ] 13.10 *The loop starts a separate run for the consistency read*: the loop commits the
       worker's work in the run's tree, pushes nothing yet and requests no review; the run's one
       push follows its last read (13.16). Where a read is due (13.3), it then starts a run whose
