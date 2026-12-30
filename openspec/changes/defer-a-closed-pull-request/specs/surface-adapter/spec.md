@@ -13,6 +13,11 @@ read the surface answers by saying the party's account does not exist SHALL repo
 - **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
 - **THEN** the adapter reports write access, though the `permission` string is not `write`
 
+#### Scenario: An account that may not push has no write access
+
+- **WHEN** the endpoint reports `user.permissions.push: false` for an account that exists
+- **THEN** the adapter reports no write access, whatever the `permission` string says
+
 #### Scenario: An account that does not exist has no write access
 
 - **WHEN** the permission endpoint answers that the party's account does not exist, as for a

@@ -738,9 +738,10 @@ which items were handed back. After a reply or an edit, triage judges the item a
 shown what anyone without write access said after the Igor's handoff comment, because a stranger's
 "go ahead" can sway it after a writer's "no". The Igor's label starts work without triage. Where a
 role's triage turns the item down on an answer, as on a reply of "no", nothing is posted, and the
-same record keeps the item deferred for that role until someone with write access replies again or a
-person adds the label anew. An edit doesn't end that deferral: it adds no answer, so triage would
-weigh the same "no" again. Once a pull request of the Igor's for the item is merged, nothing from
+same record keeps the item deferred for that role until someone with write access replies again. A
+person who adds the label anew starts a run in spite of the "no", which still holds the item once
+that run has ended. An edit starts no run, and doesn't end the deferral: it adds no answer, so triage
+would weigh the same "no" again. Once a pull request of the Igor's for the item is merged, nothing from
 before the merge defers the item for that Igor's role any more. While the Igor's pull request for
 the item is open, the Igor keeps that pull request up to date in spite of a "no", and of a handoff
 from before that pull request was opened.

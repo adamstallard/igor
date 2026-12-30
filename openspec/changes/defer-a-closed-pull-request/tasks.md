@@ -194,19 +194,21 @@
       the last comment and the close that the cycle which gave the verdict had read. The time the
       Igor recorded decides only for a handoff whose comment is gone. `catchUpStanding` applies
       the same rule, and so does `threadOf`, for *A deferral that a merge ended carries no mark*
-- [x] 2.10 *A bot's hand-over answers no deferral*. `findDirected` (`src/loop.ts`) skips a bot's
-      hand-over wherever `standingOf` gives anything but `none`: the item is deferred, triage has
-      not judged an answer yet, or the item could not be read. `handedOver` (`src/answers.ts`)
-      counts a person's hand-over as taken back when anyone but the Igor's own account has removed
-      the label since
+- [x] 2.10 *A bot's hand-over answers no deferral* and *A hand-over that somebody takes back
+      answers nothing*. `findDirected` (`src/loop.ts`) skips a bot's hand-over unless `standingOf`
+      gives `none`, which means that nothing defers the item. So it skips one where the item is
+      deferred, triage has not judged an answer yet, or the item could not be read. `handedOver`
+      (`src/answers.ts`) counts a person's hand-over as taken back when anyone but the Igor's own
+      account has removed the label since
 - [x] 2.11 *Triage isn't shown comments that can't answer the question* and *Triage's prompt
       counts what it isn't shown*. `threadOf` (`src/answers.ts`) lists the comments, after the one
       marked as the handoff, whose authors can't answer, by the same reads of write access that
       decide the marks. Where no comment is marked, the list starts where the deferral did.
       `itemPrompt` (`src/triage.ts`) has `commentLines` leave those comments out and count them.
       The worker's prompts show them. A writer's stop is no answer, but triage is shown it, since
-      its author could answer. For another Igor's close, both the marks and this list ignore the
-      close once another pull request of that Igor's for the item is merged after that close
+      its author could answer. For another Igor's close, both the marks and the list of comments
+      left out ignore the close once a pull request for the item, that Igor's or this Igor's own,
+      is merged after that close
 
 ## 3. Who answers a deferral
 
