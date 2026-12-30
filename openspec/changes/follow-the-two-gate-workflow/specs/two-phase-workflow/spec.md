@@ -2837,11 +2837,11 @@ row SHALL decide how the run goes on; the topmost row that holds wins.
 
 #### Scenario: A read whose seat file is removed runs on another seat
 
-- **WHEN** a revision's read runs on a seat, and that seat's file is removed
-- **THEN** the read is ended with its changes discarded, and no handoff is posted while the run
-  waits
-- **AND** within the hour's wait the run reads again on another seat the role draws on, or else
-  ends without publishing, posts #171's handoff, releases its claim and defers nothing
+- **WHEN** a revision's read is ended because its seat's file was removed
+- **THEN** any changes the read itself made are discarded, the worker's commit is kept, and no
+  handoff is posted while the run waits
+- **AND** within the hour's wait the run reads again on another seat the role draws on, or, where
+  it gets none, ends without publishing, posts its handoff, releases its claim and defers nothing
 
 #### Scenario: A read whose run fails on its seat ends as a worker's run would
 
@@ -2868,7 +2868,7 @@ For the cause table's words (*The cause table decides how a run goes on*), the r
 
 - *message*: the lost-claim rules' own;
 - *receipt*: `work-claiming`'s, for a stop;
-- *handoff*, only as the run ends, deferring nothing: #228's for a condition's stop; #171's for a
+- *handoff*, only as the run ends, deferring nothing: #228's for a condition's stop; the run's own for a
   removed seat file, saying how the item is taken up again; and for a
   cause that needs a
   person, the one `seat-budget` or `stuck-conditions` requires for a worker so refused or failed,
@@ -2959,8 +2959,8 @@ probe of #143's might show room sooner SHALL NOT count.
 
 #### Scenario: A removed seat file with no other seat ends the run at once
 
-- **WHEN** the file of the role's only seat is removed while phase two's archive step runs on it
-- **THEN** the run ends without publishing, with no wait, and posts #171's handoff
+- **WHEN** phase two's archive step is ended because the file of the role's only seat was removed
+- **THEN** the run ends without publishing, with no wait, and posts its handoff
 
 #### Scenario: A second refusal does not start a new hour
 
@@ -3079,9 +3079,8 @@ archive step, and each model step another change in force adds before a push.
 
 #### Scenario: A fix round is one of the run's model steps
 
-- **WHEN** a run's fix round runs on a seat, and that seat's file is removed
-- **THEN** #171 ends the fix round as it ends a worker on that seat, and the run goes on as the cause
-  table's row for a removed seat file has it
+- **WHEN** a run's fix round is ended because its seat's file was removed
+- **THEN** the run goes on as the cause table's row for a removed seat file has it
 
 ### Requirement: The rules name each end without publishing
 
@@ -3826,7 +3825,8 @@ the reserve* where:
 #### Scenario: A fix round does not run on a seat whose file was removed
 
 - **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and that
-  seat's file is then removed (#171's *A removed seat file always takes effect*)
+  seat's file is then removed (by #171's *A role's seats are the seats whose
+  files list it*, a seat with no file serves no role)
 - **THEN** the gate refuses the fix round on that seat
 
 #### Scenario: A fix round does not run on a seat whose file dropped the role

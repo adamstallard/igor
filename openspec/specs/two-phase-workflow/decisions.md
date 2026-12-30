@@ -272,17 +272,16 @@
   An archive step that needs a person ends its run at once, and the start-over costs one worker run.
   Waiting would hold a worker slot for an hour and then cost that run anyway, unless a person
   acted within the hour.
-  A removed seat file ends the step running on it, as #171's *A removed seat file always takes
-  effect* requires of every worker, while the Igor itself keeps running, and another seat the role
-  draws on can run the step with no person needed. Its handoff waits for the run's end, since
+  Where a step was ended because its seat's file was removed, another seat the role draws on can run
+  the step with no person needed. The handoff waits for the run's end, since
   posted at once it would say the item will be tried again while the same run might still find a
   seat and publish, leaving a handoff beside published work.
-  Rejected: a rule for each step, for the differing ends described; counting as a kill a step that a removed
-  seat file ended, since a kill posts nothing, so #171's handoff would never appear; and publishing
+  Rejected: a rule for each step, for the differing ends described; treating a step ended because its
+  seat's file was removed like a run whose process was killed, since a killed process posts nothing, so
+  the handoff would never appear; and publishing
   with the change unarchived where the archive step is refused, since the refusal says nothing
   about the change.
   Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 6f89acfc found the archive step's rule and the other steps' rules contradicting each other on such a cause, and no rule for a condition's stop reaching a run between two steps.
-  Evidence: [#171's seat-budget spec at commit e592a195](https://github.com/adamstallard/igor/blob/e592a195e1fbabe7cc78f2512986b6972924fddb/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat, and its *A removed seat need not end a run whose worker is done* lets a run whose worker has finished go on with another of the role's seats.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
   that kept generating contradictions. A run that a later cycle could finish needed a record

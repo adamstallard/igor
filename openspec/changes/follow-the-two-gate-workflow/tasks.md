@@ -1145,8 +1145,9 @@ Code is cited by file and name; line numbers drift.
       sees one removed until `lore-pull` (#208) builds the fetch of that repository; #208's task 4.2 ends the
       step and passes the cause, and the tests here pass it themselves. On that cause `runItem`
       waits as 13.59 has it, and only where the run then ends without publishing posts 14.22's
-      handoff, before 13.19 releases the claim, and writes no deferral (`seat-budget`'s *A handoff
-      after a removed seat's later step defers nothing*). Where a seat's file was removed or no
+      handoff, before 13.19 releases the claim, and writes no deferral, since `work-triage`'s *An item handed
+      back is not re-worked until something answers* defers no item where the cause was a fact about
+      the Igor, as the removal of its seat's file is. Where a seat's file was removed or no
       longer lists the role, `budgetGate` refuses there the calls that *A call admitted with the
       run before it may spend into the reserve* would otherwise admit. Build this after #171's code
       is on `main`. Tests for the scenarios *A read whose seat file is removed runs on another
