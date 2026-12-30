@@ -618,7 +618,9 @@ leaks.
     that is how they answer an edit to their seat file they did not agree to. The
     `seat-notice.yml` workflow mentions them on any pull request changing their file; keep it
     installed (`igor init` puts it there), and tell a lender whose `owner` is not a GitHub login
-    about a change some other way. Require a pull request before merging to the default branch,
+    about a change some other way. Before merging a pull request that changes a seat
+    file and that another workflow opened or pushed to with its `GITHUB_TOKEN`, tell that seat's lender
+    yourself, since GitHub does not run `seat-notice.yml` for that workflow's events. Require a pull request before merging to the default branch,
     since only a pull request's notice comes before the change lands; `igor doctor` reports a branch that
     does not
   - **Checking it:** `igor doctor`, and `igor budget` showing the new seat as readable
@@ -644,8 +646,10 @@ leaks.
       **Before lending:** you choose the roles your seat serves and the reserve it keeps,
       in your own pull request; you trust the server's operator, who can use your token within your
       subscription and can edit your seat file after it merges; what the operator does to protect the token (the token travels encrypted in a file anyone may be able to read, and only the server's
-      private key opens it); what bounds that trust (a `setup-token` only makes model requests (task 9.4a measures this first); the reserve limits Igor's share; you can watch your usage at claude.ai); that you are mentioned on each
-      push to a pull request that changes your seat file, as long as `owner` is your GitHub login;
+      private key opens it); what bounds that trust (a `setup-token` only makes model requests (task 9.4a measures this first); the reserve limits Igor's share; you can watch your usage at claude.ai); that, as long as `owner` is your GitHub
+      login, you are mentioned on a pull request that changes your seat file when it is opened and
+      at each push that changes the file, except for what you do yourself on a pull request you
+      opened, and for what a workflow does with its `GITHUB_TOKEN`;
       and **revoking the token at Anthropic, through the claude.ai web interface, is how you
       withdraw or object to anything: it stops the seat, whatever any file says**. The guide
       promises no speed for it, and names no page more exact than claude.ai, since Adam gave none

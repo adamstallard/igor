@@ -258,7 +258,7 @@ The specs of the changes named above archive before this one's. The code of #175
     a seat-file pull request they opened themselves, for their own opening or push, since they
     know of their own change; and an `encrypted_token` that is not age
     ciphertext, such as a plain token pasted there, is refused at load, telling the holder to
-    revoke it. *A pull request that changes a seat file mentions that seat's owner* and *A seat's
+    revoke it. *The seat-notice workflow skips an owner's own events* and *A seat's
     token travels as ciphertext in its file*.
 45. **Under `igor run`, Claude Code's own preference for a stored login is accepted**: had Claude Code preferred a stored login on the developer's machine over the
     token Igor passes, the call would spend the developer's own login and quota, and Igor would
@@ -349,7 +349,7 @@ Answers to the questions this change left open:
     once-per-pull-request rule goes, and with it the check of earlier comments for the workflow's
     marker, which a writer's own `pull_request` workflow, posting as `github-actions[bot]` from a
     branch of the lore repository, could forge. *A pull request that changes a seat file mentions
-    that seat's owner*; task 10.1.
+    that seat's owner* and *The seat-notice workflow skips an owner's own events*; task 10.1.
 67. **A malformed seat file takes only its own seat out**, under a read-cleared condition naming
     the file, and fails nothing else. A plain token pasted into `encrypted_token` stays a refusal
     of the whole configuration, the one place its holder is told to revoke it. *A malformed seat

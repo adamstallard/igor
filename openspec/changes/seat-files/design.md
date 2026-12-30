@@ -455,6 +455,16 @@ commits only (`--filter=blob:none`), with no checkout, so no file of the pull re
 to disk, and git runs no hook or filter from it. Running on every pull request costs one such
 fetch per push; on a pull request with no seat file the job exits after the diff.
 
+**No one is mentioned for what another workflow does with its own `GITHUB_TOKEN`.** When a workflow
+opens a pull request or pushes to one with that token, GitHub
+[starts no `pull_request_target` run](https://docs.github.com/en/actions/concepts/security/github_token)
+for the event. So a seat-file change made that way can be merged with its lender never mentioned; the
+first they hear is the notice Igor posts after the change lands (`lore-pull`, #208). `igor doctor`
+cannot report it, since there is no failed run to find. Someone who can push a branch to the lore
+repository can do it on purpose: their pull request adds a workflow that pushes the seat-file change
+to that same pull request. A person still has to merge that pull request, and the operator guide has
+them tell the lender first.
+
 The 3,000-file limit does not reach this comparison. `git diff` with a pathspec walks the two
 trees under `seats/` and never pages through a list of the pull request's files; the limit
 belongs to GitHub's `paths:` filter and its files API. So no measurement on a padded pull
