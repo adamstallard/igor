@@ -3,9 +3,7 @@
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
 A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model
-stage, which choose the items a role works, and the deferral gate that *An item handed back is not
-re-worked until something answers* and *An item triage turns down on an answer stays deferred* set,
-since answering does no work on the item. Triage SHALL
+stage, which choose the items a role works, since answering does no work on the item. Triage SHALL
 record it as a skip of work, with why, and leave the mention to `directed-interaction`'s rules for
 answering it.
 
@@ -14,6 +12,12 @@ answering it.
 - **WHEN** someone with write access mentions the Igor with a question on a pull request the Igor
   did not author, and the role's lane excludes that pull request
 - **THEN** the Igor answers, and no model call triages the pull request
+
+### Requirement: A mention on a deferred item is answered
+
+A deferred item is one that triage skips because the Igor's work on it ended with a question to people
+that is not settled yet. No rule that defers an item SHALL keep a mention on it, or on the Igor's pull
+request for it, from being answered. Those rules SHALL still decide whether the item itself is worked.
 
 #### Scenario: A mention on a handed-back item is answered
 
@@ -26,6 +30,12 @@ answering it.
 - **WHEN** someone answered "no" to a handoff, triage turned the item down, which keeps it deferred,
   and someone with write access then asks the Igor a question there
 - **THEN** the Igor answers the question
+
+#### Scenario: A mention on the Igor's closed pull request is answered
+
+- **WHEN** an item is deferred until somebody says why the Igor's pull request for it was closed, and
+  someone with write access mentions the Igor on that pull request
+- **THEN** the Igor answers the mention, and the item stays deferred
 
 ### Requirement: The mentions source is considered first
 

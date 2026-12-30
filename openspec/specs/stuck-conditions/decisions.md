@@ -18,7 +18,7 @@
   the command does not clear the condition, only a probe whose run does not meet the fault again;
   for a role asked mostly questions, such an item may never come. So the condition lets such a run
   start and finish, and its row neither counts toward the condition nor resets its count.
-  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
+  Evidence: `exercisedNothing` treats a run as testing nothing where it started no worker or its credential was refused, but not where the worker was given no commands. On that alone, a run with no commands would count as a probe's test of a refused-command condition and clear it. `observes` prevents that: for a role's conditions it leaves out every run that answers a mention, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs
   the provider refused is the only account of a refused credential, and the seat's own reading

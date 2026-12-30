@@ -49,7 +49,9 @@ condition* says how such a run's fault counts toward a condition.
 
 The read of the log that *A run rechecks the stop just before each write that publishes its work*
 requires SHALL be made just before an answer-only run's reply, and just before the failure reply it
-posts where it could not answer. Where the read shows a condition's stop, neither SHALL be posted.
+posts where it could not answer. Neither SHALL be posted where the read shows a stop by which *A stop
+ends the runs under way in its scope as handoffs* would end the run. A refused command's condition is
+never such a stop for this run.
 
 #### Scenario: A stop read just before a failure reply keeps it from being posted
 

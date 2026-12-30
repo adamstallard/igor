@@ -32,6 +32,7 @@ describe('a directed claim', () => {
       name: 'github', holder: 'igor:frontend', nativeHolderField: true,
       holderField: { holds: 'list', distinctFromAssignee: true },
       claim: async () => true,
+      commentsSince: async () => [],
       report: async (_c: Candidate, m: string) => { posted.push(m); return 'u' },
       // GitHub's `since` filters on the edit time; the verdict then reads the creation time.
       verifyClaim: async (_c: Candidate, _as: string, since: string) =>

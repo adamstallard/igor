@@ -31,9 +31,9 @@
 - **Rationale: A reply or issue a tracker adapter posts notifies nobody.**
   Each `@` in a reply or an opened issue outside code is followed by U+200B, a zero-width space,
   so a mention's words that it repeats cannot make the Igor ping anybody. One rule serves both, so
-  replies and issues cannot drift apart. An `@` inside a URL or right after a
-  letter, digit or `_` is left without U+200B: GitHub reads no mention there, and a U+200B would
-  break a URL or address a reader copies. Writing `@` as `&#64;` does not work:
+  replies and issues cannot drift apart. An `@` inside a URL, or the first `@` in a
+  word where a letter or digit comes before it, as in an email address, is left without U+200B: GitHub reads no mention there, and a
+  U+200B would break a URL or address a reader copies. Writing `@` as `&#64;` does not work:
   it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
   since GitHub does not read it as a mention there, so code the reply carries still works when
   copied.

@@ -176,6 +176,7 @@ export interface WorkingTree {
 
 export interface TreeProvider {
   readonly name: string
+  /** `ref` is a branch or a tag, or a full name such as `refs/pull/7/head`. */
   provision(repo: string, ref?: string): Promise<WorkingTree>
 }
 
@@ -718,7 +719,9 @@ export class CloneProvider implements TreeProvider {
   async provision(repo: string, ref?: string): Promise<WorkingTree> {
     const dir = await mkdtemp(join(tmpdir(), TREE_PREFIX))
     const args = ['clone', '--depth', String(this.depth), '--quiet', '--no-checkout']
-    if (ref !== undefined) args.push('--branch', ref)
+    // `--branch` takes only a branch or a tag, so any other ref is fetched after the clone.
+    const fetched = ref?.startsWith('refs/') === true ? ref : undefined
+    if (ref !== undefined && fetched === undefined) args.push('--branch', ref)
     args.push(`https://github.com/${repo}.git`, dir)
     // Made before the worker ever sees it and left empty: an outbox that already held something
     // would let whatever put it there speak as this run's worker.
@@ -726,7 +729,13 @@ export class CloneProvider implements TreeProvider {
     try {
       // One token for both commands: the checkout follows the clone at once.
       const token = this.token === undefined ? undefined : await this.token()
-      await run('git', args, undefined, token === undefined ? undefined : gitEnv(process.env, token))
+      const network = token === undefined ? undefined : gitEnv(process.env, token)
+      await run('git', args, undefined, network)
+      if (fetched !== undefined) {
+        const depth = ['--depth', String(this.depth), '--quiet']
+        await run('git', ['-C', dir, 'fetch', ...depth, 'origin', fetched], undefined, network)
+        await run('git', ['-C', dir, 'update-ref', '--no-deref', 'HEAD', 'FETCH_HEAD'])
+      }
       // Checked out apart from the clone, so the checkout reads the config files the clone
       // must not; see `gitEnv`. An empty repository has no HEAD and nothing to check out.
       const head = await run('git', ['-C', dir, 'rev-parse', '--quiet', '--verify', 'HEAD^{commit}']).catch(() => '')

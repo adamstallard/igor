@@ -33,8 +33,9 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   request #245 into `main` made in GitHub's web interface, gave committer login `web-flow`, and a
   permission read of `web-flow` on that repository gave `permission: read` and `push: false`. An
   "Update branch" merge into a pull request's own branch was not measured, and is taken to name
-  `web-flow` the same way. The rule checks a commit's author and its committer, each of which must
-  be the App or a writer, so a pull request holding such a commit runs no commands when answered.
+  `web-flow` the same way. *Which commits an answer trusts* trusts `web-flow` as the committer only of
+  a commit the App authored, so a pull request holding a
+  commit made in the web interface runs no commands when answered.
 - **The permission read**, for *Authority to instruct is write access on the artifact*. The
   igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
   as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
@@ -75,13 +76,45 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   igor-generalist App opened in igor-throwaway-tests, GitHub read no mention in an `@` inside a
   URL or written right after a letter (both on issue 55), or right after a digit or `_` (issue
   57), and did mention an account written after `.` or `-` (issue 57). Each case was measured
-  once. So the reply escaper leaves those three cases as written, and the source's matcher counts
+  once. So the reply escaper leaves an `@` in a URL as written, and the first `@` of a word where it is
+  right after a letter or digit. It adds U+200B to one after `_`, because in `_@alice_` GitHub reads
+  the `_` as the start of italics, and mentions `alice`. The source's matcher counts
   an `@` after `.` or `-` as a mention and one after a letter, digit or `_` as none.
 - **An `@` inside code**, for *A reply or issue a tracker adapter posts notifies nobody*. A comment on PR 51 in
   igor-throwaway-tests naming an account only in an inline code span and in a fenced block left
   the pull request out of `issues?mentioned=` for that account, which lists every item where
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule
   leaving an `@` in a reply's code as written holds.
+- **Why the escaper uses no Markdown parser**, for *A reply or issue a tracker adapter posts notifies
+  nobody*. On 2026-12-30 the code spans that micromark 4 finds were compared with those of cmark-gfm
+  0.29.0.gfm.13, a build of GitHub's own library. They differ even on ordinary prose: in
+  ``Use ``` to open a fence, then `npm i` and `@types/node`.`` micromark reads the last span as code,
+  and cmark-gfm as text, where its `@` would notify. An escaper that used micromark, with a check
+  added for each difference found, still let mentions through in shapes no check covered. So the
+  escaper takes text for code or a URL only where task 8.1's plain rules on lines show it to be one.
+  2,500,000 texts, put together at random from backticks, fences, lists, footnotes, links, tables,
+  HTML, addresses and mentions, went through an escaper with those rules. cmark-gfm read no mention in
+  what came out, and 737,000 of the texts still had an `@` with no U+200B.
+
+  The cost is that the escaper adds a U+200B to some real code, which a reader who copies it gets too:
+  - in a code span that is in a table, runs over two lines, or shares a paragraph with HTML or a link;
+  - in a fence of tildes, in a quote, on a list marker's line or indented four spaces, and in all code
+    after any of these fences;
+  - in all code after an HTML tag or comment. A browser takes everything after a tag with an unclosed
+    quote, such as `<p align='center>`, for part of the tag, blank lines and code included;
+  - in all code after a paragraph that shows a tag in a code span and also holds a `[` or a `|`.
+- **Which commits of a long pull request GitHub lists**, for *An answer runs no commands on code from a
+  fork or a bot* and *Which commits an answer trusts*. On 2026-12-30 GitHub's REST listing gave 250
+  commits of [NixOS/nixpkgs#580394](https://github.com/NixOS/nixpkgs/pull/580394), its newest among
+  them, and GraphQL's `commits.totalCount` gave all 3,076. So finding the checked-out commit in the
+  list does not show that the list is whole, and the run compares the count with 250.
+- **How GitHub times a line comment drafted before its review**, for *A mention's `updatedAt` is when
+  its text last changed* and *An Igor learns it was addressed by being mentioned*. On 2026-12-30 comment
+  [5054317011](https://github.com/rust-lang/rust/pull/168120#discussion_r5054317011) had the
+  `created_at` 10:14:10Z, when it was drafted, and the `updated_at` 10:24:34Z, when its review was
+  submitted. `pulls/168120/comments?since=` with 10:20:00Z listed it. So the source finds a mention
+  however long before the review it was drafted. A stop in a line comment counts from its review's
+  submission, since nobody could read it before.
 - **What an Igor answers when asked if it is working**, for *An answer-only run is told whether work
   on its item is under way*. On 2026-12-29 Claude Sonnet 5, the model Igor's runs use by default, was
   asked "@igor-backend are you working on this?" with a draft of the answering prompt and no tools.
@@ -107,21 +140,35 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
-*An answer runs no commands on code from a fork or a bot* has the run check who wrote each commit, so
-it runs none where a pull request holds more than the 250 commits GitHub lists. That number is
-documented, not measured: the listing "[lists a maximum of 250
-commits](https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request)".
 Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run keeps it from posting only when the run reads for the stop at its end, which is acceptable
 only if such runs are short. Task 3.3g measures how long they last once they exist. If the
 longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a
 `work-claiming` stop on its item, whoever does task 3.3g files an issue to have answer-only runs
 also look for a stop at that interval.
 
-## Built after #220
+## No mention is taken up before #220
 
 An answering run's transcript carries the mention's words and its item's comments to the state branch, as `task-execution`
 records every worker's, so text from a private repository could reach a state branch in a
-public or internal one. #220 is ahead of this change in the order the open changes archive in, and each change's
-code is built in that order too, so this change's code is built after #220's. #220's *Nothing from a private
+public or internal one. No cycle takes up a mention before #220's code is in (task 10.1). #220's *Nothing from a private
 repository is written to a public state branch* then keeps the text of any repository less
 visible than the lore store out of what is written to the state branch, transcripts included.
+
+## Known gap: a mention lost while there is no watermark
+
+*A public store's mention of unknown visibility is kept off the state branch* has the next cycle read
+such a mention again. In one case it doesn't, and the code does not handle that case. It needs a public or internal lore store, and a mentions source with no
+watermark, as at a role's first start or after the state branch is lost. A cycle finds a mention but
+can't read the visibility of the mention's repository, so it writes neither the mention nor a
+watermark. The next cycle, still without a watermark, lists open items only, as *A mentions source with
+no watermark finds what still waits* says. If the mention's item was closed in between, that cycle
+doesn't find the mention: it goes unanswered, and no cycle report names it.
+
+A fix would keep the mention itself in memory. For each such mention, the source already keeps there
+the time at which the reads of its repository's visibility began to fail. With the mention beside that
+time, the next cycle could read it by its id, as it reads a waiting one, and would need no listing to
+find it. A restart in between would still lose the mention.
+
+Writing a watermark just below the mention instead does not work. The next cycle then lists every
+change since that watermark, which can be 30 days back, on closed items too. It then hands on old mentions
+on those closed items, which the rule for a source with no watermark leaves unanswered on purpose.

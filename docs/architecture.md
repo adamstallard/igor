@@ -729,11 +729,32 @@ An orphan branch specifically, sharing no history with `main`:
 Transcripts from task execution belong there too: durable machine output that has no business
 in `main`.
 
-Items handed back live there as well, in `deferred.json`. A handoff releases the claim and
-leaves no pull request, so nothing downstream stops the item returning — and the handoff
-comment itself lifts the item above the watermark, which is what makes it return. The record is
-what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
-handoff.
+Items handed back live there as well, in `deferred.json`. A handoff releases the claim and leaves no
+pull request, so nothing downstream stops the item returning — and the handoff comment itself lifts
+the item above the watermark, which is what makes it return. The record is what keeps the Igor quiet
+until something answers: a reply or an edit from someone with write access, or a person adding the
+Igor's label. Losing the record costs one repeated handoff. A read of the file that fails is another
+case, because the record may still be there: the cycle fails and works nothing, since it can't tell
+which items were handed back. After a reply or an edit, triage judges the item again. Triage is not
+shown what anyone without write access said after the Igor's handoff comment, because a stranger's
+"go ahead" can sway it after a writer's "no". The Igor's label starts work without triage. Where a
+role's triage turns the item down on an answer, as on a reply of "no", nothing is posted, and the
+same record keeps the item deferred for that role until someone with write access replies again or a
+person adds the label anew. An edit doesn't end that deferral: it adds no answer, so triage would
+weigh the same "no" again. Once a pull request of the Igor's for the item is merged, nothing from
+before the merge defers the item for that Igor's role any more. While the Igor's pull request for
+the item is open, the Igor keeps that pull request up to date in spite of a "no", and of a handoff
+from before that pull request was opened.
+
+**A pull request of the Igor's that was closed without being merged defers its item too, and nothing
+is stored about it.** Each cycle reads the state of the pull requests linked to the item, which
+shows the close. The Igor asks once, in a comment, whether to try a different approach, and a reply,
+an edit or the Igor's label restarts the item as after a handoff. A close doesn't always move the
+item's `updatedAt`, and the item may be in no source's query, so each cycle also runs one search of
+its own. That search is for the open issues that the Igor has commented on. It finds every issue
+with a pull request of the Igor's, because a run comments on its issue before its worker starts. The
+cycle then looks at every one whose newest pull request by the Igor was closed without being merged,
+whatever the watermark.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each
@@ -898,6 +919,10 @@ commands:                               # MONOTONIC — subset of inherited
   - "npm test:*"                        # what the worker may run, so it can check itself
   - "npx tsc --noEmit"
 budget_share: 0.4                       # MONOTONIC — at most inherited
+conversation_share: 0.2                 # MONOTONIC — the most of budget_share that may go to
+                                        #   answering mentions; 0 turns answering off
+requester_share: 0.5                    # MONOTONIC — the most of conversation_share that may go to
+                                        #   any one person's mentions; above 0
 
 reviewers: [sarah, miguel]              # who reviews changes to this role
 ```
@@ -1142,6 +1167,11 @@ already have, and the audit trail makes a successful steer discoverable afterwar
   work, and cap one person's part of that conversational spend, so one enthusiastic person cannot
   use it all. Cap nothing else, not even the number of replies: a limit such as three replies
   would cut off a colleague whose fourth question is often the useful one.
+- **GitHub's moderation cannot restrain an Igor.** An Igor holds write access, so locking a
+  conversation does not reach it. On GitHub only two things limit how many comments it posts in
+  one conversation: a stop, and what the Igor may spend, which `requester_share`, `conversation_share` and
+  the role's budget bound. [#254](https://github.com/adamstallard/igor/issues/254) leaves open
+  whether anything else should.
 - **No free-form Igor-to-Igor conversation.** Agent exchange is structured — claims,
   handoffs, stand-downs. Two Igors in a polite loop would burn a week's allowance in an
   afternoon.

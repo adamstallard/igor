@@ -6,29 +6,10 @@
   Evidence: the round-8 consistency read found a path's condition split across requirements drifting, so each condition was copied into the path list, [commit 1d8ece09](https://github.com/adamstallard/igor/commit/1d8ece09d0e76eb0f36baaf048dd55a2455080cc); the round-10 read found those copies drifting from the requirements defining them, so the list was cut back to the order, [commit f5aab1f4](https://github.com/adamstallard/igor/commit/f5aab1f41c854dd688fdb951073d45326a2882ec)
   Holds while: no read finds a new kind of finding in it, the set of rules the title names, a new kind being one the title does not list.
   Paths: openspec/specs/directed-interaction/spec.md
-- **Constraint: The exceptions to other capabilities' rules stay stated in the directed-interaction requirements listed below this entry's evidence. Each such requirement names the rule it excepts with the words "an exception to", in the excepting requirement's own text or in one of that requirement's scenarios. No exception is written into the excepted rule itself, which in OpenSpec would take a `MODIFIED` copy of that rule. Consistency reads, spec-check's checks of a change against every other spec, draw two kinds of finding that follow from this choice: that an excepted rule reads as unconditional in its own spec, and that a `MODIFIED` copy of an excepted rule in another change leaves the exception out. Whoever acts on a consistency read's findings declines both of these kinds by pointing to this entry.**
+- **Constraint: The exceptions to other capabilities' rules stay stated in the directed-interaction requirements listed below. Each such requirement names the rule it excepts with the words "an exception to", in the excepting requirement's own text or in one of that requirement's scenarios. No exception is written into the excepted rule itself, which in OpenSpec would take a `MODIFIED` copy of that rule. The exceptions are these. *An answer-only run reads for a stop once, just before posting* excepts `surface-adapter`'s *Claim verification also reports a stop*. *An answer-only run gets lore only from its item's repository or a public one* excepts `lore-firing`'s *The whole in-scope store is injected while it fits*. *A mention's candidate is not passed over for a worker on its item* excepts `role-process`'s *An item a worker holds is passed over, and a stop on it reaches that worker* and *A role's workers run at once, each in a slot of its own*. *A mention whose run a condition ends waits for a new run* excepts `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs*. *A mention's item is answered where it would be skipped for work* excepts `work-triage`'s skips of an item that is held by another party, is already being worked or is closed, and `work-claiming`'s *An Igor claims before it starts*. *A held mention is told why it waits, once for each cause* excepts `work-triage`'s ban on commenting on a candidate while the role has no seat. *A lost state branch may cost a waiting mention or one more run* excepts `work-discovery`'s *State is a cache and correctness never depends on it*. *How a held mention's causes are read* excepts `seat-budget`'s meaning of *a seat it can spend*. *The mentions source keeps a watermark of its own* excepts `visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*. *A dropped mention opens no condition* excepts `visibility-guard`'s *A visibility mismatch at a cycle opens a read-cleared condition* and *A candidate less visible than the lore store is skipped*. *An answer-only run gets comments as item-comments says* excepts `item-comments`' *A handoff and its answers are marked*, *The worker is told how to weigh an answer*, *A prompt holds at most 8,000 characters of comments* and *A run reads the comments just before its claim*. *What an answer-only run gets on a pull request* excepts `item-comments`' *A prompt holds at most 8,000 characters of comments*. *The mentions source's timings are fixed in code* excepts `role-config`'s *Timing values are configurable with stated defaults*. Consistency reads, spec-check's checks of a change against every other spec, draw two kinds of finding that follow from this choice: that an excepted rule reads as unconditional in its own spec, and that a `MODIFIED` copy of an excepted rule in another change leaves the exception out. Whoever acts on a read's findings declines both kinds by pointing to this entry.**
   Because: a whole copy of another capability's requirement is overwritten by any change archived later that carries its own copy, so the exception would be lost, as the evidence shows for keys other changes added to role-config's list, while the excepting requirement's reference to the excepted rule would not.
   Evidence: lore-search and signed-publishing, two open changes, each carried a whole copy of *A role declares its sources, lane, behaviour, permissions, and reviewers*, the requirement listing role-config's keys, that left out keys other open changes add. A whole copy replaces its requirement when its change archives, so each of these copies would drop the keys of every change archived before it, and a copy would drop an exception written into the requirement it replaces in the same way, [lore-search's copy at commit a9a4644c](https://github.com/adamstallard/igor/blob/a9a4644c586cd66fc48ccd0a5822ac1ca6849251/openspec/changes/lore-search/specs/role-config/spec.md#L5), [signed-publishing's copy at commit 140c50b8](https://github.com/adamstallard/igor/blob/140c50b88199beb3b7b1e88b7942f60e779c29ce/openspec/changes/signed-publishing/specs/role-config/spec.md#L83)
-  The requirements, each with the rules it excepts in parentheses:
-  - *An answer-only run reads for a stop once, just before posting* (`surface-adapter`'s *Claim verification also reports a stop*)
-  - *A lost state branch may cost a second issue* and *A lost question record costs its options* (`work-discovery`'s *State is a cache and correctness never depends on it*)
-  - *The issue's and the pull request's threads have a limit each* (`item-comments`' *A prompt holds at most 8,000 characters of comments*)
-  - *An earlier no does not turn down a request on the Igor's pull request* (`item-comments`' *Triage is told how to weigh an answer* and *The worker is told how to weigh an answer*)
-  - *A failed run's handoff may ask for a new mention* (`graceful-handoff`'s *A handoff that defers its item says how to restart it*)
-  - *An answer-only run gets lore only from its item's repository or a public one* (`lore-firing`'s *The whole in-scope store is injected while it fits*)
-  - *A mention's candidate is not passed over for a worker on its item* (`role-process`'s *An item a worker holds is passed over, and a stop on it reaches that worker* and *A role's workers run at once, each in a slot of its own*)
-  - *How an answer-only run ends* (`seat-budget`'s *A removed seat file always takes effect*)
-  - *A mention whose run a condition ends waits for a new run* (`stuck-conditions`' *A stop ends the runs under way in its scope as handoffs*)
-  - *A mention's item is answered where it would be skipped for work* (`work-triage`'s held, in-flight and closed skips, and `work-claiming`'s *An Igor claims before it starts*)
-  - *A held mention is told why it waits, once for each cause* (`work-triage`'s ban on commenting on a candidate while the role has no seat)
-  - *A lost state branch may cost a waiting mention or one more run* (`work-discovery`'s *State is a cache and correctness never depends on it*)
-  - *How a held mention's causes are read* (`seat-budget`'s meaning of *a seat it can spend*)
-  - *The mentions source keeps a watermark of its own* (`visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*)
-  - *A dropped mention opens no condition* (`visibility-guard`'s *A visibility mismatch at a cycle opens a read-cleared condition* and *A candidate less visible than the lore store is skipped*)
-  - *An answer-only run gets comments as item-comments says* (`item-comments`' *A handoff and its answers are marked*, *The worker is told how to weigh an answer*, *A prompt holds at most 8,000 characters of comments* and *A run reads the comments just before its claim*)
-  - *What an answer-only run gets on a pull request* (`item-comments`' *A prompt holds at most 8,000 characters of comments*)
-  - *The mentions source's timings are fixed in code* (`role-config`'s *Timing values are configurable with stated defaults*)
-  Holds while: no read finds a new kind of finding in it, the set of exceptions it lists, a new kind being one that list leaves out.
+  Holds while: no read finds a new kind of finding in it, the set of exceptions listed beside its title, a new kind being one that list leaves out.
   Paths: openspec/specs/directed-interaction/spec.md
 
 ## Rationale
@@ -91,6 +72,12 @@
   costs only the answer's quality. A rule judging any other `web-flow` commit by its author alone is left out:
   how often answers meet such pull requests is not measured, and the rule would add a case to a
   check that guards the seat's token.
+  GitHub finds a commit's accounts by the email addresses in it, which whoever makes the commit can
+  set, so a commit can name somebody with write access who did not make it. A commit is not refused
+  for being unsigned. A pull request from a fork gets no commands run, so somebody with write access
+  put the commit on the repository's own branch, and by that vouches for it. Requiring signed commits
+  would keep answers from running commands wherever people don't sign.
+  Evidence: GitHub uses the email address in a commit's header to link the commit to an account, [GitHub docs](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/troubleshooting-commits/why-are-my-commits-linked-to-the-wrong-user)
   Evidence: on 2026-12-19 the REST read of merge commit 7d969cd6, made in GitHub's web interface, gave committer login `web-flow`, and a permission read of `web-flow` on that repository gave `permission: read` and `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
@@ -103,7 +90,7 @@
   Ignoring bots also keeps one Igor from directing another through a mention. This stands until
   someone needs Igors to question each other.
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
-  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+  Evidence: a reply an Igor posts is a bot's, since #156 settles that on GitHub every Igor is a GitHub App, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
   A mention whose run's reply fails, as on a repository archived since the mention, may never take
   a reply. Without its run row marking it unanswerable, it would wait for good, read by id and handed on
@@ -161,9 +148,11 @@
 - **Rationale: Each cycle takes a mention down one path.**
   The path list gives only the order of the paths, and each path's condition and effect are stated
   once, in the requirement that names the path. A list that restated those conditions would need
-  every restatement kept in step with the requirement it copied.  TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
-  a cycle can meet and checks that the path the list picks satisfies each requirement, stated on
-  its own terms. The order matters where two paths apply at once: under a public or internal store, a waiting mention
+  every restatement kept in step with the requirement it copied. TLC checks the order, rather than a
+  reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
+  except a failed read of the record of deferrals, triage's list of the items it skips until someone
+  answers, since a cycle in which that read fails takes up no mention. TLC checks that the path the
+  list picks satisfies each requirement, stated on its own terms. The order matters where two paths apply at once: under a public or internal store, a waiting mention
   of unknown visibility whose author has lost write access must take the kept-off path, which
   leaves it waiting, since release would write the mention to the execution log on the store's
   state branch. The kept-off and dropped paths write no
@@ -173,8 +162,12 @@
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds
-  none. It keeps the mentions waiting for an answer as a set on the state branch and reads each by
-  id every cycle, so its watermark moves to each cycle's read. A cycle can move the watermark past a
+  one in a single case, for at most 24 hours: below a new mention that *A public store's mention of
+  unknown visibility is kept off the state branch* keeps out of the waiting set. Every other
+  mention that waits for an answer is in a set on the state branch, and the source reads each by id
+  every cycle, so in every other case its watermark moves to each
+  cycle's read, unless the cycle fails to list what changed, to read the lore
+  store's visibility or to read the record of deferrals. A cycle can move the watermark past a
   mention whose run is still going; if that run ends in a way for which *How an answer-only run ends* leaves the mention waiting, such
   as a crash or a spent seat, the mention still waits, and the first cycle after the run ends reads it by id and
   treats it as any waiting mention, handing it on or holding it back. Where that requirement has a failed run post a failure reply, the reply

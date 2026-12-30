@@ -67,6 +67,11 @@ no mention.
   `seat-budget`'s *Igor's own seat-file notice comes only after the change lands* lets no Igor
   comment on
 
+#### Scenario: A role that may not comment handles no mention
+
+- **WHEN** someone with write access mentions the Igor of a role whose `allow` lacks `comment`
+- **THEN** the Igor posts nothing, and the mention does not wait
+
 ### Requirement: A mention the role would not handle is ignored
 
 A mention that is not one the role would handle SHALL take the ignored path: the source posts
@@ -197,6 +202,20 @@ on an open seat-file pull request. It SHALL also take that path once every read 
   and no longer reads it, and the cycle's report names it
 - **AND** whether the edit also stops work on the item is for `work-claiming` to say
 
+#### Scenario: A waiting mention edited into a go-ahead is released
+
+- **WHEN** a mention waits, a stop was already in force on its item when the mention was posted, and
+  its author edits the mention into a go-ahead
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, hands nothing on, and no
+  longer reads it, and the cycle's report names it
+
+#### Scenario: A waiting mention whose pull request gains a seat file is released
+
+- **WHEN** a mention waits on an open pull request in the lore store, and a later push makes that pull
+  request change a seat file
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, hands nothing on, and no
+  longer reads it, and the cycle's report names it
+
 ### Requirement: A waiting mention is read by its id
 
 Each cycle, the mentions source SHALL read by id each waiting mention, and choose its path under
@@ -251,18 +270,33 @@ until that requirement lets the watermark pass.
   which mentions it may record on the state branch, as *A cycle that cannot read its lore store's
   visibility leaves every mention untouched* says
 
+### Requirement: A cycle that cannot read the deferrals takes up no mention
+
+In a cycle that fails as `work-triage`'s *A failed read of the record of deferrals fails the cycle*
+says, every mention SHALL take the untouched path, as *A cycle that cannot read its lore store's
+visibility leaves every mention untouched* describes it. The watermark SHALL then stay where it was,
+an exception to *The mentions source keeps a watermark of its own*.
+
+#### Scenario: A mention made before a failed cycle is found by the next
+
+- **WHEN** a cycle fails because GitHub answers its request for the record of deferrals with a server
+  error, and someone with write access mentioned the Igor shortly before that cycle
+- **THEN** the failed cycle hands on no mention, and the next cycle that can read the record lists
+  that person's mention
+
 ### Requirement: The mentions source's timings are fixed in code
 
 The mentions source's 150-second margin below its watermark, its release of a waiting mention
-after 24 hours of failed reads and its 30-day look-back when it has no watermark SHALL be fixed in
-code, and no role file or other configuration SHALL set them, an exception to `role-config`'s
+after 24 hours of failed reads, and its 30-day look-back, both when it has no watermark and when a
+repository joins its reads, SHALL be fixed in code, and no role file or other configuration SHALL set them, an exception to `role-config`'s
 *Timing values are configurable with stated defaults*.
 
 #### Scenario: A role cannot change the mentions source's timing
 
 - **WHEN** a role file sets every interval it can
 - **THEN** the mentions source still reads from 150 seconds below its watermark, releases a
-  waiting mention after 24 hours of failed reads and looks back 30 days
+  waiting mention after 24 hours of failed reads, and looks back 30 days with no watermark and at
+  most 30 days in a repository that joins its reads
 
 ### Requirement: A cycle that cannot read its lore store's visibility leaves every mention untouched
 
@@ -601,10 +635,9 @@ What ended an answer-only run SHALL decide what it posts and its mention's state
 
 #### Scenario: A removed seat file leaves the mention waiting
 
-- **WHEN** a pull of the lore checkout removes the file of the seat an answer-only run is using, and
-  the process ends the run's worker
-- **THEN** the run posts nothing, an exception to the handoff of `seat-budget`'s *A removed seat file
-  always takes effect*, since the run holds no claim to give back
+- **WHEN** an answer-only run's worker is ended because the file of the seat it was using was removed
+- **THEN** the run posts no handoff, since it holds no claim to give back, and no failure reply,
+  since a new run will answer the mention
 - **AND** its row records the mention waiting, and a new run answers the mention once the role has a
   seat it can spend
 
@@ -752,7 +785,14 @@ just before posting* says.
 
 - **WHEN** someone stops the Igor on an item, and a person with write access then mentions it
   there before the role's cooldown after a stop ends
-- **THEN** the Igor answers once the item is eligible again, not before
+- **THEN** the Igor answers once a go-ahead lifts the stop or the cooldown ends, not before
+
+#### Scenario: A stop drafted in a review counts from its submission
+
+- **WHEN** a person drafts a line comment that stops the Igor, submits its review two hours later, and
+  someone with write access then mentions the Igor on the pull request, where the role's cooldown
+  after a stop is one hour
+- **THEN** the cooldown runs from the submission, so the mention is held until an hour after it
 
 ### Requirement: An answer-only run reads for a stop once, just before posting
 
@@ -841,9 +881,8 @@ causes.
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
-Where a held mention's author has write access, and *What each wait reply says* gives a reply for the
-cause the mention is held for, the source SHALL post that reply, linking the mention, once for each
-such cause.
+Where *What each wait reply says* gives a reply for the cause a mention is held for, the source
+SHALL post that reply, linking the mention, once for each such cause.
 
 #### Scenario: The hour a seat is back is given
 
@@ -1111,6 +1150,12 @@ names its own `web-flow` account as committer of the commits the App makes throu
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
 
+#### Scenario: A commit whose author's access cannot be read runs no commands
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork, and the read of the
+  write access of one of its commits' authors fails
+- **THEN** the run executes none of the role's `commands`
+
 #### Scenario: Commands may run on the Igor's own pushed commits
 
 - **WHEN** a run answers a mention on a pull request whose commits the role's App authored through
@@ -1154,10 +1199,10 @@ organization membership SHALL NOT stand in for it.
 ### Requirement: An answer-only run gets comments as item-comments says
 
 An answer-only run's worker SHALL get its item's comments as `item-comments` gives them to a run's
-worker, except that they SHALL be those read in the cycle that handed the mention to the run, and a
-handoff or an answer to one SHALL be neither marked nor given room before newer comments. The
-mention SHALL NOT be among them: the worker SHALL get its words separately, cut to their first 8,000
-characters. Where they are cut, the worker SHALL be told so and given a link to the whole.
+worker, except that they SHALL be those read in the cycle that handed the mention to the run. A
+handoff, an Igor's question on why its pull request was closed, and an answer to either SHALL be
+neither marked nor given room before newer comments. The mention SHALL NOT be among them: the worker
+SHALL get its words separately, cut to 8,000 characters, and SHALL be told of a cut and given its link.
 
 #### Scenario: A question about an earlier comment is answered from it
 
@@ -1177,6 +1222,13 @@ characters. Where they are cut, the worker SHALL be told so and given a link to 
   and this run does none
 - **AND** neither is given room before newer comments, an exception to the order in
   `item-comments`' *A prompt holds at most 8,000 characters of comments*
+
+#### Scenario: A stranger's comment after a handoff is given to the run
+
+- **WHEN** an Igor handed an item back, someone without write access then comments there, and someone
+  with write access mentions the Igor on the item
+- **THEN** the run's worker is given the stranger's comment, though that person can't answer the
+  handoff
 
 #### Scenario: The comments are not read again for the prompt
 
@@ -1475,6 +1527,13 @@ held as *A held mention is held for the highest-ranked of its causes* holds it.
 - **THEN** the other person's mention is answered
 - **AND** the first person's next mention waits, is told so once, and is answered once their part
   allows
+
+#### Scenario: A requester share with no conversation share is a part of the budget share
+
+- **WHEN** a role sets `requester_share: 0.25` and `budget_share: 0.4`, and neither it nor any base it
+  extends sets `conversation_share`
+- **THEN** no run answering a person's mention starts on a seat where runs answering that person have
+  used 0.1 of the seat's window, since an unset `conversation_share` allows all the role may use there
 
 #### Scenario: An unset requester share leaves only the conversation share
 

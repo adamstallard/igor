@@ -74,8 +74,8 @@ mention's text.
 ### Requirement: A mention's `updatedAt` is when its text last changed
 
 A mention's candidate SHALL carry as its `updatedAt` the time its text last changed, not its
-item's: for a comment or a line comment, its `updated_at`; for a review or an item's body, GraphQL's
-`lastEditedAt`, or, if never edited, the time the review was submitted or the item was created.
+item's: for a comment or a line comment, its `updated_at`; for a review, the later of its submission
+and GraphQL's `lastEditedAt`; for an item's body, `lastEditedAt`, or, if never edited, the item's creation.
 
 #### Scenario: A mention's candidate carries its own time
 
@@ -86,6 +86,17 @@ item's: for a comment or a line comment, its `updated_at`; for a review or an it
 
 - **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
 - **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
+
+#### Scenario: A review edited before it was submitted carries its submission time
+
+- **WHEN** a review mentioning the Igor was last edited as a draft at 09:50 and submitted at 10:00
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
+#### Scenario: A line comment drafted before its review carries the submission time
+
+- **WHEN** a line comment mentioning the Igor was drafted at 10:14, its review was submitted at
+  10:24, and GitHub then set the comment's `updated_at` to 10:24
+- **THEN** the mention's candidate has 10:24 as its `updatedAt`
 
 #### Scenario: A mention in a body never edited carries its item's creation time
 
@@ -133,8 +144,9 @@ SHALL NOT count.
 
 #### Scenario: A quoted or code mention is not a mention
 
-- **WHEN** a person comments a line opening `> @acme-backend fix this`, or writes
-  `` `@acme-backend` `` while explaining how to ask it
+- **WHEN** a person comments a line opening `> @acme-backend fix this`, writes `` `@acme-backend` ``
+  while explaining how to ask the Igor for something, or posts the link
+  `https://example.com/@acme-backend`
 - **THEN** the adapter does not return the item for that comment
 
 #### Scenario: A longer name is not a mention
@@ -171,10 +183,8 @@ read the surface answers by saying the party's account does not exist SHALL repo
 
 No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it
 opens, SHALL notify anybody. On GitHub the adapter SHALL first decode outside code each HTML entity
-GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@` outside code, a package
-scope included, except one inside a URL or right after a letter, digit or `_`, as in
-`git@github.com`, leaving `@` in code as written and writing U+200B where unsure whether an `@` is
-in code or a URL.
+GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@`, a package scope in prose
+included, except those that *At signs left as written* names.
 
 #### Scenario: A copied mention notifies nobody
 
@@ -213,11 +223,6 @@ in code or a URL.
 - **WHEN** text the adapter posts holds a backtick, a blank line, `@alice` and another backtick
 - **THEN** nobody is notified, since a code span does not cross a blank line
 
-#### Scenario: Code keeps its at sign
-
-- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
-- **THEN** the `@` is written unchanged, so the command can be copied as it stands
-
 #### Scenario: A package scope in prose gets a zero-width space
 
 - **WHEN** text the adapter posts names `@types/node` outside code
@@ -229,8 +234,36 @@ in code or a URL.
 - **WHEN** text the adapter posts holds `cc.@alice` and `x-@alice`
 - **THEN** U+200B follows each `@`, and Alice is not notified
 
+#### Scenario: A mention in underscore italics notifies nobody
+
+- **WHEN** text the adapter posts holds `_@alice_`
+- **THEN** U+200B follows the `@`, since GitHub reads the underscores as italics and would mention
+  `alice`
+
+#### Scenario: A mention right after an email address notifies nobody
+
+- **WHEN** text the adapter posts holds `foo@bar.com@alice`
+- **THEN** U+200B follows the second `@` and not the first, since GitHub links `foo@bar.com` and
+  would mention `alice` after it
+
 #### Scenario: An identifier keeps its at sign
 
-- **WHEN** text the adapter posts holds `git@github.com:acme/web.git` and
-  `https://example.com/@alice`
-- **THEN** the `@` in each is written unchanged, so each can be copied as it stands
+- **WHEN** text the adapter posts holds `git@github.com:acme/web.git`
+- **THEN** the `@` is written unchanged, so the address can be copied as it stands
+
+### Requirement: At signs left as written
+
+In a reply or issue it posts on GitHub, a tracker adapter SHALL leave as written an `@` in code, one
+in a URL, and one right after a letter or digit with no other `@` between it and the space
+before it, as in `git@github.com`. Where it is unsure whether an `@` is in code or a URL, it SHALL
+write U+200B after it.
+
+#### Scenario: Code keeps its at sign
+
+- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
+- **THEN** the `@` is written unchanged, so the command can be copied as it stands
+
+#### Scenario: A URL keeps its at sign
+
+- **WHEN** text the adapter posts holds `https://example.com/@alice` in a sentence
+- **THEN** the `@` is written unchanged, so the link still leads there, and nobody is notified

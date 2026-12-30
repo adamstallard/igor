@@ -1,10 +1,12 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import { notifyingNobody } from './github-text.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
   AdapterError,
   type Artifact,
   type ArtifactRequest,
+  type Attempt,
   type Candidate,
   type CatchUp,
   type CatchUpRequest,
@@ -12,6 +14,7 @@ import {
   type CodeHost,
   type Comment,
   daysSince,
+  type Edit,
   extractPaths,
   type HolderSetting,
   type InFlight,
@@ -25,6 +28,7 @@ import {
   commitOnBranch,
   createBranchWithFiles,
   defaultBranch,
+  mayWrite,
   mergeIntoBranch,
   openPullRequest,
   requestReviewers,
@@ -36,30 +40,12 @@ import {
  * out whether work is in flight — which is the cost shape the whole three-stage triage exists
  * to avoid, paid before triage even starts.
  */
-const SEARCH = `
-query($q: String!, $n: Int!, $after: String) {
-  search(query: $q, type: ISSUE, first: $n, after: $after) {
-    pageInfo { hasNextPage endCursor }
-    nodes {
-      ... on Issue {
-        number
-        url
-        title
-        body
-        state
-        createdAt
-        updatedAt
-        author { __typename login }
-        labels(first: 50) { nodes { name } }
-        assignees(first: 10) { nodes { login } }
-        timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 20) {
-          nodes {
-            ... on CrossReferencedEvent { source { ...pr } }
-            ... on ConnectedEvent { subject { ...pr } }
-          }
-        }
-      }
-    }
+const LINK_FIELDS = `
+fragment links on IssueTimelineItemsConnection {
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    ... on CrossReferencedEvent { isCrossRepository source { ...pr } }
+    ... on ConnectedEvent { isCrossRepository subject { ...pr } }
   }
 }
 
@@ -67,6 +53,8 @@ fragment pr on PullRequest {
   number
   url
   state
+  createdAt
+  closedAt
   isDraft
   mergeable
   headRefName
@@ -74,10 +62,103 @@ fragment pr on PullRequest {
   author { __typename login }
 }`
 
+const ISSUE_FIELDS = `
+fragment issue on Issue {
+  number
+  url
+  title
+  body
+  state
+  createdAt
+  updatedAt
+  author { __typename login }
+  labels(first: 50) { nodes { name } }
+  assignees(first: 10) { nodes { login } }
+  timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 20) { ...links }
+}
+${LINK_FIELDS}`
+
+const SEARCH = `
+query($q: String!, $n: Int!, $after: String) {
+  search(query: $q, type: ISSUE, first: $n, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on Issue {
+        ...issue
+        repository { nameWithOwner }
+      }
+    }
+  }
+}
+${ISSUE_FIELDS}`
+
+const READ = `
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { ...issue } }
+}
+${ISSUE_FIELDS}`
+
+/** The rest of an item's links to pull requests, past the first page that the queries above read. */
+const LINKS = `
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      timelineItems(itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT], first: 100, after: $after) { ...links }
+    }
+  }
+}
+${LINK_FIELDS}`
+
+/** An item's edits. The body's come newest first; the other events come oldest first. */
+const EDITS = `
+query($owner: String!, $name: String!, $number: Int!, $since: DateTime!, $bodyAfter: String, $eventsAfter: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      userContentEdits(first: 50, after: $bodyAfter) {
+        pageInfo { hasNextPage endCursor }
+        nodes { editedAt editor { __typename login } }
+      }
+      timelineItems(
+        itemTypes: [RENAMED_TITLE_EVENT, LABELED_EVENT, UNLABELED_EVENT, ASSIGNED_EVENT, UNASSIGNED_EVENT]
+        since: $since, first: 100, after: $eventsAfter
+      ) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          __typename
+          ... on RenamedTitleEvent { createdAt actor { __typename login } }
+          ... on LabeledEvent { createdAt actor { __typename login } label { name } }
+          ... on UnlabeledEvent { createdAt actor { __typename login } label { name } }
+          ... on AssignedEvent { createdAt actor { __typename login } }
+          ... on UnassignedEvent { createdAt actor { __typename login } }
+        }
+      }
+    }
+  }
+}`
+
+interface Page {
+  hasNextPage: boolean
+  endCursor: string | null
+}
+
+interface RawEdits {
+  repository: {
+    issue: {
+      userContentEdits: { pageInfo: Page; nodes: ({ editedAt: string; editor: Actor | null } | null)[] } | null
+      timelineItems: {
+        pageInfo: Page
+        nodes: ({ __typename: string; createdAt: string; actor: Actor | null; label?: { name: string } } | null)[]
+      }
+    } | null
+  } | null
+}
+
 interface RawPr {
   number: number
   url: string
   state: 'OPEN' | 'CLOSED' | 'MERGED'
+  createdAt: string
+  closedAt?: string | null
   isDraft: boolean
   /** Computed asynchronously, so `UNKNOWN` — or nothing at all — is the ordinary first answer. */
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null
@@ -115,13 +196,47 @@ export interface RawIssue {
   author: Actor | null
   labels: { nodes: { name: string }[] }
   assignees: { nodes: { login: string }[] }
-  timelineItems: { nodes: ({ source?: RawPr | null; subject?: RawPr | null } | null)[] }
+  timelineItems: Links
+  repository?: { nameWithOwner: string }
+}
+
+interface Links {
+  pageInfo?: Page
+  nodes: ({ isCrossRepository?: boolean; source?: RawPr | null; subject?: RawPr | null } | null)[]
+}
+
+/**
+ * The pull requests in the item's own repository that refer to it, each once.
+ *
+ * Only an event whose `isCrossRepository` is false counts. A pull request in another repository can
+ * mention this item, and can be for the issue there that has the same number, so its branch name
+ * would match this item too. The Igor would then ask on this item why that pull request was closed,
+ * which would name the other repository, and that may be private.
+ */
+function attemptsFrom(issue: RawIssue): Attempt[] {
+  const found = new Map<number, Attempt>()
+  for (const node of issue.timelineItems.nodes) {
+    const pr = node?.source ?? node?.subject
+    if (!pr || typeof pr.number !== 'number' || node?.isCrossRepository !== false) continue
+    found.set(pr.number, {
+      ref: `#${pr.number}`, number: pr.number, url: pr.url, author: loginOf(pr.author), branch: pr.headRefName ?? '',
+      state: pr.state === 'OPEN' ? 'open' : pr.state === 'MERGED' ? 'merged' : 'closed',
+      ...(pr.state !== 'OPEN' && pr.closedAt ? { closedAt: pr.closedAt } : {}),
+    })
+  }
+  return [...found.values()]
 }
 
 /**
  * Only an **open** pull request is work in flight. A merged one means the work is done and a
  * closed one means it was abandoned; treating either as in-flight would make an Igor skip
  * every issue that was ever attempted.
+ *
+ * A pull request in another repository counts too, since the item's work can be done there. This
+ * function reports its mergeability as `unknown`, whatever GitHub said. Where the Igor's own pull
+ * request is reported as `conflicting`, `catchUpItem` merges the base branch into the pull request's
+ * branch, and looks for both in the item's own repository. There, a branch of that name would be
+ * another one.
  */
 function inFlightFrom(issue: RawIssue): InFlight | undefined {
   for (const node of issue.timelineItems.nodes) {
@@ -134,10 +249,11 @@ function inFlightFrom(issue: RawIssue): InFlight | undefined {
         ref: `#${pr.number}`,
         url: pr.url,
         draft: pr.isDraft,
+        createdAt: pr.createdAt,
         author: loginOf(pr.author),
         // An artifact whose branch or base did not come back is unknown however it reported
         // its mergeability: acting on one means merging into a branch named by nothing.
-        mergeable: branch === '' || base === '' ? 'unknown' : mergeabilityFrom(pr.mergeable),
+        mergeable: branch === '' || base === '' || node?.isCrossRepository !== false ? 'unknown' : mergeabilityFrom(pr.mergeable),
         branch,
         base,
       }
@@ -179,7 +295,14 @@ export function normalizeIssue(repo: string, issue: RawIssue, now: number = Date
     ageDays: daysSince(issue.createdAt, now),
     idleDays: daysSince(issue.updatedAt, now),
     ...(inFlight === undefined ? {} : { inFlight }),
+    attempts: attemptsFrom(issue),
   }
+}
+
+/** The variables by which the queries for one issue name it. */
+function numberOf(item: Pick<Candidate, 'repo' | 'native'>): { owner: string; name: string; number: number } {
+  const [owner = '', name = ''] = item.repo.split('/')
+  return { owner, name, number: Number(item.native) }
 }
 
 interface SearchResult {
@@ -203,8 +326,9 @@ const MAX_PAGES = Math.ceil(1000 / MIN_PAGE_SIZE)
 
 export interface RawComment {
   body: string | null
-  user: { login: string } | null
+  user: { login: string; type?: string; id?: number } | null
   created_at: string
+  html_url?: string
 }
 
 /** Every label naming an Igor starts with this; the rest of it is the Igor's role. */
@@ -354,7 +478,7 @@ export function labelVerdictFrom(
   return stop?.liftedAt === undefined ? { status: 'held' } : { status: 'held', liftedAt: stop!.liftedAt }
 }
 
-const isSelf = (actor: { id: number; type?: string }, self: Pick<ClaimSelf, 'accountId'>): boolean =>
+export const isSelf = (actor: { id: number; type?: string }, self: Pick<ClaimSelf, 'accountId'>): boolean =>
   actor.type === 'Bot' && actor.id === self.accountId
 
 /**
@@ -366,7 +490,11 @@ export function commentsFrom(raw: readonly RawComment[] | null | undefined, acco
   return (raw ?? []).map((c) => {
     const body = c.body ?? ''
     const own = Object.fromEntries(namesToResolve(body).flatMap((name) => (name in accounts ? [[name, accounts[name]!]] : [])))
-    return { author: c.user?.login ?? '', at: c.created_at, body, accounts: own }
+    return {
+      author: c.user?.login ?? '', at: c.created_at, body, accounts: own,
+      ...(c.html_url === undefined ? {} : { link: c.html_url }),
+      ...(c.user?.type === 'Bot' ? { bot: true as const } : {}),
+    }
   })
 }
 
@@ -393,7 +521,8 @@ export class GitHubTracker implements Tracker {
     this.holder = `${HOLDER_PREFIX}${self.role ?? ''}`
   }
 
-  private claimSelf(): ClaimSelf {
+  /** This Igor's label and its App's bot account. Throws where the tracker was built without them. */
+  claimSelf(): ClaimSelf {
     const account = this.self.account
     if (account === undefined || this.self.role === undefined) {
       throw new AdapterError('this tracker was built without the role and App bot account it claims as')
@@ -419,11 +548,112 @@ export class GitHubTracker implements Tracker {
    * live and where evaluation is free.
    */
   async search(source: Source): Promise<Candidate[]> {
-    const q = `repo:${source.repo} ${source.query}`.trim()
+    const now = Date.now()
+    const found = await this.searched(`repo:${source.repo} ${source.query}`.trim())
     const out: Candidate[] = []
+    for (const issue of found) out.push(normalizeIssue(source.repo, await this.linked(source.repo, issue), now))
+    return out
+  }
+
+  /**
+   * One search over every repository, for issues that the App has commented on. It also returns public
+   * issues in repositories where the App can post nothing, so each result is checked against the
+   * repositories its installation covers.
+   */
+  async commented(repos: readonly string[]): Promise<Candidate[]> {
+    const slug = this.claimSelf().login.replace(/\[bot\]$/, '')
+    const now = Date.now()
+    const found = await this.searched(`is:issue is:open archived:false commenter:app/${slug}`)
+    if (found.length === 0) return []
+    const covered = await this.covered()
+    const spelled = new Map(repos.map((r) => [r.toLowerCase(), r]))
+    const out: Candidate[] = []
+    for (const issue of found) {
+      const name = issue.repository?.nameWithOwner
+      if (name === undefined || !covered.has(name.toLowerCase())) continue
+      const repo = spelled.get(name.toLowerCase()) ?? name
+      out.push(normalizeIssue(repo, await this.linked(repo, issue), now))
+    }
+    return out
+  }
+
+  /** The repositories the App's installation covers, in lower case. */
+  async covered(): Promise<Set<string>> {
+    const pages = await gh<{ repositories: { full_name: string }[] }[] | null>([
+      'api', 'installation/repositories?per_page=100', '--paginate', '--slurp',
+    ])
+    return new Set((pages ?? []).flatMap((p) => p.repositories.map((r) => r.full_name.toLowerCase())))
+  }
+
+  async read(candidate: Candidate): Promise<Candidate> {
+    const data = await ghGraphql<{ repository: { issue: RawIssue | null } | null }>(READ, numberOf(candidate))
+    const issue = data.repository?.issue
+    if (!issue) throw new AdapterError(`${candidate.id} could not be read`)
+    return normalizeIssue(candidate.repo, await this.linked(candidate.repo, issue))
+  }
+
+  /**
+   * The issue with every page of its links, since a pull request on a later page counts as much as
+   * one on the first. The queries above read the first 20 links, and each further 100 are a request.
+   */
+  private async linked(repo: string, issue: RawIssue): Promise<RawIssue> {
+    const nodes = [...issue.timelineItems.nodes]
+    let page = issue.timelineItems.pageInfo
+    while (page?.hasNextPage === true) {
+      const data: { repository: { issue: { timelineItems: Links } | null } | null } = await ghGraphql(LINKS, {
+        ...numberOf({ repo, native: String(issue.number) }), after: page.endCursor,
+      })
+      const links = data.repository?.issue?.timelineItems
+      if (links === undefined) throw new AdapterError(`the pull requests of ${repo}#${issue.number} could not be read`)
+      nodes.push(...links.nodes)
+      page = links.pageInfo
+    }
+    return { ...issue, timelineItems: { nodes } }
+  }
+
+  /**
+   * The body's edits are in GraphQL alone. The oldest entry there is the text the item was opened
+   * with, by its author, and is no edit.
+   */
+  async editsSince(candidate: Candidate, since: string): Promise<Edit[]> {
+    const floor = Date.parse(since)
+    const edits: Edit[] = []
+    const by = (actor: Actor | null): Pick<Edit, 'login' | 'bot'> =>
+      actor === null ? {} : { login: loginOf(actor), ...(actor.__typename === 'Bot' ? { bot: true as const } : {}) }
+    let bodyAfter: string | null = null
+    let eventsAfter: string | null = null
+    for (let body = true, events = true; body || events; ) {
+      const data: RawEdits = await ghGraphql(EDITS, { ...numberOf(candidate), since, bodyAfter, eventsAfter })
+      const issue = data.repository?.issue
+      if (!issue) throw new AdapterError(`the edits of ${candidate.id} could not be read`)
+      if (body) {
+        const nodes = issue.userContentEdits?.nodes ?? []
+        const more = issue.userContentEdits?.pageInfo.hasNextPage === true
+        for (const e of more ? nodes : nodes.slice(0, -1)) if (e !== null) edits.push({ at: e.editedAt, ...by(e.editor) })
+        const oldest = nodes.at(-1)
+        // Newest first, so a page that reaches back past `since` is the last one needed.
+        body = more && !(oldest != null && Date.parse(oldest.editedAt) < floor)
+        bodyAfter = issue.userContentEdits?.pageInfo.endCursor ?? bodyAfter
+      }
+      if (events) {
+        for (const e of issue.timelineItems.nodes) {
+          if (e === null) continue
+          const labelled = e.label === undefined ? {} : { label: e.label.name, added: e.__typename === 'LabeledEvent' }
+          edits.push({ at: e.createdAt, ...by(e.actor), ...labelled })
+        }
+        events = issue.timelineItems.pageInfo.hasNextPage
+        eventsAfter = issue.timelineItems.pageInfo.endCursor ?? eventsAfter
+      }
+    }
+    // The sort is stable, so two events in one second keep the order GitHub gave them.
+    return edits.filter((e) => !(Date.parse(e.at) < floor)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  }
+
+  /** Every page of a search. `MAX_PAGES` covers GitHub's limit of 1,000 results at the smallest page size too. */
+  private async searched(q: string): Promise<RawIssue[]> {
+    const out: RawIssue[] = []
     let after: string | undefined
     let size = PAGE_SIZE
-    const now = Date.now()
 
     for (let page = 0; page < MAX_PAGES; page++) {
       let data: SearchResult
@@ -444,7 +674,7 @@ export class GitHubTracker implements Tracker {
 
       for (const node of data.search.nodes) {
         // Search over type ISSUE returns pull requests too; they arrive as empty selections.
-        if (node && typeof node.number === 'number') out.push(normalizeIssue(source.repo, node, now))
+        if (node && typeof node.number === 'number') out.push(node)
       }
       if (!data.search.pageInfo.hasNextPage) return out
       after = data.search.pageInfo.endCursor
@@ -553,7 +783,10 @@ export class GitHubTracker implements Tracker {
     const removed = latestLabelEvent(events, 'unlabeled', self.holder)
     if (added === undefined || (removed !== undefined && removed.id > added.id)) return undefined
     if (added.actor == null) return undefined
-    return { self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at }
+    return {
+      self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at,
+      ...(added.actor.type === 'Bot' ? { bot: true as const } : {}),
+    }
   }
 
   async directed(repo: string): Promise<Candidate[]> {
@@ -561,12 +794,16 @@ export class GitHubTracker implements Tracker {
     return this.search({ tracker: this.name, repo, query: `is:issue is:open label:"${holder}"` })
   }
 
-  async commentsSince(candidate: Candidate, since: string): Promise<Comment[]> {
+  async commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]> {
     const raw = await ghPaginated<RawComment>([
       'api',
       `repos/${candidate.repo}/issues/${candidate.native}/comments?since=${encodeURIComponent(since)}&per_page=100`,
     ])
-    return commentsFrom(raw, await this.accountsIn((raw ?? []).map((c) => c.body ?? '')))
+    // Written as a negated `<`, so a comment whose time cannot be read has its names resolved: the
+    // stop gate counts such a comment as inside its window.
+    const floor = namesFrom === undefined ? NaN : Date.parse(namesFrom)
+    const asked = (raw ?? []).filter((c) => !(Date.parse(c.created_at) < floor))
+    return commentsFrom(raw, await this.accountsIn(asked.map((c) => c.body ?? '')))
   }
 
   async report(candidate: Candidate, message: string): Promise<string | undefined> {
@@ -603,6 +840,10 @@ export class GitHubTracker implements Tracker {
     return !(await this.labels(candidate)).includes(holder)
   }
 
+  async mayWrite(repo: string, login: string): Promise<boolean> {
+    return mayWrite(repo, login)
+  }
+
   /**
    * Searches descriptions for the link, then keeps only issues that carry it whole: search
    * matches words, and a link's words appear in links to other messages too. Whole means not
@@ -617,7 +858,7 @@ export class GitHubTracker implements Tracker {
   async createIssue(repo: string, title: string, body: string): Promise<string> {
     const created = await gh<{ html_url?: string }>(
       ['api', `repos/${repo}/issues`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ title, body }),
+      JSON.stringify({ title: notifyingNobody(title), body: notifyingNobody(body) }),
     )
     if (typeof created?.html_url !== 'string') throw new AdapterError(`GitHub did not say where the issue in ${repo} is`)
     return created.html_url
@@ -674,17 +915,19 @@ export class GitHubCodeHost implements CodeHost {
     // worker's run, and a removal of a path the base tree no longer holds is refused with
     // `422 GitRPC::BadObjectState` — the whole request, so nothing publishes.
     const baseSha = request.baseSha ?? (await branchSha(request.repo, base))
-    await createBranchWithFiles(
+    const { branch } = await createBranchWithFiles(
       request.repo,
       request.branch,
       baseSha,
       request.files,
       request.deletions,
       request.title,
+      { numbered: true },
     )
+    request.onBranch?.(branch)
     const pr = await openPullRequest(
       request.repo,
-      request.branch,
+      branch,
       base,
       request.title,
       request.body,

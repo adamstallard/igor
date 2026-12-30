@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { Config } from './config.js'
-import type { Role } from './role.js'
+import { answeringOff, type Role } from './role.js'
 import type { Gate } from './budget.js'
 import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
@@ -88,6 +88,9 @@ export async function wire(
       // A reporter that cannot write is not a reason to stop, and there is nowhere to say so.
     }
   }
+
+  const off = answeringOff(role)
+  if (off !== undefined) out.say(off)
 
   // Before the first cycle, because exit is the path that does not run.
   await sweepAbandonedTrees(out, sweep).catch(warnOnly('could not sweep abandoned trees'))

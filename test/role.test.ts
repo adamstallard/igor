@@ -101,6 +101,64 @@ describe('monotonic — permissions may only be restricted', () => {
   })
 })
 
+describe('the shares a role may spend on answering mentions', () => {
+  const load = (org: string, fe: string) =>
+    resolveRole(store({ org: `allow: [comment]\n${org}`, fe: `sources: []\n${fe}` }), 'fe').role
+
+  // @scenario directed-interaction: A role may declare a conversation share
+  // @scenario directed-interaction: A role may declare a requester share
+  it('loads each share a role declares, and leaves it unset where none does', () => {
+    expect(load('', 'conversation_share: 0.2\n').conversationShare).toBe(0.2)
+    expect(load('', 'requester_share: 0.25\n').requesterShare).toBe(0.25)
+    expect(load('', '')).not.toHaveProperty('conversationShare')
+    expect(load('', '')).not.toHaveProperty('requesterShare')
+  })
+
+  it('lets a role keep or lower what it inherits', () => {
+    expect(load('conversation_share: 0.4\nrequester_share: 0.5\n', '')).toMatchObject({ conversationShare: 0.4, requesterShare: 0.5 })
+    expect(load('conversation_share: 0.4\nrequester_share: 0.5\n', 'conversation_share: 0.1\nrequester_share: 0.2\n'))
+      .toMatchObject({ conversationShare: 0.1, requesterShare: 0.2 })
+    expect(load('conversation_share: 0.4\n', 'conversation_share: 0.4\n')).toMatchObject({ conversationShare: 0.4 })
+  })
+
+  // @scenario directed-interaction: A conversation share cannot exceed what is inherited
+  // @scenario directed-interaction: A requester share cannot exceed what is inherited
+  it('refuses a role that raises what it inherits', () => {
+    expect(() => load('conversation_share: 0.1\n', 'conversation_share: 0.3\n')).toThrow(/raises conversation_share to 0.3 above the inherited 0.1/)
+    expect(() => load('conversation_share: 0\n', 'conversation_share: 0.3\n')).toThrow(/raises conversation_share/)
+    expect(() => load('requester_share: 0.25\n', 'requester_share: 0.5\n')).toThrow(/raises requester_share to 0.5 above the inherited 0.25/)
+  })
+
+  it.each([
+    // @scenario directed-interaction: A requester share of 0 is refused
+    ['requester_share', '0'],
+    // @scenario directed-interaction: A requester share above 1 is refused
+    ['requester_share', '2'],
+    ['requester_share', '.nan'],
+    // @scenario directed-interaction: A share above 1 is refused
+    ['conversation_share', '1.5'],
+    ['conversation_share', '-0.1'],
+    ['conversation_share', '"half"'],
+    ['budget_share', '0'],
+  ])('refuses %s: %s, naming the value, on the role or on its base', (key, value) => {
+    const shown = value === '.nan' ? 'NaN' : value
+    expect(() => load('', `${key}: ${value}\n`)).toThrow(`${key} must be a number`)
+    expect(() => load('', `${key}: ${value}\n`)).toThrow(`not ${shown}`)
+    expect(() => load(`${key}: ${value}\n`, '')).toThrow(`org.${key} must be a number`)
+  })
+
+  it('takes 1, and a conversation share of 0', () => {
+    expect(load('', 'conversation_share: 1\nrequester_share: 1\n')).toMatchObject({ conversationShare: 1, requesterShare: 1 })
+    expect(load('', 'conversation_share: 0\n').conversationShare).toBe(0)
+  })
+
+  it('names the level each share came from', () => {
+    const text = explainRole(resolveRole(store({ org: 'allow: [comment]\nconversation_share: 0.4\n', fe: 'requester_share: 0.5\n' }), 'fe'))
+    expect(text).toMatch(/conversation_share: +0.4 +\[org\]/)
+    expect(text).toMatch(/requester_share: +0.5 +\[fe\]/)
+  })
+})
+
 describe('override — the most specific level wins', () => {
   it('replaces a setting rather than merging it', () => {
     const dir = store({
@@ -366,6 +424,8 @@ describe('a role file refuses a key nobody reads', () => {
         'allow: [comment]',
         'commands: []',
         'budget_share: 0.4',
+        'conversation_share: 0.2',
+        'requester_share: 0.5',
         'reviewers: [sarah]',
         'settle_seconds: 5',
         'cooldown_minutes: 30',

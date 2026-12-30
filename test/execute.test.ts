@@ -168,6 +168,7 @@ function fakeTracker(opts: { releaseLeavesHolder?: boolean } = {}) {
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
+    mayWrite: async () => true, commented: async () => [], read: async (c) => c, editsSince: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
     identity: async () => 'igor-bot',
@@ -340,6 +341,7 @@ describe('what a worker is told about undoing the base', () => {
     ref: '#42',
     url: 'https://example.test/42',
     draft: false,
+    createdAt: '2026-12-01T00:00:00Z',
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: 'igor/triage/7-timestamps',
@@ -438,6 +440,7 @@ describe('the conflict a worker is handed when one side deleted the file', () =>
     ref: '#42',
     url: 'https://example.test/42',
     draft: false,
+    createdAt: '2026-12-01T00:00:00Z',
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: 'igor/triage/7-timestamps',
@@ -625,6 +628,20 @@ describe('the pull request and the ledger point at one transcript', () => {
     expect(typeof recorded).toBe('string')
     expect(seen[0]?.body).toContain(recorded as string)
     expect(ledger.files).toEqual([recorded])
+  })
+
+  // @scenario directed-interaction: An answer-only run's row names its mention
+  it('records an answer to a mention, in a transcript of its own, and only a stopped run as stopped', async () => {
+    const { item, result } = await run({}, { worker: verbose })
+    const mention = { id: 'comment:9', link: 'https://github.com/o/r/issues/1#issuecomment-9', state: 'answered' as const }
+    await recordExecution('acme/lore', item, role(), result)
+    await recordExecution('acme/lore', item, role(), { ...result, mention, stopped: true })
+    const [worked, answered] = ledger.records
+    expect(worked).not.toHaveProperty('mention')
+    expect(worked).not.toHaveProperty('stopped')
+    expect(answered).toMatchObject({ mention, stopped: true })
+    expect(answered!['transcript']).not.toBe(worked!['transcript'])
+    expect(answered!['transcript']).toContain('comment-9')
   })
 
   it('leaves the cost out of the ledger rather than writing a zero', async () => {
