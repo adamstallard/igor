@@ -443,6 +443,23 @@
   Rejected: measuring against the newest commit a phase-one run's record names, which counted a
   person's pushed files and base merges as implemented.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found base merges and a person's files counted as phase two's work.
+- **Rationale: A resumed item passes the stop gate and the deferral gate.**
+  At the deferral gate, one test decides for everything the Igor does on its own open pull request: only an unanswered handoff that
+  this Igor posted after opening it holds the work (`work-triage`'s *Only a handoff made since the artifact opened holds work on it*). `item-comments` has the same
+  test for bringing that pull request up to date. A handoff from before the pull request says why an earlier run
+  stopped. Where a person had the item worked all the same with `igor run --claim`, whose claim answers no handoff,
+  that old handoff would hold back a killed run's last writes. Another Igor's handoff says why that Igor
+  stopped, and nothing about this one's work. A person who wants the work to wait says stop.
+  Rejected: letting any unanswered handoff hold the work. That needs a second test beside the one for an update. An
+  old handoff would then hold back a killed run's request for review, while a conflict on the same pull request was resolved.
+  Evidence: at commit 7f7c7c33 of [adamstallard/igor#141](https://github.com/adamstallard/igor/pull/141), `catchUpStanding` lets an update through past a verdict, past a handoff from before the pull request and past one that another account posted, [src/answers.ts](https://github.com/adamstallard/igor/blob/7f7c7c33/src/answers.ts)
+- **Rationale: A resume for a read and a late finish pass the item's gates.**
+  At the deferral gate, a review given after a handoff answers it for good (`work-triage`'s *An actionable review answers a handoff*).
+  The review can start a run, and that run's push then makes the review out of date. A run killed after its push
+  leaves its last writes to a late finish, which has to pass the deferral gate. If an out-of-date review no longer answered the handoff, the
+  old handoff would hold those writes back until a person answered it again.
+  Rejected: an answer that lasts only while the review is actionable.
+  Evidence: a lost claim's message defers the item as a handoff does. The model `RunRecord.tla` has a review answer that message for good, and TLC finds that every record closes or waits for an answer to its message, [RunRecord.tla](https://github.com/adamstallard/igor/blob/329adb71/openspec/changes/follow-the-two-gate-workflow/model/RunRecord.tla)
 - **Rationale: A resumed item gets no triage call.**
   Triage's model call decides whether an item is work the role should take. Once a person has
   approved the specification, or asked for the build or the revision, that is decided. After a

@@ -3956,6 +3956,24 @@ directory the loop SHALL keep outside the tree.
 - **THEN** the value is computed by the script installed with the Igor
 - **AND** the planted hook does not run on the loop's commit
 
+### Requirement: `igor run` links spec-check for a two-phase role
+
+Where the directory `skills_dir` names does not exist, #174's *Without the server's directory, igor run loads
+the person's skills* has `igor run` assemble a plugin directory that links some of the person's skills: only those whose script Igor's code runs for every
+role. As an exception, for a two-phase role that directory SHALL also link the person's `spec-check`, where they have it installed.
+
+#### Scenario: The person's spec-check is linked for a two-phase role
+
+- **WHEN** a person starts `igor run` for a two-phase role on a machine where `skills_dir` does not exist, and
+  their `~/.claude/skills` holds `spec-check` and `slack-post`
+- **THEN** the directory the run assembles links `spec-check` and not `slack-post`
+- **AND** the loop runs spec-check's script from that directory
+
+#### Scenario: A one-phase role gets no spec-check
+
+- **WHEN** a person starts `igor run` on the same machine for a role whose `workflow` is `one-phase`
+- **THEN** the directory links neither
+
 ### Requirement: A read that could not be made is retried by a new run
 
 Where a consistency read ends without writing its findings, and no cause of *The cause table

@@ -133,7 +133,7 @@ done on a phase-one pull request under `mention-work`. It is stacked on #141's c
 without merging and asks why. That rule covers a specification's pull request closed that
 way, and a phase-two pull request on a `-build` branch closed that way.
 
-The spec deltas also hold the two behaviours below, for a role that opts in. Each is a separate
+The spec deltas also hold the three behaviours below, for a role that opts in. Each is a separate
 requirement, so that this change's reviewer can strike it alone:
 
 - A change request at phase two is answered the same way, without the phase-one confinement.
@@ -141,6 +141,12 @@ requirement, so that this change's reviewer can strike it alone:
   (an approving review from a person with authority, current and unanswered at the merge), the
   Igor implements it unasked, in a new pull request on a fresh branch. Otherwise the Igor
   defers the item and says on it that a reply of "build" from a person with write access starts the build.
+- Of all handoffs, only some hold back work on the Igor's own open two-phase pull request: those that this Igor posted after it
+  opened the pull request, and that nothing has answered (`work-triage`'s *Only a handoff made since the artifact opened holds work on it*).
+  The work is a revision, phase two, a consistency read or a late finish. So two kinds of
+  unanswered handoff hold none of it back. One is any handoff from before the pull request, such as one that a
+  person passed over by naming the item to `igor run --claim`. The other is a handoff that another Igor posted. A person's stop still holds
+  all of the work back. With this requirement struck, both kinds would hold the work until something answered them.
 
 Explicitly out of scope:
 

@@ -145,7 +145,7 @@ Gives(r) ==   \* the unmade writes the pull request's state still calls for
            [] OTHER -> {}
 
 Waits(r) == /\ pr[rec[r].on].st = "open" /\ rec[r].lost /\ Landed(r)
-            /\ "message" \notin Unmade(r) /\ ~Answered /\ Unmade(r) # {}
+            /\ "message" \notin Unmade(r) /\ ~Answered
 
 (* The handoff has failed for a day too, as on a locked pull request; the  *)
 (* cycle's report then names the writes left.                              *)

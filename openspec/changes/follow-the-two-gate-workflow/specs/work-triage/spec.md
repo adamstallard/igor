@@ -14,10 +14,11 @@ a handed-back item from being worked again.
 
 ### Requirement: An actionable review answers a handoff
 
-Where an item is deferred by a handoff on it and the Igor's own two-phase artifact for it is
-open, a review that `two-phase-workflow` counts as actionable, submitted on that artifact after
-the handoff, SHALL answer that handoff while it stays actionable, whatever *An item handed back is not re-worked until something answers* lists as answers. This
-holds for every handoff that defers the item, whatever failure caused it.
+Where a handoff defers an item, whatever failure caused it, and the Igor's own two-phase artifact for the
+item is open, some reviews on that artifact SHALL answer the handoff, beside the answers that *An item handed back is
+not re-worked until something answers* lists: those that approve or request changes, submitted after the handoff by
+a person with authority (`two-phase-workflow`). A later commit, or the Igor's reply to the
+review, SHALL NOT undo that answer.
 
 #### Scenario: An actionable review answers a handoff
 
@@ -34,6 +35,12 @@ holds for every handoff that defers the item, whatever failure caused it.
 - **THEN** the item passes the deferral gate though nobody replied on the item
 - **AND** phase two starts once the item passes the other gates a resumed item goes through
 
+#### Scenario: A run killed after its push still finishes late
+
+- **WHEN** a person's change request, made after a handoff, starts a revision, and that run is killed after
+  its push, so that the review is no longer current
+- **THEN** the handoff stays answered, and a later cycle makes the writes that the run still owes
+
 #### Scenario: A review from before the handoff does not lift it
 
 - **WHEN** phase two failed and handed the item off with a message on the item, having committed
@@ -43,12 +50,12 @@ holds for every handoff that defers the item, whatever failure caused it.
   edits it, a person hands it to the Igor, or someone submits an actionable review on the
   artifact after the handoff
 
-### Requirement: No verdict of triage holds a run on the Igor's open artifact
+### Requirement: Only a handoff made since the artifact opened holds work on it
 
-A verdict by which a role's triage turned an item down SHALL NOT hold back a revision, a phase two,
-a consistency read or a late finish on the Igor's own open two-phase artifact for that item. This is an exception to
-*An item triage turns down on an answer stays deferred* and *Only a new answer reopens a declined
-item*. An unanswered handoff still holds such a run.
+On the Igor's own open two-phase artifact, a revision, a phase two, a consistency read and a late finish SHALL be
+held back by no verdict of triage, and by no handoff but one that this Igor posted after it opened the artifact and
+that nothing has answered. So `item-comments`' *Only a later handoff keeps an open pull request from being
+updated* covers this work too.
 
 #### Scenario: An approval after a no starts phase two
 
@@ -57,12 +64,17 @@ item*. An unanswered handoff still holds such a run.
 - **THEN** the item passes the deferral gate, though nobody has commented on it since the "no"
 - **AND** phase two starts once the item passes the other gates a resumed item goes through
 
-#### Scenario: A handoff from before the pull request still holds a due read
+#### Scenario: A handoff from before the pull request holds no read
 
 - **WHEN** an Igor handed an item back and nothing has answered, a person then named the item to
   `igor run --claim`, that run opened a phase-one artifact, and a consistency read of it falls due
-- **THEN** the read waits until something answers the handoff, though a conflict on the same pull
-  request would be resolved meanwhile
+- **THEN** the handoff does not hold the read back
+
+#### Scenario: Another Igor's handoff does not hold back phase two
+
+- **WHEN** a person with authority approves the Igor's open phase-one artifact, and another Igor then posts a
+  handoff on the item
+- **THEN** that handoff does not keep phase two from starting
 
 ### Requirement: What answers the notice about a merged specification
 
