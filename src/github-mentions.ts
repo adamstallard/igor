@@ -194,11 +194,12 @@ const byAuthor = (author: Author | null): RawComment['user'] =>
       }
 
 /**
- * GitHub as the mentions source and an answering run read it.
+ * Reads GitHub for the mentions source, and for the runs that answer mentions.
  *
- * **Make a new one each time the mentions source looks for mentions, and for each run's check before
- * it posts.** It keeps what it read of an item, a repository's id and a person's write access, so that
- * ten mentions on one item cost one read of it, and it never reads them again to see what changed.
+ * **Make a new one each time the mentions source looks for mentions, and each time an answering run,
+ * about to post its reply, checks the item for a new stop.** It keeps what it read of an item, a repository's id and a person's write access, so that
+ * ten mentions on one item share its reads. It gives each item's discussion as it was when first asked
+ * for.
  *
  * Nothing here searches for mentions: GitHub's search does not find a mention of an App's bot account.
  */
@@ -328,14 +329,15 @@ export class GitHubMentions implements MentionSurface {
 
   private async readDiscussion({ repo, native }: Pick<MentionRef, 'repo' | 'native'>): Promise<Discussion> {
     const self = this.tracker.claimSelf()
-    const [item, comments, events] = await Promise.all([
-      this.item(repo, native),
+    const pull = (await this.item(repo, native)).raw.__typename === 'PullRequest'
+    const [comments, events, lines] = await Promise.all([
       ghPaginated<RawComment>(['api', `repos/${repo}/issues/${native}/comments?per_page=100`]),
       ghPaginated<RawEvent>(['api', `repos/${repo}/issues/${native}/events?per_page=100`]),
+      pull ? ghPaginated<RestComment>(['api', `repos/${repo}/pulls/${native}/comments?per_page=100`]) : [],
     ])
-    const lines = item.raw.__typename === 'PullRequest'
-      ? await ghPaginated<RestComment>(['api', `repos/${repo}/pulls/${native}/comments?per_page=100`])
-      : []
+    // Read a pull request again, after its line comments: its reviews then hold the review of each, and
+    // a stop given in a review since the first read is not missed.
+    const item = pull ? await this.readItem(repo, native) : await this.item(repo, native)
     // GitHub puts line comments in a review, which may have no words of its own. Such a review is left
     // out: `lines` holds its comments.
     const reviews = item.reviews.filter((r) => (r.body ?? '') !== '' || r.state !== 'COMMENTED')
@@ -417,25 +419,28 @@ export class GitHubMentions implements MentionSurface {
 
   /** An item under the name its repository now has, with every page of its reviews. */
   private item(repo: string, native: string): Promise<Item> {
-    return kept(this.items, `${repo}#${native}`, async () => {
-      const [owner = '', name = ''] = repo.split('/')
-      const reviews: RawReview[] = []
-      let after: string | null = null
-      for (;;) {
-        const data: ItemRead = await ghGraphql(ITEM, { owner, name, number: Number(native), after })
-        const raw = data.repository?.issueOrPullRequest
-        if (raw == null) throw new AdapterError(`${repo}#${native} could not be read`)
-        // Whoever may read this repository may not be allowed to read the one it was transferred to.
-        if (raw.repository.databaseId !== data.repository!.databaseId) {
-          throw new AdapterError(`${repo}#${native} is now in another repository`)
-        }
-        reviews.push(...(raw.reviews?.nodes ?? []).filter((r): r is RawReview => r !== null && r.submittedAt !== null))
-        if (raw.reviews?.pageInfo.hasNextPage !== true) {
-          return { repo: raw.repository.nameWithOwner, repoId: raw.repository.databaseId, raw, reviews }
-        }
-        after = raw.reviews.pageInfo.endCursor
+    return kept(this.items, `${repo}#${native}`, () => this.readItem(repo, native))
+  }
+
+  private async readItem(repo: string, native: string): Promise<Item> {
+    const [owner = '', name = ''] = repo.split('/')
+    const reviews: RawReview[] = []
+    let after: string | null = null
+    for (;;) {
+      const data: ItemRead = await ghGraphql(ITEM, { owner, name, number: Number(native), after })
+      const raw = data.repository?.issueOrPullRequest
+      if (raw == null) throw new AdapterError(`${repo}#${native} could not be read`)
+      // The item was transferred. An answer would show its new repository's content here, to people who may
+      // not be allowed to read that repository.
+      if (raw.repository.databaseId !== data.repository!.databaseId) {
+        throw new AdapterError(`${repo}#${native} is now in another repository`)
       }
-    })
+      reviews.push(...(raw.reviews?.nodes ?? []).filter((r): r is RawReview => r !== null && r.submittedAt !== null))
+      if (raw.reviews?.pageInfo.hasNextPage !== true) {
+        return { repo: raw.repository.nameWithOwner, repoId: raw.repository.databaseId, raw, reviews }
+      }
+      after = raw.reviews.pageInfo.endCursor
+    }
   }
 
   private repoId(repo: string): Promise<number> {
@@ -486,8 +491,9 @@ export class GitHubMentions implements MentionSurface {
 
 /**
  * When others could first read a comment on a line. GitHub gives the time it was drafted, and shows
- * the comment only once its review is submitted. Where the review is not among those read, as when it
- * was submitted since, `updated_at` stands in: it is never before the submission.
+ * the comment only once its review is submitted. Read the item after the comment, so that its reviews
+ * hold this one's. Where they don't, `updated_at` stands in: submitting
+ * the review updates it.
  */
 const shownAt = ({ reviews }: Item, comment: RestComment): string => {
   const review = reviews.find((r) => r.databaseId === comment.pull_request_review_id)

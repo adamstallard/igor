@@ -75,6 +75,7 @@ export class World {
         this.need('write')
         this.state = structuredClone(state)
         this.writes.push(this.state)
+        this.need('answer to the write')
       },
       recordReleased: async (m) => {
         this.need('record')

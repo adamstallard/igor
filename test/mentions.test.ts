@@ -402,6 +402,32 @@ describe('repositories the App opened something in', () => {
     expect(w.listings.at(-1)!.since).toBe(w.iso(w.now - 10 * MINUTE - 150_000))
   })
 
+  it('does not read one back again after a cycle whose search failed', async () => {
+    const w = await World.started()
+    w.opened = [{ repo: 'o/other', oldest: w.iso(w.now - 5 * HOUR) }]
+    await w.cycle()
+    w.fails.add('search')
+    await w.cycle()
+    w.fails.clear()
+    const reached = Date.parse(w.state!.watermark!)
+    await w.cycle()
+    expect(w.listings.at(-1)).toMatchObject({ repo: 'o/other', since: w.iso(reached - 150_000) })
+  })
+
+  it('reads back one that left and joined again although the write between them only seemed to fail', async () => {
+    const w = await World.started()
+    const oldest = w.iso(w.now - 5 * HOUR)
+    w.opened = [{ repo: 'o/other', oldest }]
+    await w.cycle()
+    w.opened = []
+    w.fails.add('answer to the write')
+    await w.cycle()
+    w.fails.clear()
+    w.opened = [{ repo: 'o/other', oldest }]
+    await w.cycle()
+    expect(w.listings.at(-1)).toMatchObject({ repo: 'o/other', since: oldest })
+  })
+
   it('reads one back again where its first listing failed', async () => {
     const w = await World.started()
     w.opened = [{ repo: 'o/other', oldest: w.iso(w.now - 5 * HOUR) }]

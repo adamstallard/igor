@@ -153,12 +153,19 @@ describe('the mentions in a repository', () => {
     expect((await w.cycle(10)).on).toEqual([m.id])
   })
 
-  it('times one whose review was submitted since the reviews were read from its last change', async () => {
-    itemIs(pull())
+  it('gives a review submitted after the listing read its pull request, with its line comments', async () => {
+    at('repos/o/r/issues/comments', [])
+    at('repos/o/r/issues', [listed({ pull_request: {}, body: '@acme-backend why?' })])
+    at('repos/o/r/pulls/comments', [])
     at('repos/o/r/issues/7/comments', [])
     at('repos/o/r/issues/7/events', [])
-    at('repos/o/r/pulls/7/comments', [lineComment({ created_at: T('08:50'), updated_at: T('10:03'), pull_request_review_id: 31 })])
-    expect((await reader().discussion({ repo: 'o/r', native: '7' })).comments.map((c) => c.at)).toEqual([T('10:03')])
+    itemIs(pull({ body: '@acme-backend why?' }))
+    const source = reader()
+    expect(await source.mentionsSince('o/r', T('08:00'))).toHaveLength(1)
+    itemIs(pull({ body: '@acme-backend why?' }, [review({ body: '@acme-backend stop', submittedAt: T('10:03') })]))
+    at('repos/o/r/pulls/7/comments', [lineComment({ created_at: T('08:50'), updated_at: T('10:09'), pull_request_review_id: 31 })])
+    const { comments } = await source.discussion({ repo: 'o/r', native: '7' })
+    expect(comments.map((c) => [c.at, c.body])).toEqual([[T('10:03'), '@acme-backend stop'], [T('10:03'), '@acme-backend this line?']])
   })
 
   it('names a comment\'s repository as it is called now, since GitHub redirects no reply', async () => {

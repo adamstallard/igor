@@ -138,8 +138,8 @@ export interface Stop {
 const commentKey = (comment: Comment): string => comment.link ?? `${comment.at} ${comment.body}`
 
 /**
- * Every stop on the item, oldest first. This Igor's own receipt counts as one,, so
- * that the cooldown runs from it.
+ * Every stop on the item, oldest first. The comment in which this Igor says that it saw a stop
+ * counts as one too, so that the cooldown runs from it.
  */
 export function stopsOn(discussion: Discussion, identity: string): Stop[] {
   const said = discussion.comments
@@ -153,10 +153,11 @@ export function stopsOn(discussion: Discussion, identity: string): Stop[] {
 }
 
 /**
- * The stop in the discussion that still holds at `at`, or none. One said after `at` holds too, since
- * a cycle reads the item later than the time it began. A stop is over once the role's cooldown has run out, once a
- * later comment by anybody but this Igor is a go-ahead and not itself a stop, or once somebody else
- * put the Igor's label back. Who holds the item does not matter, since an answer does no work on it.
+ * The stop in the discussion that is still in force at `at`, or none. A cycle passes the time it began,
+ * and reads the item after that, so a stop said after `at` is in force too. A stop is over once the
+ * role's cooldown has run out, once a later comment by anybody but this Igor is a go-ahead and not
+ * itself a stop, or once anybody but this Igor put the Igor's label back. A stop counts even where this
+ * Igor has not claimed the item, since a mention is answered without a claim.
  */
 function stopInForce(
   discussion: Discussion,
