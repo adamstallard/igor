@@ -122,13 +122,13 @@ flagged hold on its item* says.
 
 A flagged hold SHALL be open while its `needs a person` row has no `released` row naming it. The Igor SHALL read this from the execution ledger, and while any ledger file cannot be read it
 SHALL count every item as flagged-held. An item SHALL stay flagged-held whatever becomes of its
-flagged-hold record: missing, unreadable, or past the 30 days other handback records are kept
-(`src/deferred.ts`).
+flagged-hold record: missing, unreadable, or dropped to keep within a limit on
+items, as PR #290's *The record of deferrals has a limit of 500 items* drops the oldest deferral.
 
 #### Scenario: A flagged-held item's lost record leaves it flagged-held
 
-- **WHEN** the item's flagged-hold record is missing, unreadable, or past the 30-day expiry of
-  other handback records
+- **WHEN** the item's flagged-hold record is missing, unreadable, or was dropped to keep within
+  a limit on items
 - **THEN** the item stays flagged-held, since its `needs a person` row has no `released` row
 
 #### Scenario: An unreadable ledger file holds every item
