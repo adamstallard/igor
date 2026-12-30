@@ -121,9 +121,10 @@ contradicts it, and then `design.md` records the measurement.
 
 - [ ] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names at
       start and when `seatKey`'s path changes, and hold its identity in memory. Decrypt each seat's
-      `encryptedToken` with that identity on each lore read, at start and at each cycle start where
-      `lore-pull` (#208) makes its lore read, and hold the plaintext in memory until the next lore read; `resolveToken` returns the held value and
-      never decrypts. Nothing is decrypted when a worker or a probe starts (proposal, decision 37).
+      `encryptedToken` with that identity on each lore read, and hold the plaintext in memory until the
+      next one; `resolveToken` returns the held value and never decrypts. This change's `igor serve`
+      makes a lore read only at start. Write the read as one function, which `lore-pull` (#208)
+      calls at each cycle start too; a test of a later read calls that function again. Nothing is decrypted when a worker or a probe starts (proposal, decision 37).
       The plaintext is `<id>:<token>`: split it at the first colon, and fail decryption where
       there is no colon or the id is not the file's own; the seat's token is the part after the
       colon (proposal, decision 40). Tests: *Ciphertext copied into another seat file is refused*
@@ -258,8 +259,9 @@ contradicts it, and then `design.md` records the measurement.
       decryption opens the condition, and a good read clears it*, *Removing a seat file Igor cannot
       decrypt clears its condition*, *A role whose only seat is
       undecryptable hands off rather than stops*, and `stuck-conditions`' *An undecryptable
-      seat's condition stops no role*. Until `lore-pull` (#208) pulls the checkout, the test of a
-      good read updates the seat file in the checkout by hand, then waits for the next cycle start
+      seat's condition stops no role*. *A failed decryption opens the condition, and a good read clears it* needs a later lore read
+      that decrypts the file. Its test writes ciphertext the key decrypts into the checkout's seat
+      file, then calls 3.3's lore-read function again
 
 - [ ] 3.9a Where the gate would choose a lent seat for which the process holds no plaintext,
       because another process's passing read cleared the condition this process's read opened,
@@ -446,13 +448,13 @@ contradicts it, and then `design.md` records the measurement.
       pull request through `gh`. Its body:
 
       ```
-      Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. Revoking it at Anthropic stops the seat. After merging, the operator updates the server's lore checkout.
+      Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. Revoking it at Anthropic stops the seat. The seat takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
       ```
 
       and, for a rotation:
 
       ```
-      Rotates seat <id>'s token. Nothing else about the seat changes. After merging, the operator updates the server's lore checkout.
+      Rotates seat <id>'s token. Nothing else about the seat changes. The new token takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
       ```
 
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
@@ -581,7 +583,7 @@ leaks.
 - [ ] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
       a file under `seats/`, and points at the new sections for adding one. *When a seat token
       expires* says that the holder of a lent seat rotates it with `igor seat add <id>`, which takes
-      effect once the server's lore checkout has the merged file, and that the operator rotates a
+      effect once the pull request it opens is merged and the operator updates the server's lore checkout and restarts Igor, and that the operator rotates a
       `token_env` seat by putting the new token in `/etc/igor/env` and restarting Igor. New sections replace *Adding a seat
       somebody has given you* and *Keeping the token out of your shells*, covering:
   - **The server keypair, first and prominently, since it is the whole protection:**
@@ -593,7 +595,7 @@ leaks.
     re-issues, because old ciphertext in history decrypts with the old key)
   - **Taking in a seat:** what to check in the pull request (the file's `roles` and `reserve`, and
     that `recipient.txt` is untouched), that lenders need no access beyond opening it, from a fork
-    if need be, and that the seat takes effect once the server's lore checkout is updated (#176)
+    if need be, and that the seat takes effect once the operator updates the server's lore checkout and restarts Igor
   - **Declaring a seat by hand:** a seat file naming `token_env: IGOR_SEAT_<ID>`, and the token in
     `/etc/igor/env`; a secret store's output goes there too. Give the steps for creating the
     token, as 9.5 gives them: `claude setup-token`, signed in with the Claude account whose
@@ -616,7 +618,7 @@ leaks.
     since only a pull request's notice comes before the change lands; `igor doctor` reports a branch that
     does not
   - **Checking it:** `igor doctor`, and `igor budget` showing the new seat as readable
-  - **When things go wrong:** removing a seat (delete its file, and for a `token_env` seat also
+  - **When things go wrong:** removing a seat (delete its file by a pull request, then update the server's lore checkout and restart Igor, and for a `token_env` seat also
     remove its `IGOR_SEAT_<ID>` variable from the server's env file, since a later pull request
     adding a file of that id would spend whatever token the variable still holds); a lender withdrawing (they revoke
     the token; delete the file); a leaked server key (above); a leaked seat token (its holder
@@ -765,9 +767,7 @@ leaks.
       ```yaml
       # Tells a seat's owner about every pull request that changes their seat file, by mentioning
       # them on it, and again on every push to it that changes that file. Revoking their token is a lender's veto over how their seat is used, and this
-      # is how they hear about a change before it lands. After a change lands, the Igor posts its
-      # own notice when it pulls the change into its lore checkout; this workflow posts nothing
-      # then.
+      # workflow is how they hear about a change before it lands. It posts nothing after a change lands.
       #
       # It runs on pull_request_target, so it also runs for pull requests from forks, with a token
       # that can comment. That trigger runs with this repository's permissions, so this job takes

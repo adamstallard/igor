@@ -46,7 +46,7 @@ a fork.
 
 Rotating is the same pull request with new ciphertext: `igor seat add` again. A lender revokes by
 revoking the token at Anthropic, through the claude.ai web interface; the operator can also remove the seat file, which takes effect
-when the server's lore checkout next updates. How soon Anthropic refuses a revoked token is not
+once Igor reads the lore checkout without it. How soon Anthropic refuses a revoked token is not
 measured (proposal, decision 18), so no guide promises a speed.
 
 ### The server's private key is the whole protection
