@@ -427,6 +427,15 @@ contradicts it, and then `design.md` records the measurement.
       ```
       seats/<id>.yaml names token_env: its token is set on the Igor server by the operator, so `igor seat add` does not rotate it.
       ```
+
+      An existing seat file that is not valid YAML, or names neither `encrypted_token` nor
+      `token_env`, is refused before the token is read, with
+      the first or the second of these lines, which may be reworded:
+
+      ```
+      seats/<id>.yaml is not valid YAML, so igor seat add cannot tell what it holds. Fix or delete the file in a pull request, then run igor seat add <id> again.
+      seats/<id>.yaml names neither encrypted_token nor token_env, so igor seat add has no token to replace. Fix or delete the file in a pull request, then run igor seat add <id> again.
+      ```
 - [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
       free number. Commit in the lore repository if `gh api` says the holder may push there.
       Otherwise commit in their fork, creating it with `gh repo fork` if it does not exist. Create the
@@ -449,6 +458,7 @@ contradicts it, and then `design.md` records the measurement.
 
 - [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
+      a seat file that is not valid YAML or names neither token key (7.4);
       a rotation given `--reserve` or `--roles` (7.4).
       Outside a clone, a missing `--lore`. For a new seat, a bad `--reserve` or `--roles`, by the
       checks 7.1b makes of the prompts' answers. An empty token is refused too, once it

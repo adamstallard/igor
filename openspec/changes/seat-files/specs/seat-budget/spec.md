@@ -423,11 +423,26 @@ be the holder's GitHub login as `gh` reports it.
 
 ### Requirement: `igor seat add` checks the reserve and roles before the token
 
+A seat is *new* where the lore repository's default branch has no `seats/<id>.yaml`. For a new seat,
+`igor seat add` SHALL accept a reserve from 0 to 1, and any list of roles, even an empty one, whose
+role files are on that branch and none of which is the org base, the role others extend. Where
+`--reserve` or `--roles` gives any other value, it SHALL refuse before it asks for the token.
+
+#### Scenario: A bad flag is refused before the token
+
+- **WHEN** a holder lending a new seat runs `igor seat add bob` with `--reserve 50`, or with
+  `--roles docx` where the default branch has no `roles/docx.yaml`
+- **THEN** the command refuses before asking for the token, naming the flag, the value given and
+  what it accepts
+- **AND** it writes and pushes nothing
+
+### Requirement: `igor seat add` asks for a left-out reserve and roles
+
 For a new seat, before it asks for the token, `igor seat add` SHALL ask for a reserve where
-`--reserve` is not given, and for roles where `--roles` is not, saying what each means. It SHALL
-accept a reserve from 0 to 1, and any list of roles, even an empty one, whose role files are on the
-lore repository's default branch and none of which is the org base, the role others extend. On any
-other value it SHALL refuse a flag, before it asks for the token, and ask again after an answer.
+`--reserve` is not given, and for roles where `--roles` is not, saying what a reserve is and what
+a seat's roles are. It SHALL ask
+again after an answer that *`igor seat add` checks the reserve and roles before the token* does not
+accept.
 
 #### Scenario: A left-out reserve and roles are asked for
 
@@ -445,14 +460,6 @@ other value it SHALL refuse a flag, before it asks for the token, and ask again 
 
 - **WHEN** a holder lending a new seat gives an empty answer to the roles prompt
 - **THEN** the seat file it writes lists no roles
-
-#### Scenario: A bad flag is refused before the token
-
-- **WHEN** a holder lending a new seat runs `igor seat add bob` with `--reserve 50`, or with
-  `--roles docx` where the default branch has no `roles/docx.yaml`
-- **THEN** the command refuses before asking for the token, naming the flag, the value given and
-  what it accepts
-- **AND** it writes and pushes nothing
 
 #### Scenario: An unknown role typed at the prompt is asked for again
 
@@ -553,9 +560,10 @@ GitHub App. The command SHALL neither read nor store the credential, which `gh` 
 ### Requirement: `igor seat add` refuses what it can before reading the token
 
 Before it asks for the token, `igor seat add` SHALL refuse, saying why and writing and pushing
-nothing, where `gh` is not installed or not signed in, where `<id>` does not have a seat id's form, where the lore
-repository's default branch has no `seats/recipient.txt`, and where that branch's `seats/<id>.yaml`
-names `token_env`.
+nothing, where `gh` is not installed or not signed in, where `<id>` does not have a seat id's form, or
+where the lore repository's default branch has no `seats/recipient.txt`. It SHALL refuse likewise
+where that branch's `seats/<id>.yaml` is not valid YAML, names `token_env`, or names neither
+`token_env` nor `encrypted_token`.
 
 #### Scenario: A holder without `gh` is refused
 
@@ -573,6 +581,14 @@ names `token_env`.
 - **WHEN** the default branch has no `seats/recipient.txt`
 - **THEN** the command refuses before asking for the token, saying the operator commits the
   server's public key there
+
+#### Scenario: A seat file whose token key cannot be found is refused
+
+- **WHEN** a holder runs `igor seat add bob`, and the default branch's `seats/bob.yaml` is not valid
+  YAML, or names neither `encrypted_token` nor `token_env`
+- **THEN** the command refuses before asking for the token, naming the file and which of those two
+  faults it has, and telling the holder to fix or delete the file in a pull request before running
+  the command again
 
 #### Scenario: An operator's seat is not rotated this way
 
