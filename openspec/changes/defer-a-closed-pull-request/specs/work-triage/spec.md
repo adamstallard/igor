@@ -314,8 +314,9 @@ stay out of that number, as `item-comments`' *Igors' claim messages are left out
 
 Where *The question and the answers to a close are marked* says the newest close, it SHALL mean the
 newest close of any Igor's pull request for the item, whichever role opened it. Another Igor's close
-SHALL no longer be marked once a later pull request that the same Igor opened for the item has been
-merged, because the work went ahead after that close.
+SHALL no longer be marked once another pull request that the same Igor opened for the item is merged
+after the close, whichever of the two was opened first, because the work went ahead after that
+close.
 
 #### Scenario: One role reads another role's question
 

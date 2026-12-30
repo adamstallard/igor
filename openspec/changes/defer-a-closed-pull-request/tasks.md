@@ -205,7 +205,7 @@
       `itemPrompt` (`src/triage.ts`) has `commentLines` leave those comments out and count them.
       The worker's prompts show them. A writer's stop is no answer, but triage is shown it, since
       its author could answer. For another Igor's close, both the marks and this list ignore the
-      close once a later pull request of that Igor's is merged
+      close once another pull request of that Igor's for the item is merged after that close
 
 ## 3. Who answers a deferral
 
