@@ -118,9 +118,11 @@ is not re-worked until something answers*.
 
 ### Requirement: The record of deferrals has a limit of 500 items
 
-The record of deferrals SHALL hold at most 500 items. Where one more would exceed that, it SHALL drop
-the item whose last handoff or verdict came longest ago. While it holds 500 items or fewer it SHALL
-drop none, however old.
+The record of deferrals SHALL hold at most 500 items. Where adding an item would make 501, the record
+SHALL drop the item whose last handoff or verdict came longest ago, which ends that item's deferral.
+This is an exception to *An item handed back is not re-worked until something answers* and *An item
+triage turns down on an answer stays deferred*. The record SHALL drop no item for any other reason,
+such as its age.
 
 #### Scenario: A deferral past the limit is forgotten
 
@@ -131,9 +133,10 @@ drop none, however old.
 ### Requirement: A failed read of the record of deferrals fails the cycle
 
 Where a cycle's request for the record of deferrals fails, the cycle SHALL fail with a reason that
-names the record, and SHALL work no item. A handoff or a verdict whose own request for the record
-fails SHALL NOT be saved. An answer that the record doesn't exist, or content that can't be parsed, is
-no failure here. `igor run --claim` SHALL still work the item a person names.
+names the record, and SHALL work no item. An item handed over by label waits too, an exception to
+`work-claiming`'s *A person can direct an Igor through the holder field*. Where the request finds no
+record, or one that can't be parsed, the cycle SHALL go on as with an empty record.
+`igor run --claim` SHALL still work the item a person names.
 
 #### Scenario: A cycle that can't read the record
 
@@ -143,16 +146,23 @@ no failure here. `igor run --claim` SHALL still work the item a person names.
 - **AND** the record stays as it was
 - **AND** a later cycle that can read the record goes on as usual
 
+#### Scenario: A named item needs no record
+
+- **WHEN** a person names an item with `igor run --claim` while the record can't be read
+- **THEN** the item is worked
+
+### Requirement: A failed request for the record leaves it unchanged
+
+The Igor requests the record of deferrals before adding a handoff or a verdict to it. Where that
+request fails, the Igor SHALL leave the record as it is, because writing without the earlier deferrals
+would erase them. That handoff or verdict then defers nothing, an exception to *An item handed back is
+not re-worked until something answers* and *An item triage turns down on an answer stays deferred*.
+
 #### Scenario: A handoff made while the record can't be read
 
 - **WHEN** a run hands its item back, and the request for the record that comes before saving the
   handoff fails
 - **THEN** the record keeps every deferral it held, and the new handoff is missing from it
-
-#### Scenario: A named item needs no record
-
-- **WHEN** a person names an item with `igor run --claim` while the record can't be read
-- **THEN** the item is worked
 
 ## MODIFIED Requirements
 
