@@ -987,11 +987,10 @@ itself only, and SHALL neither open `seat:<id>:decrypt` nor append a condition r
 ### Requirement: A failing process does not reopen a condition another cleared
 
 As an exception to *A failed decryption opens `seat:<id>:decrypt` on the seat*, once another
-process's passing read has cleared that condition, a process
-whose last read of the seat's file before the clear failed, and whose every read since has failed,
-SHALL NOT reopen it. That process
-SHALL pass the seat over for itself only and log the reason, because the file decrypts elsewhere and
-the fault is on its own host.
+process's lore read has cleared that condition, a process that could not decrypt the seat's file
+at its last lore read before then SHALL NOT reopen the condition, but SHALL pass the seat over for
+itself only and log why, until a lore read of its own decrypts the file or finds it removed. A
+failure after that opens the condition as usual.
 
 #### Scenario: Two hosts with different keys do not open and clear it in turn
 
@@ -1011,8 +1010,8 @@ the fault is on its own host.
 - **WHEN** neither host A's process nor host B's can decrypt `seats/bob.yaml`, a commit removes the
   file, B's lore read of that commit clears `seat:bob:decrypt`, and A then reads that commit too
 - **AND** a later commit adds the file back, and A's lore read of it cannot decrypt the file
-- **THEN** A's read opens `seat:bob:decrypt`: a read of a commit without the file is not a failed
-  read, so not every read A made since the clear has failed
+- **THEN** A's read opens `seat:bob:decrypt`, because A too had found the file removed since
+  the clear
 
 ### Requirement: A seat Igor cannot decrypt is unreadable and passed over
 

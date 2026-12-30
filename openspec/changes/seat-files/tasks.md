@@ -266,9 +266,11 @@ contradicts it, and then `design.md` records the measurement.
       eligible seat reads its file first*
 
 - [ ] 3.9b *A failing process does not reopen a condition another cleared*: the process keeps in
-      memory, for each seat, whether its last read failed. When another process's read clears the condition,
-      a process whose last read failed opens nothing until one of its own reads passes. A lore
-      read of a commit that lacks the seat's file resets that memory, as a pass does. Tests: the requirement's three scenarios
+      memory, for each seat, whether its last lore read failed to decrypt the file. When another
+      process's lore read clears the condition, by decrypting the file or by finding it removed, a
+      process that could not decrypt the file at its last lore read before then does not reopen the
+      condition until a lore read of its own decrypts the file or finds it removed. A failure after
+      that opens the condition. Tests: the requirement's three scenarios
 
 - [ ] 3.10 No model call Igor makes, under `igor serve` or `igor run`, is given a stored Claude
       login in place of a seat's token (proposal, decision 36; *A spend with no seat behind it is
