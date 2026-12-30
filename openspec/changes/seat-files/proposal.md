@@ -176,6 +176,7 @@ The specs of the changes named above archive before this one's. The code of #175
     lender guide says that revoking the token is the only real withdrawal. The removal applies as
     soon as a fetch brings it. Until the code of `lore-pull` (#208), which pulls the checkout, is built, a seat file leaves
     the checkout only when someone updates it by hand. Decision 36 covers removing the last seat file.
+    #208 states and builds this decision's rule, for the last seat file and any other.
 35. **A decrypted seat token never touches the server's disk**. It is held in
     Igor's memory only, and reaches a worker only through that worker's environment; no log,
     state-branch file, condition report, error message or crash output carries it.
@@ -452,9 +453,9 @@ Further answers:
     back naming any `owner`, so the real lender would not be told, and can edit `seat-notice.yml`
     so it mentions nobody, which a check of presence and last run cannot see. The content check
     reports such an edit when `igor doctor` next runs, not when it merges; until then a lender
-    whose seat file changes gets Igor's notice after the change lands, but none before. Requirements *A seat
-    file added back also tells the owner it last named* and *The check says whether the notice
-    workflow is the one `igor init` writes*; tasks 8.2a and 10.8a. A third route, a `push`
+    whose seat file changes gets Igor's notice after the change lands, but none before. `lore-pull` (#208)
+    carries the notice's mention of the removed file's last owner; *The check says whether the notice workflow is the one `igor init`
+    writes* and task 8.2a carry the content check. A third way to change a seat file unnoticed, a `push`
     workflow committing a seat-file edit under the Actions bypass, stays as decision 14 has it. *Rejected:*
     code-owner review on `seats/`, which decision 3 already turned down.
 85. **Release tags are protected and the lender guide pins a version.** A GitHub ruleset limits
@@ -566,8 +567,7 @@ from [#147](https://github.com/adamstallard/igor/issues/147).
 - **Every model call is paid by a seat's token.** Igor never uses a stored Claude login. An
   organization with no lenders declares one seat from its own token, and under `igor serve` a
   configuration with no seat files refuses each role at load. `igor run` spends the token in
-  `IGOR_RUN_TOKEN` instead, as an implicit local seat. Removing the last seat file serving a role leaves the
-  role with no usable seat, and the role hands off; nothing falls back to a login.
+  `IGOR_RUN_TOKEN` instead, as an implicit local seat.
 - **A lent token is decrypted only when Igor reads its lore checkout**, at start and at each
   cycle start where #208 makes a lore read,
   never when it starts a worker.

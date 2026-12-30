@@ -158,12 +158,10 @@ Igor never uses a stored Claude login at all, and no organization is exempt
 from that rule. Where no seat is
 declared, no role has a seat, so the configuration fails validation, and `igor serve` refuses to
 start unless `lore-pull` (#208) gives it an earlier commit that passed to start on. An organization with no
-lenders declares one seat from its own token, with `claude setup-token` and either `igor seat add`
-or a `token_env` seat file, and the operator guide gives those steps. When a pull of the lore checkout
-removes the last seat file serving a role, the role has no usable seat. Its `igor serve` process,
-which serves that role alone, is already running, so it does not refuse to start: it keeps running,
-hands off what its workers held and takes nothing new (seat-budget's *A removed seat file always takes effect*). `lore-pull` (#208) says when a
-removal applies, and what becomes of the pull's other changes.
+lenders declares one seat itself: the operator makes a token with `claude setup-token`, signed in to
+the organization's own subscription, and declares it with a `token_env` seat file, or with
+`igor seat add` once `igor serve` has worker users (proposal, decision 78). The operator guide gives
+those steps.
 
 "Never uses" means Igor never passes a stored login in place of a seat's token. Under `igor run`,
 on a developer's machine, Claude Code may itself prefer a stored login there over the token Igor
@@ -644,16 +642,6 @@ real cause is that the gate is holding every seat back.
 **A spend with no seat behind it is not made**, continued. A deployment that declares no seats is not exempt
 because a stored login is whatever account last signed in on that host, a pay-per-use API key or a
 person's own subscription, and nothing records whose it is.
-
-**A removed seat file always takes effect.** Where the rest of a pull is refused, `lore-pull` (#208)
-keeps the process on the last configuration that passed, with the removed seat file taken out. Where
-the file was the last one serving the role, the process then runs on a configuration the
-startup checks would refuse, and no other case allows that. It is safe because that configuration differs from one that passed
-only by having less to spend, which can make the process take no work but cannot make it spend
-wrongly.
-
-**A removed seat file always takes effect.** The rule kills the workers spending from a removed seat. With #175's worker users, killing every process a
-worker's user owns reaches only that worker, since that user runs nothing else.
 
 **Seats are named configuration entities with an owner and a reserve.** A reserve is one setting,
 read by one rule, on every seat. On a lent seat it holds capacity back for the holder. On a seat

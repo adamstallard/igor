@@ -144,9 +144,9 @@ contradicts it, and then `design.md` records the measurement.
 
       Credential redaction is a backstop on the state branch. The requirement *A decrypted seat
       token never touches the server's disk* still forbids the token in any record, log or
-      message. A seat removed by 3.7b leaves its token registered: #217's *Credential redaction
-      replaces every credential the Igor knows* keeps a seat's token for the life of the
-      process, and 3.7b does not unregister it. Test: a seat token quoted in an error message
+      message. A token stays registered for the life of the process, as #217's *Credential redaction
+      replaces every credential the Igor knows* says, even once the process no longer uses the
+      seat the token belongs to. Test: a seat token quoted in an error message
       that the state branch records has the literal text `[redacted]` in its place there.
 - [ ] 3.3b Register the `age` identity that `seatKey` names with credential redaction (proposal,
       decision 77). The key file is read at start and when `seatKey`'s path changes (3.3); at
@@ -184,19 +184,6 @@ contradicts it, and then `design.md` records the measurement.
       condition report and file on the state branch that the run wrote, and of the argument
       lists of processes Igor started, finds the value nowhere; a forced spawn failure and a
       forced crash print the seat's id and not the value
-- [ ] 3.7b When a pull of the lore checkout (`lore-pull`, #208) removes a seat file, take its seat out
-      of use: drop the token from memory, give the seat to no new
-      worker, kill each worker using it (the `claude -p` child and every process its worker user
-      owns), and hand off its item, with the Igor process still
-      running. Ending a later step hands no item off by itself (*A removed seat need not end a run
-      whose worker is done*). Where no seat file then
-      lists a role, as after removing the last one, the role has no usable seat: it hands off
-      what its workers held, takes no new item, and makes no model call on a stored login. Tests:
-      the scenarios of *A removed seat file always takes effect*, *A removed
-      seat need not end a run whose worker is done* and *A handoff after a removed seat's later step defers nothing*. This task needs the pull that
-      `lore-pull` (#208) builds, and #208 archives after this change, so this task is not built here: #208's
-      task 4.2 builds it. Before this change archives, tick this task with a pointer to #176, #208's
-      issue
 - [ ] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
       `IGOR_RUN_TOKEN`'s value and whose id is `_run-` and that token's hash, the one 3.5 takes, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
       needs to list the role. At start Igor prints, worded so:
@@ -896,10 +883,6 @@ leaks.
       Measured 2026-10-19: it ran at 351 files, and at 3,101 files missed a seat file sorting after
       the first 3,000. `design.md`, *The lender hears about a change to their seat file*, records
       it. Adam dropped the filter (decision 46)
-- [x] 10.8a Nothing to build here for *A seat file added back also tells the owner it last named*:
-      `lore-pull` (#208) builds Igor's own notice, and requires this of it in *An added seat file's
-      notice mentions the owner it names*. The tests for this requirement's two scenarios are
-      written with that code
 - [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
       an ordinary small pull request that changes a seat file, from a fork, then push a second
       commit that changes the file again. Confirm both the opening and the push mention the
@@ -1014,13 +997,6 @@ its requirements and adds requirements that except four others. Build each again
       - #75 and #217, whose text task 13.2 edits;
       - #174, #120 and #137, which archive before this change although nothing in it rests on them (proposal, *Impact*).
 
-      Archive it also only after the code of `lore-pull` (#208) is on main. That code is what does
-      the work of four requirements here, and its tests are the only ones their scenarios have
-      (tasks 3.7b and 10.8a): *A removed seat file always takes effect*, *A removed seat need not
-      end a run whose worker is done*, *A handoff after a removed seat's later step defers nothing*
-      and *A seat file added back also tells the owner it last named*. #208's own archive still
-      comes after this change's, because its specs cite requirements this change adds.
-
       Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action
 - [ ] 13.2 Just before archiving, search `openspec/specs/` for each rule or scenario that rests on a
@@ -1057,8 +1033,7 @@ its requirements and adds requirements that except four others. Build each again
       ```
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
-      Tag a test for each scenario this change adds, except those of the four requirements
-      that 13.1 lists, whose tests #208's code brings already tagged. Add no line to the baseline,
+      Tag a test for each scenario this change adds. Add no line to the baseline,
       as its header says, and remove the baseline lines for scenarios
       this change removes or renames. For a scenario
       no test in this repository can run, such as *A pull request from a fork is noticed too*,

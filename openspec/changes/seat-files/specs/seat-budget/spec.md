@@ -759,58 +759,6 @@ the token. This covers what Igor writes, not what a worker does with the token.
 - **WHEN** a worker spawn or a seat probe fails, or Igor crashes, while a seat's token is decrypted
 - **THEN** the error message and any crash output name the seat and not the token
 
-### Requirement: A removed seat file always takes effect
-
-When a pull of the lore checkout removes a seat file, at the moment `lore-pull` (#208) says the
-removal applies, Igor SHALL drop its token from memory, give the seat to no new worker, end every worker
-using it and all it started, but no other, hand off their items, and keep running. A host running workers itself meets this by killing the `claude -p` child and every process its #175 worker user owns.
-
-#### Scenario: Removing a seat file stops Igor's use of the seat
-
-- **WHEN** a pull removes `seats/bob.yaml` while a worker is using `bob`
-- **THEN** Igor kills that worker and every process its worker user owns, and hands off its item
-- **AND** no new worker is given `bob`, and the Igor process keeps running
-
-#### Scenario: A removal reaches no other worker
-
-- **WHEN** a pull removes `seats/bob.yaml` while one worker is using `bob` and another `carol`
-- **THEN** the worker using `carol`, and every process it started, keeps running
-
-#### Scenario: Removing the last seat file leaves the role with no seat, not on a login
-
-- **WHEN** a pull removes `seats/bob.yaml`, the only seat file listing `generalist`, while a
-  worker is using `bob`
-- **THEN** Igor kills that worker and hands off its item
-- **AND** the process takes no new item, keeps running, and makes no model call on a stored login
-
-### Requirement: A removed seat need not end a run whose worker is done
-
-As an exception to *A removed seat file always takes effect*, where a run makes further model
-calls after its worker has done the item's work, such as one that checks the work, ending one of
-those *later steps* because its seat was removed SHALL NOT by itself end the run or hand its item
-off.
-
-#### Scenario: A removal during a later step does not by itself hand the item off
-
-- **WHEN** a pull removes `seats/bob.yaml` while a run whose worker has done the item's work makes
-  a further model step on `bob`
-- **THEN** Igor ends that step and every process it started
-- **AND** the run may go on with another of the role's seats, and its item is not handed off because
-  of the removal alone
-
-### Requirement: A handoff after a removed seat's later step defers nothing
-
-Where a run that had a later step ended as *A removed seat need not end a run whose worker is done*
-says then ends without publishing, the handoff the Igor posts SHALL NOT make the item
-wait for a person's answer, whatever `work-triage`'s *An item handed back is not re-worked until
-something answers* says, because the removed seat is no fault of the item's.
-
-#### Scenario: A handoff after such a run defers nothing
-
-- **WHEN** a run that lost its seat in a later model step ends without publishing, and the Igor
-  hands its item off
-- **THEN** a later cycle can take the item up with nobody having answered
-
 ### Requirement: A seat file accepts only `owner`, `reserve`, `roles` and a token key
 
 A seat file SHALL refuse any key but these, naming the file, the key and the accepted ones: `owner`,
@@ -1413,23 +1361,6 @@ and where Igor posts its own notice of a seat-file change that has landed.
 
 - **WHEN** a pull request changing `seats/bob.yaml` is open
 - **THEN** no Igor comments on it; the only comment is the workflow's
-
-### Requirement: A seat file added back also tells the owner it last named
-
-Where a commit adds a seat file under an id whose file an earlier commit on the default branch
-removed, Igor's notice of the commit adding it SHALL mention the `owner` in the added file and the
-`owner` the removed file last named, once if they are the same.
-
-#### Scenario: A re-added seat file names a new owner
-
-- **WHEN** `seats/bob.yaml`, last naming `owner: bob`, was removed, and mallory's pull request adds
-  it back naming `owner: mallory`
-- **THEN** Igor's notice of that commit mentions both `@mallory` and `@bob`
-
-#### Scenario: A re-added seat file with the same owner mentions it once
-
-- **WHEN** carol's pull request adds back a removed `seats/bob.yaml`, naming the same `owner: bob`
-- **THEN** Igor's notice mentions `@bob` once
 
 ### Requirement: The lore repository's default branch requires a pull request before merging
 
