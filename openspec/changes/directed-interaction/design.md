@@ -108,6 +108,13 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   commits of [NixOS/nixpkgs#580394](https://github.com/NixOS/nixpkgs/pull/580394), its newest among
   them, and GraphQL's `commits.totalCount` gave all 3,076. So finding the checked-out commit in the
   list does not show that the list is whole, and the run compares the count with 250.
+- **How GitHub times a line comment drafted before its review**, for *A mention's `updatedAt` is when
+  its text last changed* and *An Igor learns it was addressed by being mentioned*. On 2026-12-30 comment
+  [5054317011](https://github.com/rust-lang/rust/pull/168120#discussion_r5054317011) had the
+  `created_at` 10:14:10Z, when it was drafted, and the `updated_at` 10:24:34Z, when its review was
+  submitted. `pulls/168120/comments?since=` with 10:20:00Z listed it. So the source finds a mention
+  however long before the review it was drafted. A stop in a line comment counts from its review's
+  submission, since nobody could read it before.
 - **What an Igor answers when asked if it is working**, for *An answer-only run is told whether work
   on its item is under way*. On 2026-12-29 Claude Sonnet 5, the model Igor's runs use by default, was
   asked "@igor-backend are you working on this?" with a draft of the answering prompt and no tools.
@@ -139,11 +146,21 @@ longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claim
 `work-claiming` stop on its item, whoever does task 3.3g files an issue to have answer-only runs
 also look for a stop at that interval.
 
-## Built after #220
+## No mention is taken up before #220
 
 An answering run's transcript carries the mention's words and its item's comments to the state branch, as `task-execution`
 records every worker's, so text from a private repository could reach a state branch in a
-public or internal one. #220 is ahead of this change in the order the open changes archive in, and each change's
-code is built in that order too, so this change's code is built after #220's. #220's *Nothing from a private
+public or internal one. No cycle takes up a mention before #220's code is in (task 10.1). #220's *Nothing from a private
 repository is written to a public state branch* then keeps the text of any repository less
 visible than the lore store out of what is written to the state branch, transcripts included.
+
+## Open Questions
+
+- Should an answer also trust a commit only where GitHub verified its signature? *Which commits an
+  answer trusts* goes by the accounts GitHub names as a commit's author and committer, and GitHub
+  takes those from the commit's email addresses, which whoever makes the commit can set. So a commit
+  made by an outsider under a writer's email address passes, once somebody who can push puts it on a
+  branch of the repository, and the role's `commands` then run its code.
+  1. No: whoever pushed the commit has write access, and vouches for it.
+  2. Yes: a commit that is unverified and not the App's stops the commands. In a repository where
+     people don't sign their commits, answers on their pull requests then run no commands.

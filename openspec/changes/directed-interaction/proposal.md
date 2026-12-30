@@ -74,8 +74,8 @@ to reply to.
 - **Being mentioned is how an Igor learns it was addressed.** Discovery is a query and
   comments are read only on items it returns, so a mention on any other item is invisible.
   A mentions source fixes that with no new mechanism: it keeps its own watermark (the mark of
-  how far a source has read), as every source does, and each mention it finds goes through
-  screening and triage as any candidate. It checks the author's write access before it hands an
+  how far a source has read), as every source does, and it chooses what becomes
+  of each mention it finds. It checks the author's write access before it hands an
   item on, so a stranger's mention cannot bring an item to triage. It reads GitHub only, since
   authority is write access on a repository, which a Linear issue does not have; a mention made
   on Linear is not read.

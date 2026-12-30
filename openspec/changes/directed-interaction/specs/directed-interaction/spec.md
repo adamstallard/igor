@@ -769,6 +769,13 @@ just before posting* says.
   there before the role's cooldown after a stop ends
 - **THEN** the Igor answers once the item is eligible again, not before
 
+#### Scenario: A stop drafted in a review counts from its submission
+
+- **WHEN** a person drafts a line comment that stops the Igor, submits its review two hours later, and
+  someone with write access then mentions the Igor on the pull request, where the role's cooldown
+  after a stop is one hour
+- **THEN** the cooldown runs from the submission, so the mention is held until an hour after it
+
 ### Requirement: An answer-only run reads for a stop once, just before posting
 
 Once, just before it posts anything, an answer-only run SHALL read its item for any

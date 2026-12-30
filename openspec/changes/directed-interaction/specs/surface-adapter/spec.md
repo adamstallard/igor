@@ -92,6 +92,12 @@ and GraphQL's `lastEditedAt`; for an item's body, `lastEditedAt`, or, if never e
 - **WHEN** a review mentioning the Igor was last edited as a draft at 09:50 and submitted at 10:00
 - **THEN** the mention's candidate has 10:00 as its `updatedAt`
 
+#### Scenario: A line comment drafted before its review carries the submission time
+
+- **WHEN** a line comment mentioning the Igor was drafted at 10:14, its review was submitted at
+  10:24, and GitHub then set the comment's `updated_at` to 10:24
+- **THEN** the mention's candidate has 10:24 as its `updatedAt`
+
 #### Scenario: A mention in a body never edited carries its item's creation time
 
 - **WHEN** an issue whose body mentions the Igor was opened at 10:00, its body was never edited, and
@@ -241,9 +247,8 @@ included, except those that *At signs left as written* names.
 
 #### Scenario: An identifier keeps its at sign
 
-- **WHEN** text the adapter posts holds `git@github.com:acme/web.git` and
-  `https://example.com/@alice`
-- **THEN** the `@` in each is written unchanged, so each can be copied as it stands
+- **WHEN** text the adapter posts holds `git@github.com:acme/web.git`
+- **THEN** the `@` is written unchanged, so the address can be copied as it stands
 
 ### Requirement: At signs left as written
 

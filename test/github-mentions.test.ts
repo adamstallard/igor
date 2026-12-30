@@ -121,15 +121,36 @@ describe('the mentions in a repository', () => {
     expect(await reader().mentionsSince('o/r', T('09:00'))).toMatchObject([{ id: 'line:41', kind: 'line', native: '7' }])
   })
 
+  // @scenario surface-adapter: A line comment drafted before its review carries the submission time
   it('times a comment on a line from when its review was submitted, and not from its draft', async () => {
     itemIs(pull({}, [review({ body: '' })]))
-    const draft = lineComment({ created_at: T('08:50'), pull_request_review_id: 31 })
+    const draft = lineComment({ created_at: T('08:50'), updated_at: T('10:00'), pull_request_review_id: 31 })
     at('repos/o/r/pulls/comments', [draft])
-    expect(await reader().mentionsSince('o/r', T('09:00'))).toMatchObject([{ id: 'line:41', postedAt: T('10:00') }])
+    expect(await reader().mentionsSince('o/r', T('09:00'))).toMatchObject([{ id: 'line:41', postedAt: T('10:00'), changedAt: T('10:00') }])
     at('repos/o/r/issues/7/comments', [comment({ created_at: T('09:30') })])
     at('repos/o/r/issues/7/events', [])
     at('repos/o/r/pulls/7/comments', [draft])
     expect((await reader().discussion({ repo: 'o/r', native: '7' })).comments.map((c) => c.at)).toEqual([T('09:30'), T('10:00')])
+  })
+
+  // @scenario directed-interaction: A stop drafted in a review counts from its submission
+  it('holds a mention for the cooldown from when the review of a drafted stop was submitted', async () => {
+    const w = await World.started((x) => x.start({ cooldownMinutes: 60 }))
+    const minutes = (n: number): string => w.iso(w.now + n * 60_000)
+    const submitted = minutes(-5)
+    itemIs(pull({}, [review({ body: '', submittedAt: submitted })]))
+    at('repos/o/r/issues/7/comments', [])
+    at('repos/o/r/issues/7/events', [])
+    at('repos/o/r/pulls/7/comments', [
+      lineComment({ body: '@igor-backend stop', created_at: minutes(-125), updated_at: submitted, pull_request_review_id: 31 }),
+    ])
+    const [stop] = (await reader().discussion({ repo: 'o/r', native: '7' })).comments
+    const item = w.item()
+    item.discussion.comments.push(stop!)
+    const m = w.mention(item)
+    expect((await w.cycle()).report.held).toMatchObject([{ link: m.link, cause: 'stop' }])
+    expect((await w.cycle(40)).on).toEqual([])
+    expect((await w.cycle(10)).on).toEqual([m.id])
   })
 
   it('times one whose review was submitted since the reviews were read from its last change', async () => {

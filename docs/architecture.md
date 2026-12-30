@@ -1165,6 +1165,11 @@ already have, and the audit trail makes a successful steer discoverable afterwar
   work, and cap one person's part of that conversational spend, so one enthusiastic person cannot
   use it all. Cap nothing else, not even the number of replies: a limit such as three replies
   would cut off a colleague whose fourth question is often the useful one.
+- **GitHub's moderation cannot restrain an Igor.** An Igor holds write access, so locking a
+  conversation does not reach it. On GitHub only two things limit how many comments it posts in
+  one conversation: a stop, and what the Igor may spend, which `requester_share`, `conversation_share` and
+  the role's budget bound. [#254](https://github.com/adamstallard/igor/issues/254) leaves open
+  whether anything else should.
 - **No free-form Igor-to-Igor conversation.** Agent exchange is structured — claims,
   handoffs, stand-downs. Two Igors in a polite loop would burn a week's allowance in an
   afternoon.
