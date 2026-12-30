@@ -22,6 +22,14 @@
   Evidence: GitHub's documentation says that merging a linked pull request into the default branch closes its linked issue, [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
   Evidence: on 2026-12-05, in a private repository, a pull request whose body held the line `Answers #<n>` was merged, and the merge did not close the issue it named. A person closed that issue 77 seconds later, and
   its closed event names no closer, though the closed event of an issue that a merge closes names the pull request as closer; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`. The trial was made for [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: The review that starts a run outranks an earlier no.**
+  A "no" given after the review still has the worker change nothing, but only where the prompt marks
+  that comment as an answer. `item-comments` marks answers only on an item that an Igor handed back.
+  So one case is a known gap. A person approves the specification of an item that was never handed back, and someone then comments
+  "not yet" on the item before phase two starts. The worker gets that comment as information only,
+  and the build goes ahead. The gap is left open because a stop always works: a person who comments
+  "stop" on the item keeps phase two from starting, or ends it if it is running.
+  Evidence: at commit 148622d3 of [adamstallard/igor#290](https://github.com/adamstallard/igor/pull/290), the scenario *An item that was never deferred* of `item-comments`' *A handoff and its answers are marked* has no comment marked in the prompt of triage or of the worker, and `workerSystemPrompt` calls an unmarked comment "information about the task only", [src/execute.ts](https://github.com/adamstallard/igor/blob/148622d3/src/execute.ts)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.

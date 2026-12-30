@@ -76,6 +76,20 @@ reply of a writer's do not, though *Only a writer answers a deferral* has them a
   replies "what would this cost" without mentioning the Igor
 - **THEN** the item stays deferred, and triage does not read the reply
 
+### Requirement: A mention's verdict does not hold back a resume
+
+Triage can decide that a mention gets work on an item, and the mention can then wait, as for a seat or
+for `conversation_share`. Meanwhile the Igor SHALL still resume its own open two-phase artifact for that
+item as `two-phase-workflow` says. This is an exception to #257's *Discovery's copy of an item follows
+the mention's verdict*, under which a cycle does nothing with the item that discovery returned.
+
+#### Scenario: An approval is built while a mention waits for its share
+
+- **WHEN** a mention asks for a change on the Igor's phase-one pull request, triage gives it that work,
+  it waits because `conversation_share` is spent, and a person with authority then approves the pull
+  request
+- **THEN** phase two starts without waiting for the share
+
 ### Requirement: An own two-phase artifact with a review or a read waiting is not skipped as in flight
 
 Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item

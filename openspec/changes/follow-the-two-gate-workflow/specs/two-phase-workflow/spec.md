@@ -174,17 +174,16 @@ read due is recorded.
 
 ### Requirement: Only a handoff that defers the item answers a mention whose run has not replied
 
-While a run that a mention started has not replied, a handoff on the mention's item SHALL link
-the mention's comment only where `work-triage` defers the item until a person answers. The linked
-handoff is then the reply to the mention, and the run posts no second reply. This is an exception
-to #257's *What ends a run doing work decides its mention's state*, which has a handoff answer the
-mention even where it defers nothing.
+While a run that a mention started has not replied to it, a handoff on the item SHALL serve as that
+reply only where `work-triage` then defers the item until a person responds. This is an exception to #257's *What ends a run doing work
+decides its mention's state*, which has a handoff answer a mention even where it defers nothing.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
-- **WHEN** a mention's run has committed its edit, spec-check's script reports an error in the
-  change, and the loop posts the handoff for that error, for which `work-triage` defers the item
-- **THEN** that handoff links the mention and is the reply to it
+- **WHEN** a mention on an issue with no pull request started a phase one, spec-check's script reports
+  an error in the change that run wrote, and the loop posts the handoff for that error, for which `work-triage`
+  defers the item
+- **THEN** that handoff links the mention, and the run posts no other reply to it
 
 #### Scenario: A handoff from a run that ends without publishing answers nothing
 
@@ -192,6 +191,19 @@ mention even where it defers nothing.
   nothing
 - **THEN** that handoff links no mention, as #257's *A problem on the Igor's side leaves a mention
   waiting* has it, and the mention waits for the next run
+
+### Requirement: The person who mentioned the Igor is answered where they asked
+
+Where a handoff on the item serves as the reply to a mention that is on the item, the handoff SHALL
+link the mention. Where the mention is on the pull request, the run SHALL reply to it there and link
+the handoff, as #257's *A request on a pull request is replied to there* has it.
+
+#### Scenario: A handoff on the issue is linked in a reply on the pull request
+
+- **WHEN** a mention on the Igor's pull request started a run, and the loop posts on the issue the
+  handoff for an error that spec-check's script reports in the change, for which `work-triage` defers
+  the item
+- **THEN** the run replies to the mention on the pull request, linking that handoff
 
 ### Requirement: A phase one with nothing to publish hands off
 
@@ -2685,7 +2697,9 @@ allows.
 ### Requirement: A step cut off from outside leaves nothing it wrote
 
 Where a cause of *The cause table decides how a run goes on* ends a step under way, the run SHALL
-keep and publish nothing that step wrote, its command-log entries included. A step ended by the
+keep and publish nothing that step wrote, its command-log entries included, whatever a change in
+force has the Igor log, as #188's *The action log covers every model step of the run* has it log each tool
+call. A step ended by the
 Igor's own silence or length limit is not cut off from outside.
 
 #### Scenario: A read a seat's limit cuts off leaves nothing
@@ -4032,14 +4046,16 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
 ### Requirement: That handoff answers the mention that started the run
 
 Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
-handoff SHALL link the mention and be the reply to it: an exception to #257's *A problem on the
-Igor's side leaves a mention waiting*, since no later run follows to answer it.
+handoff SHALL answer the mention, as *The person who mentioned the Igor is answered where they asked*
+says. This is an exception to #257's *A problem on the Igor's side leaves a mention
+waiting*, since the handoff defers the item, so no later run would answer the mention.
 
 #### Scenario: A mention's run tells the person who mentioned the Igor
 
-- **WHEN** a mention's run has the unfinished end that reaches the threshold
-- **THEN** its handoff on the item links the mention and is the reply to it, and the mention starts
-  no further run
+- **WHEN** the run of a mention on the Igor's pull request has the unfinished end that reaches the
+  threshold
+- **THEN** the run posts its handoff on the item and replies to the mention on the pull request,
+  linking the handoff, and the mention starts no further run
 
 ### Requirement: Unfinished ends are counted from the runs' outcome rows
 

@@ -81,9 +81,9 @@ Code is cited by file and name; line numbers drift.
       before any permission read. It covers every Igor, since every Igor is a GitHub App
 - [ ] 4.1 One permission read per distinct review author per cycle,
       `GET /repos/{repo}/collaborators/{login}/permission`, reading `user.permissions.push` and
-      never the `permission` string. #140 builds this read and its per-cycle cache in
-      `src/github.ts` (its task 2.1): call that one. Build it here, in that file, only if
-      #140's code is not on `main` when this task starts
+      never the `permission` string. #141's code has this read, `mayWrite` in the tracker adapter
+      (`src/adapter.ts`), and #140's reuses it: call that one, once per author and cycle. Build this
+      after #141's code is on `main`
 - [ ] 4.2 Authority is write access by task 4.1's `user.permissions.push`, and nothing else.
       Neither the store's `reviewers` (`src/config.ts`) nor a role's (`src/role.ts`) confers
       it; a role's `reviewers` only says whom to ask
@@ -104,7 +104,10 @@ Code is cited by file and name; line numbers drift.
       one with a change request, and 13.15 one whose read is due
 - [ ] 5.3 `planCycle` finds these by scanning every result, next to the catch-up scan
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
-      (`src/loop.ts`), carrying whether they are to be revised or implemented. A conflicting
+      (`src/loop.ts`), carrying whether they are to be revised or implemented. An item goes into it even where a
+      mention that waits has a verdict for work on that item, though task 2.4 of #257's change has the
+      cycle pass over the same item as discovery returned it (*A mention's verdict does not hold back a resume*, `work-triage`, with a
+      test for its scenario). A conflicting
       artifact goes to `toCatchUp` first and is resumed on a later cycle
 - [ ] 5.4 *A resumed item passes the stop gate and the deferral gate*, *A resumed item gets no
       triage call* and *A resumed item does not hold its source's watermark back*: put `toResume` through
@@ -337,7 +340,7 @@ Code is cited by file and name; line numbers drift.
       task. A heading no task carries is left unfiled and named in the body. This serves *A follow-up issue is filed for a task,
       after the archive is checked* and *A follow-up issue is filed only for a task the approved
       specification held*. For *A follow-up issue notifies nobody and is filed
-      once* and *Each follow-up issue a run record lists is filed exactly once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
+      once* and *Each follow-up issue a run record lists is filed exactly once*, the loop opens each issue through the tracker adapter's `createIssue`, under which no `@` notifies
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
       each issue's body with the non-closing reference to the item (6.4). Just
       before filing, the loop logs a row of 13.25's record kind, naming the record's commit, the task's
@@ -539,6 +542,19 @@ Code is cited by file and name; line numbers drift.
       before its push, so that a later cycle can make, in fixed words, each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late finish and a read-due
       resume are acts of their own that take up no run
+- [ ] 12.6 `docs/deployment.md`, in the table of symptoms: the row "an item was claimed and nothing
+      happened" says that every path that holds a claim posts before releasing. Replace the row with this
+      one, which may be reworded:
+
+      ```text
+      | an item was claimed and nothing happened | for a role with `workflow: two-phase`, the run ended before it could publish, for a cause that clears without a person, such as a spent seat. It gave its claim back without a comment, and a later run starts the item over. For any other role, every run that holds a claim posts before it gives the claim back, so a claim given back with no comment is a bug |
+      ```
+
+- [ ] 12.7 `docs/architecture.md` §6.7.2, the paragraph that opens "Age is the only safe signal": it
+      says that the sweep's threshold sits above the longest a tree can be in use. Say that a
+      two-phase run can use one tree for longer than that, through several model steps and up to an hour's
+      wait, and that it renews the tree's age before each step and through the wait (13.62), so the threshold
+      only has to sit above the longest time between two renewals
 ## 13. Hand-over, lost claims and review requests
 
 - [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
@@ -796,8 +812,8 @@ Code is cited by file and name; line numbers drift.
       ended.
       **A failed write.** Where the write of the record fails after the tries *A state-branch write that lost a race is made again*
       allows, a refusal included, the run pushes nothing, ends without publishing (13.59) and counts
-      as failed in the cycle's report; where #173's code is on `main` and the last try got no answer,
-      it also counts toward #173's *Two runs in a row that the surface failed stop a cycle*.
+      as failed in the cycle's report; where the last try was unanswered in the sense 13.38 gives,
+      the run also counts toward `work-claiming`'s *Two runs in a row that the surface failed stop a cycle*.
       **The read of the log.** Between the record and the push the run makes the read #228's code makes
       before a write that publishes. Where that read fails or shows a stop, the run pushes nothing and
       ends as 13.37's function has a condition's stop end it, with #228's handoff, or, after a lost
@@ -991,7 +1007,9 @@ Code is cited by file and name; line numbers drift.
       the topmost; a test gives it each pair of causes.
       **Sorting a refusal.** `budgetGate`'s result says why each seat the role draws on was passed
       over. One function sorts those reasons into those a person must cure (an open stuck
-      condition on the seat) and those that end by
+      condition on the seat, or the lack of a token for the seat in this process, which a process can meet with
+      no condition open where only its own read of the seat's file failed, by #171's *A lent seat a process
+      holds no token for is read again before use*) and those that end by
       themselves (a window's reset, a reserve, the role's `budget_share`, the Igor's next reading
       of the seat's usage, another run's end). A refusal because no seat
       serves the role is one a person must cure. One reason belongs to neither group: after the run
@@ -1361,9 +1379,15 @@ run on that pull request either. Under that rule, a run that pushed only a branc
 pull request counts as having published nothing. These four handoffs take nothing else from
 `composeHandoff`: not its opening words, and not its lists of what was done and what is left.
 
-**A handoff that answers a mention** opens with `In answer to <mention>:`, which links the mention's
-comment. By *Only a handoff that defers the item answers a mention whose run has not replied*, 14.20,
-14.26 and 14.28 answer one where a mention started the run, and 14.22 never does.
+**A comment that answers a mention** opens with the line that `replyTo` (`src/mentions.ts`) writes, `In reply
+to` and the mention's link, with a blank line beneath it. #140's mentions source counts only such a
+comment as a reply, so without the line it would hand the mention on again. By *Only a handoff that
+defers the item answers a mention whose run has not replied*, 14.22 is never such a comment. By *The
+person who mentioned the Igor is answered where they asked*, for a mention on
+the item, the handoff of 14.20, 14.26 or 14.28 is the comment, and opens with the line. For a mention
+on the pull request, the comment is a separate reply there, which task 1.5 of #257's change builds and
+which links the handoff, so the handoff has no such line. The reply of 14.24 opens with the line where
+the run record that the late finish works from names a mention.
 
 - [ ] 14.1 The specification marker in a phase-one pull request's title (6.6). The marker is
       the prefix in the block below, which shows it with `<issue's title>` after it, one space

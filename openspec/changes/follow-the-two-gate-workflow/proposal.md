@@ -219,7 +219,7 @@ must fail.
   merge, and a way to edit a pull request's title and body.
 - The GitHub adapter reads reviews and the head commit of an artifact in the discovery request
   it already makes. It also makes one permission read per reviewer, cached for the cycle. That
-  read is shared with `directed-interaction`, which needs it and has not built it.
+  read is `mayWrite`, which #141 adds and #140 reuses.
 - A two-phase item costs two worker runs instead of one, plus one for each round of changes,
   and each of those runs adds its consistency read, with its fix round where the read finds
   something, and at phase two the archive step. The budget gate admits each run on
