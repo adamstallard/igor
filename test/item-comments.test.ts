@@ -33,7 +33,7 @@ const record = (over: Partial<Deferral> = {}): Deferral => ({
 /** The three prompts that carry comments: triage's, a worker's, and that of a worker resolving a conflict. */
 const everyoneWrites = { mayWrite: async () => true }
 async function prompts(comments: Comment[], entry?: Deferral, item = candidate()): Promise<string[]> {
-  const thread = await threadOf(item, entry, comments, ME, everyoneWrites)
+  const thread = await threadOf(item, entry, comments, { role: 'backend', identity: ME }, everyoneWrites)
   return [
     itemPrompt(item, undefined, thread),
     workerPrompt(item, 'Closes #7', { thread }),
@@ -129,7 +129,7 @@ describe('the handoff and its answers', () => {
     const note = said(1, stillHeld(role), { ...igor, at: '2026-12-20T10:00:29Z' })
     each(await prompts([handoff, note, answer], record()), (p) => expect(marks(p)).toEqual(['handoff', '', 'answer']))
     // The same thread as another Igor reads it.
-    const thread = await threadOf(candidate(), record(), [handoff, note, answer], 'igor-frontend[bot]', everyoneWrites)
+    const thread = await threadOf(candidate(), record(), [handoff, note, answer], { role: 'frontend', identity: 'igor-frontend[bot]' }, everyoneWrites)
     expect(marks(itemPrompt(candidate(), undefined, thread))).toEqual(['handoff', '', 'answer'])
   })
 
@@ -155,7 +155,7 @@ describe('the handoff and its answers', () => {
     // As another Igor reads it, on a machine whose clock runs behind GitHub's.
     const late = { ...handoff, author: 'igor-frontend[bot]', at: said(1, '').at }
     const answers = async (comments: Comment[]): Promise<readonly Comment[]> =>
-      (await threadOf(candidate(), record(), comments, ME, everyoneWrites)).answers
+      (await threadOf(candidate(), record(), comments, { role: 'backend', identity: ME }, everyoneWrites)).answers
     const gate = async (comments: Comment[]): Promise<string> =>
       (await standingOf(candidate(), record(), { role: 'backend', identity: ME, holder: 'igor:backend' }, {
         ...everyoneWrites, comments: async () => comments, editsSince: async () => [],

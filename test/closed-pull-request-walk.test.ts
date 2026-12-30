@@ -92,6 +92,14 @@ class Model {
     this.order = this.order.filter((n) => n !== pull)
     this.closes.delete(pull)
   }
+  /** Nothing from before a merge defers the item. A person's label from before it then starts work, as one added after a close does. */
+  merged(): void {
+    this.open = undefined
+    this.closes.clear()
+    this.order = []
+    this.lost()
+    if (this.label !== undefined) this.label.since = 'after the close'
+  }
   lost(): void {
     this.verdict = undefined
     this.handoff = undefined
@@ -104,6 +112,8 @@ class Model {
   get handedOver(): boolean {
     return this.label !== undefined && this.label.live && this.label.since === 'after the close' && !this.inFlight
   }
+  /** Whether something has deferred the item since the last merge, answered or not. */
+  get wasDeferred(): boolean { return this.verdict !== undefined || this.handoff !== undefined || this.close !== undefined }
   get deferred(): boolean {
     if (this.verdict !== undefined) return !this.verdict.lifted
     const point = this.handoffIsLater ? this.handoff! : this.close
@@ -111,7 +121,7 @@ class Model {
   }
   get owesQuestion(): boolean {
     const { close } = this
-    return close !== undefined && !close.asked && !close.answered && !close.handed
+    return this.verdict === undefined && close !== undefined && !close.asked && !close.answered && !close.handed
   }
 
   ran(end: End, at: number, pull: number | undefined): void {
@@ -136,6 +146,7 @@ async function walk(seed: number, steps: number): Promise<void> {
   const { issue, pull } = g.closed({ queried: next() < 0.5, repo: pick(['o/r', 'o/api']) })
   if (issue.repo === 'o/api') issue.queried = false
   const theirs = g.pull(issue, { author: 'guest', branch: 'fix', state: 'merged' })
+  const own = () => issue.pulls.filter((p) => p !== theirs)
   const model = new Model()
   model.closed(pull.number)
   const log: string[] = []
@@ -173,6 +184,11 @@ async function walk(seed: number, steps: number): Promise<void> {
       g.close(issue.pulls.find((p) => p.number === model.open)!)
       model.closed(model.open)
     },
+    'the pull request is merged': () => {
+      if (model.open === undefined) return
+      g.merge(issue.pulls.find((p) => p.number === model.open)!)
+      model.merged()
+    },
     'the newest pull request is reopened': () => {
       const newest = issue.pulls.filter((p) => p !== theirs).at(-1)!
       if (newest.state !== 'closed') return
@@ -189,7 +205,9 @@ async function walk(seed: number, steps: number): Promise<void> {
     const seat = next() < 0.85
     const failing = next() < 0.2 ? pick(['access', 'comments', 'edits', 'waiting', 'who', 'post'] as const) : undefined
     const judged = next() < 0.5 ? 'skip' as const : 'proceed' as const
-    const during = next() < 0.15 ? pick(['a writer replies', 'a writer edits', 'closed again'] as const) : undefined
+    const maybe = next() < 0.15 ? pick(['a writer replies', 'a writer edits', 'closed again'] as const) : undefined
+    // 'closed again' reopens the newest pull request and closes it, so that one has to be closed.
+    const during = maybe === 'closed again' && own().at(-1)!.state !== 'closed' ? undefined : maybe
     g.judge = () => judged
     if (failing !== undefined) g.fails.add(failing)
     let judging = false
@@ -199,25 +217,28 @@ async function walk(seed: number, steps: number): Promise<void> {
     const at = Date.now() + 5 * 60_000
     const idle = model.label !== undefined && model.idleStop
     const quiet = model.inFlight || model.holds(at)
+    // After a merge the item no longer waits. Then the cycle finds it only where the role's source
+    // returns it, or by its label where it is in the source's repository. The cycle is given a window long enough that the watermark hides nothing.
+    const waits = model.close !== undefined
+    const handedOver = model.handedOver && (waits || issue.repo === 'o/r')
     const may = {
-      handOver: seat && model.handedOver,
-      ask: seat && !quiet && !model.handedOver && model.owesQuestion,
-      triage: seat && !quiet && !model.handedOver && !model.deferred,
+      handOver: seat && handedOver,
+      ask: seat && !quiet && !handedOver && model.owesQuestion,
+      triage: seat && !quiet && !handedOver && !model.deferred && (waits || issue.queried),
     }
     // What happens while triage judges is applied to the world in the hook, and to the model once
     // the cycle is over.
-    const verdictOn = model.deferred === false
+    const verdictOn = model.wasDeferred
     const apply = (): void => {
       if (during === 'a writer replies') g.say(issue, 'yes')
       if (during === 'a writer edits') g.rewrite(issue)
       if (during === 'closed again') {
-        const newest = issue.pulls.filter((p) => p !== theirs).at(-1)!
-        g.reopen(newest)
-        g.close(newest)
+        g.reopen(own().at(-1)!)
+        g.close(own().at(-1)!)
       }
     }
     if (during !== undefined) g.duringTriage = () => { judging = true; apply() }
-    const saw = await run(() => g.cycle(BACKEND, { seat }))
+    const saw = await run(() => g.cycle(BACKEND, { seat, ...(waits ? {} : { sinceDays: 99_999 }) }))
     g.duringTriage = undefined
     g.fails.clear()
     log.push(`  ${end}: ${JSON.stringify(saw)}`)

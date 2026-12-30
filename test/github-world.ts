@@ -155,6 +155,11 @@ export class GitHub {
     pull.closedAt = this.stamp()
   }
 
+  merge(pull: Attempt): void {
+    pull.state = 'merged'
+    pull.closedAt = this.stamp()
+  }
+
   reopen(pull: Attempt): void {
     pull.state = 'open'
     delete pull.closedAt

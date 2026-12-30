@@ -2,9 +2,9 @@
 
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
-Where this Igor's pull request from a run on a candidate item was closed without being merged, and
-none that it opened later is open or was merged after that close, the Igor SHALL NOT work the item
-until something answers: a reply or an edit after the close that *Only a writer answers a deferral*
+A waiting item is one whose pull request by this Igor was closed without being merged, as *The Igor
+finds its waiting items on the tracker* defines it. The Igor SHALL NOT work a waiting item until
+something answers: a reply or an edit after the close that *Only a writer answers a deferral*
 accepts, or a person's hand-over. While nothing has, it SHALL ask on the item what the close meant,
 in one comment per close. A close does not say why, and a retry could propose the same change again.
 
@@ -157,6 +157,75 @@ a declined item* and *No edit reopens a declined item*.
 - **THEN** the Igor asks about that close
 - **AND** a writer's edit of the item after the close sends it to triage
 
+### Requirement: A merged pull request ends earlier deferrals
+
+Where a pull request that this Igor opened for an item, in the item's own repository, is merged,
+every deferral of the item from before the merge SHALL end for this role, whether a handoff, a
+closed pull request or triage turning the item down made it. This is an exception to *An item handed
+back is not re-worked until something answers*, *Only a new answer reopens a declined item* and *No
+edit reopens a declined item*. The merge shows that the work went ahead after them.
+
+#### Scenario: An old no does not hold back an edit after a merge
+
+- **GIVEN** the Igor's first pull request for an item was closed, and triage turned the item down on a
+  "no" to that close
+- **AND** a person then had the Igor work the item, and the second pull request, from that run, was
+  closed too
+- **AND** a writer's edit answered the second close, and the third pull request, from the run that
+  followed, was merged
+- **WHEN** a writer edits the item again
+- **THEN** the item goes to triage
+
+#### Scenario: A reopened item is not held by an old handoff
+
+- **WHEN** an Igor handed an item back, a person then had it work the item by adding its label, that
+  run's pull request was merged, which closed the item, and a person later reopens the item
+- **THEN** the item goes to triage as an item that was never handed back does
+
+#### Scenario: A handoff or a no after the merge still counts
+
+- **WHEN** the Igor's pull request for an item was merged, and the Igor then hands the item back, or
+  hands it back and has its triage turn down a "no" to that handoff
+- **THEN** the item is deferred, as it would be with no merged pull request
+
+#### Scenario: Somebody else's merged pull request ends nothing
+
+- **WHEN** an Igor handed an item back, and a pull request for the item that a person or another Igor
+  opened is then merged
+- **THEN** the item stays deferred
+
+#### Scenario: A merged pull request in another repository ends nothing
+
+- **WHEN** an Igor handed an item back, and a pull request that it opened in another repository and
+  that mentions the item is then merged
+- **THEN** the item stays deferred
+
+#### Scenario: An Igor's wrong clock does not decide which came first
+
+- **WHEN** an Igor whose clock is an hour ahead of the tracker's hands an item back, or has its triage
+  turn the item down, and its pull request for the item is merged ten minutes later
+- **THEN** the deferral ends, since the tracker's times decide which came first: those of the merge and
+  of the comments on the item
+
+#### Scenario: A handoff whose comment is gone is dated by the Igor
+
+- **WHEN** the comment of a handoff was deleted, and the Igor's pull request for the item is merged
+- **THEN** the time that the Igor recorded for the handoff decides whether it came before the merge
+
+### Requirement: A deferral that a merge ended carries no mark
+
+Where *A merged pull request ends earlier deferrals* has ended a deferral for a role, what that
+role's triage and worker read SHALL mark neither the comment that made or asked about the deferral,
+nor any answer to it. Triage would turn the item down again on an old "no" that is marked as an
+answer. This is an exception to `item-comments`' *A handoff and its answers are marked* and to *The
+question and the answers to a close are marked*.
+
+#### Scenario: What triage reads after a merge marks no old answer
+
+- **WHEN** a handoff, or the question about a close, was answered with "no", the Igor's pull request for
+  the item was merged after that, and the item goes to triage again
+- **THEN** triage reads both comments, and neither is marked
+
 ### Requirement: The question and the answers to a close are marked
 
 `item-comments`' *A handoff and its answers are marked* marks an item's last handoff and what
@@ -188,8 +257,9 @@ pull request for the item, whichever role opened it.
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
 repositories its App's installation covers. Its *waiting items* are those among them on which a pull
-request from a run of the Igor's role was closed without merging, unless a pull request of the role's
-that was opened after that one is open, or has been merged since the close.
+request from a run of the Igor's role was closed without merging. An item stops being one while a
+pull request of the role's that was opened after the closed one is open, and once any pull request of
+the role's has been merged since the close.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -632,9 +702,9 @@ a close on it.
 ### Requirement: A hand-over needs no write access to answer a deferral
 
 Where a person's hand-over of a deferred item starts work by `work-claiming`'s rules, the deferral
-SHALL NOT hold that work back, and the hand-over SHALL answer the deferral. As an exception to
-*Only a writer answers a deferral*, the person needs no write access, because GitHub lets only
-people with the triage role or higher add a label, while anyone can comment on a public repository.
+SHALL NOT hold that work back, and the hand-over SHALL answer the deferral. As an exception to *Only
+a writer answers a deferral*, the person needs no write access, because GitHub lets only people with
+the triage role or higher add a label, while anyone can comment on a public repository.
 
 #### Scenario: A label from someone with only the triage role restarts a handed-back item
 
@@ -697,9 +767,9 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 
 Where something answered an item's deferral and a role's triage call then turns the item down, the
 item SHALL stay deferred for that role, and turning it down SHALL post nothing. It ends only as
-*Only a new answer reopens a declined item* or *A new close outranks an earlier no* says, or when any
-role hands the item back again. That handoff replaces it with a new deferral, which holds for every
-role.
+*Only a new answer reopens a declined item*, *A new close outranks an earlier no* or *A merged pull
+request ends earlier deferrals* says, or when any role hands the item back again. That handoff
+makes a new deferral, which holds for every role and replaces this one.
 
 #### Scenario: A no is taken as a no
 

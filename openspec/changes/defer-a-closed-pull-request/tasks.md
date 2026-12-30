@@ -182,6 +182,15 @@
       an item that already carried a person's label adds none, so a question can still be posted
       while that run is at work, which is accepted
 
+- [x] 2.9 *A merged pull request ends earlier deferrals*. Store nothing: `standingOf`
+      (`src/answers.ts`) compares the merge times of the Igor's own pull requests, which come with the
+      item, with the time of the deferral. A handoff's time is that of its comment. A merge ends
+      a verdict only where it came after everything the verdict rests on: the handoff, the last
+      comment its cycle read, and the close it read. The time the Igor recorded decides only for a
+      handoff whose comment is gone.
+      `catchUpStanding` applies the same rule, and so does `threadOf`, for *A deferral that a merge
+      ended carries no mark*
+
 ## 3. Who answers a deferral
 
 - [x] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
@@ -409,6 +418,10 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       to it. A handoff from before the newest close carries no mark, and an answer from before the
       last handoff carries none. The question ends with 2.1's marker, and a person's comment that
       quotes the marker does not count as the question
+- [x] 5.21 For task 2.9, a handoff, a "no" and a close from before the merge no longer defer the item
+      after it, and a handoff or a "no" after the merge does. The merge of another Igor's pull
+      request, a person's, or one in another repository changes nothing. While a handoff's comment
+      exists, an Igor's clock that is hours off, either way, changes nothing. The random walk merges pull requests too
 - [ ] 5.19 With #99 (`structured-failure-record`), for task 3.7: an item carried
       since its triage call failed is still carried after a cycle in which a read that task 3.5 lists fails. In
       that cycle the watermark moves up to an item of the same source that was updated later, and is

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
+import { standingOf } from '../src/answers.js'
 
 /** What the fake GitHub answers a GraphQL query with, and the text and variables of each query it was asked. */
 const gql = vi.hoisted(() => ({ answer: (_query: string, _vars: Record<string, unknown>): unknown => undefined, asked: [] as { query: string; vars: Record<string, unknown> }[] }))
@@ -53,6 +54,15 @@ describe('the pull requests that refer to an item', () => {
   // @scenario work-triage: A closed pull request in another repository is not this item's
   it('leaves out one in another repository, and one whose repository GitHub does not say', () => {
     expect(normalizeIssue('o/r', raw([link(1, {}, true), link(2, {}, 'not said')])).attempts).toEqual([])
+  })
+
+  // @scenario work-triage: A merged pull request in another repository ends nothing
+  it('end a deferral by their merge only in the item’s own repository', async () => {
+    const self = { role: 'backend', identity: 'igor-backend[bot]', holder: 'igor:backend' }
+    const reads = { comments: async () => [], editsSince: async () => [], mayWrite: async () => true }
+    const standing = async (cross: boolean | 'not said') =>
+      (await standingOf(normalizeIssue('o/r', raw([link(1, { state: 'MERGED', closedAt: at(5) }, cross)])), { at: at(4), reason: 'r' }, self, reads)).deferral
+    expect([await standing(true), await standing('not said'), await standing(false)]).toEqual(['unanswered', 'unanswered', 'none'])
   })
 
   it('are read past the first page', async () => {

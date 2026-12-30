@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { standingOf } from '../src/answers.js'
+import { catchUpStanding, standingOf } from '../src/answers.js'
 import { type DeferralState, noteHandoff } from '../src/deferred.js'
 import { sourceKey } from '../src/discovery.js'
 import { planCycle } from '../src/loop.js'
@@ -323,7 +323,7 @@ describe('the search for waiting items', () => {
   // @scenario work-triage: An item with a newer pull request is no longer waiting
   it('leaves out an item whose newer pull request was merged, and one the Igor opened none for', async () => {
     const { issue } = await asked(ELSEWHERE)
-    Object.assign(g.pull(issue), { state: 'merged' })
+    g.merge(g.pull(issue))
     const spoken = g.issue(ELSEWHERE)
     g.say(spoken, 'I looked at this.', { login: ME, bot: true })
     for (const i of [issue, spoken]) g.say(i, 'and this?')
@@ -876,7 +876,7 @@ describe('an answer to a close that triage turned the item down on', () => {
     const { issue, pull } = await asked()
     g.say(issue, 'yes')
     await g.cycle()
-    Object.assign(issue.pulls.at(-1)!, { state: 'merged', closedAt: g.stamp() })
+    g.merge(issue.pulls.at(-1)!)
     g.reopen(pull)
     g.close(pull)
     g.rewrite(issue, GUEST)
@@ -888,7 +888,7 @@ describe('an answer to a close that triage turned the item down on', () => {
     const { issue } = await asked()
     g.say(issue, 'yes')
     await g.cycle()
-    Object.assign(issue.pulls.at(-1)!, { state: 'merged', closedAt: g.stamp() })
+    g.merge(issue.pulls.at(-1)!)
     g.judge = () => 'skip'
     g.rewrite(issue)
     await g.cycle()
@@ -1198,5 +1198,203 @@ describe('a verdict on an item', () => {
       g.candidate(g.issue()), { declined: { backend: verdict } }, { role: 'backend', identity: ME, holder: 'igor:backend' }, reads,
     )
     expect(standing).toEqual({ deferral: 'answered' })
+  })
+})
+
+describe('a merged pull request of the Igor’s', () => {
+  const FRONTEND = roleNamed('frontend', { sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue label:web' }] })
+  /** A person has the Igor work the item, and the pull request of that run is merged. */
+  async function workedAndMerged(issue: Issue): Promise<void> {
+    g.relabel(issue)
+    await g.cycle()
+    g.merge(issue.pulls.at(-1)!)
+    Object.assign(g, { workers: [], triaged: [] })
+  }
+  /** Whether a cycle now has triage judge the item, which it does where nothing defers it. */
+  async function isTriaged(issue: Issue, role = BACKEND): Promise<boolean> {
+    const before = done(issue).triaged
+    g.judge = () => 'skip'
+    issue.updatedAt = g.stamp()
+    await g.cycle(role)
+    g.judge = () => 'proceed'
+    return done(issue).triaged > before
+  }
+  /** Shifts by `hours` each timestamp in the item's record that came from the Igor's own clock. */
+  function skew(issue: Issue, hours: number): void {
+    const file = JSON.parse(branch.files['deferred.json']!) as DeferralState
+    const kept = file.items[`github:${issue.repo}#${issue.number}`]!
+    for (const x of [kept, ...Object.values(kept.declined ?? {})]) {
+      if (x.at !== undefined) x.at = new Date(Date.parse(x.at) + hours * 3_600_000).toISOString()
+    }
+    branch.files['deferred.json'] = JSON.stringify(file)
+  }
+
+  // @scenario work-triage: An old no does not hold back an edit after a merge
+  it('ends a "no" that a later close had overruled', async () => {
+    const { issue } = await asked()
+    await turnedDown(issue)
+    g.label(issue)
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    await g.cycle()
+    g.rewrite(issue)
+    await g.cycle()
+    g.merge(issue.pulls.at(-1)!)
+    const was = done(issue)
+    g.rewrite(issue)
+    await g.cycle()
+    expect(done(issue)).toEqual({ ...was, triaged: was.triaged + 1, worked: was.worked + 1 })
+  })
+
+  // @scenario work-triage: A reopened item is not held by an old handoff
+  it('ends a handoff, so that the item goes to triage once it is reopened', async () => {
+    const issue = await handedBack()
+    await workedAndMerged(issue)
+    issue.state = 'closed'
+    await g.cycle()
+    issue.state = 'open'
+    expect(await isTriaged(issue)).toBe(true)
+    // Triage turned it down with no answer to weigh, so nothing defers it now either.
+    expect(await isTriaged(issue)).toBe(true)
+  })
+
+  it('ends a close of an older one and of a newer one', async () => {
+    const { issue, pull } = await asked()
+    await workedAndMerged(issue)
+    expect(await isTriaged(issue)).toBe(true)
+    const newer = g.pull(issue)
+    g.close(newer)
+    g.reopen(pull)
+    expect(await isTriaged(issue)).toBe(false)
+    g.merge(pull)
+    expect(await isTriaged(issue)).toBe(true)
+  })
+
+  // @scenario work-triage: What triage reads after a merge marks no old answer
+  it('leaves the old handoff, question and "no" unmarked in what triage reads', async () => {
+    for (const issue of [await handedBack(), (await asked()).issue]) {
+      g.say(issue, 'no')
+      await workedAndMerged(issue)
+      expect(await isTriaged(issue)).toBe(true)
+      const { thread } = g.triaged.at(-1)!
+      expect(thread.comments.map((c) => c.body)).toContain('no')
+      expect([thread.handoff, thread.answers]).toEqual([undefined, []])
+    }
+  })
+
+  // @scenario work-triage: A handoff or a no after the merge still counts
+  it('ends no handoff, "no" or close from after it', async () => {
+    const issue = g.issue()
+    await g.cycle()
+    g.merge(issue.pulls.at(-1)!)
+    g.works = false
+    g.rewrite(issue)
+    await g.cycle()
+    expect(record(issue)!.handoff).toBeDefined()
+    expect(await isTriaged(issue)).toBe(false)
+    await turnedDown(issue)
+    g.rewrite(issue)
+    expect(await isTriaged(issue)).toBe(false)
+    g.close(g.pull(issue))
+    expect(await isTriaged(issue)).toBe(false)
+    await turnedDown(issue, () => g.rewrite(issue))
+    g.rewrite(issue)
+    expect(await isTriaged(issue)).toBe(false)
+  })
+
+  it.each([
+    ['a close not asked about yet', (issue: Issue) => { g.close(g.pull(issue)) }],
+    ['a handoff whose comment was deleted', async (issue: Issue) => {
+      g.works = false
+      g.rewrite(issue)
+      await g.cycle()
+      issue.comments = issue.comments.filter((c) => c.link !== record(issue)!.handoff)
+    }],
+  ])('ends no verdict on an edit that answered %s, though every comment is older than the merge', async (_what, defer) => {
+    const issue = g.issue()
+    await g.cycle()
+    g.merge(issue.pulls.at(-1)!)
+    const merged = g.now()
+    await defer(issue)
+    issue.comments = issue.comments.filter((c) => c.at < merged)
+    await turnedDown(issue, () => g.rewrite(issue))
+    g.rewrite(issue)
+    expect(await isTriaged(issue)).toBe(false)
+  })
+
+  // @scenario work-triage: Somebody else's merged pull request ends nothing
+  it.each([
+    ['a person’s', { author: 'guest', branch: 'fix' }],
+    ['another Igor’s', { author: botOf('frontend'), branch: 'igor/frontend/1-a-bug' }],
+    ['the Igor’s own for another item', { branch: 'igor/backend/99-a-bug' }],
+  ])('ends nothing where it is %s', async (_whose, over) => {
+    const issue = await handedBack()
+    expect(issue.number).toBe(1)
+    g.merge(g.pull(issue, over))
+    expect(await isTriaged(issue)).toBe(false)
+    await turnedDown(issue)
+    g.merge(g.pull(issue, over))
+    g.rewrite(issue)
+    expect(await isTriaged(issue)).toBe(false)
+  })
+
+  it('ends the deferral for its own role, and not for another', async () => {
+    const issue = await handedBack()
+    await workedAndMerged(issue)
+    expect(await isTriaged(issue, FRONTEND)).toBe(false)
+    expect(await isTriaged(issue)).toBe(true)
+  })
+
+  // @scenario work-triage: An Igor's wrong clock does not decide which came first
+  it.each([-5, 5])('is told from what came before it by the tracker’s times, with the Igor’s clock %i hours off', async (hours) => {
+    const before = await handedBack()
+    skew(before, hours)
+    await workedAndMerged(before)
+    expect(await isTriaged(before)).toBe(true)
+    const declined = await handedBack()
+    await turnedDown(declined)
+    skew(declined, hours)
+    await workedAndMerged(declined)
+    expect(await isTriaged(declined)).toBe(true)
+
+    const after = await handedBack()
+    await workedAndMerged(after)
+    g.works = false
+    g.rewrite(after)
+    await g.cycle()
+    skew(after, hours)
+    expect(await isTriaged(after)).toBe(false)
+    await turnedDown(after, () => g.rewrite(after))
+    skew(after, hours)
+    g.rewrite(after)
+    expect(await isTriaged(after)).toBe(false)
+  })
+
+  // @scenario work-triage: A handoff whose comment is gone is dated by the Igor
+  it('is told from a handoff whose comment was deleted by the time the Igor recorded', async () => {
+    const issue = await handedBack()
+    const { at, handoff } = record(issue)!
+    issue.comments = issue.comments.filter((c) => c.link !== handoff)
+    expect(at).toBeDefined()
+    await workedAndMerged(issue)
+    skew(issue, 5)
+    expect(await isTriaged(issue)).toBe(false)
+    skew(issue, -5)
+    expect(await isTriaged(issue)).toBe(true)
+  })
+
+  it('ends a conflict handed back on another pull request of the Igor’s', async () => {
+    const self = { role: 'backend', identity: ME, holder: 'igor:backend' }
+    const issue = await handedBack()
+    const open = g.pull(issue, { createdAt: issue.createdAt } as object)
+    const reads = { comments: async () => issue.comments, editsSince: async () => [], mayWrite: async () => true }
+    const standing = async (): Promise<string> => {
+      const candidate = g.candidate(issue)
+      return (await catchUpStanding(candidate, { ...candidate.inFlight!, createdAt: issue.createdAt }, record(issue), self, reads)).deferral
+    }
+    expect(open.state).toBe('open')
+    expect(await standing()).toBe('unanswered')
+    g.merge(g.pull(issue))
+    expect(await standing()).toBe('none')
   })
 })

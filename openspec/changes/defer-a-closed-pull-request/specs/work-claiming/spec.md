@@ -4,7 +4,9 @@
 
 Where the Igor's own pull request for an item was closed without being merged, a hand-over of the
 item SHALL start work only where it was made after the close. This holds whatever any other
-requirement, or a message the Igor has posted, says about when a hand-over starts work.
+requirement, or a message the Igor has posted, says about when a hand-over starts work. It stops
+holding once `work-triage`'s *A merged pull request ends earlier deferrals* has ended the deferral
+that the close made.
 
 #### Scenario: A label that waited for the Igor's pull request does not restart the item
 

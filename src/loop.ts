@@ -312,7 +312,7 @@ export async function runItem(
   }
   // After the comments: a handoff made between the two reads is then missing from the prompt, where
   // the other order would show it marked as an answer.
-  const thread = await threadOf(candidate, await options.deferral?.(), comments, identity, reads)
+  const thread = await threadOf(candidate, await options.deferral?.(), comments, selfOf(tracker, role, identity), reads)
   const claim = await takeClaim(tracker, candidate, role, identity, {
     ...(options.claim ?? {}),
     ...(options.catchUp === undefined ? {} : { catchUp: true }),
@@ -1388,7 +1388,7 @@ export async function planCycle(
         const threads = new Map<string, Thread>()
         for (const c of considered) {
           const spoken = await comments.commentsSince(c, c.createdAt)
-          threads.set(c.id, await threadOf(c, handoffIn(recordOf(quiet, c)), spoken, self.identity, reads))
+          threads.set(c.id, await threadOf(c, handoffIn(recordOf(quiet, c)), spoken, self, reads))
         }
         const batch = await (options.triage ?? triageBatch)(
           considered,

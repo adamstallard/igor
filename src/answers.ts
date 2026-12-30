@@ -92,18 +92,23 @@ function newestClose(attempts: readonly Attempt[]): Close | undefined {
 }
 
 /**
+ * Whether a pull request that this Igor opened for the item was merged at `at` or later, by the
+ * tracker's clock. A merge ends what deferred the item before it. A time that cannot be read ends nothing.
+ */
+const mergedSince = (candidate: Candidate, self: Pick<Self, 'role' | 'identity'>, at: string): boolean =>
+  ownAttempts(candidate, self).some((a) => a.state === 'merged' && instant(a.closedAt ?? '') >= instant(at))
+
+/**
  * The newest close of a pull request that this Igor opened for the item. Returns nothing where the
- * Igor opened another pull request after that one, and that other one is open or was merged since the
- * close: the item then no longer waits on it.
+ * item no longer waits on it: another pull request of the Igor's was merged since the close, or was
+ * opened after the closed one and is still open.
  */
 export function closeOf(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
   const own = ownAttempts(candidate, self)
   const close = newestClose(own)
   if (close === undefined) return undefined
-  const replaced = own.some(
-    (a) => a.number > close.number && a.state !== 'closed' && !(instant(a.closedAt ?? '') < instant(close.closedAt)),
-  )
-  return replaced ? undefined : close
+  const replaced = own.some((a) => a.number > close.number && a.state === 'open')
+  return replaced || mergedSince(candidate, self, close.closedAt) ? undefined : close
 }
 
 /**
@@ -145,6 +150,27 @@ function atHandoff(entry: Deferral, spoken: readonly Comment[]): Point {
   return place < 0
     ? { at: entry.at, since: spoken.filter((c) => !(instant(c.at) < instant(entry.at))) }
     : { at: spoken[place]!.at, since: spoken.slice(place + 1) }
+}
+
+/** The recorded handoff, unless a merge has ended the deferral it began. */
+function handoffStanding(
+  candidate: Candidate, entry: Deferral | undefined, spoken: readonly Comment[], self: Pick<Self, 'role' | 'identity'>,
+): Point | undefined {
+  if (entry === undefined) return undefined
+  const handoff = atHandoff(entry, spoken)
+  return mergedSince(candidate, self, handoff.at) ? undefined : handoff
+}
+
+/**
+ * Whether a merge has ended the deferral that a verdict keeps: it came no earlier than any of the things
+ * the verdict rests on, which are the handoff, and the last comment and the close that its cycle had
+ * read. The verdict's own time is by this machine's clock, so it isn't used. Triage stores a verdict only
+ * on an item that a handoff or a close deferred, so at least one of the three times is always there.
+ */
+function verdictEnded(
+  candidate: Candidate, verdict: Declined, handoff: Point | undefined, self: Pick<Self, 'role' | 'identity'>,
+): boolean {
+  return [verdict.last?.at, verdict.closedAt, handoff?.at].every((at) => at === undefined || mergedSince(candidate, self, at))
 }
 
 /** What was said after the last comment a verdict covers: by place, or by time where that comment is gone. */
@@ -236,8 +262,9 @@ export interface Standing {
  * Whether the item is deferred for this role, and whether the Igor owes a question about a close.
  *
  * A verdict by which the role's triage turned the item down is lifted only by a later reply, and
- * counts for nothing once a newer close has come. Whether the Igor has asked, and whether
- * anybody replied, is read from the item and never from the record, which can be lost.
+ * counts for nothing once a newer close has come. A merge of this Igor's own pull request for the item
+ * ends every deferral from before it, though the record still holds them. Whether the Igor has asked,
+ * and whether anybody replied, is read from the item and never from the record, which can be lost.
  */
 export async function standingOf(
   candidate: Candidate, record: ItemRecord | undefined, self: Self, reads: Reads,
@@ -245,8 +272,7 @@ export async function standingOf(
   const close = closeOf(candidate, self)
   const entry = handoffIn(record)
   const stored = record?.declined?.[self.role]
-  const verdict = stored !== undefined && covers(stored, close) ? stored : undefined
-  if (close === undefined && entry === undefined && verdict === undefined) return { deferral: 'none' }
+  if (close === undefined && entry === undefined && stored === undefined) return { deferral: 'none' }
 
   let spoken: readonly Comment[]
   try {
@@ -254,8 +280,11 @@ export async function standingOf(
   } catch {
     return { deferral: 'unreadable' }
   }
-  const handoff = entry === undefined ? undefined : atHandoff(entry, spoken)
+  const handoff = handoffStanding(candidate, entry, spoken, self)
   const closed = close === undefined ? undefined : atClose(close, spoken)
+  const verdict =
+    stored !== undefined && covers(stored, close) && !verdictEnded(candidate, stored, handoff, self) ? stored : undefined
+  if (closed === undefined && handoff === undefined && verdict === undefined) return { deferral: 'none' }
 
   let deferral: Answer
   let waits: string
@@ -298,8 +327,8 @@ export async function catchUpStanding(
   }
   const posted = entry.handoff === undefined ? undefined : spoken.find((c) => c.link === entry.handoff)
   if (posted !== undefined && posted.author !== self.identity) return { deferral: 'none' }
-  const handoff = atHandoff(entry, spoken)
-  if (instant(handoff.at) <= instant(pull.createdAt)) return { deferral: 'none' }
+  const handoff = handoffStanding(candidate, entry, spoken, self)
+  if (handoff === undefined || instant(handoff.at) <= instant(pull.createdAt)) return { deferral: 'none' }
   const deferral = await answeredSince(candidate, handoff, self, reads)
   return { deferral, ...(deferral === 'unanswered' ? { waits: `handed back, unanswered: ${entry.reason}` } : {}) }
 }
@@ -316,21 +345,23 @@ export async function closeAnswered(candidate: Candidate, close: Close, self: Se
 }
 
 /**
- * The item's comments for a prompt, with the deferral and the replies to it marked. The deferral is
- * the later of the recorded handoff and the newest close of any Igor's pull request for the item. A
- * close has no comment of its own, so the question about it is marked, where one was posted.
+ * The item's comments for a prompt, with the deferral and the replies to it marked. The deferral is the
+ * later of the recorded handoff and the newest close of any Igor's pull request for the item. A close
+ * has no comment of its own, so the question about it is marked, where one was posted. Nothing is
+ * marked for a deferral that a merge of this Igor's own pull request has ended, since an old "no"
+ * marked as an answer would have triage turn the item down on it again.
  */
 export async function threadOf(
-  candidate: Candidate, entry: Deferral | undefined, comments: readonly Comment[], identity: string,
+  candidate: Candidate, entry: Deferral | undefined, comments: readonly Comment[], self: Pick<Self, 'role' | 'identity'>,
   reads: Pick<Reads, 'mayWrite'>,
 ): Promise<Thread> {
   const close = newestClose(anyIgorsAttempts(candidate))
-  const handoff = entry === undefined ? undefined : atHandoff(entry, comments)
-  const closed = close === undefined ? undefined : atClose(close, comments)
+  const handoff = handoffStanding(candidate, entry, comments, self)
+  const closed = close === undefined || mergedSince(candidate, self, close.closedAt) ? undefined : atClose(close, comments)
   const byHandoff = handoff !== undefined && (closed === undefined || instant(handoff.at) > instant(closed.at))
   const point = byHandoff ? handoff : closed
   if (point === undefined) return { comments, answers: [] }
   const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.bot === true && isQuestion(c, close!))?.link
-  const { found } = await replies(candidate, point.since, identity, reads)
+  const { found } = await replies(candidate, point.since, self.identity, reads)
   return { comments, answers: found, ...(marked === undefined ? {} : { handoff: marked }) }
 }

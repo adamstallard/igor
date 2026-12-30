@@ -55,6 +55,8 @@
 (*  - A second role. Each role has waiting items and verdicts of its own,   *)
 (*    and no role reads another's.                                         *)
 (*  - A `--plan` preview, which posts and saves nothing.                   *)
+(*  - A merged pull request, which ends every deferral from before it.    *)
+(*    A random walk (test/closed-pull-request-walk.test.ts) checks merges. *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -257,18 +259,18 @@ TypeOK ==
     /\ \A p \in Procs : pc[p] \in {"idle", "consider", "post"}
 
 \* *A pull request closed without merging defers its item, and asks why*:
-\* "the Igor SHALL NOT work the item until something answers the deferral
-\* after the close". Also *An answer that could not be read starts nothing*
-\* and *A search result alone starts nothing*. Work on an answer that the
+\* "The Igor SHALL NOT work a waiting item until something answers".
+\* Also *An answer that could not be read starts nothing* and *A search
+\* result alone starts nothing*. Work on an answer that the
 \* cycle read as turned down also violates this property, because of *Only a
 \* new answer reopens a declined item*, a requirement of the change
 \* `item-comments`.
 NoWorkUnanswered == ~badWork
 
 \* *A pull request closed without merging defers its item, and asks why*:
-\* "it SHALL ask on the item what the close meant, once per close", through
-\* a crash after the question is posted, a post whose answer was lost, and a
-\* lost state branch (*The item itself shows whether a close was answered*).
+\* "it SHALL ask on the item what the close meant, in one comment per
+\* close", through a crash after the question is posted, a post for which
+\* GitHub's response was lost, and a lost state branch (*The item itself shows whether a close was answered*).
 \* Two processes of one role may each ask, as *The question about a closed
 \* pull request needs no claim* accepts, so this is checked only with one
 \* process.
