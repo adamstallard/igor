@@ -1185,7 +1185,7 @@ those is read-cleared; otherwise the Igor SHALL hand off any item it holds, and 
 
 A handoff for want of an eligible seat SHALL name each open condition on the role's seats, and SHALL give
 no return time for a seat under a read-cleared condition. Where a reading holds back a seat of the
-role that is under no open condition, as at its line or while it spends extra usage, the handoff
+role that is under no open condition, for example because that seat is at its line, the handoff
 SHALL be a budget handoff, which states when capacity returns.
 
 #### Scenario: A handoff beside a seat at its line is a budget handoff
@@ -1194,14 +1194,6 @@ SHALL be a budget handoff, which states when capacity returns.
   decrypted and the other at its line
 - **THEN** the handoff states when the second seat's capacity returns, and names the first seat's
   condition, giving no return time for that seat
-
-#### Scenario: A handoff beside a seat spending extra usage is a budget handoff
-
-- **WHEN** a role is served by two seats, one with an open condition because its token cannot be
-  decrypted and the other shut because its reading reports extra usage being spent
-- **THEN** the handoff states when the second seat's capacity returns, which is the reset of the
-  window its reading names
-- **AND** it names the first seat's condition
 
 ### Requirement: A handoff with every seat under a condition is a condition handoff
 

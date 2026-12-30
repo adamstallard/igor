@@ -325,9 +325,9 @@ seat that does not list it is refused at load, naming the seat file to change. O
 the one with the most headroom:
 
 1. **Eligible** means every other rule lets this role spend on the seat now. Those rules belong
-   to #143 (the line, set by *A window's reserve line is 1 − r × remaining*; extra usage, by *A
-   seat spending extra usage has no headroom*; a missing reading), to
-   `budget_share`, and to #101 (an open condition on the seat, such as a refused credential or a
+   to #143 (the line, set by *A window's reserve line is 1 − r × remaining*; a seat
+   with no reading, eligible only as item 3 says), to `budget_share` (a ceiling on what the role
+   may use of the seat), and to #101 (an open condition on the seat, such as a refused credential or a
    token that cannot be decrypted). Seat-budget's *A role with no eligible seat stops only on conditions no read clears*
    cites #143's *A role has a seat it can spend when the gate would choose one now* for those rules and restates none. A seat under
    such a condition is passed over, so a role with another eligible seat keeps working. A role stops, as #101 says, only when every seat serving it is under a condition
