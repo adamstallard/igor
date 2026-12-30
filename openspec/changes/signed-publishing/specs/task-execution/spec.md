@@ -5,13 +5,27 @@
 Before Igor commits a worker's change, the model steps for the skills the role lists SHALL run
 in the working tree, bug-hunter before the prose pass, and neither step SHALL sign. That holds
 for a commit `produce()` makes and for one that #150's head push (built on `commitOnBranch`)
-pushes: gate two's implementation, or a revision at either gate. A role that lists neither commits as it does without this
+pushes: phase two's implementation, or a revision at either phase. A role that lists neither commits as it does without this
 capability.
 
-#### Scenario: Gate two's commit goes through the steps
+#### Scenario: Phase two's commit goes through the steps
 
-- **WHEN** gate two pushes its implementation onto the pull request through #150's head push
+- **WHEN** phase two pushes its implementation onto the pull request through #150's head push
 - **THEN** bug-hunter and the prose pass run on it as on a commit `produce()` makes
+
+### Requirement: Every commit a two-phase run makes is signed as it is made
+
+Under #150, each commit a run makes in its tree SHALL go through the steps of *A commit is signed by
+bug-hunter and the prose pass before it is committed* as it is made: the worker's, the one that
+records a consistency read with the edits that answered it, and the one that archives the change.
+Merge commits and the commit of
+*The commit that links follow-up issues carries no skill trailers* do not.
+
+#### Scenario: The commit that records a read is signed too
+
+- **WHEN** a phase-one run of a role that lists `prose` commits its worker's specification, then
+  commits its consistency read with the edits that answered it
+- **THEN** each of the two commits carries its own `Prose:` trailer, bound to its own tree
 
 ### Requirement: A commit carries the trailers of the steps that ran
 
@@ -40,55 +54,55 @@ any hunt) skipped included.
   decisions, without staging, minting or running any bug-hunter script
 - **AND** Igor writes the commit's `Bug-hunter:` trailer from that value
 
-### Requirement: A commit message is titled and linked for its gate
+### Requirement: A commit message is titled and linked for its phase
 
 Where the role lists `prose`, the commit message's subject SHALL be the issue title, with any closing keyword in it dropped,
 and its body SHALL explain the change and end with the closing linkage the item's tracker
 adapter supplies (on GitHub, `Closes #N`) on any commit of a role not under #150, and under #150
-on every gate-two commit. Gate one's commits, its revisions included, SHALL end with the
+on every phase-two commit. Phase one's commits, its revisions included, SHALL end with the
 reference that links without closing, in the form #150's tracker adapter supplies.
 
-#### Scenario: A gate-one commit refers to its item without closing it
+#### Scenario: A phase-one commit refers to its item without closing it
 
-- **WHEN** a role under #150 commits gate one's specification, and the issue title holds
+- **WHEN** a role under #150 commits phase one's specification, and the issue title holds
   `Fixes #12`, and the item is issue #40
 - **THEN** the subject is the title without `Fixes #12`, and the body ends with the adapter's
   reference to #40 that does not close it
 
-#### Scenario: Gate two's commit is signed and closes the item
+#### Scenario: Phase two's commit is signed and closes the item
 
-- **WHEN** gate two pushes its implementation onto the pull request through #150's head push
+- **WHEN** phase two pushes its implementation onto the pull request through #150's head push
 - **THEN** the commit is signed and verified as one `produce()` makes, and its body ends with
   `Closes #N`
 
-### Requirement: A commit message breaking its gate's rules goes back to the prose pass
+### Requirement: A commit message breaking its phase's rules goes back to the prose pass
 
 A *closing keyword* is one the item's tracker adapter recognises followed by an issue
 reference: on GitHub `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`
-or `resolved`. Where the role lists `prose`, a message holding one at gate one, which #150
-forbids, or one for any issue but the item at any gate, or whose subject or ending breaks *A
-commit message is titled and linked for its gate*, SHALL go back to the prose pass as a failed
-check.
+or `resolved`. Where the role lists `prose`, a message SHALL go back to the prose pass as a
+failed check if it holds a closing keyword at phase one, which #150 forbids; if it holds one for any
+issue but the item, at any phase; or if its subject or ending breaks *A commit message is titled and
+linked for its phase*.
 
-#### Scenario: A closing keyword in a gate-one commit body goes back
+#### Scenario: A closing keyword in a phase-one commit body goes back
 
-- **WHEN** the prose pass writes a gate-one commit body that says `Fixes #77`
+- **WHEN** the prose pass writes a phase-one commit body that says `Fixes #77`
 - **THEN** the message goes back to the prose pass, and nothing is committed until it holds no
   closing keyword
 #### Scenario: Capitals, a colon and a named repository do not hide a closing keyword
 
-- **WHEN** the prose pass writes a gate-one commit body that says `FIXES: acme/api#77`
+- **WHEN** the prose pass writes a phase-one commit body that says `FIXES: acme/api#77`
 - **THEN** the message goes back to the prose pass, since GitHub ignores the keyword's case, allows a
   colon after it and reads a reference that names a repository
-#### Scenario: A closing keyword for another issue goes back at any gate
+#### Scenario: A closing keyword for another issue goes back at any phase
 
-- **WHEN** the prose pass writes a gate-two commit for item #40 whose body ends with `Closes #40`
+- **WHEN** the prose pass writes a phase-two commit for item #40 whose body ends with `Closes #40`
   and also says `Fixes #999`
 - **THEN** the message goes back to the prose pass, and nothing is committed until `Fixes #999`
   is gone
-#### Scenario: A gate-two body without its closing linkage goes back
+#### Scenario: A phase-two body without its closing linkage goes back
 
-- **WHEN** the prose pass writes a gate-two commit body for item #40 that ends with the
+- **WHEN** the prose pass writes a phase-two commit body for item #40 that ends with the
   adapter's reference that does not close it
 - **THEN** nothing is committed
 - **AND** the prose pass receives the message back with the reason
@@ -134,6 +148,20 @@ count as a failed attempt.
 - **AND** the goals it wrote for the commit message reach prose as a file passed with
   `--message-goals-file`, and no command line holds either
 
+### Requirement: The worker writes the goals of the texts its run publishes
+
+Where a worker run precedes a pull request description or a reply, the worker SHALL write the reader
+goals of each to a file of its own in its outbox. That holds for every run of #150's too, the run that
+a mention of the Igor on a two-phase pull request starts included, which posts a reply and rewrites
+the description.
+
+#### Scenario: A mention's run writes the goals of its reply and its description
+
+- **WHEN** a mention starts a run on a two-phase pull request, for a role that lists `prose`
+- **THEN** its worker leaves two goals files in its outbox, one for the reply and one for the
+  description
+- **AND** Igor passes each to `prose sign`'s first call for that text
+
 ### Requirement: Bug-hunter triages what the prose pass changes
 
 Where both steps run, Igor SHALL run bug-hunter's triage on the prose pass's diff, on sonnet,
@@ -174,7 +202,7 @@ Every time Igor stages, it SHALL first check the changed paths and, under `igor 
 worker's processes, as #175's (`worker-user`) *The Igor stages only after its checks, and #153's
 trailers bind the last staging* says, where "#153" is this change. Igor SHALL stage only once
 every filter that drops paths from what it publishes has run,
-such as #150's gate-one confinement to `openspec/changes/`, so that the staged tree is the tree
+such as phase one's confinement to #150's specification path, so that the staged tree is the tree
 it uploads.
 
 #### Scenario: Igor stages nothing the worker hard-linked
@@ -188,10 +216,12 @@ it uploads.
   stage, whether before prose's first call, after the prose pass or after the answers to the cold
   read
 - **THEN** Igor kills every process the worker user owns, as #175 requires, before it stages
-#### Scenario: Gate one stages only what it publishes
+#### Scenario: Phase one stages only what it publishes
 
-- **WHEN** a gate-one worker changed `src/` as well as a file under `openspec/changes/`
-- **THEN** Igor stages after dropping the `src/` change, and the tree it signs is the tree it
+- **WHEN** a phase-one worker changed `src/` as well as a file under `openspec/changes/` and
+  `openspec/specs/api/decisions.md`
+- **THEN** Igor stages after dropping the `src/` change alone, since #150's specification path takes in
+  the decision record, and the tree it signs is the tree it
   uploads
 
 ### Requirement: Igor checks for a stop and its claim before each signing step
@@ -205,12 +235,25 @@ stop publishes nothing.
 - **WHEN** the item is stopped while the prose pass runs
 - **THEN** Igor finds the stop before the next model step and publishes nothing
 
+### Requirement: A signing step ended by a stop or a lost claim has not failed
+
+Where Igor's check before a model step finds a person's stop or a lost claim, the run SHALL take the
+path of that stop or that lost claim, and the signing step SHALL count neither as having refused its
+text nor as one that could not run.
+
+#### Scenario: A claim lost before the cold read counts no failed attempt
+
+- **WHEN** Igor finds, before the cold read of a revision's reply, that it no longer holds the claim
+- **THEN** no failed attempt is counted and no handoff for a refused text is posted
+- **AND** the run goes on as a run that lost its claim
+
 ### Requirement: A claim lost during the signing steps leaves an unsigned offer
 
 Where the claim is lost, Igor SHALL run no further model step, and SHALL offer the worker's
 change as *Work finished before a claim is lost is offered, not discarded* requires, with a body
 its code writes, no signed text, and no `Bug-hunter:`, `Bug-hunter-Tree:` or `Prose:` trailer on
-the commit holding the unsigned work. Which tree the offered change carries is open (proposal, *Still open*).
+the commit holding the unsigned work. Under #150, *A two-phase run that loses its claim offers its work as
+#150 says* governs instead. Which tree the offered change carries is open (proposal, *Still open*).
 
 #### Scenario: A lost claim publishes an unsigned draft
 
@@ -218,6 +261,26 @@ the commit holding the unsigned work. Which tree the offered change carries is o
 - **THEN** no further model step runs
 - **AND** Igor publishes the worker's change as a draft pull request whose body its code wrote,
   with no `prose ✓` footer and no skill trailer on its commit
+
+### Requirement: A two-phase run that loses its claim offers its work as #150 says
+
+Under #150, the offer SHALL go where `two-phase-workflow` puts it. With the pull request open, that is
+a commit on its branch, with the body left as *A claim lost during a revision or phase two commits
+onto the open artifact* says. With none open, it is a draft, and any words of the worker's in
+its body are ones already signed (*A lost claim's draft carries only text that passed its steps*). An
+upkeep run pushes nothing (*An upkeep run that lost its claim pushes nothing*).
+
+#### Scenario: A revision that loses its claim opens no second pull request
+
+- **WHEN** Igor finds, before a revision's commit is signed, that it no longer holds the claim
+- **THEN** the worker's change goes onto the open pull request's branch, unsigned, and no draft is
+  opened
+- **AND** the pull request's title and body stay as they are
+
+#### Scenario: A first run's draft holds no unsigned words of the worker's
+
+- **WHEN** a phase-one run with no pull request loses its claim before its description is signed
+- **THEN** the draft's body holds none of the worker's words
 
 ### Requirement: Every trailer binds the tree Igor stages after the answers to the cold read
 
@@ -396,33 +459,69 @@ have been settled without asking.
   repository's `questions` branch
 - **THEN** the commit carries no `Bug-hunter:` or `Prose:` trailer
 
+### Requirement: The commit that links follow-up issues carries no skill trailers
+
+Under #150, the commit in which Igor's code writes the links of the follow-up issues it filed into the
+archived `tasks.md` (*Work a change leaves undone becomes an issue before the archive*) SHALL carry
+none of the three trailers either, since no model step writes any of it.
+
+#### Scenario: The commit of follow-up links carries no trailer
+
+- **WHEN** a phase two of a role that lists `prose` and `bug-hunter` files a follow-up issue and
+  commits its link into the archived `tasks.md`
+- **THEN** that commit carries no `Bug-hunter:`, `Bug-hunter-Tree:` or `Prose:` trailer
+
 ### Requirement: The pull request description is written for a reviewer and signed
 
 For a role whose `skills` lists `prose`, the prose pass SHALL write the pull request
 description for a reviewer, between the two `prose sign` calls Igor's code runs, as
 signed-publishing requires. The code creating or editing the pull request SHALL run `prose
-verify-post` on it first. Where this pass falls among a commit's steps is open (proposal,
-*Still open*).
+verify-post` on it first. For a role not under #150, where this pass falls among a commit's
+steps is open (proposal, *Still open*).
 
 #### Scenario: The description is verified before the pull request is created
 
 - **WHEN** prose's second call returns a signed description for a role that lists `prose`
 - **THEN** the code runs `prose verify-post` on it before it creates the pull request
 
+### Requirement: A two-phase run signs its texts before its push
+
+Under #150, a run SHALL sign its description and its reply inside the function it passes them
+through before its push (`two-phase-workflow`, *Text that must pass a step is passed before the push
+and stored*). It SHALL sign them only once every commit made from the same start of its worker is
+signed, so that they describe the commits it pushes.
+
+#### Scenario: The texts are signed once the archive commit is
+
+- **WHEN** a phase two commits its implementation, its consistency read and its archive
+- **THEN** each commit is signed as it is made, and the description only after the last of them
+- **AND** the run pushes the commits only once the description is signed
+
+### Requirement: The first work's texts are signed before a second worker run
+
+Where a run under #150 starts its worker a second time (#189), it SHALL write and sign the first work's
+description, and its reply where the run posts one, before that start, so that #150's *A refused text of a worker's
+second work leaves the first work to be published* has signed texts to publish.
+
+#### Scenario: A second work's refused description leaves the first work's published
+
+- **WHEN** a run's worker ran twice, and the second work's description fails its signing on both attempts
+- **THEN** the run pushes the first work's commits alone, with the description signed for them
+
 ### Requirement: A description holding a forbidden closing keyword goes back
 
-A description that breaks #150's rule against closing keywords at gate one, or holds one for any
-issue other than the item at any gate, SHALL go back to the prose pass, as text that fails
+A description that breaks #150's rule against closing keywords at phase one, or holds one for any
+issue other than the item at any phase, SHALL go back to the prose pass, as text that fails
 verification does.
 
-#### Scenario: A closing keyword in a gate-one description goes back
+#### Scenario: A closing keyword in a phase-one description goes back
 
-- **WHEN** the prose pass returns a gate-one description that holds a closing keyword
+- **WHEN** the prose pass returns a phase-one description that holds a closing keyword
 - **THEN** it goes back to the prose pass, and no description is published until it holds none
 
-#### Scenario: A gate-two description cannot close another issue
+#### Scenario: A phase-two description cannot close another issue
 
-- **WHEN** the prose pass returns a gate-two description for item #40 that says `Fixes #999`
+- **WHEN** the prose pass returns a phase-two description for item #40 that says `Fixes #999`
 - **THEN** it goes back to the prose pass, and no description is published until `Fixes #999`
   is gone
 
@@ -456,30 +555,68 @@ and no transcript pointer, which marks a cut, follows it.
 ### Requirement: Until review-evidence is built, the opening block links the item
 
 Once `review-evidence` (#190) is built, it defines the opening block. Until then, the opening
-block SHALL be the line linking the pull request to its item, preceded for a role under the two-gate
-workflow (#150) by every line #150's code writes into the body: its specification-only notice,
-the paths it dropped, the note that the item was edited, and bug-hunter's open decisions.
+block SHALL hold, in order:
+
+- under #150, each line it has Igor's code write into the body;
+- for a role whose `skills` lists `bug-hunter`, the text of *Bug-hunter's open decisions go in the
+  opening block*;
+- under #150, each open question kept by *A rewritten body keeps the questions the Igor has open*;
+- the line linking the pull request to its item, at phase one by #150's non-closing reference.
 
 #### Scenario: Before review-evidence, a body under #150 opens with #150's lines and the item link
 
-- **WHEN** a role under #150 publishes a pull request before `review-evidence` (#190) is built
+- **WHEN** a role under #150 publishes a pull request before `review-evidence` (#190) is built,
+  with no open decision of bug-hunter's and no open question
 - **THEN** the opening block is every line #150's code writes into the body, then the line
   linking the pull request to its item
+
+### Requirement: Bug-hunter's open decisions go in the opening block
+
+For every role whose `skills` lists `bug-hunter`, under #150 or not, Igor's code SHALL write into the
+opening block each open decision that bug-hunter reported in the run that makes the push, each in a
+fenced block that its text cannot close, under a line saying that they wait for a person. Where that
+run left none, the block SHALL hold no such text. A run in which bug-hunter does not run, and an
+upkeep run of #150's, SHALL leave the decisions already in the block as they are.
+
+#### Scenario: A one-phase role's pull request shows bug-hunter's open decision
+
+- **WHEN** a role that is not under #150 and lists `bug-hunter` opens a pull request, and bug-hunter
+  left one open decision
+- **THEN** the opening block holds that decision in a fenced block, then the line linking the pull
+  request to its item
+
+#### Scenario: A decision that mentions someone notifies nobody
+
+- **WHEN** bug-hunter reports an open decision that says `ask @alice` and holds a run of three backticks
+- **THEN** the decision stands whole in one fenced block, and nobody is notified
 
 ### Requirement: A push that changes the work rewrites the description
 
 The description SHALL describe the pull request as it stands. When Igor pushes a commit that
-changes what the worker did, that is, gate two's implementation or a revision under #150, the description
+changes what the worker did, that is, phase two's implementation or a revision under #150, the description
 SHALL be rewritten, signed again, and verified before it replaces the old one, and the opening
 block SHALL be recomputed for that push. A catch-up resolution, which only brings the base
 branch in, leaves the description as it is. #190 rebuilds the evidence section on the same push.
 
 #### Scenario: The description follows the pull request
 
-- **WHEN** Igor pushes gate two's implementation or a revision to its pull request
+- **WHEN** Igor pushes phase two's implementation or a revision to its pull request
 - **THEN** the description is rewritten, signed and verified before it is replaced
 - **AND** the opening block is recomputed for that push
 #### Scenario: A resolution leaves the description
 
 - **WHEN** Igor pushes a catch-up resolution to its pull request
 - **THEN** the description is left as it is
+
+### Requirement: An upkeep run leaves the signed description as it is
+
+An *upkeep run* of #150's is a catch-up whose worker resolved a conflict, or a run made only for a
+consistency read. After one, Igor SHALL rewrite #150's lines in the opening block, so that they hold
+each line `two-phase-workflow` requires in the body after that run, and SHALL leave the rest of the
+opening block and the description as they are.
+
+#### Scenario: A catch-up that ended a review says so above the description
+
+- **WHEN** a catch-up whose worker resolved a conflict pushes its merge onto an approved pull request
+- **THEN** the opening block says that the merge ended the approver's review
+- **AND** the signed description is unchanged and still verifies

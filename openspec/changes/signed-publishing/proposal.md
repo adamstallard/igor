@@ -4,9 +4,9 @@
 3, 7, 8 and 18; where #139 differs from decisions 12 and 16, they hold.
 
 Terms. An *Igor* is one role of the agent, acting under its own GitHub App; the *item* is the
-issue or pull request it works on. Under the two-gate workflow (#150), *gate one* publishes a
-change's specification and *gate two* its implementation, on the same pull request; a *revision*
-is a push at either gate answering a reviewer's change request. `produce()` opens a pull
+issue or pull request it works on. Under the two-phase workflow (#150), *phase one* publishes a
+change's specification and *phase two* its implementation, on the same pull request; a *revision*
+is a push at either phase answering a reviewer's change request. `produce()` opens a pull
 request; the *head push*, this change's name for the push #150 adds, which puts a commit onto an
 existing pull request, is built on the `commitOnBranch` primitive already on `main`. Prose signs
 in two calls: the first prints the rules and a one-use *pass token*; the model writes by the
@@ -45,14 +45,14 @@ whole change before any hunt. The *state branch* is where Igor records each item
    *Rejected:* a switch for "posts" and "commits", which cannot say which skill's check applies.
 5. **Every commit Igor pushes for an item, other than a merge, goes through the steps for the
    skills its role lists, and carries their trailers**, whether `produce()`
-   opens a pull request with it or #150's head push pushes gate two's
+   opens a pull request with it or #150's head push pushes phase two's
    implementation or a revision. Bug-hunter's trailers are `Bug-hunter:` and
    `Bug-hunter-Tree:`; the prose pass's is `Prose: ✓ <tree>:<message>`, short hashes of the
    staged tree and the message. Igor commits only when `prose verify-staged` accepts the
    trailer, the tree it uploads equals every signed tree, and the subject is the issue title as
-   decision 6 sets out. *Rejected:* signing only in `produce()`. Gate two's commit would then
+   decision 6 sets out. *Rejected:* signing only in `produce()`. Phase two's commit would then
    have no signed tree, and the tests `loop-verifies-commands` (#189) runs on the signed tree
-   would not run on what gate two commits.
+   would not run on what phase two commits.
 6. **The commit message,** for a role that lists `prose`. The subject is the
    issue title with any closing keyword dropped (any keyword the item's tracker adapter
    recognises followed by an issue reference; on GitHub `close`, `closes`, `closed`, `fix`,
@@ -60,14 +60,14 @@ whole change before any hunt. The *state branch* is where Igor records each item
    title cannot close an issue by itself. The body explains the change and ends with one of two
    lines, each in the form the adapter supplies:
    - the closing linkage (on GitHub, `Closes #N`) on every commit of a role that does not use
-     the two-gate workflow (#150), and on every gate-two commit under #150, the implementation
+     the two-phase workflow (#150), and on every phase-two commit under #150, the implementation
      and each revision after it;
    - the reference that links without closing, in the form #150's adapter supplies (decision
-     27), only on gate one's commits, its revisions included, matching #150's rule that gate one
+     27), only on phase one's commits, its revisions included, matching #150's rule that phase one
      closes nothing.
 
-   *Rejected:* `Closes #N` everywhere, which would close the issue when gate one merges; and
-   the non-closing reference on gate-two revisions, since a squash merge that took its message from the last
+   *Rejected:* `Closes #N` everywhere, which would close the issue when phase one merges; and
+   the non-closing reference on phase-two revisions, since a squash merge that took its message from the last
    commit would then carry no closing keyword, and the issue would stay open.
 7. **A failed check goes back to the model step with the reason**, to redo.
    After two attempts in total, the code publishes nothing and records the failure. *Rejected:*
@@ -80,8 +80,10 @@ whole change before any hunt. The *state branch* is where Igor records each item
    `graceful-handoff` exists for.
 9. **A pull request body is the opening block, then the signed description, then the code's
    evidence section.** Until `review-evidence` (#190) is built, the opening
-   block is the line linking the pull request to its item, preceded under #150 by every line
-   #150's code writes into the body; once #190 is built, #190 defines it. Every line the code
+   block holds every line #150's code writes into the body, then bug-hunter's open decisions
+   (decision 50), then the Igor's unanswered questions, which #150 says a rewritten body
+   keeps, then the line linking the pull
+   request to its item; once #190 is built, #190 defines it. Every line the code
    adds after the description starts at the marker `<!-- igor:evidence -->`, which #190 defines;
    before #190 is built there is no marker, and the description runs to the end of the body.
    `prose verify-post` runs on exactly the span between the opening block and the marker.
@@ -89,7 +91,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
    body, which would put code-assembled text under the model's signature and break it each time
    the code rebuilds its section.
 10. **The description is rewritten only when what the worker did changes:**
-    on gate two's implementation and on each revision at either gate, with the opening block
+    on phase two's implementation and on each revision at either phase, with the opening block
     recomputed for that push. A catch-up resolution, a push that only merges the base branch in
     and resolves its conflicts, leaves it as it is. *Rejected:* rewriting on every push, which
     costs a model call for a resolution that changes nothing the description says.
@@ -185,8 +187,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
     line in which the cold reader said what it understood (answer it with anything but `fixed`
     or `matches`), the attempt fails (`design.md`,
     *Every signature needs a cold read*).
-23. **Gate two's implementation push rewrites the description, as decision 10 says.** #190 rewrites it only on a revision, and is to change its own rule to match
-    (*Reported to other changes*, below).
+23. **Phase two's implementation push rewrites the description, as decision 10 says.** #190 and #150 have that push replace the description too.
 24. **Words quoted in a post Igor's code composes are published unsigned.**
     The code wrote the post, so it is not signed, and neither are the words it quotes from
     someone else: bug-hunter's open decisions in the opening block, the worker's reason for
@@ -199,10 +200,9 @@ whole change before any hunt. The *state branch* is where Igor records each item
     needed a hunt. On a change the triage skipped, the trailer attests that the triage saw the
     tree, not that a hunt did. *Rejected:* minting only where a run hunted, which trusted that
     report.
-27. **Gate one's commits end with the non-closing reference #150's tracker adapter supplies**, so that both changes use one form. *Rejected:* a form of this change's
+27. **Phase one's commits end with the non-closing reference #150's tracker adapter supplies**, so that both changes use one form. *Rejected:* a form of this change's
     own, `Refs #N`.
-28. **#150 cites this change for when bug-hunter runs** (*Reported to other
-    changes*).
+28. **#150 leaves to this change whether, when and how bug-hunter runs**, as #150's proposal says.
 29. **Skill names are checked by every command that runs a model step, against the skills that
     command loads.** A person's machine has skills: the shared-skills manager
     installs them in the person's home, such as `~/.claude/skills`. `/opt/igor/skills` is only
@@ -242,7 +242,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
     both (task 0.4).
 36. **Other commit paths cite this change:** `lore-from-corrections`'s lore
     proposal and the records `discussion-scribe` (#202) commits (*Reported to other changes*).
-37. **A closing keyword for any issue but the item is refused at gate one and gate two alike**, in a commit body, a `Bug-hunter:` value, an open decision or a description,
+37. **A closing keyword for any issue but the item is refused at phase one and phase two alike**, beside the item's own at phase one (#150), in a commit body, a `Bug-hunter:` value, an open decision or a description,
     and the text goes back to the step that wrote it. Model text shaped by the item's untrusted
     text could otherwise close an unrelated issue on merge.
 38. **A claim lost during the signing steps:** no further model step runs,
@@ -257,7 +257,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
     the prose pass run on that commit's diff only, and it carries its own trailers. *Rejected:*
     putting the second run's edits through every step again together with the first run's, as
     one commit, which repeats the full pass over work already signed.
-40. **For a post no worker run precedes, the step that writes it states the reader goals first.** A reply to a mention is one such post. The step writes its goals file
+40. **For a post no worker run precedes, the step that writes it states the reader goals first.** The step writes its goals file
     in a first turn, before it writes the post. Igor runs `prose sign`'s first call with that
     file, then resumes the same session (`claude -p --resume`) with the rules and the pass token
     on stdin, and the step writes the post. The step that already reads the item names its
@@ -273,10 +273,12 @@ whole change before any hunt. The *state branch* is where Igor records each item
 42. **Igor runs a post's first call too**, confirming decision 16 for
     `prose sign`.
 43. **In #150's reply after a revision, the part a model writes, saying what changed, is
-    signed.** The list of answered change requests that the code assembles
-    around that part is not signed (decision 8). A worker run precedes that reply, so the worker writes the
-    reply's goals to a file in its outbox, beside the description's. #150 is to specify the
-    reply that way (*Reported to other changes*).
+    signed.** The lists the code assembles
+    around that part, of the answered change requests and of the paths left out of what was published,
+    are not signed (decision 8). A worker run precedes that reply, so the worker writes the
+    reply's goals to a file in its outbox, beside the description's. A mention's run on a two-phase
+    pull request posts a reply too, and the same holds for it. `design.md`, *What #150 requires of a
+    signing step before a push*, lists the unsigned texts.
 44. **Citation commits carry no skill trailers** (#216 and shared-skills #25). A citation commit records, on the `questions` branch of the lore repository (the store of
     reviewed lore entries),
     that a lore entry answered a question. It is a machine record with no trailer
@@ -323,14 +325,21 @@ whole change before any hunt. The *state branch* is where Igor records each item
     added. Each copy replaces the whole of the requirement it restates when this change
     archives, so a copy that lacks what another change added to that requirement would drop it.
 
+50. **Bug-hunter's open decisions are this change's text, for every role that lists
+    `bug-hunter`.** This change's code writes them into the opening block, each in a fenced block, as
+    #150 shows a run's words. #190, which orders the opening block, gives them their place and cites
+    this change for the text. *Rejected:* leaving the text to #190, which runs no bug-hunter step and
+    never sees its report; and to #150, which leaves bug-hunter to this change and covers no
+    one-phase role.
+51. **A two-phase run signs its texts inside #150's pre-publish function**, the function a run passes
+    its texts through before it pushes. #150 lists what a step inside that function has to provide, and
+    `design.md`, *What #150 requires of a signing step before a push*, says which requirement meets
+    each point. One is a stuck condition, a recorded fault that stops a role once it recurs. It is for a
+    signing script that is missing or does not start: until a person fixes that, every item would cost
+    a worker's whole run and then fail.
+
 **Reported to other changes**, not edited here:
 
-- **#190** (`review-evidence`) rewrites the description only on a revision; it is to rewrite it
-  on gate two's implementation push too (decision 23). It also defines the pull request body's
-  opening block, which this change defines too until #190 is built (decision 9).
-- **#150** (`follow-the-two-gate-workflow`) is to cite this change for when bug-hunter runs
-  (decision 28), and its adapter's non-closing reference is the one gate one's commits end with
-  (decision 27).
 - **`lore-from-corrections`** and **#202** (`discussion-scribe`) are each to cite this change
   for the commits they push (decision 36). Their commits have no issue, so decision 6's subject
   rule, the issue title, needs a form for them (*Still open*).
@@ -347,10 +356,6 @@ whole change before any hunt. The *state branch* is where Igor records each item
   in the pull request that completes #190's code. This change archives first, and #190's delta
   holds only added requirements, so without the removal two definitions of the opening block
   would be in force.
-- **#150**'s reply after a revision is to carry what changed, where a model writes it, as signed
-  text, and the code-assembled list of answered requests unsigned (decision 43). Where the signed text sits in the reply, so that
-  `prose verify-post` runs on exactly that span, is #150's to say, as decision 9 says it for a
-  pull request body.
 
 **Still open:**
 
@@ -369,18 +374,19 @@ whole change before any hunt. The *state branch* is where Igor records each item
     given that #174 resets the step's `~/.claude` before each step and not between its first
     turn and its resumed call (decision 48).
 - Every other measurement has run; `design.md`, *Measurements*, records what each showed.
-- **Which tree and index prose's calls use for a post that no worker run precedes**, such as a
-  reply to a mention, is not said; `signed-publishing` sets them to Igor's own for every post.
+- **Which tree and index prose's calls use for a post that no worker run precedes.** The
+  `signed-publishing` spec says Igor's own for every post, but such a post has no run's tree, and
+  nothing says which one stands in.
 - **Signed text is redacted before it is signed.** #217 (`redact-state-branch`) reports this
   from its decision 15. #217 redacts every text the
   Igor posts to a tracker or a code host, commit messages included, and exempts no signed text:
   an exemption would let a secret through in exactly the texts the Igor signs. Redacting a
   text after prose signed it would change it, and the posted text would then fail to verify
-  against its footer or `Prose:` trailer. So this change is to add its own step, which passes
-  each text it signs through #217's `redact` before prose signs it. The step covers every
+  against its footer or `Prose:` trailer. So this change passes
+  each text it signs through #217's `redact` before prose signs it (*Text the Igor signs is redacted
+  before it is signed*). The step covers every
   surface this change signs for, Discord included, though #217 itself redacts no Discord post.
-  No requirement, scenario or task here says so yet, and a consistency read of 2026-11-01 found
-  three things the step must settle:
+  Three things about the step are not settled:
   - Where it sits. If prose's second call accepts a text that changed after the call printed
     its cold-read brief, the step can sit between prose's two calls; if not, it must come
     before the brief.
@@ -410,22 +416,17 @@ whole change before any hunt. The *state branch* is where Igor records each item
     never rebases its branches.
   - Decision 19 restates #175's checks without #175's nested-repository check and its rule that
     every model step has exited.
-  - Where the worker runs a second time before the pull request opens (decision 39), which step
-    writes the description, so that it covers both commits, is not said. More widely, the
-    commit order places no `prose sign` call, cold read or answers for the description.
-  - A role listing `bug-hunter` without #150 has open decisions that the opening block has no
-    place for.
+  - Where the worker of a one-phase role runs a second time before the pull request opens (decision
+    39), which step writes the description, so that it covers both commits, is not said.
   - The signing steps have no time limits of their own: `task-execution` bounds a worker by
     silence on its stream and by an absolute ceiling, but names no such limit for the steps
     after it. And `main`'s sweep removes a working tree by its age, so a tree held through
     those steps could be removed while in use; #179's sweep, which goes by rank, not age,
     would end that risk.
   - The code-span rule of decision 31 is a prompt instruction no code checks; it does not say
-    how to quote text holding a backtick, and the unsigned quoted words of decision 24 get no
-    neutralising for @-mentions or markup.
+    how to quote text holding a backtick, and of the unsigned quoted words of decision 24, only
+    bug-hunter's open decisions are neutralised for @-mentions and markup, by their fenced blocks.
   - Whether sonnet's triage gives the same answer from run to run is unmeasured (task 0.20).
-  - Gate one's commit body rests on #150's non-closing reference closing nothing on merge,
-    which #150's task 1.3 has not measured.
   - No scenario tests the git configuration variables on the signing calls, a post's `prose
     sign` first call taking a goals file, or the Read grant on the
     skills directory. *Head push* and *outbox* are defined in no spec this change archives
@@ -434,9 +435,7 @@ whole change before any hunt. The *state branch* is where Igor records each item
     decisions: one check per skill written in Igor's code, and one attempt bound for every
     role.
   - **From the 2026-10-21 consistency read:**
-    - The opening block this change defines until #190 is built would carry `main`'s
-      `Closes #N`, a closing keyword, into a gate-one body, which #150 forbids because merging
-      gate one must not close the issue. It also repeats #190's definition.
+    - The opening block this change defines until #190 is built repeats #190's definition.
     - The `signed-publishing` requirement states its trailers with no exception, while this
       change publishes merges, citation commits, question-file commits and lost-claim drafts
       without them.
@@ -483,26 +482,18 @@ whole change before any hunt. The *state branch* is where Igor records each item
   - *What Changes* says six to eight added model calls, and *Impact* six or seven.
   - "The two trees differ today only for a symbolic link or a submodule" overlooks binaries.
   - `design.md`'s Git LFS rule restates #175's.
-  - "Gate one" and "gate two" are what #150 now calls phase one and phase two.
-  - An open decision of bug-hunter's has a place in a pull request body only for a role under
-    #150; for any other role that lists `bug-hunter`, nothing says where it goes.
-  - #150's loop removes closing keywords from a gate-one text, where this change sends the text
+  - #150's loop removes closing keywords from a phase-one text, where this change sends the text
     back. Removing one after prose signs the text breaks the signature, and neither change says
     which comes first.
   - #150's code writes lines into a commit message, such as `Spec-check:`, the trailer spec-check's
     signing call prints. Writing one after prose signs the message
     breaks the signature, and neither change says which comes first.
-  - For a revision or gate two's implementation whose claim is lost, #150 pushes onto the open
-    pull request's branch and leaves its body alone, where this change opens a draft with a body
-    of its own.
-  - #150's loop makes three more commits: one that records a consistency read of the change, one
-    that fixes what the read found, and one that archives the change. Nothing says whether they go
-    through the signing steps.
+  - A prose pass on the commit that records a consistency read, or on the one that archives the change,
+    can edit a specification that the consistency read already covered. Nothing says whether that makes
+    another consistency read due.
   - `design.md` and task 1.1 say #175 stops a changed link or submodule. #175 publishes a changed link and a
     changed submodule. What it stops is a path beneath a link, a file with several hard links, and
     a nested repository with working content.
-  - #190 leaves the description and opening block alone on gate two's push, where this change
-    rewrites both.
   - For a role listing only `bug-hunter`, no requirement says when Igor stages.
   - "Understood line" is defined only in `design.md`. "Failed check" and "failed attempt" both name
     a try counted toward the limit of two, and no text says they are the same.
@@ -525,9 +516,10 @@ whole change before any hunt. The *state branch* is where Igor records each item
    back to. Does the worker run again, or does the item fail?
 3. **No seat partway through the signing steps.** A *seat* is a model subscription a call is
    charged to, and the budget gate chooses it for each call. The signing steps add six to eight
-   model calls after the worker, and nothing says what happens when the gate names no seat, or
-   the provider refuses, partway through them: a failed attempt, a handoff, or an unsigned
-   draft as after a lost claim.
+   model calls after the worker, and the gate can name no seat, or the provider can refuse, partway through them. For a
+   two-phase run, this change's *A signing call no seat can take is no failed attempt* answers it: the
+   run waits as #150 has it. For a one-phase role's run no requirement chooses between a failed attempt,
+   a handoff, and an unsigned draft as after a lost claim.
 4. **Which change specifies the completed report of the steps after the worker?** #216
    (`lore-search`) counts every model step after the worker as a worker run that must end by
    sending a completed report, #216's message saying the run met no question it must not
@@ -555,7 +547,7 @@ fixes this for every piece of text an Igor publishes.
   lists, bug-hunter and the prose pass, and is signed and verified before it is committed, with
   the message decision 6 sets out (decisions 5, 11, 12).
 - A pull request description is written by the prose pass, published uncut between the opening
-  block and the evidence marker, and rewritten on gate two and each revision (decisions 9, 10).
+  block and the evidence marker, and rewritten on phase two and each revision (decisions 9, 10).
 - Code-assembled text stays unsigned (decision 8).
 
 Replies from `directed-interaction`, and the numbered questions from
@@ -583,7 +575,7 @@ governs them. Neither change is edited here: the rule lives in one place, and th
   pull request. Every commit Igor pushes, other than a merge, is verified against the signed
   trees, the prose trailer and the issue title before it is committed, whether by `produce()`
   or by #150's head push. The pull request description is written by the prose pass
-  instead of cut from the worker's final message, is published uncut, and is re-signed on gate
+  instead of cut from the worker's final message, is published uncut, and is re-signed on phase
   two and on each revision, never on a catch-up resolution.
 
 ## Impact

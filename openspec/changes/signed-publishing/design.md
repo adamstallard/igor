@@ -175,13 +175,15 @@ commit and its pull request description, the worker writes them to goals files i
 A commit's docs and specs get theirs in `prose check`'s `pattern: goal; goal` form. The
 description and the commit message each get a file of goals separated by `;`, the form
 shared-skills PR #27 gives `prose sign`'s `--goals-file` and `prose check`'s
-`--message-goals-file`. So does the reply Igor posts under the two-gate workflow (#150) after a
-revision, a push answering a reviewer's change request. Igor reads each file as #175 reads every
+`--message-goals-file`. Under the two-phase workflow
+(#150) the reply Igor posts gets such a file too: after a revision, a push answering a reviewer's
+change request, and after a run that a mention of the Igor on a two-phase pull request started. The
+worker of such a run writes goals for both the reply and the description. Igor reads each file as #175 reads every
 file the worker wrote, never through a link, and passes a copy to prose with the matching
 option. None of these goals reaches a command line, which every user on the server can read
 (proposal, decisions 15 and 41).
 
-A post that no worker run precedes, such as a reply to a mention, gets its goals from the step
+A post that no worker run precedes gets its goals from the step
 that writes it: that step writes its goals file in a first turn, Igor runs the first call with
 it, and resumes the same session (`claude -p --resume`) with the rules and the token (proposal,
 decision 40). #174 resets the step's `~/.claude`, where Claude Code keeps the session log,
@@ -193,7 +195,9 @@ first turn's session log is still there to resume (proposal, decision 48).
 Igor checks its claim before each model step after the worker. Where the claim is lost, no
 further model step runs, and Igor publishes the worker's change as a draft pull request whose
 body its code writes (proposal, decision 38). Nothing has been signed by then,
-so the body holds no signed text and the commit carries no skill trailers. The next Igor to
+so the body holds no signed text and the commit carries no skill trailers. Under #150, where the pull
+request is already open, the unsigned work goes onto its branch and no draft is opened (*A two-phase
+run that loses its claim offers its work as #150 says*). The next Igor to
 claim the item redoes the work, signed; how its signed commit relates to the unsigned draft
 already published, since Igor never rebases, is still open (proposal, *Still open*).
 
@@ -225,6 +229,40 @@ by the code from recorded state; the code's authors wrote them, and they are rev
 A handoff is needed exactly when a model call may be impossible: the budget is exhausted, or
 the model step itself failed. Requiring a model step to sign it would leave an Igor silent on
 its claim in the very case `graceful-handoff` exists for, so that capability stays as it is.
+
+### What #150 requires of a signing step before a push
+
+#150 holds a run's push until its texts have passed any step that can refuse them, and its
+`design.md` lists, under *What a change that adds a publishing step has to provide*, what such a step
+needs. Its terms: a *worker start* is one launch of the worker, and #189 can add a second in the same
+run; a *stuck condition* is a recorded fault that stops a role once it recurs, known by its *key*; a
+*seat* is the model subscription a call is charged to, and a *window* the period its usage limit is
+counted over. This change meets each point here:
+
+| #150 asks for | Met by |
+| --- | --- |
+| a step on the description and the reply inside the function the run passes its texts through before the push, once every commit made from a worker start is signed | *Every commit a two-phase run makes is signed as it is made*, *A two-phase run signs its texts before its push* |
+| redaction before signing | *Text the Igor signs is redacted before it is signed* |
+| goals files for the reply and the description of a mention's run | *The worker writes the goals of the texts its run publishes* |
+| lists of the texts written without signing | *Text #150's code writes is not signed*, and the table below |
+| the stuck-condition keys, and a condition that stops the role | *A signing step that cannot run stops the role once it recurs* |
+| every model call passed to the budget gate as one that follows the latest model run | *A signing call may spend into the reserve as a follow-up* |
+| a seat recorded at 100% where the provider refuses a call for a limit | *A signing call the provider refuses for a limit marks its seat full* |
+| a description and a reply for a first work, before a second worker start | *The first work's texts are signed before a second worker run* |
+| a stop or a lost claim found before a model step takes its own path | *A signing step ended by a stop or a lost claim has not failed* |
+
+The texts Igor's code writes without signing under #150, and where each stands. Numbers are #150's
+tasks, which hold the wording. A *late finish* is a later cycle making the writes that a run pushed its
+work and then died before making.
+
+| Text | Where it stands |
+| --- | --- |
+| the "specification only" opening and the paths left out (#150's task 14.2), the note that the item changed after approval, a line for each person whose review a push ended (14.9), the sentence saying that no consistency read covers an edit made after the archive, the line opening the body of unfinished phase-two work (14.21) | in the body, in the opening block |
+| a consistency read's findings left open, a worker's reason for leaving a change open, the title of an unfiled follow-up entry, a discarded archive's task text | in the body, in the opening block, each in a fenced block |
+| what a late finish adds to a body (14.23) | in the body, in the opening block |
+| the list of answered change requests, the paths left out | in the reply, outside the signed part |
+| a late finish's reply (14.24), the reply about paths outside the specification (14.6), #140's replies telling a mention that its answer waits, for a seat or for one of #140's two limits on what answers may spend (`conversation_share`, `requester_share`) | the whole post is the code's |
+| the handoffs: for writes that keep failing (14.18), runs that keep ending unpublished (14.20), a removed seat file (14.22) and an error in the change (14.26 to 14.28); and a late finish's follow-up issue (14.25) | the whole post is the code's |
 
 ### What a signature proves, and what it does not
 

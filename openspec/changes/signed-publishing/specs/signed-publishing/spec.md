@@ -62,9 +62,9 @@ capability.
 ### Requirement: Igor runs prose's calls around the model step that writes
 
 For a role whose `skills` lists `prose`, every text a model step writes for an Igor to publish
-SHALL go through prose's pass, apart from the words *Words the code quotes are not signed*
-lists. It covers pull request descriptions, replies, questions a model step writes, and any
-other model-written post to GitHub, Discord or Linear. The *prose pass* is the model step
+SHALL go through prose's pass, except as *Words the code quotes are not signed* and *Text #150's
+code writes is not signed* say. It covers pull request descriptions, replies, questions, and any
+other model-written post. The *prose pass* is the model step
 writing the text between prose's two calls. The *pass token* is the one-use value the first call
 prints and the second requires.
 
@@ -132,19 +132,19 @@ prose's two calls with `prose check` in place of `prose sign`, as `task-executio
 
 ### Requirement: A post no worker run precedes gets its goals from a first turn
 
-Where no worker run precedes a post, such as a reply to a mention, the step that writes the
+Where no worker run precedes a post, the step that writes the
 post SHALL write its goals file in a first turn, before the first call, into an outbox Igor
 gives it, and Igor SHALL resume that session (`claude -p --resume`) after the first call, with
 the same `HOME` as the first turn, since the session is stored in that home.
 
 #### Scenario: The step writes with the rules Igor's first call printed
 
-- **WHEN** a model step is to compose a reply to a mention
-- **THEN** the step's first turn writes the reply's goals file, and Igor runs `prose sign`'s
+- **WHEN** a model step is to compose a post that no worker run precedes
+- **THEN** the step's first turn writes the post's goals file, and Igor runs `prose sign`'s
   first call on that file
 - **AND** Igor resumes the step's session with the rules and the pass token the first call
   printed, in its prompt on stdin
-- **AND** Igor, not the step, runs the second call on the reply the step hands back
+- **AND** Igor, not the step, runs the second call on the post the step hands back
 
 ### Requirement: Igor runs prose's second call after a cold read
 
@@ -162,6 +162,19 @@ text.
   reply fixes what that read names
 - **AND** Igor runs the second call again with the report and the answers, and only then has a
   signed reply
+
+### Requirement: Text the Igor signs is redacted before it is signed
+
+Credential redaction, #217's *Credential redaction replaces every credential the Igor knows*, SHALL
+run over each text the Igor signs, a commit message included, before the text is signed, so that the
+signature covers the text as posted. Where the redaction stands among prose's calls is open (proposal, *Still
+open*).
+
+#### Scenario: A signed reply quoting a token verifies as posted
+
+- **WHEN** a model step writes a reply that quotes a GitHub token the Igor minted
+- **THEN** the text signed holds `[redacted]` where the token was, and the reply posted is that text,
+  which its footer verifies
 
 ### Requirement: The cold reader only reads
 
@@ -201,12 +214,31 @@ pass: handoffs, stop receipts and claim messages. `graceful-handoff` stays as it
 - **WHEN** an Igor hands off an item after its budget is exhausted, so no model call is possible
 - **THEN** the code posts the handoff it assembled from recorded state, without a signature
 
+### Requirement: Text #150's code writes is not signed
+
+Text that Igor's code writes because `two-phase-workflow` requires it SHALL NOT be signed, even where
+it quotes a run's words. In a pull request's body it SHALL stand in the opening block, and in a reply
+outside the signed part, so that the signed part verifies. A handoff, a notice, and what #150's *late
+finish* writes for a run that died after its push hold no signed part.
+
+#### Scenario: A read's finding left open stands outside the signed description
+
+- **WHEN** a two-phase run of a role that lists `prose` leaves a finding of its consistency read open
+- **THEN** the body shows the finding in the opening block, unsigned, and `prose verify-post`
+  accepts the description beneath it
+
+#### Scenario: A reply lists the paths left out beneath its signed part
+
+- **WHEN** a revision left two paths out of what it published, and its role lists `prose`
+- **THEN** the reply holds the worker's text with its footer, and the code's list of the two paths
+  outside the signed part
+
 ### Requirement: Words the code quotes are not signed
 
 Someone's words that code-assembled text quotes are not signed either, and SHALL NOT be held
 to prose's pass:
 
-- bug-hunter's open decisions, in the opening block the code assembles for a pull request body;
+- bug-hunter's open decisions, in a pull request body's opening block (`task-execution`);
 - the worker's reason for declining, quoted in a handoff;
 - a person's request, in an issue Igor opens for them from chat, or from a mention under
   `mention-work`, the change that lets a mention start work (#257).
@@ -275,3 +307,58 @@ the code assembles is still posted (`graceful-handoff`).
 - **WHEN** a text for a claimed item fails its second attempt
 - **THEN** none of the text is published, and the item gets the code's handoff
 - **AND** the failure and its reasons are recorded to the state branch
+
+### Requirement: A signing call may spend into the reserve as a follow-up
+
+Under #150, every model call that signing makes between a worker's end and the run's push, the calls
+of a commit's steps included, SHALL be passed to the budget gate as a call that follows the latest
+model run before it, the worker's, a read's, a fix round's or the archive step's. #150's *A call
+admitted with the run before it may spend into the reserve* then lets the gate admit it on that run's
+seat.
+
+#### Scenario: A cold read runs though the worker used up the seat's headroom
+
+- **WHEN** a worker's run has ended under #150, and the role's only seat is then refused only
+  because its remaining budget is held in reserve
+- **THEN** the gate admits the calls that sign the commit and the description on that seat
+
+### Requirement: A signing call no seat can take is no failed attempt
+
+Under #150, where the budget gate refuses a signing step's call, or a seat's limit cuts the call off,
+the step SHALL count neither as a failed attempt nor as a step that could not run. The run waits and
+goes on as *A run waits for a seat in its process for up to an hour* and *A step the gate still
+refuses costs the run and not the item* say.
+
+#### Scenario: A description left unsigned for want of a seat does not hand the item off
+
+- **WHEN** the gate refuses the cold read of a first run's description for the hour the run waits
+- **THEN** the run pushes nothing, records no failed attempt and posts no handoff
+- **AND** a later cycle takes the item
+
+### Requirement: A signing call the provider refuses for a limit marks its seat full
+
+Where the provider refuses a signing step's model call because the seat's usage limit for a window is
+reached, the Igor SHALL record an observation of that window at 100%, as `seat-budget`'s *An observation records how full a
+window was, and when it resets* has it for a worker's run, so that the gate admits no further call on
+that seat until the window resets.
+
+#### Scenario: A refused prose pass marks the seat's window full
+
+- **WHEN** the provider refuses the prose pass because the seat's session window is exhausted
+- **THEN** an observation at 100% of that window is recorded, with the reset the provider stated
+
+### Requirement: A signing step that cannot run stops the role once it recurs
+
+Under `igor serve`, where a signing step cannot run for a cause that needs a person, such as a
+missing script of prose's or bug-hunter's, the run SHALL publish nothing it could not sign. Its
+handoff SHALL name the script and record the cure key `instance:<role>@<host>:signing`, `stuck-conditions`' name for what
+would cure the fault. The key's scope SHALL be the role's processes on that host. No other key is
+recorded for that fault. `stuck-conditions` says when it stops the role and clears.
+
+#### Scenario: A missing prose script stops the role after it recurs
+
+- **WHEN** prose's script is missing from the skills directory of host `a`, and runs of role
+  `dev` have ended there with a handoff recording `instance:dev@a:signing` as often as `stuck-conditions`
+  needs to open a condition
+- **THEN** the role's processes on host `a` take no new item, and name the key and what would cure it
+- **AND** the role's processes on another host go on

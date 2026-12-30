@@ -15,7 +15,7 @@
 - [ ] 0.5 The worker's prompt asks it to write the item's reader goals to goals files in its
       outbox: for the change's docs and specs, in `prose check`'s `pattern: goal; goal` form,
       and for the pull request description, the commit message and, under #150, the reply after
-      a revision (proposal, decision 43), one file each, in the form
+      a revision or after a run that a mention started (proposal, decision 43), one file each, in the form
       shared-skills PR #27 gives `prose sign`'s `--goals-file` and `prose check`'s
       `--message-goals-file`: goals separated by `;`, naming no file (proposal, decisions 32
       and 41). No prompt, rule or goal goes on
@@ -107,8 +107,7 @@
 
 - [ ] 1.1 Waits on task 0.21. One publishing path that runs `prose sign`'s first call, with Igor's own `GIT_DIR`,
       `GIT_WORK_TREE` and `GIT_INDEX_FILE` and the model's reader goals as `--goals-file`, before
-      a model step writes a post. Where no worker run precedes the post, such as a reply to a
-      mention, the step that writes it writes its goals file in a first turn into an outbox Igor
+      a model step writes a post. Where no worker run precedes the post, the step that writes it writes its goals file in a first turn into an outbox Igor
       gives it, Igor reads that file without following a link and counts a missing or empty one
       as a failed attempt, and Igor resumes
       that session (`claude -p --resume`) after the first call (proposal, decision 40). It
@@ -129,12 +128,27 @@
       a new first call; after the second attempt, nothing is published and the failure is
       recorded to the state branch
 - [ ] 1.4 Tests: signed text is published unchanged; edited or unsigned text is sent back;
-      repeated failure publishes nothing; a handoff posts without a model call; a reply to a
-      mention runs the first call on the goals its step's first turn wrote, and the step's
+      repeated failure publishes nothing; a handoff posts without a model call; a post no
+      worker run precedes runs the first call on the goals its step's first turn wrote, and the step's
       resumed session gets the rules and the token; a worker user
       cannot write prose's token store; a kept cold-read finding is a failed attempt
 - [ ] 1.5 Test: with no prose hook installed, Igor's posting code refuses a post without a valid
       footer (design, item 4)
+- [ ] 1.6 Pass each text through #217's `redact` before prose signs it. Test: *A signed reply quoting
+      a token verifies as posted*
+- [ ] 1.7 #150's task 13.38 adds a pre-publish function that `runItem` passes the description and the
+      reply through. Under #150, sign both as a step inside it, once for each start of the worker,
+      after that start's commits are signed. Keep every text of design's second table outside the
+      signed part. Pass each model call that signing makes, a commit's included, to `budgetGate` as a
+      call of the latest model run before it. Where the gate refuses a signing call, or a seat's limit
+      cuts the call off, count no failed attempt: keep the claim and the tree, retry for up to an hour,
+      then end without publishing (#150's task 13.59). Record the provider's refusal for a limit as an observation at 100% of the
+      window, through the code that records a worker's. Where the check before a model step finds a
+      stop or a lost claim, end the step as neither refused nor unable to run. Tests for each scenario
+      of the requirements in design's first table
+- [ ] 1.8 Under `igor serve`, where a signing script is missing or does not start, fail the run with a
+      handoff that names the script and carries the cure key `instance:<role>@<host>:signing`. Test:
+      *A missing prose script stops the role after it recurs*
 
 ## 2. The commit
 
@@ -153,12 +167,12 @@
 - [ ] 2.2 A bug-hunter step in caller-commits mode that edits without staging or minting and
       reports its `Bug-hunter:` value and any open decisions; parse both
 - [ ] 2.3 A prose pass step, given the rules, the token, the issue title and number and, under
-      #150, the gate, that rewrites the message and the change's prose by those rules. The
+      #150, the phase, that rewrites the message and the change's prose by those rules. The
       subject drops any closing keyword in the title; the body ends with the adapter's closing
-      linkage (on GitHub, `Closes #N`) for a role not using #150 and on every gate-two commit,
-      revisions included, and with the non-closing reference #150's adapter supplies on gate
+      linkage (on GitHub, `Closes #N`) for a role not using #150 and on every phase-two commit,
+      revisions included, and with the non-closing reference #150's adapter supplies on phase
       one's commits, its revisions included (proposal, decision 27). A closing keyword for any other issue sends the
-      message back, at every gate
+      message back, at every phase
 - [ ] 2.4 After the prose pass, run bug-hunter's triage on the prose pass's diff, on sonnet,
       pinned in Igor's code (proposal, decisions 17 and 21): no hunt for a diff it skips, one more
       bug-hunter iteration for anything else. No prose pass runs after that iteration (decision
@@ -181,15 +195,15 @@
       no second bug-hunter iteration and one it does
       not skip runs one, after which no prose pass runs; the signing calls run in Igor's code,
       from the pinned skills directory, and a planted `.git` in the tree runs nothing; a
-      gate-one commit ends with the adapter's non-closing reference; gate two's head-push commit
-      is signed and verified; a gate-two body not ending with `Closes #N`, and a closing keyword
-      for another issue at any gate, go back to the prose pass; a `Bug-hunter:` value holding a
+      phase-one commit ends with the adapter's non-closing reference; phase two's head-push commit
+      is signed and verified; a phase-two body not ending with `Closes #N`, and a closing keyword
+      for another issue at any phase, go back to the prose pass; a `Bug-hunter:` value holding a
       line break or a closing keyword goes back to the bug-hunter step; a refused minting call
       goes back to no step; a linked message file is not read; a hard-linked file stops the run
-      before any staging; gate one stages after dropping `src/`; the token is one argument with
+      before any staging; phase one stages after dropping `src/`; the token is one argument with
       no shell; a change bug-hunter's triage skipped whole still carries `Bug-hunter-Tree:`; answers to the cold read
       that change code fail the attempt; a stop during the signing steps publishes nothing; a
-      gate-two description saying `Fixes #999` goes back; the extra iteration's `Bug-hunter:`
+      phase-two description saying `Fixes #999` goes back; the extra iteration's `Bug-hunter:`
       value replaces the first; the message reaches prose only as a `-F` file; an open decision
       saying `Fixes #999` goes back to the bug-hunter step; an answers file that keeps a line
       fails the attempt; a dry run checks skill names and `igor role explain` does not; under
@@ -202,23 +216,40 @@
       2.7 on that commit's diff only, with its own trailers (proposal, decision 39). After a
       conflict resolution, that commit goes on top of the merge commit, which stays unsigned
       (proposal, decision 45)
+- [ ] 2.10 Under #150, run the steps of tasks 2.1 to 2.7 on each commit a run makes as it makes it, and
+      not on the commit that links the follow-up issues. On a claim lost during the signing steps, push
+      the work onto the open pull request's branch, or open a draft where none is open (#150's task 13.2). Tests for each scenario of *Every commit a two-phase run
+      makes is signed as it is made*, *The commit that links follow-up issues carries no skill trailers*
+      and *A two-phase run that loses its claim offers its work as #150 says*
 
 ## 3. The pull request description
 
 - [ ] 3.1 Replace the cut of the worker's final message (`prBody`, capped by `PR_BODY_LIMIT`)
       with a description the prose pass writes between the two `prose sign` calls of task 1.1,
       published uncut
-- [ ] 3.2 Rewrite, sign and verify it again whenever Igor pushes gate two's implementation or a
+- [ ] 3.2 Rewrite, sign and verify it again whenever Igor pushes phase two's implementation or a
       revision, recomputing the opening block; leave it as it is on a catch-up resolution
 - [ ] 3.3 Tests: a signed description is published unchanged and uncut as the body's span
       between the opening block and `<!-- igor:evidence -->`, or to the end of the body where
       there is no marker; `prose verify-post` runs on exactly that span; neither the opening
       block nor the evidence section after the marker (`review-evidence`, #190) is verified as
-      part of it; gate two's implementation push and a revision each replace the description with
+      part of it; phase two's implementation push and a revision each replace the description with
       a newly signed one, while a catch-up resolution leaves it
-- [ ] 3.4 Test: at gate one (#150), a signed description holding a closing keyword is returned
-      to the prose pass, since #150 keeps closing keywords out of a gate-one body and the code
+- [ ] 3.4 Test: at phase one (#150), a signed description holding a closing keyword is returned
+      to the prose pass, since #150 keeps closing keywords out of a phase-one body and the code
       cannot strip one without breaking the signature
+- [ ] 3.5 Write bug-hunter's open decisions into the opening block, for every role that lists
+      `bug-hunter`, each in a fence longer than any run of backticks in it, beneath this line, whose
+      wording is a first version and may be reworded:
+
+      ```text
+      Bug-hunter checked this change and left these decisions to a person:
+      ```
+
+      Test each scenario of *Bug-hunter's open decisions go in the opening block*
+- [ ] 3.6 After an upkeep run of #150's, write #150's lines in the opening block
+      again and leave the rest of the opening block and the description unchanged. Test: *A catch-up that ended a review says so above the
+      description*
 
 ## 4. Measuring
 
