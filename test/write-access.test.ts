@@ -35,12 +35,6 @@ describe('whether an account may write to a repository', () => {
     expect(asked).toEqual(['repos/o/r/collaborators/dana/permission'])
   })
 
-  // @scenario directed-interaction: Organization membership is not authority
-  it('says no for an organization member who can only read the repository', async () => {
-    answer = () => record('read', false)
-    expect(await mayWrite('o/r', 'dana')).toBe(false)
-  })
-
   it('goes by the push permission and not by the name of the role', async () => {
     answer = () => record('write', false)
     expect(await mayWrite('o/r', 'dana')).toBe(false)
@@ -64,6 +58,14 @@ describe('whether an account may write to a repository', () => {
   ])('throws on %s, rather than saying no', async (_name, answers) => {
     answer = answers
     await expect(mayWrite('o/r', 'dana')).rejects.toThrow()
+  })
+
+  // @scenario directed-interaction: Organization membership is not authority
+  // What GitHub's API returns for an account's permission has no field for membership, so `mayWrite`
+  // gives `false` for a member who can only read, as it does for anybody else who can only read.
+  it('says no for an organization member who can only read the repository', async () => {
+    answer = () => record('read', false)
+    expect(await mayWrite('o/r', 'dana')).toBe(false)
   })
 })
 
