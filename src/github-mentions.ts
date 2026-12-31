@@ -150,6 +150,7 @@ interface RawCommit {
   sha: string
   author: { login?: string; id?: number; type?: string } | null
   committer: { login?: string; id?: number; type?: string } | null
+  commit?: { verification?: { verified?: boolean } }
 }
 
 interface Found {
@@ -398,10 +399,12 @@ export class GitHubMentions implements MentionSurface {
     // Another bot is refused by its type: the access GitHub reports for a bot is no guide to what it can do.
     const writes = async (who: RawCommit['author']): Promise<boolean> =>
       isApp(who) || (who?.login !== undefined && who.type !== 'Bot' && (await this.mayWrite(repo, who.login).catch(() => false)))
-    for (const { author, committer } of commits) {
-      // GitHub names its own account as committer of the commits the App makes through the API.
-      const byApi = isApp(author) && committer?.login === 'web-flow'
-      if (!byApi && !((await writes(author)) && (await writes(committer)))) return false
+    for (const { author, committer, commit } of commits) {
+      // `web-flow` is GitHub's own account, the committer of commits made on its website and by the App
+      // through its API. Whoever pushes a commit can also write that name into it, so in a commit that
+      // isn't the App's, the name counts only with GitHub's valid signature.
+      const committed = committer?.login === 'web-flow' ? isApp(author) || commit?.verification?.verified === true : await writes(committer)
+      if (!committed || !(await writes(author))) return false
     }
     return true
   }

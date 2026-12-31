@@ -413,6 +413,9 @@ describe('whether a pull request\'s commits are trusted', () => {
   const WEB = { login: 'web-flow', id: 19864447, type: 'User' }
   const BOT = { login: 'dependabot[bot]', id: 8, type: 'Bot' }
   const commit = (author: unknown, committer: unknown = author, sha = 'head') => ({ sha, author, committer })
+  /** A commit whose committer is `web-flow`, GitHub's own account: signed by GitHub, or only naming it. */
+  const byGitHub = (author: unknown, verified = true) =>
+    ({ ...commit(author, WEB), commit: { verification: { verified, reason: verified ? 'valid' : 'unsigned' } } })
   const trusts = (...commits: unknown[]): Promise<boolean> => {
     at('repos/o/r/pulls/7/commits', commits)
     return reader().trusts(on, 'head')
@@ -439,9 +442,10 @@ describe('whether a pull request\'s commits are trusted', () => {
   it.each([
     ['a commit GitHub links to no account', null, DANA],
     ['a commit whose committer it links to none', DANA, {}],
+    ['a commit whose committer is null', DANA, null],
     ['a commit by an account without write access', { login: 'guest', id: 6, type: 'User' }, DANA],
     ['another App\'s commit', BOT, WEB],
-    ['a person\'s commit made in the web interface', DANA, WEB],
+    ['a commit that names GitHub as its committer and carries no word on its signature', DANA, WEB],
     ['an account of another type with the App\'s number', { ...ME, type: 'User' }, ME],
   ])('does not trust %s, beside a trusted one', async (_name, author, committer) => {
     expect(await trusts(commit(author, committer), commit(DANA, DANA, 'second'))).toBe(false)
@@ -496,20 +500,21 @@ describe('whether a pull request\'s commits are trusted', () => {
     expect(JSON.parse(github.sent.at(-1)!)).toMatchObject({ body: expect.stringContaining('Read, not run.') })
     return given
   }
-  const DEPENDABOT = { login: 'dependabot[bot]', id: 8, type: 'Bot' }
 
   it.each([
     // @scenario directed-interaction: A fork's pull request is answered without running its code
     ['from a fork', pull({ isCrossRepository: true }), [commit(DANA)]],
     // @scenario directed-interaction: A Dependabot pull request is answered without running its code
-    ['by Dependabot', pull(), [commit(DEPENDABOT, WEB)]],
+    ['by Dependabot', pull(), [byGitHub(BOT)]],
     // @scenario directed-interaction: A pull request with more commits than GitHub lists runs no commands
     ['of 300 commits', pull({ commits: { totalCount: 300 } }), [commit(DANA)]],
     // @scenario directed-interaction: A commit linked to no account is treated as a bot's
     // No commands run on a bot's commit either: see Dependabot's, above.
     ['with a commit linked to no account', pull(), [commit(null)]],
-    // @scenario directed-interaction: A commit made in the web interface runs no commands
-    ['with a commit made in the web interface', pull(), [commit(DANA, WEB)]],
+    // @scenario directed-interaction: A commit naming web-flow without a valid signature runs no commands
+    ['with an unsigned commit that names GitHub as its committer', pull(), [byGitHub(DANA, false)]],
+    // @scenario directed-interaction: A website commit by someone without write access runs no commands
+    ['with a website commit by someone without write access', pull(), [byGitHub({ login: 'guest', id: 6, type: 'User' })]],
   ])('answers on a pull request %s without running a command', async (_name, item, commits) => {
     expect(await commandsOf(item, ...commits)).toEqual([])
   })
@@ -518,6 +523,11 @@ describe('whether a pull request\'s commits are trusted', () => {
   it('answers without running a command where an author\'s access cannot be read', async () => {
     at('repos/o/r/collaborators/dana/permission', new GhError('502', 502))
     expect(await commandsOf(pull(), commit(DANA))).toEqual([])
+  })
+
+  // @scenario directed-interaction: Commands may run on a commit made on GitHub's website
+  it('runs the role\'s commands on a website commit by someone with write access', async () => {
+    expect(await commandsOf(pull(), byGitHub(DANA))).toEqual(['Bash(npm test)'])
   })
 
   // @scenario directed-interaction: Commands may run on the Igor's own pushed commits

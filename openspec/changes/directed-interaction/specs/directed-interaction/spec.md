@@ -1138,11 +1138,11 @@ access, and could read the seat's token.
 
 ### Requirement: Which commits an answer trusts
 
-An answer SHALL trust a commit only where its author and its committer are each the Igor's own App
-or an account, not a bot's, that a read shows has write access, a failed read counting as no access;
-or where the App authored it and `web-flow` committed it, since GitHub names its own `web-flow`
-account as committer of the commits the App makes through its API. It SHALL NOT read another bot's
-access, since what GitHub reports there doesn't show what the bot can do.
+An answer SHALL trust a commit only where its author and its committer are each either the Igor's
+own App or a person's account that a read shows has write access. A failed read SHALL count as no
+access. *A commit GitHub committed is judged by its author* sets the one exception. An answer SHALL
+NOT read the access of a bot other than the App, since the access GitHub reports for a bot doesn't
+show what the bot can do.
 
 #### Scenario: A commit linked to no account is treated as a bot's
 
@@ -1164,19 +1164,38 @@ access, since what GitHub reports there doesn't show what the bot can do.
   account, for which GitHub reports write access
 - **THEN** the run executes none of the role's `commands`, and does not read the bot's access
 
+### Requirement: A commit GitHub committed is judged by its author
+
+GitHub names its own account, `web-flow`, as committer of a commit made on its website, such as an
+"Update branch" merge, and of a commit the Igor's App makes through GitHub's API. An answer SHALL
+trust a commit `web-flow` committed where its author is the Igor's own App. It SHALL trust any other
+only where *Which commits an answer trusts* would accept its author and GitHub reports the commit's
+signature as valid, which shows that GitHub made the commit.
+
 #### Scenario: Commands may run on the Igor's own pushed commits
 
 - **WHEN** a run answers a mention on a pull request whose commits the role's App authored through
   GitHub's Git Data API, which names `web-flow` as their committer
-- **THEN** the run is allowed to execute the role's `commands`, unless another clause of this rule
-  forbids them
+- **THEN** those commits do not keep the run from executing the role's `commands`
 
-#### Scenario: A commit made in the web interface runs no commands
+#### Scenario: Commands may run on a commit made on GitHub's website
 
-- **WHEN** a run answers a mention on a pull request holding a commit authored by someone with
-  write access and committed by GitHub's `web-flow` account, as a merge made in GitHub's web
-  interface is
-- **THEN** the run executes none of the role's `commands`, since the committer has no write access
+- **WHEN** someone with write access merges the base into a pull request's branch with GitHub's
+  "Update branch" button, so that the merge names them as author and `web-flow` as committer and
+  carries GitHub's valid signature, and a run then answers a mention there
+- **THEN** that commit does not keep the run from executing the role's `commands`
+
+#### Scenario: A commit naming web-flow without a valid signature runs no commands
+
+- **WHEN** a run answers a mention on a pull request holding a commit that names someone with write
+  access as author and `web-flow` as committer, and GitHub reports it as unsigned
+- **THEN** the run executes none of the role's `commands`
+
+#### Scenario: A website commit by someone without write access runs no commands
+
+- **WHEN** a run answers a mention on a pull request holding a commit that `web-flow` committed with
+  GitHub's valid signature, and whose author has no write access
+- **THEN** the run executes none of the role's `commands`
 
 ### Requirement: Authority to instruct is write access on the artifact
 

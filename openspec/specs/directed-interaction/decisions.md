@@ -68,20 +68,26 @@
   untrusted: they come from the role's own runs, whose commands the role already runs. GitHub
   names `web-flow` as committer of every commit the App makes through the Git Data API, which is
   how the Igor publishes, so a commit the App authored and `web-flow` committed counts as the
-  App's. A merge into `main` made in GitHub's
-  web interface named GitHub's `web-flow` account as committer when measured, and other commits
-  the web interface makes, such as an "Update branch" merge or an edit, are assumed, unmeasured,
-  to do the same. `web-flow` has no write access, so an answer on such a pull request runs no commands. Running none
-  costs only the answer's quality. A rule judging any other `web-flow` commit by its author alone is left out:
-  how often answers meet such pull requests is not measured, and the rule would add a case to a
-  check that guards the seat's token.
+  App's.
+  A commit made on GitHub's website, such as an "Update branch" merge, also names `web-flow` as
+  committer. It is judged by its author where GitHub's signature on it is valid, so that such a
+  merge by somebody with write access doesn't stop the commands. The signature shows that GitHub made
+  the commit; the committer's name alone does not, since whoever pushes a commit can write
+  `web-flow` into it. But the signature doesn't show that the author wrote the code. An agent
+  working for a person through GitHub, such as Copilot, gets signed commits that name the person as
+  author. Where that person has write access, those commits are trusted, as are the commits an agent
+  pushes under such a person's name with git: the agent acts with access that person gave it, and the
+  person answers for what it puts on the branch.
   GitHub finds a commit's accounts by the email addresses in it, which whoever makes the commit can
   set, so a commit can name somebody with write access who did not make it. A commit is not refused
-  for being unsigned. A pull request from a fork gets no commands run, so somebody with write access
-  put the commit on the repository's own branch, and by that vouches for it. Requiring signed commits
+  for being unsigned, unless it names a person as author and `web-flow` as committer. A pull request
+  from a fork gets no commands run, so somebody with write access put the commit on the repository's
+  own branch, and by that vouches for it. The same holds for an unsigned commit that names the Igor's
+  App as author. Requiring signed commits
   would keep answers from running commands wherever people don't sign.
   Evidence: GitHub uses the email address in a commit's header to link the commit to an account, [GitHub docs](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/troubleshooting-commits/why-are-my-commits-linked-to-the-wrong-user)
-  Evidence: on 2026-12-19 the REST read of merge commit 7d969cd6, made in GitHub's web interface, gave committer login `web-flow`, and a permission read of `web-flow` on that repository gave `permission: read` and `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
+  Evidence: on 2026-12-30 GitHub's REST listing of a pull request's commits gave "Update branch" merges as authored by the person, committed by `web-flow` and validly signed; for a commit somebody else had written `web-flow` into, it reported no signature. On 2026-12-19 a permission read of `web-flow` gave `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
+  Evidence: on 2026-12-30 commits that Copilot and v0 made for a person were authored by the person, committed by `web-flow` and validly signed, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
   Evidence: on 2026-10-04 a Git Data API commit the igor-generalist App made with an installation token, its request setting no `author` or `committer`, read by REST as authored by `igor-generalist[bot]` and committed by `web-flow`, [app-identity design](../../changes/archive/2026-10-13-app-identity/design.md)

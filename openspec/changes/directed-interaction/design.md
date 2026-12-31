@@ -28,14 +28,27 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   no new `mentioned` event, perhaps because the App's bot account had been mentioned on that pull
   request before; either way an added mention can record none, so the source reads no timeline
   events to find mentions.
-- **A commit made in the web interface**, for *An answer runs no commands on code from a fork or
-  a bot*. On 2026-12-19 the REST read of commit 7d969cd6 in adamstallard/igor, the merge of pull
-  request #245 into `main` made in GitHub's web interface, gave committer login `web-flow`, and a
-  permission read of `web-flow` on that repository gave `permission: read` and `push: false`. An
-  "Update branch" merge into a pull request's own branch was not measured, and is taken to name
-  `web-flow` the same way. *Which commits an answer trusts* trusts `web-flow` as the committer only of
-  a commit the App authored, so a pull request holding a
-  commit made in the web interface runs no commands when answered.
+- **What GitHub reports of a commit made on its website**, for *A commit GitHub committed is judged by
+  its author*. A permission read of `web-flow` on adamstallard/igor gave `permission: read` and
+  `push: false` on 2026-12-19, so the committer's access can't show that such a commit is trusted. On
+  2026-12-30, over REST:
+  - Commit 7d969cd6 in adamstallard/igor, a merge made on the website, had a person as `author`,
+    `web-flow` as `committer`, and `commit.verification` with `verified: true` and `reason: valid`.
+  - The listing of a pull request's commits gave the same for the five merges "Merge branch 'dev' into
+    …", the message "Update branch" writes, in
+    [home-assistant/core#200769](https://github.com/home-assistant/core/pull/200769),
+    [#200763](https://github.com/home-assistant/core/pull/200763) and
+    [#200740](https://github.com/home-assistant/core/pull/200740).
+  - All 38 commits of 20 pull requests in cli/cli carried `verification` in that listing, so no second
+    read is needed.
+  - The commit of [cli/cli#15367](https://github.com/cli/cli/pull/15367) named `web-flow` as both
+    `author` and `committer` with `verified: false` and `reason: unsigned`: anyone can write that
+    committer into a commit.
+  - Commits that agents made for a person, in
+    [cli/cli#15432](https://github.com/cli/cli/pull/15432) (Copilot) and
+    [vercel/next.js#104036](https://github.com/vercel/next.js/pull/104036) (v0), named the person as
+    `author` and `web-flow` as `committer`, with a valid signature. Only a `Co-authored-by` line named
+    the agent.
 - **The permission read**, for *Authority to instruct is write access on the artifact*. The
   igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
   as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
