@@ -63,9 +63,12 @@
       of its limit and the week's from 0% to 1%. Apart from the two small calls that took the
       readings, that chat was the only known use of the account in that time. So a reading counts
       the owner's use, and that use brings a seat nearer its reserve line, past which Igor starts no
-      new work on it. The size of the rise was not checked against the account's usage page. Seat-budget's decision
-      record holds the measurement as Evidence on its *A worker run's rate-limit event is recorded
-      as a reading of the seat that paid* entry
+      new work on it. The 3% reading was compared with the session figure on the account's usage page,
+      which showed about 5%, as the owner recalled afterwards; the difference is unexplained. A third
+      reading, taken after heavy use through the seat's own `setup-token`, said 79% when the page
+      showed 79%. Seat-budget's
+      decision record holds the measurement and both comparisons as Evidence on its *A worker run's
+      rate-limit event is recorded as a reading of the seat that paid* entry
 - [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
       Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner
