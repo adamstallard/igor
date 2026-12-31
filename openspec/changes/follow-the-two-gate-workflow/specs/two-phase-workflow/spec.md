@@ -3243,9 +3243,9 @@ whatever that requirement says of the longest a tree is in use.
 A write a run or a later cycle makes to the state branch under this capability, refused
 because the branch or file moved, or met by no answer, a timeout, a server
 error or a rate limit, SHALL be made again on what the branch then holds, at most three more
-times, and fails when the last of those tries meets one of those answers too, though #242's *A
-state write refused because the branch moved is retried* retries with no limit. A write refused for another reason fails at
-once.
+times, and fails when the last of those tries meets one of those answers too. This is an exception to #242's *A
+state write refused because the branch moved is retried*, which allows five tries. Any other refusal fails the write
+at once.
 
 #### Scenario: A write that lost a race is made again
 

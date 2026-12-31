@@ -461,14 +461,17 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.8 *The Igor finds a merged specification's item on the tracker* and
       *A merged specification's item is a waiting item*: extend the search that task 1.5
       of #141's change builds, and add no second one. Build this after #141's code is on `main`.
-      - **Which results count.** #141's code keeps an item whose newest pull request of the role is
-        closed and unmerged, and passes over one whose newest was merged. Add a second filter on the
-        same results: while the role's effective `workflow` is `two-phase`, keep each item whose
+      - **Which results count.** #141's code keeps an item on which a pull request of the role's was
+        closed unmerged and none of the role's was merged after the newest such close. Add a second filter on
+        everything the search returned: while the role's effective `workflow` is `two-phase`, keep also each item whose
         newest pull request of the role is a merged specification. The rest of task 1.5 then holds
         for these items as for the others, save what the last bullet below says, and save
         the read that #141's code makes just before a claim. That code claims only where the read finds that
-        somebody has answered the newest close, and these items have no close. For them the read checks instead whether 10.2 to 10.4 and 10.6 still
-        call for the build.
+        somebody has answered the newest close. An item that only the second filter keeps has no close that still
+        waits for an answer, so for it the read checks instead whether 10.2 to 10.4 and 10.6 still
+        call for the build. Both filters keep an item where an older pull request of the role's was closed unmerged after
+        the merge. Claim that one only where the read finds the close answered and the build still called for, since an
+        unanswered close holds the item at the deferral gate (5.4).
       - **What a merged specification is.** Task 13.25 builds both tests used here, and both use the
         run records the cycle has already read. The first says whether a commit that a run record
         names has reached the pull request. Pass over a merged pull request that no such commit
