@@ -9,7 +9,7 @@ import { CATCH_UP_MARKER, CLAIM_MARKER } from './claiming.js'
 export interface Thread {
   /** Oldest first, as `commentsSince` returns them. */
   comments: readonly Comment[]
-  /** The link of the comment by which an Igor last handed the item back, where one is known. */
+  /** The link of the comment to mark as the handoff. Absent where no comment gets that mark. */
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
