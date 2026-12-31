@@ -2249,56 +2249,55 @@ by `>`.
 - **WHEN** a person with write access quotes the notice with `>` and writes "build" beneath the quote
 - **THEN** the reply does not say "build", and the item keeps waiting
 
-### Requirement: A mention does not start the build of a spec merged unapproved
+### Requirement: No mention resumes an item after a merge that holds it
 
-Where the Igor's own phase-one artifact merged with no actionable approval, triage SHALL give a mention
-on its item no work there but an answer, even where the mention reads "@igor-frontend build". That
-holds from the merge on, while no reply of "build" and no hand-over calls for the build
-(`work-triage`'s *What answers the notice about a merged specification*). It is an exception to #257's
-*A proceed on a mention's candidate names the work it gets*, by which triage can give a mention work.
+Once an item's specification merged with no actionable approval, or its implementation merged, `work-triage`'s deferral gate SHALL
+hold back any mention's work on the item, even work given before the merge. By #257's *A mention's candidate meets the
+deferral gate after its verdict*, a mention gets only an answer or a filing. The hold ends with a hand-over after the merge, a pull
+request from `igor run --claim`, which the hold doesn't stop, or, for a specification, a reply that starts the build.
 
-#### Scenario: A mention is answered and starts no build
+#### Scenario: A mention does not start the build of a specification merged unapproved
 
-- **WHEN** the merged-spec notice is on an item, and a person with write access then comments
-  "@igor-frontend build", naming the Igor
-- **THEN** the Igor answers the mention as the rules on mentions have it, and no phase two starts
+- **WHEN** the merged-spec notice is on an item, and a person with write access then comments "@igor-frontend build"
+- **THEN** the mention gets only an answer, and no phase two starts
 - **AND** the same holds where the comment came after the merge and before the notice
 
-#### Scenario: A handoff that asks for no answer lets no mention start the build
+#### Scenario: A mention starts nothing after the implementation merged
 
-- **WHEN** a person merges a specification with no actionable approval while a run is revising it, and
-  the revising run ends with a handoff that asks nobody for an answer
-- **THEN** a later "@igor-frontend build" on the item is answered and starts no phase two
+- **WHEN** an open item's implementation merged, nobody has handed the item over since, and a person with write access comments
+  "@igor-backend fix the second case too" on it
+- **THEN** the mention gets only an answer, and no run works the item
 
-### Requirement: A mention restarts no item whose implementation merged
+#### Scenario: Work given to a mention before the merge does not start after it
 
-From the merge of the Igor's phase-two artifact for an open item until the item may start again, as *No triage and no old
-label restarts a merged implementation* has it, triage SHALL give a mention there no work on the item. Triage can still have the
-Igor file a new issue for the mention, which works no item. This requirement is an exception to #257's *A proceed on a mention's
-candidate names the work it gets*.
-
-#### Scenario: A mention on an issue whose implementation merged starts nothing
-
-- **WHEN** an item's phase-two artifact has merged, the item is open, nobody has handed it over since, and a person with write
-  access comments "@igor-backend fix the second case too" on it
-- **THEN** the Igor answers the mention as #257's rules have it, and starts no run that works the item
+- **WHEN** triage gave a mention a pickup of an item, the mention waits for a seat, and the item's implementation merges meanwhile
+- **THEN** once a seat returns, the check of #257's *A waiting mention's item is checked again before its run* finds that the gate
+  holds the item, so the mention gets only an answer and stops waiting
 
 #### Scenario: A mention on a merged implementation can still have an issue filed
 
-- **WHEN** an item's phase-two artifact has merged, the item is open, nobody has handed it over since, and a person with write
-  access asks the Igor there to file an issue about a flaky test
-- **THEN** triage can choose to file it, and the Igor then files the issue and answers with its link
+- **WHEN** an open item's implementation merged, nobody has handed the item over since, and a person with write access mentions
+  the Igor on it, asking for an issue about a flaky test
+- **THEN** triage can choose to file it, and the Igor then files the issue and replies with its link
 
-### Requirement: The answer to such a mention says how to start again
+### Requirement: A mention held after a merge is told how to start work
 
-Where *A mention restarts no item whose implementation merged* keeps a mention from work and triage has no new issue filed for it, an
-answer the Igor posts to it SHALL name the two ways to start work on the item again: a new hand-over and `igor run --claim`.
+Where *No mention resumes an item after a merge that holds it* holds back a mention's work, an answer that the Igor posts to a mention on the item
+SHALL name each way to start work on the item: a hand-over, `igor run --claim` and, for a specification, a reply of "build" to the merged-spec notice.
 
-#### Scenario: An answer after a merged implementation names both ways
+#### Scenario: An answer after a merged specification says to reply "build"
 
-- **WHEN** the Igor answers "@igor-backend fix the second case too" on an open issue whose implementation merged, and
-  nobody has handed the issue over since
-- **THEN** the answer says that adding the Igor's label again, which is a new hand-over, or `igor run --claim` starts work again
+- **WHEN** the Igor answers "@igor-frontend build" on an item whose specification merged with no actionable approval
+- **THEN** the answer says that each of these starts the build: a reply that starts with "build", below the merged-spec notice;
+  a hand-over, by adding the Igor's label, after removing it where it is already there; and `igor run --claim`
+
+#### Scenario: An answer after a merged implementation offers no "build"
+
+- **WHEN** the Igor answers "@igor-backend fix the second case too" on an open item whose implementation merged, and nobody has
+  handed the item over since
+- **THEN** the answer says that each of these starts work again: a hand-over, by adding the Igor's label, after removing it where
+  it is already there; and `igor run --claim`
+- **AND** the answer doesn't speak of a reply of "build"
 
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 

@@ -421,8 +421,7 @@ Code is cited by file and name; line numbers drift.
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
 - [ ] 10.4 *A writer's reply of "build" starts the build of a spec merged unapproved*,
-      *Which reply says "build"*,
-      *A mention does not start the build of a spec merged unapproved* and
+      *Which reply says "build"* and
       *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment posted on
       the item after the notice starts the build only where it says "build" and its author is not a `Bot`
       account and has write access, read by the permission read of task 4.1. Of the notices this Igor posted earlier than the comment, take the
@@ -443,12 +442,8 @@ Code is cited by file and name; line numbers drift.
       the build only where it is the hand-over that 10.3 reads. Any other comment leaves the
       item deferred with no triage call, with two exceptions. An answer to a later handoff on the item is read
       as 10.6 has it. A comment that mentions the Igor goes to
-      the code that answers mentions, and triage gives that comment no work on the item but
-      an answer. Mentions get only an answer from the
-      unapproved merge on, whether or not the notice is posted yet, until the build is called for by a reply of
-      "build" or by a hand-over. A run of `igor run --claim` is itself the build, but does not end
-      that period for mentions, and neither does a handoff the Igor posts on the item. A comment that says "build" and mentions the Igor after the word starts
-      the build and goes to that code too.
+      the code that answers mentions, which starts no work for it while 13.74's hold lasts. Where a comment says "build" and mentions
+      the Igor after the word, the reply starts the build, and that code answers the mention without 14.29's text, since the reply ended the hold.
 
       *`igor run --claim` is the go for a spec merged
       unapproved*: a run of `igor run --claim` on the item is phase two, and its claim answers
@@ -510,10 +505,8 @@ Code is cited by file and name; line numbers drift.
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the exceptions to the in-flight skip, and why the
-      phase is read from the run records and the commits the pull request has held (13.25's phase test). In §5.4, rewrite the existing passage that defines "authorized" (it names the
-      store-level `reviewers`) to say: authority is write access alone, the store-level
-      `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
-      Igor's included, has no authority
+      phase is read from the run records and the commits the pull request has held (13.25's phase test). In §5.4, where "authorized" is defined, add that a role's
+      `reviewers` say whom to ask, and that a `Bot` account's review, another Igor's included, has no authority
 - [ ] 12.3 `docs/architecture.md`, the passage on how a tracker and a code host are linked
       ("GitHub Issues reads `Closes #123` in a pull request body"): add that a two-phase
       role's specification pull request refers to its issue with `Answers #123`, which
@@ -1199,11 +1192,12 @@ Code is cited by file and name; line numbers drift.
       nothing of the script's output. A failed check before a call takes 13.11's path; a passing
       check at a cycle's start appends the `check` row with `met: false` that 13.26 reads as the clear. The report of
       13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.49 and 13.72, and give each handoff that answers a mention there the opening line that section 14 describes. Tests for the scenarios of these requirements
-- [ ] 13.74 *A mention restarts no item whose implementation merged* and *The answer to such a mention says how to start again*: as long as 13.27 keeps `planCycle` from starting runs
-      on an open item whose implementation merged, triage's verdict on a mention there can name no pickup of the item.
-      It can still name the filing of another issue, which is no work on this
-      item. A mention that got a filing is answered with the new issue's link. Where a mention that got no filing is answered, `answerMention` (`src/answering.ts`) adds 14.29's text beneath the model's
-      answer, with a blank line between. Tests for the scenarios of both requirements. Build this after #257's code is on `main`
+- [ ] 13.74 *No mention resumes an item after a merge that holds it* and *A mention held after a merge is told how to start work*: have
+      triage's deferral gate hold back a mention's work on an item once the item's specification merged with no actionable approval (10.3) or its
+      implementation merged (13.27). The first requirement names what ends the hold. The gate runs at triage and again just before the
+      mention's run (tasks 1.2 and 2.2 of #257's change). While the hold lasts, `answerMention` (`src/answering.ts`) adds 14.29's text for the
+      kind of merge beneath the model's answer, after a blank line. Tests for the scenarios of both requirements. Build this after
+      #257's code is on `main`
 - [ ] 13.31 *The consistency read is spec-check's read of
       a change against everything else*: the read's prompt (13.10, 13.13) says to use the
       saved files wherever the skill's brief fetches, and to report nothing for a fetch it
@@ -1652,11 +1646,15 @@ what `replyTo` returns and not to what it is given.
       The error was in edits I made after the read. I have discarded them, so nothing on the branch holds it.
       ```
 
-- [ ] 14.29 What the Igor adds beneath its answer to a mention on an open item whose implementation merged (13.74).
-      `#<number>` is the merged pull request, and `<role>` the answering Igor's role:
+- [ ] 14.29 What the Igor adds beneath its answer to a mention on an item where 13.74 holds work back: the first block after a merged
+      specification, the second after a merged implementation. `#<number>` is the merged pull request, and `<role>` the answering Igor's role:
 
       ```text
-      The work on this issue was merged in #<number>. After that I answer mentions here, but by my rules a mention no longer starts work on the issue. To have me work on it again, add the label `igor:<role>`, after removing it if it is already there. Whoever runs me can instead run `igor run --claim` with this issue's number.
+      The specification for this issue was merged in #<number> with no approval that starts a build, and by my rules a mention doesn't start one either. To have me build it, a person with write access can reply with a comment that starts with the word "build". It counts only below my notice about the merge, so if that isn't on this issue yet, wait for it. Or add the label `igor:<role>`, after removing it if it is already there. Whoever runs me can instead run `igor run --claim` with this issue's number.
+      ```
+
+      ```text
+      The work on this issue was merged in #<number>, and by my rules a mention doesn't start more work on it. To have me work on it again, add the label `igor:<role>`, after removing it if it is already there. Whoever runs me can instead run `igor run --claim` with this issue's number.
       ```
 
 ## 15. What the loop's own checks run
