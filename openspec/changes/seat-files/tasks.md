@@ -9,9 +9,7 @@ Build after these changes:
 
 `worker-user` (#175) is built after this change (proposal, decision 11). Task 8.4
 extends #175's start-up probe, so it is built with #175 and ticked then; gate two of this change, the review of its implementation, does not wait for it. `worker-user`'s `GIT_INDEX_FILE` rule, which this change's task-execution
-spec keeps, is #175's to build too. `pinned-skills` (#174) is built after #175 (#174's decision 30). Task
-3.10 is built with this change, and the part of its test that covers #174's startup skills
-check is added once #174 is built, before task 3.10 is ticked.
+spec keeps, is #175's to build too. `pinned-skills` (#174) is built after #175 (#174's decision 30).
 
 Line numbers below are a rough guide: they are `main`'s from before those changes, which
 move them. The names are what to find. *Gate two* is the review of the implementation, after Adam approves this
@@ -267,8 +265,8 @@ contradicts it, and then `design.md` records the measurement.
       Triage, worker runs and probes each carry the chosen seat's token, and where the gate names
       no seat no call is made. Test: with a stored login in the home directory of the user Igor
       runs `claude` as, and no seat serving the role, a cycle makes no model call; with a seat, every call carries
-      that seat's token, #174's startup skills check included, which under `igor serve` is the
-      first probe of a seat when one is due (proposal, decision 42). The reset
+      that seat's token. This test leaves out the startup skills check, which #174 builds later and covers in its own
+      task 3.3 (proposal, decision 42). The reset
       that removes a stored login from a worker's home is #174's and #175's. Task 3.12 confirms that
       under `igor serve` no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code uses
       the token in the environment even beside a stored login (proposal, decision 45)
@@ -1091,7 +1089,7 @@ its requirements and adds requirements that except four others. Build each again
       - #113, which creates the `setup-check` spec this change's delta adds to;
       - #228 and #175, which the proposal's `Builds on:` lines also name because this change modifies requirements of theirs;
       - #75 and #217, whose text task 13.2 edits;
-      - #174, #120 and #137, which archive before this change although nothing in it rests on them (proposal, *Impact*).
+      - #120 and #137, which #175 archives after; nothing in this change rests on either (proposal, *Impact*).
 
       Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action

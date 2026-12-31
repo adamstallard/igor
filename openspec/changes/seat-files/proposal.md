@@ -246,7 +246,7 @@ The specs of the changes named above archive before this one's. The code of #175
     no probe, the check goes through the gate like any other call. So the gate chooses the seat
     for every call but two: the seat probe, charged to the seat it reads, and, until #175 is built,
     #143's live `/usage` read (decision 64). #174's rule for the check is *The startup check spends a
-    seat it may probe, or else the gate's*; task 3.10. *Rejected:* letting
+    seat it may probe, or else the gate's*, which #174's task 3.3 tests. *Rejected:* letting
     the check skip the gate even when it is no probe, an exception of its own.
 43. **`igor doctor` invokes the configuration's validation, which reads no secret, and reports
     its findings, each named with its source**. Among them is a seat file
@@ -439,8 +439,8 @@ Further answers:
     archive and this change's, in-force text that only this change replaces contradicts #143,
     such as the pool requirement naming `capacity_estimate`, a key #143 removes. Igor's code does
     not read the specs, so that affects no running code.
-    *Rejected:* one commit archiving both and the seven changes that archive between them. A change
-    archives only once its code is built, so #143's archive would wait for the code of eight changes: those seven and this one.
+    *Rejected:* one commit archiving both. Other changes archive between the two, so that commit would have had to hold them too. A change
+    archives only once its code is built, so #143's archive would wait for the code of all of those and of this change.
 83. **`budget_share`, the role key giving the most of a window a role may spend, caps a role's
     spend of each seat.** A seat's `roles` list, and the role's share applied to each seat, are
     how one role is favoured over another. A cap across seats would have no single window to be
@@ -489,11 +489,6 @@ Further answers:
   shows a malformed-file seat as stopped, though its condition stops nothing. When the last seat
   file serving a role is removed, the role hands its item back to the tracker, and no spec
   defines the reason that handoff gives.
-- **Findings of a consistency read on 2026-10-21, for whoever next edits this change.** None is
-  decided, and none blocks approving the rules above, except where an item says so:
-  - **Decision 42 and #143's probe.** #143's probe is minimal: it runs with no tools and loads
-    nothing. The skills check loads the skills it checks. #174 asks Adam whether the check may
-    differ from #143's probe in that way; decision 42 holds as written either way.
 - **Findings of a consistency read after decision 77, still open.** None is fixed here, and none blocks approving the rules above.
   - Rationale and rejected alternatives sit inside `seat-budget` requirement text, such as why
     the variable name is fixed; they belong in `design.md`.
@@ -660,7 +655,7 @@ it archives first.
   (#217), `check-a-lore-repository` (#113), this change, and then `worker-user` (#175) and
   `pinned-skills` (#174), whose code is built after this change's (decision 11, and #174's
   decision 30). Build order and archive order differ for
-  #175 and #174: each is built after this change but archives before it (design.md's *Context* says why). Each change archives in its own commit (decision 82). Seven changes archive between #143 and this change: #75, #120, #137, #217, #113, #175 and #174. From #143's archive until this change's, in-force text that only this change replaces names `capacity_estimate`, a key #143 removes; Igor's code does not read the specs, so that affects no running code (decision 82). Once this change archives, no in-force requirement names `capacity_estimate` or the seat-file key `dedicated`, which decision 16 drops. The word
+  #175: it is built after this change but archives before it (design.md's *Context* says why). #174 archives after this change. Each change archives in its own commit (decision 82). Issue #272 gives the archive order. Between #143's archive and this change's, the specs in force still name `capacity_estimate`, a key #143 removes, in text that only this change replaces; Igor's code does not read the specs, so that affects no running code (decision 82). Once this change archives, no in-force requirement names `capacity_estimate` or the seat-file key `dedicated`, which decision 16 drops. The word
   "dedicated" survives only as plain English in two scenario titles of #143's: *A role reserve with
   a dedicated seat is valid* and *A dedicated seat runs uncalibrated*. #143 also withdraws the open changes
   `scheduled-observation` and `budget-pacing`, which keep a job on a lender's machine and pool

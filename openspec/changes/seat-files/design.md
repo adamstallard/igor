@@ -11,7 +11,7 @@ Build order, one after another: `condition-backoff` (#101), `probe-claim`
 (#174). #175's code comes after this change's because #175 hands a worker its seat's token, and until this
 change removes them, the token sources on `main` could make that token the GitHub App's key
 (proposal, decision 11). #174's code comes after this change's because its startup check assumes
-this change's rule that every call spends a seat, as #174's decision 30 says. Building is when a change's code lands; archiving is when its requirements enter `openspec/specs/`. #175 still archives before this change, because this change's deltas modify requirements #175 adds, and so this change's specs build on #175's text. #174 archives before this change as well; nothing in this change's specs rests on that.
+this change's rule that every call spends a seat, as #174's decision 30 says. Building is when a change's code lands; archiving is when its requirements enter `openspec/specs/`. #175 still archives before this change, because this change's deltas modify requirements #175 adds, and so this change's specs build on #175's text. #174 archives after this change: no delta here modifies a requirement of #174's, and #174's specs cite rules of this change's.
 
 Two terms come from #143, *line* and *reading*. A seat's *line* for a usage window is the share of the window Igor
 may spend: it rises from `1 − reserve` just after a reset to 100% at the next reset, using the
