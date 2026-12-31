@@ -39,6 +39,13 @@ makes a new deferral, which holds for every role.
 - **THEN** the handoff keeps both roles from working the item until something answers it, and the
   first role's set-down still stands beside it
 
+#### Scenario: Another role's set-down is marked as the handoff
+
+- **WHEN** one role handed an item back, someone who can answer replied, another role then set the item
+  down, and the first role works the item
+- **THEN** the first role's prompt marks the set-down's comment as the handoff, and not the earlier handoff,
+  because `item-comments`' *A handoff and its answers are marked* marks the latest deferral by any Igor
+
 ### Requirement: An item's record keeps each role's set-down
 
 The Igor SHALL keep each role's set-down of an item in `deferred.json`, in the item's record, which

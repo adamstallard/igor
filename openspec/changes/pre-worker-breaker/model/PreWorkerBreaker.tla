@@ -452,9 +452,10 @@ TypeOK ==
     /\ losses \in 0..MaxLosses
     /\ others \in 0..MaxOtherPosts
 
-\* *A failure before the worker that repeats sets the item down*: "From the
-\* third identical failure in a row on". At least three failures with the set-down's
-\* signature, none recording a cure key.
+\* *A failure before the worker that repeats sets the item down*: at the
+\* item's third identical failure in a row, or a later one. This
+\* checks that behind every set-down are at least three failures with its signature, counting
+\* only failures without a cure key.
 NoSetDownWithoutThree ==
     \A k \in DOMAIN downs : downs[k].recorded >= Threshold
 

@@ -209,6 +209,25 @@ the worker, because in each the Igor ends the run on purpose.
 - **THEN** the run hands the item back as any run that finds the budget exhausted does, and counts
   toward no item's breaker
 
+### Requirement: A run that lost its item did not fail before the worker
+
+A run SHALL NOT count as failing before the worker where it stands down because the item is another's:
+
+- another party won the claim (*A claim is verified after a settle interval*);
+- another run has replaced it, after which it posts nothing and leaves the claim alone
+  (`two-phase-workflow`'s *A run that another has replaced leaves the claim alone*).
+
+#### Scenario: A run replaced during its clone counts nothing
+
+- **WHEN** a run's host sleeps during its clone, another run takes the item over and writes its own
+  work entry, and the first run then finds that entry in place of its own
+- **THEN** the first run writes no `pre-worker` row, posts nothing, and leaves the claim to the other run
+
+#### Scenario: A lost race counts nothing
+
+- **WHEN** a role's run loses an item's claim to another Igor on three cycles in a row
+- **THEN** the item is not set down, and none of the three writes a `pre-worker` row
+
 ### Requirement: The breaker counts one item's failures for one role
 
 For each item, an Igor SHALL count, for its own role alone, the item's failures before the worker
@@ -226,8 +245,7 @@ That count is the item's *breaker*. *A failure before the worker that repeats se
 Where a run's failure before the worker is the item's third identical one in a row, or a later one,
 the Igor SHALL hand the item back deferred instead of refusing the run, which is to *set the item
 down*. The post of a run that sets its item down, and no other post, SHALL say that the Igor has
-stopped retrying, and what brings the item back. Where that post fails, the run SHALL
-be refused instead.
+stopped retrying, and what brings the item back.
 
 #### Scenario: The third identical failure sets the item down
 
@@ -242,13 +260,6 @@ be refused instead.
   consecutive runs of an item, in cycles that continued to other items
 - **THEN** the third run releases the claim and says the Igor has stopped retrying
 - **AND** the item is not claimed next cycle
-
-#### Scenario: A set-down whose post fails is refused
-
-- **WHEN** an item's third identical failure in a row is due to set the item down, and the post that
-  would say so fails
-- **THEN** the run is refused instead and records no deferral, so no item is deferred with nobody told
-- **AND** the item's next identical failure sets it down and posts again
 
 #### Scenario: The set-down is said even where the claim message never landed
 
@@ -274,9 +285,48 @@ be refused instead.
   row a cycle writes when a *two-in-a-row rule* ends it: *Two runs in a row that the surface failed
   stop a cycle* or *Two identical failures before the worker on different items end the cycle*
 
+### Requirement: A set-down is saved before it is posted
 
+A run SHALL save its set-down in `deferred.json` before it posts it. Where the record cannot be read or
+the save fails, the run SHALL be refused, since an unsaved set-down holds no item. Where the post fails
+after the save, the run SHALL take the set-down out of the record and be refused. Where it
+cannot be taken out, its process SHALL treat the item as not set down, and try each cycle to remove it.
 
+#### Scenario: A set-down that cannot be saved is not announced
 
+- **WHEN** an item's third identical failure in a row is due to set the item down, and the Igor
+  cannot read `deferred.json`
+- **THEN** the run is refused, no post says that the Igor has stopped retrying, and `deferred.json` stays
+  as it was
+- **AND** the item's next identical failure sets it down, once the record can be read and saved
+
+#### Scenario: A set-down whose post fails is refused
+
+- **WHEN** an item's third identical failure in a row is due to set the item down, and the post that
+  would say so fails, and the record can still be written
+- **THEN** the run takes its set-down out of the record and is refused, so the item is never deferred without a
+  post that says so
+- **AND** the item's next identical failure sets it down and posts again
+
+#### Scenario: A failed post's set-down stays in the record
+
+- **WHEN** a set-down's post fails, and so does the write that would take the set-down out of the record
+- **THEN** the same process works the item again at a later cycle, and removes the set-down once a write
+  succeeds
+
+### Requirement: A mention's claim that gets no answer posts nothing
+
+Where a mention started a run and the run's claim got no answer from the tracker, as *A call that returns no
+usable answer got no answer* defines one, the run SHALL post nothing and SHALL NOT set its item down, whatever *A failure before the worker that repeats sets the item
+down*, *A claim nobody was told of is given back silently* and *A claim that cannot be kept is given
+back, out loud* say. The mention waits, as `directed-interaction` has it.
+
+#### Scenario: A mention's third unanswered claim sets nothing down
+
+- **WHEN** a mention's pickup of an item is the item's third run in a row in which GitHub returns the
+  same HTTP 500 when the run adds the claim label, which counts as no answer, in cycles that continued to other items
+- **THEN** the run posts nothing, the item is not set down, and the mention waits
+- **AND** the failure counts toward the item's breaker as any other does
 
 ### Requirement: A post about a failure before the worker names it without quoting it
 
@@ -599,8 +649,7 @@ breaker's row holds no message text* lists and no message text.
 
 A failure whose run records a *cure key*, `stuck-conditions`' name for what would cure a fault in
 the Igor's own setup, SHALL NOT count toward any item's breaker. A call the tracker or code host
-refuses because the GitHub App lacks a permission is such a fault: its run SHALL record a cure key
-naming the permission, scoped to the role. *A missing App permission is read from the installation*
+refuses because the GitHub App lacks a permission is such a fault: its run SHALL record a cure key naming the permission, scoped to the role. *A missing App permission is read from the installation*
 says when a permission is missing.
 
 #### Scenario: A failure that records a cure key does not count
@@ -620,8 +669,8 @@ says when a permission is missing.
 ### Requirement: A missing App permission is read from the installation
 
 Where the tracker or code host refuses a call, a clone included, with a 403 not known to be for a
-rate limit, or a 404, and that ends a run before the worker, the Igor SHALL mint a new token and read the installation's
-permissions from it. The App lacks a permission where that token lacks one that `surface-adapter`'s
+rate limit, or a 404, and that ends a run before the worker, the Igor SHALL mint a new token and read
+its permissions. The App lacks a permission where that token lacks one that `surface-adapter`'s
 *An Igor's access is its installation's permissions* requires. Where the token lacks none, or none can
 be minted, the failure SHALL count toward the item's breaker.
 
@@ -654,6 +703,20 @@ be minted, the failure SHALL count toward the item's breaker.
 - **WHEN** adding the claim label is refused with a 403, and minting a new token fails
 - **THEN** the run records no cure key for a permission, and the failure counts toward the item's
   breaker
+
+### Requirement: A filing refused for a missing permission has a cure key
+
+A *filing* is the opening of an issue that a mention asked for (`directed-interaction`'s *A filing that
+fails says so*). Where a refused call ends one, the Igor SHALL look for a missing permission as *A missing
+App permission is read from the installation* has it do for a run. Where one is missing, the Igor SHALL
+give `directed-interaction`'s *How a run doing work ends* the cure key that a run would record.
+
+#### Scenario: A filing refused for a lost permission has a cure key
+
+- **WHEN** GitHub refuses a filing's `createIssue` call for a mention with a 403, and a new token's permissions lack Issues write
+- **THEN** the failure's cure key names Issues write, so *How a run doing work ends* takes it for a fault and
+  counts a failed try for the mention
+- **AND** no run row is written, and the failure counts toward no item's breaker
 
 ### Requirement: A failure that records a cure key writes a run row
 
@@ -703,10 +766,9 @@ identifier and SHALL NOT end a probe, an exception to
 ### Requirement: What lifts a set-down
 
 A set-down SHALL lift on whatever `work-triage` accepts as an answer to a deferral, such as a reply or
-an edit that *Only a writer answers a deferral* accepts. It SHALL also lift on a merge, as every deferral
-does (*A merge of the role's own pull request lifts its set-down*), and on another role's success (*Another role's
-successful run lifts a set-down*). Nothing an Igor posts or edits SHALL lift it, and neither SHALL a
-later run of the role that set the item down, even one that succeeds.
+an edit that *Only a writer answers a deferral* accepts. It SHALL also lift when the role's own pull request for the item merges, as every deferral does
+(`work-triage`'s *A merged pull request ends earlier deferrals*), and on another role's success (*Another role's
+successful run lifts a set-down*). No post or edit by an Igor SHALL lift it, nor any later run of the same role.
 
 #### Scenario: A writer's reply lifts a set-down
 
@@ -739,14 +801,10 @@ later run of the role that set the item down, even one that succeeds.
 
 - **WHEN** a role has set an item down, and a person's `igor run --claim` for that role then opens a
   pull request for the item
-- **THEN** the set-down stays: the role's cycles skip the item as work in flight while that pull request
-  is open. Once it has closed without merging, they skip the item until something lifts the set-down
+- **THEN** the set-down stays, whether that pull request is open or has closed without merging
+- **AND** `work-triage` decides, as for any deferred item, what the role's cycles do about the open pull
+  request
 - **AND** the item's count starts again, because that run started its worker
-
-### Requirement: A merge of the role's own pull request lifts its set-down
-
-A role's set-down of an item SHALL lift when the role's own pull request for the item is merged after
-the set-down, as `work-triage`'s *A merged pull request ends earlier deferrals* has it for every deferral.
 
 #### Scenario: A merge after a set-down lets the role claim the item again
 
@@ -962,11 +1020,28 @@ is a failure before the worker.
   read's run, then the item fails before the worker in the first way again
 - **THEN** the item is not set down
 
-### Requirement: A resume for a read that spec-check ends does not count
+### Requirement: A run whose ending another rule counts is left out of the breaker
 
-A resume for a read SHALL NOT count as failing before the worker where spec-check's script ends it,
-by reporting an error in the change or by failing to run. `two-phase-workflow` has the error handed
-off on the item, and it and `stuck-conditions` count the runs whose script could not run.
+A run SHALL NOT count as failing before the worker in two cases, since other rules limit its retries:
+
+- `two-phase-workflow` counts its end as an unfinished end (*Which causes make a run's end an unfinished
+  end*);
+- the run only resumes a pull request for its read, and ends because spec-check's script, which runs before
+  the read, reports an error in the OpenSpec change or cannot run.
+
+#### Scenario: A read whose work entry cannot be written is counted once
+
+- **WHEN** three runs of an item in a row only resume a pull request for its read, and each fails to write the
+  work entry that must be logged before the read starts
+- **THEN** none of the three writes a `pre-worker` row or posts a refusal, and the breaker does not set the item
+  down
+- **AND** the third hands the item off as `two-phase-workflow`'s *Repeated unfinished ends hand the item off* says,
+  where `stuck-conditions`' recurrence threshold is set to 3
+
+#### Scenario: A refused credential for a read is counted once
+
+- **WHEN** a resume for a read ends because the model provider refuses the credential of the read's seat
+- **THEN** the end is an unfinished end, and counts toward no item's breaker
 
 #### Scenario: A script that cannot run counts toward no breaker
 
@@ -982,11 +1057,11 @@ off on the item, and it and `stuck-conditions` count the runs whose script could
 
 ### Requirement: A refused late finish counts toward the breaker
 
-In a *late finish* (`two-phase-workflow`'s *What is still written depends on the pull request*), a
-cycle makes the writes that an ended run left unmade after its push. A *refused late finish* is one
+A *late finish* (`two-phase-workflow`'s *What is still written depends on the pull request*) makes the
+writes that an ended run left unmade after its push. A *refused late finish* is one
 in which a refused call (*A refused call never pairs, and separates its neighbours*) keeps a write
-unmade. Each one SHALL count once toward the item's breaker, however many writes were refused, with
-the source and message of the first. A late finish that fails in any other way SHALL NOT count.
+unmade. Each SHALL count once toward the item's breaker, with the source and message of its first
+refusal that the next requirement does not except. No other late finish SHALL count.
 
 #### Scenario: A late finish that fails without a refusal does not count
 
@@ -995,7 +1070,8 @@ the source and message of the first. A late finish that fails in any other way S
 
 ### Requirement: Some refusals do not make a late finish refused
 
-Two kinds of refusal SHALL NOT make a late finish a refused one:
+Two kinds of refusal SHALL NOT make a late finish a refused one, though another refusal in the same
+late finish SHALL:
 
 - a refusal because the App lacks a permission, which is a fault in the Igor's own setup and which
   the Igor SHALL recognise as *A missing App permission is read from the installation* says;
@@ -1007,6 +1083,13 @@ Two kinds of refusal SHALL NOT make a late finish a refused one:
 - **WHEN** a late finish's `createIssue` call is refused with a 403 on three cycles in a row, and
   each time a new token's permissions lack Issues write
 - **THEN** nothing counts toward the item's breaker, and a later cycle makes the late finish again
+
+#### Scenario: A missing permission hides no other refusal
+
+- **WHEN** on three cycles in a row, a late finish's write of the pull request's body is refused with a
+  403 because the App lacks Pull requests write, and its `createIssue` call is refused with the same 422
+- **THEN** each of the three late finishes counts once, by its 422, and the third is ended as *Three
+  identical refusals end a late finish* says
 
 #### Scenario: A refused reviewer does not count
 
@@ -1032,7 +1115,6 @@ killed before it writes the run row that would show its worker started, that run
 refused once and then succeeds,
   and the item then fails before the worker in the first way again
 - **THEN** the item is not set down, and the newest failure is the first of its count
-
 
 ### Requirement: Three identical refusals end a late finish
 
@@ -1076,7 +1158,6 @@ the runs on either side of it, because it is no run.
 - **WHEN** a run ends between two cycles because the tracker did not answer, the next cycle makes a
   late finish, and the first run to end in that cycle ends because the tracker did not answer
 - **THEN** that cycle is recorded as failed, and its remaining items are not attempted
-
 
 ### Requirement: A refused late finish's row holds no message text
 

@@ -132,8 +132,11 @@
       nobody was told of is given back silently*. Before a set-down, a claim-window refusal's
       `claimWithdrawn` or `claimStuck` names the failure in the plain words of 3.2 and, unless the
       claim is directed, was made for a mention (save where 3.2 keeps the sentence) or was made by `igor run --claim`, says it will try
-      again next cycle. Where the set-down's post fails, refuse the run instead of deferring it (`design.md`,
-      agents' decision A1). Tests for each case, and for a set-down posted where the claim message never landed
+      again next cycle. Where the set-down's post fails, take the
+      saved set-down back and refuse the run (3.4). Where a mention started the run and the tracker did not
+      answer its claim (`unanswered` in `src/loop.ts`), post none of these messages, set nothing down, and
+      leave the mention waiting; the failure still writes its `pre-worker` row. Test the scenario of *A mention's claim
+      that gets no answer posts nothing*. Also test each of this task's other messages, and a set-down posted where the claim message never landed
 - [ ] 3.4 In `runItem`, on a failure before the worker (a refused claim window, a throw raised
       before `execute` spawned the worker, or a failure `execute` returns before spawning it;
       #101's `workerless` mark on a run row tells that last kind apart from a worker that
@@ -146,7 +149,12 @@
       throws or is absent counts as 0, and the `pre-worker` row is still written. Before posting a
       set-down, read the item's record in `deferred.json`; where it holds a set-down by this role
       that has not lifted, post no set-down, and give the claim back with the refusal, leaving out
-      its "It will try again next cycle"
+      its "It will try again next cycle". Where it holds none, or only one that has lifted, save the new set-down there before posting it, with no link, and once the post has landed add its link, which
+      the code that builds a prompt uses to find the comment to mark as the handoff. Where the
+      record can't be read or the save fails, refuse the run and post no set-down. Where the post fails, take the set-down
+      out again and refuse the run; where the set-down can't be taken out, have the process treat the item
+      as not set down, and try the removal again each cycle. A caller of `runItem` that saves a handoff through `noteHandoff` doesn't save a set-down
+      again. Test each scenario of *A set-down is saved before it is posted*
 - [ ] 3.4a Where a run fails before the worker on a tracker or code-host call refused with a 403
       that is not for a rate limit, or a 404, call `InstallationTokens.renew()` and compare the new
       token's `permissions` with `REQUIRED` in `src/app.ts`. Record one cure key under #101's
@@ -162,8 +170,10 @@
 - [ ] 3.4c In `src/deferred.ts`, keep each role's set-down under the item's redacted id and then the
       role, beside the handoff and the triage verdicts that #290's code keeps for the item. Saving a
       set-down changes neither that handoff nor those verdicts. Saving a new handoff that is no
-      set-down replaces the stored handoff and verdicts, and changes no set-down. Of the set-downs, have `noteHandoff`
-      and `standingOf`, which says whether something answered, use only those of the role the Igor runs.
+      set-down replaces the stored handoff and verdicts, and changes no set-down. `standingOf`
+      (`src/answers.ts`) says whether something answered. Have it ignore other roles' set-downs, because they don't keep
+      this role off the item. Have `deferralOf` (`src/deferred.ts`), from which a prompt marks the handoff and its answers,
+      return the latest of the stored handoff and every role's set-down.
       Tests: one per scenario of `work-triage`'s *Each role has its own set-down of an item* and *An item's record keeps each role's set-down*
 - [ ] 3.4d Once #257's code is on `main`, give a filing 3.4a's cure key too. A filing opens an issue that a
       mention asked for, and is not a run. After a failed `createIssue` call it lists the App's recent issues, in case
@@ -171,8 +181,8 @@
       rate limit, or a 404, compare a new token's permissions with `REQUIRED` as 3.4a does. Where one is
       missing, pass its cure key to the function that task 1.5 of #257 writes for the table of *How a run doing
       work ends*. The table counts a failure with a cure key as a fault: the mention's first two get no reply, and
-      the filing is tried again; the third gets a reply that the Igor could not file the issue. Write no run row,
-      since a filing has none. Test a filing refused for a missing permission at its first, second and third try
+      the filing is tried again; the third gets a reply that the Igor could not file the issue. Write no run row, since a filing is not a run. Test the scenario of *A filing refused for a missing permission has
+      a cure key*, at the mention's first, second and third try
 - [ ] 3.5 The threshold is a named constant, 3, with a comment saying why three
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
@@ -182,8 +192,7 @@
       deferral. For a set-down, also
       read `executions.ndjson` and lift it where a run row of another role, for the same item in its
       redacted form, dated after the set-down, has `outcome` `produced` and no `workerless` mark; a
-      log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down*,
-      *A merge of the role's own pull request lifts its set-down* and
+      log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down* and
       *Another role's successful run lifts a set-down*
 - [ ] 3.7a At the start of a cycle, where `deferred.json` holds set-downs by this role, read
       `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
@@ -230,8 +239,8 @@
       `readLog` reports a failed listing of the day files and each day file it failed to read
       (in the in-force code `listPartitions` and `readStateRaw` return an empty result for either), and the count
       reader treats such a read as one that failed, so the run sets nothing down
-- [ ] 4.4 Check that every reader of `executions.ndjson` that counts runs skips `pre-worker` and
-      `outage` rows. #101's `stuck-conditions` requires readers to skip rows carrying a `kind`,
+- [ ] 4.4 Check that every reader of `executions.ndjson` that counts runs skips `pre-worker`, `outage` and
+      `late-finish` rows. #101's `stuck-conditions` requires readers to skip rows carrying a `kind`,
       and its task 2.3 builds that
 - [ ] 4.5 One function, which `serve`'s cycle and the single cycle `igor run` runs in
       `src/cli.ts` both call, applies both two-in-a-row rules: it ends the cycle on two surface
@@ -264,22 +273,23 @@
       records a cure key writes a run row* and *A breaker row takes no part in a probe*
 - [ ] 4.8 One test per scenario of `work-triage`'s *Which failures before the worker suppress their
       item* and of every `work-claiming` requirement this change adds or modifies that no task above
-      names, such as *A stopped run did not fail before the worker* and *Only a worker start or a
+      names, such as *A stopped run did not fail before the worker*, *A run that lost its item did not fail
+      before the worker* and *Only a worker start or a
       different counted failure starts the count again*
 
 - [ ] 4.9 In a run that resumes an artifact for its read, treat the start of the read's run
       as the worker's start wherever the code asks whether a run started its worker. So its run row
       carries `workerless` only where the read's run never started. Where spec-check's script ends such a run, by
-      reporting an error or by failing to run, write no `pre-worker` row, and treat
-      the run in both two-in-a-row rules as one that did not fail. Test each scenario of *In a resume for a read, the read is the worker*
-      and *A resume for a read that spec-check ends does not count*
-- [ ] 4.10 In #150's late finish, tag the calls as 2.1 tags a run's. Find the first write, other than a
-      review request, that a refused call left unmade; where there is none, the late finish is not a refused
-      one, and the rest of this task does not apply. Where that
-      call was refused with a 403 that is not for a rate limit, or a 404, compare a new token's
-      permissions with `REQUIRED` as 3.4a does, and where one is missing stop there too, recording no
-      cure key.
-      Otherwise build the refusal's signature, count the earlier `late-finish` rows as
+      reporting an error or by failing to run, or where #150's code marks a run's outcome row as an unfinished end, write no
+      `pre-worker` row, set nothing down, post no refusal, and have both two-in-a-row rules treat the run as
+      they treat a successful one, so the runs on either side of it are not in a row. Test each scenario of *In a resume for a read, the
+      read is the worker* and *A run whose ending another rule counts is left out of the breaker*
+- [ ] 4.10 In #150's late finish, tag the calls as 2.1 tags a run's. Take the refused calls that left a write
+      unmade, in the order they were made. Leave out a refused review request. If any call was refused with a 403
+      that is not for a rate limit, or a 404, mint one new token and compare its permissions with `REQUIRED` as 3.4a does; if a
+      permission is missing, leave out each of those calls, recording no cure key. If no call is left, the
+      late finish is not a refused one: count nothing and append no row. Otherwise build the signature of the
+      first call left, count the earlier `late-finish` rows as
       `design.md`'s *Counting a refused late finish* says, and add one for this refusal. Then append
       its `late-finish` row, with the fields of 4.1 and the run record's commit. Where the count is 3
       or more, take the path #150's code takes for a write

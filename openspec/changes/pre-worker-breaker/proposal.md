@@ -149,7 +149,7 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     claim message never landed.** It is the only word the item gets about being set down, and it
     removes the role's label, unless a person added that label and releasing the claim leaves it on.
     This change carries a `MODIFIED` copy of #242's *A claim that cannot be kept is given back,
-    out loud* whose scenario lets that third failure set the item down. If the tracker is still failing, the post fails too, and the item is
+    out loud* whose scenario lets that third failure set the item down. A mention's run whose claim got no answer posts nothing (`design.md`, A22). If the tracker is still failing, the withdrawal cannot be posted either, and the item is
     then refused rather than deferred (`design.md`, agents' decision A1), so the next identical
     failure sets it down again and posts again.
 24. **The count is per role and item**, so with several roles each may post

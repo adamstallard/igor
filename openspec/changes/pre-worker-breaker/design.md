@@ -71,9 +71,8 @@ ahead wrote. A row can land late in yesterday's file, so only older files come f
 first read the breaker costs at least three requests to the code host: the list of day files,
 yesterday's and today's.
 
-**What the deferral itself uses is unchanged.** The third failure's run returns as a `failure`
-handoff carrying no cures, and the existing `shouldDefer` and `noteHandoff` path writes it to
-`deferred.json`. That record is a cache whose loss costs one repeated handoff. Here the loss
+**A set-down is saved in `deferred.json`, as every handoff is**, but before its post and not after it (A1).
+The file is a cache: losing a handoff from it costs one repeated handoff. Here the loss
 costs one claim and one message: the next identical failure finds a count past three and sets
 the item down again.
 
@@ -141,8 +140,8 @@ both rules*, below) keeps the run before it as the previous run.
 ### Counting a refused late finish
 
 A *late finish* (#150) makes, on a later cycle, the writes an ended run still owed after its push,
-which that run's *run record* lists. It takes no claim and is no run. When a late finish
-is refused, for a cause other than a missing App permission or a refused review request, walk the rows of its item and role newest first. Count each `late-finish` row with the same run
+which that run's *run record* lists. It takes no claim and is no run. When a write of a late finish
+is refused for a cause other than a missing App permission, and is not a review request, take the first such refusal and walk the rows of its item and role newest first. Count each `late-finish` row with the same run
 record's commit, `source` and `fingerprint`. Stop at any other `late-finish` row, at a `pre-worker`
 row that no `outage` row excludes, and at a run row whose run started the worker. Skip every other
 row. Add one for the refusal in hand, whose row is not written yet.
@@ -153,8 +152,8 @@ row. Add one for the refusal in hand, whose row is not written yet.
 ```
 
 At three or more the late finish ends early, on the path #150 takes after 24 hours: it makes the
-writes it can, posts one handoff on the pull request and closes the record. A late finish that fails in any
-other way, such as on a 502 or a missing App permission, appends no `late-finish` row and is left to
+writes it can, posts one handoff on the pull request and closes the record. A late finish with no refusal that counts, such as
+one whose writes fail on a 502 or for a missing App permission, appends no `late-finish` row and is left to
 #150's 24 hours.
 
 ### After a lifted deferral
@@ -369,8 +368,9 @@ in plain words, as a refusal post does. For an item the Igor's own search found,
 will try again next cycle; a directed claim has its relabel sentence instead. On the third identical
 failure, it always posts one of the two, with the set-down sentence in it, and removes the role's
 label, even where the claim message never landed, because that is the only word the item gets about
-being set down (the proposal's decision 23). A set-down whose post fails is refused instead of
-deferred (agents' decision A1).
+being set down (the proposal's decision 23). The run saves the set-down first. Where the
+save or the post fails, the run is refused and the item is not deferred (agents' decision A1). One run is an exception to all of this: where a mention started the run and the
+tracker did not answer its claim, it neither posts nor sets the item down (A22).
 
 **One set-down per deferral** (the proposal's decision 27). `igor run --claim` can claim an item
 its role has set down. Before it posts a set-down, the run reads the item's record in `deferred.json`, and asks
@@ -379,12 +379,11 @@ claim back with the refusal, leaving out its "It will try again next cycle", whi
 makes untrue (the proposal's decision 27). A set-down's record in `deferred.json` is keyed by item
 and role (agents' decision A2).
 
-The run then returns `handed-off` with `handoff: 'failure'`. That is what `shouldDefer` already
-defers on, so `serve`, and `igor run`'s cycle in `src/cli.ts` in both its loops, over claimed
-items and over catch-ups, defer it with no change to their deferral path. One more path does
-not: `igor run --claim`, on an item whose own pull request has fallen behind its base, runs
-`catchUpItem`, which calls neither `shouldDefer` nor `noteHandoff`. A set-down there must defer
-the item too (task 4.1).
+A run that sets its item down returns `handed-off` with `handoff: 'failure'`. `shouldDefer` defers on that, so `serve` and
+both loops of `igor run`'s cycle in `src/cli.ts` would save the deferral after the post; for a set-down the
+run has saved it already, and they save nothing. `igor run --claim`, on an item whose own pull request has
+fallen behind its base, runs `catchUpItem`, whose callers save no handoff; a
+set-down there is saved by the run itself, so it defers the item as any other does (task 4.1).
 
 ## What lifts a set-down
 
@@ -415,7 +414,7 @@ post, and so cannot take another role's comment or set-down for a success.
 
 **A role's own later success does not lift its set-down.** `igor run --claim` can work an item its
 role has set down. If that run opens a pull request, the set-down makes no difference: while the
-pull request is open the item is work in flight, and if it is closed without merging, #141 defers
+pull request is open, `work-triage` decides what the role does about it, as it would with any other deferral, and if it is closed without merging, #141 defers
 the item until a writer answers, which lifts the set-down too. If the pull request is merged,
 that merge lifts the set-down. `work-triage` lets no run of the role itself lift a deferral, and in the
 TLA+ model a run that starts its worker leaves an
@@ -519,8 +518,8 @@ no item down, and a refused one can only reset the count of failures before the 
 removes set-downs and adds none. Also a resume for a read, since its read stands for the worker's start. Also failures
 after the worker; the masks, since a signature is a model value; a read of the count that
 fails, since a run whose read failed counts nothing and posts no set-down, which can only remove
-set-downs; a set-down whose post fails (A1), so what the model proves about a repeated failure
-covers only posts that succeed; a run
+set-downs; a set-down whose save or post fails (A1), and a mention's unanswered claim (A22), so what the model proves about a repeated failure
+holds only where the set-down is saved and posted, and for no such mention; a run
 that ends between cycles, and so a pair of unanswered runs on one item, which only such a run makes
 possible and which the outage rule counts; the role's label; and the discovery watermark.
 
@@ -529,8 +528,11 @@ possible and which the outage rule counts; the role's label; and the discovery w
 These settle what the proposal's decisions leave open. Each is cheap to reverse.
 
 - **A1. A set-down whose post fails is refused, not deferred.** A deferred item nobody was told
-  about waits for a person who has no reason to look. Refused, the item comes back next cycle, and
-  its next identical failure, at a count already past three, sets it down again and posts again.
+  about waits for a person who has no reason to look. Where the run is refused instead, a later cycle takes the item again, and its next identical failure, at a count already past three, sets it down again and posts again.
+  The set-down is saved before the post, because a post that says the Igor has stopped retrying would be false where
+  the save then failed. The cost is a second write to `deferred.json`, which adds the post's link. Where the post fails and the
+  set-down can't be taken out again, the process works the item as though it were not set down. A process that restarts before
+  the removal succeeds finds the set-down in the file and obeys it, so the item then waits with nobody told.
 - **A2. A set-down is keyed by item and role** (`work-triage`'s *Each role has its own set-down of
   an item*). One set-down per item would let a second role's set-down replace the first's.
   *One set-down per deferral* looks in the item's record only for a set-down by the run's own role. Any other handoff defers its item
@@ -604,6 +606,13 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   whether or not the item is deferred.
 - **A21. A refused late finish pairs with nothing.** The two-in-a-row rules compare runs, and a late
   finish is no run: it claims nothing and starts no worker.
+
+- **A22. A mention's claim that the tracker did not answer posts nothing and sets nothing down.** #257's *How a run
+  doing work ends* has such a mention wait with no reply and no limit on its tries. The failure still counts, so a later
+  run that no mention started can set the item down.
+- **A23. A run whose ending another rule counts is left out of the breaker.** #150 counts a run's unfinished ends, and #150 and
+  `stuck-conditions` count the runs whose spec-check script could not run. The `work-claiming` requirement of this name points at #150's list instead of copying
+  it, so an end that #150 adds to the list is counted once without a change here.
 
 ## Open Questions
 
