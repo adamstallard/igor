@@ -42,6 +42,12 @@
   that wording a lore-repository writer added may reach a private item's readers who cannot read
   the lore repository; the leak it closes is the one into
   a public reply, which anyone can read.
+  An answer on an internal item doesn't count the lore repository either, since counting it would
+  withhold every entry of a private lore repository from such answers. The cost is that wording from
+  a private lore repository may reach members of the enterprise who cannot read that repository. An
+  answer on a private item carries the same kind of cost, and it is accepted here too: internal
+  repositories are taken to be rare, and to be used much as private ones are, by the people who work
+  in them. That is a judgment, not a measurement.
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); internal repositories are not visible to people outside the enterprise, including outside collaborators on organization repositories, [GitHub Enterprise Cloud docs](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: the `lore-firing` delta of lore-search, the change pull request #216 carries, cites the requirement this entry explains, and only `directed-interaction`, the change pull request #140 carries, adds that requirement. So lore-search archives after `directed-interaction`, since its delta would otherwise name a requirement not in force, [lore-search's citation at commit b64b256f](https://github.com/adamstallard/igor/blob/b64b256f816d262d6401bd67426136fccc99d56c/openspec/changes/lore-search/specs/lore-firing/spec.md#L157)
   Evidence: `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
@@ -288,7 +294,7 @@
   key can name a person: a seat's id is whatever name the organization's configuration gives the
   seat, which can be its owner's, as in `seat:adam:credential`.
   The people who read a pause reply or a failure reply are mostly not the role's operators: anyone
-  in a public repository, every member of the organization in an internal one, and outside
+  in a public repository, every member of the enterprise in an internal one, and outside
   collaborators in a private one. So in every repository the reply names what is stuck only by its
   kind, such as a seat's token, which tells the person who asked why the answer waits or failed.
   The cure key and the details, such as the refused command itself, go to the cycle report, which
