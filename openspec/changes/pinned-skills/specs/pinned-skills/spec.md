@@ -738,7 +738,7 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
 #### Scenario: No init event stops the start
 
 - **WHEN** the call exits without a `system/init` event, though the model provider answered it, and
-  not with a server error or a rate limit
+  the answer was no server error, request timeout (a 408) or rate limit
 - **THEN** Igor refuses to start, saying it could not confirm its skills load
 - **AND** the process exits with status 78
 
@@ -752,8 +752,9 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
 #### Scenario: A check the provider did not answer is not a refusal
 
 - **WHEN** the call exits without a `system/init` event, because Igor's host cannot
-  reach the model provider, or because the provider answered with a server error or a rate limit,
-  which #82's *A start failed by an outage or a refused credential exits 1* counts as no answer
+  reach the model provider, or because the provider answered with a server error, a
+  request timeout (a 408) or a rate limit, which #82's *A start failed by an outage or a refused
+  credential exits 1* counts as no answer
 - **THEN** Igor says it could not reach the model provider to confirm its skills load
 - **AND** the process exits with status 1, not 78
 
@@ -774,8 +775,29 @@ arrives because the model provider did not answer, it SHALL exit 1 instead, as #
   with, that `HOME` and one seat's token, so no other seat's token and no API key
 - **AND** its prompt is one word, such as `ok`, on stdin, as #175's *A prompt reaches claude on
   stdin, never in its arguments* requires
-- **AND** the call runs to its end
+- **AND** the call runs to its end, unless *A startup check still running after two minutes is
+  ended* ends it
 - **AND** the spend is recorded against that seat, as any call's is
+
+### Requirement: A startup check still running after two minutes is ended
+
+Igor SHALL end a startup check's call, with every process the call started, at the limit #143's *A
+seat probe still running after two minutes is ended* sets, whether or not the check is a seat's
+probe. It SHALL judge the check on the output that had arrived. Where no `system/init` event
+had arrived, it SHALL treat the provider as not having answered, and exit 1 under #82's *A start
+failed by an outage or a refused credential exits 1*.
+
+#### Scenario: A check that hangs with no init event exits 1
+
+- **WHEN** the check's call reaches that limit and has printed no `system/init` event
+- **THEN** Igor ends the call and says the model provider did not answer the check
+- **AND** the process exits with status 1, not 78
+
+#### Scenario: A check that hangs after its init event is judged on its list
+
+- **WHEN** the check's call reaches that limit after printing a `system/init` event that lists
+  every installed skill
+- **THEN** Igor ends the call, and the check passes on that list
 
 ### Requirement: The startup check spends a seat it may probe, or else the gate's
 
@@ -843,7 +865,7 @@ other model call.
 - **THEN** Igor starts, makes no model call, as #171's *A spend with no seat behind it is not
   made* requires, and runs the check before its first model call once a probe or the gate allows
   one
-- **AND** if that check fails, the process exits with status 78 then
+- **AND** if that check fails, the process exits then, with the status the failure has at a start
 
 ### Requirement: Under igor run, the check spends the run's local seat
 

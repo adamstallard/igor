@@ -91,9 +91,9 @@ every call, so they live in one place, `pinned-skills`.
 - **#175** (`worker-user`) archives before this change, so its *A prompt reaches claude on stdin,
   never in its arguments* is in force and binds the startup check, whose prompt goes on stdin.
 - **#82** (`stopped-scope-visible`): the startup check's refusal exits with status 78, as #82's
-  *A process that refuses to start exits with status 78* requires. A check the model provider did
-  not answer exits 1, under that requirement's exception for a start check an outside service did
-  not answer.
+  *A process that refuses to start exits with status 78* requires. A check that got no
+  `system/init` event because the model provider did not answer exits 1, as #82's *A start failed by an outage or a refused credential exits 1*
+  requires.
 - **#143's seat probe**, the call that reads a seat's windows from its `rate_limit_event`, and
   **#144's startup self-test** are `claude -p` calls, so they carry the flag. The skills check
   runs once per start, not once per seat. Under `igor serve`, where a seat is due a probe, it

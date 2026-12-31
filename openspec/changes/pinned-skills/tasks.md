@@ -273,8 +273,8 @@ requirements it cites from them are in force.
 
 Runs before the first model call: in `wire` (`src/wiring.ts`) when a seat can be probed or
 the gate names one at start, otherwise just before the first model call, once a seat can be
-probed or the gate names one. A failing
-check exits 78 wherever it runs.
+probed or the gate names one. A check
+that fails makes Igor exit with the status that failure has at a start, wherever the check runs.
 
 - [ ] 3.1 Run `claude -p --model haiku --tools "" --plugin-dir <skills_dir> --setting-sources user
       --strict-mcp-config --output-format stream-json --verbose` with the one-word prompt `ok` on
@@ -299,16 +299,21 @@ check exits 78 wherever it runs.
       seat may be probed, because none is due or #143's rules hold off every
       seat that is due, spend the seat the budget gate chose (design.md, decision 28). Under `igor run`, spend the
       implicit local seat, with the token in `IGOR_RUN_TOKEN`, from two new directories under
-      Igor's state directory (design.md, decisions 28 and 39). Let the call run to its `result` event and record its
+      Igor's state directory (design.md, decisions 28 and 39). Let the call run to its `result` event, but
+      end it, with every process it started, at the two-minute limit in #143's probe code, also
+      where the check is not a probe, and judge it on the output that had arrived. Record its
       cost against that seat as any call's is. Where no seat can be probed and the gate names
       none, make no call, and run the check before the first model call, once a seat can be
       probed or the gate names one. Read
       the `system/init` event's `skills`. Refuse to start when
       `igor:<name>` is missing for a skill under `<skills_dir>/skills/`, or when no init event
       arrives though the model provider answered. Each refusal exits with status 78. Where no
-      init event arrives and the provider did not answer, that is, the stream holds no model reply and the call
-      ended on a connection failure, a server error (a 5xx) or a rate limit, exit with status 1
-      instead, whether or not the stream holds a `rate_limit_event`.
+      init event arrives and the provider did not answer, exit with status 1
+      instead, also where the stream holds a `rate_limit_event`, since a call refused for a rate
+      limit can print one. The provider did not answer in
+      two cases: Igor ended the call at the limit, or the stream holds no model reply and the call
+      ended on a connection failure, a server error (a 5xx), a request timeout (a 408) or
+      a rate limit.
       These follow #82's *A process that refuses
       to start exits with status 78* and *A start failed by an outage or a refused credential exits
       1*. Messages (may be reworded):
@@ -369,7 +374,9 @@ check exits 78 wherever it runs.
       `mcpServers` key in `plugin.json` among them; under `igor run`, a linked skill missing from
       the event refuses with 78; a relative `IGOR_SKILLS_DIR` exits 78; a clone owned by the user
       Igor runs as is read with no `safe.directory` option; a check whose call ends on a connection
-      failure with no init event exits 1, not 78; a passing check starts; the check's arguments
+      failure with no init event exits 1, not 78; a call that hangs is ended at the limit with every
+      process it started, under `igor run` too, after which Igor exits 1 where no init event had
+      arrived, passes the check where one lists every skill, and exits 78 where one lacks a skill; a passing check starts; the check's arguments
       carry `--model haiku` and `--tools ""`; a startup check whose probe #143 refuses for a
       directory other users can write exits 78 naming that directory, also where the seat it was to
       probe has a reading; with a not-spawned probe row a minute old, and one ninety minutes old,

@@ -426,7 +426,7 @@ rest.
     person's install; and passing `--plugin-dir` to a directory that does not exist, whose
     handling by `claude -p` is unmeasured.
 21. **Some cited requirements come into force only after this change archives.** This change cites #82's *A process that refuses to start exits with
-    status 78*, and #153's prose pass and bug hunt. The two changes just named archive after this change, so each
+    status 78* and *A start failed by an outage or a refused credential exits 1*, and #153's prose pass and bug hunt. Both #82 and #153 archive after this change, so each
     requirement cited from them comes into force only when the change that states it archives. Issue
     [#204](https://github.com/adamstallard/igor/issues/204) lists the citations of later changes
     that Adam has allowed, and the citations of #82 and #153 are among them. #143, #171, #175 and #217 archive
@@ -482,7 +482,8 @@ rest.
     reserve, has no reading, and may not be probed yet: the gate draws on a seat that keeps a
     reserve only once it has a reading. Whenever the gate has no seat, Igor still starts, runs its
     cycles without a model call, and runs the check before its first model call, once a probe or
-    the gate allows one. If that check fails, the running process exits with status 78 then.
+    the gate allows one. If that check fails, the running process exits then, with the status
+    the failure has at a start.
 
     Under `igor run`, which makes no probe (#171), the check spends the run's implicit local seat,
     the one seat `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. Both ways
@@ -814,13 +815,17 @@ worker; and the Skill tool was missing only under `--bare` (2026-10-11), which n
 
 **A missing event is a refusal only where the provider answered.** Where no `system/init` event
 arrives and the model provider did answer, the skills cannot be confirmed, and Igor refuses with
-status 78. Where the provider did not answer, Igor exits with status 1, so a supervisor restarts
-it once the outage passes. #82's *A process that refuses to start exits with status 78* states
-that exception: a start check that fails because an outside service did not answer is not a
-refusal, and exits 1. The event arrived before authentication in every call measured
+status 78, which the supervisor `igor serve` runs under leaves down for a person to fix. Where no
+event arrives because the provider did not answer, #82's *A start failed by an outage or a refused
+credential exits 1* requires status 1, on which that supervisor starts Igor again. The event arrived before authentication in every call measured
 (*Measured without a credential*), so a provider outage is expected to leave the event in place
-and the check judged on its list. The exit-1 case is a call that prints no event and ends on a
-connection failure, which no measurement has produced; the rule covers it should it occur.
+and the check judged on its list. A call the provider did not answer that also printed no event is
+one no measurement has produced; should one occur, Igor exits 1.
+
+**A hung check is ended after two minutes.** The limit is the one #143 sets for a seat probe, and
+it also holds for a check that is not a probe, such as `igor run`'s. The check needs only the event,
+so a call that hangs after printing it is judged on its list like any other. A call that hangs
+before printing it counts as one the provider did not answer, so Igor exits 1.
 
 **It reports each skill's commit, as the service user.** The commit is read with `git -c
 safe.directory=<clone root> -C <resolved dir> rev-parse HEAD`, where the clone root is the nearest
