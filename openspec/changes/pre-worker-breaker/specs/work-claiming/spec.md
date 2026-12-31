@@ -897,9 +897,9 @@ set-down.
 ### Requirement: A lifted set-down brings its item back to discovery
 
 Where another role's successful run lifts a set-down, the role that set the item down SHALL consider
-the item in each cycle, whatever discovery's watermark says, until it claims the item or skips it for
-a reason other than an open pull request, somebody else's claim or the cooldown after a person's stop.
-These end without updating the item, and the row that lifts the set-down doesn't update it either.
+the item in each cycle, whatever discovery's watermark says, until a cycle of its `igor serve` claims
+the item, or any cycle of the role skips it for a lasting reason, as *Which skips end a lifted item's
+return* defines one. The row that records the other role's run updates nothing on the item, so discovery alone would miss it.
 
 #### Scenario: The watermark has already passed the item
 
@@ -925,11 +925,33 @@ These end without updating the item, and the row that lifts the set-down doesn't
   because someone told the Igors to stop on it, and the stop's cooldown then ends
 - **THEN** the role's next cycle considers the item, although nothing has updated it since the stop
 
+#### Scenario: An `igor run` of the role was at work on the item
+
+- **WHEN** another role's run lifted a role's set-down on an item, the role's cycles pass over the item
+  while an `igor run` of the same role works on it, and that run ends without publishing or deferring
+- **THEN** once the run no longer counts as at work, as `two-phase-workflow`'s *A run is at work until its
+  entry goes or grows too old* has it, the role's next cycle considers the item, although nothing has updated it since a cycle last passed over it
+
 #### Scenario: The budget runs out before the item is claimed
 
 - **WHEN** a cycle considers an item whose set-down another role's run lifted, triage chooses it, and
   the budget runs out before the role claims it
 - **THEN** the role's next cycle considers the item again
+
+### Requirement: Which skips end a lifted item's return
+
+Where *A lifted set-down brings its item back to discovery* has a role consider an item, the reason for a
+skip SHALL be *lasting* only where it would still hold however much time passes and after any work under way on
+the item has ended. These reasons are not lasting: an open pull request, somebody else's claim, a run
+at work on the item, the cooldown after a person's stop, and a failed
+read of anything the cycle needs to judge the item.
+
+#### Scenario: Triage decides the item is not the role's work
+
+- **WHEN** another role's run lifted a role's set-down on an item, and the role's next cycle skips the
+  item because triage decides that it is not in the role's lane
+- **THEN** no later cycle of the role considers the item until something updates it or a person hands it
+  to the Igor
 
 ### Requirement: Two identical failures before the worker on different items end the cycle
 

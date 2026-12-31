@@ -86,11 +86,13 @@ form. Apply to each row the first step that fits it:
 1. Skip a `pre-worker` row that an `outage` row excludes (below). The `outage` row is looked up
    by role, cycle and item wherever it sits in the log, not met in the walk, since rows can
    land in any order.
-2. Skip a run row marked `workerless`: its run started no worker. Four kinds of run start none: a
+2. Skip a run row marked `workerless`: its run started no worker. Five kinds of run start none: a
    failure before the worker that recorded a cure key, whose row carries `cures` (below); a failure
    before the worker that `execute` returned, whose run row stays beside its `pre-worker` row
    (below); a catch-up, which merges the base branch into the Igor's own pull request, whose merge
-   came out clean; and a run that was stopped before its worker started. What stops such a run is a
+   came out clean; a resume for a read, where the resume ended before the read began and another rule counts that ending
+   (A23); and
+   a run that was stopped before its worker started. What stops such a run is a
    person, a condition, an exhausted budget, a seat nothing has read, so that its usage is unknown,
    its process stopping its workers (#242), or, for a run started only for a pull request's consistency
    read, a missing seat for that read. Task 4.1's code marks the row of a run stopped
@@ -609,9 +611,9 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   does not, so without *A lifted set-down brings its item back to discovery* the item would wait
   until something else updated it. The run that lifts a set-down
   usually leaves a pull request open, and triage skips the item while that is so. So each cycle
-  considers the item until the role claims it, or skips it for a reason other than an open pull
-  request, somebody else's claim or the cooldown after a person's stop. The cost is one read of the execution log in each cycle for which
-  the role has a set-down recorded.
+  considers the item until a cycle of `igor serve` claims it, or any cycle of the role skips it for a lasting reason, one that would still
+  hold however much time passes and after any work on the item has ended. The cost is one read of the execution log in each cycle that
+  starts while `deferred.json` holds a set-down by the role.
 
 - **A20. The third identical refusal ends a late finish and does not defer its item.** Deferring the
   item would post a second handoff. It would also hold back the next review: under #150, a person's

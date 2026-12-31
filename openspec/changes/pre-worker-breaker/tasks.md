@@ -205,10 +205,12 @@
       `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
       each to the cycle's candidates, whatever the watermark says. Reading an item by its id needs a
       new method on `Tracker`, unless another change has added one. Delete the set-down's record from
-      `deferred.json` once the role claims the item, or skips it for any reason but an open pull request, somebody else's
-      claim or the cooldown after a person's stop.
-      Until then every cycle adds the item again, for example after the budget runs out before the claim.
-      Tests: one per scenario in *A lifted set-down brings its item back to discovery*
+      `deferred.json` once a cycle of the role's `igor serve` claims the item, or any cycle of the role skips it for a lasting reason, as
+      *Which skips end a lifted item's return* defines one. Keep the set-down's record where a cycle passes over
+      the item because a run of the role is at work on it, which #150's work entry or #242's list of busy workers
+      shows. Until the record is deleted, every cycle of the role adds the lifted item again, for example after the budget runs out before the claim.
+      Tests: one per scenario in *A lifted set-down brings its item back to discovery* and in
+      *Which skips end a lifted item's return*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
       handed back, to add that another role's successful run lifts a set-down, and that each role has
       its own set-down of an item
