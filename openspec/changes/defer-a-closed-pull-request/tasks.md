@@ -121,7 +121,7 @@
 - [x] 2.3 A hand-over, which is a person adding the Igor's label, made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
-      the question is then not posted. The removal is a stop and answers nothing (task 3.2); the
+      no question about that close is posted afterwards. The removal answers nothing (task 3.2); the
       addition is a new hand-over made after the close, so it starts work as *A hand-over from
       before a close does not restart a closed pull request's item* allows. Make no
       permission read for a hand-over, whether it follows a close or is on a handed-back item
@@ -260,7 +260,7 @@
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
       A null editor or actor, which no record attributes, and a bot editor or actor, by 3.1's
       test, answer nothing. An `UnlabeledEvent` removing the
-      Igor's own label is a stop (`work-claiming`), which answers nothing. A `LabeledEvent` by which
+      Igor's own label answers nothing, whether or not the removal stops a run. A `LabeledEvent` by which
       a person adds the Igor's own label is a hand-over, which task 2.3 covers and this task does not
 
       Read these records with a new method of the tracker adapter (`src/adapter.ts`), implemented

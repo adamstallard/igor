@@ -781,7 +781,7 @@ describe('who answers a deferral', () => {
     ['a handoff', handedBack],
   ]
 
-  // These do not lift the deferral:
+  // Nothing that these scenarios describe lifts the deferral:
   // @scenario work-triage: A reply from someone without write access does not
   // @scenario work-triage: An edit by someone without write access does not
   // @scenario work-triage: An edit no record attributes does not
@@ -789,6 +789,7 @@ describe('who answers a deferral', () => {
   // @scenario work-triage: A stop does not
   // @scenario work-triage: A handed-back item does not return unanswered
   // @scenario work-triage: The Igor's own handoff does not make an item fresh
+  // @scenario work-triage: A writer takes the Igor's label off a deferred item
   it.each(DEFERRED)('is nobody but a writer, and no stop, after %s', async (_what, defer) => {
     const issue = await defer()
     const before = done(issue)
@@ -803,7 +804,7 @@ describe('who answers a deferral', () => {
       () => { g.label(issue, 'igor:backend', BOT); g.unlabel(issue, 'igor:backend', BOT) },
       () => { g.say(issue, 'stop', WRITER) },
       () => { g.sleep(2 * HOUR) },
-      () => { g.label(issue); g.unlabel(issue) },
+      () => { g.label(issue); g.unlabel(issue, 'igor:backend', WRITER) },
     ]
     for (const [i, act] of nothing.entries()) {
       act()
