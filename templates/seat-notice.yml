@@ -79,9 +79,13 @@ jobs:
           failed=0
           while IFS= read -r -d '' path; do
             [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
-            grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
             grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
-            if ! copy=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2> "$RUNNER_TEMP/err"); then
+            grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
+            # This call names no branch, so GitHub returns the default branch's copy. The `raw` in the
+            # header asks for the file itself: GitHub's usual answer leaves out the contents of a file
+            # over 1 MB.
+            if ! gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/$path" \
+              > "$RUNNER_TEMP/copy" 2> "$RUNNER_TEMP/err"; then
               # On a 404 the default branch has lost the file since the fetch above, so it
               # names no owner to tell.
               grep -qF '(HTTP 404)' "$RUNNER_TEMP/err" && continue
@@ -89,7 +93,7 @@ jobs:
               failed=1
               continue
             fi
-            if ! owner=$(base64 -d <<<"$copy" | yq -r '.owner // ""' 2>/dev/null); then
+            if ! owner=$(yq -r '.owner // ""' < "$RUNNER_TEMP/copy" 2>/dev/null); then
               echo "::error::The default branch's $path is not a seat file yq can read, so its owner was not mentioned."
               failed=1
               continue

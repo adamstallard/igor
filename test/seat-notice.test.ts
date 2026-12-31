@@ -73,14 +73,16 @@ echo call >> "$dir/calls"
 if [[ -e "$dir/limit" && $(wc -l < "$dir/calls") -gt $(cat "$dir/limit") ]]; then
   echo 'gh: API rate limit exceeded for installation (HTTP 403)' >&2; exit 1
 fi
+if [[ "$2 $3" == '-H Accept: application/vnd.github.raw+json' ]]; then raw=yes; shift 2; fi
 case "$2" in
   repos/${REPO}/issues/${PR}/comments)
     [[ "$3" == -f && "$4" == body=* ]] || exit 2
     n=$(ls "$dir" | grep -c '^comment-')
     printf '%s' "\${4#body=}" > "$dir/comment-$n" ;;
   repos/${REPO}/contents/*)
+    # GitHub's other answer, JSON, holds nothing of a file over 1 MB.
+    [[ "\${raw-}" == yes && $# == 2 ]] || exit 2
     path="\${2#repos/${REPO}/contents/}"
-    ref="\${path##*\\?ref=}"; path="\${path%\\?ref=*}"
     printf '%s\\n' "$path" >> "$dir/reads"
     if [[ -e "$dir/gone" && "$path" == "$(cat "$dir/gone")" ]]; then
       echo 'gh: Not Found (HTTP 404)' >&2; exit 1
@@ -90,11 +92,9 @@ case "$2" in
       echo 'gh: Server Error (HTTP 502)' >&2; exit 1
     fi
     # The script exports GIT_DIR, which would win over -C.
-    if ! env -u GIT_DIR git -C '${this.origin}' show "refs/heads/$ref:$path" > "$dir/copy" 2>/dev/null; then
+    if ! env -u GIT_DIR git -C '${this.origin}' show "HEAD:$path" 2>/dev/null; then
       echo 'gh: Not Found (HTTP 404)' >&2; exit 1
-    fi
-    base64 < "$dir/copy" | tr -d '\\n' | fold -w 60; echo
-    if [[ -e "$dir/garbled" ]]; then echo '*'; fi ;;
+    fi ;;
   *) echo "unexpected: gh $*" >&2; exit 2 ;;
 esac
 `,
@@ -186,7 +186,7 @@ for (const doc of require('${yaml}').parseAllDocuments(require('node:fs').readFi
         REPO,
         PR,
         BASE: this.git('rev-parse', `refs/heads/${event.into ?? 'main'}`),
-        DEFAULT: 'main',
+        DEFAULT: this.git('symbolic-ref', '--short', 'HEAD'),
         AUTHOR: event.author ?? 'olive',
         SENDER: event.sender ?? event.author ?? 'olive',
         ACTION: event.action ?? 'opened',
@@ -477,13 +477,18 @@ describe('a seat file the workflow cannot read', () => {
     expect(store.notice()).toMatchObject({ status: 1, comments: [] })
   })
 
-  it('fails the run where GitHub’s answer does not decode', () => {
+  it('reads a seat file of more than 1 MiB', () => {
+    const store = lore({ 'seats/bob.yaml': seat('bob', `# ${'x'.repeat(1024 * 1024)}\n`) })
+    store.push({ 'seats/bob.yaml': seat('bob') })
+    expect(mentioned(store.notice())).toEqual(['bob'])
+  })
+
+  it('reads the default branch whatever its name', () => {
     const store = lore()
+    store.commit('refs/heads/c++&#%20', { 'seats/bob.yaml': seat('erin') }, { from: 'refs/heads/main' })
+    store.git('symbolic-ref', 'HEAD', 'refs/heads/c++&#%20')
     store.push({ 'seats/bob.yaml': seat('bob', 'x: 1\n') })
-    store.put('garbled', '')
-    const run = store.notice()
-    expect(run).toMatchObject({ status: 1, comments: [] })
-    expect(run.output).toContain("::error::The default branch's seats/bob.yaml is not a seat file")
+    expect(mentioned(store.notice())).toEqual(['erin'])
   })
 
   // @scenario seat-budget: An owner that is not a GitHub login is not mentioned
