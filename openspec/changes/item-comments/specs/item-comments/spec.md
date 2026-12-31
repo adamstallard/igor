@@ -66,6 +66,8 @@ mark, because anyone may be able to comment.
 The comment with which an Igor, this one or another, last deferred the item SHALL be marked as the
 handoff. Each comment that answers it SHALL be marked as an answer.
 `work-triage`'s *An item handed back is not re-worked until something answers* says what answers.
+The marks come from `work-triage`'s record of deferrals. Where the record has no entry for
+a handoff of the item, for example because writing it failed, no comment on the item SHALL be marked.
 
 #### Scenario: A reply after a handoff
 
