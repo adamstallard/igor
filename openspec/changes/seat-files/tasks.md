@@ -30,13 +30,10 @@ contradicts it, and then `design.md` records the measurement.
       `design.md`, *How the token reaches the server*, records it, and the lender guide says so
       (9.4, 9.7)
 
-- [ ] 1.3 Before gate two, create a throwaway `setup-token`, revoke it through the claude.ai web
+- [x] 1.3 Before gate two, create a throwaway `setup-token`, revoke it through the claude.ai web
       interface (where to revoke is decision 61; this measurement is decision 74), and confirm
-      that a model call with it is then refused. Make the call right after revoking; if it still
-      works, try again an hour later before deciding. Record the steps, the times and the result
-      in `design.md`, *How the token reaches the server*. If the revoked token still works,
-      decision 3 goes back to Adam before section 7, `igor seat add`, is built, since lending a
-      seat rests on the lender's veto
+      that a model call with it is then refused. Confirmed 2026-12-31 with one token, whose call right
+      after revoking was refused: `design.md`, *How the token reaches the server*
 
 ## 2. Seats from files
 
@@ -675,18 +672,26 @@ leaks.
       **Before lending:** you choose the roles your seat serves and the reserve it keeps,
       in your own pull request; you trust the server's operator, who can use your token within your
       subscription and can edit your seat file after it merges; what the operator does to protect the token (the token travels encrypted in a file anyone may be able to read, and only the server's
-      private key opens it); what bounds that trust (a `setup-token` only makes model requests (task 9.4a measures this first); the reserve limits Igor's share; you can watch your usage at claude.ai); that, as long as `owner` is your GitHub
+      private key opens it); what bounds that trust, namely how little a `setup-token` can reach (the paragraph quoted at the end of this task), the reserve that limits Igor's share, and the usage you can watch at claude.ai; the fact that, as long as `owner` is your GitHub
       login, you are mentioned on a pull request that changes your seat file when it is opened and
       at each push that changes the file, except for what you do yourself on a pull request you
       opened, and for what a workflow does with its `GITHUB_TOKEN`;
       and **revoking the token at Anthropic, through the claude.ai web interface, is how you
-      withdraw or object to anything: it stops the seat, whatever any file says**. The guide
+      withdraw or object to anything: once Anthropic refuses the token, nothing Igor starts on the seat can run, whatever
+      any file says**. The guide says that nobody has tested a run already under way when its token is revoked. The guide
+      may say that a revoked token was refused on the next call the one time this was tried (task 1.3). It
       promises no speed for it, and names no page more exact than claude.ai, since Adam gave none
-      (task 1.2)
-- [ ] 9.4a Measure what a `setup-token` can do besides model requests: try it against the claude.ai
+      (task 1.2).
+      On what the token can reach, the guide says this, which may be reworded so long as it claims no more
+      than was measured (task 9.4a):
+
+      ```markdown
+      Your token lets Igor make model requests on your plan. When we tried such a token, it could also read the list of models and the account's Claude Code policy limits. It was refused the account's details, files, connectors and cloud sessions. If your account belongs to an organization that manages its Claude Code settings, the token may be able to read those settings, which we have not tested. We only tried reading: we did not test whether a token can create or change anything.
+      ```
+- [x] 9.4a Measure what a `setup-token` can read besides making model requests: try it against the
       account and organization endpoints a person's login reaches, and record in `design.md` what
-      each returned. Where it reaches more than model requests, report it to Adam and say so in
-      9.4's guide in place of "only makes model requests"
+      each returned. Measured 2026-12-31; creating or changing something was not
+      tried: `design.md`, *What a lender's control rests on*
 - [ ] 9.5 `docs/seats.md`, **getting the token:** the steps, numbered: run `claude setup-token`
       once, in your own terminal; sign in with the Claude account whose subscription you lend;
       copy the token it prints, which is shown once; and paste it when `igor seat add` asks,

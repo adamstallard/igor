@@ -89,7 +89,8 @@ The specs of the changes named above archive before this one's. The code of #175
 17. **Nothing keeps running on a seat holder's machine**: no runner, daemon or
     scheduled job. This rules out a runner per lender, which `design.md` rejects for delivering
     the token, and allows `igor seat add`, a one-off command the lender chooses to run.
-18. **Revocation speed is not measured**. The lender guide says revoking the
+18. **No guide promises how soon a revoked token is refused**. In the one trial, a call made right
+    after revoking was refused (task 1.3). The lender guide says revoking the
     token is how a lender withdraws, and promises no speed.
 19. **Igor is published to npm in this change**: package `igor-agent`, `bin`
     `igor`, its description the README's opening line verbatim (#27). `package.json` declares
@@ -388,9 +389,9 @@ More smaller choices:
 
 Further answers:
 
-74. **Revoking at claude.ai is measured before gate two** (task 1.3). Adam named where a lender
+74. **Revoking at claude.ai was tried before gate two** (task 1.3). Adam named where a lender
     revokes (decision 61); the lender's veto (decision 3) also needs a revoked `setup-token` to be
-    refused. Task 1.3 checks it with a throwaway token.
+    refused. Task 1.3 revoked a throwaway token, and a call made with it right after was refused.
 75. **A seat file added back with old ciphertext gets Igor's notice, like any added file.** The
     old ciphertext still decrypts to a live token under the same id, so decision 40's id binding
     does not refuse it. A
@@ -477,7 +478,7 @@ Further answers:
     seats' files, and `seats/recipient.txt`, without which `igor seat add` refuses to lend a seat. Once the
     removal is merged into the lore repository, Igor stops using the seat when someone updates the
     server's lore checkout and restarts Igor or, with `lore-pull` (#208) built, by itself. A lender can also
-    revoke their token; how soon Anthropic then refuses it is not measured yet (task 1.3).
+    revoke their token. When task 1.3 revoked a throwaway token, a call made with it right after was refused.
 
 **Still open.** What remains open is listed below:
 
@@ -503,9 +504,8 @@ Further answers:
     pull request from a fork. If it never can, every push to such a pull request compares
     against the base, and *A push that leaves the seat files alone mentions nobody* fails for
     forks. It needs a measurement task.
-  - Smaller points: the stored-login preference is stated both in this change's specs and in
-    #174's, so the two copies can drift apart; requirements, and texts tasks quote for lenders,
-    state as fact that a revoked token is refused, which task 1.3 has yet to measure; several
+  - Smaller points: which credential Claude Code uses, a stored login or the token it is given, is stated both
+    in this change's specs and in #174's, so the two copies can drift apart; several
     SHALLs lack a scenario; and some requirement text carries rejected alternatives.
 
 Pulling the lore checkout is specified by the open change `lore-pull` (#208, for #176), which

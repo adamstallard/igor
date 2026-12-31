@@ -46,8 +46,23 @@ a fork.
 
 Rotating is the same pull request with new ciphertext: `igor seat add` again. A lender revokes by
 revoking the token at Anthropic, through the claude.ai web interface; the operator can also remove the seat file, which takes effect
-once Igor reads the lore checkout without it. How soon Anthropic refuses a revoked token is not
-measured (proposal, decision 18), so no guide promises a speed.
+once Igor reads the lore checkout without it. No guide promises
+how soon Anthropic refuses a revoked token (proposal, decision 18).
+
+**Measured 2026-12-31 (task 1.3): a revoked token was refused on the next call.** A throwaway token
+from `claude setup-token` made a model call that worked. It was then revoked through the claude.ai web
+interface, and the same call, made right away, was refused. This was one token, tried once. The exact
+times and what `claude -p` printed for the refused call were not recorded. Nobody has tested a run that is already under way when its token is
+revoked.
+
+The error text comes from task 9.4a, which sent 19 GET requests with a live token (the table in *What a
+lender's control rests on*). That token was then revoked on claude.ai too, and the same requests were made
+again. `/api/oauth/usage` answered 429, as it had while the token was live. The other 18 answered 401
+`authentication_error`, "OAuth access token has been revoked.", among them `/v1/models` and
+`/api/claude_code/policy_limits`, which the live token could read. A made-up token
+gets the same status and type with another text, "OAuth access token is invalid." These are answers to direct
+requests, none of them to `/v1/messages`, so they don't show what `claude -p` prints or puts in its stream for
+a revoked token.
 
 ### The server's private key is the whole protection
 
@@ -370,6 +385,32 @@ lender first. What stops a use the lender did not agree to is revoking the token
 which ends the seat, wherever the token is and whatever any file says. A veto is only as
 good as the lender's chance to use it, so a pull request changing their file mentions them
 (*The lender hears about a change to their seat file* below).
+
+**Measured 2026-12-31 (task 9.4a): what a `setup-token` can read.** A fresh token from
+`claude setup-token` was tried with 19 GET requests: `/v1/files` and the other paths below on
+`api.anthropic.com`, and two on claude.ai. A made-up token got
+a 401 "OAuth access token is invalid." from every one of them, so any other answer below, except the 429, means that the address recognized the real token.
+
+|answer|address|
+|-|-|
+|200|`/v1/models`, the list of models; `/api/claude_code/policy_limits` (fields `restrictions`, `compliance_taints`, `monitoring_notice` and `defaults`; no field's value was looked at)|
+|404 `not_found_error`|`/api/claude_code/settings`|
+|429|`/api/oauth/usage`|
+|403, missing scope|`/api/oauth/profile`, `/api/oauth/account/settings`, `/api/oauth/claude_cli/roles`, `/api/claude_cli/bootstrap`, `/v1/files`, `/v1/messages/batches`, `/v1/mcp_servers`, `/v1/environment_providers`|
+|401 "OAuth token lacks a scope this endpoint accepts"|`/v1/code/sessions`, `/v1/code/triggers`, `/v1/agents`|
+|403, this kind of token not accepted|`/v1/organizations/users`, `/v1/organizations/api_keys`; on claude.ai, `/api/organizations` and `/api/account`|
+
+- The 404 says that nothing was found, not that the token may not look. Where the account's organization has managed Claude Code settings, the
+  token may be able to read them. That is untested.
+- The 429 says nothing about what the token may read. When an earlier `setup-token` was tried
+  there, it was refused with a 403 for a missing scope (`docs/architecture.md` §6.3.3).
+- `/v1/code/sessions`, `/v1/code/triggers` and `/v1/agents` gave this live token a 401, so a 401 from them does
+  not by itself mean that a token is dead. Igor's rules count a 401 as a refused credential only when a model call gets it: a worker's run or a
+  seat's probe.
+- Nothing that creates or changes something was tried, such as making an API key.
+
+Claude Code's [authentication page](https://code.claude.com/docs/en/authentication) also says that such a token
+can't establish Remote Control sessions or fetch claude.ai connectors.
 
 **Whether Anthropic's terms allow lending is not known.** The proposal's *Why* quotes what
 Anthropic's terms say and gives Igor's own reading of them. That reading
