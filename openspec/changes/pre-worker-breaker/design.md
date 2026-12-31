@@ -426,8 +426,9 @@ existing set-down in place.
 
 ## What the model proves
 
-[`model/PreWorkerBreaker.tla`](model/PreWorkerBreaker.tla) models the breaker in TLA+, and CI runs
-TLC, the TLA+ model checker, on it (`.github/workflows/tla-pre-worker-breaker.yml`). It models one
+`openspec/specs/work-claiming/model/PreWorkerBreaker.tla` models the breaker in TLA+, and CI runs
+TLC, the TLA+ model checker, on it (`.github/workflows/tla-pre-worker-breaker.yml`). The other paths
+in this section are relative to that `model/` folder. It models one
 role's serving process, its items, and each run's claim (post, verify). It models failures in the
 claim window, and failures after verification that are thrown or returned, each with or without a
 cure key (#101's mark of a fault in the Igor's own setup). It also models worker starts, the two
@@ -450,11 +451,11 @@ failure or a worker start.
 
 Every configuration CI runs passes every invariant it checks. All but
 `PreWorkerBreakerLateRows.cfg` assume `PromptRows`; that one drops it and checks the invariants
-that hold without it. Each file in `model/negative/` turns one rule off, keeps `PromptRows`, and
-checks only the invariant that breaks without the rule; TLC finds that violation, which shows the
-rule is needed. CI checks both kinds: the configurations must pass and the negatives must fail.
-`model/findings/LateRows.cfg` fails by design (*What the assumption leaves out*, below), and CI
-does not run it.
+that hold without it. Each file in `negative/` turns one rule off, keeps `PromptRows`, and
+checks only the invariant that breaks without the rule; TLC finds that invariant violated, which
+shows the rule is needed. CI checks both kinds: the configurations must pass and the negatives must fail.
+`findings/LateRows.cfg` drops `PromptRows` too, but checks an invariant that needs it, so it fails by
+design (*What the assumption leaves out*, below), and CI does not run it.
 
 | Invariant or property | Requirement it proves (`work-claiming`) |
 | --- | --- |

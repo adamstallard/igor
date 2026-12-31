@@ -19,8 +19,9 @@
       roles appending together. Record the result in `design.md`. If it does not, report it to
       #242: a lost `pre-worker` row of a matching failure undercounts, a lost run row of a worker
       start or a lost row of a different failure joins the failures on either side of it into one
-      count (`model/findings/LateRows.cfg`), and a lost `outage` row lets an outage's failures
-      count
+      count, and a lost `outage` row lets an outage's failures count. The configuration
+      `openspec/specs/work-claiming/model/findings/LateRows.cfg` shows an item set down early for
+      such a row
 - [x] 0.4 Make the model match the decisions taken on its earlier TLC findings: `SetDownOnce`
       TRUE in every configuration but its negative, `negative/NoSetDownOnce.cfg`, with
       `NoDoubleSetDown` checked in every configuration CI runs; `findings/LateRows.cfg` kept as
@@ -34,9 +35,10 @@
       on different items in a row end the cycle
 - [x] 1.2 `design.md`: the count rebuilt from `executions.ndjson`, what "identical" means, how an
       outage is excluded, and where the set-down is said
-- [x] 1.3 `model/PreWorkerBreaker.tla`, a TLA+ model of the breaker in one serving process, with its
-      configurations, negatives and findings, and `.github/workflows/tla-pre-worker-breaker.yml`,
-      which runs TLC on them (`design.md`, *What the model proves*)
+- [x] 1.3 `openspec/specs/work-claiming/model/PreWorkerBreaker.tla`, a TLA+ model of the breaker in one
+      serving process, with its configurations, negatives and findings, and
+      `.github/workflows/tla-pre-worker-breaker.yml`, which runs TLC on the configurations and the
+      negatives (`design.md`, *What the model proves*)
 
 ## 2. Which surface failed
 
@@ -335,7 +337,3 @@
       A `pre-worker` or `outage` row is neither, as this change's requirement *A breaker row takes no
       part in a probe* says, so the keepalive rows go on past it
 - [ ] 6.3 The pull request that carries the implementation, gate two, closes #155 when it merges
-- [ ] 6.4 In the commit that archives this change, point
-      `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the
-      archived change's `model/`, or the archive's push runs the workflow against a directory
-      that no longer exists

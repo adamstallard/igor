@@ -25,11 +25,12 @@
 (* TRUE, which is what a write refused and retried does. A pending row may *)
 (* also be lost (`Lose`), at most MaxLosses times.                         *)
 (*                                                                         *)
-(* The breaker reads only the landed log, newest row first, as design.md  *)
-(* *Counting* says. The ghost variable `hist` records every failure and   *)
-(* every worker start in the order they were decided, with whether the    *)
-(* spec counts it. The invariants compare each set-down with `hist`, so   *)
-(* they check what the spec requires, not what the log happened to hold.  *)
+(* The breaker reads only the landed log, newest row first, as the         *)
+(* change's design.md, *Counting*, says. The ghost variable `hist` records *)
+(* every failure, with whether the spec counts it, and every worker start, *)
+(* in the order they were decided. The invariants compare each set-down    *)
+(* with `hist`, so they check what the spec requires, not what the log     *)
+(* happened to hold.                                                       *)
 (*                                                                         *)
 (* The process applies the two two-in-a-row rules within its cycle: two   *)
 (* failures on different items in a row, both surface failures (sigs in   *)
@@ -143,7 +144,8 @@ vars == <<pc, it, directed, cyc, tried, prev, cfails, deferred, log, pending,
           downsSince>>
 
 -----------------------------------------------------------------------------
-(* The breaker's count, from the landed log (design.md, Counting).          *)
+(* The breaker's count, from the landed log (the change's design.md,        *)
+(* Counting).                                                               *)
 
 Excluded(row) ==
     /\ OutageExcludes

@@ -1,4 +1,5 @@
-# Runs TLC on the TLA+ model of the OpenSpec change pre-worker-breaker.
+# Runs TLC on the TLA+ model of the OpenSpec change pre-worker-breaker, in
+# openspec/specs/work-claiming/model/.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
@@ -7,9 +8,10 @@
 #   safety is a constant in the model, and each file in model/negative/ turns
 #   one of those rules off. TLC must find a violation there; a file that
 #   passes means the model does not show that rule is needed.
-# - No job runs model/findings/. LateRows.cfg there drops the model's
-#   assumption PromptRows and fails by design; design.md, "What the
-#   assumption leaves out", says what it shows.
+# - No job runs model/findings/LateRows.cfg, which fails by design. Like
+#   PreWorkerBreakerLateRows.cfg below, it drops the model's assumption
+#   PromptRows, but it checks an invariant that needs the assumption. The
+#   change's design.md, "What the assumption leaves out", says what it shows.
 #
 # Every run passes -deadlock, which turns TLC's deadlock check off. The model
 # bounds the runs each behaviour makes, so every behaviour ends in a state
@@ -18,19 +20,19 @@
 # tla2tools.jar v1.7.4 is TLC 2.19. To move to another release, change
 # TLA_TOOLS_VERSION and TLA_TOOLS_SHA256 together: the checksum step rejects
 # any other file. Take the checksum from `sha256sum` of the jar downloaded
-# from that release's page. Also check the exit codes the negative job
-# expects for a violation, which its own comment names.
+# from that release's page. Also check that TLC still reports a violation
+# with the exit codes named in the negative job's comment.
 name: TLA+ pre-worker-breaker
 
 on:
   push:
     branches: [main]
     paths:
-      - 'openspec/changes/pre-worker-breaker/**'
+      - 'openspec/specs/work-claiming/model/**'
       - '.github/workflows/tla-pre-worker-breaker.yml'
   pull_request:
     paths:
-      - 'openspec/changes/pre-worker-breaker/**'
+      - 'openspec/specs/work-claiming/model/**'
       - '.github/workflows/tla-pre-worker-breaker.yml'
 
 permissions:
@@ -65,7 +67,7 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
           echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
       - name: Run TLC
-        working-directory: openspec/changes/pre-worker-breaker/model
+        working-directory: openspec/specs/work-claiming/model
         run: |
           java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
             -workers auto -deadlock -cleanup -metadir "$RUNNER_TEMP/states" \
@@ -87,7 +89,7 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
           echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
       - name: Run TLC on each negative configuration, expecting a violation
-        working-directory: openspec/changes/pre-worker-breaker/model
+        working-directory: openspec/specs/work-claiming/model
         run: |
           # TLC 2.19 exits 12 for a broken invariant and 13 for a broken
           # temporal property; check these codes when moving to another release. Any other code, including 0, fails this step. Each file
@@ -105,7 +107,7 @@ jobs:
             echo "::endgroup::"
             case $code in
               12|13) echo "$cfg: violation found, as required" ;;
-              *) echo "::error file=openspec/changes/pre-worker-breaker/model/$cfg::TLC exited $code; a violation was required"
+              *) echo "::error file=openspec/specs/work-claiming/model/$cfg::TLC exited $code; a violation was required"
                  failed="$failed $cfg" ;;
             esac
           done

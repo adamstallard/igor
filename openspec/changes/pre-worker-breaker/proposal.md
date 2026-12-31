@@ -133,7 +133,8 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     worker start's row or a different failure's row that has not landed fails to break the
     sequence, and an `outage` row that has not landed fails to exclude its pair. This is accepted
     as a known limit, for any late or lost row; the cost is an early set-down, which a person's
-    change lifts. `model/findings/LateRows.cfg` shows it. *Rejected:* a run waiting for its rows
+    change lifts. The model's
+    `openspec/specs/work-claiming/model/findings/LateRows.cfg` shows such an early set-down. *Rejected:* a run waiting for its rows
     to land before it gives the claim back.
 20. **An `outage` row written for two identical failures names only those two items**, not
     every failure in the cycle. The rule matched only that pair, so nothing
@@ -191,8 +192,8 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     since discovery, do not end the cycle under the identical-failure rule. So decision 12,
     which holds the discovery watermark below the items a cycle ended early never reached, never
     holds it back for them. Like any failure that is not identical to the one before it, a
-    refused call separates the runs on either side of it. The TLA+ model in `model/` checks this
-    as the invariant `NoCycleEndOnRefusal`.
+    refused call separates the runs on either side of it. The TLA+ model in `openspec/specs/work-claiming/model/` checks
+    that a refused call never ends a cycle, as the invariant `NoCycleEndOnRefusal`.
 32. **A missing App permission records a cure key, so it sets no item down**. A call the tracker or code host refuses because the GitHub App lacks a
     permission, such as a 403 on adding the claim label, is a fault in the Igor's own setup. Its run records a cure
     key, #101's mechanism, naming the permission, so under *A fault in the Igor's own setup is
