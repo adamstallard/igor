@@ -814,10 +814,11 @@ flags, not the check's, so a `Skill` entry in the check's `tools` would say noth
 worker; and the Skill tool was missing only under `--bare` (2026-10-11), which no call passes.
 
 **A missing event is a refusal only where the provider answered.** Where no `system/init` event
-arrives and the model provider did answer, the skills cannot be confirmed, and Igor refuses with
-status 78, which the supervisor `igor serve` runs under leaves down for a person to fix. Where no
-event arrives because the provider did not answer, #82's *A start failed by an outage or a refused
-credential exits 1* requires status 1, on which that supervisor starts Igor again. The event arrived before authentication in every call measured
+arrives and the model provider did answer, the skills cannot be confirmed. A person has to fix
+that, so Igor refuses to start, with exit status 78. Where no event arrives because the provider
+did not answer, a requirement of pull request #82, *A start failed by an outage or a refused
+credential exits 1*, has Igor exit with status 1, after which the service manager that runs Igor
+starts Igor again. The credential in that title is the GitHub App's, not a seat's. The event arrived before authentication in every call measured
 (*Measured without a credential*), so a provider outage is expected to leave the event in place
 and the check judged on its list. A call the provider did not answer that also printed no event is
 one no measurement has produced; should one occur, Igor exits 1.
