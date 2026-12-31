@@ -313,12 +313,14 @@ waits, and no later cycle triages it again.
 The worker of a run doing work that a mention starts SHALL get the mention's words,
 cut to the length, and with the link, that *An answer-only run gets comments as item-comments says*
 gives. The worker SHALL also get what any run working the same issue gets, including the comments
-`item-comments` gives. A mention on that issue that answers the Igor's handoff SHALL be among those
-comments, marked as an answer.
+`item-comments` gives. Where `work-triage`'s record of deferrals holds a
+handoff of the issue, a mention there that answers the recorded handoff SHALL be among those comments,
+marked as an answer.
 
 #### Scenario: A mention that answers a handoff is marked as an answer
 
-- **WHEN** an Igor handed an issue back, someone with write access then comments there
+- **WHEN** the Igor `igor-backend` handed an issue back
+  and the handoff was recorded, someone with write access then comments there
   "@igor-backend go on, but keep the old API", and triage gives the mention a pickup
 - **THEN** the pickup's worker is given the mention's words, and is given that comment among the
   issue's comments, marked as an answer
@@ -456,11 +458,11 @@ passed since the first failed read and none has worked since, the mention SHALL 
 
 ### Requirement: A mention on an item a worker is working gets only an answer
 
-Where a worker of the process serving the role is working the item that a mention's work would be on, or
-that item is an adopted one waiting for a slot or a seat, and its claim was not taken for this mention, the
-mention SHALL get only an answer, or a filing where triage gives it one, since a filing works no
-item. So no second worker or claim goes to that item. The answer comes as *A mention's candidate is not
-passed over for a worker on its item* says.
+Except as *A mention that waited for its share lets a worker finish first* says, where a worker of the
+role's process is working the item that a mention's work would be on, or that item is an adopted one
+waiting for a slot or a seat, the mention SHALL get only an answer, or a filing where triage gives it
+one, unless the claim there was taken for this mention. So the item gets no second worker or claim.
+*A mention's candidate is not passed over for a worker on its item* has it answered meanwhile.
 
 #### Scenario: A request on the Igor's pull request while a worker works its issue
 
@@ -473,6 +475,24 @@ passed over for a worker on its item* says.
 - **WHEN** a process that took over a role adopted an issue that still waits for a slot, and someone
   with write access asks the Igor there to fix it
 - **THEN** the mention gets only an answer, and the adopted issue is worked once, when its slot frees
+
+### Requirement: A mention that waited for its share lets a worker finish first
+
+Where a mention keeps a work verdict from an earlier cycle, and its author was told that it waits
+for `conversation_share` or their part of it, the mention SHALL also wait while a worker of the role's
+process works the item or an adopted claim on it waits. This is an exception to *A mention's candidate
+is not passed over for a worker on its item*. Once that claim is released, the mention SHALL get the
+work its verdict names, if *A waiting mention's item is checked again before its run* lets it.
+
+#### Scenario: An option chosen before a conflict is acted on after it
+
+- **WHEN** a mention that chose an option on the Igor's pull request waits because
+  `conversation_share` is spent, the Igor has replied that it waits, and the share has room again while a worker is resolving a conflict on
+  that pull request
+- **THEN** while that worker runs, the mention gets neither an answer nor another reply about waiting, and
+  no second worker starts on the pull request's issue
+- **AND** once that worker has ended and released its claim, with the pull request still open, the Igor
+  acts on the option without triaging the mention again
 
 ### Requirement: How a run doing work ends
 

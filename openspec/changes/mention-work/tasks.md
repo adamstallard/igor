@@ -213,7 +213,11 @@ below extend it, so build them after that task.
       that waits for a slot or a seat; where the mention asks for an issue to be filed, the issue is
       filed, since filing works no item; the answer-only run still takes a free slot, as
       `directed-interaction`'s task 3.3 says, and the mention waits while none is free, so the
-      answer is not lost
+      answer is not lost. One kind of mention gets no such answer and keeps waiting: one with a verdict for work kept from an
+      earlier cycle (2.2) and a reply saying that it waits for the share. `repliesTo` (`src/mentions.ts`)
+      gives that reply as `share` in its `told` set. Keep that mention's verdict and post no new reply until the worker's run or the
+      adopted claim's run has ended. Then run the checks of 2.2 and start the mention's run. Test the scenario of
+      *A mention that waited for its share lets a worker finish first*
 - [ ] 1.11 Test the two losses that *A lost state branch may cost a second issue* and *A lost
       question record costs its options* accept. First: the process opens a mention's issue and stops
       before it replies, the state branch is lost, and with it 4.2a's records of the filing's intent and of the filed issue's URL, and the test
