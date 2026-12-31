@@ -45,7 +45,7 @@ skipped*. Any other work in flight on the item SHALL still skip it.
 
 Where the model stage finds that a mention asks for no work, or triage skips the candidate that *A
 requested candidate enters triage as an ordinary candidate* triages, triage SHALL record a skip, and
-the mention SHALL be answered, as `directed-interaction` says.
+the mention SHALL be answered or, at `conversation_share` 0, get nothing, as `directed-interaction` says.
 
 #### Scenario: The Igor answers a request that triage turns down
 
@@ -180,7 +180,7 @@ mentions source is considered first*, which has both copies triaged.
 
 #### Scenario: A mention that ends without a reply may leave its issue unworked
 
-- **WHEN** a mention with a pickup verdict is on an issue that waits for no answer to an Igor's handoff or
-  closed pull request, and its author loses write access, so the mention is marked
+- **WHEN** the Igor never opened a pull request for an issue, a mention there has a pickup verdict, and
+  the person who wrote the mention loses write access, so the mention is marked
   unanswerable before any run claims the issue, and discovery's watermark has passed the issue
 - **THEN** nothing is posted, and discovery considers the issue again only once something updates it

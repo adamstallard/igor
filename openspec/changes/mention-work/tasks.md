@@ -15,7 +15,7 @@ below extend it, so build them after that task.
 
 - [ ] 1.1 Decide before triage whether a mention may get work. It may where all of these hold:
       it is from someone with write access; its role's `allow` has `comment` and the role's claims
-      are taken on GitHub; and it is either on an open issue that triage's in-flight skip passes and that nobody
+      are taken on GitHub; and it is either on an open issue that has no open pull request, not even the Igor's, and that nobody
       but the Igor holds or is assigned, or on an open artifact the Igor authored whose item, found as
       1.4 says, nobody but the Igor holds or is assigned. It gets work only where triage then gives
       it work.

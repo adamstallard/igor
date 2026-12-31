@@ -96,16 +96,19 @@
   Discovery needs no hold either, since the item comes back to it when the mention ends with a reply.
   On an issue, a run's claim, its handoff and an answer are each a comment, which moves the issue's
   `updatedAt` past the watermark. A reply on the Igor's pull request moves nothing on the issue, but
-  discovery skips that issue anyway while the pull request is open.
+  triage skips discovery's copy of that issue anyway while the pull request is open and can merge. Where it can no longer
+  merge, every cycle looks at the issue, whatever the watermark, to bring the pull request up to date.
   A mention can also stop waiting with nothing posted, and its issue then stays unworked until
-  something updates it. The exception is an issue where the Igor waits for an answer to its handoff or
-  its closed pull request. Every cycle checks such an issue for an answer, and triages it once it has one,
-  even if nothing updated it since.
+  something updates it. The exception is an issue whose pull request by the Igor was closed without
+  merging. The Igor then asks on the issue what the close meant. Every cycle checks the issue for an
+  answer, and triages it once it has one, even an answer from before discovery's watermark.
   A mention stops waiting with nothing posted in these cases:
   - The mention is released: its author lost write access, it was deleted or edited so that it no
     longer asks, or it could not be read for 24 hours.
   - For 24 hours the Igor could not read whether the mention's repository is private. Until it knows, it
     neither answers the mention nor records it, so that no private words reach a public record.
+  - A read shows that the mention's repository is less visible than the lore store, the repository that holds the Igor's
+    records, so the mention is dropped.
   - The role stops answering mentions.
   - `conversation_share` is 0, so nothing is posted for a mention that gets no work, and one of
     triage's skips or its deferral gate stops the pickup before it starts, as when the issue was closed

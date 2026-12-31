@@ -341,8 +341,9 @@
   reply.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: A mention narrows what an Igor may do.**
-  A mention picks among the work the Igor may already do, and adds nothing to it. A mention gets work only where the Igor would take the work unasked, so a request changes which
-  item is taken first, never what the role may do, and an injected request cannot widen the role.
+  A mention picks among the work the Igor may already do, and adds nothing to it. A pickup takes an issue that triage would let
+  the Igor work anyway, a chosen option is one the Igor itself offered, and filing an issue needs `issue` in the role's
+  `allow`. So a request never changes what the role may do, and an injected request cannot widen the role.
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person. On GitHub an Igor's claim is its
   `igor:<role>` label, which names no person, while an assignment names one, so the requirement
@@ -443,7 +444,7 @@
   the next run takes another seat with room, so a role with three nearly spent seats could use up
   three tries in one ordinary shortage; once no seat has room, the shortage holds the mention.
   Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
-  Evidence: a run takes the first seat in the pool with room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)
+  Evidence: a run takes only a seat in the pool that has room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)
   Evidence: a run's row holds its `outcome`, `budget` where its seat ran out, and its `cures`, [src/execute.ts](../../../src/execute.ts)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
@@ -500,9 +501,12 @@
   would need an exception for it: slots, seats, shares, claims, run rows, a condition's stop, handoffs.
   A claim on the mention's item would also leave one of two Igors mentioned in the same comment
   unable to file, though the person asked both.
-  A filing needs no limit on its tries. It is tried again only where GitHub refuses the App's
-  credential or answers none of its calls, which also fails the mentions source's reads of the
-  mention, so *A waiting mention no run can answer is released* ends the wait after 24 hours; where
-  GitHub refuses only to open the issue, the filing says so at once.
+  A filing has no limit on its tries. Where GitHub refuses the App's credential or answers none of its
+  calls, the mentions source's reads of the mention fail too, so *A waiting mention no run can answer
+  is released* ends the wait after 24 hours. Where GitHub refuses only to open the issue, the filing
+  replies to the person at once that it could not. Before it opens an issue, a filing lists the App's
+  recent issues, if an earlier try may have opened one, and reads the comments for a person telling the Igor to stop. Where only one of those
+  two requests fails, the filing tries again each cycle until it succeeds. Each try costs a request and no
+  model call, and nothing is posted meanwhile.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
   Evidence: triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)

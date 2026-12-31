@@ -338,8 +338,8 @@ code from a fork or a bot* as an answer-only run does. Where that keeps it from 
 
 #### Scenario: An option is acted on over a bot's commit without running commands
 
-- **WHEN** the Igor's pull request holds a commit from a bot without write access, and someone with
-  write access chooses there an option the Igor offered
+- **WHEN** the Igor's pull request holds a commit from another bot, and someone with write
+  access chooses there an option the Igor offered
 - **THEN** the run acts on the option, and runs none of the role's `commands` on the pull request's
   head
 
