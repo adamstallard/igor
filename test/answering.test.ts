@@ -243,6 +243,57 @@ describe('a stop', () => {
     expect(a.rows[0]).toMatchObject({ stopped: true, stop: { by: 'dana', at }, mention: { state: 'answered' } })
   })
 
+  // @scenario directed-interaction: A label taken off during an answer holds the item's other mentions
+  it.each([['still works', false], ['has ended', true]])('by the label taken off while no run held a claim holds the item\'s other mentions for the cooldown, where the run %s', async (_name, ended) => {
+    const a = await Answer.handedOn({ role: { cooldownMinutes: 60 } })
+    let other = ''
+    let held: unknown
+    const ask = async (): Promise<void> => {
+      a.w.now += 1000
+      a.item.discussion.removals.push({ id: 3, at: a.w.iso(), by: 'dana', unclaimed: true })
+      a.w.now += 1000
+      other = a.w.mention(a.item).id
+      if (!ended) held = (await a.w.cycle()).report.held
+    }
+    expect(await a.run(async () => { await ask(); return SAID })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+    held ??= (await a.w.cycle()).report.held
+    expect(held).toMatchObject([{ cause: 'stop' }])
+    expect((await a.w.cycle(60)).on).toEqual([other])
+  })
+
+  it.each([['before the cycle read the item', true], ['after the run ended', false]])('is no label taken off %s, while no run was at work', async (_name, before) => {
+    const removed = (w: World, item: Item): void => void item.discussion.removals.push({ id: 3, at: w.iso(), unclaimed: true })
+    const a = await Answer.handedOn(before ? { before: removed } : {})
+    expect(await a.run()).toBe('answered')
+    expect(a.w.posts).toHaveLength(1)
+    a.w.now += 60_000
+    if (!before) removed(a.w, a.item)
+    const other = a.w.mention(a.item).id
+    expect((await a.w.cycle()).on).toEqual([other])
+  })
+
+  it('by the label taken off during a run holds the item\'s other mentions, though the host\'s clock is wrong', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+    try {
+      const a = await Answer.handedOn()
+      await a.run(() => { a.w.now += 5000; a.item.discussion.removals.push({ id: 3, at: a.w.iso(), unclaimed: true }); return SAID })
+      a.w.mention(a.item)
+      expect((await a.w.cycle()).report.held).toMatchObject([{ cause: 'stop' }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // @scenario directed-interaction: A restarted process holds no mention for a label taken off during an answer
+  it('by the label taken off holds no other mention once the process has restarted', async () => {
+    const a = await Answer.handedOn()
+    await a.run(() => { a.item.discussion.removals.push({ id: 3, at: a.w.iso(), unclaimed: true }); return SAID })
+    a.w.start()
+    const other = a.w.mention(a.item).id
+    expect((await a.w.cycle()).on).toEqual([other])
+  })
+
   // @scenario directed-interaction: A stopped request is not run again
   it.each([
     ['a comment', (a: Answer) => void a.w.say(a.item, '@igor-backend stop')],
@@ -505,7 +556,7 @@ describe('an item that is not the Igor\'s to work', () => {
     await a.run()
     expect(a.w.posts).toHaveLength(1)
     // The read for a stop, and the reply. The surface has no other write.
-    expect(a.w.reads).toEqual(['comments', 'reply'])
+    expect(a.w.reads).toEqual(['comments', 'reply', 'time'])
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mention } from '../src/adapter.js'
-import { CAUSES, type Cause, type Facts, type Hold, type Path, pathOf, type ReadKind, replyTo, waitText } from '../src/mentions.js'
+import { AnswerRuns, CAUSES, type Cause, type Facts, type Hold, type Path, pathOf, type ReadKind, replyTo, waitText } from '../src/mentions.js'
 import { roleNamed } from './github-world.js'
 import { DAY, HOUR, type Item, ME, MINUTE, mismatch, sourcesIn, World } from './mentions-world.js'
 
@@ -205,6 +205,15 @@ describe('the mentions source', () => {
     w.now += MINUTE
     const m = w.mention(item)
     expect((await w.cycle()).on).toEqual(lifted ? [m.id] : [])
+  })
+
+  it('answers a go-ahead said after the label was taken off while no run was at work, as any mention', async () => {
+    const w = await World.started()
+    const item = w.item()
+    item.discussion.removals.push({ id: 5, at: w.iso(), unclaimed: true })
+    w.now += MINUTE
+    const m = w.mention(item, { text: '@igor-backend go ahead and tell me why this fails' })
+    expect((await w.cycle()).on).toEqual([m.id])
   })
 
   // @scenario directed-interaction: A failed permission read leaves the mention waiting
@@ -540,15 +549,15 @@ describe('an answered mention', () => {
     const w = await World.started()
     const m = w.mention(w.item())
     expect((await w.cycle()).on).toEqual([m.id])
-    expect(w.runs.begin(m.id)).toBe(true)
+    expect(w.runs.begin(m, { removals: [] })).toBe(true)
     w.holds = [{ cause: 'seat', back: { at: w.iso(), approximate: false } }]
     w.state = undefined
     expect((await w.cycle()).on).toEqual([])
     expect(w.posts).toEqual([])
     expect(w.waiting).toEqual([m.id])
-    expect(w.runs.begin(m.id)).toBe(false)
-    w.runs.end(m.id, 'answered')
-    expect(w.runs.begin(m.id)).toBe(false)
+    expect(w.runs.begin(m, { removals: [] })).toBe(false)
+    w.runs.end(m.id, 'answered', w.iso())
+    expect(w.runs.begin(m, { removals: [] })).toBe(false)
     w.holds = []
     expect((await w.cycle()).on).toEqual([])
     expect(w.waiting).toEqual([])
@@ -558,10 +567,10 @@ describe('an answered mention', () => {
     const w = await World.started()
     const m = w.mention(w.item())
     await w.cycle()
-    w.runs.begin(m.id)
-    w.runs.end(m.id, 'waiting')
+    w.runs.begin(m, { removals: [] })
+    w.runs.end(m.id, 'waiting', w.iso())
     expect((await w.cycle()).on).toEqual([m.id])
-    expect(w.runs.begin(m.id)).toBe(true)
+    expect(w.runs.begin(m, { removals: [] })).toBe(true)
   })
 
   // @scenario directed-interaction: A run cut off before replying is not the answer
@@ -569,7 +578,7 @@ describe('an answered mention', () => {
     const w = await World.started()
     const m = w.mention(w.item())
     await w.cycle()
-    w.runs.begin(m.id)
+    w.runs.begin(m, { removals: [] })
     w.start()
     expect((await w.cycle()).on).toEqual([m.id])
   })
@@ -1042,6 +1051,59 @@ it.each([[0], [1]])('says that the role is paused, whichever order the holds com
   w.holds = first === 0 ? holds : holds.reverse()
   await w.cycle()
   expect(w.posts).toHaveLength(1)
+})
+
+// @scenario directed-interaction: A label taken off after a mention keeps a rebuild from handing it on
+it('rebuilds no mention that the label\'s removal follows, though no run held a claim', async () => {
+  const w = new World()
+  const item = w.item()
+  w.mention(item)
+  w.now += MINUTE
+  item.discussion.removals.push({ id: 6, at: w.iso(), unclaimed: true })
+  expect((await w.cycle(24 * 60)).on).toEqual([])
+  expect(w.waiting).toEqual([])
+})
+
+describe('a label taken off during a run that answers', () => {
+  const on = (id: string, native = '1', repoId = 9) => ({ id, native, repoId })
+  const at = (second: number): string => new Date(second * 1000).toISOString()
+  const off = (second: number) => ({ id: 3, at: at(second), unclaimed: true as const })
+  const NONE = { removals: [] }
+
+  it('is on the item of that run, not on one with its number in another repository', () => {
+    const runs = new AnswerRuns()
+    runs.begin(on('a'), NONE)
+    expect([on('b'), on('b', '2'), on('b', '1', 10)].map((m) => runs.during(off(1), m))).toEqual([true, false, false])
+  })
+
+  it('counts up to the second the run ended, in each run of one mention', () => {
+    const runs = new AnswerRuns()
+    runs.begin(on('a'), NONE)
+    runs.end('a', 'waiting', at(1))
+    expect([1, 2].map((s) => runs.during(off(s), on('b')))).toEqual([true, false])
+    runs.begin(on('a'), NONE)
+    runs.end('a', 'answered', at(9))
+    expect([9, 10].map((s) => runs.during(off(s), on('b')))).toEqual([true, false])
+  })
+
+  it('counts while that run works, though another has ended', () => {
+    const runs = new AnswerRuns()
+    runs.begin(on('a', '1'), NONE)
+    runs.begin(on('b', '2'), NONE)
+    runs.end('b', 'answered', at(5))
+    expect([on('c', '1'), on('c', '2')].map((m) => runs.during(off(9), m))).toEqual([true, false])
+  })
+
+  it('is a stop that a go-ahead lifts, so the go-ahead gets no answer', async () => {
+    const w = await World.started(undefined, { cooldownMinutes: 60 })
+    const item = w.item()
+    w.runs.begin(on('a', item.native), NONE)
+    item.discussion.removals.push({ id: 3, at: w.iso(), unclaimed: true })
+    w.now += MINUTE
+    w.runs.end('a', 'answered', w.iso())
+    w.mention(item, { text: '@igor-backend go ahead' })
+    expect(await w.cycle(1)).toMatchObject({ on: [], report: { held: [] } })
+  })
 })
 
 it('rebuilds a mention that only the Igor\'s own receipt for an earlier stop follows', async () => {

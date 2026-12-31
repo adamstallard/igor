@@ -378,10 +378,10 @@ closed has listed its changes since the watermark.
 ### Requirement: A mentions source with no watermark finds what still waits
 
 A mentions source with no watermark, as at first start or after a lost state branch, SHALL list the
-open items updated in the last 30 days in the repositories it reads, and take each mention of the
-Igor posted there in that time down its path under *Each cycle takes a mention down one path*,
-except a mention followed by a stop on its item and a mention linked by a reply answering it. Its
-30-day look-back is separate from discovery's and bounded, as `work-discovery` requires.
+open items updated in the last 30 days in the repositories it reads. It SHALL take each mention of
+the Igor posted since then down its path under *Each cycle takes a mention down one path*, except
+one answered by a reply, or followed on its item by a stop or by the removal of the Igor's label by
+anyone else. Its look-back is separate from discovery's and bounded, as `work-discovery` requires.
 
 #### Scenario: A mention whose unanswerable row was lost gets one more run
 
@@ -402,6 +402,13 @@ except a mention followed by a stop on its item and a mention linked by a reply 
 - **WHEN** the state branch is lost, and an open item holds a mention of the Igor and, after it, a
   stop
 - **THEN** the mentions source, starting with no watermark, does not hand that mention on, since it cannot tell whether the stop ended a run of the mention
+
+#### Scenario: A label taken off after a mention keeps a rebuild from handing it on
+
+- **WHEN** the state branch is lost, and a person took the Igor's label off an open item after a mention
+  of the Igor there, though nothing on the item shows that a run had claimed it
+- **THEN** the mentions source, starting with no watermark, does not hand that mention on, since the
+  removal may have ended an answer-only run of it, which leaves no claim
 
 #### Scenario: A mention on an item closed meanwhile is not listed
 
@@ -596,10 +603,10 @@ fails, the run's row SHALL mark the mention unanswerable, even if a retry could 
 ### Requirement: An answer-only run's run row says how it ended
 
 An answer-only run's row SHALL name the run's mention and record the state that *How an answer-only
-run ends* gives the mention. A run SHALL write no row where the process stopped its workers before the
-run posted, and a run whose process died may write none. What a run without a row cost is recorded
-nowhere. That a run may go without a row is an exception to `task-execution`'s *Transcripts and
-outcomes are captured to the state branch*.
+run ends* gives it. A run SHALL write no row where the process stopped its workers before the run
+posted, and may write none where its process died; what such a run cost is recorded nowhere. Either
+case is an exception to `task-execution`'s *Transcripts and outcomes are captured to the state
+branch* and `seat-budget`'s *Every invocation records which role spent from which seat*.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -853,6 +860,63 @@ its claim, though it may; that is an exception to that rule.
 - **WHEN** a stop on an item was lifted before a cycle handed on a mention there, and the item's
   repository is renamed while the run works, so that each comment's link changes but not its id
 - **THEN** the run's read just before posting does not count that stop, and the run posts its reply
+
+### Requirement: A label taken off holds an answer only where a run was at work
+
+`work-claiming`'s *On GitHub, a label removed by anyone but the Igor is a stop* counts only a
+removal while a run of the Igor is at work. For a mention, a run SHALL count as at work on its item
+while a claim there counts as held or an answer-only run is under way, and any other removal SHALL
+NOT put the mention on hold. A
+removal between the read that led to an answer-only run and the end of that run SHALL stop its answer,
+and SHALL hold the item's other mentions, as any stop does.
+
+#### Scenario: A label taken off while no run is at work holds no mention
+
+- **WHEN** a person adds the Igor's label to an issue and takes it off before any run claims the
+  issue, and someone with write access then mentions the Igor there
+- **THEN** the mention is answered without waiting out a cooldown
+
+#### Scenario: A label taken off during an answer holds the item's other mentions
+
+- **WHEN** an answer-only run is under way on an item that no run has claimed, a person takes the
+  Igor's label off the item, and someone with write access then mentions the Igor there again
+- **THEN** the run posts nothing, and the second mention is held until the cooldown after the removal
+  ends or something else lifts the stop
+
+### Requirement: The item shows whether a run had claimed it when its label was taken off
+
+The mentions source SHALL read from the item itself whether a run held a claim when the Igor's label
+was taken off. A claim SHALL count as held from when the Igor put its label on or posted its claim
+message, until the Igor took the label off or posted a stop receipt. Where nothing on the item marks
+a claim's end, as after a run that updated the Igor's pull request and left a person's label on, the
+claim SHALL still count as held: that can hold an answer for a cooldown, but misses no stop.
+
+#### Scenario: A label taken off during a claiming run holds a mention
+
+- **WHEN** a person takes the Igor's label off an issue that a run of the Igor has claimed, and someone
+  with write access then mentions the Igor there
+- **THEN** the mention is held for the stop, even if the run never posts its stop receipt
+
+#### Scenario: A label left on by a finished update holds a mention once taken off
+
+- **WHEN** a run that updated the Igor's pull request for an issue has ended, the label that a person
+  had added to the issue is still there, a person then takes that label off, and someone with write
+  access mentions the Igor there
+- **THEN** the mention is held for the cooldown, since nothing on the issue shows that the run had ended
+
+### Requirement: The serving process remembers when its answer-only runs were at work
+
+An answer-only run leaves no claim on its item, so the process that serves the role SHALL keep in
+memory, for each such run, its item and when the run ended by the tracker's clock. A restarted
+process has lost that. So where the item shows no claim held when the label was taken off, a removal
+during an answer SHALL hold no other mention once the process has restarted.
+
+#### Scenario: A restarted process holds no mention for a label taken off during an answer
+
+- **WHEN** a person takes the Igor's label off an item while an answer-only run is under way there and
+  no run has claimed the item, the serving process then restarts, and someone with write access
+  mentions the Igor there before the cooldown ends
+- **THEN** that mention is answered without waiting out the cooldown
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 

@@ -98,7 +98,7 @@ export async function answerMention(
   options: AnswerOptions,
 ): Promise<MentionMark['state'] | 'taken'> {
   const mention = handed.candidate.requester
-  if (!runs.begin(mention.id)) return 'taken'
+  if (!runs.begin(mention, handed.discussion)) return 'taken'
   let state: MentionMark['state'] = 'waiting'
   try {
     const worked = await work(handed, options)
@@ -113,7 +113,8 @@ export async function answerMention(
   } catch (error) {
     options.notice(error)
   } finally {
-    runs.end(mention.id, state)
+    const at = await Promise.resolve().then(() => options.surface().time()).catch(() => new Date().toISOString())
+    runs.end(mention.id, state, at)
   }
   return state
 }
@@ -151,7 +152,8 @@ async function finish({ candidate, discussion }: HandedOn, options: AnswerOption
   const since = ended()
   if (since?.by === 'process') return since
   // This Igor's own receipt, its comment that it saw a stop, is no new stop: it can be posted after the
-  // cycle read the item, for a stop that the cycle saw.
+  // cycle read the item, for a stop that the cycle saw. Every entry in `removals` made since the cycle's
+  // read is a stop, since this run was at work.
   const known = new Set(stopsOn(discussion, identity).map((s) => s.key))
   const stop = stopsOn(now, identity).find((s) => !s.receipt && !known.has(s.key))
   if (stop !== undefined) {

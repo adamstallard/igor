@@ -83,7 +83,7 @@ const attribute = (text: string): string =>
  * the last line of a bot's comment counts: a person may paste a claim message, and a handoff may
  * quote one.
  */
-function announcesClaim(comment: Comment): boolean {
+export function announcesClaim(comment: Comment): boolean {
   if (comment.bot !== true) return false
   const last = comment.body.trimEnd().split('\n').at(-1)
   return last === CLAIM_MARKER || last === CATCH_UP_MARKER

@@ -471,12 +471,17 @@ export interface Mention extends MentionRef {
   accounts: Accounts
 }
 
-/** The removal of this Igor's label from an item by anyone but the Igor, which is a stop. */
+/** The removal of this Igor's label from an item by anyone but the Igor. It is a stop where a run of the Igor was at work. */
 export interface LabelRemoval {
   id: number
   at: string
   /** The login of whoever took the label off. Absent where the tracker no longer names that account. */
   by?: string
+  /**
+   * Set where the item shows that no run of this Igor held a claim on it then. A run that answers a
+   * mention takes no claim, so one may still have been at work.
+   */
+  unclaimed?: true
 }
 
 /** Everything said on an item. */
