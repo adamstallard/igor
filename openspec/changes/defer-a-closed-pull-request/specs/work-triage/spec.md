@@ -533,10 +533,11 @@ seconds earlier.
   the item, its pull request is reopened and closed again
 - **THEN** the Igor starts no work on the item, and asks about the second close
 
-### Requirement: The question waits for somebody else's pull request
+### Requirement: The question about a closed pull request waits while another is open
 
-While somebody else's pull request for the item is open, the Igor SHALL NOT post its question about a
-closed pull request there, because the open one may settle the item.
+While any pull request for an item is open, the Igor SHALL NOT post on the item its question about a
+closed pull request, because the open one may be merged and finish the item. The open one may be
+somebody else's, or an older one of the Igor's own that somebody has reopened.
 
 #### Scenario: A close waits while somebody else's pull request is open
 
@@ -544,6 +545,12 @@ closed pull request there, because the open one may settle the item.
   request, and that pull request is later closed without merging, with the item still open
 - **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
   closed
+
+#### Scenario: A close waits while an older pull request is open again
+
+- **WHEN** the Igor's second pull request for an item is closed without merging, and before the Igor
+  asks about that close, somebody reopens the Igor's first one, which was closed earlier
+- **THEN** the Igor doesn't ask about the second pull request's close while the first is open
 
 ### Requirement: No question while the Igor's own run is at work
 

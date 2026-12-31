@@ -260,6 +260,20 @@ describe('a pull request of the Igor’s that was closed without being merged', 
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
   })
 
+  // @scenario work-triage: A close waits while an older pull request is open again
+  it('is not asked about while an older pull request of the Igor’s for the item is open again', async () => {
+    const { issue, pull } = await asked()
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    g.reopen(pull)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+    g.close(pull)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 2, triaged: 1, worked: 1 })
+  })
+
   // @scenario work-triage: Two cycles at once may each ask
   it('may be asked about by two cycles at once, and then by no later one', async () => {
     const { issue } = g.closed()
