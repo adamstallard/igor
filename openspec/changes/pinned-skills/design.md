@@ -336,7 +336,7 @@ rest.
 11. Merged into decision 1.
 12. **`skills_dir` is not configured in lore: Igor uses `/opt/igor/skills`, where the deployment
     guide installs the plugin, and `IGOR_SKILLS_DIR` in the server's environment overrides it.**
-    No lore file has a `skills_dir` key. Once #171's code is built, which decision 30 puts first,
+    No lore file has a `skills_dir` key. Once #171's code is built, which decision 30 puts before this change's,
     the parsers that refuse unknown keys are those of `igor.config.yaml`, role files and seat files
     (#171 replaces budget files with seat files), so the spec has those three refuse `skills_dir`,
     with the error any unknown key gets. A `skills_dir` key in any other lore file has no effect: Igor
@@ -425,13 +425,12 @@ rest.
     run loads the person's skills*); writing a `plugin.json` into the
     person's install; and passing `--plugin-dir` to a directory that does not exist, whose
     handling by `claude -p` is unmeasured.
-21. **Some citations come into force after this change archives.** This change cites #171's *A
-    spend with no seat behind it is not made*, #82's *A process that refuses to start exits with
-    status 78*, and #153's prose pass and bug hunt. The three changes just named archive after this change, so each
+21. **Some cited requirements come into force only after this change archives.** This change cites #82's *A process that refuses to start exits with
+    status 78*, and #153's prose pass and bug hunt. The two changes just named archive after this change, so each
     requirement cited from them comes into force only when the change that states it archives. Issue
     [#204](https://github.com/adamstallard/igor/issues/204) lists the citations of later changes
-    that Adam has allowed, and these are among them. #143 and #217 archive
-    before this change, so the requirements cited from #143 (decision 32) and #217 (decision 29) are in force
+    that Adam has allowed, and the citations of #82 and #153 are among them. #143, #171, #175 and #217 archive
+    before this change, so the requirements cited from #143 (decision 32), #171 (decision 17), #175 and #217 (decision 29) are in force
     by the time this change archives.
 22. **In same-user mode the worker is not isolated from the person Igor runs as.** This is a
     Constraint in the decision record (`openspec/specs/pinned-skills/decisions.md`): the worker
@@ -475,9 +474,9 @@ rest.
 
     Where no seat may be probed at start, the check does not wait for one; it spends the seat the
     budget gate chooses. No seat may be probed in two cases: no seat is due a probe, or a rule of
-    #143 keeps every seat that is due one from being probed yet. Such a rule is the hourly limit,
+    #143 or #171 keeps every seat that is due one from being probed yet. Such a rule of #143's is the hourly limit,
     for up to an hour; the back-off, for up to five hours after a probe that received no
-    `rate_limit_event`; or the skip of a seat spending extra usage.
+    `rate_limit_event`; or the skip of a seat spending extra usage. #171's rule keeps out a seat whose file Igor cannot use.
 
     The gate may have no seat to spend either. An example is a deployment whose single seat keeps a
     reserve, has no reading, and may not be probed yet: the gate draws on a seat that keeps a
@@ -486,24 +485,20 @@ rest.
     the gate allows one. If that check fails, the running process exits with status 78 then.
 
     Under `igor run`, which makes no probe (#171), the check spends the run's implicit local seat,
-    the one seat `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. This change
-    states how the check is charged, and #171's *A spend with no seat behind it is not made* cites
-    it.
+    the one seat `igor run` makes from the token in `IGOR_RUN_TOKEN`, through the gate. Both ways
+    of charging the check satisfy #171's *A spend with no seat behind it is not made*.
 29. **Igor redacts the session log's copy as it copies it**, with `redact`,
     the function #217 (`redact-state-branch`) builds for its *Credential redaction replaces
     every credential the Igor knows*. Why the copy is redacted is the decision record's Rationale
     for *The worker's session log outlives the reset*. *Rejected:* keeping no copy, which loses the
     record decision 26 keeps.
-30. **#171's code is built before this change's**, although this change archives
-    before #171 does. The two orders can differ because archiving moves only a change's requirements
-    into `openspec/specs/`. Five changes' code is built in this order, after #143's (decision 32):
+30. **#171 is built and archives before this change.** The code of #143 (decision 32) comes first, then the code of these five, in this order:
     #217 (`redact-state-branch`), #113 (`check-a-lore-repository`, whose `igor doctor` #171 adds
     checks to), #171, #175, then this change, which is #174. #171's code comes before this change's
     because this change's reset and startup check assume #171's rule that every call spends a
     seat. The seat-budget code this change's code meets is then #171's, under which every model
     call spends a seat's token. An organization with no seats then makes no model call until it
-    adds one, and never runs on the login stored on the host, which today's in-force
-    `seat-budget` allows.
+    adds one, and never runs on the login stored on the host.
 31. **The reset runs before each model step, not between a step's own calls.** A model step can
     make two calls: under #153's decision 40, the step that writes a post writes its reader goals
     in a first turn, and Igor then resumes that session with `claude -p --resume`. A reset between
@@ -916,13 +911,6 @@ Each item names its owner. "This change" means this change's authors.
   only `/var/lib/igor-worker-<role>`, the home of #242's first slot. Under `igor run`, each run has
   one home (decision 23), so a change that lets one run work several items at once needs a home per
   worker (that change).
-- **The ambient login in the specs in force until #171 archives** (#171). Nothing about it is
-  undecided; it is listed so a reader of the specs in force (`openspec/specs/`) knows they allow
-  it. The in-force
-  `seat-budget` lets a seat name no token and run on the login stored on the host, which
-  decision 17 forbids. #171's code is built first (decision 30), and under this change no call
-  runs without a seat, since the startup check spends a seat it probes or one the gate names
-  (decision 28) and every other call comes after it.
 - **Which home a reply's step runs in** (#153). Under #153, the step that writes a post where no
   worker ran first, such as a reply to a mention, has a resumed call; which home it runs in is
   #153's to say, and this change's reset applies wherever that is the worker's home.

@@ -76,9 +76,9 @@ every call, so they live in one place, `pinned-skills`.
   editing hook in a worker's session, and needs prose's `sign` to take `--goals-file`, as `check`
   already does. Shared-skills #27 added that option to `sign` and merged on 2026-10-21, so the
   pinned commit must be at or after that merge (task 0.2).
-- **#171** (`seat-files`) archives after this change. Its code is still built before this change's,
+- **#171** (`seat-files`) is built and archives before this change,
   because this change's reset and startup check assume #171's rule that every call spends a seat
-  (decision 30). Decision 17 rests on it (design.md's *Open Questions*, the ambient login).
+  (decision 30). Decision 17, that the reset keeps no stored login, rests on that rule.
 - **#150, #153 and #140** add model steps after the worker (#150, #153) and runs that only answer a
   mention (#140). The code that starts each of them calls one function of this change, which returns
   the conventions as prompt text. The exceptions are #150's consistency read and #153's cold read,
