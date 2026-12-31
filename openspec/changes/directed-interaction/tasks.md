@@ -208,8 +208,11 @@
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
       cannot add permissions or hooks that run commands with the seat's token. A person may push
       to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
-      costs only an answer that runs no commands. A pull request holding more than the 250 commits GitHub's commit listing returns is
-      untrusted, since the commits past them go unread. A commit is untrusted
+      costs only an answer that runs no commands. Judge every commit the checked-out head holds that is
+      not on the default branch, so that a base branch's commits are judged with the pull request's own:
+      read every page of GitHub's `compare/<tip of the default branch>...<head>`. Run no commands where
+      that gives fewer commits than its `total_commits`, or where `total_commits` is 10,000, the most
+      GitHub counts. A commit is untrusted
       where its REST `author` or its `committer` is neither the role's own App nor an account a
       permission read (2.0) shows to have write access, a failed read counting as no access. Where
       the committer is `web-flow`, GitHub's own account, the author must still pass that test, but the

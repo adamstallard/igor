@@ -519,8 +519,9 @@ export interface MentionSurface {
   mayWrite(repo: string, login: string): Promise<boolean>
   /**
    * Whether commands may run on `head`, the commit checked out from the pull request. They may where
-   * the pull request is not from a fork and every commit in it is trusted, as the spec's *Which commits
-   * an answer trusts* says. False where any part of that could not be read.
+   * the pull request is not from a fork, and every commit `head` holds that is not on the default
+   * branch is trusted, as the spec's *Which commits an answer trusts* says. False where any part of
+   * that could not be read.
    */
   trusts(ref: Pick<MentionRef, 'repo' | 'native'>, head: string): Promise<boolean>
   /**

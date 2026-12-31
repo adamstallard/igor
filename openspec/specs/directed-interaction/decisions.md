@@ -77,6 +77,9 @@
   names `web-flow` as committer of every commit the App makes through the Git Data API, which is
   how the Igor publishes, so a commit the App authored and `web-flow` committed counts as the
   App's.
+  Every commit the head holds beyond the default branch is judged, not only the pull request's own,
+  because the checkout holds the base branch's commits too, and commands run on all of it. The
+  default branch's commits are not judged, because the role's other work already runs commands on them.
   A commit made on GitHub's website, such as an "Update branch" merge, also names `web-flow` as
   committer. It is judged by its author where GitHub's signature on it is valid, so that such a
   merge by somebody with write access doesn't stop the commands. The signature shows that GitHub made
@@ -95,6 +98,7 @@
   would keep answers from running commands wherever people don't sign.
   Evidence: GitHub uses the email address in a commit's header to link the commit to an account, [GitHub docs](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/troubleshooting-commits/why-are-my-commits-linked-to-the-wrong-user)
   Evidence: on 2026-12-30 GitHub's REST listing of a pull request's commits gave "Update branch" merges as authored by the person, committed by `web-flow` and validly signed; for a commit somebody else had written `web-flow` into, it reported no signature. On 2026-12-19 a permission read of `web-flow` gave `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
+  Evidence: on 2026-12-30 GitHub's listing of the commits of a pull request based on another branch left out that branch's commits, and comparing the default branch with that pull request's head gave them too; of three longer comparisons, one gave all its 8,783 commits and the other two ended at exactly 10,000, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: on 2026-12-30 commits that Copilot and v0 made for a person were authored by the person, committed by `web-flow` and validly signed, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
