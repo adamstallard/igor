@@ -604,6 +604,27 @@ run ends* gives the mention. A run whose process died or stopped its workers may
 - **THEN** the run's row names the mention and records the mention answered
 - **AND** spend attribution counts the run once, from that row
 
+### Requirement: A stopped answer's row says who stopped it and when
+
+Where a stop on its item (`work-claiming`) ends an answer-only run, the run's row SHALL record the
+login of the account that made the stop, and the time of the stop: when its comment was posted, or
+when the Igor's label was taken off. If the tracker no longer names that account, the row SHALL
+leave out the login. Where somebody edits a comment into a stop, the time of the stop is still when
+the comment was posted, on the row and for the role's cooldown after a stop.
+
+#### Scenario: A stopped answer's row names who stopped it
+
+- **WHEN** a person stops the Igor on an item, by a comment or by taking the Igor's label off, while
+  an answer-only run is under way there, and the run finds the stop when it reads the item just
+  before posting
+- **THEN** the run's row records that person's login and the time of the stop
+
+#### Scenario: A stop by a deleted account is recorded by its time
+
+- **WHEN** an answer-only run is ended by a stop on its item, and the tracker no longer names the
+  account that made the stop
+- **THEN** the run's row records the time of the stop and no login
+
 ### Requirement: How an answer-only run ends
 
 What ended an answer-only run SHALL decide what it posts and its mention's state:

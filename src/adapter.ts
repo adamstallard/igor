@@ -475,6 +475,8 @@ export interface Mention extends MentionRef {
 export interface LabelRemoval {
   id: number
   at: string
+  /** The login of whoever took the label off. Absent where the tracker no longer names that account. */
+  by?: string
 }
 
 /** Everything said on an item. */

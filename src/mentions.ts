@@ -130,6 +130,8 @@ export interface Stop {
   /** What tells it from every other stop on the item. */
   key: string
   at: string
+  /** The login of whoever made it. Absent where the tracker no longer names that account. */
+  by?: string
   /** Set on this Igor's own receipt for a stop. */
   receipt?: true
 }
@@ -144,11 +146,11 @@ const commentKey = (comment: Comment): string => comment.link ?? `${comment.at} 
 export function stopsOn(discussion: Discussion, identity: string): Stop[] {
   const said = discussion.comments
     .flatMap((c): Stop[] => {
-      const stop = { key: commentKey(c), at: c.at }
+      const stop = { key: commentKey(c), at: c.at, ...(c.author === '' ? {} : { by: c.author }) }
       if (c.author === identity && c.body.includes(STOPPED_MARKER)) return [{ ...stop, receipt: true }]
       return isStop(c.body, identity, c.accounts) ? [stop] : []
     })
-  const removed = discussion.removals.map((r) => ({ key: `event ${r.id}`, at: r.at }))
+  const removed = discussion.removals.map(({ id, ...made }) => ({ key: `event ${id}`, ...made }))
   return [...said, ...removed].sort((a, b) => instant(a.at) - instant(b.at))
 }
 

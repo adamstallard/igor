@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
 import {
-  AMBIENT_TOKENS, credentialCure, credentialFingerprint, type MentionMark, resolveToken, type TokenSource, type Window,
+  AMBIENT_TOKENS, credentialCure, credentialFingerprint, type MentionMark, resolveToken, type StopMark, type TokenSource,
+  type Window,
 } from './budget.js'
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
@@ -146,6 +147,7 @@ export interface ExecutionResult {
   mention?: MentionMark
   /** Set where someone stopped this Igor on the item during the run, so that its reply was not posted. */
   stopped?: true
+  stop?: StopMark
   reason: string
 }
 
@@ -2269,6 +2271,7 @@ export async function recordExecution(
       ...(result.workerless === true ? { workerless: true } : {}),
       ...(result.mention === undefined ? {} : { mention: result.mention }),
       ...(result.stopped === undefined ? {} : { stopped: true }),
+      ...(result.stop === undefined ? {} : { stop: result.stop }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },

@@ -121,7 +121,7 @@ export async function answerMention(
 interface Finished {
   state: MentionMark['state']
   by?: Ended
-  row: Pick<ExecutionResult, 'outcome' | 'reason' | 'stopped'>
+  row: Pick<ExecutionResult, 'outcome' | 'reason' | 'stopped' | 'stop'>
 }
 
 /** Posts the reply the run owes, if any, and says what became of the mention. */
@@ -148,8 +148,16 @@ async function finish({ candidate, discussion }: HandedOn, options: AnswerOption
   // This Igor's own receipt, its comment that it saw a stop, is no new stop: it can be posted after the
   // cycle read the item, for a stop that the cycle saw.
   const known = new Set(stopsOn(discussion, identity).map((s) => s.key))
-  if (stopsOn(now, identity).some((s) => !s.receipt && !known.has(s.key))) {
-    return { state: 'answered', row: { outcome: 'refused', stopped: true, reason: 'someone stopped this Igor on the item before the reply' } }
+  const stop = stopsOn(now, identity).find((s) => !s.receipt && !known.has(s.key))
+  if (stop !== undefined) {
+    const { by, at } = stop
+    return {
+      state: 'answered',
+      row: {
+        outcome: 'refused', stopped: true, stop: { ...(by === undefined ? {} : { by }), at },
+        reason: 'someone stopped this Igor on the item before the reply',
+      },
+    }
   }
   // Check once more whether the run was ended from outside: the read above takes time, and a process
   // that no longer serves the role must post nothing.

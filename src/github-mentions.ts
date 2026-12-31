@@ -376,7 +376,9 @@ export class GitHubMentions implements MentionSurface {
       item: candidateFrom(repo, item.raw),
       // The sort is stable, so comments of one kind posted in one second keep the order GitHub gave them.
       comments: said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-      removals: theirs.filter((e) => e.event === 'unlabeled').map((e) => ({ id: e.id, at: e.created_at })),
+      removals: theirs.filter((e) => e.event === 'unlabeled').map((e) => ({
+        id: e.id, at: e.created_at, ...(e.actor === null ? {} : { by: e.actor.login }),
+      })),
       handedOver: theirs.filter((e) => e.event === 'labeled').map((e) => e.created_at),
     }
   }

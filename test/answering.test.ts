@@ -217,15 +217,25 @@ describe('an answer', () => {
 
 describe('a stop', () => {
   // @scenario directed-interaction: A stop said before the answer is posted
+  // @scenario directed-interaction: A stopped answer's row names who stopped it
+  it.each([
+    ['a comment', (a: Answer) => void a.w.say(a.item, '@igor-backend stop', { author: 'dana' })],
+    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso(), by: 'dana' })],
+  ])('said while the run works keeps the answer from being posted: %s', async (_name, stop) => {
+    const a = await Answer.handedOn()
+    let at = ''
+    expect(await a.run(() => { a.w.now += 5000; at = a.w.iso(); stop(a); a.w.now += 5000; return SAID })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows[0]).toMatchObject({ stopped: true, stop: { by: 'dana', at }, mention: { state: 'answered' } })
+  })
+
   // @scenario directed-interaction: A stopped request is not run again
   it.each([
     ['a comment', (a: Answer) => void a.w.say(a.item, '@igor-backend stop')],
-    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso() } as never)],
-  ])('said while the run works keeps the answer from being posted: %s', async (_name, stop) => {
+    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso() })],
+  ])('keeps the mention from being handed on again a day later: %s', async (_name, stop) => {
     const a = await Answer.handedOn()
-    expect(await a.run(() => { stop(a); return SAID })).toBe('answered')
-    expect(a.w.posts).toEqual([])
-    expect(a.rows[0]).toMatchObject({ stopped: true, mention: { state: 'answered' } })
+    await a.run(() => { stop(a); return SAID })
     expect(await a.again(24 * 60)).toBe(false)
   })
 
@@ -273,6 +283,27 @@ describe('a stop', () => {
     expect((await a.w.cycle(60)).report.released).toMatchObject([{ link: a.mention.link }])
     expect(a.w.posts).toEqual([])
     expect(a.w.waiting).toEqual([])
+  })
+
+  it('is recorded as the earliest of those new since the cycle\'s read', async () => {
+    const a = await Answer.handedOn({ before: (w, item) => { w.say(item, '@igor-backend stop', { author: 'old' }); w.now += 2 * HOUR } })
+    let at = ''
+    await a.run(() => {
+      a.w.now += 1000
+      at = a.w.iso()
+      a.w.say(a.item, '@igor-backend stop', { author: 'dana' })
+      a.w.now += 1000
+      a.w.say(a.item, '@igor-backend stop', { author: 'lee' })
+      return SAID
+    })
+    expect(a.rows[0]!.stop).toEqual({ by: 'dana', at })
+  })
+
+  // @scenario directed-interaction: A stop by a deleted account is recorded by its time
+  it('by an account that the tracker no longer names is recorded with its time alone', async () => {
+    const a = await Answer.handedOn()
+    await a.run(() => { a.w.say(a.item, '@igor-backend stop', { author: '' }); return SAID })
+    expect(a.rows[0]!.stop).toEqual({ at: a.w.iso() })
   })
 
   it('said while a run fails keeps its failure reply from being posted', async () => {

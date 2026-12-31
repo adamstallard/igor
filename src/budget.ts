@@ -280,6 +280,15 @@ export interface SpendRecord {
   mention?: MentionMark
   /** On a run that a stop ended. */
   stopped?: boolean
+  stop?: StopMark
+}
+
+/** On the row of a run started to answer a mention: the stop on the item that ended the run before it could post. */
+export interface StopMark {
+  /** The login of whoever made the stop. Absent where the tracker no longer names that account. */
+  by?: string
+  /** When the stop's comment was posted, or this Igor's label taken off, by the tracker's clock. */
+  at: string
 }
 
 /** What a row of `executions.ndjson` says of a mention. It holds none of the mention's words. */

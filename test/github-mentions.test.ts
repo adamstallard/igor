@@ -338,7 +338,8 @@ describe('what is said on an item', () => {
       event(5, 'unlabeled', null), event(1, 'labeled', DANA), event(2, 'unlabeled', DANA), event(3, 'labeled', ME),
       event(4, 'unlabeled', ME), event(6, 'unlabeled', DANA, 'bug'),
     ])
-    expect(await reader().discussion(on)).toMatchObject({ removals: [{ id: 2, at: T('10:02') }, { id: 5, at: T('10:05') }], handedOver: [T('10:01')] })
+    expect(await reader().discussion(on)).toMatchObject({ handedOver: [T('10:01')] })
+    expect((await reader().discussion(on)).removals).toEqual([{ id: 2, at: T('10:02'), by: 'dana' }, { id: 5, at: T('10:05') }])
   })
 
   it('gives a pull request as a candidate, with the issues it closes', async () => {

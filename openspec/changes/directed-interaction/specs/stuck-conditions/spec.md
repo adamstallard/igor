@@ -37,7 +37,8 @@ condition* says how such a run's fault counts toward a condition.
 
 - **WHEN** a condition about an unset seat token stops every seat a role could answer on, and
   someone with write access mentions the Igor
-- **THEN** no answer-only run starts for the mention while the condition is open
+- **THEN** while the condition is open, no answer-only run starts for the mention, unless that
+  run is the condition's probe
 
 #### Scenario: A condition on the whole Igor stops an answer-only run
 

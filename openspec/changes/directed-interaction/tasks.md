@@ -346,7 +346,8 @@
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
       it. On such
       a stop, post nothing and have the run's row record the mention answered, since the stop tells
-      the Igor to leave the item's work, answering included. Also mark that row as ended by a stop: `stuck-conditions`' *A run row
+      the Igor to leave the item's work, answering included. Record on that row who made the stop and when
+      (*A stopped answer's row says who stopped it and when*). Also mark on that row that a stop ended the run, so that the run changes no condition's count: `stuck-conditions`' *A run row
       marked as ended by a stop counts as nothing* requires the mark for a person's stop too. Where that read fails, post nothing
       and have the row record the mention waiting. A run that failed because its seat's budget ran out,
       one whose worker was ended because its seat's file was removed,
