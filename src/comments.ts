@@ -13,17 +13,16 @@ export interface Thread {
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
-  /** Entries of `comments` that get room before every other, the newest of them first. */
+  /** Entries of `comments` that take their part of `COMMENT_ROOM` before every other, the newest of them first. */
   first?: readonly Comment[]
   /** What is left of `COMMENT_ROOM`, where the prompt has already spent part of it. */
   room?: number
   /**
-   * The entries of `comments` after the handoff whose authors can't answer it, or whose access could not
-   * be read. Triage's prompt leaves these out. A bot can't answer, but where another Igor asks why its own
-   * pull request was closed, that question is kept out of this list, so that triage sees what a later
-   * reply may be to. Where `handoff` is absent, no comment marks the start: the list then holds what was
-   * said since the item was handed back, or since the pull request whose close answers are counted from
-   * was closed.
+   * The comments that triage's prompt leaves out: those after the handoff by an author who can't answer
+   * it, as no bot can, or whose write access could not be read. An Igor is a bot, but its question about
+   * its closed pull request is not listed here, whichever Igor asked, so triage is shown it. A later
+   * reply may be to that question. Where `handoff` is absent, the list runs from the time of the handoff
+   * or of the close, whichever `threadOf` counts answers from.
    */
   cannotAnswer?: readonly Comment[]
 }
