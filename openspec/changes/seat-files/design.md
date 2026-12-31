@@ -483,11 +483,41 @@ apply at 351 files. At 3,101 files the filter missed a seat file that sorted aft
 files API's cap, is the likely value. Because of that cap, the workflow does not list files
 through the API either.
 
-Instead it fetches the pull request's commits as git data and compares trees:
-`git diff --name-only --no-renames -z <base>...<head> -- seats/`. On a push it compares the head
-before the push with the head after it instead, so the comment names what that push changed.
-Where the earlier head cannot be fetched, as after some force-pushes, it falls back to the base,
-which may mention an owner whose file that push left alone. The fetch takes trees and
+Instead it fetches the pull request's commits as git data and compares trees under `seats/`. The
+pull request changes a seat file where its head differs from at least one of the newest commits that
+the head shares with its base branch (`git merge-base --all`). Two branches that have merged each
+other can share several. *Rejected:* comparing with the one commit that git picks by date. Where that
+commit holds an old copy of a seat file, a pull request that puts the old copy back shows no change.
+A head that shares no commit with its base branch is compared with that branch's newest commit.
+
+Of those files, a push counts as changing the ones that differ between the head before it and the
+head after it, and the ones that the pull request did not change before it. *Rejected:* leaving out
+the second kind. A push could then change what the pull request does to a seat file with no mention
+and a passing run:
+
+- The default branch changes `seats/bob.yaml`, and a push merges that change but keeps the old copy.
+- An earlier pull request sets `seats/bob.yaml` to any content in one commit, undoes it in the next,
+  and is merged. A second pull request's branch starts from the first of those commits, and a push
+  merges the default branch but keeps the planted copy.
+
+Both choices err toward an extra mention: comparing with several commits can count a file whose
+copies differ only between those commits. So does a push whose earlier head cannot be fetched, as
+after some force-pushes. It counts as changing every seat file the pull request changes, even one
+it left alone.
+
+Two changes still pass without a mention, since the workflow runs only for a pull request's own
+events and looks only at the event that started it:
+
+- **The base branch takes in a commit that the pull request starts from.** Bob's pull request changes
+  `seats/bob.yaml`. A second pull request starts from Bob's commit and puts the old copy back, so it
+  shows no change to the file. Once Bob's is merged with a merge commit, the second one undoes his
+  change. No run starts then, and a later push that leaves the file alone doesn't count, because the
+  pull request already changed the file before it.
+- **A run fails, for example because GitHub answered with an error, and the next push leaves the
+  file alone.** The failed run stays red on the commit before that push, and nobody is mentioned
+  until someone reruns it.
+
+The fetch takes trees and
 commits only (`--filter=blob:none`), with no checkout, so no file of the pull request is written
 to disk, and git runs no hook or filter from it. Running on every pull request costs one such
 fetch per push; on a pull request with no seat file the job exits after the diff.
@@ -810,26 +840,3 @@ matter.
 **The check says whether the server's key matches the committed one.** A mismatched key fails
 silently: every token encrypted from then on is unreadable on the server, and nothing says so until
 each seat is reported unreadable in turn.
-
-## Open Questions
-
-**Should a push also count as changing a seat file that the pull request did not change before it?**
-*A push changes a seat file only where the pull request does* compares the pull request's head before
-the push with the head after it. Some pushes make a pull request change a seat file while those two
-heads hold the same copy, and the owner is then never mentioned, though every run passes:
-
-- The default branch's history can hold a copy of `seats/bob.yaml` with any content somebody chose:
-  an earlier pull request sets it in one commit, undoes it in the next, and is merged. A second pull
-  request's branch then starts from the first of those commits, and a push to it merges the newest
-  default branch but keeps the chosen copy.
-- The default branch changes `seats/bob.yaml`, and a push merges that change but keeps the old copy.
-
-A second gap needs no push. The requirement compares the head with one commit it shares with its base
-branch. Where two branches have merged each other, they can have several such commits, and git picks
-one by its date. If the picked commit holds an older copy of a seat file, a pull request that puts
-that older copy back shows no change to the file.
-
-The first gap closes if a push also counts as changing each seat file that the pull request changes
-now and did not change before the push. The second closes if a seat file counts as changed where it
-differs from any of the shared commits. The cost is an extra mention now and then. Until this is answered, the workflow
-follows the requirement as written.
