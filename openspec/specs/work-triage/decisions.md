@@ -79,6 +79,16 @@
   stays proceed or skip with no score, so the kind of work rides on the proceed.
   Evidence: triage's earlier stages, the universal skips and the lane predicates, read an item's fields, and its outcome is binary with no confidence score, [work-triage spec](spec.md)
 
+- **Rationale: A failed run's handoff does not hold a new mention.**
+  When a run for a mention on the Igor's pull request fails, it posts its handoff on the issue, and
+  a reply on the pull request that says to mention the Igor again once the problem is fixed. If the
+  handoff then held the new mention, that mention would get only an answer, and the reply would have
+  asked for something useless. Anyone with write access may post the new mention, as anyone with write
+  access may answer a handoff.
+  A run can also hand the issue back with a question that a person must settle. That handoff still holds
+  new mentions on the pull request, since the question was asked on the issue and is answered there.
+  Evidence: without this rule a comment on the pull request answers no handoff, since the code looks for an answer only in the issue's own comments and edits, `catchUpStanding` and `answeredSince`, [src/answers.ts](../../../src/answers.ts)
+
 - **Rationale: A mention's candidate left untriaged waits by its id.**
   A mention's candidate can be left untriaged by the cap on a cycle's model calls, including one
   that shares its `updatedAt` with a candidate triage judged. The watermark can pass

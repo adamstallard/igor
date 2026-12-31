@@ -23,8 +23,8 @@ and the model stage SHALL judge whether the mention asks for work.
 
 #### Scenario: A request for work on a handed-back issue gets only an answer
 
-- **WHEN** the Igor opened a pull request for an issue and later handed the issue back, nobody has
-  replied on the issue since, and someone with write access asks the Igor, on the pull request, to
+- **WHEN** the Igor opened a pull request for an issue and later handed the issue back with a question, nobody
+  has replied on the issue since, and someone with write access asks the Igor, on the pull request, to
   fix it
 - **THEN** the deferral gate holds the issue, and the mention gets only an answer
 
@@ -80,6 +80,29 @@ Igor from updating it.
   label, the run that followed opened a pull request, and someone with write access chooses there an
   option the Igor offered
 - **THEN** the gate lets the mention's verdict through, and the Igor acts on the option
+
+### Requirement: A failed run's handoff does not hold a new mention
+
+Where a run doing work for a mention on the Igor's pull request handed the item back and replied there
+that it could not do the work, that handoff SHALL NOT hold a later mention on the same pull request by
+anyone with write access. For that mention the handoff counts as answered, because that reply asked for
+a new mention. This is an exception to *Only a later handoff holds a request on the Igor's pull request*,
+which still governs every other handoff.
+
+#### Scenario: A new mention after a failed run gets its work
+
+- **WHEN** a run for a mention on the Igor's pull request fails because the repository's rules refuse
+  its push, it hands the issue back and replies on the pull request that it could not do the work, nobody
+  replies on the issue, and someone with write access then
+  asks on that pull request for the change again
+- **THEN** the gate lets the new mention's verdict through, and a run does the work
+
+#### Scenario: A handoff that asks a question still holds a new mention
+
+- **WHEN** a run for a mention on the Igor's pull request hands the issue back because a person must
+  first choose between two designs, so its reply only links the handoff, nobody replies on the issue, and someone with write access then
+  mentions the Igor on that pull request, asking for a change
+- **THEN** the gate holds the issue, and the new mention gets only an answer
 
 ### Requirement: Skipping a request does not turn its item down
 

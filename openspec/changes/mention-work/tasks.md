@@ -32,7 +32,9 @@ below extend it, so build them after that task.
       the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on an
       item the gate holds gets only an answer. For every mention on the Igor's open pull request, use
       `catchUpStanding` (`src/answers.ts`) in place of the deferral gate's usual test: only an unanswered handoff posted after the pull request was opened holds the
-      item (*Only a later handoff holds a request on the Igor's pull request*). Give a mention on an issue that has an open pull request only an answer, without triage. That
+      item (*Only a later handoff holds a request on the Igor's pull request*). 1.5 has
+      the `Deferral` of a failed run's handoff hold the number of the pull request the run was asked on. Where that is
+      the mention's pull request, and the mention was created after the handoff's comment, let the mention past (*A failed run's handoff does not hold a new mention*). Test each scenario of both requirements. Give a mention on an issue that has an open pull request only an answer, without triage. That
       includes an issue whose open pull request is the Igor's own and can no longer merge. Triage lets
       discovery's copy of such an issue through, so that a run updates the pull request, but a mention's
       pickup of the issue would open a second pull request. Let a mention on the
@@ -129,6 +131,10 @@ below extend it, so build them after that task.
       ```
       I could not do this (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
+
+      Where a failed run replies with this text on the Igor's pull request, store that pull request's number in a
+      new field of the `Deferral` (`src/deferred.ts`) that records the run's handoff. Set the field for no other
+      handoff. 1.2 reads it.
 
       Fill `<what is stuck>` with `faultKind` (`src/conditions.ts`), as `answerMention` does. It gives the
       kind of blocker, never a cure key. For a refused command, whose key is `role:<name>:commands`,
@@ -343,7 +349,8 @@ below extend it, so build them after that task.
       on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
 - [ ] 5.1a Number a new question one higher than the highest number among the artifact's question records
       and the numbered questions in its description (*A question's number is used once on an artifact*).
-      Read both just before recording the question. Have each question record name its artifact
+      Read both just before recording the question. Have each question record name its artifact.
+      Test each scenario of that requirement
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone. Just before the push,
       once the commit exists, record the option: the artifact, the question's number, the option's

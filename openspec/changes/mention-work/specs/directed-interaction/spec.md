@@ -75,6 +75,11 @@ its URL record and any record that marks the mention unanswerable.
 - **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
 - **THEN** the Igor opens the new issue, and claims neither it nor the issue the mention is on
 
+#### Scenario: A filing writes no run row
+
+- **WHEN** a filing opens the issue a mention asked for and replies with its link
+- **THEN** the execution log holds the filing's intent and its URL record, and no run row for it
+
 ### Requirement: One filing at a time for a mention
 
 While a filing of its own for a mention is under way, the process SHALL start no other filing and no
@@ -645,6 +650,12 @@ chooses the option SHALL only answer the mention.
 - **THEN** the later run finds the record that the option was acted on, answers the mention, and
   pushes nothing
 
+#### Scenario: An option that could not be recorded is not pushed
+
+- **WHEN** a run acting on option b has its commit ready, and its write of the option's record to the
+  execution log fails
+- **THEN** the run does not push that commit
+
 #### Scenario: A second mention choosing the same option gets only an answer
 
 - **WHEN** the Igor pushed for option b of question 2, and another mention on the same pull request
@@ -679,9 +690,11 @@ run for the mention in that cycle, and SHALL check again in the next.
 
 #### Scenario: A failed try leaves the option open to a new mention
 
-- **WHEN** a run acting on option b fails before its push and replies that it could not do the work,
-  and the person mentions the Igor again, choosing option b
-- **THEN** a run for the new mention acts on option b
+- **WHEN** a run acting on option b fails before its push, hands the issue back and replies on the pull
+  request that it could not do the work, and someone with write access then mentions the Igor on that
+  pull request, choosing option b
+- **THEN** the handoff does not hold the new mention, as `work-triage`'s *A failed run's handoff does
+  not hold a new mention* says, and a run for the new mention acts on option b
 
 #### Scenario: A run stopped by a condition after its push leaves nothing to act on
 
@@ -988,6 +1001,12 @@ names one question.
 - **THEN** the new question is question 2
 - **AND** a reply writing `1b` names an option of the first question
 
+#### Scenario: A number that only the description holds is not reused
+
+- **WHEN** the last question the Igor's records hold for its pull request is question 2, a person has written a
+  question numbered 4 into the description, and a run asks a new question
+- **THEN** the new question is question 5
+
 ### Requirement: A filing records its intent before it files
 
 Each time before it calls `createIssue`, a filing SHALL record a new intent: the mention, the
@@ -1163,6 +1182,12 @@ mark nothing, and the mention SHALL wait for a later cycle to finish the filing.
 - **THEN** the filing replies, linking the mention, that it could not file the issue and that the
   person may mention the Igor again once that is fixed
 - **AND** no later cycle files for the mention
+
+#### Scenario: A filing's failure reply names only the kind of blocker
+
+- **WHEN** GitHub refuses a filing's `createIssue` call because issues are turned off in the repository,
+  with an error message that names the call it refused
+- **THEN** the filing's reply says what kind of problem stopped it, and does not quote GitHub's message
 
 #### Scenario: A filing whose reply fails ends the wait
 
