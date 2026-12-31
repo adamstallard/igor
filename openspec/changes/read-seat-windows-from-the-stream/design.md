@@ -21,11 +21,6 @@ fact's entry says it does for now.
   captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
   recorded, including where the stream carries no event the parser can read, *A refusal no stream
   row records comes from the envelope* has the refusal recorded from the run's envelope.
-- **Whether a seat's reading counts its owner's own use** from other devices (task 1.7). The
-  provider's usage limits are per subscription, and the reserve line is designed on the reading
-  being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one
-  does, the line treats the reading as the whole seat's. If task 1.7 finds that it does not count
-  the owner's use, the line cannot see that use, and the reserve's design goes back to review.
 
 ## What the implementation settled where the spec left a choice
 

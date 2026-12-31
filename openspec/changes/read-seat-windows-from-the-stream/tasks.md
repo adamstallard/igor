@@ -57,11 +57,15 @@
       provider returned the usage to 0 early, holds the seat back, and a held seat is probed every
       hour (*A seat held by a reading is probed once an hour*). Closing the issue is the whole of
       this task: no doc is edited for it
-- [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
-      the owner's own session on another device, probe again, and record whether the second
-      reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
-      rate-limit event is recorded as a reading of the seat that paid* entry. If it did not rise,
-      the reserve line does not see the owner's use, and the reserve's design goes back to review
+- [x] 1.7 Check that a seat's reading counts its owner's own use: read a seat, have its owner use
+      the account under their own sign-in, and read it again. Done on 2026-12-31, on a Pro seat:
+      after the owner's chat at claude.ai in a browser, the session's usage had risen from 0% to 3%
+      of its limit and the week's from 0% to 1%. Apart from the two small calls that took the
+      readings, that chat was the only known use of the account in that time. So a reading counts
+      the owner's use, and that use brings a seat nearer its reserve line, past which Igor starts no
+      new work on it. The size of the rise was not checked against the account's usage page. Seat-budget's decision
+      record holds the measurement as Evidence on its *A worker run's rate-limit event is recorded
+      as a reading of the seat that paid* entry
 - [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
       Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner
