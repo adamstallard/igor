@@ -98,7 +98,6 @@ lore-store: Unquoted date accepted
 lore-store: Unrecognized scope rejected
 lore-store: Valid entry accepted
 lore-store: Validation reports every failure
-lore-store: What one command cannot finish is said out loud
 role-config: A claim names the role
 role-config: A lane constraint nobody reads is refused
 role-config: A role spanning two areas through one base
