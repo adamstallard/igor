@@ -101,7 +101,9 @@ below extend it, so build them after that task.
       `MentionMark` (`src/budget.ts`). `src/` takes every row with a `MentionMark` for a run that claims
       no item, and this run claims one. So give `MentionMark` a field that says the run claimed its item,
       and have `observes` (`src/conditions.ts`) treat a row with that field like the row
-      of any run that worked an item: the row counts toward a refused-command condition, and can clear one.
+      of any run that worked an item: for the role's conditions
+      `role:<name>:commands` and `role:<name>:allow` alike, the row counts toward the condition whose fault
+      the run met, and otherwise tells against the condition, as the row of any run that worked an item does.
       The run's item can also be a condition's probe, the one item that a stopped role takes to test whether the
       fault is gone. #228's code writes a log row of kind `probe` for that item before the run. Put the ids of
       the item's `probe` rows in the `probes` field of the run's row, as #228's `src/wiring.ts` does for any run
@@ -132,7 +134,9 @@ below extend it, so build them after that task.
       `replyTo` (`src/mentions.ts`). Where the run posts a handoff, the handoff is the reply: open it
       with the line `In reply to <the mention's link>`, the first line that `replyTo`
       writes, because `MentionsSource` counts only a comment that opens so as a reply. Don't pass the
-      handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A mention on the Igor's pull
+      handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A handoff that is a reply must
+      still notify nobody and never read as a stop or a go-ahead. So pass its text, all but its marks, through
+      `notifyingNobody` and `withoutCommands`, as `reply` in `src/github-mentions.ts` does, and test both. A mention on the Igor's pull
       request has its handoff on the issue, where `MentionsSource` doesn't look for a reply to it, so
       leave that line out of the handoff and reply on the pull request through `replyTo`, linking the
       handoff (*A run doing work replies where it was asked*). A failed run that replies says the following,
@@ -150,17 +154,25 @@ below extend it, so build them after that task.
       handoff. 1.2 reads it.
 
       Fill `<what is stuck>` with `faultKind` (`src/conditions.ts`), as `answerMention` does. It gives the
-      kind of blocker, never a cure key. For a refused command, whose key is `role:<name>:commands`,
-      `faultKind` returns `a run failed`. Have it return this text instead, which may be reworded as long as it says that the
-      role does not allow a command and does not name the command:
+      kind of blocker, never a cure key. For the keys `role:<name>:commands` and `role:<name>:allow`,
+      `faultKind` returns `a run failed`. Have it return the texts below instead. The text for `role:<name>:commands`, the key of a
+      condition about a refused command, may be reworded as long as it says that the role does not allow a command and does
+      not name the command:
 
       ```
       this Igor’s role does not allow a command that the work needs
       ```
 
+      The text for `role:<name>:allow`, the key of a condition about an `allow` with neither `draft-pr` nor `pr`, may be
+      reworded as long as it says that the role may not open a pull request and names no setting:
+
+      ```
+      this Igor’s role may not open the pull request that the work needs
+      ```
+
       When `answerMention` picks the fault to name, it skips each key that starts with `role:`. A run doing
       work must not skip them. Change the test
-      in `test/conditions.test.ts` that expects `a run failed` for `role:web:commands`.
+      in `test/conditions.test.ts` that expects `a run failed` for `role:web:commands`, and test `role:web:allow` beside it.
 - [ ] 1.5a Count a mention's failed tries before posting, for the table of 1.5. Read
       the run rows already in the execution log, and store no count: count each earlier row that names the
       mention and that 1.5's function for the table calls a failed try, and each failed try that a filing for the mention recorded (4.2c). Count a run that was a condition's
@@ -169,13 +181,13 @@ below extend it, so build them after that task.
       one that starts `I could not do this`. The line names the fault only by its kind. The rest of the
       handoff is for the role's operators, so it names cure keys, as in any handoff. Test each scenario of *How a run doing work ends*, *What counts as a problem on the Igor's side*, *Cut-offs and failed tries*, *A run doing work replies where it was asked* and *A failed run's handoff may ask for a new
       mention*
-- [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
-      role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
+- [ ] 1.6 While a condition on what the role may do as work (`role:<name>:commands` or
+      `role:<name>:allow`) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
       the pause reply unless `conversation_share` is 0 or, after the condition opened, it got the reply
       that it waits for the share. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer is
-      answered at once, without triage, since under `directed-interaction`'s task 3.3f a
-      refused-command condition neither holds back nor ends an answer-only run. A held mention keeps its verdict as 2.2 says
+      answered at once, without triage, since under `directed-interaction`'s task 3.3f such a
+      condition neither holds back nor ends an answer-only run. A held mention keeps its verdict as 2.2 says
 - [ ] 1.7 A go-ahead from someone with write access that mentions the Igor, lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. `MentionsSource` hands such a go-ahead on to triage as a mention, whether it finds the go-ahead by
       its watermark or, with no watermark, among the open items' comments. It hands on no other

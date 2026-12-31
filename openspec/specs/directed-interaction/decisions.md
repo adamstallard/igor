@@ -399,14 +399,16 @@
   a long review does not push out the issue's discussion. The prompt then holds at most 16,000
   characters of comments, where any other holds 8,000.
   Evidence: `item-comments`' scenario *Comments on a pull request are not the item's* keeps them out of a run's prompt, [#290](https://github.com/adamstallard/igor/pull/290)
-- **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
-  A mention held under a condition about a refused command is one that triage gives work other
-  than filing an issue. The run doing that work runs the role's commands, so it would meet the refused command again. It is held, and
-  can later serve as the condition's probe, the one run that tests whether the fault is cured. Filing starts no run and runs no command, so it cannot meet or test the
-  fault; a mention asking
+- **Rationale: A condition on the role's work holds no mention before triage.**
+  A mention held under a condition on what the role may do as work is one that triage gives work other
+  than filing an issue. The run doing that work runs the role's commands and publishes on a pull request, so it could meet the fault that
+  opened the condition. The mention is held, and its run can later serve as the condition's probe, the one run that tests whether the fault is cured. Filing starts no run, runs no command and opens no pull request, so it cannot meet or test
+  the fault; a mention asking
   for an issue to be filed is not held, and its issue is filed and the mention answered. Whether a mention gets
-  work is triage's verdict, so triage judges it before anything holds it.
-  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+  work is triage's verdict, so triage judges it before such a condition can hold it.
+  A held mention gets no pause reply at a `conversation_share` of 0, where the role answers no mention. Nor does it get one after
+  a reply about the share that was posted while the condition was already open, since its author already knows that it waits.
+  Evidence: the run of a held mention can test the fault, since `exercisedNothing` counts a run as no test only for one that started no worker or was refused its credential, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An edited mention is triaged again before its work.**
   A mention can wait days for a seat or a share, and its author can change what it asks for in that
   time. A run that acted on the old verdict could push the option that the mention's author had chosen
@@ -470,7 +472,7 @@
   stopped process only cuts a run off. A run whose seat runs out does leave a handoff, but
   the next run takes another seat with room, so a role with three nearly spent seats could use up
   three tries in one ordinary shortage; once no seat has room, the shortage holds the mention.
-  A condition's probe counts too. Without that, a mention whose every run is the probe of a refused-command condition
+  A failed run that was a condition's probe is a failed try too. Without that, a mention whose every run is the probe of a condition on what the role may do as work
   would wait for as long as the fault lasts, though three tries are meant to be enough for its author to hear of the fault. The reply changes nothing about the condition, which a later probe can still clear.
   Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
   Evidence: a run takes only a seat in the pool that has room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)

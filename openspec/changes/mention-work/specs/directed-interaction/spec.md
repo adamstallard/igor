@@ -219,7 +219,8 @@ requester's answers are bounded by spend* SHALL apply to it as to an answer-only
 Once triage gives a mention a pickup, the mention SHALL NOT be held because `conversation_share`
 is spent, or because its requester's part of that share, which `requester_share` sets, is spent.
 This is an exception to *A held mention is held for the highest-ranked of its causes*, which
-holds a mention for either. Every other cause that requirement lists still holds the mention.
+holds a mention for either. Every other cause it lists still does. If
+the pickup can't start, as when somebody else claimed the item, the answer given instead waits for the share.
 
 #### Scenario: A triaged pickup starts though the share is spent
 
@@ -626,8 +627,8 @@ starts ends with a reply*.
 ### Requirement: A failed run's handoff may ask for a new mention
 
 A run that failed at a mention's work, other than by handing the item back with a question for a person,
-SHALL say in its reply that the Igor could not do the work, name what is stuck only by its kind, and invite the person to mention
-the Igor again once that is fixed. A handoff that is the reply SHALL give that invitation even where it
+SHALL have in its reply a line that says the Igor could not do the work, names the kind of thing that is
+stuck and no more, and invites the person to mention the Igor again once that is fixed. A handoff that is the reply SHALL give that invitation even where it
 defers nothing, an exception to `graceful-handoff`'s *A handoff that defers its item says how to restart it*.
 
 #### Scenario: A refused command's last handoff asks for a new mention
@@ -872,12 +873,19 @@ author told why it waits as *A held mention is told why it waits, once for each 
 - **AND** the choice of option b is held back for a seat, with the reply giving the hour a seat is
   back
 
-### Requirement: Under a refused-command condition a mention is held only once triage gives it work
+### Requirement: A condition on the role's work holds no mention before triage
 
-A condition about a refused command SHALL NOT hold a mention that may get work until triage gives it
-work other than filing, an exception to *A held mention is held for the highest-ranked of its causes*.
-Once such a condition holds it, the mention SHALL get the pause reply, except as *When a
-refused-command hold gets no pause reply* says.
+An open `stuck-conditions` condition on what the role may do as work, such as a refused command or an `allow`
+with neither `draft-pr` nor `pr`, SHALL hold no mention before triage, and afterwards only one that triage gave
+work other than filing an issue, an exception to *A held mention is held for the highest-ranked of its causes*.
+A mention it holds SHALL get the pause reply, except as
+*When a condition on the role's work gives no pause reply* says.
+
+#### Scenario: A question is answered by a role that may not open a pull request
+
+- **WHEN** the condition `role:<name>:allow` stops the role, and someone with write access asks the Igor a
+  question on an open issue where the mention may get work
+- **THEN** triage judges the mention before anything holds it, gives it no work, and the Igor answers it
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -889,30 +897,31 @@ refused-command hold gets no pause reply* says.
 - **AND** only where triage gives the mention work is it held back, and the pause reply posted;
   otherwise it is answered
 
-#### Scenario: A mention held under a refused-command condition keeps its verdict
+#### Scenario: A mention held under a condition on the role's work keeps its verdict
 
-- **WHEN** triage gives a mention a pickup while a condition about a refused command stops the
+- **WHEN** triage gives a mention a pickup while a condition on what the role may do as work stops the
   role, so the mention is held, and a later cycle hands it on again while the condition holds
 - **THEN** it keeps its earlier verdict, from the execution log, no model call triages it again,
   and it stays held with no second pause reply
 
-### Requirement: When a refused-command hold gets no pause reply
+### Requirement: When a condition on the role's work gives no pause reply
 
-A mention that a condition about a refused command holds after triage gave it work SHALL get no pause
-reply where `conversation_share` is 0, or where its author was told, after the condition opened, that
-the mention waits for the share, so that one mention gets one waiting reply. This is an exception to *A
+Where *A condition on the role's work holds no mention before triage* has a mention
+held, the mention SHALL get no pause reply in two cases: `conversation_share` is 0, so the role answers no
+mention; or, after the condition opened, the mention already got the reply that it waits for the share. This is an exception to *A
 held mention is told why it waits, once for each cause*.
 
-#### Scenario: A role with no conversation share sends no pause reply under a refused-command condition
+#### Scenario: A role whose conversation share is 0 sends no pause reply when its work is held
 
-- **WHEN** a role's `conversation_share` is 0, a condition about a refused command stops it, and
+- **WHEN** a role's `conversation_share` is 0, a condition on what it may do as work stops it, and
   someone with write access asks the Igor to work an open issue, and triage gives the mention a pickup
 - **THEN** the mention is held with its verdict and gets no pause reply
 
 #### Scenario: A mention told it waits for the share gets no pause reply too
 
-- **WHEN** a condition about a refused command stops the role, a mention that may get work waits
-  untriaged with the share reply, and once the share has room triage gives it a pickup
+- **WHEN** a condition on what the role may do as work stops it, the Igor then replies to a
+  mention, which triage has not judged, that it waits for the share, and once the share has room triage gives
+  the mention a pickup
 - **THEN** the mention is held with its verdict, and gets no pause reply
 
 ### Requirement: A requested item records who asked and what they said
