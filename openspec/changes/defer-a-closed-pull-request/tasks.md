@@ -214,6 +214,18 @@
       its author could answer. For another Igor's close, both the marks and the list of comments
       left out ignore the close once a pull request for the item, that Igor's or this Igor's own,
       is merged after that close
+- [x] 2.12 *A bot's hand-over lifts no stop* and *A handoff after a bot's label names a person's
+      label*. Where a cycle claims an item because of its label, record in the cycle's candidate
+      whether a bot added that label. A bot's hand-over is claimed as a person's is, but its worker
+      is not told that a person gave it the item. Where a bot handed an item over after a stop, wait
+      until the cooldown has run out, or somebody comments a go-ahead, before starting work on it or
+      updating the Igor's pull request for it. Have `igor run --plan` list what bots handed over
+      apart from what people did. Where a bot's label started a run and its handoff defers the item,
+      end the handoff with the text below. A reviewer may reword it, the implementer may not:
+
+      ```
+      To have **<role>** try again, a person can add the `igor:<role>` label, after removing it if it is already there.
+      ```
 
 ## 3. Who answers a deferral
 
@@ -256,8 +268,8 @@
 - [x] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
 - [x] 3.4 In `composeHandoff` (`src/handoff.ts`), end the reason with this sentence where the handoff
-      defers the item and the run started neither from a person's label nor from `igor run --claim`,
-      which has a sentence of its own (3.6). **Post this text exactly;
+      defers the item and the run started neither from a label nor from `igor run --claim`. A run from
+      a bot's label (2.12) or that command (3.6) has a sentence of its own. **Post this text exactly;
       Adam's review may reword it, the implementer may not:**
 
       ```
@@ -272,8 +284,8 @@
         for any run that recorded one. A run that found nothing to do can hold such a key while its
         reason names none; the handoff of that run gets no new sentence.
       - **A failure that defers nothing never says "It will not retry".** The handoff says "It will
-        try again next cycle" where all three hold: the run did not start from a person's label, it
-        published nothing, and the message names no cure key. A run can hold a cure key and still
+        try again next cycle" where all three hold: the run started neither from a label nor from
+        `igor run --claim`, it published nothing, and the message names no cure key. A run can hold a cure key and still
         meet the third, when it fails on something else, such as releasing its claim, and the
         message names only that failure. Where one does not hold, the present wording stays, which
         already never says "It will not retry".
@@ -386,12 +398,12 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       search returns it
 - [x] 5.11 Where the handoff defers the item, it ends its reason with task 3.4's sentence, word for
       word, for each of these: a failed run and a run that found nothing to do, neither started from
-      a person's label; and a catch-up that could not resolve a conflict, once on an item with a
+      a label or from `igor run --claim`; and a catch-up that could not resolve a conflict, once on an item with a
       person's label and once without. The existing tests in `test/handoff.test.ts` and
       `test/loop.test.ts` that expect "It will not retry" all concern deferred items and
-      runs not started from a person's label; they expect task 3.4's sentence instead. A failure that
+      runs not started from a label; they expect task 3.4's sentence instead. A failure that
       defers nothing, publishes nothing and names no cure key says "It will try again next cycle",
-      where the run started neither from a person's label nor from `igor run --claim`. A run that
+      where the run started neither from a label nor from `igor run --claim`. A run that
       `igor run --claim` started ends its handoff's reason with task 3.6's sentence, word for word,
       for each kind of reason 3.6 lists, and holds neither task 3.4's sentence nor "It will try again
       next cycle"
@@ -399,7 +411,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       person's label, of a spent budget, of a failure whose message names a cure key, of a run that
       found nothing to do and recorded a cure key, and of a run that published its pull request and
       then could not finish. `shouldDefer` answers false for a spent budget and wherever the run
-      recorded a cure key. Where a run started neither from a person's label nor from
+      recorded a cure key. Where a run started neither from a label nor from
       `igor run --claim`, the handoff holds task 3.4's sentence if `shouldDefer` answers true, and not
       otherwise, for every kind of reason, with and without a cure key
 

@@ -22,8 +22,8 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { askAboutClose, catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
-import { waitingNotice } from './claiming.js'
+import { askAboutClose, catchUpItem, claimOf, honourIdleStop, isHandedOver, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { type ClaimOptions, waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
@@ -382,10 +382,12 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
       out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
     }
   }
-  const directed = report.toClaim.filter((c) => c.directed === true)
-  if (directed.length > 0) {
-    out.push('', `handed to this Igor by a person (${directed.length}), claimed without triage:`)
-    for (const c of directed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  const byPerson = report.toClaim.filter((c) => c.directed === true)
+  const byBot = report.toClaim.filter((c) => c.botHandedAt !== undefined)
+  for (const [who, handed] of [['a person', byPerson], ['a bot', byBot]] as const) {
+    if (handed.length === 0) continue
+    out.push('', `handed to this Igor by ${who} (${handed.length}), claimed without triage:`)
+    for (const c of handed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
   if (report.stopped.length > 0) {
     out.push('', `handed to this Igor and stopped while nothing ran (${report.stopped.length}), label to take off:`)
@@ -446,7 +448,7 @@ program
 
     const work = async (
       item: Candidate,
-      { directed, since, handedOverAt, named }: { directed?: boolean; since?: string; handedOverAt?: string; named?: boolean },
+      { claim, handedOverAt, named }: { claim?: ClaimOptions; handedOverAt?: string; named?: boolean },
     ) => {
       const gate = await gateFor()
       // A condition stops the role before any claim: claimed and then handed back, the item
@@ -470,7 +472,7 @@ program
         ...(handedOverAt === undefined ? {} : { handedOverAt }),
         ...(named === true ? { named } : {}),
         deferral: () => deferralOf(destination, item),
-        claim: { ...(directed === true ? { directed } : {}), ...(since === undefined ? {} : { since }) },
+        ...(claim === undefined ? {} : { claim }),
         budget: gate,
         lore,
         store,
@@ -615,9 +617,9 @@ program
     const settle = () =>
       report.settle?.(
         report.toClaim
-          // A directed item is found by its label each cycle, whatever the watermark says, so it
-          // never needs the mark held back for it.
-          .filter((c) => c.directed !== true && !taken.has(c.candidate.id))
+          // A handed-over item is found by its label each cycle, whatever the watermark says, so it
+          // never needs the watermark held back for it.
+          .filter((c) => !isHandedOver(c) && !taken.has(c.candidate.id))
           .map((c) => c.candidate.id),
       )
     if (report.toClaim.length === 0) {
@@ -628,8 +630,7 @@ program
     const cap = opts.maxItems === undefined ? report.toClaim.length : Number(opts.maxItems)
     for (const c of report.toClaim.slice(0, cap)) {
       const run = await work(c.candidate, {
-        directed: c.directed === true,
-        since: c.handedOverAt ?? report.readAt,
+        claim: claimOf(c, report.readAt),
         ...(c.handedOverAt === undefined ? {} : { handedOverAt: c.handedOverAt }),
       })
       if (run === undefined) break
