@@ -99,9 +99,14 @@ below extend it, so build them after that task.
       too: call `begin` and `end` as `answerMention` does. The run's row names the mention in a
       `MentionMark` (`src/budget.ts`). `src/` takes every row with a `MentionMark` for a run that claims
       no item, and this run claims one. So give `MentionMark` a field that says the run claimed its item,
-      and have `observes` and `probeRunning` (`src/conditions.ts`) read a row that has it as they read the row
-      of any run that worked an item: the row counts toward a refused-command condition, can clear one, and
-      ends a probe of the item the run claimed. Have `transcriptPath` (`src/execute.ts`) give such a run the item's own
+      and have `observes` (`src/conditions.ts`) treat a row with that field like the row
+      of any run that worked an item: the row counts toward a refused-command condition, and can clear one.
+      The run's item can also be a condition's probe, the one item that a stopped role takes to test whether the
+      fault is gone. #228's code writes a log row of kind `probe` for that item before the run. Put the ids of
+      the item's `probe` rows in the `probes` field of the run's row, as #228's `src/wiring.ts` does for any run
+      it records. #228's `probesOf` (`src/conditions.ts`) ends a probe at the run row whose `probes` holds its
+      id, whether or not that run row has a `MentionMark`, so `probesOf` needs no change. Have `transcriptPath`
+      (`src/execute.ts`) give every run doing work for a mention the item's own
       transcript file, the one a pull request's body names. Test the count, the
       clearing, the end of the probe and the transcript's path.
       In that row record the mention answered, unanswerable or waiting, by the table in `directed-interaction`'s *How an answer-only run ends*, as *What ends a run doing work decides its mention's state* says.
