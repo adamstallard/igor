@@ -184,6 +184,7 @@ describe('who could continue', () => {
 describe('a budget handoff says when capacity returns', () => {
   const resetAt = new Date(NOW + 3 * 3600_000).toISOString()
 
+  // @scenario graceful-handoff: Reset time included
   it('states the reset time rather than reporting itself unavailable', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'igor-1', resetAt }, done: [], remaining: [], suggested: ['alice'],
@@ -195,6 +196,8 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).toContain('igor-1')
   })
 
+  // The mark is `resetApproximate`: the handoff says 'back around' with it and 'back at' without.
+  // @scenario seat-budget: The wording follows the mark
   it('hedges the time where it is not a return the provider stated', () => {
     // A refusal that named no reset bounds itself by the cadence; a week preferred over a
     // session nothing can order it against is a figure that may be early. Neither is an hour
@@ -230,13 +233,25 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).not.toMatch(/not known/)
   })
 
-  it('names an uncalibrated pool as uncalibrated rather than as spent', () => {
+  // @scenario graceful-handoff: A role whose seats nothing has read
+  it('names a pool nothing has read as unread rather than as spent', () => {
     const text = composeHandoff(role(), candidate(), {
-      reason: { kind: 'budget', blocked: 'no-figure', passedOver: [{ seat: 'adam', verdict: 'no-figure' }] },
+      reason: { kind: 'budget', blocked: 'unread', passedOver: [{ seat: 'adam', verdict: 'unread' }] },
       done: [], remaining: [], suggested: [],
     }, NOW)
-    expect(text).toContain('no seat has a capacity figure to spend against')
-    expect(text).toContain('adam')
+    expect(text).toContain('nothing has read the seats this role draws on (adam) since their windows last reset')
+    expect(text).toContain('until a run or a seat probe reads it')
+    expect(text).toContain('when that will be is not known')
+    expect(text).not.toContain('is used up')
+  })
+
+  it('says a pool its line shut is holding back its reserve, and around when it is back', () => {
+    const text = composeHandoff(role(), candidate(), {
+      reason: { kind: 'budget', seat: 'adam', blocked: 'holding', passedOver: [{ seat: 'adam', verdict: 'holding' }],
+                resetAt: '2026-09-13T13:30:00.000Z', resetApproximate: true },
+      done: [], remaining: [], suggested: [],
+    }, NOW)
+    expect(text).toContain('the budget on seat `adam` is holding back its reserve, back around')
     expect(text).not.toContain('is used up')
   })
 
@@ -262,10 +277,16 @@ describe('a budget handoff says when capacity returns', () => {
     expect(shouldDefer('handed-off', reason.kind, [])).toBe(false)
   })
 
-  it('offers no way to defer for being busy', () => {
-    // Enforced by the type having only budget and failure — there is no busy variant to pass.
-    const reasons = ['budget', 'failure']
-    expect(reasons).not.toContain('busy')
+  // @scenario graceful-handoff: Busy is not a reason
+  it('offers no way to hand an item off for being busy', () => {
+    // Checked by the compiler: this assignment fails to typecheck once a handoff reason has a
+    // kind that is not listed here, such as one for having many items in progress. Of these
+    // four, only `budget` is about how much the Igor can take on.
+    const kinds: Record<HandoffReason['kind'], true> = { budget: true, failure: true, stopped: true, 'nothing-to-do': true }
+    expect(Object.keys(kinds).sort()).toEqual(['budget', 'failure', 'nothing-to-do', 'stopped'])
+    // A handoff for budget leaves the item to be taken again when capacity returns.
+    expect(shouldDefer('handed-off', 'budget', [])).toBe(false)
+    expect(shouldDefer('handed-off', 'failure', [])).toBe(true)
   })
 })
 
@@ -330,11 +351,13 @@ describe('a failure handoff', () => {
     expect(none).toMatch(/will not retry/i)
   })
 
+  // @scenario graceful-handoff: Artifact referenced in the handoff
   it('links partial work so the next party resumes rather than restarts', () => {
     expect(text).toContain('https://example.test/9')
     expect(text).toMatch(/rather than starting over/)
   })
 
+  // @scenario graceful-handoff: Handoff content complete
   it('states what was done, what remains, and who could continue', () => {
     expect(text).toMatch(/\*\*Done:\*\*/)
     expect(text).toMatch(/\*\*Left:\*\*/)
@@ -355,6 +378,7 @@ describe('a failure handoff', () => {
 })
 
 describe('posting it', () => {
+  // @scenario graceful-handoff: Handoff posted on exhaustion
   it('posts before releasing, so the item is never unclaimed and unexplained', async () => {
     const order: string[] = []
     const { t } = tracker()
@@ -435,6 +459,7 @@ describe('posting it', () => {
     expect(log.reported).toHaveLength(1)
   })
 
+  // @scenario graceful-handoff: Handoff posted on unrecoverable failure
   it('still posts when the worker could not be invoked at all', async () => {
     // The case the whole design is for: nothing ran, so nothing can be asked to explain it.
     const { t, log } = tracker()

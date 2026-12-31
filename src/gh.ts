@@ -105,12 +105,31 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
           ),
         )
     })
+    // Where `gh` exits before reading its input, the write below fails. Unhandled, that error would
+    // end this process. The `close` handler reports the failed call.
+    child.stdin.on('error', () => undefined)
     child.stdin.end(input ?? '')
   })
 }
 
 export async function gh<T = unknown>(args: readonly string[], input?: string): Promise<T> {
-  const stdout = await ghRaw(args, input)
+  return parsed<T>(await ghRaw(args, input))
+}
+
+/** The body of a `gh api` answer, and the time in its `Date` header where it has one. */
+export async function ghDated<T = unknown>(args: readonly string[]): Promise<{ body: T; date?: number }> {
+  const stdout = await ghRaw([...args, '--include'])
+  // `--include` prints the status line and headers, a blank line, then the body.
+  const blank = /\r?\n\r?\n/.exec(stdout)
+  if (blank === null) throw new GhError(`gh returned no headers: ${stdout.slice(0, 200)}`)
+  const date = Date.parse(/^date:\s*(.+?)\s*$/im.exec(stdout.slice(0, blank.index))?.[1] ?? '')
+  return {
+    body: parsed<T>(stdout.slice(blank.index + blank[0].length)),
+    ...(Number.isFinite(date) ? { date } : {}),
+  }
+}
+
+function parsed<T>(stdout: string): T {
   if (stdout.trim() === '') return null as T
   try {
     return JSON.parse(stdout) as T
