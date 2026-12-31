@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Candidate, Mention } from '../src/adapter.js'
+import type { Candidate, Mention, MentionSurface } from '../src/adapter.js'
 import { answerMention, type AnswerOptions, workSince } from '../src/answering.js'
 import type { SpendRecord } from '../src/budget.js'
 import { ExecutionError, type ExecutionResult, type WorkerInput, type WorkerOutput } from '../src/execute.js'
@@ -262,6 +262,54 @@ describe('a stop', () => {
     expect(a.w.posts).toHaveLength(1)
   })
 
+  it('is seen beside an older one, where the surface gives its comments no links', async () => {
+    const a = await Answer.handedOn({
+      before: (w, item) => {
+        w.say(item, '@igor-backend stop')
+        w.now += 60_000
+        w.say(item, 'go ahead')
+        for (const c of item.discussion.comments) delete c.link
+      },
+    })
+    expect(await a.run(() => {
+      a.w.now += 60_000
+      a.w.say(a.item, '@igor-backend stop')
+      delete a.item.discussion.comments.at(-1)!.link
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+  })
+
+  // @scenario directed-interaction: A comment edited into a stop ends the answer
+  it('made by editing an older comment ends it, dated when the comment was posted', async () => {
+    const a = await Answer.handedOn({ before: (w, item) => { w.say(item, 'this looks odd') } })
+    const older = a.item.discussion.comments.find((c) => c.body === 'this looks odd')!
+    expect(await a.run(() => {
+      a.w.now += 60_000
+      older.body = '@igor-backend stop'
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows[0]).toMatchObject({ stop: { at: older.at } })
+  })
+
+  // @scenario directed-interaction: A stop lifted before the mention keeps no answer back after a rename
+  it('that was over before the read does not, where the repository is renamed while the run works', async () => {
+    const a = await Answer.handedOn({
+      before: (w, item) => {
+        w.say(item, '@igor-backend stop')
+        w.now += 60_000
+        w.say(item, 'go ahead')
+      },
+    })
+    expect(await a.run(() => {
+      for (const c of a.item.discussion.comments) c.link = c.link!.replace('/o/r/', '/o/new/')
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toHaveLength(1)
+    expect(a.rows[0]).not.toHaveProperty('stop')
+  })
+
   // @scenario directed-interaction: A failed read for a stop leaves the mention waiting
   it('that could not be looked for leaves the mention waiting', async () => {
     const a = await Answer.handedOn()
@@ -398,12 +446,34 @@ describe('a run that gives no answer', () => {
     expect(await a.again()).toBe(true)
   })
 
-  it('posts nothing where the process ends its workers during the last read for a stop', async () => {
+  // @scenario directed-interaction: A process that stops its workers during a run's last read writes no row
+  it.each(['finds a stop', 'fails'])('writes nothing where the process ends its workers during a last read that %s', async (how) => {
     const a = await Answer.handedOn()
     const ending = new AbortController()
-    const slow = { ...a.w.surface(), discussion: async () => { ending.abort('process'); return structuredClone(a.item.discussion) } }
+    const surface = (): MentionSurface => ({
+      ...a.w.surface(),
+      discussion: async (ref) => {
+        ending.abort('process')
+        if (how === 'fails') throw new Error('no answer')
+        a.w.say(a.item, '@igor-backend stop')
+        return a.w.surface().discussion(ref)
+      },
+    })
+    expect(await a.run(undefined, { signal: ending.signal, surface })).toBe('waiting')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows).toEqual([])
+  })
+
+  // @scenario directed-interaction: A removed seat file leaves the mention waiting
+  // @scenario directed-interaction: A run whose process stops its workers leaves the mention waiting
+  it.each([['seat', 1], ['process', 0]] as const)('posts nothing where its %s ends during the last read for a stop', async (reason, rows) => {
+    const a = await Answer.handedOn()
+    const ending = new AbortController()
+    const slow = { ...a.w.surface(), discussion: async () => { ending.abort(reason); return structuredClone(a.item.discussion) } }
     expect(await a.run(undefined, { signal: ending.signal, surface: () => slow })).toBe('waiting')
     expect(a.w.posts).toEqual([])
+    expect(a.rows).toHaveLength(rows)
+    expect(a.notices).toEqual([])
   })
 })
 

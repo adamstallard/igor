@@ -136,8 +136,17 @@ export interface Stop {
   receipt?: true
 }
 
-/** By link where there is one, so that a stop whose words are edited later is still the same stop. */
-const commentKey = (comment: Comment): string => comment.link ?? `${comment.at} ${comment.body}`
+/**
+ * The id that ends a comment's link, from its `#` on: the part before that changes where the repository is
+ * renamed. A link with no `#`, as to an item, comes back whole.
+ */
+const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
+
+/**
+ * What tells one comment from another, in every read of an item: its link's id, or its time and words where
+ * the surface gives no link. By id, a stop whose words are edited later is still the same stop.
+ */
+const commentKey = (comment: Comment): string => (comment.link === undefined ? `${comment.at} ${comment.body}` : idIn(comment.link))
 
 /**
  * Every stop on the item, oldest first. The comment in which this Igor says that it saw a stop
@@ -554,7 +563,7 @@ export class MentionsSource {
         const read = await reading('comments', () => surface.discussion(mention ?? ref))
         if (read === 'failed') return { item: read }
         discussion = read
-        const stopped = rebuilt && stopsOn(read, deps.identity).some((s) => !s.receipt && s.key !== ref.link && instant(s.at) >= instant(ref.postedAt))
+        const stopped = rebuilt && stopsOn(read, deps.identity).some((s) => !s.receipt && s.key !== idIn(ref.link) && instant(s.at) >= instant(ref.postedAt))
         rebuilt = false
         return {
           item: {

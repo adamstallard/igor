@@ -143,8 +143,13 @@ async function finish({ candidate, discussion }: HandedOn, options: AnswerOption
   try {
     now = await surface.discussion(mention)
   } catch (error) {
-    return { state: 'waiting', row: { outcome: 'failed', reason: `the item could not be read for a stop before the reply: ${messageOf(error)}` } }
+    return ended() ?? { state: 'waiting', row: { outcome: 'failed', reason: `the item could not be read for a stop before the reply: ${messageOf(error)}` } }
   }
+  // The read above takes time, so check again whether the run was ended from outside. A process that ended
+  // its workers writes no row, so it comes before a stop, which writes one. A removed seat file comes after
+  // the stop, which settles the mention for good.
+  const since = ended()
+  if (since?.by === 'process') return since
   // This Igor's own receipt, its comment that it saw a stop, is no new stop: it can be posted after the
   // cycle read the item, for a stop that the cycle saw.
   const known = new Set(stopsOn(discussion, identity).map((s) => s.key))
@@ -159,9 +164,6 @@ async function finish({ candidate, discussion }: HandedOn, options: AnswerOption
       },
     }
   }
-  // Check once more whether the run was ended from outside: the read above takes time, and a process
-  // that no longer serves the role must post nothing.
-  const since = ended()
   if (since !== undefined) return since
 
   const cause = faultKind(worked.row.cures?.find((key) => !key.startsWith('role:')))

@@ -596,13 +596,23 @@ fails, the run's row SHALL mark the mention unanswerable, even if a retry could 
 ### Requirement: An answer-only run's run row says how it ended
 
 An answer-only run's row SHALL name the run's mention and record the state that *How an answer-only
-run ends* gives the mention. A run whose process died or stopped its workers may write no row.
+run ends* gives the mention. A run SHALL write no row where the process stopped its workers before the
+run posted, and a run whose process died may write none. What a run without a row cost is recorded
+nowhere. That a run may go without a row is an exception to `task-execution`'s *Transcripts and
+outcomes are captured to the state branch*.
 
 #### Scenario: An answer-only run's row names its mention
 
 - **WHEN** an answer-only run starts for a mention and later replies
 - **THEN** the run's row names the mention and records the mention answered
 - **AND** spend attribution counts the run once, from that row
+
+#### Scenario: A process that stops its workers during a run's last read writes no row
+
+- **WHEN** the serving process stops its workers while an answer-only run is reading its item just
+  before posting, and the read fails, or finds that someone stopped the Igor there
+- **THEN** the run posts nothing and writes no row, and the mention waits, even where the run found
+  a stop: the next run to answer reads the item anew
 
 ### Requirement: A stopped answer's row says who stopped it and when
 
@@ -819,7 +829,7 @@ just before posting* says.
 
 Once, just before it posts anything, an answer-only run SHALL read its item for any
 `work-claiming` stop aimed at its Igor and said after the cycle that handed its mention on had
-read the item. Holding no claim, it need not re-read at the checkpoints where
+read the item, or made after that read by editing a comment posted before it. Holding no claim, it need not re-read at the checkpoints where
 `surface-adapter`'s *Claim verification also reports a stop* has long-running execution re-read
 its claim, though it may; that is an exception to that rule.
 
@@ -829,6 +839,20 @@ its claim, though it may; that is an exception to that rule.
   mentions the Igor there, and a cycle hands the mention on
 - **THEN** the run's read just before posting does not count that stop, and the run posts its
   reply
+
+#### Scenario: A comment edited into a stop ends the answer
+
+- **WHEN** a cycle reads an item and hands on a mention there, and before the run's read just before
+  posting, someone with write access edits a comment that the cycle had read into a stop aimed at
+  the Igor
+- **THEN** the run posts nothing, and its row gives the stop the time at which that comment was
+  posted, not the time of the edit
+
+#### Scenario: A stop lifted before the mention keeps no answer back after a rename
+
+- **WHEN** a stop on an item was lifted before a cycle handed on a mention there, and the item's
+  repository is renamed while the run works, so that each comment's link changes but not its id
+- **THEN** the run's read just before posting does not count that stop, and the run posts its reply
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
