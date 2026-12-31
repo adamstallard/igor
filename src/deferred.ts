@@ -1,5 +1,5 @@
 import type { Candidate } from './adapter.js'
-import { readState, StateError, writeState } from './state.js'
+import { readState, StateError, UnreadError, updateState } from './state.js'
 
 /**
  * Why an Igor stays quiet on an item it would otherwise pick up: it handed the item back and
@@ -109,31 +109,39 @@ export function defer(
 }
 
 /**
- * The record. It is empty where the file does not exist, or holds no JSON and so no deferral to keep.
- * A read that fails throws, since the file may be whole: a cycle that took the failure for an empty
- * record would work every handed-back item again, and its next save would erase every deferral.
+ * The record. It is empty where the file does not exist, or holds no JSON and so no deferral that can be
+ * read. Throws where GitHub gives no answer to the request for the file, since the file may be whole: a
+ * cycle that took that for an empty record would work every handed-back item again.
  */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
-  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => {
-    throw new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
-  })
-  if (stored?.items === undefined) return NO_DEFERRALS
-  // Projected, not spread, so a key this no longer owns does not survive the next write.
-  return { items: stored.items }
+  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => { throw unreadable(error) })
+  return recordIn(stored)
 }
 
+const unreadable = (error: unknown): StateError =>
+  new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
+
+/** The record in what the file holds. Only `items` is taken, so the next write drops any other key the file has. */
+const recordIn = (stored: DeferralState | undefined): DeferralState =>
+  stored?.items === undefined ? NO_DEFERRALS : { items: stored.items }
+
 /**
- * Reads the record now for one item's deferral. Its run's prompt uses it to mark which comments are the
- * handoff and the answers. Returns nothing where the record cannot be read, though the item may be
- * deferred: the prompt then has no marks, and the run goes ahead, because a cycle that did read the
- * record, or a person, has already chosen the item.
+ * One item's deferral, by which the prompt of the item's run marks the handoff comment and the replies
+ * that answer it. Reads the record at the call. Returns nothing where the record holds no handoff for the
+ * item, and also where it cannot be read, though the item may be deferred: the prompt then has no marks,
+ * and the run goes ahead, because a cycle that did read the record, or a person, has already chosen the item.
  */
 export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
   return handoffIn(recordOf(await loadDeferrals(repo).catch(() => NO_DEFERRALS), candidate))
 }
 
-export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {
-  return writeState(repo, STATE_PATH, state, 'Update deferred items')
+/**
+ * Saves the record by applying `change` to what the file holds at the save. Saving a changed copy of an
+ * earlier read would erase what another role's process has saved since.
+ */
+async function updateDeferrals(repo: string, change: (state: DeferralState) => DeferralState): Promise<void> {
+  await updateState<DeferralState>(repo, STATE_PATH, (stored) => change(recordIn(stored)), 'Update deferred items')
+    .catch((error: unknown) => { throw error instanceof UnreadError ? unreadable(error) : error })
 }
 
 /**
@@ -162,8 +170,7 @@ export async function noteHandoff(
   handoff?: string,
   now: number = Date.now(),
 ): Promise<void> {
-  const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
+  await updateDeferrals(destination, (state) => defer(state, candidate, reason, now, handoff))
 }
 
 /** A verdict to store on an item. */
@@ -177,8 +184,8 @@ export interface Judged {
 /**
  * Stores one cycle's verdicts for `role`.
  *
- * They are added to the file as it stands now, not as the cycle read it. An item handed back
- * since then is left alone: triage weighed an answer to its earlier handoff.
+ * They are added to the file as it stands at the save, not as the cycle read it. An item handed back
+ * since the cycle's read gets no verdict, because triage judged it before that handoff.
  */
 export async function noteVerdicts(
   destination: string,
@@ -186,12 +193,14 @@ export async function noteVerdicts(
   judged: readonly Judged[],
 ): Promise<void> {
   if (judged.length === 0) return
-  const items = { ...(await loadDeferrals(destination)).items }
-  for (const { candidate, record, declined } of judged) {
-    const key = keyOf(candidate)
-    const stored = items[key]
-    if (stored?.at !== undefined && stored.at !== record?.at) continue
-    items[key] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
-  }
-  await saveDeferrals(destination, prune({ items }))
+  await updateDeferrals(destination, (state) => {
+    const items = { ...state.items }
+    for (const { candidate, record, declined } of judged) {
+      const key = keyOf(candidate)
+      const stored = items[key]
+      if (stored?.at !== undefined && stored.at !== record?.at) continue
+      items[key] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
+    }
+    return prune({ items })
+  })
 }
