@@ -46,12 +46,12 @@ author's write access before handing a mention on to triage. It SHALL read the c
 
 ### Requirement: A mention the role would handle
 
-In a role whose `allow` has `comment` and `conversation_share` is not 0, a mention the role would
-handle SHALL be one that names the Igor, is neither a `work-claiming` stop nor a go-ahead that
-lifts a stop in force, is on no open seat-file pull request in the lore store, and whose author is
-no bot and has write access or an access read that failed. A waiting one stays one whatever later
-reads show, since the released path takes only such mentions. Any other role SHALL handle
-no mention.
+Only a role whose `allow` has `comment` and whose `conversation_share` is not 0 SHALL handle
+mentions. A mention it would handle SHALL name the Igor, be neither a `work-claiming` stop nor a
+go-ahead that lifts a stop in force, not be shown by a read to be on an open seat-file pull request
+in the lore store, and have an author who is no bot and has write access or an access read that
+failed. Later reads SHALL NOT change that for a waiting mention, so that the released path can still
+take it.
 
 #### Scenario: A bot's mention is ignored
 
@@ -127,11 +127,12 @@ requirement of its own.
 
 ### Requirement: Where the later paths of a mention apply
 
-A mention SHALL take the skipped path where a run of the process is answering it or it is
-answered, a term *An answered mention is not answered again* defines; the unhanded path, after
-which it waits, where a read of it, of its author's write access, of its item's comments or, with
-the lore store private, of its repository's visibility fails; the held path where a cause of *A held
-mention is held for the highest-ranked of its causes* holds it; and otherwise the handed-on path.
+A mention SHALL take the skipped path where a run of the process is answering it or it is answered
+(*An answered mention is not answered again*); the unhanded path, to wait, where any of these reads
+fails: the mention, its author's write access, its item's comments, its lore-store pull request's
+files or, with that store private, its repository's visibility; the held path where a cause of *A
+held mention is held for the highest-ranked of its causes* holds it; and otherwise the handed-on
+path.
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
@@ -286,17 +287,18 @@ an exception to *The mentions source keeps a watermark of its own*.
 
 ### Requirement: The mentions source's timings are fixed in code
 
-The mentions source's 150-second margin below its watermark, its release of a waiting mention
-after 24 hours of failed reads, and its 30-day look-back, both when it has no watermark and when a
-repository joins its reads, SHALL be fixed in code, and no role file or other configuration SHALL set them, an exception to `role-config`'s
-*Timing values are configurable with stated defaults*.
+The mentions source's 150-second margin below its watermark, the 24 hours of failed reads after
+which it releases or drops a waiting mention or moves its watermark past a new mention, and its
+30-day look-back, both when it has no watermark and when a repository joins its reads, SHALL be
+fixed in code, and no role file or other configuration SHALL set them, an exception to
+`role-config`'s *Timing values are configurable with stated defaults*.
 
 #### Scenario: A role cannot change the mentions source's timing
 
 - **WHEN** a role file sets every interval it can
-- **THEN** the mentions source still reads from 150 seconds below its watermark, releases a
-  waiting mention after 24 hours of failed reads, and looks back 30 days with no watermark and at
-  most 30 days in a repository that joins its reads
+- **THEN** the mentions source still reads from 150 seconds below its watermark, still releases or
+  drops a waiting mention, or moves its watermark past a new one, after 24 hours of failed reads, and
+  still looks back 30 days with no watermark and at most 30 days in a repository that joins its reads
 
 ### Requirement: A cycle that cannot read its lore store's visibility leaves every mention untouched
 
@@ -662,8 +664,25 @@ What ended an answer-only run SHALL decide what it posts and its mention's state
   posted its reply
 - **THEN** the run posts nothing, and the mention counts as answered, since the stop tells the Igor
   to leave the item's work, answering included
-
 - **AND** the run's row records the mention answered
+
+#### Scenario: A label taken off during an answer gets no stop receipt
+
+- **WHEN** a person takes the Igor's label off an item while a run answering a mention there has not
+  yet posted its reply
+- **THEN** the run posts no stop receipt, an exception to `work-claiming`'s *On GitHub, a label removed
+  by anyone but the Igor is a stop*, which requires a receipt that names that person
+- **AND** the run's row names that person instead, as *A stopped answer's row says who stopped it and
+  when* says
+
+#### Scenario: A stop and a removed seat file meet in one run
+
+- **WHEN** a person stops the Igor on an item, the file of the seat that an answer-only run there is
+  using is removed, and the run has posted nothing
+- **THEN** where the file was removed before the run began to read the item for a stop, the run ends
+  without that read, and the mention waits
+- **AND** where the file was removed during that read, and the read finds the stop, the stop decides,
+  and the mention counts as answered
 
 #### Scenario: A failed read for a stop leaves the mention waiting
 
@@ -914,9 +933,10 @@ claim SHALL still count as held: that can hold an answer for a cooldown, but mis
 ### Requirement: The serving process remembers when its answer-only runs were at work
 
 An answer-only run leaves no claim on its item, so the process that serves the role SHALL keep in
-memory, for each such run, its item and when the run ended by the tracker's clock. A restarted
-process has lost that. So where the item shows no claim held when the label was taken off, a removal
-during an answer SHALL hold no other mention once the process has restarted.
+memory, for each such run, its item, the time by the tracker's clock at which it ended, and the
+label removals that the cycle handing its mention on had read, to tell them from later ones. A
+restarted process has lost that. So where the item shows no claim held when the Igor's label was
+taken off, a removal during an answer SHALL hold no other mention once the process has restarted.
 
 #### Scenario: A restarted process holds no mention for a label taken off during an answer
 

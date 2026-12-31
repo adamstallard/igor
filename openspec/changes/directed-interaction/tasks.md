@@ -18,8 +18,8 @@
       edited since: an edit is not a new request. The source keeps as waiting every mention
       it handed on or held back that the role would handle, until a path *A mention waits until it is answered* names takes it out of the set. That
       covers a mention held back (1.2g), one being answered by a run that may still
-      fail or crash (3.3), one whose author's write access could not be read (2.4), one whose item's
-      comments could not be read (3.3h), and, with the role's lore store
+      fail or crash (3.3), one whose author's write access could not be read (2.4), one on a lore-store pull request
+      where the read of the pull request's files failed, one whose item's comments could not be read (3.3h), and, with the role's lore store
       private, one whose repository's visibility read failed that cycle.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark is its own, not governed by `work-discovery`'s or
@@ -50,9 +50,10 @@
       id, as after a rename. Count a read that reaches another repository as failed: a
       transferred issue answers its old address with `301` to its new repository, and its
       comments' old ids, read directly, fail with `404` (design.md). Where
-      every read of the mention, every read of its author's write access, every read of its item's
-      comments (3.3h), or every read of its repository's visibility has failed for 24
-      hours, counted for each kind on its own from that kind's first failed read, with no read of that kind succeeding since (keep the time of each kind's
+      any one of these kinds of read has failed for 24 hours: of the mention, of its author's write
+      access, of its item's comments (3.3h), of the files of its lore-store pull request,
+      or, with that store private, of its repository's visibility; counted for each kind on its own
+      from that kind's first failed read, with no read of that kind succeeding since (keep the time of each kind's
       first failed read beside the mention in the waiting set), write to the execution log a
       record marking the mention unanswerable, of a kind that readers counting runs skip, since no
       run is behind it, and name the mention in the cycle
@@ -470,8 +471,9 @@
       still answered; their waiting mention gets 1.2h's reply, waits as 5.0
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting. Waits for 5.2
-- [x] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
-      look-back, with no watermark or when a repository joins its reads, as constants in code, with no role-file key, environment variable or other
+- [x] 5.4 Hold the mentions source's 150-second margin, its 24 hours of failed
+      reads and its 30-day look-back as constants in code (it looks back where it has no watermark or a
+      repository joins its reads), with no role-file key, environment variable or other
       configuration for any of them, as *The mentions source's timings are fixed in code* requires
 
 ## 7. Documentation
