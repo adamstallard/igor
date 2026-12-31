@@ -514,11 +514,11 @@ takes on, since it already worked the item.
 
 ### Requirement: A waiting item with nothing new leaves no decision record
 
-Where no source returned an item as new, and the item is waiting, or would be if nobody's pull request
-for it were open, a cycle that skips it before triage judges it SHALL record no decision about it,
-because the same decision would be recorded in every cycle. A skip after a failed read SHALL still be
-recorded. This is an exception to *Every decision records its reason, including skips* and to pull
-request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
+Where no source returned an item as new, and the item is waiting, or would be waiting if no pull
+request for it were open, a cycle that skips it before the model stage (triage's model call) SHALL
+record no decision about it, to avoid repeating it in every cycle. A skip after a failed read SHALL
+still be recorded. This is an exception to *Every decision records its reason, including skips* and
+pull request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
