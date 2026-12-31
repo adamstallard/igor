@@ -1199,8 +1199,11 @@ Code is cited by file and name; line numbers drift.
       nothing of the script's output. A failed check before a call takes 13.11's path; a passing
       check at a cycle's start appends the `check` row with `met: false` that 13.26 reads as the clear. The report of
       13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.49 and 13.72, and give each handoff that answers a mention there the opening line that section 14 describes. Tests for the scenarios of these requirements
-- [ ] 13.30 Before archiving this change, do every step that this change's tracking issue, #149, lists as
-      owed before the archive
+- [ ] 13.74 *A mention restarts no item whose implementation merged* and *The answer to such a mention says how to start again*: as long as 13.27 keeps `planCycle` from starting runs
+      on an open item whose implementation merged, triage's verdict on a mention there can name no pickup of the item.
+      It can still name the filing of another issue, which is no work on this
+      item. A mention that got a filing is answered with the new issue's link. Where a mention that got no filing is answered, `answerMention` (`src/answering.ts`) adds 14.29's text beneath the model's
+      answer, with a blank line between. Tests for the scenarios of both requirements. Build this after #257's code is on `main`
 - [ ] 13.31 *The consistency read is spec-check's read of
       a change against everything else*: the read's prompt (13.10, 13.13) says to use the
       saved files wherever the skill's brief fetches, and to report nothing for a fetch it
@@ -1647,6 +1650,13 @@ what `replyTo` returns and not to what it is given.
 
       ```text
       The error was in edits I made after the read. I have discarded them, so nothing on the branch holds it.
+      ```
+
+- [ ] 14.29 What the Igor adds beneath its answer to a mention on an open item whose implementation merged (13.74).
+      `#<number>` is the merged pull request, and `<role>` the answering Igor's role:
+
+      ```text
+      The work on this issue was merged in #<number>. After that I answer mentions here, but by my rules a mention no longer starts work on the issue. To have me work on it again, add the label `igor:<role>`, after removing it if it is already there. Whoever runs me can instead run `igor run --claim` with this issue's number.
       ```
 
 ## 15. What the loop's own checks run

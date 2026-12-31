@@ -2270,6 +2270,36 @@ holds from the merge on, while no reply of "build" and no hand-over calls for th
   the revising run ends with a handoff that asks nobody for an answer
 - **THEN** a later "@igor-frontend build" on the item is answered and starts no phase two
 
+### Requirement: A mention restarts no item whose implementation merged
+
+From the merge of the Igor's phase-two artifact for an open item until the item may start again, as *No triage and no old
+label restarts a merged implementation* has it, triage SHALL give a mention there no work on the item. Triage can still have the
+Igor file a new issue for the mention, which works no item. This requirement is an exception to #257's *A proceed on a mention's
+candidate names the work it gets*.
+
+#### Scenario: A mention on an issue whose implementation merged starts nothing
+
+- **WHEN** an item's phase-two artifact has merged, the item is open, nobody has handed it over since, and a person with write
+  access comments "@igor-backend fix the second case too" on it
+- **THEN** the Igor answers the mention as #257's rules have it, and starts no run that works the item
+
+#### Scenario: A mention on a merged implementation can still have an issue filed
+
+- **WHEN** an item's phase-two artifact has merged, the item is open, nobody has handed it over since, and a person with write
+  access asks the Igor there to file an issue about a flaky test
+- **THEN** triage can choose to file it, and the Igor then files the issue and answers with its link
+
+### Requirement: The answer to such a mention says how to start again
+
+Where *A mention restarts no item whose implementation merged* keeps a mention from work and triage has no new issue filed for it, an
+answer the Igor posts to it SHALL name the two ways to start work on the item again: a new hand-over and `igor run --claim`.
+
+#### Scenario: An answer after a merged implementation names both ways
+
+- **WHEN** the Igor answers "@igor-backend fix the second case too" on an open issue whose implementation merged, and
+  nobody has handed the issue over since
+- **THEN** the answer says that adding the Igor's label again, which is a new hand-over, or `igor run --claim` starts work again
+
 ### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
 
 Where the Igor has posted its merged-spec notice on an item, a comment that `work-claiming` reads as
