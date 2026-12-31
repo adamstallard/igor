@@ -133,11 +133,17 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       `createdAt`, both from GitHub and not from this machine's clock. Where the comment is gone, or
       the record holds no link to it, compare the time in the record.
 
-      A handoff is recorded while the run's `igor:` label is on the item, and the run then takes the
-      label off. That changes the item's fingerprint, so the item can reach this role's triage, or
-      another's, though nobody has answered the handoff. Where such labels are all that changed, store
-      no verdict, because the item was not turned down on an answer. Keep the item's `igor:`
-      labels in the handoff's record, so that `planCycle` can tell such a change from an edit.
+      A handoff is recorded with the item's labels as they were before the run claimed it. By the
+      time the run has ended, the item's `igor:` labels can differ from those in two cases. A run
+      that starts new work takes off the Igor's `igor:` label that a person added. And where a run
+      fails to take off the label it added as its claim, that label stays. In both cases the item's
+      fingerprint, which covers its labels, no longer matches the recorded one, as after an edit.
+      The item can then reach this role's triage, or another's, though nobody has answered the
+      handoff. Triage still judges such an item. But where it turns the item down and only the
+      `igor:` labels had changed, store no verdict, because the item was not turned down on an
+      answer. To tell, keep the item's `igor:` labels in the handoff's record, and have `planCycle`
+      compute the fingerprint with them in place of the present ones. If it then matches the
+      recorded one, nobody edited the item.
 - [x] 4.2 In `dropDeferred`, drop an item whose record holds a verdict of the cycle's role, unless a
       comment that answers came after what the verdict covers. No edit counts, so don't compare the item's
       fields with anything, and don't read who edited it. A comment counts as later when it follows the
@@ -146,8 +152,8 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       time stored for the linked one. Where the thread was empty, every comment counts as later
 - [x] 4.3 *A failed read of the record of deferrals fails the cycle*: let a caller of `readState` ask it to
       throw where a read fails, with only a 404 saying that the file doesn't exist. `loadDeferrals` asks
-      for that, so `planCycle` fails, and `noteHandoff` and `noteVerdicts` save nothing. `deferralOf`
-      takes a failed read for no deferral. It is read once a cycle or a person has chosen the item, only so that
+      for that, so `planCycle` fails where the read fails. `noteHandoff` and `noteVerdicts` read the record
+      before they save, and save nothing where that read fails. `deferralOf` takes a failed read for no deferral. It is read once a cycle or a person has chosen the item, only so that
       the run's prompt marks which comment is the handoff and which answer it
 
 ## 5. Tests and docs
@@ -160,3 +166,48 @@ Use each text word for word. A reviewer of this change may reword it; the implem
       deferred, by the item's same record in that file
 - [ ] 5.3 Test `item-comments`' *The record can't be read before a run*, tagged with its name: have the
       run's request for the record fail, and check that its prompt marks no comment
+- [ ] 5.4 Have `updateState` redact what it writes, as pull request #217 (`redact-state-branch`) has
+      `writeState` do. If #217 merges before this change, do this task when merging `main`, with
+      #217 in it, into this branch. If this change merges first, drop this task: #217 then does the
+      same work, under its task 2.8.
+
+      - In `src/state.ts`, have `updateState` and `writeState` serialize and write through one
+        function. It serializes with #217's `stringifyRedacted` and passes the commit message
+        through `redact`.
+      - Use #217's `deferralKey` wherever `src/deferred.ts` and `src/loop.ts` store or look up an
+        item's record in `deferred.json`. That includes `noteVerdicts` and `deferralOf`, and two
+        places in `planCycle`: where it builds the thread for triage's prompt, and where it handles
+        the verdict that triage returns.
+      - An item's record holds more than its key in redacted form: the link of the comment in which
+        an Igor handed the item back, the link of the last comment that a verdict covers, and the
+        role's name, under which `declined` holds the verdict. Wherever the code compares one of
+        these with a comment's link or a role's name as written, pass the latter through #217's
+        `storedForm` first.
+      - Have `fingerprint` hash the `storedForm` of every label on the item. `editedSince` computes
+        a fingerprint from the `igor:` labels in the record, which are redacted, and compares it
+        with the stored one, so both have to be made from redacted labels.
+      - Add a test that saves a deferral through `noteHandoff`. Register two values: one stands in
+        the item's id, in its comments' links and in the role's name, and so in the item's `igor:`
+        label, and the other stands in the deferral's reason. Check that `deferred.json` holds
+        `[redacted]` everywhere either value stood. Check too that the record is found again, that
+        the prompt marks the comment that handed the item back, and that `editedSince` reports no
+        edit where only `igor:` labels changed.
+      - Add a test that saves the same deferral, then adds a verdict to it through `noteVerdicts`.
+        Check that the record holds both, and that `dropDeferred` drops the item because of the
+        verdict. Then add a reply made in the same second as the last comment that the verdict
+        covers, so that only the comments' links tell the two apart, and check that `dropDeferred`
+        keeps the item.
+      - Add a test that calls `updateState` with a registered value in the commit message, and check
+        that the message is sent with `[redacted]` in its place.
+      - Adapt four of #217's tests, which fail in the merge until then:
+        - *deferred.json's reason*, *a deferral for an item whose repository name holds a GitHub
+          prefix still holds* and *a deferral for an item whose id holds a registered value is still
+          found*, all in `test/state-redaction.test.ts`, call `saveDeferrals`, which this change
+          removes. Have them save through `noteHandoff`. In that test file, also give the
+          `FakeGhError` thrown for a missing state file a `status` of 404, and fix the two type
+          errors that this change's record and report types cause.
+        - *reads such an item once where its id holds a registered value*, in
+          `test/plan-cycle.test.ts`, expects one read of the item's comments. This change makes that
+          read go back to the item's creation, and a second read follows where the deferral is older
+          than that. The test's item is created after its deferral, so have the test create it no
+          later.
