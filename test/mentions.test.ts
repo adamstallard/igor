@@ -377,6 +377,23 @@ describe('the mentions source', () => {
     expect(w.state).toMatchObject({ watermark: w.iso(), waiting: [{ id: m.id }] })
   })
 
+  it('leaves a mention that another process of the role found during its cycle to be handed on', async () => {
+    const w = new World()
+    await w.cycle()
+    const early = w.state
+    const m = w.mention(w.item())
+    await w.cycle()
+    const both = w.state!
+    w.state = early
+    w.mentions = []
+    w.beforeWrite = () => { w.state = both }
+    expect((await w.cycle()).on).toEqual([])
+    w.mentions = [m]
+    expect(w.waiting).toEqual([m.id])
+    w.start()
+    expect((await w.cycle()).on).toEqual([m.id])
+  })
+
   it('lists a mention again where the state could not be written', async () => {
     const w = await World.started()
     const m = w.mention(w.item())

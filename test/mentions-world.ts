@@ -1,6 +1,6 @@
 import type { Comment, Discussion, Mention, MentionRef, MentionSurface } from '../src/adapter.js'
 import {
-  AnswerRuns, type Hold, type MentionDeps, type MentionReport, MentionsSource, type MentionState, type Visibility,
+  AnswerRuns, type Hold, keepingOthers, type MentionDeps, type MentionReport, MentionsSource, type MentionState, type Visibility,
 } from '../src/mentions.js'
 import type { Role } from '../src/role.js'
 import { roleNamed } from './github-world.js'
@@ -44,6 +44,8 @@ export class World {
   heededBy: (readonly string[])[] = []
   /** Runs once, right after the cycle has asked the time. */
   meanwhile: (() => void) | undefined
+  /** Runs once, right before the next write. It stands for a write by another process of the role that lands first. */
+  beforeWrite: (() => void) | undefined
   listings: { repo: string; since: string; open: boolean }[] = []
   writes: MentionState[] = []
   reads: string[] = []
@@ -71,9 +73,12 @@ export class World {
       holds: async () => this.holds,
       settled: async () => new Set(this.settledRows),
       readState: async () => structuredClone(this.state),
-      writeState: async (state) => {
+      writeState: async (read, next) => {
         this.need('write')
-        this.state = structuredClone(state)
+        const act = this.beforeWrite
+        this.beforeWrite = undefined
+        act?.()
+        this.state = structuredClone(keepingOthers(read, next, this.state))
         this.writes.push(this.state)
         this.need('answer to the write')
       },
