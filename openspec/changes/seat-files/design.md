@@ -654,8 +654,8 @@ rules, or because it is cheap to reverse.
 - **Requirement titles stay as they are.** *The worker is given an explicit environment holding no
   credential but its seat's token* denies something its body
   allows, the proxy URL's user info. A title names a
-  requirement and its body states the rule. Renaming one would change #216's task 5.1 and other
-  changes' citations for no gain in correctness, and a later rename costs no more.
+  requirement and only its body is the rule, so an inexact title does no harm. Renaming it later costs no more than
+  renaming it now.
 - **Decision records are left to spec-check's archive pass.** A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. The reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope* is not in `design.md`, so whoever archives this change checks that the `stuck-conditions` decision record holds it.
 
 ## Reasoning the requirements do not carry

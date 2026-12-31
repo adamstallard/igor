@@ -396,8 +396,8 @@ contradicts it, and then `design.md` records the measurement.
 
       ```yaml
       # <id>'s seat: a Claude subscription lent to this team's Igors, on the terms below.
-      # To withdraw, or to stop any use you did not agree to, revoke the token at Anthropic,
-      # which stops the seat. The guide for lenders:
+      # To withdraw, or if you object to how it is used, revoke the token at Anthropic.
+      # Once Anthropic refuses it, Igor can run nothing new on the seat. The guide for lenders:
       # https://github.com/adamstallard/igor/blob/main/docs/seats.md
       owner: <login>
       # How much of each usage window Igors try to leave for you, from 0 to 1. It shrinks steadily
@@ -441,7 +441,7 @@ contradicts it, and then `design.md` records the measurement.
       lore repository's default branch. Open the pull request through `gh`. Its body:
 
       ```
-      Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. Revoking it at Anthropic stops the seat. The seat takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
+      Lends seat <id> to this team's Igors: <reserve> reserve, serving <roles>. The token is encrypted to seats/recipient.txt, so only the Igor server can read it. To withdraw the seat, its lender revokes the token at Anthropic: once Anthropic refuses it, Igor can run nothing new on the seat. The seat takes effect once this is merged and the operator updates the server's lore checkout and restarts Igor.
       ```
 
       and, for a rotation:
@@ -677,7 +677,7 @@ leaks.
       at each push that changes the file, except for what you do yourself on a pull request you
       opened, and for what a workflow does with its `GITHUB_TOKEN`;
       and **revoking the token at Anthropic, through the claude.ai web interface, is how you
-      withdraw or object to anything: once Anthropic refuses the token, nothing Igor starts on the seat can run, whatever
+      withdraw, and the only objection that needs nobody else to act: once Anthropic refuses the token, Igor can run nothing new on the seat, whatever
       any file says**. The guide says that nobody has tested a run already under way when its token is revoked. The guide
       may say that a revoked token was refused on the next call the one time this was tried (task 1.3). It
       promises no speed for it, and names no page more exact than claude.ai, since Adam gave none
@@ -735,6 +735,15 @@ leaks.
       "Declare no seats at all and budget is not enforced, and roles need not name one." goes:
       every role needs a seat, and the quick start's seat file is how an organization with no
       lenders gets one. The README's `npm unlink -g igor-lore` becomes `npm unlink -g igor-agent`.
+      In the quick start's step on `igor init`, "It writes four files" becomes five, with
+      `.github/workflows/seat-notice.yml` added to the list. The values that this step tells the reader to fill in become `reviewers` and
+      `experts` in `igor.config.yaml`, a seat file under `seats/`, and `sources` in
+      `roles/maintenance.yaml`. In its sentence "Nothing in the file is secret: `token_env` names a variable rather than
+      holding a token", "the file" becomes "either file", since `token_env` moves to the seat file. The example `roles/frontend.yaml` loses its `seat:
+      pool:engineering` line. "Then `seat: me` on the role" and the sentence after it, that every role
+      must name a seat, go: the seat file lists the role. Before the commit, search `README.md` and
+      `docs/` for `must name one`, `pool:`, `pools:`, `token_file`, `token_command` and links to the two
+      `docs/deployment.md` sections that 9.3 replaces, and correct each passage this change makes false.
       Where the README runs `igor run`, it first sets `IGOR_RUN_TOKEN` to a token from `claude
       setup-token`, and says `igor run` spends that token and no seat under `seats/` (proposal,
       decision 39)
@@ -904,14 +913,52 @@ leaks.
                 body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
                 body+="Your seat serves the roles its file on the default branch states, and Igors try to leave you the reserve stated there, though runs already under way can go past it. "
                 body+="If you don't agree to this change, say so here. "
-                body+="To stop your seat being used at all, revoke its token at Anthropic, whatever this change does."
+                body+="To withdraw your seat, revoke its token at Anthropic: once Anthropic refuses it, Igor can run nothing new on your seat, whatever this change does."
                 gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
                 exit "$failed"
       ```
 
 - [ ] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
       under the same rules for an existing file, and it can be named as a target, `seat-notice`, per the
-      `lore-store` delta
+      `lore-store` delta. The refusal of a bare `--force` says "Overwriting all of them at once" in place of
+      "all four", since there are now five files. The comments in `src/init.ts` and `test/init.test.ts` that say
+      `igor init` writes four files lose the count too
+- [ ] 10.2a `src/init.ts`, in the same commit as task 9.11: `budget` leaves `UNCHOSEN`, since `igor init` refuses an
+      example config that lacks a block the list names, and the comment above `UNCHOSEN` loses its
+      clause "and a declared seat makes every role that names none refuse to load". In the role stub, the comment on `seat` becomes:
+
+      ```yaml
+      # The seats whose files under seats/ list this role pay for its reasoning. To draw on
+      # one of them alone, name it here.
+      # seat: <seat id>
+      ```
+
+      In what `igor init` prints (*`init` names what it leaves undone*), the lines from "Four values"
+      through the two on `seat` become these, which may be reworded. Each `<…>` in the
+      right-hand column stands for that file's or directory's full path, and `<id>` is printed as it is:
+
+      ```
+      These values are nobody's to guess but yours, and this is not a runnable Igor until
+      reviewers, experts, a seat file and sources are filled in. The last two are for lent seats only:
+        reviewers, experts   <igor.config.yaml>
+                             who may approve an entry, and whose provenance outweighs a drive-by
+        seats/<id>.yaml      <seats/>
+                             the seat that pays for the reasoning: the roles it serves, its reserve, and
+                             its token, as token_env or encrypted_token
+        sources              <roles/maintenance.yaml>
+                             the tracker query this Igor looks for work with
+        seats/recipient.txt  <seats/>
+                             the public key that encrypts a lent seat's token, once somebody
+                             lends one
+        seatKey              <igor.config.yaml>
+                             where the server keeps the private key that decrypts lent seats' tokens
+      ```
+
+      Tests in `test/init.test.ts`: the config written from the example has no `budget`; an example
+      without `reviewers` is still refused; and the printed text names each value above and no
+      `budget.seats`, `token_file`, `token_command` or `pool:`. `loadRole` refuses the role `igor init`
+      writes until a seat file lists it (task 4.1), so each test there that loads that role has to write such a
+      seat file before loading it. Delete the test *declares no seat, so no role is refused for naming a seat nobody chose*
 - [ ] 10.3 Tests in `test/template.test.ts`: the template parses; its only trigger is
       `pull_request_target`, with no `paths` or `paths-ignore` filter; its permissions are exactly
       `contents: read` and `pull-requests: write`; it runs on `ubuntu-latest`; it has no
