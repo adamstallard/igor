@@ -318,9 +318,9 @@
   leave a mention held for two causes at once. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
   when its value changes, but the probe argument at the end of this entry is about a condition
-  without one.  A mention whose run the condition would not stop, as a
-  refused-command condition does not stop an answer-only run, is not held, since no rule then stops
-  its run. A probe item is an item the stopped scope would take, and while the role takes nothing
+  without one. A condition on what the role may do as work, such as a refused command, does not stop an
+  answer-only run, so it does not hold that run's mention.
+  A probe item is an item the stopped scope would take, and while the role takes nothing
   else, a role whose only incoming work is mentions has nothing but a held mention to probe with;
   without one, its condition would never clear. So the earliest held mention is the probe,
   provided its run could hit the condition's fault. An adopted item that waits comes first, as #242

@@ -858,7 +858,7 @@ its claim, though it may; that is an exception to that rule.
 
 The source SHALL hold back each mention the role would handle while one of these causes holds it,
 ranked highest first: a stop on its item aimed at its Igor; any other rule that would keep its run
-from starting, such as a `stuck-conditions` condition; no seat the role can spend; a spent
+from starting, such as a `stuck-conditions` condition that governs that run; no seat the role can spend; a spent
 `conversation_share` or `requester_share`; and the role's own runs filling every worker slot, or
 every seat the role could spend were its own runs not on it.
 
@@ -879,8 +879,8 @@ every seat the role could spend were its own runs not on it.
 
 - **WHEN** a condition about a refused command stops the role, and someone with write access
   mentions the Igor on an issue, asking why a test fails
-- **THEN** the mention is not held, gets no pause reply, and is answered, since that condition
-  does not stop an answer-only run from starting
+- **THEN** the mention is not held, gets no pause reply, and is answered, since that condition is not
+  on something an answer-only run uses (`stuck-conditions`)
 
 #### Scenario: A second condition still holds a mention back
 
@@ -957,7 +957,7 @@ SHALL post that reply, linking the mention, once for each such cause.
 #### Scenario: A mention told the hour a seat is back is told of a later pause
 
 - **WHEN** a mention held for a seat got the reply giving the hour a seat is back, and a stuck
-  condition then pauses the role
+  condition then stops every seat the role could answer on
 - **THEN** the mention also gets the pause reply
 
 #### Scenario: A mention told of a seat is told of the share once the seat returns
@@ -997,7 +997,7 @@ share.
 
 #### Scenario: A paused role names the kind of fault
 
-- **WHEN** a condition that is not about a refused command pauses the role, and someone with write access mentions the Igor
+- **WHEN** a condition stops every seat the role could answer on, and someone with write access mentions the Igor
 - **THEN** the mentions source replies once, linking the mention, that the role is paused and the
   kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
 
@@ -1039,14 +1039,14 @@ name them; nor for runs filling every worker slot or spendable seat, which soon 
 
 ### Requirement: A held mention probes the condition that paused its role
 
-A held mention SHALL be able to probe the conditions that pause its role or a seat where one seat
+A held mention SHALL be able to probe the conditions that hold it back where one seat
 meets three tests: nothing but those conditions, and the lack of a seat they cause, keeps the
 mention's run from starting on it; each condition's probe is due; and the run could run into each
 condition's fault.
 
 #### Scenario: A held mention is the condition's probe
 
-- **WHEN** a condition pauses the role, holding mentions back, and its probe is due as
+- **WHEN** a condition stops the role's one seat, holding mentions back, and its probe is due as
   `stuck-conditions` says
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is the condition's probe item, ahead of a discovered item the role would take
@@ -1054,8 +1054,9 @@ condition's fault.
 
 #### Scenario: A mention two conditions hold probes both
 
-- **WHEN** a condition on the role and a condition on its one seat both hold a mention, both probes
-  are due, and the mention's run could meet either fault
+- **WHEN** two conditions on the role's one seat hold a mention, the first for an unset token and the
+  second for a refused credential, both probes are due, and the mention's run would meet whichever of
+  the two faults is still there
 - **THEN** the mention is the probe item of both, and its Igor writes a probe row for each, in turn, as
   `stuck-conditions`' *An item that would probe several conditions bids for them one at a time* says
 
@@ -1083,7 +1084,7 @@ puts it last because a run on it opened a condition. The mention SHALL be taken 
 
 #### Scenario: A mention on the item whose run opened the condition probes last
 
-- **WHEN** a worker's run on an issue opened a condition that pauses the role, the condition's probe
+- **WHEN** a worker's run on an issue opened a condition on the role's one seat, the condition's probe
   is due, the only held mention is on that issue, and a cycle finds another item the role would take
 - **THEN** the other item is the condition's probe item, and the mention stays held
 
@@ -1103,13 +1104,13 @@ role's operators.
 - **AND** it does not quote the condition's cure key, the seat's id or the name of the variable
   that should hold the token
 
-#### Scenario: A pause reply names no refused command or host path
+#### Scenario: A pause reply names no refused command or seat
 
 - **WHEN** a condition about a command the role refuses stops the role's claimed work but not its
-  answers, a second condition, about a credential file missing from the Igor's host, stops the
-  role's answers, and someone with write access mentions the Igor
+  answers, a second condition, about a refused seat credential, stops the one seat the role could
+  answer on, and someone with write access mentions the Igor
 - **THEN** the pause reply, given for the second condition, names neither the refused command nor
-  the file's path
+  the seat's id
 
 #### Scenario: A failure reply names no seat
 

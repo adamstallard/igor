@@ -139,12 +139,16 @@
       any cause of *A held mention is held for the highest-ranked of its causes* holds it, and keep it
       waiting (1.1). Write the causes as one ranked list in code, in the requirement's order: a
       stop on its item (1.2f); any other rule that would stop
-      its run from starting, such as a `stuck-conditions` condition on the role or on every seat
+      its run from starting, such as a `stuck-conditions` condition on the Igor, on what starts its worker (#175) or on every seat
       it could answer on; no seat the role can spend (`seat-budget`, which covers a role at its
       `budget_share` on every seat); a spent `conversation_share`, or its requester's spent part
-      (5.0); every worker slot, or every seat the role can spend, taken by runs under way (3.3). A refused-command condition stops no
-      answer-only run (`stuck-conditions`' *A refused-command condition does not govern a run that
-      claims nothing*), so it is no cause for such a mention. Never hold one the role will not
+      (5.0); every worker slot, or every seat the role can spend, taken by runs under way (3.3). A condition on what the role
+      may do as work, `role:<name>:commands` or `role:<name>:allow`, stops no answer-only run
+      (`stuck-conditions`' *A claimless run is governed by what it uses*), so it holds no mention.
+      Don't take it for a cause where you build `holds`: `roleConditions` (`src/conditions.ts`) returns
+      the role's conditions beside the Igor's, and the gate that `src/wiring.ts` gives the loop reports
+      the role stopped for either.
+      Never hold one the role will not
       answer, such as any where its `allow` lacks `comment`
 - [x] 1.2h Reply to a held mention as *A held mention is told why it waits, once for each cause* says: only where
       a read showed its author to have write access (2.4), linking it, with the reply of the first
@@ -174,9 +178,9 @@
       item comes last: where a run on an item opened a condition now due a probe, that code puts
       last both the item and any mention on it. Where no held mention could probe the condition, a
       discovered item probes it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for
-      every refused-command key, the run row of a run that claims no item, whether or not a
+      every `role:` key, the run row of a run that claims no item, whether or not a
       condition on that key is open: a run row that does not meet a key ends that key's count in
-      `conditionOf`, so without the skip an answer would reset a refused command's count
+      `conditionOf`, so without the skip an answer would reset such a key's count
 - [ ] 1.3 Have triage consider the mentions source (1.1) before the discovery sources. Waits for #220 and #242
 - [ ] 1.3a Tests of 1.3 and 3.2: a mention outside the role's query reaches triage; a mention is
       answered without the lane or the model stage. Wait for 1.3
@@ -366,11 +370,11 @@
 - [ ] 3.3k Have a run on a condition's probe item that fails on that condition's fault post nothing
       and leave its mention waiting (3.3a). Waits for #228
 - [ ] 3.3f (Waits for #228.) Hold an answer-only run to `stuck-conditions`' rules for a run under way, as
-      *A run that claims nothing is held to every condition but a refused command's* says: reread the log as *A run under
+      *A claimless run is governed by what it uses* says: reread the log as *A run under
       way rereads the log once per keepalive interval* says, read the log
       again for a condition's stop just before posting its reply or its failure reply as
       *A run rechecks the stop just before each write that publishes its work* says, and end it
-      as *A stop ends the runs under way in its scope as handoffs* says, but with no handoff. A refused-command condition ends no
+      as *A stop ends the runs under way in its scope as handoffs* says, but with no handoff. A condition on the role ends no
       answer-only run. Reuse the code that rereads, rechecks and ends
       a claimed run rather than writing a second path. An ended run posts nothing, and its run row, marked as ended
       by a stop (a condition's, not a person's), records its cost and its mention waiting for a new run (1.2c), as *A mention whose

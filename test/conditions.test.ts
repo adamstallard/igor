@@ -400,6 +400,16 @@ describe('a run that answers a mention', () => {
     expect(conditionOf([...rows, commands(10)], 'role:web:commands', settings, NOW)).toMatchObject({ count: 3, state: 'open' })
   })
 
+  // @scenario stuck-conditions: An answer leaves a condition on the role's `allow` as it is
+  it('neither opens nor clears a condition on the role\'s `allow`', () => {
+    const key = 'role:web:allow'
+    const refused = (n: number): SpendRecord => run(n, [key])
+    expect(conditionsFrom([30, 20, 10].map((n) => answer(n, [key])), settings, NOW)).toEqual([])
+    const open = [refused(30), refused(20), refused(10)]
+    expect(conditionOf(open, key, settings, NOW)).toMatchObject({ count: 3, state: 'open' })
+    expect(conditionOf([...open, answer(5), answer(4, [key])], key, settings, NOW)).toEqual(conditionOf(open, key, settings, NOW))
+  })
+
   // @scenario stuck-conditions: Answers that fail on an unset token open the seat's condition
   it('that fails on its seat\'s unset token counts toward the seat\'s condition', () => {
     const rows = [30, 20, 10].map((n) => answer(n, ['seat:fleet:token'], { workerless: true }))

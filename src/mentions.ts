@@ -143,6 +143,13 @@ export interface Stop {
 const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
 
 /**
+ * Whether the comment is the mention. By id, since the two are read apart, and a repository renamed
+ * between the reads gives the same comment another link.
+ */
+export const isMention = (comment: Comment, mention: Pick<Comment, 'link'>): boolean =>
+  comment.link !== undefined && mention.link !== undefined && idIn(comment.link) === idIn(mention.link)
+
+/**
  * What tells one comment from another, in every read of an item: its link's id, or its time and words where
  * the surface gives no link. By id, a stop whose words are edited later is still the same stop.
  */
@@ -604,7 +611,7 @@ export class MentionsSource {
     if (!isGoAhead(mention.text, identity, mention.accounts)) return false
     const { comments, removals, handedOver, item } = discussion
     const posted = instant(mention.postedAt)
-    const at = comments.findIndex((c) => c.link === mention.link)
+    const at = comments.findIndex((c) => isMention(c, mention))
     const before: Discussion = {
       item,
       comments: at === -1 ? comments.filter((c) => instant(c.at) <= posted) : comments.slice(0, at),

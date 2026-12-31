@@ -115,11 +115,25 @@ describe('an answer', () => {
   it('is asked for with the item\'s text, once where the mention is in it', async () => {
     const shown = async (kind: 'comment' | 'body'): Promise<number> => {
       const a = await Answer.handedOn({ item: { body: 'WHY IT BREAKS' } })
-      Object.assign(a.handed.candidate.requester, { kind, ...(kind === 'body' ? { text: 'WHY IT BREAKS, @igor-backend?' } : {}) })
+      Object.assign(a.handed.candidate.requester, { kind, ...(kind === 'body' ? { text: 'WHY IT BREAKS, @igor-backend?', link: a.item.discussion.item.url } : {}) })
       await a.run()
       return a.given!.prompt.split('WHY IT BREAKS').length - 1
     }
     expect([await shown('comment'), await shown('body')]).toEqual([1, 1])
+  })
+
+  it('is asked for with the mention\'s file and thread, though a rename changed its link between two reads', async () => {
+    const a = await Answer.handedOn()
+    const { comments } = a.handed.discussion
+    const asked = comments.find((c) => c.link === a.mention.link)!
+    Object.assign(asked, { thread: 'T1', file: 'src/cache.ts', line: 3 })
+    for (const c of comments) c.link = c.link!.replace('/o/r/', '/o/new/')
+    const earlier = { ...asked, file: 'src/old.ts', link: `${asked.link}0`, body: 'e'.repeat(1000) }
+    const newer = Array.from({ length: 9 }, (_, n) => ({ ...asked, file: 'src/old.ts', thread: `N${n}`, link: `${asked.link}${n + 1}0`, body: 'n'.repeat(1000) }))
+    comments.splice(0, comments.length, earlier, ...newer, asked)
+    await a.run()
+    expect(a.given!.prompt).toContain('src/cache.ts')
+    expect(a.given!.prompt).toContain('e'.repeat(1000))
   })
 
   it('is asked for with the rest of the mention\'s thread before other comments', async () => {

@@ -1,6 +1,7 @@
 import type { Candidate, Comment } from './adapter.js'
 import { answeredComment, COMMENT_ROOM, commentLines, cutTo, defused, roomTaken } from './comments.js'
 import { commandLines } from './execute.js'
+import { isMention } from './mentions.js'
 import type { Role } from './role.js'
 
 /** An issue that a pull request is for, as an answering run may see it. */
@@ -105,8 +106,7 @@ function relatedLines(related: RelatedIssue, room: number): string[] {
 
 export function answerPrompt(role: Role, question: Question): string {
   const { item, mention } = question
-  // Compared by link, since the mention was fetched a second time and is another object.
-  const others = question.comments.filter((c) => mention.link === undefined || c.link !== mention.link)
+  const others = question.comments.filter((c) => !isMention(c, mention))
   const comments = commentLines({
     comments: others, answers: [], first: others.filter((c) => c.link !== undefined && question.thread.includes(c.link)),
   })

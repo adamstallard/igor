@@ -164,8 +164,9 @@ Explicitly out of scope:
   source listed first. A mention that gets only an answer bypasses the lane (the role's filter on which items it
   works) and triage's model stage.
 - `stuck-conditions`: a condition, which stops a role's or a seat's runs after a fault recurs, also
-  governs answer-only runs, though they claim nothing. A condition about a refused command is the
-  exception: it stops no answer-only run, and such a run's refusals do not help open it.
+  governs answer-only runs, though they claim nothing, where it is on something they use, such as their seat
+  or the App's credential. One on what the role may do as work, such as a refused command,
+  stops no answer-only run, and such a run's row neither opens nor clears it.
 
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester, and posts replies in which no `@` notifies anybody, by a rule that also covers each issue the adapter opens for `mention-work`.

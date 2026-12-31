@@ -7,7 +7,7 @@ import {
   DEFAULT_LIMITS, denialsFrom, EXECUTION_MODEL, ExecutionError, type ExecutionResult, type Limits, spendByModel,
   usageLimit, usageOf, workerEnv, type WorkerOutput, type WorkerRunner, type WorkerUsage,
 } from './execute.js'
-import { type AnswerRuns, botsOn, type HandedOn, replyTo, stopsOn, type Visibility } from './mentions.js'
+import { type AnswerRuns, botsOn, type HandedOn, isMention, replyTo, stopsOn, type Visibility } from './mentions.js'
 import type { Role } from './role.js'
 import { type TreeProvider, withTree } from './worktree.js'
 
@@ -284,14 +284,14 @@ async function work({ candidate, discussion }: HandedOn, options: AnswerOptions)
  * file and line of a comment on a diff, come from the item's comments.
  */
 function commentOf(mention: Mention, discussion: Discussion): Comment {
-  const listed = discussion.comments.find((c) => c.link === mention.link)
+  const listed = discussion.comments.find((c) => isMention(c, mention))
   const { author, postedAt: at, text: body, link, accounts } = mention
   return { ...listed, author, at, body, link, accounts }
 }
 
 /** The links of the comments in the thread on a diff that the mention is in. */
 function threadOf(mention: Mention, { comments }: Discussion): string[] {
-  const thread = comments.find((c) => c.link === mention.link)?.thread
+  const thread = comments.find((c) => isMention(c, mention))?.thread
   return thread === undefined ? [] : comments.flatMap((c) => (c.thread === thread && c.link !== undefined ? [c.link] : []))
 }
 
