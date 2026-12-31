@@ -41,7 +41,7 @@
       watermark misses changes GitHub lists late in the same way, with no such margin, which [#252](https://github.com/adamstallard/igor/issues/252)
       fixes separately; this task does not. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
-      `_` just before the `@` and no letter, digit or hyphen just after the account name, which would continue a longer account name, and not in a
+      `_` just before the `@` (save where underscores open italics or bold, *A mention in italics or bold counts*) and no letter, digit or hyphen just after the account name, which would continue a longer account name, and not in a
       URL, a quoted line (one starting `>`), or inline or fenced code. On 2026-12-13 GitHub treated `@<account>` as a mention where `.` or `-` came just
       before the `@`, and not where a letter, digit or `_` did (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [x] 1.1b Each cycle, read by id each waiting mention, and choose its path under *Each cycle takes a mention down one path* from what that read returns, whether or not its repository is still one the source reads (1.2e), and where that path hands the mention on, hand it on only once even if a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
