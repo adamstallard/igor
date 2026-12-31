@@ -612,9 +612,11 @@ rule that has it started over SHALL NOT count.
 
 ### Requirement: An option a mention chose is acted on at most once
 
-An option a mention chose SHALL be acted on at most once. The run acting on it SHALL record in the
-execution log, before its first write outside it, that it acts on that option for the mention, and
-a later run for a mention whose option has that record SHALL only answer it.
+An option SHALL be acted on at most once, whichever mentions choose it. A run acting on an option SHALL,
+just before the push that carries it out, record in the execution log the artifact, the question's number,
+the option's letter and the commit it is about to push. Where that write fails, it SHALL push nothing.
+Once the artifact's branch has held the commit such a record names, a later run for a mention that
+chooses the option SHALL only answer the mention.
 
 #### Scenario: An answer that acted stays answered
 
@@ -629,31 +631,54 @@ a later run for a mention whose option has that record SHALL only answer it.
 - **THEN** the later run finds the record that the option was acted on, answers the mention, and
   pushes nothing
 
+#### Scenario: A second mention choosing the same option gets only an answer
+
+- **WHEN** the Igor pushed for option b of question 2, and another mention on the same pull request
+  then writes `2b`
+- **THEN** the Igor pushes nothing, and answers that it has already acted on that option
+
 ### Requirement: An option no run acted on stays open
 
-*An option a mention chose is acted on at most once* makes a run record that it acts on an option.
-That record SHALL NOT count where the run pushed nothing and, in addition, left the mention
-unanswered, either because its row records the mention waiting or because its process died and it
-has no row. A comment made in claiming the item, or in giving the claim back, is no answer. Where the record does not count, a later run for the mention SHALL act on the option,
-and SHALL record it anew.
+Where the artifact's branch has held no commit that a record of acting on an option names, or there is no
+such record, a run for a mention that chose the option SHALL act on it and record it anew, whatever has
+been posted since. Whether the mention still needs a run is for *An answered mention is not answered
+again* to say. Where the Igor cannot read whether the branch held a recorded commit, it SHALL start no
+run for the mention in that cycle, and SHALL check again in the next.
 
 #### Scenario: A run started over acts on the option its mention chose
 
-- **WHEN** a run records that it acts on option b for a mention, and ends without publishing because
-  no seat was free for a later step
-- **THEN** the later run for that mention acts on option b, and records anew that it does
+- **WHEN** a run for a mention that chose option b ends without pushing because no seat was free for
+  a later step
+- **THEN** the later run for that mention acts on option b, and records that it does
 
 #### Scenario: A run whose process died before publishing leaves the option open
 
-- **WHEN** a run records that it acts on option b for a mention, and its process dies, leaving
-  no run row, before the run pushes or posts anything but its claim message
+- **WHEN** a run records that it acts on option b for a mention, and its process dies before the
+  push
 - **THEN** a later run for that mention acts on option b, and records anew that it does
+
+#### Scenario: A reply about waiting for a seat does not use up the option
+
+- **WHEN** a run acting on option b for a mention dies before its push, and a later cycle posts
+  a reply to the mention that says only that the Igor has no seat to answer it yet
+- **THEN** once a seat returns, a later run for that mention acts on option b
+
+#### Scenario: A failed try leaves the option open to a new mention
+
+- **WHEN** a run acting on option b fails before its push and replies that it could not do the work,
+  and the person mentions the Igor again, choosing option b
+- **THEN** a run for the new mention acts on option b
 
 #### Scenario: A run stopped by a condition after its push leaves nothing to act on
 
 - **WHEN** a run acting on option b pushes, and a condition's stop then ends it before it replies
-- **THEN** the record counts, since the run pushed, and the later run for that mention answers it
-  and pushes nothing
+- **THEN** the branch has held the recorded commit, so the later run for that mention answers it and
+  pushes nothing
+
+#### Scenario: A failed read of the branch leaves the mention waiting
+
+- **WHEN** an option has a record, and the read of whether the branch held its commit fails
+- **THEN** no run starts for the mention in that cycle, and the mention waits
 
 ### Requirement: A claim taken for a mention holds back a second answer
 
@@ -737,8 +762,8 @@ mention is on has closed, no such run SHALL start, and the mention SHALL get onl
 
 ### Requirement: A go-ahead that names an option chooses it
 
-A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
-SHALL choose that option, and SHALL be handed on to triage as a mention the role would handle.
+A go-ahead from someone with write access that mentions the Igor, lifts a stop and names an option the
+Igor recorded SHALL choose that option, and SHALL be handed on to triage as a mention the role would handle.
 This is an exception to three rules that keep a go-ahead lifting a stop from being a mention: *A
 mention the role would handle*, *A stop is read as a stop, never as a request* and *A waiting
 mention no run can answer is released*. A stop naming an option stays only a stop.
@@ -755,6 +780,12 @@ mention no run can answer is released*. A stop naming an option stays only a sto
 - **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
   where that Igor was stopped and offered question 2, while the role has a seat it can spend
 - **THEN** the stop is lifted, and the Igor acts on option b of question 2
+
+#### Scenario: A go-ahead that mentions no Igor chooses nothing
+
+- **WHEN** someone with write access writes "go ahead with 2b", mentioning no Igor, on a pull request
+  where the Igor was stopped and offered question 2
+- **THEN** the stop is lifted, and the Igor does not act on option b
 
 ### Requirement: A go-ahead's chosen option is held as a mention is
 
@@ -929,6 +960,19 @@ work, matched against the record, never the artifact alone.
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
   recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
+
+### Requirement: A question's number is used once on an artifact
+
+An Igor SHALL number each new question on an artifact higher than every question it has recorded for
+that artifact and every numbered question in the artifact's description, so that a choice such as `2b`
+names one question.
+
+#### Scenario: A later run's question takes the next number
+
+- **WHEN** a run asked question 1 on the Igor's pull request, a later run rewrote the pull request's
+  description without that question, and the later run asks a question of its own
+- **THEN** the new question is question 2
+- **AND** a reply writing `1b` names an option of the first question
 
 ### Requirement: A filing records its intent before it files
 

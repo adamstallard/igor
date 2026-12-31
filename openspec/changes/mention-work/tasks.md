@@ -95,7 +95,13 @@ below extend it, so build them after that task.
       handed on once the claim ends. Test a takeover: the
       skip, and the adopted run's answer. While a run doing work is under way, `AnswerRuns` (`src/mentions.ts`), the process's memory of its answering runs, must hold its mention
       too: call `begin` and `end` as `answerMention` does. The run's row names the mention in a
-      `MentionMark` (`src/budget.ts`).
+      `MentionMark` (`src/budget.ts`). `src/` takes every row with a `MentionMark` for a run that claims
+      no item, and this run claims one. So give `MentionMark` a field that says the run claimed its item,
+      and have `observes` and `probeRunning` (`src/conditions.ts`) read a row that has it as they read the row
+      of any run that worked an item: the row counts toward a refused-command condition, can clear one, and
+      ends a probe of the item the run claimed. Have `transcriptPath` (`src/execute.ts`) give such a run the item's own
+      transcript file, the one a pull request's body names. Test the count, the
+      clearing, the end of the probe and the transcript's path.
       In that row record the mention answered, unanswerable or waiting, by the table in `directed-interaction`'s *How an answer-only run ends*, as *What ends a run doing work decides its mention's state* says.
       Before the table, test whether what ended the run is on the Igor's side (*What counts as a
       problem on the Igor's side*, which 4.2c applies to a filing). What ended it is on the Igor's side in each of these cases: the run published
@@ -144,7 +150,7 @@ below extend it, so build them after that task.
       that it waits for the share. File a requested issue at once rather than holding the mention (4.2). A mention that this file's task 1.1 allows only an answer is
       answered at once, without triage, since under `directed-interaction`'s task 3.3f a
       refused-command condition neither holds back nor ends an answer-only run. A held mention keeps its verdict as 2.2 says
-- [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
+- [ ] 1.7 A go-ahead from someone with write access that mentions the Igor, lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. `MentionsSource` hands such a go-ahead on to triage as a mention, whether it finds the go-ahead by
       its watermark or, with no watermark, among the open items' comments. It hands on no other
       go-ahead that lifts a stop. The choice, unlike the go-ahead, is held back for a seat
@@ -320,17 +326,24 @@ below extend it, so build them after that task.
       Every other record this change adds that is no run row needs a kind too, each a value of its own, six values in all with the question's: the kept
       verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2), the filed issue's URL (4.2), and the record of acting
       on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
+- [ ] 5.1a Number a new question one higher than the highest number among the artifact's question records
+      and the numbered questions in its description (*A question's number is used once on an artifact*).
+      Read both just before recording the question. Have each question record name its artifact
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
-      `2b`, matched against that record and never against the artifact alone. Before the run's
-      first write outside the execution log, record there that it acts on that option for the
-      mention; a later run for a mention whose option has that record only answers it. The record
-      does not count where the run pushed nothing and answered nothing (*An option no run acted on
-      stays open*): its row records the mention waiting and no push, or it has no run row, its
-      process having died. Where it has no run row, tell from the
-      tracker: the run neither pushed nor answered where, since the record's time, the Igor has pushed
-      no commit to the item's branch and no comment from the role's bot account links the mention. A
-      claim message, or the comment that gives a claim back, links no mention. Where the record
-      does not count, the later run acts on the option and records it anew
+      `2b`, matched against that record and never against the artifact alone. Just before the push,
+      once the commit exists, record the option: the artifact, the question's number, the option's
+      letter and the commit's id, one record for each option the push carries out. `src/github.ts` creates the
+      commit before it moves the branch, so the id is known by then. Where that write fails, push
+      nothing. Before starting a run for a mention that chose an option, look
+      for the option's records, whichever mention they were made for. Where the branch has held a
+      recorded commit, as its head, under its head, or as a head a force push replaced, only answer,
+      saying that the option was already acted on. Where it has held none, start the run that acts.
+      Where the read of the branch fails, start no run, and keep the mention waiting for the next cycle.
+      To tell whether an option was acted on, use nothing but these records and the branch: a comment
+      or a run row does not show it. Whether the mention still needs a run is
+      `directed-interaction`'s *An answered mention is not answered again*, which `MentionsSource`
+      already applies. Test each scenario of *An option a mention chose is acted on at most once* and
+      *An option no run acted on stays open*
 - [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 5.4 A reply mentioning a different Igor gets that Igor's answer only
