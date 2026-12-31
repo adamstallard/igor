@@ -401,6 +401,17 @@
   for an issue to be filed is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: An edited mention is triaged again before its work.**
+  A mention can wait days for a seat or a share, and its author can change what it asks for in that
+  time. A run that acted on the old verdict could push the option that the mention's author had chosen
+  first and then replaced. Triage has to
+  judge the new text, since only its model stage reads what a mention asks for. The execution log
+  keeps when the text that triage read was last changed. GitHub gives that time with each read of the mention, so
+  a later read with another time shows an edit, and the log needs none of the mention's words. An edit
+  that changes nothing about the request costs one more triage call.
+  A run doesn't look for edits once it has started. The mention's author can still end the run
+  by telling the Igor to stop, and the Igor's work reaches people as commits on a pull request, which they can review and undo.
+  Evidence: the mentions source already reads each waiting mention again in every cycle, with the time its text last changed, `readMention` and `changedAt`, [src/mentions.ts](../../../src/mentions.ts)
 - **Rationale: A mention's triage call is answering spend.**
   A mention that may get work costs a model call before anyone knows whether it asks for work,
   so mentions could spend triage calls without limit. Counting the call as answering spend bounds
@@ -464,8 +475,7 @@
   that holds the item the run works. Where the lore store, the repository that holds the state
   branch, is more visible than that one, it leaves the content out. That repository is always
   the mention's own, since a mention on an artifact in another repository than its item gets no work.
-  Of the records this change adds, the kept triage verdict holds only the kind of
-  work it names and any chosen option. The question record is written with the records of the run that asks. A filing's
+  Of the records this change adds, the kept triage verdict holds only the kind of work it names, any chosen option and when the mention's text was last changed. The question record is written with the records of the run that asks. A filing's
   intent record keeps triage's title, drawn from the mention, and the guard covers it as it covers
   any content written to the state branch.
   Evidence: *Visibilities are read again before records are written* and *Nothing from a private repository is written to a public state branch* in `visibility-guard`, [#220](https://github.com/adamstallard/igor/pull/220)
@@ -509,8 +519,9 @@
   calls, the mentions source's reads of the mention fail too, so *A waiting mention no run can answer
   is released* ends the wait after 24 hours. Where GitHub refuses only to open the issue, the filing
   replies to the person at once that it could not. Before it opens an issue, a filing lists the App's
-  recent issues, if an earlier try may have opened one, and reads the comments for a person telling the Igor to stop. Where only one of those
-  two requests fails, the filing tries again each cycle until it succeeds. Each try costs a request and no
-  model call, and nothing is posted meanwhile.
+  recent issues, if an earlier try may have opened one, and reads the comments for a person telling the Igor to stop. Where only the
+  comments can't be read, the mention is released after 24 hours too, since the mentions source reads the same
+  comments. The source doesn't make the listing, so where only that fails, the filing
+  tries again each cycle until the listing works. Each try costs a request and no model call, and nothing is posted meanwhile.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
   Evidence: triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)

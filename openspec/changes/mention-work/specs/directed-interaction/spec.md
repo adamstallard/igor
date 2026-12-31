@@ -737,8 +737,8 @@ claim given back at a takeover SHALL hold nothing back, and the mention is hande
 
 A mention SHALL keep the verdict triage gave it, even a skip, unless it is a filing, and SHALL NOT be
 triaged again while it waits, whatever it waits for. Where a run for the mention ends and the mention
-still waits, it SHALL keep the verdict too. The log SHALL hold the verdict's kind of work and any
-chosen option, without the mention's words.
+still waits, it SHALL keep the verdict too. The execution log SHALL hold the verdict's kind of work, any
+chosen option and when the text that triage read was last changed, without the mention's words.
 
 #### Scenario: A mention waiting for the share is not triaged again
 
@@ -751,6 +751,34 @@ chosen option, without the mention's words.
 
 - **WHEN** a pickup a mention started ends because its seat's budget ran out, and a seat then returns
 - **THEN** a later cycle starts a new pickup for the mention, and no model call triages it again
+
+### Requirement: An edited mention is triaged again before its work
+
+A run doing work for a mention SHALL act on the mention's text as it reads when the run starts. Where
+the verdict a mention keeps is on an earlier text, that verdict SHALL NOT count, and the mention SHALL
+be triaged again, as one with no verdict, before any work starts. This is an exception to *A triaged mention keeps its
+verdict while it waits*. An edit made after the run starts SHALL change nothing in that run.
+
+#### Scenario: A choice changed while it waits is the one acted on
+
+- **WHEN** someone with write access writes `2b` in a mention on the Igor's pull request, triage gives
+  it the work of acting on option b, and its author changes `2b` to `2a` while the mention waits for a
+  seat
+- **THEN** triage judges the mention again, and the run that follows acts on option a and not on option b
+
+#### Scenario: A request edited into a question gets no work
+
+- **WHEN** a mention with a pickup verdict waits for a seat, and its author edits it so that it only
+  asks a question
+- **THEN** triage judges the mention again and finds that it asks for no work, so the Igor answers it
+  and does not claim the issue
+
+#### Scenario: A choice changed during the run changes nothing in it
+
+- **WHEN** a run is acting on option b for a mention, and the mention's author changes `2b` to `2a`
+- **THEN** the run carries out option b and replies
+- **AND** the mention is then answered, and *An answered mention is not answered again* has the Igor
+  ignore an edit to an answered mention, so choosing option a takes a new mention
 
 ### Requirement: A waiting mention's item is checked again before its run
 

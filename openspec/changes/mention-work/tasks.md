@@ -214,7 +214,8 @@ below extend it, so build them after that task.
 - [ ] 2.2 Keep every mention's triage verdict until a run for it ends whose row records a state
       other than waiting (1.5), whatever the mention waits for (the
       share, a pause, a seat, a read of its issue's comments), in the execution log as
-      the kind of work its verdict names and any chosen option, with none of the mention's words,
+      the kind of work its verdict names, any chosen option and the mention's `changedAt` (`Mention`, `src/mentions.ts`)
+      as triage read it, with none of the mention's words,
       so that the verdict survives a restart, and so that a cycle that hands the mention on again
       makes no second model call for it. A filing verdict needs no such record, since the issue is
       filed in the cycle that gave the verdict (4.2). Still
@@ -223,6 +224,14 @@ below extend it, so build them after that task.
       changed while it waited; where one of these checks stops the work, or the artifact the mention is on has closed, start an answer-only run
       instead, or, with `conversation_share` at 0, post
       nothing and mark the mention unanswerable as 2.1 does
+- [ ] 2.2a Where a cycle reads a waiting mention whose `changedAt` differs from the one kept with its verdict,
+      drop the verdict and triage the mention as one that has none. Just before a run doing work for a mention claims
+      its item, read the mention again with `readMention`. Where its `changedAt` differs from the kept one, or the
+      read fails, start no run and leave the mention waiting. The next cycle reads the mention again, and by what that read
+      shows triages it, releases it (*A waiting mention no run can answer is released*) or starts its run. Give
+      the worker the text this read returned (1.4a), and don't read the mention again in that run. Test each
+      scenario of *An edited mention is triaged again before its work*, and an edit made between the
+      cycle's read of the mention and the claim
 - [ ] 2.3 Unless `conversation_share` is 0, mark the model call that triages a mention that
       may get work as answering spend: count it toward the role's budget, toward
       `conversation_share` where that is set and, where `requester_share` is set, toward the part it gives the
