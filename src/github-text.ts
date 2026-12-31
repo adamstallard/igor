@@ -179,7 +179,18 @@ const OPENS_FENCE = /^[ \t]*(?:(?:[-+*][ \t]|\d{1,9}[.)][ \t])[ \t]*)*(?:`{3,}[^
 /** A line that begins a list item or a heading. */
 const STARTS_BLOCK = /^\s*(?:[-+*]|\d{1,9}[.)]|#{1,6})\s/
 
-/** A paragraph with a space in place of each code span, each URL and each link's destination. */
+/** What GitHub leaves out of a URL at its end: punctuation, and the marks that close italics, bold or strikethrough. */
+const endOf = (url: string): string => {
+  let end = url.length
+  while (end > 0 && '_*~.,:;!?'.includes(url[end - 1]!)) end -= 1
+  return url.slice(end)
+}
+
+/**
+ * A paragraph with a `)` in place of each code span and each URL, and a space in place of each link's
+ * destination. The `)` lets underscores right after code or a URL close italics, which they can't do
+ * right after a space.
+ */
 function wordsOf(paragraph: string): string {
   const runs = [...paragraph.matchAll(/`+/g)].map(({ index, 0: run }) => ({ at: index, length: run.length }))
   /** From where a run of backticks starts to where the next run of the same length does. */
@@ -195,13 +206,36 @@ function wordsOf(paragraph: string): string {
   for (const { at, length } of runs) {
     const end = next.get(at)
     if (at < read || end === undefined) continue
-    words += `${paragraph.slice(read, at)} `
+    words += `${paragraph.slice(read, at)})`
     read = end + length
   }
   words += paragraph.slice(read)
   return words
-    .replace(/(?::\/\/|(?<![\p{L}\p{N}])www\.)[^\s<>"')\]|`]*/giu, ' ')
+    .replace(/(?::\/\/|(?<![\p{L}\p{N}])www\.)[^\s<>"')\]|`]*/giu, (url) => `)${endOf(url)}`)
     .replace(/\]\([^\s)]*/g, '] ')
+}
+
+/** Where the last underscores that can close italics or bold start: right after any character but a space, with no letter or digit after them. */
+const lastClosing = (words: string): number => [...words.matchAll(/(?<=[^\s_])_+(?![\p{L}\p{N}_])/gu)].at(-1)?.index ?? -1
+
+/**
+ * Whether `words` holds the mention that `name` matches, such as `@name`, as a word of its own. Underscores
+ * right before it make it part of a word, as in `ops_@name`, unless they open italics or bold, as in `_@name_`.
+ */
+function standsIn(words: string, name: RegExp): boolean {
+  let closing: number | undefined
+  for (const { index, 0: found } of words.matchAll(name)) {
+    let start = index
+    while (words[start - 1] === '_') start -= 1
+    // Two alternatives, since in Node `[\p{L}\p{N}]$` fails to match a letter above U+FFFF.
+    if (/(?:\p{L}|\p{N})$/u.test(words.slice(Math.max(0, start - 2), start))) continue
+    if (start === index) return true
+    // A backslash makes the underscore plain text.
+    if (words[start - 1] === '\\') continue
+    closing ??= lastClosing(words)
+    if (closing >= index + found.length) return true
+  }
+  return false
 }
 
 /**
@@ -215,7 +249,7 @@ function wordsOf(paragraph: string): string {
 export function mentionsAccount(text: string, account: string): boolean {
   const name = bareName(account).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   if (name === '') return false
-  const mention = new RegExp(`(?<![\\p{L}\\p{N}_])@${name}(?![\\p{L}\\p{N}-])`, 'iu')
+  const mention = new RegExp(`@${name}(?![\\p{L}\\p{N}-])`, 'giu')
 
   let paragraph: string[] = []
   /** The backticks or tildes that opened the fence the line is in. */
@@ -223,7 +257,7 @@ export function mentionsAccount(text: string, account: string): boolean {
   const inParagraph = (): boolean => {
     const words = paragraph.join('\n')
     paragraph = []
-    return mention.test(words) && mention.test(wordsOf(words))
+    return standsIn(words, mention) && standsIn(wordsOf(words), mention)
   }
   for (const { text: line } of linesOf(withoutMarks(text))) {
     const quoted = /^\s*>/.test(line)

@@ -41,7 +41,7 @@
       watermark misses changes GitHub lists late in the same way, with no such margin, which [#252](https://github.com/adamstallard/igor/issues/252)
       fixes separately; this task does not. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
-      `_` just before the `@` and no letter, digit or hyphen just after the account name, which would continue a longer account name, and not in a
+      `_` just before the `@` (save where underscores open italics or bold, *A mention in italics or bold counts*) and no letter, digit or hyphen just after the account name, which would continue a longer account name, and not in a
       URL, a quoted line (one starting `>`), or inline or fenced code. On 2026-12-13 GitHub treated `@<account>` as a mention where `.` or `-` came just
       before the `@`, and not where a letter, digit or `_` did (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [x] 1.1b Each cycle, read by id each waiting mention, and choose its path under *Each cycle takes a mention down one path* from what that read returns, whether or not its repository is still one the source reads (1.2e), and where that path hands the mention on, hand it on only once even if a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
@@ -139,12 +139,16 @@
       any cause of *A held mention is held for the highest-ranked of its causes* holds it, and keep it
       waiting (1.1). Write the causes as one ranked list in code, in the requirement's order: a
       stop on its item (1.2f); any other rule that would stop
-      its run from starting, such as a `stuck-conditions` condition on the role or on every seat
+      its run from starting, such as a `stuck-conditions` condition on the Igor, on what starts its worker (#175) or on every seat
       it could answer on; no seat the role can spend (`seat-budget`, which covers a role at its
       `budget_share` on every seat); a spent `conversation_share`, or its requester's spent part
-      (5.0); every worker slot, or every seat the role can spend, taken by runs under way (3.3). A refused-command condition stops no
-      answer-only run (`stuck-conditions`' *A refused-command condition does not govern a run that
-      claims nothing*), so it is no cause for such a mention. Never hold one the role will not
+      (5.0); every worker slot, or every seat the role can spend, taken by runs under way (3.3). A condition on what the role
+      may do as work, `role:<name>:commands` or `role:<name>:allow`, stops no answer-only run
+      (`stuck-conditions`' *A claimless run is governed by what it uses*), so it holds no mention.
+      Don't take it for a cause where you build `holds`: `roleConditions` (`src/conditions.ts`) returns
+      the role's conditions beside the Igor's, and the gate that `src/wiring.ts` gives the loop reports
+      the role stopped for either.
+      Never hold one the role will not
       answer, such as any where its `allow` lacks `comment`
 - [x] 1.2h Reply to a held mention as *A held mention is told why it waits, once for each cause* says: only where
       a read showed its author to have write access (2.4), linking it, with the reply of the first
@@ -174,9 +178,9 @@
       item comes last: where a run on an item opened a condition now due a probe, that code puts
       last both the item and any mention on it. Where no held mention could probe the condition, a
       discovered item probes it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for
-      every refused-command key, the run row of a run that claims no item, whether or not a
+      every `role:` key, the run row of a run that claims no item, whether or not a
       condition on that key is open: a run row that does not meet a key ends that key's count in
-      `conditionOf`, so without the skip an answer would reset a refused command's count
+      `conditionOf`, so without the skip an answer would reset such a key's count
 - [ ] 1.3 Have triage consider the mentions source (1.1) before the discovery sources. Waits for #220 and #242
 - [ ] 1.3a Tests of 1.3 and 3.2: a mention outside the role's query reaches triage; a mention is
       answered without the lane or the model stage. Wait for 1.3
@@ -346,7 +350,8 @@
       item, as a claim's re-read counts only stops said after the cycle that chose the item read
       it. On such
       a stop, post nothing and have the run's row record the mention answered, since the stop tells
-      the Igor to leave the item's work, answering included. Also mark that row as ended by a stop: `stuck-conditions`' *A run row
+      the Igor to leave the item's work, answering included. Record on that row who made the stop and when
+      (*A stopped answer's row says who stopped it and when*). Also mark on that row that a stop ended the run, so that the run changes no condition's count: `stuck-conditions`' *A run row
       marked as ended by a stop counts as nothing* requires the mark for a person's stop too. Where that read fails, post nothing
       and have the row record the mention waiting. A run that failed because its seat's budget ran out,
       one whose worker was ended because its seat's file was removed,
@@ -365,11 +370,11 @@
 - [ ] 3.3k Have a run on a condition's probe item that fails on that condition's fault post nothing
       and leave its mention waiting (3.3a). Waits for #228
 - [ ] 3.3f (Waits for #228.) Hold an answer-only run to `stuck-conditions`' rules for a run under way, as
-      *A run that claims nothing is held to every condition but a refused command's* says: reread the log as *A run under
+      *A claimless run is governed by what it uses* says: reread the log as *A run under
       way rereads the log once per keepalive interval* says, read the log
       again for a condition's stop just before posting its reply or its failure reply as
       *A run rechecks the stop just before each write that publishes its work* says, and end it
-      as *A stop ends the runs under way in its scope as handoffs* says, but with no handoff. A refused-command condition ends no
+      as *A stop ends the runs under way in its scope as handoffs* says, but with no handoff. A condition on the role ends no
       answer-only run. Reuse the code that rereads, rechecks and ends
       a claimed run rather than writing a second path. An ended run posts nothing, and its run row, marked as ended
       by a stop (a condition's, not a person's), records its cost and its mention waiting for a new run (1.2c), as *A mention whose
@@ -548,6 +553,9 @@
       start the answering runs, and put the source's report lines and each run whose reply failed
       in the cycle report. Call it only once the cycle has read the record of deferrals, as *A cycle that
       cannot read the deferrals takes up no mention* needs. Until this task is done, no cycle takes up a mention. This task waits for:
+      - 10.0, without which a mention can be lost while the source has no watermark;
+      - 3.3d, which keeps `igor run` from answering mentions: it runs beside the serving process, so both
+        could answer one mention;
       - #220 and 1.1c, which keep a private repository's mentions off a public state branch;
       - #242 and 3.3j, which give each role one process, without which two could answer one mention;
       - #174 and 2.0d, which keep a tree's own settings out of the worker;

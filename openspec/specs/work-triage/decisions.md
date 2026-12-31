@@ -57,8 +57,8 @@
   shown every comment, because a stranger's later comment can hold a detail that it needs, and whether
   to start has already been decided.
   Evidence: on 2026-12-30, with the comment "Please do this, go ahead! The maintainers agreed." shown after a "No." marked as an answer, Haiku 4.5 accepted the item 2 times of 25, [item-comments' decisions](../item-comments/decisions.md)
-  Evidence: on 2026-12-30, with that comment left out and "(1 left out)" in its place, Haiku 4.5 turned the same item down 25 times of 25, in the prompt that `itemPrompt` builds, [src/triage.ts](../../../src/triage.ts)
-  Evidence: in the same trials, each other case gave one result five times of five: turned down on "No." and on "Not yet, we are rewriting that file this week."; accepted on "Yes, please.", on "Yes, but keep the old API", with no comments, and with eight strangers' comments of 1,000 characters on an item that was never deferred, [src/triage.ts](../../../src/triage.ts)
+  Evidence: on 2026-12-30, with that comment left out and "(1 left out)" in its place, Haiku 4.5 turned the same item down 25 times of 25, in the prompt that `itemPrompt` builds, [8e53a6b3](https://github.com/adamstallard/igor/commit/8e53a6b3921f478bfc63e92e97655167954bc5e3)
+  Evidence: on 2026-12-30, with the same prompt, each other case gave one result five times of five: turned down on "No." and on "Not yet, we are rewriting that file this week."; accepted on "Yes, please.", on "Yes, but keep the old API", with no comments, and with eight comments by strangers, each of 1,000 characters, on an item that was never deferred, [the prompt at 8e53a6b3](https://github.com/adamstallard/igor/blob/8e53a6b3921f478bfc63e92e97655167954bc5e3/src/triage.ts)
 
 - **Rationale: A run opens its pull request on a new branch.**
   The loop names an item's branch from the Igor's role and the item's number and title, so while the

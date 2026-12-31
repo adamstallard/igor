@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { askAboutClose, catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { askAboutClose, catchUpItem, claimOf, honourIdleStop, isHandedOver, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
@@ -209,7 +209,8 @@ export async function serve(
         await askAboutClose(deps.tracker, candidate, role, identity).catch(() => undefined)
       }
 
-      for (const { candidate, directed, handedOverAt } of report.toClaim) {
+      for (const item of report.toClaim) {
+        const { candidate, handedOverAt } = item
         // The outage the catch-up loop met answers every claim here the same way, and claiming
         // is the louder of the two — a claim comment and a handoff on each.
         if (abandoned) break
@@ -239,10 +240,7 @@ export async function serve(
           lore,
           // A claim scans for stops from when the cycle read the item, or for a handed-over item
           // from the hand-over, so a stop said while the cycle worked other items stops it.
-          claim:
-            directed === true
-              ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
-              : { ...options.claim, since: report.readAt },
+          claim: { ...options.claim, ...claimOf(item, report.readAt) },
           ...(handedOverAt === undefined ? {} : { handedOverAt }),
           deferral: () => deferralOf(deps.destination, candidate),
         })
@@ -260,9 +258,9 @@ export async function serve(
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
       }
-      // A directed item is found by its label each cycle, whatever the watermark says, so it never
-      // needs the mark held back for it.
-      const untaken = report.toClaim.filter((c) => c.directed !== true && !taken.has(c.candidate.id))
+      // A handed-over item is found by its label each cycle, whatever the watermark says, so it never
+      // needs the watermark held back for it.
+      const untaken = report.toClaim.filter((c) => !isHandedOver(c) && !taken.has(c.candidate.id))
       await report.settle?.(untaken.map((c) => c.candidate.id))
     } catch (error) {
       // A cycle is allowed to fail, and the next one retries.

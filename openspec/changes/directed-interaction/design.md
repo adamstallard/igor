@@ -92,7 +92,8 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   once. So the reply escaper leaves an `@` in a URL as written, and the first `@` of a word where it is
   right after a letter or digit. It adds U+200B to one after `_`, because in `_@alice_` GitHub reads
   the `_` as the start of italics, and mentions `alice`. The source's matcher counts
-  an `@` after `.` or `-` as a mention and one after a letter, digit or `_` as none.
+  an `@` after `.` or `-` as a mention, and one after a letter or digit as none. One after `_` it counts
+  only where the `_` opens italics or bold.
 - **An `@` inside code**, for *A reply or issue a tracker adapter posts notifies nobody*. A comment on PR 51 in
   igor-throwaway-tests naming an account only in an inline code span and in a fenced block left
   the pull request out of `issues?mentioned=` for that account, which lists every item where

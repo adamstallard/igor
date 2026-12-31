@@ -47,6 +47,21 @@ as the way to restart the item.
   and its handoff defers nothing
 - **THEN** the handoff does not say that someone can reply to have the Igor try again
 
+### Requirement: A handoff after a bot's label names a person's label
+
+Where a run started because a bot added the Igor's label, a handoff that defers the item SHALL say
+that a person can add the label again, and SHALL offer no reply as a way to restart it, whatever the
+item. A bot can label an item outside the role's sources or lane, or one assigned to somebody, and a
+reply on such an item does nothing. *A handoff that defers its item says how to restart it* does not
+apply to such a run.
+
+#### Scenario: A bot's label ends in a handoff that names a person's label
+
+- **WHEN** a run started because a bot added the `igor:<role>` label, it fails or finds nothing to
+  do, and its handoff defers the item
+- **THEN** the handoff says that a person can add the label again, and does not say that someone can
+  reply
+
 ### Requirement: A handoff after `igor run --claim` names the command
 
 Where a person started the run with `igor run --claim` and the run published nothing, its handoff

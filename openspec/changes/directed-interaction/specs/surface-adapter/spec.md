@@ -127,7 +127,7 @@ no mention of an App's bot account.
 
 A text SHALL mention the Igor where it holds `@` and the Igor's account name, in any letter case,
 less any `[bot]` suffix. No letter, digit or `_` may come just before the `@`, which would make the
-`@` part of a word. No letter, digit or hyphen may come just after the name, which would make a
+`@` part of a word, except as *A mention in italics or bold counts* says. No letter, digit or hyphen may come just after the name, which would make a
 longer account name. An `@` inside a URL, a quoted line (one starting `>`), or inline or fenced code
 SHALL NOT count.
 
@@ -154,6 +154,32 @@ SHALL NOT count.
 - **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
   `acme-backend[bot]`
 - **THEN** the adapter does not return the item for that comment
+
+### Requirement: A mention in italics or bold counts
+
+Underscores just before the `@` SHALL NOT keep a text from mentioning the Igor where they open
+italics or bold, as in `_@acme-backend_`: no letter or digit comes just before them, and underscores
+that can close italics or bold come later in the paragraph. Underscores can close them where they come
+right after a character that is not a space, and no letter or digit comes right after them. Their
+number need not match.
+
+#### Scenario: A mention in underscore italics is found
+
+- **WHEN** a person comments `_@acme-backend_ fix this` or `_@acme-backend fix this_`, and the Igor's
+  account is `acme-backend[bot]`
+- **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: An underscore inside a word before the at sign is not a mention
+
+- **WHEN** a person comments `ops_@acme-backend`, and the Igor's account is `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment
+
+#### Scenario: An underscore that no other closes keeps a text from mentioning the Igor
+
+- **WHEN** a person comments `_@acme-backend fix snake_case`, and the Igor's account is
+  `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment
+
 ### Requirement: A reply or issue a tracker adapter posts notifies nobody
 
 No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it

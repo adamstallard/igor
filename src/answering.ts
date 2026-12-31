@@ -7,7 +7,7 @@ import {
   DEFAULT_LIMITS, denialsFrom, EXECUTION_MODEL, ExecutionError, type ExecutionResult, type Limits, spendByModel,
   usageLimit, usageOf, workerEnv, type WorkerOutput, type WorkerRunner, type WorkerUsage,
 } from './execute.js'
-import { type AnswerRuns, botsOn, type HandedOn, replyTo, stopsOn, type Visibility } from './mentions.js'
+import { type AnswerRuns, botsOn, type HandedOn, isMention, replyTo, stopsOn, type Visibility } from './mentions.js'
 import type { Role } from './role.js'
 import { type TreeProvider, withTree } from './worktree.js'
 
@@ -121,7 +121,7 @@ export async function answerMention(
 interface Finished {
   state: MentionMark['state']
   by?: Ended
-  row: Pick<ExecutionResult, 'outcome' | 'reason' | 'stopped'>
+  row: Pick<ExecutionResult, 'outcome' | 'reason' | 'stopped' | 'stop'>
 }
 
 /** Posts the reply the run owes, if any, and says what became of the mention. */
@@ -143,17 +143,27 @@ async function finish({ candidate, discussion }: HandedOn, options: AnswerOption
   try {
     now = await surface.discussion(mention)
   } catch (error) {
-    return { state: 'waiting', row: { outcome: 'failed', reason: `the item could not be read for a stop before the reply: ${messageOf(error)}` } }
+    return ended() ?? { state: 'waiting', row: { outcome: 'failed', reason: `the item could not be read for a stop before the reply: ${messageOf(error)}` } }
   }
+  // The read above takes time, so check again whether the run was ended from outside. A process that ended
+  // its workers writes no row, so it comes before a stop, which writes one. A removed seat file comes after
+  // the stop, which settles the mention for good.
+  const since = ended()
+  if (since?.by === 'process') return since
   // This Igor's own receipt, its comment that it saw a stop, is no new stop: it can be posted after the
   // cycle read the item, for a stop that the cycle saw.
   const known = new Set(stopsOn(discussion, identity).map((s) => s.key))
-  if (stopsOn(now, identity).some((s) => !s.receipt && !known.has(s.key))) {
-    return { state: 'answered', row: { outcome: 'refused', stopped: true, reason: 'someone stopped this Igor on the item before the reply' } }
+  const stop = stopsOn(now, identity).find((s) => !s.receipt && !known.has(s.key))
+  if (stop !== undefined) {
+    const { by, at } = stop
+    return {
+      state: 'answered',
+      row: {
+        outcome: 'refused', stopped: true, stop: { ...(by === undefined ? {} : { by }), at },
+        reason: 'someone stopped this Igor on the item before the reply',
+      },
+    }
   }
-  // Check once more whether the run was ended from outside: the read above takes time, and a process
-  // that no longer serves the role must post nothing.
-  const since = ended()
   if (since !== undefined) return since
 
   const cause = faultKind(worked.row.cures?.find((key) => !key.startsWith('role:')))
@@ -274,14 +284,14 @@ async function work({ candidate, discussion }: HandedOn, options: AnswerOptions)
  * file and line of a comment on a diff, come from the item's comments.
  */
 function commentOf(mention: Mention, discussion: Discussion): Comment {
-  const listed = discussion.comments.find((c) => c.link === mention.link)
+  const listed = discussion.comments.find((c) => isMention(c, mention))
   const { author, postedAt: at, text: body, link, accounts } = mention
   return { ...listed, author, at, body, link, accounts }
 }
 
 /** The links of the comments in the thread on a diff that the mention is in. */
 function threadOf(mention: Mention, { comments }: Discussion): string[] {
-  const thread = comments.find((c) => c.link === mention.link)?.thread
+  const thread = comments.find((c) => isMention(c, mention))?.thread
   return thread === undefined ? [] : comments.flatMap((c) => (c.thread === thread && c.link !== undefined ? [c.link] : []))
 }
 

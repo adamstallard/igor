@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Candidate, Mention } from '../src/adapter.js'
+import type { Candidate, Mention, MentionSurface } from '../src/adapter.js'
 import { answerMention, type AnswerOptions, workSince } from '../src/answering.js'
 import type { SpendRecord } from '../src/budget.js'
 import { ExecutionError, type ExecutionResult, type WorkerInput, type WorkerOutput } from '../src/execute.js'
@@ -115,11 +115,25 @@ describe('an answer', () => {
   it('is asked for with the item\'s text, once where the mention is in it', async () => {
     const shown = async (kind: 'comment' | 'body'): Promise<number> => {
       const a = await Answer.handedOn({ item: { body: 'WHY IT BREAKS' } })
-      Object.assign(a.handed.candidate.requester, { kind, ...(kind === 'body' ? { text: 'WHY IT BREAKS, @igor-backend?' } : {}) })
+      Object.assign(a.handed.candidate.requester, { kind, ...(kind === 'body' ? { text: 'WHY IT BREAKS, @igor-backend?', link: a.item.discussion.item.url } : {}) })
       await a.run()
       return a.given!.prompt.split('WHY IT BREAKS').length - 1
     }
     expect([await shown('comment'), await shown('body')]).toEqual([1, 1])
+  })
+
+  it('is asked for with the mention\'s file and thread, though a rename changed its link between two reads', async () => {
+    const a = await Answer.handedOn()
+    const { comments } = a.handed.discussion
+    const asked = comments.find((c) => c.link === a.mention.link)!
+    Object.assign(asked, { thread: 'T1', file: 'src/cache.ts', line: 3 })
+    for (const c of comments) c.link = c.link!.replace('/o/r/', '/o/new/')
+    const earlier = { ...asked, file: 'src/old.ts', link: `${asked.link}0`, body: 'e'.repeat(1000) }
+    const newer = Array.from({ length: 9 }, (_, n) => ({ ...asked, file: 'src/old.ts', thread: `N${n}`, link: `${asked.link}${n + 1}0`, body: 'n'.repeat(1000) }))
+    comments.splice(0, comments.length, earlier, ...newer, asked)
+    await a.run()
+    expect(a.given!.prompt).toContain('src/cache.ts')
+    expect(a.given!.prompt).toContain('e'.repeat(1000))
   })
 
   it('is asked for with the rest of the mention\'s thread before other comments', async () => {
@@ -217,15 +231,25 @@ describe('an answer', () => {
 
 describe('a stop', () => {
   // @scenario directed-interaction: A stop said before the answer is posted
+  // @scenario directed-interaction: A stopped answer's row names who stopped it
+  it.each([
+    ['a comment', (a: Answer) => void a.w.say(a.item, '@igor-backend stop', { author: 'dana' })],
+    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso(), by: 'dana' })],
+  ])('said while the run works keeps the answer from being posted: %s', async (_name, stop) => {
+    const a = await Answer.handedOn()
+    let at = ''
+    expect(await a.run(() => { a.w.now += 5000; at = a.w.iso(); stop(a); a.w.now += 5000; return SAID })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows[0]).toMatchObject({ stopped: true, stop: { by: 'dana', at }, mention: { state: 'answered' } })
+  })
+
   // @scenario directed-interaction: A stopped request is not run again
   it.each([
     ['a comment', (a: Answer) => void a.w.say(a.item, '@igor-backend stop')],
-    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso() } as never)],
-  ])('said while the run works keeps the answer from being posted: %s', async (_name, stop) => {
+    ['the label taken off', (a: Answer) => void a.item.discussion.removals.push({ id: 3, at: a.w.iso() })],
+  ])('keeps the mention from being handed on again a day later: %s', async (_name, stop) => {
     const a = await Answer.handedOn()
-    expect(await a.run(() => { stop(a); return SAID })).toBe('answered')
-    expect(a.w.posts).toEqual([])
-    expect(a.rows[0]).toMatchObject({ stopped: true, mention: { state: 'answered' } })
+    await a.run(() => { stop(a); return SAID })
     expect(await a.again(24 * 60)).toBe(false)
   })
 
@@ -252,6 +276,54 @@ describe('a stop', () => {
     expect(a.w.posts).toHaveLength(1)
   })
 
+  it('is seen beside an older one, where the surface gives its comments no links', async () => {
+    const a = await Answer.handedOn({
+      before: (w, item) => {
+        w.say(item, '@igor-backend stop')
+        w.now += 60_000
+        w.say(item, 'go ahead')
+        for (const c of item.discussion.comments) delete c.link
+      },
+    })
+    expect(await a.run(() => {
+      a.w.now += 60_000
+      a.w.say(a.item, '@igor-backend stop')
+      delete a.item.discussion.comments.at(-1)!.link
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+  })
+
+  // @scenario directed-interaction: A comment edited into a stop ends the answer
+  it('made by editing an older comment ends it, dated when the comment was posted', async () => {
+    const a = await Answer.handedOn({ before: (w, item) => { w.say(item, 'this looks odd') } })
+    const older = a.item.discussion.comments.find((c) => c.body === 'this looks odd')!
+    expect(await a.run(() => {
+      a.w.now += 60_000
+      older.body = '@igor-backend stop'
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows[0]).toMatchObject({ stop: { at: older.at } })
+  })
+
+  // @scenario directed-interaction: A stop lifted before the mention keeps no answer back after a rename
+  it('that was over before the read does not, where the repository is renamed while the run works', async () => {
+    const a = await Answer.handedOn({
+      before: (w, item) => {
+        w.say(item, '@igor-backend stop')
+        w.now += 60_000
+        w.say(item, 'go ahead')
+      },
+    })
+    expect(await a.run(() => {
+      for (const c of a.item.discussion.comments) c.link = c.link!.replace('/o/r/', '/o/new/')
+      return SAID
+    })).toBe('answered')
+    expect(a.w.posts).toHaveLength(1)
+    expect(a.rows[0]).not.toHaveProperty('stop')
+  })
+
   // @scenario directed-interaction: A failed read for a stop leaves the mention waiting
   it('that could not be looked for leaves the mention waiting', async () => {
     const a = await Answer.handedOn()
@@ -273,6 +345,27 @@ describe('a stop', () => {
     expect((await a.w.cycle(60)).report.released).toMatchObject([{ link: a.mention.link }])
     expect(a.w.posts).toEqual([])
     expect(a.w.waiting).toEqual([])
+  })
+
+  it('is recorded as the earliest of those new since the cycle\'s read', async () => {
+    const a = await Answer.handedOn({ before: (w, item) => { w.say(item, '@igor-backend stop', { author: 'old' }); w.now += 2 * HOUR } })
+    let at = ''
+    await a.run(() => {
+      a.w.now += 1000
+      at = a.w.iso()
+      a.w.say(a.item, '@igor-backend stop', { author: 'dana' })
+      a.w.now += 1000
+      a.w.say(a.item, '@igor-backend stop', { author: 'lee' })
+      return SAID
+    })
+    expect(a.rows[0]!.stop).toEqual({ by: 'dana', at })
+  })
+
+  // @scenario directed-interaction: A stop by a deleted account is recorded by its time
+  it('by an account that the tracker no longer names is recorded with its time alone', async () => {
+    const a = await Answer.handedOn()
+    await a.run(() => { a.w.say(a.item, '@igor-backend stop', { author: '' }); return SAID })
+    expect(a.rows[0]!.stop).toEqual({ at: a.w.iso() })
   })
 
   it('said while a run fails keeps its failure reply from being posted', async () => {
@@ -367,12 +460,34 @@ describe('a run that gives no answer', () => {
     expect(await a.again()).toBe(true)
   })
 
-  it('posts nothing where the process ends its workers during the last read for a stop', async () => {
+  // @scenario directed-interaction: A process that stops its workers during a run's last read writes no row
+  it.each(['finds a stop', 'fails'])('writes nothing where the process ends its workers during a last read that %s', async (how) => {
     const a = await Answer.handedOn()
     const ending = new AbortController()
-    const slow = { ...a.w.surface(), discussion: async () => { ending.abort('process'); return structuredClone(a.item.discussion) } }
+    const surface = (): MentionSurface => ({
+      ...a.w.surface(),
+      discussion: async (ref) => {
+        ending.abort('process')
+        if (how === 'fails') throw new Error('no answer')
+        a.w.say(a.item, '@igor-backend stop')
+        return a.w.surface().discussion(ref)
+      },
+    })
+    expect(await a.run(undefined, { signal: ending.signal, surface })).toBe('waiting')
+    expect(a.w.posts).toEqual([])
+    expect(a.rows).toEqual([])
+  })
+
+  // @scenario directed-interaction: A removed seat file leaves the mention waiting
+  // @scenario directed-interaction: A run whose process stops its workers leaves the mention waiting
+  it.each([['seat', 1], ['process', 0]] as const)('posts nothing where its %s ends during the last read for a stop', async (reason, rows) => {
+    const a = await Answer.handedOn()
+    const ending = new AbortController()
+    const slow = { ...a.w.surface(), discussion: async () => { ending.abort(reason); return structuredClone(a.item.discussion) } }
     expect(await a.run(undefined, { signal: ending.signal, surface: () => slow })).toBe('waiting')
     expect(a.w.posts).toEqual([])
+    expect(a.rows).toHaveLength(rows)
+    expect(a.notices).toEqual([])
   })
 })
 

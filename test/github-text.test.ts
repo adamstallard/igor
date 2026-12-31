@@ -136,11 +136,37 @@ describe('whether a text mentions an account', () => {
     '- > ```\n  > x\n  > ```\n\n@acme-backend go',
     '1. > ```js\n   > x\n   > ```\n\n2. @acme-backend go',
     `\`\`\`\n${'const a = { b: [1, 2] };\n'.repeat(2500)}\`\`\`\n\n@acme-backend why?`,
+    // @scenario surface-adapter: A mention in underscore italics is found
+    '_@acme-backend_ fix this',
+    '_@acme-backend fix this_',
+    '__@acme-backend__ fix this',
+    '**_@acme-backend_** fix this',
+    'please (_@acme-backend_)',
+    '_@acme-backend, fix\nthis_ please',
+    '_@acme-backend run `npm test`_',
+    '__@acme-backend run `npm test`__',
+    '_@acme-backend see https://example.com/a_',
+    '_@acme-backend see https://example.com/a_.',
+    '_@acme-backend see www.example.com_',
+    '~~_@acme-backend see https://example.com/a_~~',
   ])('is a mention: %s', (text) => expect(mentionsAccount(text, ME)).toBe(true))
 
   it.each([
     'ops@acme-backend',
+    // The next two rows, a word that ends in `_`: @scenario surface-adapter: An underscore inside a word before the at sign is not a mention
+    'ops_@acme-backend',
+    'ops_@acme-backend_',
+    // @scenario surface-adapter: An underscore that no other closes keeps a text from mentioning the Igor
     '_@acme-backend',
+    '_@acme-backend fix _ this',
+    '_@acme-backend fix snake_case',
+    '_@acme-backend\n\nfix this_',
+    // A letter before the `@` or its underscores, a backslash, and a `_` inside a word.
+    'é_@acme-backend_',
+    '\u{20BB7}@acme-backend',
+    '\u{20BB7}_@acme-backend_',
+    '\\_@acme-backend_ fix this',
+    '_@acme-backend look_www.example.com',
     'é@acme-backend',
     '@acme-backend-2 fix this',
     '@acme-backend2 fix this',
@@ -179,7 +205,7 @@ describe('whether a text mentions an account', () => {
 
 describe('a text made to be slow to read', () => {
   it.each([
-    '*a_ ', 'a]', 'a <!-- ', '[a](', '>', '@a', 'a@', 'www.', 'a://', '`', '` ', '``a`', '- ', '```\n', '  ```\n', '&', ' ', '1. ', 'https://a.b/',
+    '*a_ ', '_@acme-backend ', '_', 'a_', '_@nobody ', '://_', '://_.', 'a]', 'a <!-- ', '[a](', '>', '@a', 'a@', 'www.', 'a://', '`', '` ', '``a`', '- ', '```\n', '  ```\n', '&', ' ', '1. ', 'https://a.b/',
   ])('is read in little time: %j', (unit) => {
     for (const text of [`@acme-backend ${unit.repeat(65000 / unit.length)}@alice`, `${unit.repeat(500)}a${'\n'.repeat(60000)}@alice`]) {
       const began = performance.now()

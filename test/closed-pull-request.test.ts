@@ -1392,6 +1392,29 @@ describe('what the prompts mark', () => {
     expect(g.workers[0]!.prompt).toMatch(/ handoff>\n\*\*backend\*\*'s pull request[\s\S]* answer>\nyes\n/)
   })
 
+  // The prompt labels the question about the close `handoff`, and the reply `answer`.
+  // @scenario work-triage: A no to a close is marked without the record
+  it.each([
+    ['backend', 'nobody'], ['frontend', 'nobody'], ['backend', 'backend'], ['frontend', 'frontend'], ['frontend', 'backend'],
+  ])('marks a close of %s’s without the record, but not once a later pull request of %s’s is merged', async (closer, merger) => {
+    const { issue } = g.closed({}, closer)
+    await g.cycle(roleNamed(closer))
+    const question = g.questions(issue)[0]!
+    // Shows that the run did not read the record: with it, the label `handoff` would go to this comment, which
+    // is newer than the close.
+    const handoff = g.say(issue, 'Handed back.', { login: ME, bot: true })
+    await noteHandoff('acme/lore', g.candidate(issue), 'r', handoff.link)
+    const answer = g.say(issue, 'no')
+    if (merger !== 'nobody') g.merge(g.pull(issue, { author: botOf(merger), branch: `igor/${merger}/${issue.number}-again` }))
+    branch.failsRead = true
+    await g.named(issue)
+    expect(g.workers).toHaveLength(1)
+    const { prompt } = g.workers[0]!
+    expect(prompt).toContain('\nno\n</comment>')
+    const marked = [...prompt.matchAll(/^<comment .*link="([^"]*)" (handoff|answer)>$/gm)].map((m) => [m[2], m[1]])
+    expect(marked).toEqual(merger === 'nobody' ? [['handoff', question.link], ['answer', answer.link]] : [])
+  })
+
   // @scenario work-triage: Another bot's copy of the question is not the question
   it('asks where only another bot has posted a copy of the question', async () => {
     const { issue, pull } = g.closed()

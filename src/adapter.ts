@@ -475,6 +475,8 @@ export interface Mention extends MentionRef {
 export interface LabelRemoval {
   id: number
   at: string
+  /** The login of whoever took the label off. Absent where the tracker no longer names that account. */
+  by?: string
 }
 
 /** Everything said on an item. */
@@ -484,7 +486,10 @@ export interface Discussion {
   comments: Comment[]
   /** Oldest first. */
   removals: LabelRemoval[]
-  /** When somebody other than this Igor put its label on the item, each time, oldest first. */
+  /**
+   * When a person put this Igor's label on the item, each time, oldest first. A time when a bot put it on is
+   * left out, since that lifts no stop.
+   */
   handedOver: string[]
 }
 

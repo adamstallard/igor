@@ -596,13 +596,44 @@ fails, the run's row SHALL mark the mention unanswerable, even if a retry could 
 ### Requirement: An answer-only run's run row says how it ended
 
 An answer-only run's row SHALL name the run's mention and record the state that *How an answer-only
-run ends* gives the mention. A run whose process died or stopped its workers may write no row.
+run ends* gives the mention. A run SHALL write no row where the process stopped its workers before the
+run posted, and a run whose process died may write none. What a run without a row cost is recorded
+nowhere. That a run may go without a row is an exception to `task-execution`'s *Transcripts and
+outcomes are captured to the state branch*.
 
 #### Scenario: An answer-only run's row names its mention
 
 - **WHEN** an answer-only run starts for a mention and later replies
 - **THEN** the run's row names the mention and records the mention answered
 - **AND** spend attribution counts the run once, from that row
+
+#### Scenario: A process that stops its workers during a run's last read writes no row
+
+- **WHEN** the serving process stops its workers while an answer-only run is reading its item just
+  before posting, and the read fails, or finds that someone stopped the Igor there
+- **THEN** the run posts nothing and writes no row, and the mention waits, even where the run found
+  a stop: the next run to answer reads the item anew
+
+### Requirement: A stopped answer's row says who stopped it and when
+
+Where a stop on its item (`work-claiming`) ends an answer-only run, the run's row SHALL record the
+login of the account that made the stop, and the time of the stop: when its comment was posted, or
+when the Igor's label was taken off. If the tracker no longer names that account, the row SHALL
+leave out the login. Where somebody edits a comment into a stop, the time of the stop is still when
+the comment was posted, on the row and for the role's cooldown after a stop.
+
+#### Scenario: A stopped answer's row names who stopped it
+
+- **WHEN** a person stops the Igor on an item, by a comment or by taking the Igor's label off, while
+  an answer-only run is under way there, and the run finds the stop when it reads the item just
+  before posting
+- **THEN** the run's row records that person's login and the time of the stop
+
+#### Scenario: A stop by a deleted account is recorded by its time
+
+- **WHEN** an answer-only run is ended by a stop on its item, and the tracker no longer names the
+  account that made the stop
+- **THEN** the run's row records the time of the stop and no login
 
 ### Requirement: How an answer-only run ends
 
@@ -798,7 +829,7 @@ just before posting* says.
 
 Once, just before it posts anything, an answer-only run SHALL read its item for any
 `work-claiming` stop aimed at its Igor and said after the cycle that handed its mention on had
-read the item. Holding no claim, it need not re-read at the checkpoints where
+read the item, or made after that read by editing a comment posted before it. Holding no claim, it need not re-read at the checkpoints where
 `surface-adapter`'s *Claim verification also reports a stop* has long-running execution re-read
 its claim, though it may; that is an exception to that rule.
 
@@ -809,11 +840,25 @@ its claim, though it may; that is an exception to that rule.
 - **THEN** the run's read just before posting does not count that stop, and the run posts its
   reply
 
+#### Scenario: A comment edited into a stop ends the answer
+
+- **WHEN** a cycle reads an item and hands on a mention there, and before the run's read just before
+  posting, someone with write access edits a comment that the cycle had read into a stop aimed at
+  the Igor
+- **THEN** the run posts nothing, and its row gives the stop the time at which that comment was
+  posted, not the time of the edit
+
+#### Scenario: A stop lifted before the mention keeps no answer back after a rename
+
+- **WHEN** a stop on an item was lifted before a cycle handed on a mention there, and the item's
+  repository is renamed while the run works, so that each comment's link changes but not its id
+- **THEN** the run's read just before posting does not count that stop, and the run posts its reply
+
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
 The source SHALL hold back each mention the role would handle while one of these causes holds it,
 ranked highest first: a stop on its item aimed at its Igor; any other rule that would keep its run
-from starting, such as a `stuck-conditions` condition; no seat the role can spend; a spent
+from starting, such as a `stuck-conditions` condition that governs that run; no seat the role can spend; a spent
 `conversation_share` or `requester_share`; and the role's own runs filling every worker slot, or
 every seat the role could spend were its own runs not on it.
 
@@ -830,12 +875,18 @@ every seat the role could spend were its own runs not on it.
   them start again, as when a condition clears
 - **THEN** the mention is answered
 
+#### Scenario: A bot's label frees no mention held for a stop
+
+- **WHEN** a mention is held for a stop on its item, and a bot then adds the Igor's label to the item
+- **THEN** the mention stays held, by `work-claiming`'s *A bot's hand-over lifts no stop*, until the
+  cooldown after the stop ends or something else lifts the stop. A person adding the label lifts it
+
 #### Scenario: A question asked while a refused-command condition pauses the role is answered
 
 - **WHEN** a condition about a refused command stops the role, and someone with write access
   mentions the Igor on an issue, asking why a test fails
-- **THEN** the mention is not held, gets no pause reply, and is answered, since that condition
-  does not stop an answer-only run from starting
+- **THEN** the mention is not held, gets no pause reply, and is answered, since that condition is not
+  on something an answer-only run uses (`stuck-conditions`)
 
 #### Scenario: A second condition still holds a mention back
 
@@ -912,7 +963,7 @@ SHALL post that reply, linking the mention, once for each such cause.
 #### Scenario: A mention told the hour a seat is back is told of a later pause
 
 - **WHEN** a mention held for a seat got the reply giving the hour a seat is back, and a stuck
-  condition then pauses the role
+  condition then stops every seat the role could answer on
 - **THEN** the mention also gets the pause reply
 
 #### Scenario: A mention told of a seat is told of the share once the seat returns
@@ -952,7 +1003,7 @@ share.
 
 #### Scenario: A paused role names the kind of fault
 
-- **WHEN** a condition that is not about a refused command pauses the role, and someone with write access mentions the Igor
+- **WHEN** a condition stops every seat the role could answer on, and someone with write access mentions the Igor
 - **THEN** the mentions source replies once, linking the mention, that the role is paused and the
   kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
 
@@ -994,14 +1045,14 @@ name them; nor for runs filling every worker slot or spendable seat, which soon 
 
 ### Requirement: A held mention probes the condition that paused its role
 
-A held mention SHALL be able to probe the conditions that pause its role or a seat where one seat
+A held mention SHALL be able to probe the conditions that hold it back where one seat
 meets three tests: nothing but those conditions, and the lack of a seat they cause, keeps the
 mention's run from starting on it; each condition's probe is due; and the run could run into each
 condition's fault.
 
 #### Scenario: A held mention is the condition's probe
 
-- **WHEN** a condition pauses the role, holding mentions back, and its probe is due as
+- **WHEN** a condition stops the role's one seat, holding mentions back, and its probe is due as
   `stuck-conditions` says
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is the condition's probe item, ahead of a discovered item the role would take
@@ -1009,8 +1060,9 @@ condition's fault.
 
 #### Scenario: A mention two conditions hold probes both
 
-- **WHEN** a condition on the role and a condition on its one seat both hold a mention, both probes
-  are due, and the mention's run could meet either fault
+- **WHEN** two conditions on the role's one seat hold a mention, the first for an unset token and the
+  second for a refused credential, both probes are due, and the mention's run would meet whichever of
+  the two faults is still there
 - **THEN** the mention is the probe item of both, and its Igor writes a probe row for each, in turn, as
   `stuck-conditions`' *An item that would probe several conditions bids for them one at a time* says
 
@@ -1038,7 +1090,7 @@ puts it last because a run on it opened a condition. The mention SHALL be taken 
 
 #### Scenario: A mention on the item whose run opened the condition probes last
 
-- **WHEN** a worker's run on an issue opened a condition that pauses the role, the condition's probe
+- **WHEN** a worker's run on an issue opened a condition on the role's one seat, the condition's probe
   is due, the only held mention is on that issue, and a cycle finds another item the role would take
 - **THEN** the other item is the condition's probe item, and the mention stays held
 
@@ -1058,13 +1110,13 @@ role's operators.
 - **AND** it does not quote the condition's cure key, the seat's id or the name of the variable
   that should hold the token
 
-#### Scenario: A pause reply names no refused command or host path
+#### Scenario: A pause reply names no refused command or seat
 
 - **WHEN** a condition about a command the role refuses stops the role's claimed work but not its
-  answers, a second condition, about a credential file missing from the Igor's host, stops the
-  role's answers, and someone with write access mentions the Igor
+  answers, a second condition, about a refused seat credential, stops the one seat the role could
+  answer on, and someone with write access mentions the Igor
 - **THEN** the pause reply, given for the second condition, names neither the refused command nor
-  the file's path
+  the seat's id
 
 #### Scenario: A failure reply names no seat
 
@@ -1265,6 +1317,15 @@ SHALL get its words separately, cut to 8,000 characters, and SHALL be told of a 
 - **AND** neither is given room before newer comments, an exception to the order in
   `item-comments`' *A prompt holds at most 8,000 characters of comments*
 
+#### Scenario: A question about a closed pull request carries no mark
+
+- **WHEN** an Igor's pull request for an item was closed unmerged, the Igor asked on the item what
+  that meant, someone with write access answered, and somebody with write access then mentions the
+  Igor there in another comment
+- **THEN** the run's worker is given that question and the answer with no mark, an exception to
+  `work-triage`'s *The question and the answers to a close are marked*, *Another Igor's close is
+  marked too* and *A close is marked even if the record can't be read*
+
 #### Scenario: A stranger's comment after a handoff is given to the run
 
 - **WHEN** an Igor handed an item back, someone without write access then comments there, and someone
@@ -1325,8 +1386,8 @@ the issue the pull request is for SHALL count too.
 - **WHEN** a run opened a pull request for an issue and ended, someone with write access then asks on
   the issue "@igor-backend are you working on this?", and an answer-only run is already answering an
   earlier question there
-- **THEN** the worker given this question is told that no run is at work on the issue, since an
-  answer-only run does not count
+- **THEN** the worker given this question is told that the process serving the role has no run at work
+  on the issue, since an answer-only run does not count
 
 #### Scenario: A run on the issue counts for a mention on its pull request
 

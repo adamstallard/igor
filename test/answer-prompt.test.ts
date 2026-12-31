@@ -36,6 +36,12 @@ describe('the comments an answering run gets', () => {
     expect(text.split('last suggestion')).toHaveLength(2)
   })
 
+  it('gives the question once, though a rename changed its link between two reads', () => {
+    const mention = said(99, '@igor-backend what do you think of the last suggestion?')
+    const text = prompt({ mention, comments: [{ ...mention, link: mention.link!.replace('/o/r/', '/o/new/') }] })
+    expect(text.split('last suggestion')).toHaveLength(2)
+  })
+
   // @scenario directed-interaction: A handoff and its answer carry no mark
   it('marks no handoff and no answer, puts neither first, and explains no marks', () => {
     const handoff = said(1, `handing back ${'x'.repeat(900)}`, { author: 'igor-backend[bot]', bot: true })

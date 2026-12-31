@@ -1,4 +1,4 @@
-import { commandSentence, relabelSentence, replySentence, stillHeld } from './claiming.js'
+import { afterBotSentence, commandSentence, relabelSentence, replySentence, stillHeld } from './claiming.js'
 import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
@@ -79,6 +79,12 @@ export interface Handoff {
    * so the handoff says how to hand it over again in place of any promise that it comes back.
    */
   directed?: true
+  /**
+   * Set where another bot handed the item to this Igor. Releasing it removes the label the bot added, so a
+   * handoff that defers nothing says to add it again. A handoff that defers the item says that a
+   * person can add it again, since a bot's label starts no work on a deferred item.
+   */
+  byBot?: true
   /**
    * Set where a person named the item to `igor run --claim` and the run published nothing. The
    * handoff then gives that command. Never set together with `directed`.
@@ -308,8 +314,10 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
     : handoff.named === true
       ? command
       : handoff.deferred === true
-        ? replySentence(role).replace(/\.$/, '')
-        : undefined
+        ? (handoff.byBot === true ? afterBotSentence(role) : replySentence(role)).replace(/\.$/, '')
+        : handoff.byBot === true
+          ? relabel
+          : undefined
   const tail =
     reason.kind !== 'failure'
       ? undefined
@@ -318,11 +326,11 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
           (restart === undefined ? ' — so it comes back to this rather than waiting for a reply' : `. ${restart}`)
         : reason.published === true
-          ? directed
+          ? directed || handoff.byBot === true
             ? // Handing the item over again while the pull request is open changes nothing: a
               // hand-over waits for work in flight to close.
-              `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
-              `label again to have it try again`
+              `What it published stands. Once that pull request closes, ${directed ? '' : 'a person can '}` +
+              `add the \`igor:${role.name}\` label again to have it try again`
             : 'What it published stands, and is caught up there if it stops merging'
           : (restart ?? 'It will try again next cycle')
   const ending = restart === undefined ? '' : `. ${restart}`
@@ -431,8 +439,8 @@ export async function handOffFrom(
   candidate: Candidate,
   role: Role,
   identity: string,
-  /** The claim being given up: when it was taken, and whether a person directed it. */
-  claim: { claimedAt: string; directed?: true },
+  /** The claim being given up: when it was taken, and whether a person or another bot handed the item over. */
+  claim: { claimedAt: string; directed?: true; byBot?: true },
   reason: HandoffReason,
   /** `Handoff`'s two fields of these names. */
   next: { deferred: boolean; named: boolean },
@@ -453,6 +461,7 @@ export async function handOffFrom(
       suggested: suggest(role, candidate, identity),
       ...(result?.artifact ? { artifact: result.artifact } : {}),
       ...(claim.directed === true ? { directed: true as const } : {}),
+      ...(claim.byBot === true ? { byBot: true as const } : {}),
     },
     now,
   )

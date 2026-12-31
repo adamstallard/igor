@@ -130,12 +130,30 @@ export interface Stop {
   /** What tells it from every other stop on the item. */
   key: string
   at: string
+  /** The login of whoever made it. Absent where the tracker no longer names that account. */
+  by?: string
   /** Set on this Igor's own receipt for a stop. */
   receipt?: true
 }
 
-/** By link where there is one, so that a stop whose words are edited later is still the same stop. */
-const commentKey = (comment: Comment): string => comment.link ?? `${comment.at} ${comment.body}`
+/**
+ * The id that ends a comment's link, from its `#` on: the part before that changes where the repository is
+ * renamed. A link with no `#`, as to an item, comes back whole.
+ */
+const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
+
+/**
+ * Whether the comment is the mention. By id, since the two are read apart, and a repository renamed
+ * between the reads gives the same comment another link.
+ */
+export const isMention = (comment: Comment, mention: Pick<Comment, 'link'>): boolean =>
+  comment.link !== undefined && mention.link !== undefined && idIn(comment.link) === idIn(mention.link)
+
+/**
+ * What tells one comment from another, in every read of an item: its link's id, or its time and words where
+ * the surface gives no link. By id, a stop whose words are edited later is still the same stop.
+ */
+const commentKey = (comment: Comment): string => (comment.link === undefined ? `${comment.at} ${comment.body}` : idIn(comment.link))
 
 /**
  * Every stop on the item, oldest first. The comment in which this Igor says that it saw a stop
@@ -144,20 +162,20 @@ const commentKey = (comment: Comment): string => comment.link ?? `${comment.at} 
 export function stopsOn(discussion: Discussion, identity: string): Stop[] {
   const said = discussion.comments
     .flatMap((c): Stop[] => {
-      const stop = { key: commentKey(c), at: c.at }
+      const stop = { key: commentKey(c), at: c.at, ...(c.author === '' ? {} : { by: c.author }) }
       if (c.author === identity && c.body.includes(STOPPED_MARKER)) return [{ ...stop, receipt: true }]
       return isStop(c.body, identity, c.accounts) ? [stop] : []
     })
-  const removed = discussion.removals.map((r) => ({ key: `event ${r.id}`, at: r.at }))
+  const removed = discussion.removals.map(({ id, ...made }) => ({ key: `event ${id}`, ...made }))
   return [...said, ...removed].sort((a, b) => instant(a.at) - instant(b.at))
 }
 
 /**
- * The stop in the discussion that is still in force at `at`, or none. A cycle passes the time it began,
- * and reads the item after that, so a stop said after `at` is in force too. A stop is over once the
- * role's cooldown has run out, once a later comment by anybody but this Igor is a go-ahead and not
- * itself a stop, or once anybody but this Igor put the Igor's label back. A stop counts even where this
- * Igor has not claimed the item, since a mention is answered without a claim.
+ * The stop in the discussion that is still in force at `at`, or none. A cycle passes the time it began
+ * and reads the item later, so the discussion can hold a stop said after `at`. That one is in force too.
+ * A stop is over once the role's cooldown has run out, once a later comment by anybody but this Igor is
+ * a go-ahead and not itself a stop, or once a person put the Igor's label on after the stop. A stop
+ * counts even where this Igor has not claimed the item, since a mention is answered without a claim.
  */
 function stopInForce(
   discussion: Discussion,
@@ -552,7 +570,7 @@ export class MentionsSource {
         const read = await reading('comments', () => surface.discussion(mention ?? ref))
         if (read === 'failed') return { item: read }
         discussion = read
-        const stopped = rebuilt && stopsOn(read, deps.identity).some((s) => !s.receipt && s.key !== ref.link && instant(s.at) >= instant(ref.postedAt))
+        const stopped = rebuilt && stopsOn(read, deps.identity).some((s) => !s.receipt && s.key !== idIn(ref.link) && instant(s.at) >= instant(ref.postedAt))
         rebuilt = false
         return {
           item: {
@@ -593,7 +611,7 @@ export class MentionsSource {
     if (!isGoAhead(mention.text, identity, mention.accounts)) return false
     const { comments, removals, handedOver, item } = discussion
     const posted = instant(mention.postedAt)
-    const at = comments.findIndex((c) => c.link === mention.link)
+    const at = comments.findIndex((c) => isMention(c, mention))
     const before: Discussion = {
       item,
       comments: at === -1 ? comments.filter((c) => instant(c.at) <= posted) : comments.slice(0, at),

@@ -1071,6 +1071,17 @@ it('answers a go-ahead posted once the label was back, though the label is put o
   expect((await w.cycle(24 * 60)).on).toEqual([m.id])
 })
 
+it('reads a go-ahead that lifts a stop as one, though the repository is renamed between two reads of a cycle', async () => {
+  const w = await World.started()
+  const item = w.item()
+  w.say(item, '@igor-backend stop')
+  w.now += MINUTE
+  w.mention(item, { text: '@igor-backend go ahead' })
+  for (const c of item.discussion.comments) c.link = c.link!.replace('/o/r/', '/o/new/')
+  expect((await w.cycle()).on).toEqual([])
+  expect(w.waiting).toEqual([])
+})
+
 it('reads a go-ahead that lifted a stop as one, though the label was put on since', async () => {
   const w = await World.started()
   const item = w.item()

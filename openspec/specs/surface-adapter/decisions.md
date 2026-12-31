@@ -18,7 +18,17 @@
   gives the edit's time, which REST's review does not, so reading every review body on a pull request listed since the source's watermark finds a
   mention an edit added.
   Evidence: on 2026-12-20 an edit to a review's body on PR 11 of igor-throwaway-tests moved the pull request's `updated_at` to the edit's time, and `issues?since=` listed the pull request, [directed-interaction design](../../changes/directed-interaction/design.md)
-  Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-a-user-thats-mentioned-within-an-issue-or-pull-request)
+  Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-mention)
+- **Rationale: A mention in italics or bold counts.**
+  GitHub takes Markdown's marks out of a text before it looks for mentions. An underscore that opens
+  italics is a mark, so once it is out the `@` starts a word. An underscore inside a word is no mark: it
+  stays, and the `@` after it is part of that word. Nobody has measured what GitHub does with an
+  underscore before the `@` that no other underscore closes; the adapter counts no mention there. The
+  adapter only looks for a later underscore that can close italics, and doesn't check which one that
+  underscore closes. So the Igor can answer a comment such as `_@name see _this_`, in which GitHub may
+  show no mention.
+  Evidence: a public bug report says that GitHub's Markdown API rendered `italics _@octocat_ here` with a link to the account, as a mention, [integry/propr#4407](https://github.com/integry/propr/issues/4407)
+  Evidence: on 2026-12-13 GitHub read no mention in `a_@` followed by an account's name, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 - **Rationale: A read of a mention follows only a renamed repository's redirect.**
   A renamed repository keeps its id and redirects its old address, so a mention there is the same
   mention at a new path. Following that redirect keeps a waiting mention from failing every read
@@ -27,6 +37,7 @@
   repository, which may have other readers and another role, so the mention is no longer where it
   waited, whether it sits in the issue's body or in a comment, whose id the transfer changes.
   Evidence: GitHub redirects all of a renamed repository's existing information, issues included, to its new name, [GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
+  Evidence: on 2026-12-31, reading the comments of `denoland/deno_std`, the old name of a public repository renamed `denoland/std`, returned links under the new name, and a comment had the same id whichever name it was read by, [a comment read so](https://github.com/denoland/std/issues/1#issuecomment-438697548)
   Evidence: GitHub's REST API may answer any request with a redirect, a `301` meaning permanent, [GitHub docs](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#follow-redirects)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A reply or issue a tracker adapter posts notifies nobody.**
