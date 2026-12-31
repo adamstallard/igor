@@ -209,13 +209,16 @@
       cannot add permissions or hooks that run commands with the seat's token. A person may push
       to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
       costs only an answer that runs no commands. A pull request holding more than the 250 commits GitHub's commit listing returns is
-      untrusted, since the commits past them go unread. A commit is untrusted where either its REST
-      `author` or its `committer` is neither the role's own App nor an account a permission read
-      (2.0) shows to have write access, a failed read counting as no access, save a commit
-      the role's App authored and `web-flow` committed, which would otherwise fail this test, as every commit the App makes through the
-      Git Data API is; Dependabot's
-      commits are untrusted, as are those whose `author` is `null` because GitHub links that git
-      identity to no account. On 2026-12-07,
+      untrusted, since the commits past them go unread. A commit is untrusted
+      where its REST `author` or its `committer` is neither the role's own App nor an account a
+      permission read (2.0) shows to have write access, a failed read counting as no access. Where
+      the committer is `web-flow`, GitHub's own account, the author must still pass that test, but the
+      committer need not in two cases: where the role's App is the author, since GitHub names
+      `web-flow` on every commit the App makes through the Git Data API; and where the listing's
+      `commit.verification.verified` is true, as for a commit made on GitHub's website. Every bot except the role's own App is
+      untrusted by its account's type, `Bot`, and its access is not read, since what GitHub reports
+      there doesn't show what the bot can do. So Dependabot's commits are untrusted, as are those whose
+      `author` is `null` because GitHub links that git identity to no account. On 2026-12-07,
       with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
       `.claude/skills`, `.claude/agents` and `.mcp.json` all out of a `claude -p` run, while
       `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the

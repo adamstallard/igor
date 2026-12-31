@@ -1264,6 +1264,7 @@ describe('what the prompts mark', () => {
     expect(g.triaged.at(-1)!.thread.cannotAnswer ?? []).toEqual([])
   })
 
+  // @scenario work-triage: Another Igor's close ends with this Igor's merge
   it('marks nothing for another role’s close from before a merge of this role’s own', async () => {
     const { issue } = g.closed({}, 'frontend')
     await g.cycle(roleNamed('frontend'))
