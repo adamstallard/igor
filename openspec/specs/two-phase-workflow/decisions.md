@@ -323,14 +323,23 @@
   restarts a run whose seat returns minutes later; and reserving the refused seat for the waiting run, which under #242's worker
   slots holds a seat idle that another slot could spend.
   Evidence: `main`'s worker ceiling is six hours, [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636), and `seat-budget` says the session window runs five hours, [openspec/specs/seat-budget/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/seat-budget/spec.md#L394)
-- **Rationale: A two-phase run counts as at work while its steps go on.**
-  By #141 a run stops counting as at work seven hours after the Igor set its label on the item. That is one worker's longest life
-  and an hour. A two-phase run makes several model steps, each with a worker's limit, so it can be at work for longer. The row that
-  each step leaves shows that the run was alive when the step ended. From there a live run leaves its next row, or ends, within eight hours: it waits
-  for a seat for at most one, its next step lasts at most six, and one is margin for what it does between steps.
-  Rejected: one longer time counted from the label, because the number of steps has no upper bound: a read follows the archive for
-  each thing spec-check's script names, and another change can add steps before the push.
-  Evidence: [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636) lets one worker run for six hours, and [src/sweep.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25) adds an hour.
+- **Rationale: Two runs cannot both enter an item.**
+  The claim does not keep two processes of one role apart. Both set the same label as the same GitHub App, so each reads the
+  claim as its own. `igor run` works beside the serving process by design. The at-work file is a single file, and GitHub refuses a write that
+  names an older version of it, so of two runs that both saw no run at work, one is refused and looks again. The entry comes before the claim because a run that finds the
+  item taken would otherwise remove the label it shares with the run at work.
+  Rejected: rows in the execution log, which is one file for each day, so two writes on either side of midnight go to two files and neither is
+  refused; the run record, which is a row of the same log and is written only before the push; and the label's age, since a label that a person set may be older or
+  younger than any run.
+  Evidence: [src/state.ts](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/state.ts#L146) names a log's file by its day; the model `RunsAtWork.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds two runs at work with `Conditional` or `DecidesAgain` switched off, and a lost label with `EntryFirst` switched off.
+- **Rationale: A run is at work until its entry goes or grows too old.**
+  A crashed run removes nothing, so an entry needs an age past which it no longer counts. The run renews it at each step, so that age has to cover one
+  step and not a whole run, since how many steps a run takes depends on what its reads find. That age is the sweep's
+  threshold, one worker's longest life and a margin. A wait for a seat ends within an hour, and so does a round of checks, by #189's `check_minutes`. A step whose entry cannot be written does not start, since the older entry
+  could grow too old while the step goes on. The cost: a run that meets a state branch it cannot write loses the work it has done.
+  Rejected: letting such a step go on; one long age counted from the run's start; and answering a person's stop beside an entry that still counts, which would
+  take the label off a live `igor run` and post two stop receipts, the run's and the cycle's. So a stop said after an `igor run` crashed is answered only once its entry is too old or deleted.
+  Evidence: the model `RunsAtWork.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds two runs at work with `EachStep` or `MustLand` switched off, and a crashed run's item never worked again with `Expires` switched off.
 - **Rationale: A two-phase run keeps its tree from the sweep.**
   The sweep deletes a tree whose root is older than one worker's longest life plus an hour,
   measuring the newest of the root's birth, modification and change times. A two-phase run's
@@ -489,8 +498,9 @@
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the issues lost on a merge; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) checks that every write a record lists is made, handed off, or has nothing left to be written on.
 - **Rationale: Each write a run record lists is made once.**
   A write and its row are two steps, and a kill between them leaves a write with no row. So a late
-  finish looks on the code host first. It leaves the record of a run still going alone, because a run
-  that lost its claim holds nothing on the item that would show the cycle that it is still writing.
+  finish looks on the code host first. It does not touch the record of a run that is still at work. The run's work entry shows that, where a label would not: a run
+  that lost its claim has no label on the item. The cost: the late finish of a killed `igor run` waits until
+  that run's entry is too old.
   Rejected: accepting a handoff or a message posted twice after such a kill.
   Evidence: the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write made twice with `LooksFirst` or `SkipsLiveRun` switched off.
 - **Rationale: No run starts on an item whose run record is open.**
@@ -528,16 +538,9 @@
   A run killed after its push leaves its claim standing. #242 gives such a claim back once the process
   that takes over has brought the item's pull request up to date, and a pull request that no longer
   merges needs a run for that, while no run starts beside an open record. So a late finish that waited
-  for the claim would wait for the catch-up, which waits for the late finish. Only a claim found at
-  takeover is passed over: a claim that appears later is a live run's, `igor run`'s included. A live run's claim also
-  keeps a cycle from closing the record of a run that has yet to open its pull request. A known limit: an
-  `igor run` that lost its claim has none to show, so for the seconds between its record and its pull request a cycle beside it can
-  close the record. The run still makes its writes. One is lost only where the run is
-  also killed before making it, or the code host refuses it. The limit is accepted because three things have to fall within the same seconds: the lost
-  claim, a cycle that closes the record, and a kill or a refused write. It is accepted too because removing it would add more rules than it would remove: a cycle would have to know that a run has ended, from a row
-  each run logs at its end or from a time limit, and a late finish for a killed run would wait for that limit.
-  Where a gate holds the late finish back, the claim is given back at once, since waiting for the gate
-  would keep the item claimed for as long as nobody lifts the stop.
+  for the claim would wait for the catch-up, which waits for the late finish.
+  Where a gate holds the late finish back, the claim is given back before the late finish, since waiting for the gate
+  would keep the item claimed for as long as the gate holds.
   Rejected: making a late finish hold a claim, whether a new one or the one the dead process left. A late finish starts
   no worker, and some of its writes fall due while another party holds the item: a run that lost its claim can
   still owe its follow-up issues after its pull request merged.

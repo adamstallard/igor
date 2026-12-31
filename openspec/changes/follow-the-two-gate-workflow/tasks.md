@@ -488,7 +488,7 @@ Code is cited by file and name; line numbers drift.
       makes no request to classify a merged pull request on which the log already says a record's
       commit has landed
 - [ ] 10.10 *What could not be read about a merged specification starts nothing*: where a read that 10.2 to
-      10.4 or 10.8 needs fails (the run records, the item, its comments, its timeline, the merged pull
+      10.4 or 10.8 needs fails (the run records, the at-work file, the item, its comments, its timeline, the merged pull
       request with its reviews, or a commenter's permission) and what was read does not already settle
       whether to build or to post the notice, post nothing and start nothing. 10.8 offers the item
       again in the next cycle. Tests for each scenario of that requirement
@@ -539,7 +539,8 @@ Code is cited by file and name; line numbers drift.
       each artifact's phase; and the run logs 13.25's record, naming each write it will make and holding no text,
       before its push, so that a later cycle can make, in fixed words, each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late finish and a read-due
-      resume are acts of their own that take up no run
+      resume are acts of their own that take up no run. Add the at-work file as a third exception: it keeps two runs of a role off one item, and
+      a file that is lost would let a second run in
 - [ ] 12.6 `docs/deployment.md`, in the table of symptoms: the row "an item was claimed and nothing
       happened" says that every path that holds a claim posts before releasing. Keep the causes that other
       changes have added to the row before this task is built, such as #242's (its task 8.4), replace what the row still says
@@ -554,6 +555,13 @@ Code is cited by file and name; line numbers drift.
       two-phase run can use one tree for longer than that, through several model steps and up to an hour's
       wait, and that it renews the tree's age before each step and through the wait (13.62), so the threshold
       only has to sit above the longest time between two renewals
+- [ ] 12.8 `docs/deployment.md`: replace the sentence of #242's task 8.2 that begins "Do not point `igor run`" with the text below, which may be
+      reworded. Build this after #242's docs are on `main`
+
+      ```text
+      Do not point `igor run` at a one-phase role a process serves: the two claim with the same label and cannot tell their claims apart. A two-phase role's runs keep off each other's items through the at-work file on the state branch.
+      ```
+
 ## 13. Hand-over, lost claims and review requests
 
 - [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
@@ -769,7 +777,7 @@ Code is cited by file and name; line numbers drift.
       request*, *No run starts on an item whose run record is open*, *`igor run --claim` refuses an item that is owed a
       write*, *`igor run --claim` closes a record that owes nothing*, *Each write a run record lists is
       made once*, *A late finish writes in fixed words*, *A late finish keeps the title and body it
-      finds*, *A left claim waits for its item's late finish*, *A claim keeps open the record of a run with no pull request*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
+      finds*, *A left claim waits for its item's late finish*, *A left claim is given back where a gate holds the late finish*, *A run record is finished whatever its role's workflow becomes*, *What counts as a two-phase run*, *The read of the log before the push can
       end the run*, *Whom a run asks to review*, *Some runs ask nobody to review*, *The review request is a record's last write*, *A review request asks each
       person not yet asked*, *What cannot be written is handed off*, *A cycle that cannot read the run records acts
       on no two-phase item* and *An artifact is at phase one until phase two has published on it*.
@@ -859,27 +867,33 @@ Code is cited by file and name; line numbers drift.
       **The late finish.** Each cycle reads the records once, before `planCycle` acts, and uses that
       read together with the rows the cycle itself adds; where it fails, the cycle starts no two-phase
       run, read or late finish and posts nothing on a two-phase item. Then, before `planCycle` starts
-      any run, it takes each record that is not closed. It skips the record of a run its own process
-      still has going, and, on an open pull request only, an item that is claimed or that the stop or
-      deferral gate holds. Where the record's pull request was never opened, a claim holds the
-      closing back and a gate does not, since an `igor run` beside this process may be about to open the pull request. The
+      any run, it takes each record that is not closed. It skips the record of an item on which
+      a run is at work (13.76). Where the pull request is open, it also skips an item that is claimed or that the stop or
+      deferral gate holds. The
       late finish runs the same whether the role's `workflow` is now `one-phase` or `two-phase` (*A run record is finished whatever its role's
       workflow becomes*). A claim that this process found left when it took over (#242's left claim) is
       no claim here, and #242's code adopts it or gives it back only after its item's record is closed,
-      or gives it back at once where a gate holds the item. Before the late finish makes a write that has no row it looks for that write on the code
+      or, where a gate holds the item, gives it back once no run is at work there. Before the late finish makes a write that has no row it looks for that write on the code
       host: the line above in a comment by the Igor's App or in the body, 14.21's line in the body, a title with no
       specification marker, for an issue, the list of issues the App opened, as 9.10 searches it, or, for the review request, the timeline. For the link
       commit, it looks for a commit of the Igor's App that changes only the archived `tasks.md`, anywhere on the branch after the record's commit. Where
       it finds the write it logs the row alone. `planCycle` starts no run, a catch-up that needs a worker included, on an item of which the role
       has a record not closed.
       **A named item.** Before `igor run --claim` claims the item (`src/cli.ts`), it refuses where the check that
-      #141's code makes for a run at work (`runAtWork`, `src/loop.ts`) finds one on the item, and says so. Otherwise it reads the item's open record and works out
+      #141's code makes for a run at work (`runAtWork`, `src/loop.ts`, as 13.76 changes it) finds one on the item, and prints the text below, which may be
+      reworded:
+
+      ```text
+      <item> was not claimed. Another run of this role is at work on it: at <time> it started its <what>. If that run has crashed, the item frees itself at <time the entry grows too old>. To free it sooner, and only if you know that the run has ended, delete the item's entry from at-work/<role>.json on the state branch.
+      ```
+
+      Otherwise it reads the item's open record and works out
       every write that the table of *What is still written depends on the pull request* still calls for, taking a lost claim's message as answered. It leaves out a review request
       that would lapse by *The review request is a record's last write*. Where a write is left, it
       claims nothing and prints the first of the texts below, or the second where all that is left waits for an answer to a
       message already posted. Both may be reworded. `<writes>` names each write in words, such as
       `one follow-up issue`. Where no write is called for, the run claims the item and then logs the row that closes the record. Where the
-      records cannot be read, it claims nothing and says so, since it cannot tell.
+      records or the at-work file cannot be read, or 13.75's first entry cannot be written, it claims nothing and says so.
 
       ```text
       <item> was not claimed. An earlier run still has to write: <writes>. The role's next cycle goes on with that.
@@ -1339,7 +1353,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
       step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
       code that counts runs and conditions (`observes`, `conditionOf`, #173's count where #173's code is on `main`, the cycle
-      report's run counts) skips. The row carries the role, the item, the step's seat, the step's end time as `at`, and
+      report's run counts) skips. The row carries the role, the step's seat, the step's end time as `at`, and
       its cost, and, for a run answering a mention, #257's answering mark and the requester.
       `runsOf` (`src/budget.ts`), which despite its name selects the rows spend is counted
       from, lets these rows through, so that the spend its callers in `src/wiring.ts` and
@@ -1356,10 +1370,25 @@ Code is cited by file and name; line numbers drift.
       of them on every condition row and on the outcome row, and on no step row.
       The first condition or outcome row written is then the one #228's code reads as the run row. Tests
       for the scenarios of each requirement this task names
-- [ ] 13.75 *A two-phase run counts as at work while its steps go on*: `runAtWork` (`src/loop.ts`, from #141's code) also answers yes
-      while the Igor's own label is on the item and the `at` of the item's newest row of 13.64 is less than eight hours ago. Derive the eight hours in
-      code, as `SWEEP_AFTER_MS` (`src/sweep.ts`, seven hours) plus the 60 minutes of 13.59, in one constant. Each caller hands `runAtWork` the rows of
-      the execution log it has read. Tests for both scenarios, with the clock injected. Build this after #141's code is on `main`
+- [ ] 13.75 *A run enters itself before it claims its item*, *Two runs cannot both enter an item*, *A run renews its entry as each step
+      starts*, *A work entry says whose it is and what the run does*, *A run that another has replaced leaves the claim alone* and *A run is at work until its entry goes or grows too old*: add `src/at-work.ts`, which keeps one JSON file for each role on the
+      state branch, `at-work/<role>.json`, a map from each item's ref to its entry: `run` (a random id), `by` (`serve` or `run`), `began`, `at` (when the entry was written) and `what` (`worker`, `read`,
+      `fix round`, `archive step`, `wait for a seat`, `checks`, `push`, or the name another change gives its step).
+      Each change of the file goes through `updateState` (`src/state.ts`), whose `change` function is given the content each try has just read: for a first entry it
+      throws where that content shows another run at work, and for a renewal where the entry is not the run's own, so a retry never puts a decision made on an older read into the file. A write that got no answer is tried again as 13.38's code has it, and
+      it counts as landed where the file then holds the entry the run was writing, with the same `run` and the same `at`: a renewal's older entry has the same `run`. An entry counts while it is younger than `SWEEP_AFTER_MS` (`src/sweep.ts`): a model step is a worker run and
+      ends at the worker's ceiling, a wait ends within 13.59's 60 minutes, and #189 ends a round of checks at `check_minutes`, 60 at most. For each run of a role whose `workflow` is `two-phase`, `runItem`
+      writes the first entry before `takeClaim`, renews it before each step, wait and round of checks and just before 13.25 logs the run record, or before the push of a run that logs none, and removes it last, after the claim is
+      released and the outcome row written. Tests for each scenario, with the clock injected, and one
+      in which two `change` calls read the same version. Build this after #242's code is on `main`
+- [ ] 13.76 *What asks whether a run is at work asks the at-work file*, *A process that takes over clears its predecessor's entries* and *A left claim is taken up only under a work entry*: for a two-phase
+      role `runAtWork` (`src/loop.ts`, from #141's code) answers from the at-work file and no longer from the label, and each place that asks whether a
+      run is at work calls it: 13.25's late finish and named item, 10.4's notice, the check that #242's code makes for an item a worker holds, the one by which #257's code gives a
+      mention only an answer, and the one from which #140's code tells an answering worker whether a run is at work and since when (`began`). Where #220 is on `main`, its check
+      for an active run before a handoff calls it too; where it is not, file an issue for that. A stop on such an item is left to the run at work, as #242's code leaves it to a worker's run. The cycle reads the file once, beside the
+      run records, and `planCycle` passes over an item with a run at work before triage, holding the watermark as #242's code does. Right after #242's takeover, and
+      before it adopts anything, the process removes each entry with `by: serve`. It enters itself before it adopts a left claim or gives
+      one back. Where another run is at work on the item, it leaves the claim and looks again each cycle. Tests for each scenario. Build this after the code of #140, #141, #242 and #257 is on `main`
 - [ ] 13.66 *A resume for a read and a late finish pass the item's gates*: a label naming this Igor's role whose `labeled`
       event names a person, as `main`'s adapter reads for *A label a person added is not a competing
       claim*, counts as no claim. Tests for their scenarios
@@ -1381,13 +1410,13 @@ Code is cited by file and name; line numbers drift.
       empties the outbox, leaving the index copy that #175's code places there under `igor serve`. Build this after #175's code is on `main`. A test for its scenario
 - [ ] 13.73 *A replaced or cut-off process keeps its runs' claims*: where #242's code stops a process's
       workers because another process replaced it or it could not rewrite its serving record, a two-phase run waiting for a seat or between its steps ends with them,
-      and `runItem` pushes nothing, releases nothing and posts nothing for it. Build this after
+      and `runItem` pushes nothing, releases nothing, posts nothing and leaves 13.75's entry for it. Build this after
       #242's code is on `main`. A test for its scenario
 - [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
-      without findings, or that 13.25 ends because its run record's write failed or its
-      pull request's state could not be read, naming that cause. Under `igor run` alone, a script that cannot run marks
-      the row too, as the fourth cause. Before that run releases its claim, count
+      without findings, that 13.25 ends because its run record's write failed or its
+      pull request's state could not be read, or that 13.75 ends because the write of an entry after its first failed, naming that cause. Under `igor run`
+      alone, a script that cannot run marks the row too, as the fifth cause. Before that run releases its claim, count
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
       the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
       return `handed-off` with 14.20's text on the item.
@@ -1533,7 +1562,7 @@ what `replyTo` returns and not to what it is given.
 - [ ] 14.20 The handoff on the item when a role's runs keep ending unpublished
       (13.72). `<n>` is the count. `<what>` names each kind among the
       counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
-      could not be written to the state branch`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`.
+      could not be written to the state branch`, `the run's entry in the at-work file could not be written`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`.
       Where the run has read that the Igor's own pull request for the item is open, the second block
       follows the sentence on how to restart. `<review>` is `approves or requests changes` at phase one, and `requests changes`
       past it, where an approval starts nothing. The wording is a first version for the repository's
@@ -1724,8 +1753,8 @@ what `replyTo` returns and not to what it is given.
 
 ## 16. The model
 
-- [ ] 16.1 The three models `model/RunLifecycle.tla`, `model/RunRecord.tla` and
-      `model/MergedSpecs.tla`, their configurations and negative configurations, and the workflow `.github/workflows/tla-two-phase-lifecycle.yml`
+- [ ] 16.1 The four models `model/RunLifecycle.tla`, `model/RunRecord.tla`,
+      `model/MergedSpecs.tla` and `model/RunsAtWork.tla`, their configurations and negative configurations, and the workflow `.github/workflows/tla-two-phase-lifecycle.yml`
       ship with this change; this task writes none of them. Each model's opening comment says what
       it covers and what it leaves out. Each rule that a model checks is one of its constants,
       described where the module declares it; under that constant's negative configuration TLC must
@@ -1733,11 +1762,12 @@ what `replyTo` returns and not to what it is given.
       build 13.2, 13.16, 13.59, 13.60 and 13.63 so that each constant of `RunLifecycle.tla` holds in the
       code, and 13.25 so that each constant of `RunRecord.tla` does. In 13.25, write the function that
       picks a run's writes to match the operator `Makes` in `RunRecord.tla`. Build 10.2 to 10.10 so that
-      the code keeps each rule that a constant of `MergedSpecs.tla` switches. Where the build has to depart from a rule, change the model and its
+      the code keeps each rule that a constant of `MergedSpecs.tla` switches, and 13.75 and 13.76 so that it keeps
+      each rule that a constant of `RunsAtWork.tla` switches. Where the build has to depart from a rule, change the model and its
       configurations first and run TLC. The workflow runs every configuration; when a configuration
       that must pass is added under `model/`, it is added to the workflow's list, while each one under
-      `model/negative/lifecycle/`, `model/negative/record/` and `model/negative/merged/` runs by glob.
-      The comment of each file in `model/negative/merged/` names the property TLC must break, and
+      `model/negative/lifecycle/`, `model/negative/record/`, `model/negative/merged/` and `model/negative/atwork/` runs by glob.
+      The comment of each file in `model/negative/merged/` and `model/negative/atwork/` names the property TLC must break, and
       `model/check_negative.py` checks that it broke that one
 - [ ] 16.2 `openspec archive` moves this change's directory, `model/` with it, under
       `openspec/changes/archive/`, where the workflow still finds it. In the same commit as

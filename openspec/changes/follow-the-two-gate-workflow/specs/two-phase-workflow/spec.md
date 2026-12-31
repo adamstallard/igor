@@ -1364,8 +1364,8 @@ around the task's own text, which change left the task and on which pull request
 Each cycle SHALL make its late finishes before it starts any run, taking no claim. It SHALL start
 no run on an item, not even a catch-up that needs a worker, while a run record of the role's for
 that item is open. So a review given meanwhile waits for the record's writes, for as long as *What
-cannot be written is handed off* lets them fail. A late finish SHALL leave alone the record of a run its own process still has going, as one that
-lost its claim and is still writing.
+cannot be written is handed off* lets them fail. A late finish SHALL leave alone the record of an item on which a run is at work, whether that run still
+holds its claim or not.
 
 #### Scenario: A change request waits for the last run's follow-up issue
 
@@ -1379,9 +1379,22 @@ lost its claim and is still writing.
   finds its record open and the item unclaimed
 - **THEN** the cycle makes none of that record's writes
 
+#### Scenario: A cycle leaves alone the record of an `igor run` still going
+
+- **WHEN** a first run under `igor run` lost its claim, has logged its record and not yet opened its pull request, and a
+  serving process of the same role begins a cycle
+- **THEN** that cycle does not close the record as one whose run never opened a pull request, because the run is at work on the item
+
+#### Scenario: A killed first run's own claim does not keep its record open
+
+- **WHEN** a first run of a serving process logged its record and was killed before it opened its pull request, and the
+  process that takes over finds its claim still standing
+- **THEN** that process's first cycle closes the record, as a run with no pull request has no write left to make, and the item is worked
+  again once that process has adopted the claim or given it back
+
 ### Requirement: `igor run --claim` refuses an item that is owed a write
 
-`igor run --claim` SHALL refuse an item, before it claims it, in three cases: it cannot read the item's run records, a run
+`igor run --claim` SHALL refuse an item, before it claims it, in three cases: it cannot read the item's run records or the at-work file, a run
 of the Igor's is at work on the item, or an earlier run still has a write to make there by *What is still written depends on
 the pull request*, now or once a lost claim's message is answered. It SHALL say which case holds, and in the third name each
 write. This is an exception to #141's *`igor run --claim` works a deferred item*.
@@ -1402,6 +1415,17 @@ write. This is an exception to #141's *`igor run --claim` works a deferred item*
 
 - **WHEN** a person names an item to `igor run --claim`, and the execution log cannot be read
 - **THEN** the run claims nothing, and says that it cannot tell whether an earlier run still owes a write
+
+### Requirement: A refusal for a run at work says when the item frees
+
+Where `igor run --claim` refuses an item because a run is at work on it, it SHALL say when that run last wrote its work entry, what the run then
+started, when the entry grows too old, and how a person who knows that the run has ended can free the item sooner, by deleting the entry.
+
+#### Scenario: The refusal says what frees the item after a crash
+
+- **WHEN** an `igor run` was killed during its worker, and a person names its item to `igor run --claim` an hour later
+- **THEN** the refusal says when that run started its worker and when the item frees itself, and that a person who knows the run has
+  ended can delete its work entry, and says where the entry is
 
 ### Requirement: `igor run --claim` closes a record that owes nothing
 
@@ -1938,9 +1962,8 @@ It SHALL be a candidate in every cycle, whatever a watermark says.
 
 Where a cycle could not read something that decides whether to build a merged specification or to
 post its notice, the cycle SHALL do neither, and the next cycle
-considers the item again. What decides whether
-to build or to post is the item with its comments and hand-overs, the merged pull request with its reviews, whether a
-person who replied has write access, and the run records. Only the run records tell a merged
+considers the item again. What decides it is the item with its comments and hand-overs, the merged pull request with its reviews, whether a
+person who replied has write access, whether a run is at work on the item, and the run records. Only the run records tell a merged
 specification from a merged implementation.
 
 #### Scenario: An unreadable log loses no merge
@@ -2529,7 +2552,7 @@ an exception to #242's *A process that takes over adopts or gives back every cla
 #### Scenario: The claim of a killed named run is given back
 
 - **WHEN** a named run on an item whose implementation merged is killed before it opens a pull request, nobody has handed
-  the item over since the merge, and another process takes over the role
+  the item over since the merge, another process takes over the role, and the killed run no longer counts as at work
 - **THEN** that process gives the claim back with a comment, makes no triage call for the item and starts no run on it
 
 ### Requirement: The consistency read is spec-check's read of a change against everything else
@@ -2836,9 +2859,9 @@ Igor's own silence or length limit is not cut off from outside.
 
 ### Requirement: A cycle that cannot read the run records acts on no two-phase item
 
-Each cycle SHALL read the execution log's run records before it acts on a two-phase item, since
-the records, read with what each pull request has held, give each artifact's phase. Where
-that read fails, the cycle SHALL start no run, read or late finish on any
+Each cycle SHALL read the execution log's run records and the role's *at-work file* before it acts on a two-phase item, since
+the records, read with the commits each pull request has held, give each artifact's phase, and the file says on which items a run is at work. Where
+either read fails, the cycle SHALL start no run, read or late finish on any
 two-phase item, and post nothing on one.
 
 #### Scenario: An unreadable log stops two-phase work for the cycle
@@ -2848,10 +2871,16 @@ two-phase item, and post nothing on one.
   posts nothing on one
 - **AND** a later cycle that reads the log acts as the records say
 
+#### Scenario: An unreadable at-work file stops two-phase work too
+
+- **WHEN** a cycle reads the execution log, but its read of the at-work file fails
+- **THEN** the cycle starts no run, read or late finish on a two-phase item, and
+  posts nothing on one, a merged-spec notice included
+
 ### Requirement: A two-phase run records each model step's cost as the step ends
 
 Each model step of a two-phase run SHALL be recorded as it ends, in an execution-log row of its
-own kind carrying the role, the item, the step's seat, end time and cost, which `seat-budget`
+own kind carrying the role, the step's seat, end time and cost, which `seat-budget`
 charges to that seat, in the seat's usage window that was open when the step ended. Code counting runs or conditions SHALL skip
 these rows, and every reader of spend SHALL count them, whatever `stuck-conditions` says of rows
 that are not runs. The run's outcome, with no cost, SHALL be written as the run ends.
@@ -2868,25 +2897,157 @@ that are not runs. The run's outcome, with no cost, SHALL be written as the run 
 - **THEN** the rows of the worker and the read are already written, and the gate counts their
   cost
 
-### Requirement: A two-phase run counts as at work while its steps go on
+### Requirement: A run enters itself before it claims its item
 
-By #141's *A crashed run does not silence the question*, a run counts as at work until seven hours after the Igor set its label on the
-item. As an exception, a two-phase run SHALL also count as at work, while that label is there, until eight hours after its last
-finished step ended, as the item's newest cost row says (*A two-phase run records each model step's cost as the step ends*). The
-eight are one hour's wait for a seat, six for the next step and one of margin.
+Before a run of a two-phase role claims its item, for a catch-up too, it SHALL write a *work entry* for the item in the role's
+*at-work file*, which is on the state branch. Where the run cannot write it, it SHALL NOT start: an `igor run` says so, and in a cycle the item, or the mention that asked for the run, waits for a later cycle.
 
-#### Scenario: A named run past seven hours is still at work
+#### Scenario: A run whose first entry cannot be written claims nothing
 
-- **WHEN** a run of `igor run --claim` set the Igor's label on the item of a merged specification nine hours ago, its worker ended
-  four hours ago, and its read is still running
+- **WHEN** a cycle is about to start a first run, and the write of its work entry fails on its last try
+- **THEN** no label is set and no claim message is posted, and the source's watermark stays below the item
+
+#### Scenario: A catch-up enters itself first
+
+- **WHEN** a cycle is about to bring a two-phase pull request up to date with its base
+- **THEN** it writes a work entry for the item before it claims it
+
+#### Scenario: A run on an old one-phase pull request enters itself too
+
+- **WHEN** a role's `workflow` changed to `two-phase` while a one-phase pull request was open, and a mention there gets a run
+- **THEN** that run writes a work entry before it claims the item, though it logs no run record
+
+### Requirement: A work entry says whose it is and what the run does
+
+A work entry SHALL carry a random id of the run, whether `igor serve` or `igor run` started it, when the run began, when the entry was written, and
+what the run starts next.
+
+#### Scenario: An entry names a waiting run
+
+- **WHEN** a serving process's run began at 09:00, and starts to wait for a seat at 11:00
+- **THEN** its entry carries the run's id, `igor serve`, both times, and that the run waits for a seat
+
+### Requirement: Two runs cannot both enter an item
+
+An item SHALL have one work entry at most. A run SHALL write its first only where the at-work file, as it last read it, shows no run at work on the item, and the write SHALL
+name the version it read (#242's *A state write names the version its content came from*). Where that write is refused, or meets no answer, the run SHALL read the file again
+and decide again: it goes on where the entry is its own, writes again where still no run is at work, and otherwise does not start.
+
+#### Scenario: Two processes that both saw no run at work
+
+- **WHEN** a serving process and `igor run --claim` both read that no run is at work on an item, and the serving process's entry lands first
+- **THEN** the state branch refuses the other's write, and that run reads the file again, finds the serving process's run at work and
+  claims nothing
+
+#### Scenario: A first entry whose answer was lost is recognized
+
+- **WHEN** a run's first work entry lands, and the answer to the write is lost
+- **THEN** the run reads the file again, finds its own id there, and goes on to claim the item
+
+### Requirement: A run renews its entry as each step starts
+
+As each model step, each wait for a seat and each round of the repository's checks starts, and just before it logs its run record, or its push where it logs no record, a run SHALL
+write its work entry anew, with the time and what it starts. Where that write fails, or the entry is no longer the run's own, that step,
+wait or round SHALL NOT start, nothing is pushed, and the run ends without publishing.
+
+#### Scenario: A step whose entry cannot be written does not start
+
+- **WHEN** a phase two's worker has finished, and the write of the entry for its read fails on its last try
+- **THEN** no read starts, nothing is pushed, and the run ends without publishing
+
+#### Scenario: A wait for a seat renews the entry
+
+- **WHEN** a run's worker ran for five hours, and the run then starts to wait for a seat for its read
+- **THEN** the run writes its entry anew before the wait, so the entry's age counts from the start of the wait
+
+### Requirement: A run that another has replaced leaves the claim alone
+
+Where a run at work finds that another run's work entry has taken the place of its own, it SHALL push nothing, leave the claim as it is, label included, and post nothing,
+a lost claim's message included. This is an exception to *A run that ends without publishing is started over*, because the claim now belongs to the
+run that replaced it.
+
+#### Scenario: A run whose host slept publishes nothing over its successor
+
+- **WHEN** the host of an `igor run` slept until the run's entry was too old, another run entered the item, and the host wakes
+- **THEN** the run that slept finds the other's entry before its next step or its push, pushes nothing, and leaves the label on the item
+
+### Requirement: A run is at work until its entry goes or grows too old
+
+A run SHALL count as at work on an item, whoever set the label there, from its first work entry until its entry is gone or is older than the threshold
+of `task-execution`'s *The abandoned-tree threshold derives from the worker's longest possible life*. That threshold is
+longer than any step, wait or round of checks may last. As its last act, after it has released its claim and recorded its outcome, a run SHALL remove its entry.
+
+#### Scenario: A long run stays at work through all its steps
+
+- **WHEN** a run's worker and its read together have lasted longer than that threshold, and its fix round has just started
+- **THEN** the run counts as at work, and `igor run --claim` on the item is refused
+
+#### Scenario: A run on an item a person labelled counts too
+
+- **WHEN** a person handed an item over by its label, and a serving process's run is at work on it
+- **THEN** `igor run --claim` on the item claims nothing and says that a run is at work there
+
+#### Scenario: A crashed named run frees its item in time
+
+- **WHEN** a run of `igor run` is killed during its worker, and the threshold has passed since its entry
+- **THEN** no run counts as at work on the item, and the next run may enter it
+
+#### Scenario: A finished run lets go of the claim before its entry
+
+- **WHEN** a revision has pushed and made its writes
+- **THEN** it releases its claim, writes its outcome row, and removes its entry last, so no other run enters while the label is still its own
+
+### Requirement: What asks whether a run is at work asks the at-work file
+
+For an item of a two-phase role, every rule, of any capability, that asks whether a run of the role is at work SHALL go by the item's work
+entry, whichever process the run is in. This is an exception to #242's *An item a worker holds is passed over, and a stop on it reaches that
+worker*, #140's *An answer-only run is told whether work on its item is under way* and #141's *A crashed run does not silence the question*.
+
+#### Scenario: No notice beside a named run
+
+- **WHEN** a run of `igor run --claim` is at work on the item of a specification merged unapproved, and a person, not the Igor, set the item's label
 - **THEN** no cycle posts the merged-spec notice on the item
-- **AND** a second `igor run --claim` on the item claims nothing, and says that a run is at work there
 
-#### Scenario: A run that crashed after a step stops counting
+#### Scenario: A cycle passes over an item a named run works
 
-- **WHEN** a run of `igor run --claim` on the item of a merged specification crashed and left the Igor's label there, the label is more than
-  seven hours old, and the last step that the run finished ended more than eight hours ago
-- **THEN** the next cycle takes no run to be at work on the item, and posts the merged-spec notice if it is still to be posted
+- **WHEN** a cycle's discovery returns an item on which an `igor run` is at work
+- **THEN** the cycle makes no triage call for the item and does not claim it
+
+#### Scenario: A mention beside a named run gets only an answer
+
+- **WHEN** an `igor run` is at work on an item, and a mention on it asks for a change
+- **THEN** the mention gets the answer that #257 gives while one of the process's own workers has the item, and starts no work
+- **AND** the worker that answers is told that a run is at work there, and when it began
+
+#### Scenario: A stop beside a named run is answered by that run
+
+- **WHEN** an `igor run` is at work on an item, and a person says stop there
+- **THEN** that run ends at its next check for a stop and posts the stop receipt, and no cycle posts a second one or takes the label off
+
+#### Scenario: A stop after a named run crashed waits for its entry
+
+- **WHEN** an `igor run` crashed an hour ago on an item that a person had handed over by its label, and someone says stop there
+- **THEN** no cycle starts work on the item, and the first cycle after the entry is too old takes that label off and posts the stop receipt
+
+### Requirement: A process that takes over clears its predecessor's entries
+
+After it takes over its role (#242), a process SHALL remove from the at-work file each entry of a run that `igor serve` started, since no two
+processes serve a role at once. It SHALL leave each entry of `igor run`.
+
+#### Scenario: A takeover works a crashed run's item at once
+
+- **WHEN** a serving process is killed during a run, and another process takes over the role
+- **THEN** it removes that run's entry, writes one of its own and works the item again, with no wait for the entry to grow too old
+
+### Requirement: A left claim is taken up only under a work entry
+
+A process that takes over SHALL adopt a left claim, or give one back, only under a work entry of its own, so it leaves a claim standing while
+another run is at work on the item, though #242's *A process that takes over adopts or gives back every claim of its role* has it do one or the other for each claim.
+
+#### Scenario: A takeover leaves a named run's claim alone
+
+- **WHEN** a process takes over a role while an `igor run` is at work on an item that carries the Igor's own label
+- **THEN** it neither adopts that claim nor gives it back until that run no longer counts as at work
 
 ### Requirement: A run's outcome row names its first step's seat, and a condition row its own step's
 
@@ -3317,14 +3478,14 @@ takes over adopts or gives back every claim of its role*.
 ### Requirement: A replaced or cut-off process keeps its runs' claims
 
 Where a run ends because its process stops its workers under #242's *A replaced or cut-off process
-keeps its workers' claims*, the run SHALL push nothing, leave its claim in place, label included, and post nothing, though *A
+keeps its workers' claims*, the run SHALL push nothing, leave its claim, label included, and its work entry in place, and post nothing, though *A
 run that ends without publishing is started over* has other runs release theirs.
 
 #### Scenario: A run waiting for a seat in a replaced process keeps its claim
 
 - **WHEN** a run waits for a seat for its read, and its process stops its workers because another
   process wrote the serving record
-- **THEN** the run pushes nothing, its item keeps the role's label, and nothing is posted on it
+- **THEN** the run pushes nothing, its item keeps the role's label and its work entry, and nothing is posted on it
 
 ### Requirement: An item whose first run ended without publishing holds its watermark back
 
@@ -3592,8 +3753,8 @@ is passed before the push and stored*, or, for a role with no such step, the wor
 The loop SHALL resume an artifact for its read, or make a late finish on an open pull request,
 only where the item passes the stop gate and the deferral gate and nobody holds a claim on it,
 this Igor included. A label a person added naming this Igor's role is no claim here, and *A left
-claim waits for its item's late finish* states an exception. On a pull request that is
-merged or closed, no gate and no claim SHALL hold a late finish back.
+claim waits for its item's late finish* states an exception. Where the pull request is
+merged or closed, or the run never opened one, no gate and no claim SHALL hold a late finish back.
 
 #### Scenario: A person's label does not hold a late finish back
 
@@ -3619,31 +3780,11 @@ merged or closed, no gate and no claim SHALL hold a late finish back.
 - **THEN** no late finish files its follow-up issues, and no cycle requests review of it, until the
   deferral is lifted
 
-### Requirement: A claim keeps open the record of a run with no pull request
-
-Where the pull request a run record is for was never opened, a claim on the item SHALL keep a cycle from
-closing the record, unless it is a *left claim*, one #242 has a process find when it takes over: the run may
-still be going, as one under `igor run` beside the serving process. The stop gate and the deferral gate SHALL NOT
-keep the record open.
-
-#### Scenario: A killed first run's own claim does not keep its record open
-
-- **WHEN** a first run logged its record and was killed before it opened its pull request, and the
-  process that takes over finds its claim still standing
-- **THEN** that process's first cycle closes the record, and the item is worked again once the claim is free
-
-#### Scenario: A cycle leaves alone the record of an `igor run` still going
-
-- **WHEN** a first run under `igor run` has logged its record and not yet opened its pull request, and a
-  serving process of the same role begins a cycle
-- **THEN** that cycle leaves the record open, because the item is claimed
-
 ### Requirement: A left claim waits for its item's late finish
 
 Where a process takes over and finds a *left claim*, as #242 defines it, on an item whose run record
 is open, that claim SHALL hold no late finish back. The process SHALL neither adopt the claim nor
-give it back until the record is closed. But where the stop gate or the deferral gate holds the late finish
-back, the process SHALL give the claim back at once. Both are exceptions to #242's *A process that takes over adopts or gives back
+give it back until the record is closed. This is an exception to #242's *A process that takes over adopts or gives back
 every claim of its role*.
 
 #### Scenario: A pull request that no longer merges does not block its own late finish
@@ -3652,6 +3793,11 @@ every claim of its role*.
   then leaves its pull request unable to merge
 - **THEN** the process that takes over first makes the writes the run's record lists and closes it
 - **AND** it then brings the pull request up to date and gives the claim back
+
+### Requirement: A left claim is given back where a gate holds the late finish
+
+Where the stop gate or the deferral gate holds back the late finish that a left claim waits for, the process that took over SHALL not wait for the record to
+close. It SHALL give the claim back once no run is at work on the item. This is an exception to *A left claim waits for its item's late finish*.
 
 #### Scenario: A stop said after the kill gives the claim back
 
@@ -4152,7 +4298,7 @@ A run that ends without publishing while it holds its claim, with work to push o
 an *unfinished end* where:
 
 - its read ended without sending its report;
-- its run record could not be written or its pull request's state could not be read; or
+- its run record, or a work entry after the run's first one, could not be written, or its pull request's state could not be read; or
 - under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
   count, since `stuck-conditions` then stops the role's processes on that host from taking items.
 
@@ -4190,6 +4336,11 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
   run record written for it
 - **THEN** the run pushes nothing and hands the item off, and the approval starts no phase two until
   someone answers
+
+#### Scenario: A work entry that keeps failing hands the item off
+
+- **WHEN** the threshold is 3, and on three runs of an item in a row the entry for the read cannot be written
+- **THEN** the third run pushes nothing and hands the item off, saying that its entry could not be written
 
 #### Scenario: A run between them that waited out its hour does not start the count again
 

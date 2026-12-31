@@ -175,6 +175,9 @@ built or its notice is posted, through failed reads, crashes and a role switched
 and back. TLC checks that no merge is lost, that no build starts unless a person called for it, that a reply
 other than "build" starts none, and that the notice is never
 posted about a merge that carried an approval, and that a role with one process posts it at most once.
+A fourth model, `model/RunsAtWork.tla`, follows which run is at work on one item, where the role's serving process and two `igor run` processes can take it,
+with crashes, state-branch writes whose answer is lost, and a suspended host. TLC checks that no two runs are at work on the item at once unless a host was suspended, that a run which another has replaced
+pushes nothing, that nobody takes the label off an item a run is working, and that a crashed run's item is worked again.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of its model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that

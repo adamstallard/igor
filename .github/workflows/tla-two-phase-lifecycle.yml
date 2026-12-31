@@ -1,4 +1,4 @@
-# Runs TLC on the three TLA+ models of the OpenSpec change
+# Runs TLC on the four TLA+ models of the OpenSpec change
 # follow-the-two-gate-workflow. RunLifecycle.tla: two-phase runs on one item,
 # each worked from its worker to its review request in the process that claimed
 # the item, with kills between any two steps, runs that give up waiting for
@@ -7,27 +7,30 @@
 # ended, by a later pass of the Igor's loop, with kills between any two and a
 # person merging, closing or rebasing. MergedSpecs.tla: failed
 # reads, kills and a role switched to one-phase and back, around a specification merged
-# before phase two. It is found and built, or, where nobody approved it, its item gets a
-# comment that says which reply starts the build.
+# before phase two. That specification is found and built, or, where nobody approved it, its item gets a
+# comment that says which reply starts the build. RunsAtWork.tla: which run is at work on
+# one item, where the role's serving process and `igor run` can both take it, with kills,
+# state-branch writes whose answer is lost, and a suspended host.
 #
 # - "TLC <configuration>": the change as specified. It must pass, so a
 #   failure is a regression in the spec or the model. A configuration runs the
 #   module its name begins with.
-# - "TLC negative configurations": each rule the change adopts is a TLA+
+# - "TLC negative configurations": each rule the models cover is a TLA+
 #   CONSTANT of its model that switches it on or off, and each file in
 #   model/negative/lifecycle/ (RunLifecycle.tla), model/negative/record/
-#   (RunRecord.tla) and model/negative/merged/ (MergedSpecs.tla), all of which
-#   the job runs by glob, switches one of those rules off, except that
-#   merged/TwoProcesses.cfg runs a second process instead. TLC must find a
-#   violation with each file. Where TLC finds none, the model does not show
-#   that the rule is needed, and the job fails. In merged/ the violation must
-#   be of the property the file's comment names (model/check_negative.py).
+#   (RunRecord.tla), model/negative/merged/ (MergedSpecs.tla) and
+#   model/negative/atwork/ (RunsAtWork.tla), all of which the job runs by
+#   glob, switches one of those rules off, except that merged/TwoProcesses.cfg
+#   runs a second process instead. TLC must find a violation with each file.
+#   Where TLC finds none, the model does not show that the rule is needed, and
+#   the job fails. In merged/ and atwork/ the violation must be of the
+#   property the file's comment names (model/check_negative.py).
 #
 # The models are in openspec/changes/follow-the-two-gate-workflow/model/ while the
 # change is open. `openspec archive` moves that directory to
 # openspec/changes/archive/<date>-follow-the-two-gate-workflow/model/, and both
 # jobs run TLC in whichever of those two directories exists. The change's task
-# 16.2 then moves the model to openspec/specs/two-phase-workflow/model/ and
+# 16.2 then moves the directory to openspec/specs/two-phase-workflow/model/ and
 # changes this file to name that directory alone.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
@@ -68,6 +71,8 @@ jobs:
           - {config: RunRecordLive.cfg, module: RunRecord}
           - {config: MergedSpecs.cfg, module: MergedSpecs}
           - {config: MergedSpecsTwoProcesses.cfg, module: MergedSpecs}
+          - {config: RunsAtWork.cfg, module: RunsAtWork}
+          - {config: RunsAtWorkLive.cfg, module: RunsAtWork}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -106,14 +111,15 @@ jobs:
           cd "$(ls -d openspec/changes/follow-the-two-gate-workflow/model openspec/changes/archive/*-follow-the-two-gate-workflow/model 2>/dev/null | head -n 1)"
           # TLC exits 12 for a broken invariant and 13 for a broken temporal
           # property. The step runs every file, then fails if any gave another
-          # code, 0 included, or if one in merged/ broke a property other than
+          # code, 0 included, or if one in merged/ or atwork/ broke a property other than
           # the one its comment names. TLC reaches each violation within about
           # a million distinct states, so one worker is enough.
           failed=""
-          for cfg in negative/lifecycle/No*.cfg negative/record/No*.cfg negative/merged/*.cfg; do
+          for cfg in negative/lifecycle/No*.cfg negative/record/No*.cfg negative/merged/*.cfg negative/atwork/*.cfg; do
             case $cfg in
               negative/record/*) module=RunRecord ;;
               negative/merged/*) module=MergedSpecs ;;
+              negative/atwork/*) module=RunsAtWork ;;
               *) module=RunLifecycle ;;
             esac
             echo "::group::TLC $cfg"
@@ -123,7 +129,7 @@ jobs:
               -config "$cfg" "$module.tla" > "$RUNNER_TEMP/tlc.out" 2>&1
             code=$?
             cat "$RUNNER_TEMP/tlc.out"
-            if [ "$module" = MergedSpecs ] && { [ $code = 12 ] || [ $code = 13 ]; }; then
+            if { [ "$module" = MergedSpecs ] || [ "$module" = RunsAtWork ]; } && { [ $code = 12 ] || [ $code = 13 ]; }; then
               python3 check_negative.py "$cfg" "$RUNNER_TEMP/tlc.out" || code="$code for another property"
             fi
             set -e
