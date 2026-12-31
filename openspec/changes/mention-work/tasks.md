@@ -188,7 +188,7 @@ below extend it, so build them after that task.
       answer is not lost
 - [ ] 1.11 Test the two losses that *A lost state branch may cost a second issue* and *A lost
       question record costs its options* accept. First: the process opens a mention's issue and stops
-      before it replies, the state branch is lost with the intent and URL records (4.2), and the test
+      before it replies, the state branch is lost, and with it 4.2a's records of the filing's intent and of the filed issue's URL, and the test
       gives triage's model stage a filing verdict again; assert that the mention is triaged again
       and that a second issue is opened. Second: a question record is lost with the branch, and a reply naming
       one of its options gets the reply that task 5.3, below, builds, saying the Igor has no record of that choice
@@ -232,7 +232,7 @@ below extend it, so build them after that task.
       new or kept, whose work claims the item, a pickup or work on the Igor's own artifact, count the
       copy as decided in that cycle: make no model call for it, and let its source's watermark pass
       it. Otherwise triage the copy on its own. Test each scenario of *Discovery's copy of an
-      item follows the mention's verdict*
+      item follows the mention's verdict* and *A mention's waiting work holds no watermark back*
 
 ## 3. The record
 
@@ -338,8 +338,8 @@ below extend it, so build them after that task.
       question's and option's text, with the records of the run that asks, so that #220's guard
       re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row; its value here may be
       `question`. Code counting runs from the log, such as spend attribution, then skips the record.
-      Every other record this change adds that is no run row needs a kind too, each a value of its own, six values in all with the question's: the kept
-      verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2), the filed issue's URL (4.2), and the record of acting
+      Every other record this change adds that is no run row needs a kind too, each a value of its own. With the question's there are six values. The other five are for the kept
+      verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2a), the filed issue's URL (4.2a), and the record of acting
       on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
 - [ ] 5.1a Number a new question one higher than the highest number among the artifact's question records
       and the numbered questions in its description (*A question's number is used once on an artifact*).

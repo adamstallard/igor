@@ -147,29 +147,15 @@ waits until it is answered* says, and a later cycle reads it by its id and triag
 
 Where a cycle considers one item both as a mention's candidate and as discovery's copy, however
 discovery found it, triage SHALL consider the mention's candidate first. Where that candidate has a
-verdict, new or kept, naming work that claims the item, the copy SHALL count as decided, and SHALL
-hold no watermark back. Otherwise the copy SHALL be triaged on its own. This is an exception to *The
-mentions source is considered first*, which has both copies triaged.
+verdict, new or kept, naming work that claims the item, the copy SHALL count as decided. Otherwise
+the copy SHALL be triaged on its own. This is an exception to *The mentions source is considered
+first*, which has both copies triaged.
 
 #### Scenario: An item both sources return is triaged once
 
-- **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
+- **WHEN** a discovery source and the mentions source return the same issue in a cycle, and the
   mention gets a pickup verdict
 - **THEN** triage considers it once, as the mention's candidate
-
-#### Scenario: A pickup that waits holds no watermark back
-
-- **WHEN** a mention's candidate gets a pickup verdict, a discovery source returned the same issue, and
-  the mention then waits two days for its pickup to start
-- **THEN** discovery's watermark moves past the issue in the cycle that gave the verdict
-- **AND** the pickup starts from the mention, which the mentions source reads by its id each cycle
-
-#### Scenario: A pickup that becomes an answer brings the issue back to discovery
-
-- **WHEN** a mention on an issue has a pickup verdict, the tracker refuses the pickup's claim, and the
-  Igor answers the mention with a comment on the issue
-- **THEN** the comment moves the issue's `updatedAt`, so the next cycle's discovery considers the issue
-  again
 
 #### Scenario: A request to file another issue leaves the item to discovery
 
@@ -177,6 +163,27 @@ mentions source is considered first*, which has both copies triaged.
   the mention asks the Igor to file another issue
 - **THEN** triage's filing verdict does not decide the open issue, and discovery's copy of it is
   triaged on its own
+
+### Requirement: A mention's waiting work holds no watermark back
+
+Where *Discovery's copy of an item follows the mention's verdict* has discovery's copy of an item count
+as decided, the copy SHALL NOT hold back its discovery source's watermark, even while the mention's work has not started. This is
+an exception to `work-discovery`'s *Watermarks reduce reconsideration without governing it*, under which
+a watermark does not pass an item that triage chose and the cycle did not take.
+
+#### Scenario: A pickup that waits holds no watermark back
+
+- **WHEN** the mentions source and a discovery source return the same issue in a cycle, triage gives the
+  mention a pickup verdict, and no seat is free for the pickup
+- **THEN** the discovery source's watermark moves past the issue in that cycle
+- **AND** when a seat is free two days later, the pickup starts from the mention, which the mentions source reads by its id each cycle
+
+#### Scenario: A pickup that becomes an answer brings the issue back to discovery
+
+- **WHEN** a mention on an issue has a pickup verdict, the tracker refuses the pickup's claim, and the
+  Igor answers the mention with a comment on the issue
+- **THEN** the comment moves the issue's `updatedAt`, so the next cycle's discovery considers the issue
+  again
 
 #### Scenario: A mention that ends without a reply may leave its issue unworked
 
