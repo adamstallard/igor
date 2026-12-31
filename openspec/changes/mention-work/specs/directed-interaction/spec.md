@@ -1186,17 +1186,24 @@ again, and the mention SHALL be triaged as one with no verdict.
 
 ### Requirement: A stop before the issue is opened prevents the filing
 
-Just before it calls `createIssue`, and before it replies that it could not file, a filing SHALL read
-the mention's item for a stop aimed at its Igor. A stop SHALL count only if said after the item read
-whose time the intent holds, since triage saw any earlier one. On such a stop the filing SHALL file
-and post nothing, and mark the mention unanswerable, as *A waiting mention no run can answer is
-released* marks one. If its read for a stop fails, the filing SHALL end, for a later cycle to finish.
+Just before calling `createIssue`, and before replying that it could not file, a filing SHALL check
+the mention's item for a stop aimed at its Igor. Only a stop made since triage read the item, at the
+time the intent holds, SHALL count. Somebody else taking the Igor's label off since then SHALL be a
+stop for the filing, though no run is at work. On a stop it SHALL file and post nothing, and mark the
+mention unanswerable. If the check fails, the filing SHALL end, for a later cycle to finish.
 
 #### Scenario: A stop said before the issue is opened
 
 - **WHEN** someone stops the Igor on the mention's item after triage's verdict named a filing and
   before the filing calls `createIssue`
 - **THEN** nothing is filed or posted, and no later cycle files for the mention
+
+#### Scenario: A label taken off during a filing stops it
+
+- **WHEN** no run has claimed the mention's item, and a person takes the Igor's label off it after triage's
+  verdict named a filing and before the filing calls `createIssue`
+- **THEN** nothing is filed or posted, and no later cycle files for the mention
+- **AND** the Igor still answers the item's other mentions, since the removal is a stop for the filing alone
 
 #### Scenario: A stop said while a failed filing lists
 

@@ -97,7 +97,9 @@ below extend it, so build them after that task.
       take the oldest verdict; any would do, since each asked for that issue to be worked. The other mentions
       that ask for work on that issue get only an answer, by 1.10, while it is worked or waits for a slot or a seat. Test a takeover: the
       skip, and the adopted run's answer. While a run doing work is under way, `AnswerRuns` (`src/mentions.ts`), the process's memory of its answering runs, must hold its mention
-      too: call `begin` and `end` as `answerMention` does. The run's row names the mention in a
+      too: call `begin` and `end` as `answerMention` does. But make `during`, which tells whether a
+      label was taken off while a run was at work, ignore this run. `begin` comes before the run claims its item, and a label taken off before
+      the claim is no stop (*A label taken off holds an answer only where a run was at work*). The run's row names the mention in a
       `MentionMark` (`src/budget.ts`). `src/` takes every row with a `MentionMark` for a run that claims
       no item, and this run claims one. So give `MentionMark` a field that says the run claimed its item,
       and have `observes` (`src/conditions.ts`) treat a row with that field like the row
@@ -121,9 +123,10 @@ below extend it, so build them after that task.
       To tell a person's stop from a condition's, read the run's outcome in #228's `src/loop.ts`: a person's stop
       gives `stopped`, and a condition's gives `handed-off` with the handoff `stopped`. Tell
       the cut-offs that *Cut-offs and failed tries* lists from the run's row. A stopped process leaves no row. A spent
-      budget shows as the `outcome` `budget`. A condition's stop and a failed read for a stop both show as
+      budget shows as the `outcome` `budget`. A condition's stop, and a failed read of the log when checking for a condition's stop, both show as
       the mark that #228 puts on such a run's row. Give the row
-      a field for each other cut-off, since its `reason` is free text: no seat for the run, its seat's file removed,
+      a field for each other cut-off, since its `reason` is free text: the run could not read its claim to check whether a person had stopped it
+      (#228 records that as an ordinary failure), no seat for the run, its seat's file removed,
       a claim the tracker did not answer, or an end after which
       #150, whose capability is `two-phase-workflow`, has the work started over. Where this change is built
       before #150, leave that field and the test of a started-over run to #150. A run ended by an unset seat token is
@@ -228,8 +231,8 @@ below extend it, so build them after that task.
       until triage judges it, and then, given a pickup, until that run starts; no reply
       says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, post
       nothing and mark the mention unanswerable with `mentionStore`'s `recordReleased`, so that a later
-      cycle that reads it again skips it. Where that write fails, the mention keeps waiting, and
-      the next cycle triages it again
+      cycle that reads it again skips it. Where that write fails, the mention keeps waiting. Keep its
+      verdict, or that it was a skip, as 2.2 does, so that the next cycle tries the write again without triaging it
 - [ ] 2.2 Keep every mention's triage verdict until a run for it ends whose row records a state
       other than waiting (1.5), whatever the mention waits for (the
       share, a pause, a seat, a read of its issue's comments), in the execution log as
@@ -366,9 +369,12 @@ below extend it, so build them after that task.
       requester without write access gets nothing, as for any mention of theirs
 - [ ] 4.6a File even for a mention on a handed-back item that nobody has replied to since: filing does
       not work the item, so the deferral gate does not hold it (1.2). Just before calling
-      `createIssue`, and before replying that the issue could not be filed, read the mention's item
-      for a stop said since the cycle that gave the verdict read it, the time the intent holds. `answerMention` makes the same kind of read before it posts, with `stopsOn` (`src/mentions.ts`). On a stop, file and post nothing, and mark the mention
-      unanswerable with `mentionStore`'s `recordReleased`. Where that read fails, end the
+      `createIssue`, and before replying that the issue could not be filed, check the mention's item for a stop made since triage
+      read that item, at the time the intent holds. `answerMention` makes the same kind
+      of read before it posts, with `stopsOn` (`src/mentions.ts`). Call `stopsOn` as `answerMention` does, without its `counts` argument, which would
+      leave out a removal of the Igor's label made while no run had claimed the item. A filing claims nothing, so for it every such
+      removal by somebody else after that time is a stop. Don't add the filing to the runs that `AnswerRuns.during` looks through, so the removal holds no other mention. On a stop, file and post nothing, and mark the mention
+      unanswerable with `mentionStore`'s `recordReleased`. Where that check fails, end the
       filing and leave it to a later cycle. A stop said once the issue is open does not hold back the
       reply with its link
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
