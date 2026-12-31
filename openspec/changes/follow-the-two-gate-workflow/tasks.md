@@ -116,8 +116,8 @@ Code is cited by file and name; line numbers drift.
       every other lane constraint is. A resumed item does not hold its source's watermark back, not even after a build that ended without publishing,
       and no triage call is made for it. Change #242's adoption of a left claim to make none
       either where the item's next run is phase two on a fresh branch: it then takes the item through the gates and
-      the lane as above, and starts phase two under a fresh claim message or gives the claim back
-      with a comment. Build that part after #242's code is on `main`
+      the lane as above, with #242's own step for a stop in place of the stop gate, and starts phase two under a fresh claim message where they pass, or gives the claim back
+      with a comment where any of them holds the item back. Build that part after #242's code is on `main`
 - [ ] 5.5 Record a resume decision with a stage of its own, `resume`, as `recordDecisions`
       records a catch-up with `stage: 'catch-up'` (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
@@ -584,10 +584,11 @@ Code is cited by file and name; line numbers drift.
       *Just before its push a run checks its pull request and logs its record* and *A run owes each
       write a requirement gives it*: a run of any kind that lost its claim goes through 13.25's
       check and record before it pushes, onto its open pull request or as a draft. Its record lists the
-      message, 14.21's line for a phase two on an open pull request, and the follow-up issues and link
+      message, 14.21's line for a phase two on an open pull request, the reply of 14.30 where a mention on the pull
+      request started the run, and the follow-up issues and link
       commit of an archive the commit holds, and names nobody to ask. Where the check or the record's
       write fails, the run pushes nothing, its message says that nothing was published, and the cycle's
-      report counts the run as failed. After its push the run makes the line and the message; 13.25's
+      report counts the run as failed. After its push the run makes the line, the message and the reply; 13.25's
       late finish files the issues once the message is answered or the pull request is merged. *A phase two that lost its claim with
       nothing built commits nothing*: where 9.4's test finds nothing implemented, that run makes no commit,
       record or reply, and its message says that nothing was implemented. Tests for each scenario of those requirements
@@ -849,7 +850,7 @@ Code is cited by file and name; line numbers drift.
       the writes to make now, as the table of *What is still written depends on the pull request* and
       `Makes` in `model/RunRecord.tla` give them. The run calls it after its push and after each
       write; a late finish calls it on each cycle. The order is: a lost claim's opening line, then its
-      message; then the title and body, the reply or handoff, and each follow-up issue with its two
+      message, then the reply of 14.30; then the title and body, the reply of any other run or the handoff about an error in the change, and each follow-up issue with its two
       rows (9.10); then the link commit; then the review request. Whatever answers a handoff under
       `work-triage` answers a lost claim's message too, and that includes a review (*A decisive review answers a handoff*). Each write is followed by
       its row. Where the table then has the record close, a row closing it follows. The record of a run
@@ -869,7 +870,7 @@ Code is cited by file and name; line numbers drift.
       run, read or late finish and posts nothing on a two-phase item. Then, before `planCycle` starts
       any run, it takes each record that is not closed. It skips the record of an item on which
       a run is at work (13.76). Where the pull request is open, it also skips an item that is claimed or that the stop or
-      deferral gate holds. The
+      deferral gate holds, save for the reply that 13.77 has it post there. The
       late finish runs the same whether the role's `workflow` is now `one-phase` or `two-phase` (*A run record is finished whatever its role's
       workflow becomes*). A claim that this process found left when it took over (#242's left claim) is
       no claim here, and #242's code adopts it or gives it back only after its item's record is closed,
@@ -983,7 +984,7 @@ Code is cited by file and name; line numbers drift.
       two-phase pull request at phase one (by 13.25's phase test), `runItem` publishes the run's work through the phase-one path filter of
       6.2, runs the read of 13.10, then posts the reply to the mention, which names each dropped path. It never starts phase two. The mention's run takes every step in its process; where it ends without
       publishing (13.59), it posts no reply, and #140's mentions source offers the mention again
-      as unanswered, save where 13.72 has the run hand the item off, which answers the mention. Build this after #257's code is on `main`. Tests for the
+      as unanswered, save where 13.72 has the run hand the item off, which answers the mention. What becomes of the mention once the run has pushed is 13.77's. Build this after #257's code is on `main`. Tests for the
       scenarios of the requirements this task names
 - [ ] 13.32 *A fix round answers again whether every requirement is met*:
       the loop parses the answer line of task 14.5 from the worker's final message; the fix round's
@@ -1415,18 +1416,36 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
       without findings, that 13.25 ends because its run record's write failed or its
-      pull request's state could not be read, or that 13.75 ends because the write of an entry after its first failed, naming that cause. Under `igor run`
-      alone, a script that cannot run marks the row too, as the fifth cause. Before that run releases its claim, count
+      pull request's state could not be read, that 13.75 ends because the write of an entry later than the run's first one failed, or that 13.37 ends because a step failed on its seat, naming that cause. Under `igor run`
+      alone, a script that cannot run marks the row too. Before that run releases its claim, count
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
       the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
       return `handed-off` with 14.20's text on the item.
-      Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one. Where the append of the row, or the save of the deferral through `updateState`, fails, keep it in the process: the count reads
+      Post that handoff in place of the one 13.37 gives. Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one.
+      The outcome row is another matter: where a step was refused its seat's credential, the row's `cures` holds that cure key, from which `stuck-conditions` counts.
+      Where a mention on the item started the run, the third block of 14.20 follows its first. For a mention on the pull request, the reply there is
+      the failure line of task 1.5 of #257's change, in which 14.20's `<what>` fills that line's place for the cause. Where the append of the row, or the save of the deferral through `updateState`, fails, keep it in the process: the count reads
       the kept rows, and `dropDeferred` the kept deferrals, beside what the branch holds. Take the row's `outcome` from what the run did and not from `execute`'s result,
       which is `produced` as soon as the worker left
       work: `produced` as *An outcome row says `produced` only for published work* has it, `handed-off`, `stopped` and `lost` for the ends `main` gives
       those names, and `refused` for any other end without publishing. #173's *Another role's successful run lifts
       a set-down* reads this row's `outcome` and `at`, and needs it to lack `workerless`, the mark `src/loop.ts` puts on a
       run that started no worker. Tests for each scenario of the six requirements
+- [ ] 13.77 *Work pushed for a mention is done for it*, *Work pushed for a mention is an exception to the rules on its reply*, *Neither a deferral nor a claim holds back a late reply* and *A stop ends a mention still owed its reply*: in #257's function for the table of
+      *How a run doing work ends*, first ask 13.25's *Landed* function about the run's record. Where the commit has landed, the
+      run's row records the mention `answered` only once the reply is posted, and otherwise `waiting`, even where the reply failed.
+      `MentionsSource` hands on no mention named by a record of which the commit has landed, and posts it no wait reply. So no run and no answer-only
+      reply starts for it while the late finish still owes the reply, and none starts after a takeover gives the run's claim back. None starts either where the mention chose an option of a question
+      the Igor asked, for which #257's *An option a mention chose is acted on at most once* would have a later run answer. Where only the deferral gate or a claim holds the item, the late finish
+      still makes a reply to a mention that is a comment of its own, 14.24's or 14.30's, though 14.30's only once the message it links is posted.
+      Before the late finish logs the row that closes a record whose mention got no reply, it marks the
+      mention unanswerable with `recordReleased` (`src/mentions.ts`). Before the run or a late finish posts the reply, it looks for a
+      stop said on the item or the pull request since the push, whether or not the stop still holds the item. Where there is one, it records the mention
+      `answered` in a row of the kind `recordReleased` writes, and logs a row that the reply is dropped, after which the reply is no longer among the writes left.
+      Where the comments cannot be read for a stop, it leaves the reply to
+      a later cycle. Where the commit has not landed, #257's table decides alone: where a run ends without publishing (13.59), mark its outcome row
+      with a field saying so. Task 1.5 of #257's change leaves that field to this change, and its table reads the field as a cut-off. Test that the mention waits.
+      Build this after #257's code is on `main`. Tests for each scenario of the four requirements
 
 ## 14. The texts people read
 
@@ -1448,10 +1467,10 @@ to` and the mention's link, with a blank line beneath it. #140's mentions source
 comment as a reply, so without the line it would hand the mention on again. By *Only a handoff that
 defers the item answers a mention whose run has not replied*, a handoff that defers nothing, such as
 14.22's, answers no mention and has no such line. A handoff on a mention's third failed try has the line, since that requirement counts it as a reply. For a mention on
-the item, a handoff that defers it, such as 14.20's, 14.26's or 14.28's, is the comment, and opens with the line. For a mention
+the item, a handoff that defers the item, such as 14.20's, 14.26's or 14.28's, or a lost claim's message, is the comment, and opens with the line. For a mention
 on the pull request, the comment is a separate reply there, which task 1.5 of #257's change builds and
-which links the handoff, so the handoff has no such line. The reply of 14.24 opens with the line where
-the run record that the late finish works from names a mention. `replyTo` breaks up every HTML comment
+which answers the mention and links the handoff, so the handoff needs no such line. The replies of 14.24 and 14.30 open with the line where
+the run record names a mention. `replyTo` breaks up every HTML comment
 in the text it is given, so add 13.25's hidden line, by which a late finish knows a run's own writes, to
 what `replyTo` returns and not to what it is given.
 
@@ -1562,7 +1581,8 @@ what `replyTo` returns and not to what it is given.
 - [ ] 14.20 The handoff on the item when a role's runs keep ending unpublished
       (13.72). `<n>` is the count. `<what>` names each kind among the
       counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
-      could not be written to the state branch`, `the run's entry in the at-work file could not be written`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`.
+      could not be written to the state branch`, `the run's entry in the at-work file could not be written`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`, `an AI account I run on
+      failed or refused my login`. The third block follows the first where a mention on the item started the run.
       Where the run has read that the Igor's own pull request for the item is open, the second block
       follows the sentence on how to restart. `<review>` is `approves or requests changes` at phase one, and `requests changes`
       past it, where an approval starts nothing. The wording is a first version for the repository's
@@ -1574,6 +1594,10 @@ what `replyTo` returns and not to what it is given.
 
       ```text
       A new review of #<number> that <review> also has me take this up again.
+      ```
+
+      ```text
+      So I could not do what you asked. Once the fault above is fixed, mention me again.
       ```
 
 - [ ] 14.21 The line that opens a pull request's body after a phase two pushed work it asked no
@@ -1689,6 +1713,15 @@ what `replyTo` returns and not to what it is given.
 
       ```text
       The work on this issue was merged in #<number>, and by my rules a mention doesn't start more work on it. To have me work on it again, add the label `igor:<role>`, after removing it if it is already there. Whoever runs me can instead run `igor run --claim` with this issue's number.
+      ```
+
+- [ ] 14.30 The reply on the pull request to a mention whose run lost its claim (13.2). The run posts the text below. A late finish
+      posts the first block of 14.24 in its place, since it has to say that the run ended before it could write its own reply, and adds this text's last sentence. `<message>` links the
+      message on the item. The text below may be reworded so long as it names the record's commit, says that the work may be incomplete and
+      links the message:
+
+      ```text
+      I pushed work for this in commit <commit>, but I lost my claim on the issue before my run finished, so the work may be incomplete. My message on the issue says more: <message>.
       ```
 
 ## 15. What the loop's own checks run

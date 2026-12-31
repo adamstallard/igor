@@ -1156,8 +1156,8 @@ item's title.
 A run SHALL owe each write this capability or `task-execution` has it make after its push: the
 title, the body, a reply, a handoff about an error in the change, each follow-up issue, the *link commit*, which links those
 issues in the archived tasks, and a review request. A run that lost its claim SHALL owe only its
-message, its follow-up issues with their link commit and, after a phase two on an open pull
-request, a new opening line in the body.
+message, its follow-up issues with their link commit, a phase two's new opening line in the body of an
+open pull request, and a reply on the pull request to a mention there.
 
 #### Scenario: A revision owes its new body and its reply
 
@@ -1187,6 +1187,12 @@ request, a new opening line in the body.
 - **WHEN** a first run loses its claim after its worker finished, and opens its draft pull request
 - **THEN** its run record was logged before its push and lists the message, and the draft is a
   two-phase artifact at phase one
+
+#### Scenario: A mention's run that lost its claim owes its reply too
+
+- **WHEN** a mention on the Igor's pull request started a run, and the run loses its claim after its worker finished
+- **THEN** its run record lists the message on the item and the reply on the pull request, and that reply links the
+  message
 
 ### Requirement: A lost claim's message says when nothing was published
 
@@ -1233,15 +1239,15 @@ which settles it. A record that names no push has nothing to wait for and counts
 
 ### Requirement: What is still written depends on the pull request
 
-After its push a run SHALL make the writes its record lists. Once the run has ended, each cycle
-SHALL make those left, a *late finish*. The first line that is true gives the writes made, of those
+After its push a run SHALL make its record's writes by this table. Once it has ended, each cycle
+SHALL make those left, a *late finish*. The first true line gives the writes, of those
 with no row, and the record's state after:
 
 |pull request|writes made|record|
 |-|-|-|
 |commit not landed, or closed|none|closes|
 |merged|follow-up issues|closes|
-|open, lost claim's message unmade|opening line, message|stays open|
+|open, claim lost, message or reply unmade|opening line, message, reply|stays open|
 |open, that message unanswered|none|stays open|
 |open|each|closes|
 
@@ -1547,6 +1553,78 @@ failed for 24 hours, the cycle's report SHALL name the writes left, and the reco
 
 - **WHEN** a process posts that handoff and is killed before it logs the row for it
 - **THEN** a later cycle finds the handoff on the pull request, logs its row and closes the record
+
+### Requirement: Work pushed for a mention is done for it
+
+Once the commit of a run that a mention started has landed on a pull request, the mention SHALL be
+owed only its reply, which a late finish makes where the run did not. It SHALL no longer count as waiting
+under #140's and #257's rules, and no later run SHALL start for it. The reply SHALL make it answered. Where
+that run's record closes without one, it SHALL be unanswerable, unless a stop ended it. A lost claim's
+message SHALL be the reply to a mention on the item.
+
+#### Scenario: A reply that fails once is posted later
+
+- **WHEN** a mention's run pushed its commit, and GitHub does not answer its request to post the reply
+- **THEN** the mention is not yet unanswerable, and the next cycle's late finish posts the reply, which answers the mention
+
+#### Scenario: A reply that fails for a day ends the mention
+
+- **WHEN** a mention's run pushed its commit, and its reply has failed for 24 hours
+- **THEN** the late finish posts the handoff that names the reply as left and closes the record
+- **AND** the mention is unanswerable, and no later cycle starts a run for it
+
+#### Scenario: A mention's work is not repeated after a lost claim
+
+- **WHEN** a mention's run on the Igor's pull request lost its claim, and pushed its commit
+- **THEN** it posts its message on the item, then replies on the pull request with a link to that message, and no later
+  run starts for the mention
+
+#### Scenario: A merge before the reply ends the mention
+
+- **WHEN** a mention's run was killed after its push and before its reply, and a person merges the pull request before the
+  next cycle
+- **THEN** the late finish makes no reply, closes the record once any follow-up issues are filed, and the mention is unanswerable
+
+### Requirement: Work pushed for a mention is an exception to the rules on its reply
+
+*Work pushed for a mention is done for it* SHALL be an exception to #257's *How a run doing work ends* and
+to #140's *A run a mention starts ends with a reply*, by which a reply that fails once marks its mention
+unanswerable. Where no commit landed, those rules SHALL still decide.
+
+#### Scenario: A mention's run that pushed nothing leaves the mention waiting
+
+- **WHEN** a mention's run is killed after it logged its run record and before its push
+- **THEN** the record closes with no reply, and the mention waits for a new run, as #257's table has it for a
+  run cut off
+
+### Requirement: Neither a deferral nor a claim holds back a late reply
+
+Where a late finish owes a mention a reply that is a comment of its own, neither the deferral gate nor a claim on
+the item SHALL hold that reply back, an exception to *A resume for a read and a late finish pass the item's
+gates*. A reply that links a lost claim's message SHALL still
+wait until the message is posted. The record's other writes SHALL wait as that requirement has them.
+
+#### Scenario: A lost claim's reply is posted before anybody answers its message
+
+- **WHEN** a mention's run on the Igor's pull request lost its claim, pushed its commit, posted its message on the item, which defers the
+  item, and was killed before its reply
+- **THEN** the next cycle's late finish posts the reply on the pull request, though nobody has answered the message and
+  another party now holds the item
+- **AND** it files no follow-up issue until somebody has
+
+### Requirement: A stop ends a mention still owed its reply
+
+Where a person says stop on the item or its pull request after a mention's run pushed, and before a reply that
+is a comment of its own is posted, no run and no late finish SHALL post that reply, even once the stop no longer
+holds the item. The mention SHALL count as answered, as #257 has it for a run that a person stops. The record's
+other writes SHALL stay owed.
+
+#### Scenario: A stop between the push and the reply
+
+- **WHEN** a mention's run was killed after its push and before its reply, a person then says stop on the item, and the
+  stop's cooldown ends
+- **THEN** a late finish makes the record's other writes and closes the record, and posts no reply to the mention
+- **AND** no run starts for the mention
 
 ### Requirement: A person the code host refuses to ask is listed as refused
 
@@ -3042,7 +3120,8 @@ processes serve a role at once. It SHALL leave each entry of `igor run`.
 ### Requirement: A left claim is taken up only under a work entry
 
 A process that takes over SHALL adopt a left claim, or give one back, only under a work entry of its own, so it leaves a claim standing while
-another run is at work on the item, though #242's *A process that takes over adopts or gives back every claim of its role* has it do one or the other for each claim.
+another run is at work on the item. This is an exception to #242's *A process that takes over adopts or gives back every claim of its role*,
+which has the process check every such claim before it makes a new one.
 
 #### Scenario: A takeover leaves a named run's claim alone
 
@@ -4298,16 +4377,22 @@ A run that ends without publishing while it holds its claim, with work to push o
 an *unfinished end* where:
 
 - its read ended without sending its report;
-- its run record, or a work entry after the run's first one, could not be written, or its pull request's state could not be read; or
-- under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
-  count, since `stuck-conditions` then stops the role's processes on that host from taking items.
+- a model step other than its worker's failed on that step's seat, as on a refused credential;
+- its run record, or a work entry later than the run's first, could not be written, or its pull request's state could not be read; or
+- under `igor run`, but not under `igor serve`, spec-check's script could not run.
 
 #### Scenario: Under `igor serve`, a script that cannot run does not count against the item
 
 - **WHEN** under `igor serve`, spec-check's script cannot run on each of a role's runs on an item
-- **THEN** no handoff on the item comes of it, and once the script has failed as often as the
+- **THEN** none of those ends is an unfinished end, no handoff on the item comes of them, and once the script has failed as often as the
   recurrence threshold, the spec-check condition stops the role's processes on that host from
   taking items
+
+#### Scenario: A refused credential counts though other items' runs succeed
+
+- **WHEN** the recurrence threshold is 3, and on three runs of an item the read is refused its seat's credential, while runs
+  of other items on that seat succeed in between, so that the refusals are never enough in a row to open a condition
+- **THEN** the third run hands the item off, and no later run starts on it until someone answers
 
 #### Scenario: Under `igor run`, a script that cannot run counts against the item
 
@@ -4320,7 +4405,8 @@ an *unfinished end* where:
 The count of a role's unfinished ends on an item SHALL start again each time a run of the role
 writes a run record for that item. Once it reaches `stuck-conditions`' recurrence threshold, the
 Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer the item, though
-`work-triage` defers no item for a fault of the Igor's own.
+`work-triage` defers no item for a fault of the Igor's own. The run SHALL post no other handoff, whatever *The
+cause of a step's end names what its run posts* gives.
 
 #### Scenario: Reads that keep ending without a report hand the item off
 
@@ -4357,8 +4443,9 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
 
 Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
 handoff SHALL answer the mention, on the item or, by #257's *A run doing work replies where it
-was asked*, through a reply on the pull request. This is an exception to #257's *How a run doing work ends*, by which
-a mention waits where the run's work is started over. Here no later run would come for the mention, since the handoff defers the item.
+was asked*, through a reply on the pull request. Whichever of the two answers SHALL invite a new mention, as #257's
+*A failed run's handoff may ask for a new mention* has it. As an exception to #257's *How a run doing work ends*,
+the mention SHALL NOT wait, since it is answered.
 
 #### Scenario: A mention's run tells the person who mentioned the Igor
 
@@ -4366,6 +4453,8 @@ a mention waits where the run's work is started over. Here no later run would co
   threshold
 - **THEN** the run posts its handoff on the item and replies to the mention on the pull request,
   linking the handoff, and the mention starts no further run
+- **AND** the reply says that the Igor could not do the work, names the kind of each failure, such as a read that ended without a report,
+  and invites the person to mention the Igor again once that is fixed
 
 ### Requirement: Unfinished ends are counted from the runs' outcome rows
 

@@ -38,7 +38,9 @@
 (*                                                                         *)
 (* Left out: the consistency read, budget and seats (RunLifecycle.tla); a  *)
 (* failed write of the record, which ends the run before its push; a       *)
-(* mention, whose run is a revision here; who is asked for review; a run   *)
+(* mention itself, though a run it started is here, as a revision; a       *)
+(* person's stop, which drops such a run's reply; who is asked for         *)
+(* review; a run                                                           *)
 (* that pushes after an error in its change, whose handoff is made only    *)
 (* while the pull request is open, and so is the lost claim's message; a   *)
 (* run made only for a read whose change has an error, which pushes        *)
@@ -143,14 +145,17 @@ Gives(r) ==   \* the unmade writes the pull request's state still calls for
     ELSE CASE s = "open" ->
                 IF rec[r].lost /\ "message" \in Unmade(r)
                 THEN IF "line" \in Unmade(r) THEN {"line"} ELSE {"message"}
+                ELSE IF rec[r].lost /\ "reply" \in Unmade(r) THEN {"reply"}
                 ELSE IF rec[r].lost /\ HoldsForAnswer /\ ~Answered THEN {}
                 ELSE Unmade(r) \ (IF RequestDrops(r) THEN {"request"} ELSE {})
            [] s = "merged" -> Unmade(r) \cap {"issue"}
            [] s = "none" -> IF LandedTest THEN {} ELSE Unmade(r)
            [] OTHER -> {}
 
+(* The message defers the item, which holds back the late finish until     *)
+(* somebody answers. The reply to a mention is never held back.            *)
 Waits(r) == /\ pr[rec[r].on].st = "open" /\ rec[r].lost /\ Landed(r)
-            /\ "message" \notin Unmade(r) /\ ~Answered
+            /\ Unmade(r) \cap {"message", "reply"} = {} /\ ~Answered
 
 (* The handoff has failed for a day too, as on a locked pull request; the  *)
 (* cycle's report then names the writes left.                              *)
@@ -210,25 +215,31 @@ Check ==
     /\ UNCHANGED <<pr, cur, head, onBr, rec, host, appr, cr, msg, badClose,
                    badWrite, badPush, earlyIssue>> /\ Rest
 
-Owes(r, arch) ==
-    IF r.lost
-    THEN {"message"} \cup (IF r.kind = "two" /\ ~r.own THEN {"line"} ELSE {})
+(* `self` is the run's own record, `run`; `arch` says that it archived the *)
+(* change, and `asked` that a mention started it.                          *)
+Owes(self, arch, asked) ==
+    IF self.lost
+    THEN {"message"} \cup (IF asked THEN {"reply"} ELSE {})
+         \cup (IF self.kind = "two" /\ ~self.own THEN {"line"} ELSE {})
          \cup (IF arch THEN {"issue", "link"} ELSE {})
-    ELSE {"request"} \cup (IF r.kind = "two" THEN {"text"} ELSE {})
-         \cup (IF r.kind = "rev" THEN {"text", "reply"} ELSE {})
+    ELSE {"request"} \cup (IF self.kind = "two" THEN {"text"} ELSE {})
+         \cup (IF self.kind = "rev" THEN {"text", "reply"} ELSE {})
          \cup (IF arch THEN {"issue", "link"} ELSE {})
 
 (* A phase two, or a revision past phase one, may have archived the        *)
-(* change, which leaves issues to file.                                    *)
+(* change, which leaves issues to file. Where a mention asked for a        *)
+(* revision, a run that lost its claim owes the mention a reply, besides   *)
+(* the message about the lost claim.                                       *)
 Record ==
     /\ run.pc = "record"
     /\ \E arch \in {FALSE, run.kind = "two"
-                             \/ (run.kind = "rev" /\ TwoLanded)} :
+                             \/ (run.kind = "rev" /\ TwoLanded)},
+          asked \in {FALSE, run.kind = "rev" /\ run.lost} :
          rec' = IF RecordFirst /\ (LostRecord \/ ~run.lost)
                 THEN [rec EXCEPT ![run.id] =
                        [NoRec EXCEPT !.st = "open", !.kind = run.kind,
                           !.ap = run.ap, !.on = run.on, !.lost = run.lost,
-                          !.owes = Owes(run, arch)]]
+                          !.owes = Owes(run, arch, asked)]]
                 ELSE rec
     /\ msg' = IF run.lost THEN "none" ELSE msg
     /\ run' = [run EXCEPT !.pc = "push"]

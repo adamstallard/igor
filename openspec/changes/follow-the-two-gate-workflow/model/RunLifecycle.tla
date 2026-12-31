@@ -375,8 +375,7 @@ TakeUp(p) ==
 (* nobody was asked for the head, and, where a phase two's entry names    *)
 (* it, make the rewrite and count phase two as published.                 *)
 (* A head pushed after a lost claim is left out: its entry asks nobody,   *)
-(* and the only write it leaves for later, its follow-up issues, is not   *)
-(* in the model.                                                          *)
+(* and the writes its run leaves for a later cycle are not in this model. *)
 Late ==
     /\ LateRequest /\ prOpen /\ claim = None /\ ~appr /\ ~cr
     /\ head \in entries /\ head \notin lost

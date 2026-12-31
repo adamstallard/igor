@@ -267,6 +267,8 @@
   #173 also counts an item's failures, those before the worker starts, and gives the item up at the
   third. That count does not serve here: a run that
   started its worker sets that count back to zero.
+  A run's end counts too where a refused credential ended one of its steps other than the worker's. A stuck condition opens only on refusals in a row on the seat, so
+  another item's success on that seat between two of them keeps it from opening, and nothing else limits this item's runs.
   Rejected: retrying without a limit, which throws away a worker run each time; a cure key for each such end, which
   would stop the whole role for a fault that may lie in one item's change; and a setting of its own.
   Evidence: main's default threshold is 3, [src/conditions.ts](https://github.com/adamstallard/igor/blob/389dd58eceb6de8b374430f550a0b0607a16e785/src/conditions.ts#L44).
@@ -562,6 +564,16 @@
   does not rely on.
   Rejected: retrying without a limit until #173 archives.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it; the model `RunRecord.tla` of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) finds a write dropped with `HandsOff` switched off.
+- **Rationale: Work pushed for a mention is done for it.**
+  The work is on the pull request, which the code host links from the item. So a second run would only spend
+  money to do it again, and what is missing is one comment. The drawback is that where the comment cannot be
+  posted for a day, the person gets no direct reply, and only the late finish's handoff, or the cycle's report, says so. Where the pull
+  request is merged or closed before the reply, nothing more is said, since the merge or the close shows there.
+  Rejected: letting the mention wait after the push, as #257's table has it for a killed run, which repeats
+  finished work; and marking it unanswerable at the first failed reply, which gives up on a comment that a
+  later cycle can usually post.
+  Evidence: at commit 73819abc, [What cannot be written is handed off](https://github.com/adamstallard/igor/blob/73819abcb63052777c76520db3b019a8f5598ded/openspec/changes/follow-the-two-gate-workflow/specs/two-phase-workflow/spec.md) had
+  a late finish try a failed reply for a day, while #257's table marked the mention unanswerable at once or had a new run do the work again.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as the step ends with its own seat and time, lets spend be
