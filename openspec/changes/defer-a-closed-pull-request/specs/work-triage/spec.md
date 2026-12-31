@@ -2,11 +2,11 @@
 
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
-A waiting item is one whose pull request by this Igor was closed without being merged, as *The Igor
-finds its waiting items on the tracker* defines it. The Igor SHALL NOT work a waiting item until
-something answers: a reply or an edit after the close that *Only a writer answers a deferral*
-accepts, or a person's hand-over. While nothing has, it SHALL ask on the item what the close meant,
-in one comment per close. A close does not say why, and a retry could propose the same change again.
+The Igor SHALL NOT work a waiting item, as *The Igor finds its waiting items on the tracker* defines
+one, until somebody answers after the newest close of the Igor's pull request for the item: with a reply
+or an edit that *Only a writer answers a deferral* accepts, which only sends it to triage again, or by a
+hand-over. While nobody has answered, the Igor SHALL ask on the item, once, what that close meant. A
+close does not say why, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -354,10 +354,10 @@ close and the comments that answer that close, since the tracker shows them. Thi
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
-repositories its App's installation covers. Its *waiting items* are those among them for which a run of
-the Igor's role opened a pull request, in the item's own repository, that was closed without merging.
-An item is not waiting while a pull request that the role opened for it after the closed one is open,
-nor once any pull request of the role's for it has been merged since the close.
+repositories its App's installation covers. One of them is a *waiting item*
+where the Igor's own account, in a run of the role, opened a pull request in the item's own repository that was
+closed without merging, nobody's pull request for the item is open, and no pull request of the role's
+for it was merged after the newest such close. It SHALL ask about no close on any other item.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -381,6 +381,19 @@ nor once any pull request of the role's for it has been merged since the close.
 - **WHEN** a closed pull request's item was worked again, the new pull request was merged, the item
   is still open, no source's query returns it, and a writer comments on it
 - **THEN** the comment does not bring the item to triage
+
+#### Scenario: The question waits while somebody else's pull request is open
+
+- **WHEN** the Igor's pull request for an item is closed while the item has somebody else's open pull
+  request, and that pull request is later closed without merging, with the item still open
+- **THEN** the Igor asks nothing while that pull request is open, and asks about its own once that one closes
+
+#### Scenario: The question waits while an older pull request is open again
+
+- **WHEN** the Igor's second pull request for an item is closed without merging, and before the Igor
+  asks about that close, somebody reopens the Igor's first one, which was closed earlier
+- **THEN** the Igor doesn't ask about the second pull request's close while the first is open
+- **AND** the Igor keeps the first up to date, as it does any open pull request of its own
 
 ### Requirement: Every cycle looks at each waiting item
 
@@ -533,25 +546,6 @@ seconds earlier.
   the item, its pull request is reopened and closed again
 - **THEN** the Igor starts no work on the item, and asks about the second close
 
-### Requirement: The question about a closed pull request waits while another is open
-
-While any pull request for an item is open, the Igor SHALL NOT post on the item its question about a
-closed pull request, because the open one may be merged and finish the item. The open one may be
-somebody else's, or an older one of the Igor's own that somebody has reopened.
-
-#### Scenario: A close waits while somebody else's pull request is open
-
-- **WHEN** the Igor's pull request for an item is closed while the item has somebody else's open pull
-  request, and that pull request is later closed without merging, with the item still open
-- **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
-  closed
-
-#### Scenario: A close waits while an older pull request is open again
-
-- **WHEN** the Igor's second pull request for an item is closed without merging, and before the Igor
-  asks about that close, somebody reopens the Igor's first one, which was closed earlier
-- **THEN** the Igor doesn't ask about the second pull request's close while the first is open
-
 ### Requirement: No question while the Igor's own run is at work
 
 While an item's holder field names the Igor and the Igor set it itself, a run of the Igor's, such as
@@ -625,8 +619,8 @@ because it can hold an earlier run's work that no pull request shows.
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
 asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
 because posting it starts no work. Where two processes of the role run cycles at once, as when a
-person runs `igor run` beside a serving process, each MAY post it once, as an exception to asking
-once per close.
+person runs `igor run` beside a serving process, each MAY post it, so that the item can have two,
+as an exception to asking once.
 
 #### Scenario: The question is posted without a claim
 

@@ -111,16 +111,23 @@ function markedClose(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>
 }
 
 /**
- * The newest close of a pull request that this Igor opened for the item. Returns nothing where the
- * item no longer waits on it: another pull request of the Igor's was merged since the close, or was
- * opened after the closed one and is still open.
+ * The newest close of a pull request that this Igor opened for the item. Returns nothing where one of
+ * the Igor's was merged since. A pull request for the item can still be open.
+ */
+export function unmergedClose(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
+  const close = newestClose(ownAttempts(candidate, self))
+  return close !== undefined && mergedSince(candidate, self, close.closedAt) ? undefined : close
+}
+
+/**
+ * The close that the item waits on: `unmergedClose`, or nothing where one of the Igor's pull requests for
+ * the item is open.
+ *
+ * This does not look for somebody else's open pull request, though the Igor asks nothing and starts
+ * nothing while one is open. The caller reads that from `inFlight`.
  */
 export function closeOf(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
-  const own = ownAttempts(candidate, self)
-  const close = newestClose(own)
-  if (close === undefined) return undefined
-  const replaced = own.some((a) => a.number > close.number && a.state === 'open')
-  return replaced || mergedSince(candidate, self, close.closedAt) ? undefined : close
+  return ownAttempts(candidate, self).some((a) => a.state === 'open') ? undefined : unmergedClose(candidate, self)
 }
 
 /**

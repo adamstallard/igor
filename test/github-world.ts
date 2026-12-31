@@ -53,6 +53,8 @@ export class GitHub {
   issues: Issue[] = []
   /** Reads and writes that fail while they are named here. */
   fails = new Set<'comments' | 'edits' | 'access' | 'waiting' | 'post' | 'who' | 'answer to a new pull request'>()
+  /** The numbers of the pull requests that no longer merge into their base. */
+  conflicting = new Set<number>()
   /** Runs once, right after the next search for waiting items has returned what it found. */
   afterSearch: (() => void) | undefined
   /** Runs once, as the next post is about to be made. */
@@ -184,7 +186,7 @@ export class GitHub {
       createdAt: issue.createdAt, updatedAt: issue.updatedAt, ageDays: 0, idleDays: 0, attempts: issue.pulls,
       ...(open === undefined
         ? {}
-        : { inFlight: { kind: 'pull-request' as const, ref: open.ref, url: open.url, draft: true, createdAt: open.createdAt, author: open.author, mergeable: 'clean' as never, branch: open.branch, base: 'main' } }),
+        : { inFlight: { kind: 'pull-request' as const, ref: open.ref, url: open.url, draft: true, createdAt: open.createdAt, author: open.author, mergeable: (this.conflicting.has(open.number) ? 'conflicting' : 'clean') as never, branch: open.branch, base: 'main' } }),
     })
   }
 
