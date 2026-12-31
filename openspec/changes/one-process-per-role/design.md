@@ -64,9 +64,11 @@ Each is restated here for one process per role; the number is #179's decision.
    process a refusal names.
 7. **A stop said while the holder cannot answer is answered by whoever next holds the item**
    (from #179's decision 75, Adam's). Here that is the process taking over, at adoption.
-8. **Where a claim is left on an item with the Igor's open pull request, the pull request is
-   brought up to date and the claim released** (from #179's decision 15, Adam's). Which claims
-   count as left is in *A left claim is told by its label and claim message*.
+8. **Where a claim is left on an item with the Igor's open pull request, the pull request is brought
+   up to date and the claim released** (from #179's decision 15, Adam's). If the Igor handed back a
+   conflict on that pull request and nobody has answered, the takeover releases the claim and leaves
+   the pull request alone, as an ordinary cycle would. Which claims a takeover deals with is in *A
+   left claim is told by its label and claim message*.
 9. **A retried state write discards nothing** (from #179's decision 21, Adam's). Roles still
    share the state branch, and a write conflicts on the branch's ref whichever path it writes,
    so a refused write re-applies its own change to what the branch now holds.
@@ -326,6 +328,10 @@ behind it.
     - A claim message for a catch-up does not count. It answers no hand-over. A pull request left
       half caught up is not lost either, since any cycle finds one that no longer merges, whatever
       the item's label.
+    - The takeover puts such an item through the checks an ordinary cycle makes of an item it finds
+      by search, triage included, or through a catch-up's where the Igor's pull request is open. It
+      calls the same checks, so one that another capability adds holds at a takeover too, and
+      `role-process` states only what a takeover does differently.
     - The model's steps and properties need no change. Its `labelled` is the set of items the role
       has claimed and not yet finished or given back, however a process recognises them. Giving a
       claim back takes the item out of that set even where a person's label stays on. A process
@@ -444,9 +450,9 @@ violation in it:
   modify none of the requirements that this change modifies, so they have no copy to keep in step
   with it.
 - **This change is archived after the changes in #141, #171, #175 and #290, and once #220's code is
-  on `main`.** It is built on #290, because task 6.7 uses the `updateState` added there. *A left claim
-  on a deferred item is given back* cites #141's rule on a closed pull request. Tasks 5.4 and
-  6.13 need #220's visibility guard, which lets go of an item whose repository is less visible
+  on `main`.** It is built on #290, which adds the `updateState` that task 6.7 uses. The scenario *A
+  label is left after a close nobody answered* cites #141's rule on a closed pull request. Tasks 5.4
+  and 6.13 need #220's visibility guard, which lets go of an item whose repository is less visible
   than the lore store unless a run of the Igor is active on it. The `seat-budget` delta waits for
   #171 (decision 27). Task 6.12 lists the nineteen of #175's requirements that are written for the
   role's one worker user. Once #175 is on `main`, this change adds `MODIFIED` copies of them that
@@ -477,6 +483,13 @@ violation in it:
   App,** since GitHub then refuses every write the process makes to the state branch. The process
   stays up, claims nothing, and, once GitHub issues the App a token again, takes over again unless
   another process has (decision 30).
+- **A crash just after a handoff can have the item worked again before anybody answers.** The Igor
+  posts the handoff, removes its label, and only then records the deferral in `deferred.json`. The
+  deferral gate learns of a handoff only from that file, not from the comment on the item, and
+  neither #290 nor #141 changes that. So where the process crashes before it records the deferral,
+  the next process may work the item: as a left claim where the label is still on, and as an item
+  its search finds where the label is already off. This is accepted, because it is rare and a person
+  who sees a new claim follow the handoff can say stop.
 - **A copied lock directory lets two processes serve for up to 5 minutes,** until the process
   already serving makes its next write and finds itself displaced. A cloned VM or a restored
   volume keeps the directory's id, so a process using the copy takes over without watching (*What

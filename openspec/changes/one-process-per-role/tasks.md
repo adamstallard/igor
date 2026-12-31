@@ -95,28 +95,44 @@ Every task here is built and pushed on this branch once the specification is app
   gives that claim up (a handoff, a stop receipt, a withdrawal, or a message that it lost the
   claim or could not release it), and `verifyClaim` does not find the claim lost. Add a hidden
   marker to every message that gives a claim up, so that this check needs no reading of prose.
-- [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, and no
-  later go-ahead lifts it (none does on an item a person labelled), remove the label and post a
-  stop receipt. Where the item has the Igor's open pull request, bring it up to date and give the
-  claim back. Put any other item through the deferral gate (`dropDeferred` in `src/loop.ts`). Where
-  the gate holds the item, make no model call, and give the claim back with a comment that names what
-  is unanswered. Test the gate with an unanswered handoff and, once #141 is on `main`, with an
-  unanswered close. Triage each item the gate lets through, then work it under a fresh claim message
-  or give the claim back with a comment saying why. Giving a claim back, for any of these reasons,
-  leaves a person's label on; only answering a stop removes it. Where a person's label stays, also
-  say in a comment that removing the label and adding it again hands the item over again.
+- [ ] 5.2 Before the first cycle, take each item that 5.1 keeps through these steps:
+  - Where a stop was said since the Igor's latest claim message there, however old, and no later
+    go-ahead lifts it, remove the label and post a stop receipt. On an item a person labelled, no
+    go-ahead lifts a stop, because the stop cancelled the hand-over.
+  - Put any other item through the checks that `planCycle` (`src/loop.ts`) makes, by calling the
+    same functions in the same order. Where the item has the Igor's open pull request, make a
+    catch-up's checks. Otherwise make those of an item a source's query returned, triage included,
+    even where a person added the label: `findDirected`, which starts handed-over items without
+    triage, does not apply, because the Igor's claim message already answered the hand-over. In both
+    cases leave out `dropStopped`, which could find a stop from before the claim.
+  - Where a catch-up's checks pass, update the pull request if it no longer merges, and give the
+    claim back. Where the other checks pass, work the item under a fresh claim message.
+  - Where a check rules the item out, as when triage skips it, make no later check, and give the
+    claim back with a comment saying why, which names an unanswered handoff or closed pull request.
+    Record nothing about this comment in `deferred.json`: a deferral there would hold the item for
+    every role.
+  - Keep the claim where a check can neither pass the item nor rule it out: a read gets no answer,
+    the triage call fails, or `planCycle` would leave the item untriaged, as where no seat can pay
+    for the call, the cycle's limit on calls is reached, or a condition stops the role. The next
+    cycle takes the item through these steps again, and does not also treat it as a candidate of its
+    own search.
+
+  Giving a claim back leaves a person's label on; only a stop, or a repository less visible than the
+  lore store (5.4), takes it off. Where a person's label stays, the comment also says that removing
+  the label and adding it again hands the item over again. Test each scenario of *A process that
+  takes over adopts or gives back every claim of its role*; the one about a closed pull request
+  needs #141 on `main`.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its outbox
   and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
   whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
   abandoned-tree threshold.
-- [ ] 5.4 Once #220 is on `main`, read the visibility of the lore store and of the item's repository
-  at two points: for each left claim, after answering any stop on it and before the rest of 5.2; and
-  each cycle, for each adopted item still waiting for a slot or a seat. On a mismatch, where the
-  repository is less visible than the store, let go of the item as #220 does: post its handoff and
-  remove the label, even one a person added. Where GitHub does not answer a read, keep the claim,
-  count the item among those still waiting, and do nothing more on it until a later cycle's read is
-  answered. Where that read finds no mismatch, finish 5.2 for an item it was not finished for. Test
-  letting go at both points.
+- [ ] 5.4 Once #220 is on `main`, add its check of a repository's visibility to 5.2's steps, right
+  after the step for a stop. Each cycle, also make that check for each adopted item still waiting
+  for a slot or a seat. Where the item's repository is less visible than the lore store, let go of
+  the item as #220 does: post its handoff and remove the label, even one a person added. Where
+  GitHub does not answer the visibility read for a waiting item, keep the claim and do not start the
+  item until a later cycle's read is answered. Test letting go of an item with a left claim and of
+  an adopted item that waits.
 
 ## 6. Workers
 

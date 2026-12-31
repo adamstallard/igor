@@ -29,12 +29,14 @@ workers, so they have stopped before anyone else could take over. It stays up, l
 why its workers are stopped, and takes over again once it can write, unless another process has
 taken over.
 
-**A process that takes over adopts or gives back every claim under its role's label.** Where an
-item has the Igor's open pull request, the process brings that pull request up to date and gives
-the claim back. It triages any other item again, then works it under a fresh claim message or
-gives the claim back with a comment saying why. A stop said while no process served the role is
-answered at adoption. The process removes the working trees its role's slots left named for its
-own lock directory, whatever their age.
+**A process that takes over adopts or gives back every claim its predecessor left.** It puts each
+such item through the checks an ordinary cycle makes. Where the item passes, the process posts a
+fresh claim message and works it, or, where the Igor's pull request for the item is open, brings the
+pull request up to date and gives the claim back. Where a check rules the item out, as when triage
+skips it or a handoff on it is unanswered, the process gives the claim back with a comment saying
+why. Where a check cannot be made, as when a read gets no answer, it keeps the claim and looks again
+at the next cycle. A stop said while no process served the role is answered at adoption. The process
+removes its role's working trees whose names carry its own lock directory's id, whatever their age.
 
 **Replaces `concurrent-instances`.** This change replaces both #179's restated
 `concurrent-instances` (closed unmerged; see #241) and the earlier version merged on `main`,
