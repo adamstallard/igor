@@ -39,6 +39,10 @@ vi.mock('../src/state.js', async (a) => ({
     if (path === 'deferred.json') w.deferred = value
     return true
   },
+  updateState: async (_repo: string, _path: string, change: (stored: unknown) => unknown) => {
+    if (w.recordReadFails) throw new Error('HTTP 502')
+    w.deferred = change(w.deferred)
+  },
   appendRecord: async () => undefined,
 }))
 vi.mock('../src/worktree.js', async (a) => ({

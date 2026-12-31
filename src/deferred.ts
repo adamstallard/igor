@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
 import type { Thread } from './comments.js'
-import { readState, StateError, writeState } from './state.js'
+import { readState, StateError, UnreadError, updateState } from './state.js'
 
 /**
  * Why an Igor stays quiet on an item it would otherwise pick up: it handed the item back and
@@ -199,13 +199,16 @@ export function defer(
  * would erase every deferral in the file.
  */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
-  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => {
-    throw new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
-  })
-  if (stored?.items === undefined) return NO_DEFERRALS
-  // Projected, not spread, so a key this no longer owns does not survive the next write.
-  return { items: stored.items }
+  const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => { throw unreadable(error) })
+  return recordIn(stored)
 }
+
+const unreadable = (error: unknown): StateError =>
+  new StateError(`the record of deferrals could not be read: ${error instanceof Error ? error.message : String(error)}`)
+
+/** The record in what the file holds. Only `items` is taken, so the next write drops any other key the file has. */
+const recordIn = (stored: DeferralState | undefined): DeferralState =>
+  stored?.items === undefined ? NO_DEFERRALS : { items: stored.items }
 
 /**
  * An item's own deferral, as recorded now, by which its run's prompt marks the handoff and the answers.
@@ -217,8 +220,10 @@ export async function deferralOf(repo: string, candidate: Candidate): Promise<De
   return handoffIn(items[candidate.id])
 }
 
-export async function saveDeferrals(repo: string, state: DeferralState): Promise<boolean> {
-  return writeState(repo, STATE_PATH, state, 'Update deferred items')
+/** Every role's process writes the one record, so a save is a change to what it holds at that moment. */
+async function updateDeferrals(repo: string, change: (state: DeferralState) => DeferralState): Promise<void> {
+  await updateState<DeferralState>(repo, STATE_PATH, (stored) => change(recordIn(stored)), 'Update deferred items')
+    .catch((error: unknown) => { throw error instanceof UnreadError ? unreadable(error) : error })
 }
 
 /**
@@ -247,8 +252,7 @@ export async function noteHandoff(
   handoff?: string,
   now: number = Date.now(),
 ): Promise<void> {
-  const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now, handoff))
+  await updateDeferrals(destination, (state) => defer(state, candidate, reason, now, handoff))
 }
 
 /** A verdict to store on an item. */
@@ -262,8 +266,8 @@ export interface Judged {
 /**
  * Stores one cycle's verdicts for `role`.
  *
- * They are added to the file as it stands now, not as the cycle read it. An item handed back
- * since then is left alone: triage weighed an answer to its earlier handoff.
+ * They are added to the file as it stands at the save, not as the cycle read it. An item handed back
+ * since the cycle's read gets no verdict, because triage judged it before that handoff.
  */
 export async function noteVerdicts(
   destination: string,
@@ -271,11 +275,13 @@ export async function noteVerdicts(
   judged: readonly Judged[],
 ): Promise<void> {
   if (judged.length === 0) return
-  const items = { ...(await loadDeferrals(destination)).items }
-  for (const { candidate, record, declined } of judged) {
-    const stored = items[candidate.id]
-    if (stored?.at !== undefined && stored.at !== record?.at) continue
-    items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
-  }
-  await saveDeferrals(destination, prune({ items }))
+  await updateDeferrals(destination, (state) => {
+    const items = { ...state.items }
+    for (const { candidate, record, declined } of judged) {
+      const stored = items[candidate.id]
+      if (stored?.at !== undefined && stored.at !== record?.at) continue
+      items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
+    }
+    return prune({ items })
+  })
 }
