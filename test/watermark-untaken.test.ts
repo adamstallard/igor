@@ -13,6 +13,9 @@ vi.mock('../src/state.js', () => ({
     stored.set(path, value)
     return true
   },
+  updateState: async (_repo: string, path: string, change: (value: unknown) => unknown) => {
+    stored.set(path, change(stored.get(path)))
+  },
   appendRecord: async () => {},
   readLog: async () => '',
 }))

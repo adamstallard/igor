@@ -27,6 +27,12 @@ vi.mock('../src/state.js', async (actual) => ({
     branch.files[path] = JSON.stringify(value)
     return true
   },
+  updateState: async (_repo: string, path: string, change: (stored: unknown) => unknown) => {
+    if (branch.readFails) throw new (await actual<typeof import('../src/state.js')>()).UnreadError('HTTP 502')
+    if (branch.writeFails) throw new Error('HTTP 409')
+    const stored = branch.files[path]
+    branch.files[path] = JSON.stringify(change(stored === undefined ? undefined : JSON.parse(stored)))
+  },
   appendRecord: async () => undefined,
 }))
 beforeEach(() => { Object.assign(branch, { files: {}, writeFails: false, readFails: false }) })
