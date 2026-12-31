@@ -791,13 +791,6 @@ names, whether instead of a seat's token or as well as one.
   no seat files
 - **THEN** Igor makes no model call on that login
 
-#### Scenario: Claude Code's own preference under `igor run` is accepted
-
-- **WHEN** under `igor run` Claude Code authenticates a call with the developer's stored login in
-  preference to the token Igor passed
-- **THEN** the call runs on the developer's own login and quota, and Igor neither works around it
-  nor refuses it
-
 #### Scenario: A call that runs names the seat that paid
 
 - **WHEN** the gate names a seat and the call is made

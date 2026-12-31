@@ -178,12 +178,10 @@ the organization's own subscription, and declares it with a `token_env` seat fil
 `igor seat add` once `igor serve` has worker users (proposal, decision 78). The operator guide gives
 those steps.
 
-"Never uses" means Igor never passes a stored login in place of a seat's token. Under `igor run`,
-on a developer's machine, Claude Code may itself prefer a stored login there over the token Igor
-passes. #174's task 0.3 measured that it does not on Claude Code 2.1.303: a valid token wins,
-and an invalid one fails rather than reaching the login. Had it preferred the login, the call
-would spend the developer's own login and quota, which is accepted (proposal, decision 45):
-Igor neither hides the login nor refuses.
+Igor uses no stored login under `igor run` either, on a developer's machine that has one. #174's task 0.3
+measured that Claude Code uses the token Igor passes: a valid token wins over the login,
+and an invalid one fails rather than reaching it. If a later version preferred the login, that would be
+a bug to fix (proposal, decision 45, which names the version measured).
 
 `token_env` is kept rather than requiring every seat to carry ciphertext: an operator would
 otherwise encrypt their own token to their own server only to decrypt it again, and a seat whose

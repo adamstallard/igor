@@ -261,12 +261,10 @@ The specs of the changes named above archive before this one's. The code of #175
     ciphertext, such as a plain token pasted there, is refused at load, telling the holder to
     revoke it. *The seat-notice workflow skips an owner's own events* and *A seat's
     token travels as ciphertext in its file*.
-45. **Under `igor run`, Claude Code's own preference for a stored login is accepted**: had Claude Code preferred a stored login on the developer's machine over the
-    token Igor passes, the call would spend the developer's own login and quota, and Igor would
-    neither hide the login with `HOME` nor refuse. #174's task 0.3 measured it on Claude Code
-    2.1.303 (#174's `design.md`, *Measured before building, 2026-10-18 (task 0.3)*): a valid token
-    beside a stored login spends the token's seat, and an invalid one fails rather than reaching
-    the login, so the case does not arise. Under `igor serve` the operator guide never has anyone sign `claude` in as the service user, so no stored login exists there; task 3.12 confirms it before gate two, the review of the implementation (decision 68). *A spend with no seat
+45. **Under `igor run`, a call spends the token Igor passes, never the developer's stored login.** #174's
+    task 0.3 measured this on version 2.1.303 of Claude Code (#174's `design.md`, *Measured before
+    building, 2026-10-18 (task 0.3)*): beside a stored login, a call with a valid token is charged to that token's
+    subscription, and a call with an invalid one fails rather than reaching the login. If a later version preferred the login, that would be a bug to fix, not something Igor accepts. Under `igor serve` the operator guide never has anyone sign `claude` in as the service user, so no stored login exists there; task 3.12 confirms it before gate two, the review of the implementation (decision 68). *A spend with no seat
     behind it is not made*; tasks 3.10 and 3.12.
 46. **The notice workflow runs on every pull request, with no `paths` filter**. It lists the seat files a pull request changes with `git diff --name-only`
     between the pull request's base and head, after fetching the pull request's commits as git
@@ -504,9 +502,7 @@ Further answers:
     pull request from a fork. If it never can, every push to such a pull request compares
     against the base, and *A push that leaves the seat files alone mentions nobody* fails for
     forks. It needs a measurement task.
-  - Smaller points: which credential Claude Code uses, a stored login or the token it is given, is stated both
-    in this change's specs and in #174's, so the two copies can drift apart; several
-    SHALLs lack a scenario; and some requirement text carries rejected alternatives.
+  - Several SHALLs, not listed here, have no scenario.
 
 Pulling the lore checkout is specified by the open change `lore-pull` (#208, for #176), which
 archives after this one. It defines a *lore read*: a process loading its configuration, role

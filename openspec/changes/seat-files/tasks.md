@@ -270,10 +270,8 @@ contradicts it, and then `design.md` records the measurement.
       that seat's token, #174's startup skills check included, which under `igor serve` is the
       first probe of a seat when one is due (proposal, decision 42). The reset
       that removes a stored login from a worker's home is #174's and #175's. Task 3.12 confirms that
-      under `igor serve` no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code 2.1.303 does
-      not prefer a stored login over the token in the environment. Were a version to, a call would
-      spend the developer's own login, which is accepted (proposal, decision 45), and nothing works
-      around it
+      under `igor serve` no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code uses
+      the token in the environment even beside a stored login (proposal, decision 45)
 - [ ] 3.11 #143's probe skips a seat whose condition `seat:<id>:decrypt` or `seat:<id>:file` is
       open, `igor run` makes no seat probe, and a probe's environment carries the user info of the
       host's proxy URL (proposal, decisions 41 and 80). Tests: the scenarios of *`igor run` probes
