@@ -362,9 +362,9 @@
   decides.
   A role whose `allow` lacks `comment` gets no work from a mention: `directed-interaction` keeps no
   mention to such a role waiting, and the role posts nothing for one. Work a mention got from such a role could
-  not wait for a seat, since nothing would bring the mention back, and could not be linked to the
-  mention, though every run a mention starts ends by linking it. Discovery still works the item
-  where its query returns it. A role whose claiming tracker is not GitHub gets no work from a
+  not wait for a seat, since nothing would bring the mention back. Every run that replies links its mention in the
+  reply, which a role without `comment` cannot post. Where the role's discovery query returns the item, the role still
+  works it as it would any other. A role whose claiming tracker is not GitHub gets no work from a
   mention either. This change has a mention's work claimed first, and a role whose claiming tracker
   is Linear would claim there, through a Linear adapter `main` does not have, so no test could check
   the rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that

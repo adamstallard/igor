@@ -20,7 +20,8 @@ and the model stage SHALL judge whether the mention asks for work.
 - **THEN** the model stage finds that the mention asks for no work
 - **AND** the Igor answers, and the mention's run neither claims nor works the issue
 - **AND** triage's record shows a skip, with the reason "a mention's candidate gets only an answer", which is
-  the reason for every mention that is answered and gets no work
+  the reason where the mention asks for no work; a skip for any other cause, such as a lane predicate, records
+  that cause, as *Every decision records its reason, including skips* asks
 
 #### Scenario: A request for work on a handed-back issue gets only an answer
 

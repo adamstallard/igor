@@ -94,8 +94,8 @@ below extend it, so build them after that task.
       that process's: skip the mention while it is held, and have the run working the adopted
       claim answer that mention. Find the mention by the kept verdicts (2.2): it is the waiting
       mention, on the issue whose claim was adopted, that has a pickup verdict. Where several have one,
-      take the oldest verdict; any would do, since each asked for that issue to be worked. The others are
-      handed on once the claim ends. Test a takeover: the
+      take the oldest verdict; any would do, since each asked for that issue to be worked. The other mentions
+      that ask for work on that issue get only an answer, by 1.10, while it is worked or waits for a slot or a seat. Test a takeover: the
       skip, and the adopted run's answer. While a run doing work is under way, `AnswerRuns` (`src/mentions.ts`), the process's memory of its answering runs, must hold its mention
       too: call `begin` and `end` as `answerMention` does. The run's row names the mention in a
       `MentionMark` (`src/budget.ts`). `src/` takes every row with a `MentionMark` for a run that claims
@@ -333,8 +333,9 @@ below extend it, so build them after that task.
       for 1.5's function for the table: give it the failure, with the cure key it has if it is a fault, and
       the mention's failed tries (1.5a). Give a refused `createIssue` call the cure key that a run's refused
       call gets. #173 adds the key for a permission that the App lacks; until then such a refusal has none, and
-      the filing replies at once. So the tests of a
-      fault use a stubbed refusal that has one. Where the function calls this failure a failed try, record that in the execution log.
+      the filing replies at once. So, to test a fault, stub a refusal with a cure key. A server error from `createIssue`, where the listing finds no issue, is no problem on the Igor's side by the list in *What counts as a problem on the Igor's
+      side*, so it falls to the table's last row: the filing replies at once, and the mention is answered.
+      Where 1.5's function for the table calls a filing's failure a failed try, record that in the execution log.
       The record names the mention and nothing else, since only the count is read from it. Where the mention waits, post no reply and mark the mention neither answered nor
       unanswerable: a
       later cycle goes on with the filing. Where a filing's reply can't be posted, the one with the issue's link

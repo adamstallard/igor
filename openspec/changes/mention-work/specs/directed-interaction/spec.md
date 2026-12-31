@@ -558,8 +558,8 @@ A problem that ends a run or a filing SHALL count as on the Igor's side where at
 
 The row of a run doing work SHALL name its mention and record the mention's state, and its
 failed tries SHALL be counted from them and from those that filings record. A run is *cut off*
-where its process stopped, a condition stopped it, it could not check for a stop, it got no seat or lost its seat's
-budget or token file, the tracker did not answer its claim, or `two-phase-workflow` (pull request #150) has the work started
+where its process stopped, a condition stopped it, a check for either stop
+failed, it got no seat, its seat's file was removed or budget spent, the tracker did not answer its claim, or `two-phase-workflow` (pull request #150) has the work started
 over. A fault SHALL use up a
 try even in a condition's probe.
 
@@ -1223,10 +1223,10 @@ request*, because it reports what was done before the stop.
 
 ### Requirement: A filing that fails says so
 
-Where a filing cannot open the issue or cannot post its reply, the table of *How a run doing work ends*
-SHALL apply to it as to a run, with its failed tries recorded in the execution log. Where the mention
-waits, a later cycle SHALL go on with the filing. A reply sent with no issue opened SHALL link the
-mention, say that the Igor could not file the issue, name the blocker only by its kind, and invite the
+Where a filing's reply cannot be posted, or its `createIssue` call fails and its listing finds no issue,
+the table of *How a run doing work ends* SHALL apply as to a run, and the execution log SHALL hold the
+filing's failed tries. Where the mention
+waits, a later cycle SHALL go on with the filing. A reply with no issue opened SHALL link the mention, say that the Igor could not file one, name the blocker only by its kind, and invite the
 person to mention the Igor again once the blocker is fixed.
 
 #### Scenario: A filing that cannot open the issue says so
