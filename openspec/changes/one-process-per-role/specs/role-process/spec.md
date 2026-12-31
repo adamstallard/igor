@@ -509,6 +509,28 @@ alone does not direct the Igor to the item again.
 - **THEN** the process comments why it gives the issue back and how to hand it over again
 - **AND** the label stays, and no later cycle takes it for a new hand-over
 
+### Requirement: A left claim on a deferred item is given back
+
+Triage of an item with a left claim SHALL include `work-triage`'s deferral gate, before any model
+call. Where the Igor's pull request for an item was closed without merging, the gate also holds the
+item until somebody answers that close, as #141's *A pull request closed without merging defers its
+item, and asks why* says. Where the gate holds the item, the process SHALL NOT work it, and SHALL
+give the claim back with a comment that names what is unanswered.
+
+#### Scenario: A label is left after a handoff nobody answered
+
+- **WHEN** the Igor posts a handoff that defers an issue, its request to remove the `igor:backend`
+  it had set fails, nobody answers the handoff, and another process then takes over
+- **THEN** that process gives the claim back with a comment that names the handoff, makes no model
+  call about the issue and does not work it
+
+#### Scenario: A label is left after a close nobody answered
+
+- **WHEN** the Igor's pull request for an issue is closed without merging while the issue still
+  carries the Igor's own `igor:backend`, nobody answers the close, and a process then takes over
+- **THEN** the process gives the claim back with a comment that names the closed pull request, makes
+  no model call about the issue and does not work it
+
 ### Requirement: Letting go at a mismatch is an exception to adoption
 
 Where the repository of a left claim or a waiting adopted item is less visible than the lore
@@ -602,8 +624,8 @@ left claim and adopts it or gives it back.
 A cycle SHALL pass over, before triage, each item that a worker of the process is working, and
 each adopted item that waits for a slot or a seat. A stop on an item being worked SHALL be
 answered by that worker's run, at its next check for a stop, and not by the cycle. The process's
-other workers SHALL go on. On a stop on a waiting item, the process SHALL remove the Igor's holder
-entry from the item and post a stop receipt.
+other workers SHALL go on. On a stop on an adopted item that waits, the process SHALL remove the
+holder entry that names the Igor, whoever set it, and post a stop receipt.
 
 #### Scenario: A cycle meets an item a worker holds
 

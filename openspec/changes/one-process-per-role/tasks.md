@@ -98,10 +98,13 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, and no
   later go-ahead lifts it (none does on an item a person labelled), remove the label and post a
   stop receipt. Where the item has the Igor's open pull request, bring it up to date and give the
-  claim back. Triage any other item again, then work it under a fresh claim message or give the
-  claim back with a comment saying why. Every give-back leaves a person's label on and, where
-  there is one, posts a comment saying that removing the label and adding it again hands the item
-  over again.
+  claim back. Put any other item through the deferral gate (`dropDeferred` in `src/loop.ts`). Where
+  the gate holds the item, make no model call, and give the claim back with a comment that names what
+  is unanswered. Test the gate with an unanswered handoff and, once #141 is on `main`, with an
+  unanswered close. Triage each item the gate lets through, then work it under a fresh claim message
+  or give the claim back with a comment saying why. Giving a claim back, for any of these reasons,
+  leaves a person's label on; only answering a stop removes it. Where a person's label stays, also
+  say in a comment that removing the label and adding it again hands the item over again.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its outbox
   and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
   whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
@@ -122,7 +125,8 @@ Every task here is built and pushed on this branch once the specification is app
   awaiting the worker; hold the watermark below items left unclaimed.
 - [ ] 6.2 Keep the set of items workers are working. Before triage, skip those items and every
   adopted item waiting for a slot or a seat. Leave a stop on an item being worked to its run, and
-  post no receipt for it from the cycle. Answer a stop on a waiting item at once.
+  post no receipt for it from the cycle. When somebody says stop on an adopted item that waits,
+  remove the label, whoever added it, and post a stop receipt at once.
 - [ ] 6.3 Make the budget gate choose, per item, a seat as it otherwise would, from those no
   running worker of the process holds.
 - [ ] 6.4 Count surface failures in the order runs end, each toward the cycle running when it
