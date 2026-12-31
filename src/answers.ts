@@ -1,5 +1,5 @@
 import type { Attempt, Candidate, Comment, Edit, InFlight, Tracker } from './adapter.js'
-import type { Thread } from './comments.js'
+import { isLinkOf, type Thread } from './comments.js'
 import { handoffIn, type Declined, type Deferral, type ItemRecord } from './deferred.js'
 import { readOnce } from './github.js'
 import { isStop } from './signals.js'
@@ -102,7 +102,7 @@ const mergedSince = (candidate: Candidate, self: Pick<Self, 'role' | 'identity'>
  * The newest close of any Igor's pull request for the item, leaving out each close that a merge has
  * ended. That merge is of a pull request opened by the Igor whose pull request was closed, or by this Igor.
  */
-function markedClose(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
+function anyIgorsClose(candidate: Candidate, self: Pick<Self, 'role' | 'identity'>): Close | undefined {
   const standing = anyIgorsAttempts(candidate).filter(({ author, branch, closedAt }) => {
     const theirs = { role: branch.split('/')[1]!, identity: author }
     return closedAt === undefined || ![self, theirs].some((igor) => mergedSince(candidate, igor, closedAt))
@@ -139,12 +139,16 @@ function askedAbout(close: Close, comments: readonly Comment[], identity: string
   return comments.some((c) => c.author === identity && isAfter(c.at, close.closedAt) && isQuestion(c, close))
 }
 
-function isQuestion(comment: Comment, close: Close): boolean {
+function isQuestion(comment: Comment, close: Attempt): boolean {
   // By the number alone, since the repository can be renamed after the question is posted.
   const last = comment.body.trimEnd().split('\n').at(-1) ?? ''
   const about = /^<!-- igor:closed \S+#(\d+) -->$/.exec(last)
   return about !== null && Number(about[1]) === close.number
 }
+
+/** Whether an Igor, this one or another, asks in `comment` about its closed pull request for the item. */
+const asksAboutClose = (candidate: Candidate, comment: Comment): boolean =>
+  anyIgorsAttempts(candidate).some((a) => a.author === comment.author && isQuestion(comment, a))
 
 /** Strictly later. A time that cannot be read counts as later, as an answer nobody can date is still one. */
 const isAfter = (at: string, than: string): boolean => !(instant(at) <= instant(than))
@@ -165,7 +169,7 @@ const atClose = (close: Close, spoken: readonly Comment[]): Point => ({
  * link to it, the record's time counts, which is by this machine's clock.
  */
 function atHandoff(entry: Deferral, spoken: readonly Comment[]): Point {
-  const place = entry.handoff === undefined ? -1 : spoken.findIndex((c) => c.link === entry.handoff)
+  const place = spoken.findIndex((c) => isLinkOf(entry.handoff, c))
   return place < 0
     ? { at: entry.at, since: spoken.filter((c) => !(instant(c.at) < instant(entry.at))) }
     : { at: spoken[place]!.at, since: spoken.slice(place + 1) }
@@ -196,7 +200,7 @@ function verdictEnded(
 function afterVerdict(verdict: Declined, spoken: readonly Comment[]): readonly Comment[] {
   const { last } = verdict
   if (last === undefined) return spoken
-  const place = last.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
+  const place = spoken.findIndex((c) => isLinkOf(last.link, c))
   return place >= 0 ? spoken.slice(place + 1) : spoken.filter((c) => isAfter(c.at, last.at))
 }
 
@@ -350,7 +354,7 @@ export async function catchUpStanding(
   } catch {
     return { deferral: 'unreadable' }
   }
-  const posted = entry.handoff === undefined ? undefined : spoken.find((c) => c.link === entry.handoff)
+  const posted = spoken.find((c) => isLinkOf(entry.handoff, c))
   if (posted !== undefined && posted.author !== self.identity) return { deferral: 'none' }
   const handoff = handoffStanding(candidate, entry, spoken, self)
   if (handoff === undefined || instant(handoff.at) <= instant(pull.createdAt)) return { deferral: 'none' }
@@ -371,29 +375,32 @@ export async function closeAnswered(candidate: Candidate, close: Close, self: Se
 
 /**
  * The item's comments for a prompt, with the deferral and the replies to it marked. The deferral is the
- * later of the recorded handoff and the newest close of any Igor's pull request for the item. A close
- * has no comment of its own, so the question about it is marked, where one was posted. Nothing is
- * marked for a deferral that the merge of a pull request of this Igor's has ended, nor for another
- * Igor's close once a pull request of that Igor's was merged after it. An old "no" marked as an answer
- * would have triage turn the item down on it again.
+ * later of the recorded handoff and the newest close of this Igor's own pull request for the item, as
+ * `standingOf` has it. Another Igor's close counts only where there is neither. If it counted beside
+ * one of them, a writer's "no" to this role would lose its mark once another role's pull request was
+ * closed, and triage could accept what the writer refused. A close has no comment of its own, so the question about it is marked,
+ * where one was posted. Nothing is marked for a deferral that the merge of a pull request of this Igor's
+ * has ended, nor for another Igor's close once a pull request of that Igor's was merged after it. An old
+ * "no" marked as an answer would have triage turn the item down on it again.
  *
  * `cannotAnswer` holds only comments after the marked one, so what somebody said between a close and
  * the question about it is not in it. Where no comment is marked, it goes back to the start of the
- * deferral.
+ * deferral. An Igor's question about a close is never in it, whichever Igor asked. Triage is shown that
+ * question, since a writer's reply can be to it.
  */
 export async function threadOf(
   candidate: Candidate, entry: Deferral | undefined, comments: readonly Comment[], self: Pick<Self, 'role' | 'identity'>,
   reads: Pick<Reads, 'mayWrite'>,
 ): Promise<Thread> {
-  const close = markedClose(candidate, self)
   const handoff = handoffStanding(candidate, entry, comments, self)
+  const close = unmergedClose(candidate, self) ?? (handoff === undefined ? anyIgorsClose(candidate, self) : undefined)
   const closed = close === undefined ? undefined : atClose(close, comments)
   const byHandoff = handoff !== undefined && (closed === undefined || instant(handoff.at) > instant(closed.at))
   const point = byHandoff ? handoff : closed
   if (point === undefined) return { comments, answers: [] }
   const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.author === close!.author && isQuestion(c, close!))?.link
   const { byWriters, found } = await replies(candidate, point.since, self.identity, reads)
-  const place = marked === undefined ? -1 : point.since.findIndex((c) => c.link === marked)
-  const cannotAnswer = point.since.slice(place + 1).filter((c) => !byWriters.includes(c))
+  const place = point.since.findIndex((c) => isLinkOf(marked, c))
+  const cannotAnswer = point.since.slice(place + 1).filter((c) => !byWriters.includes(c) && !asksAboutClose(candidate, c))
   return { comments, answers: found, cannotAnswer, ...(marked === undefined ? {} : { handoff: marked }) }
 }

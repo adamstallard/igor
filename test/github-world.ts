@@ -103,11 +103,16 @@ export class GitHub {
     const at = this.stamp()
     this.made += 1
     const said: Comment = {
-      author: who.login ?? '', at, body, link: `comment-${this.made}`, accounts: {}, ...(who.bot === true ? { bot: true as const } : {}),
+      author: who.login ?? '', at, body, link: `https://github.com/${issue.repo}/issues/${issue.number}#issuecomment-${this.made}`, accounts: {}, ...(who.bot === true ? { bot: true as const } : {}),
     }
     issue.comments.push(said)
     issue.updatedAt = at
     return said
+  }
+
+  /** Puts `name` in the links of the issue's comments, as GitHub does once the repository is renamed. `issue.repo` keeps the old name. */
+  rename(issue: Issue, name: string): void {
+    for (const c of issue.comments) c.link = c.link!.replace(`/${issue.repo}/`, `/${name}/`)
   }
 
   private edited(issue: Issue, who: Who, over: Partial<Edit> = {}): void {

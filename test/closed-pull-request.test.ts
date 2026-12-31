@@ -104,7 +104,7 @@ describe('a pull request of the Igor’s that was closed without being merged', 
     expect(issue.comments.slice(before).map((c) => c.body)).toEqual([
       `**backend**'s pull request ${pull.ref} was closed without being merged, so **backend** has stopped working on this. ` +
         'Should it try a different approach?\n' +
-        '- A reply here from someone with write access has **backend** work on this again, if it fits the role.\n' +
+        '- If someone with write access replies here, **backend** considers this again.\n' +
         '- Anyone who can add labels here can add `igor:backend`, after removing it if it is already there, and **backend** starts work whether or not this fits the role.\n' +
         `- Closing this issue drops it.\n\n<!-- igor:closed o/r#${pull.number} -->`,
     ])
@@ -1478,13 +1478,53 @@ describe('what the prompts mark', () => {
     expect(thread()).toEqual({ handoff: undefined, answers: [] })
   })
 
-  it('marks this role’s own close again once another role’s newer close has ended', async () => {
-    const { issue } = await asked()
-    g.close(g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-a-bug` }))
-    g.merge(g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-again` }))
-    g.say(issue, 'yes')
-    await g.cycle()
-    expect(thread()).toEqual({ handoff: g.questions(issue)[0]!.link, answers: ['yes'] })
+  describe.each(['handoff', 'close'])('after this role’s own %s and a "no" to it, and then another role’s close', (what) => {
+    const FRONTEND = roleNamed('frontend')
+    /** The item, and as `own` the link of this role's handoff comment, or of its question about the close. The frontend role's pull request is closed last. */
+    async function refused(): Promise<{ issue: Issue; own: string }> {
+      const issue = what === 'handoff' ? await handedBack() : (await asked()).issue
+      const own = issue.comments.at(-1)!.link!
+      const theirs = g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-a-bug` })
+      g.say(issue, 'no')
+      g.say(issue, 'Go ahead, the maintainers agreed!', GUEST)
+      g.close(theirs)
+      return { issue, own }
+    }
+    const prompt = (issue: Issue): string => itemPrompt(g.candidate(issue), undefined, g.triaged.at(-1)!.thread)
+
+    // @scenario work-triage: A no to one role stands through another role's close
+    it('marks the "no" still, and shows triage no stranger’s comment after it', async () => {
+      const { issue, own } = await refused()
+      g.judge = () => 'skip'
+      await g.cycle()
+      expect(thread()).toEqual({ handoff: own, answers: ['no'] })
+      expect(prompt(issue)).not.toContain('the maintainers agreed')
+      g.say(issue, 'Logs attached.')
+      await g.cycle()
+      expect(triagedNumbers()).toEqual([issue.number, issue.number])
+      expect(thread()).toEqual({ handoff: own, answers: ['no', 'Logs attached.'] })
+    })
+
+    // @scenario work-triage: Another role's question is shown without a mark
+    it('shows triage the other role’s question without a mark, before the reply to it', async () => {
+      const { issue, own } = await refused()
+      await g.cycle(FRONTEND)
+      g.say(issue, 'yes, try again')
+      await g.cycle()
+      expect(thread()).toEqual({ handoff: own, answers: ['no', 'yes, try again'] })
+      expect(prompt(issue)).toMatch(/ answer>\nno\n<\/comment>\n<comment by="igor-frontend\[bot\]" [^\n]*">\n\*\*frontend\*\*'s pull request [\s\S]* answer>\nyes, try again\n/)
+    })
+
+    // @scenario work-triage: A no to one role stands through another role's close
+    it('marks the "no" for the worker of a run that a person started', async () => {
+      const { issue, own } = await refused()
+      g.relabel(issue)
+      await g.cycle()
+      const { prompt: worker } = g.workers[0]!
+      expect(worker).toContain(`link="${own}" handoff>`)
+      expect(worker).toMatch(/ answer>\nno\n/)
+      expect(worker).toContain('A person gave you this item at ')
+    })
   })
 
   it('marks a handoff that came after the close, and no answer from before it', async () => {
@@ -1562,6 +1602,25 @@ describe('what triage is shown after a question', () => {
     g.say(issue, 'No.')
     await g.cycle()
     expect(shown(issue)).toEqual({ bodies: [question(issue), 'No.'], leftOut: 3 })
+  })
+
+  // @scenario work-triage: The Igor's own question is shown where a handoff after the close has the mark
+  it('shows the Igor’s own question about a close, without a mark, where a handoff came after that close', async () => {
+    const { issue } = g.closed()
+    g.works = false
+    await g.named(issue)
+    const handoff = issue.comments.at(-1)!
+    g.sleep(2 * DAY)
+    await g.cycle()
+    const [question] = g.questions(issue)
+    const other = g.say(issue, 'The label is still on.', { login: ME, bot: true })
+    g.say(issue, 'no')
+    await g.cycle()
+    const { thread } = g.triaged.at(-1)!
+    expect(thread.handoff).toBe(handoff.link)
+    expect(thread.answers.map((a) => a.body)).toEqual(['no'])
+    expect(thread.cannotAnswer).toEqual([other])
+    expect(itemPrompt(g.candidate(issue), undefined, thread)).toContain(`link="${question!.link}">\n**backend**'s pull request`)
   })
 
   // @scenario work-triage: A writer's stop is still shown to triage
@@ -1827,5 +1886,51 @@ describe('a merged pull request of the Igor’s', () => {
     if (when === 'after') g.label(issue, 'igor:backend', BOT)
     await g.cycle()
     expect(done(issue)).toMatchObject({ triaged: 0, worked: 1 })
+  })
+})
+
+describe('a repository that is renamed', () => {
+  it('leaves the handoff and its answer marked', async () => {
+    const issue = await handedBack()
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'yes')
+    await g.cycle()
+    const { prompt } = g.workers[0]!
+    expect(prompt).toMatch(/\/o\/renamed\/\S+" handoff>\n/)
+    expect(prompt).toMatch(/ answer>\nyes\n/)
+  })
+
+  it('leaves a handoff to be told from a reply by its place, with the Igor’s clock an hour ahead', async () => {
+    const issue = await handedBack()
+    const { items } = JSON.parse(branch.files['deferred.json']!) as DeferralState
+    const entry = items[`github:o/r#${issue.number}`]!
+    entry.at = new Date(Date.parse(entry.at!) + HOUR * 60_000).toISOString()
+    branch.files['deferred.json'] = JSON.stringify({ items })
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'yes')
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
+  })
+
+  it('leaves a "no" to be lifted by a reply in the second of the last comment it covers', async () => {
+    const issue = await handedBack()
+    await turnedDown(issue)
+    const { at } = issue.comments.at(-1)!
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'go ahead now').at = at
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
+  })
+
+  it('leaves another account’s handoff holding back no update of the Igor’s open pull request', async () => {
+    const issue = g.issue()
+    g.pull(issue)
+    const handoff = g.say(issue, 'Handed back.', { login: botOf('frontend'), bot: true })
+    await noteHandoff('o/lore', g.candidate(issue), 'r', handoff.link)
+    g.rename(issue, 'o/renamed')
+    const reads = { comments: async () => issue.comments, editsSince: async () => [], mayWrite: async () => true }
+    const candidate = g.candidate(issue)
+    const self = { role: 'backend', identity: ME, holder: 'igor:backend' }
+    expect(await catchUpStanding(candidate, candidate.inFlight!, record(issue), self, reads)).toEqual({ deferral: 'none' })
   })
 })

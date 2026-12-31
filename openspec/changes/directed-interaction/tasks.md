@@ -94,9 +94,10 @@
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
       body, comments, review bodies and pull request line comments (`pulls/comments`, as 1.1
       reads) for mentions of the Igor (1.1's matching) posted in those 30
-      days, and choose a path under 1.1's rules for each mention that meets three conditions: it is by someone with write
-      access and is not a stop or go-ahead (1.2d); no stop follows it on its item, since the source
-      cannot tell whether such a stop ended a run of it; and no reply that counts as its answer
+      days, and choose a path under 1.1's rules for each mention that meets four conditions: it is not a
+      stop or go-ahead (1.2d); no read shows that its author lacks write access; after it, nobody
+      stopped the Igor on its item, and nobody but the Igor took the Igor's label off, since the
+      source cannot tell whether that ended a run of it; and no reply that counts as its answer
       under 1.2c links it; a reply that says only when seats return, that the role is paused,
       or that the mention waits for the share, does not count. Treat each such mention as one that a cycle with a watermark finds. A
       waiting mention on an item closed meanwhile is not found, since the listing reads open
@@ -115,7 +116,7 @@
       the item on, so a stranger's mention never brings an item to triage
 - [x] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
       replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
-      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source leaves out two kinds of mention: one already answered, as *An answered mention is not answered again* has it, and one that a run of the `igor serve` process serving the role is answering now (3.3's in-memory check). Being answered ends the mention's wait for good; while a run is answering it, the source does not hand it on again. In the rest of this task, a stop is a `work-claiming` stop aimed at the Igor: a comment, or the removal of its `igor:<role>` label. Where a run is answering the mention when someone says stop, the run finds the stop in its one read just before posting and posts nothing, and the mention's wait ends for good, whoever said it, since it tells the Igor to leave the item's work, answering included. Where no run is answering it, the stop holds the mention until the item is eligible again (1.2f, *A held mention is held for the highest-ranked of its causes*). A stop only withholds work and so needs no authority, so a person without write access can stop a run answering a mention, which ends that mention's wait, and the mention's author is not told: an accepted cost. A run that a `stuck-conditions` condition ended records the mention waiting in its run row (3.3f), and once the condition clears a new run can answer it
+      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source leaves out two kinds of mention: one already answered, as *An answered mention is not answered again* has it, and one that a run of the `igor serve` process serving the role is answering now (3.3's in-memory check). Being answered ends the mention's wait for good; while a run is answering it, the source does not hand it on again. In the rest of this task, a stop is a `work-claiming` stop aimed at the Igor: a comment, or the removal of its `igor:<role>` label by anyone but the Igor while a run of the Igor is at work on the item (1.2k). Where a run is answering the mention when the stop is made, the run finds the stop in its one read just before posting and posts nothing, and the mention's wait ends for good, whoever made the stop, since a stop tells the Igor to leave the item's work, answering included. Where no run is answering it, the stop holds the mention until the item is eligible again (1.2f, *A held mention is held for the highest-ranked of its causes*). A stop only withholds work and so needs no authority, so a person without write access can stop a run answering a mention, which ends that mention's wait, and the mention's author is not told: an accepted cost. A run that a `stuck-conditions` condition ended records the mention waiting in its run row (3.3f), and once the condition clears a new run can answer it
 - [x] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -162,6 +163,14 @@
       causes get no reply. None of these replies answers the mention. Write nothing more to the
       execution log for this: the cycle report names the cause, and where the rule is a condition,
       the run rows that opened it already hold it in full.
+- [x] 1.2k Build *A label taken off holds an answer only where a run was at work*, *The item shows whether a
+      run had claimed it when its label was taken off* and *The serving process remembers when its
+      answer-only runs were at work*. `readDiscussion` (`src/github-mentions.ts`) marks a removal
+      `unclaimed` where the label's events and the Igor's comments show no claim held then.
+      `AnswerRuns` (`src/mentions.ts`) says whether a removal fell in an answer-only run on the item.
+      `stopInForce` skips a removal that is `unclaimed` and fell in no such run. The listing with no
+      watermark (1.1a) treats every removal made after the mention as a stop, and the run's own read just before posting counts every removal
+      made since the cycle read the item
 - [ ] 1.2j Work out, for each mention, which causes of 1.2g other than a stop hold it, and give them
       to the mentions source as the `holds` its interface takes, with what 1.2h's replies say: the
       kind of fault of a condition, and the hour a seat is back. Waits for #228 (conditions), #143
@@ -304,8 +313,8 @@
       it, and a private repository's outside collaborators may not be among them
 - [x] 3.3h Each cycle, for each unanswered mention the role would handle that no run is answering,
       read every page of its item's comments and, on a pull request, of its reviews and line
-      comments, and the item's label events, since removing the `igor:<role>` label is a stop too
-      (1.2c). Leave out a mention on the untouched, dropped or kept-off path. Make these reads
+      comments, and the item's label events, since removing the `igor:<role>` label can be a stop too
+      (1.2c, 1.2k). Leave out a mention on the untouched, dropped or kept-off path. Make these reads
       before judging what holds the mention, since a stop on its item is found in them. Where any of
       these reads fails, leave the mention waiting, unhanded, with no wait reply; the first failure
       starts the 24 hours of 1.1b. Keep the comments in memory, and write none of them to the state

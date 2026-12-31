@@ -9,8 +9,11 @@ import {
   type MentionRef,
   type MentionSurface,
 } from './adapter.js'
+import { RECEIPT_MARKER } from './claiming.js'
+import { announcesClaim } from './comments.js'
 import { gh, ghGraphql, ghPaginated, ghRaw } from './gh.js'
 import {
+  type ClaimSelf,
   commentsFrom,
   type GitHubTracker,
   isHolderLabel,
@@ -55,6 +58,26 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
     }
   }
 }`
+
+/**
+ * Whether a run of this Igor may have held a claim on the item when `removed` took its label off. `events`
+ * are those of the label, oldest first.
+ *
+ * A claim opens where the Igor puts its label on or posts a claim message, and closes where it takes the
+ * label off or posts a stop's receipt. Where an opening and a closing share a second, the claim counts as
+ * open. A run that updated the Igor's pull request and left a person's label on gives no sign of its end,
+ * so its claim counts as open too: a mention held for a cooldown costs less than a missed stop.
+ */
+function claimedAt(removed: RawEvent, events: readonly RawEvent[], said: readonly Comment[], self: ClaimSelf): boolean {
+  const at = Date.parse(removed.created_at)
+  const mine = events.filter((e) => e.id < removed.id && e.actor !== null && isSelf(e.actor, self))
+  const spoken = said.filter((c) => c.author === self.login)
+  const latest = (event: string, comments: readonly Comment[]): number =>
+    Math.max(-Infinity, ...mine.filter((e) => e.event === event).map((e) => Date.parse(e.created_at)), ...comments.map((c) => Date.parse(c.at)))
+  const opened = latest('labeled', spoken.filter((c) => announcesClaim(c) && Date.parse(c.at) <= at))
+  const closed = latest('unlabeled', spoken.filter((c) => c.body.includes(RECEIPT_MARKER) && Date.parse(c.at) < at))
+  return opened !== -Infinity && opened >= closed
+}
 
 /** What the App opened, on some accounts: what is open now, and what was closed lately. */
 const OPENED = `
@@ -378,6 +401,7 @@ export class GitHubMentions implements MentionSurface {
       comments: said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
       removals: theirs.filter((e) => e.event === 'unlabeled').map((e) => ({
         id: e.id, at: e.created_at, ...(e.actor === null ? {} : { by: e.actor.login }),
+        ...(claimedAt(e, own, said, self) ? {} : { unclaimed: true as const }),
       })),
       // Where GitHub no longer names the account that added the label, that account may have been a bot's.
       handedOver: theirs.filter((e) => e.event === 'labeled' && e.actor !== null && e.actor.type !== 'Bot').map((e) => e.created_at),

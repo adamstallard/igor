@@ -339,7 +339,9 @@ describe('what is said on an item', () => {
       event(4, 'unlabeled', ME), event(6, 'unlabeled', DANA, 'bug'),
     ])
     expect(await reader().discussion(on)).toMatchObject({ handedOver: [T('10:01')] })
-    expect((await reader().discussion(on)).removals).toEqual([{ id: 2, at: T('10:02'), by: 'dana' }, { id: 5, at: T('10:05') }])
+    expect((await reader().discussion(on)).removals).toEqual([
+      { id: 2, at: T('10:02'), by: 'dana', unclaimed: true }, { id: 5, at: T('10:05'), unclaimed: true },
+    ])
   })
 
   // @scenario directed-interaction: A bot's label frees no mention held for a stop
@@ -404,6 +406,75 @@ describe('what is said on an item', () => {
     at('repos/o/lore', { id: 10 })
     expect(await reader().changesSeatFile({ ...on, repoId: 9 }, 'o/old')).toBe(true)
     expect(await reader().changesSeatFile({ ...on, repoId: 9 }, 'o/lore')).toBe(false)
+  })
+})
+
+describe('a mention after the Igor\'s label was taken off', () => {
+  const CLAIM = 'I picked this up.\n\n<!-- igor:claim -->'
+  const CATCH_UP = 'I picked this up.\n\n<!-- igor:catch-up -->'
+  const RECEIPT = 'I released this.\n\n<!-- igor:receipt -->'
+  const STOPPED = 'I released this.\n\n<!-- igor:stopped -->\n\n<!-- igor:receipt -->'
+  const IGOR = { ...ME, login: 'igor-backend[bot]' }
+  const OTHER = { login: 'igor-frontend[bot]', id: 98, type: 'Bot' }
+  type Step = [who: object, act: 'labeled' | 'unlabeled' | { says: string }, when?: 'in the same second']
+
+  /** Whether a mention made after the steps is handed on. The steps are a minute apart unless one says otherwise. */
+  const answered = async (steps: readonly Step[]): Promise<boolean> => {
+    const w = await World.started()
+    const events: unknown[] = []
+    const said: unknown[] = []
+    steps.forEach(([who, act, when], n) => {
+      if (when === undefined) w.now += 60_000
+      const made = { id: n + 1, created_at: w.iso() }
+      if (typeof act === 'string') events.push({ ...made, event: act, actor: who, label: { name: 'igor:backend' } })
+      else said.push(comment({ ...made, user: who, body: act.says, html_url: `https://github.com/o/r/issues/7#issuecomment-${n + 1}` }))
+    })
+    at('repos/o/r/issues/7/events', events)
+    at('repos/o/r/issues/7/comments', said)
+    const surface = w.surface()
+    const tracker = new GitHubTracker({ role: 'backend', account: { login: IGOR.login, id: IGOR.id } })
+    w.surface = () => ({ ...surface, discussion: () => new GitHubMentions(tracker).discussion({ repo: 'o/r', native: '7' }) })
+    const m = w.mention(w.item())
+    const { on, report } = await w.cycle()
+    if (on.length === 0) expect(report.held).toMatchObject([{ link: m.link, cause: 'stop' }])
+    return on.includes(m.id)
+  }
+
+  // @scenario directed-interaction: A label taken off while no run is at work holds no mention
+  it.each<[string, Step[]]>([
+    ['no run ever claimed the item', [[DANA, 'labeled'], [DANA, 'unlabeled']]],
+    ['the last run gave its claim back', [[IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, 'unlabeled'], [DANA, 'labeled'], [DANA, 'unlabeled']]],
+    ['the last run answered a stop', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, { says: RECEIPT }], [DANA, 'labeled'], [DANA, 'unlabeled']]],
+    ['only a person\'s comment has a claim\'s mark', [[DANA, 'labeled'], [DANA, { says: CLAIM }], [DANA, 'unlabeled']]],
+    ['only another Igor had claimed the item', [[DANA, 'labeled'], [OTHER, { says: CLAIM }], [DANA, 'unlabeled']]],
+    ['a run claimed the item only later, and gave it back', [[DANA, 'labeled'], [DANA, 'unlabeled'], [IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, 'unlabeled']]],
+  ])('is answered at once where %s', async (_name, steps) => {
+    expect(await answered(steps)).toBe(true)
+  })
+
+  // @scenario directed-interaction: A label taken off during a claiming run holds a mention
+  // @scenario directed-interaction: A label left on by a finished update holds a mention once taken off
+  it.each<[string, Step[]]>([
+    ['the Igor put the label on', [[IGOR, 'labeled'], [DANA, 'unlabeled']]],
+    ['the Igor had claimed a person\'s hand-over, though it posted no receipt', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [DANA, 'unlabeled']]],
+    ['the Igor was updating its pull request', [[DANA, 'labeled'], [IGOR, { says: CATCH_UP }], [DANA, 'unlabeled']]],
+    ['the label was put back by a bot and taken off again', [
+      [IGOR, 'labeled'], [IGOR, { says: CLAIM }], [DANA, 'unlabeled'], [{ login: 'renovate[bot]', id: 77, type: 'Bot' }, 'labeled'], [DANA, 'unlabeled'],
+    ]],
+    ['the Igor said something else during its run', [[IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, { says: 'A note.' }], [DANA, 'unlabeled']]],
+    ['another Igor stopped meanwhile', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [OTHER, { says: RECEIPT }], [DANA, 'unlabeled']]],
+    ['a later run gave its own claim back', [[IGOR, 'labeled'], [DANA, 'unlabeled'], [IGOR, 'labeled'], [IGOR, 'unlabeled']]],
+    ['the Igor posted its receipt later', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [DANA, 'unlabeled'], [IGOR, { says: RECEIPT }]]],
+    ['the claim and the removal share a second', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [DANA, 'unlabeled', 'in the same second']]],
+    ['the removal and the receipt share a second', [
+      [DANA, 'labeled'], [IGOR, { says: CLAIM }], [DANA, 'unlabeled'], [IGOR, { says: RECEIPT }, 'in the same second'],
+    ]],
+    ['one claim ended and the next began in one second', [
+      [IGOR, 'labeled'], [IGOR, 'unlabeled'], [DANA, 'labeled', 'in the same second'], [IGOR, { says: CLAIM }, 'in the same second'], [DANA, 'unlabeled'],
+    ]],
+    ['the Igor\'s receipt says so', [[DANA, 'labeled'], [DANA, 'unlabeled'], [IGOR, { says: STOPPED }]]],
+  ])('is held where %s', async (_name, steps) => {
+    expect(await answered(steps)).toBe(false)
   })
 })
 

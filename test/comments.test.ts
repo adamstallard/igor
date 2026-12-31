@@ -18,6 +18,11 @@ const bodies = (text: string): string[] =>
   [...text.matchAll(/^<comment [^\n]*>\n([\s\S]*?)\n<\/comment>$/gm)].map((m) => m[1]!)
 
 describe('how a comment is shown', () => {
+  it('marks no comment that has no link as the handoff, where no handoff is known', () => {
+    const { link: _link, ...linkless } = said(1, 'first')
+    expect(render([linkless])).toContain('<comment by="maya" at="2026-12-20T10:00:01Z">\nfirst')
+  })
+
   it('names each author, time and link, oldest first, and marks the handoff and its answers', () => {
     const [before, handoff, answer] = [said(1, 'first'), said(2, 'handing back', { author: 'igor-backend[bot]', bot: true }), said(3, 'yes')]
     expect(render([before, handoff, answer], { handoff: `${LINK}2`, answers: [answer] })).toBe(

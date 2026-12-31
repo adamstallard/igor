@@ -13,17 +13,32 @@ export interface Thread {
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
-  /** Entries of `comments` that get room before every other, the newest of them first. */
+  /** Entries of `comments` that take their part of `COMMENT_ROOM` before every other, the newest of them first. */
   first?: readonly Comment[]
   /** What is left of `COMMENT_ROOM`, where the prompt has already spent part of it. */
   room?: number
   /**
-   * The entries of `comments` after the handoff that are by bots, by people without write access to
-   * the repository, or by people whose access could not be read. Where `handoff` is absent, "after the
-   * handoff" means after an Igor handed the item back, or after an Igor's pull request for it was closed.
+   * The comments that triage's prompt leaves out: those after the handoff by an author who can't answer
+   * it, as no bot can, or whose write access could not be read. An Igor is a bot, but its question about
+   * its closed pull request is not listed here, whichever Igor asked, so triage is shown it. A later
+   * reply may be to that question. Where `handoff` is absent, the list runs from the time of the handoff
+   * or of the close, whichever `threadOf` counts answers from.
    */
   cannotAnswer?: readonly Comment[]
 }
+
+/**
+ * The id that ends a comment's link, from its `#` on, by which two links are compared. Renaming the
+ * repository changes the part before the `#` and keeps the id. A link with no `#` comes back whole.
+ */
+export const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
+
+/**
+ * Whether `link`, which the Igor stored in an earlier run or cycle, is the link of `comment` as just read.
+ * It still is where the repository was renamed in between.
+ */
+export const isLinkOf = (link: string | undefined, comment: Pick<Comment, 'link'>): boolean =>
+  link !== undefined && comment.link !== undefined && idIn(link) === idIn(comment.link)
 
 /**
  * The most characters one prompt spends on comments, their authors, links and delimiters included.
@@ -68,7 +83,7 @@ const attribute = (text: string): string =>
  * the last line of a bot's comment counts: a person may paste a claim message, and a handoff may
  * quote one.
  */
-function announcesClaim(comment: Comment): boolean {
+export function announcesClaim(comment: Comment): boolean {
   if (comment.bot !== true) return false
   const last = comment.body.trimEnd().split('\n').at(-1)
   return last === CLAIM_MARKER || last === CATCH_UP_MARKER
@@ -93,22 +108,23 @@ function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: numbe
 const grouped = (n: number): string => n.toLocaleString('en-US')
 
 /**
- * The lines that show an item's comments in a prompt. None where every comment on the
- * item is a claim message, which an Igor posts as it takes an item.
+ * The lines that show an item's comments in a prompt, oldest first. A claim message, which an Igor posts
+ * as it takes an item, is not shown unless it is the handoff. Where that leaves no comment, there are no lines.
  *
  * The comments share the room in this order: those in `first`, then the handoff, then the answers, then
- * the rest, the newest first in each group. An answer is shown whole, and any other comment up to
- * `PER_COMMENT` characters. At the first comment that does not fit, it stops: an answer is cut to the
- * room left, any other comment is left out, and so is every comment after it in that order. Skipping
- * ahead to a shorter one could show an older comment without the newer one that overruled it.
+ * the rest. Within each group, a newer comment gets room before an older one. An answer is shown whole,
+ * and any other comment up to `PER_COMMENT` characters. The first comment that does not fit ends this:
+ * an answer is cut to the room left, any other comment is left out, and so is every comment after it in
+ * that order. Going on to a shorter one could show an older comment of the same group without the newer
+ * one that overruled it.
  *
- * The comments in `without` are never shown. A line says how many comments were left out, those in
- * `without` included. Claim messages are left out uncounted.
+ * The comments in `without` are never shown. Where any comment was left out, the first line says how
+ * many, those in `without` included. Claim messages that are not shown aren't counted.
  */
 export function commentLines(
   { comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread, without: readonly Comment[] = [],
 ): string[] {
-  const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
+  const isHandoff = (c: Comment): boolean => isLinkOf(handoff, c)
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 

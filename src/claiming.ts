@@ -148,8 +148,7 @@ export function closeQuestion(role: Role, ref: string, repo: string, number: num
   return (
     `${who}'s pull request ${ref} was closed without being merged, so ${who} has stopped ` +
     `working on this. Should it try a different approach?\n` +
-    `- A reply here from someone with write access has ${who} work on this again, if it ` +
-    `fits the role.\n` +
+    `- If someone with write access replies here, ${who} considers this again.\n` +
     `- Anyone who can add labels here can add \`igor:${role.name}\`, after removing it if it is already ` +
     `there, and ${who} starts work whether or not this fits the role.\n` +
     `- Closing this issue drops it.\n\n` +

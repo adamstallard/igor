@@ -211,3 +211,15 @@ describe('a stop, and a label a bot adds after it', () => {
     },
   )
 })
+
+// @scenario work-claiming: A label taken off while nothing runs holds back no later label
+it.each([['a bot', BOT], ['a person', GUEST]])('starts work at once where %s adds the label a person took off while nothing ran', async (_who, who) => {
+  const issue = unlisted()
+  g.label(issue, LABEL, GUEST)
+  g.unlabel(issue, LABEL, GUEST)
+  await g.cycle()
+  expect(g.workers).toHaveLength(0)
+  g.label(issue, LABEL, who)
+  await g.cycle()
+  expect(g.workers).toHaveLength(1)
+})

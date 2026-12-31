@@ -1,6 +1,7 @@
 import {
   type Comment,
   type Discussion,
+  type LabelRemoval,
   type Mention,
   type MentionCandidate,
   mentionCandidate,
@@ -8,6 +9,7 @@ import {
   type MentionSurface,
 } from './adapter.js'
 import { STOPPED_MARKER } from './claiming.js'
+import { idIn } from './comments.js'
 import { mentionsAccount } from './github-text.js'
 import type { Role } from './role.js'
 import { isGoAhead, isStop } from './signals.js'
@@ -125,7 +127,7 @@ const instant = (iso: string): number => {
   return Number.isNaN(at) ? -Infinity : at
 }
 
-/** A stop aimed at this Igor: a comment, or somebody else's removal of its label. */
+/** A stop aimed at this Igor: a comment, or somebody else's removal of its label. `stopsOn` says which removals count. */
 export interface Stop {
   /** What tells it from every other stop on the item. */
   key: string
@@ -135,12 +137,6 @@ export interface Stop {
   /** Set on this Igor's own receipt for a stop. */
   receipt?: true
 }
-
-/**
- * The id that ends a comment's link, from its `#` on: the part before that changes where the repository is
- * renamed. A link with no `#`, as to an item, comes back whole.
- */
-const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
 
 /**
  * Whether the comment is the mention. By id, since the two are read apart, and a repository renamed
@@ -157,16 +153,17 @@ const commentKey = (comment: Comment): string => (comment.link === undefined ? `
 
 /**
  * Every stop on the item, oldest first. The comment in which this Igor says that it saw a stop
- * counts as one too, so that the cooldown runs from it.
+ * counts as one too, so that the cooldown runs from it. `counts` says which removals of the label are
+ * stops. Without it all are, for a caller that must miss none.
  */
-export function stopsOn(discussion: Discussion, identity: string): Stop[] {
+export function stopsOn(discussion: Discussion, identity: string, counts: (removal: LabelRemoval) => boolean = () => true): Stop[] {
   const said = discussion.comments
     .flatMap((c): Stop[] => {
       const stop = { key: commentKey(c), at: c.at, ...(c.author === '' ? {} : { by: c.author }) }
       if (c.author === identity && c.body.includes(STOPPED_MARKER)) return [{ ...stop, receipt: true }]
       return isStop(c.body, identity, c.accounts) ? [stop] : []
     })
-  const removed = discussion.removals.map(({ id, ...made }) => ({ key: `event ${id}`, ...made }))
+  const removed = discussion.removals.filter(counts).map(({ id, at, by }) => ({ key: `event ${id}`, at, ...(by === undefined ? {} : { by }) }))
   return [...said, ...removed].sort((a, b) => instant(a.at) - instant(b.at))
 }
 
@@ -179,11 +176,11 @@ export function stopsOn(discussion: Discussion, identity: string): Stop[] {
  */
 function stopInForce(
   discussion: Discussion,
-  { identity, cooldownMinutes }: { identity: string; cooldownMinutes: number },
+  { identity, cooldownMinutes, counts }: { identity: string; cooldownMinutes: number; counts: (removal: LabelRemoval) => boolean },
   at: number,
 ): Stop | undefined {
   const { comments, handedOver } = discussion
-  const stop = stopsOn(discussion, identity).at(-1)
+  const stop = stopsOn(discussion, identity, counts).at(-1)
   if (stop === undefined || at - instant(stop.at) >= cooldownMinutes * 60_000) return undefined
   if (handedOver.some((put) => instant(put) > instant(stop.at))) return undefined
   const from = comments.findIndex((c) => commentKey(c) === stop.key)
@@ -228,24 +225,48 @@ function repliesTo(mention: MentionRef, discussion: Discussion, identity: string
   return { answered, told }
 }
 
+/** What tells one item from another, though its repository is renamed. */
+const itemOf = ({ repoId, native }: Pick<MentionRef, 'repoId' | 'native'>): string => `${repoId}#${native}`
+
 /**
  * The mentions this process's runs answer or answered. One process serves a role, so this memory is
  * what keeps a mention to one run at a time, even after the state branch is lost.
  */
 export class AnswerRuns {
   private readonly runs = new Map<string, 'going' | 'settled'>()
+  /** Every run so far: its item, the removals of the label known to the cycle that handed on its mention, and when it ended. */
+  private readonly spans: { id: string; item: string; before: ReadonlySet<number>; ended?: number }[] = []
 
-  /** Takes the mention for a run, or says that one of the process's runs has it or answered it. */
-  begin(id: string): boolean {
+  /**
+   * Takes the mention for a run. False where one of the process's runs has it, answered it, or marked it
+   * unanswerable. `read` is its item as the cycle read it.
+   */
+  begin(mention: Pick<MentionRef, 'id' | 'repoId' | 'native'>, read: Pick<Discussion, 'removals'>): boolean {
+    const { id } = mention
     if (this.runs.has(id)) return false
     this.runs.set(id, 'going')
+    this.spans.push({ id, item: itemOf(mention), before: new Set(read.removals.map((r) => r.id)) })
     return true
   }
 
-  /** Call this for every run that `begin` allowed, whatever ended it. A mention left waiting may get another run. */
-  end(id: string, state: 'answered' | 'unanswerable' | 'waiting'): void {
+  /**
+   * Call this for every run that `begin` allowed, whatever ended it. `at` is when, by the tracker's clock,
+   * since `during` compares it with the tracker's times. A mention left waiting may get another run.
+   */
+  end(id: string, state: 'answered' | 'unanswerable' | 'waiting', at: string): void {
+    const span = this.spans.find((s) => s.id === id && s.ended === undefined)
+    if (span !== undefined) span.ended = instant(at)
     if (state === 'waiting') this.runs.delete(id)
     else this.runs.set(id, 'settled')
+  }
+
+  /**
+   * Whether the label was taken off the mention's item during one of the runs there: after the cycle that
+   * led to the run read the item, and before the run ended.
+   */
+  during(removal: LabelRemoval, mention: Pick<MentionRef, 'repoId' | 'native'>): boolean {
+    return this.spans.some((s) =>
+      s.item === itemOf(mention) && !s.before.has(removal.id) && (s.ended === undefined || instant(removal.at) <= s.ended))
   }
 
   going(id: string): boolean {
@@ -574,14 +595,15 @@ export class MentionsSource {
         rebuilt = false
         return {
           item: {
-            // Where the state branch was lost, a stop after the mention may have ended a run of it.
+            // Where the state branch was lost, a stop after the mention may have ended a run of it. A removal
+            // of the label counts even where the item shows no claim, since a run that answers takes none.
             answered: stopped || repliesTo(ref, read, deps.identity).answered,
             liftsStop: mention !== undefined && this.liftsStop(mention, read),
           },
         }
       },
       cause: async () => {
-        const stop = stopInForce(discussion!, { identity: deps.identity, cooldownMinutes: deps.role.cooldownMinutes }, cycle.now)
+        const stop = stopInForce(discussion!, this.stopRules(ref), cycle.now)
         const holds: Hold[] = stop === undefined ? await deps.holds(mention!, discussion!) : [{ cause: 'stop' }]
         const first = CAUSES.find((cause) => holds.some((h) => h.cause === cause))
         const ofCause = holds.filter((h) => h.cause === first)
@@ -605,9 +627,18 @@ export class MentionsSource {
     }
   }
 
+  private stopRules(mention: Pick<MentionRef, 'repoId' | 'native'>): Parameters<typeof stopInForce>[1] {
+    const { identity, role, runs } = this.deps
+    return {
+      identity, cooldownMinutes: role.cooldownMinutes,
+      // A removal is no stop where the item shows no claim and no run of the process was answering there.
+      counts: (removal) => removal.unclaimed !== true || runs.during(removal, mention),
+    }
+  }
+
   /** Whether the mention, a go-ahead, was said while a stop held. */
   private liftsStop(mention: Mention, discussion: Discussion): boolean {
-    const { identity, role } = this.deps
+    const { identity } = this.deps
     if (!isGoAhead(mention.text, identity, mention.accounts)) return false
     const { comments, removals, handedOver, item } = discussion
     const posted = instant(mention.postedAt)
@@ -618,7 +649,7 @@ export class MentionsSource {
       removals: removals.filter((r) => instant(r.at) <= posted),
       handedOver: handedOver.filter((put) => instant(put) <= posted),
     }
-    return stopInForce(before, { identity, cooldownMinutes: role.cooldownMinutes }, posted) !== undefined
+    return stopInForce(before, this.stopRules(mention), posted) !== undefined
   }
 
   /** Posts the reply of the cause that holds the mention, where it has one that was not posted yet. */
@@ -668,7 +699,11 @@ function entry(ref: MentionRef, failing: Waiting['failing'], rebuilt: true | und
   }
 }
 
-/** The watermark after a cycle: where its listings began, unless something has to be listed again. */
+/**
+ * The watermark after a cycle: `began`, the time the cycle started, or the old one where a listing could not
+ * be read. Where `holding` has times, it is kept below the earliest of them, or left unset where there was
+ * no old one, so that the next cycle lists those mentions again.
+ */
 function nextWatermark(old: string | undefined, began: string, whole: boolean, holding: readonly string[]): string | undefined {
   const reached = whole ? began : old
   // With no watermark yet, the next cycle rebuilds again, which finds a held-back mention again.
