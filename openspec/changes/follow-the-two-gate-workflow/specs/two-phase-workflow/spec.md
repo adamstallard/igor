@@ -1733,14 +1733,18 @@ which triages such an item again.
 
 An item resumed for a revision or for phase two SHALL NOT hold back its source's watermark, the
 mark up to which discovery has read that source, whatever `work-discovery` says of an item chosen
-and not taken. The one exception is a build on a fresh branch that ended without
-publishing, which holds it back as a first run does (*An item whose first run ended without
-publishing holds its watermark back*).
+and not taken. This holds for a build on a fresh branch too, even one that ended without publishing. The next cycle
+looks at its item anyway, by `work-triage`'s *Every cycle looks at each waiting item*.
 
 #### Scenario: A resumed item holds no watermark
 
 - **WHEN** an item is resumed for phase two on its open pull request
 - **THEN** its source's watermark moves as if the item had not been examined
+
+#### Scenario: A build that ended without publishing holds no watermark
+
+- **WHEN** a build on a fresh branch ends without publishing and hands nothing off
+- **THEN** the watermark of the item's source moves past the item, and the next cycle still considers the item
 
 ### Requirement: A closed spec pull request is never resumed
 
@@ -2079,6 +2083,18 @@ request waits for a seat* of `work-triage` does for its question. The role's lan
 - **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the budget
   gate names no seat for the role
 - **THEN** no notice is posted that cycle, and the item is not worked
+
+### Requirement: The merged-spec notice waits while a condition stops the role
+
+In a cycle where an open condition stops the role (`stuck-conditions`), the Igor SHALL NOT post its merged-spec
+notice, because while the condition is open it could not act on a reply of "build". `work-triage`'s *The question waits while a condition stops the role*
+says the same of the question about a closed pull request.
+
+#### Scenario: A stopped role posts no notice
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and an open condition
+  stops the role
+- **THEN** no notice is posted that cycle, and a later cycle posts it once the condition is closed
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
@@ -3213,10 +3229,11 @@ run that ends without publishing is started over* has other runs release theirs.
 
 ### Requirement: An item whose first run ended without publishing holds its watermark back
 
-Where a first run, or a phase two on a fresh branch, ends without publishing and hands nothing off, the process SHALL keep the watermark of
+Where a first run ends without publishing and hands nothing off, the role's process SHALL keep the watermark of
 the item's source from passing the item until a later cycle takes it up as a candidate, as
 `work-discovery` has for an item a cycle chose and did not take, whether or not
-`work-discovery` lists such an end among its causes.
+`work-discovery` lists such an end among its causes. A waiting item holds no watermark back even then, as
+`work-triage`'s *A waiting item holds no watermark back* has it.
 
 #### Scenario: An item whose read waited past the hour is offered again
 
@@ -3238,32 +3255,24 @@ whatever that requirement says of the longest a tree is in use.
   step for three more
 - **THEN** a sweep by another process of the role leaves the run's tree in place
 
-### Requirement: A state-branch write that lost a race is made again
+### Requirement: An unanswered state-branch write is made again
 
-A write a run or a later cycle makes to the state branch under this capability, refused
-because the branch or file moved, or met by no answer, a timeout, a server
-error or a rate limit, SHALL be made again on what the branch then holds, at most three more
-times, and fails when the last of those tries meets one of those answers too. This is an exception to #242's *A
-state write refused because the branch moved is retried*, which allows five tries. Any other refusal fails the write
-at once.
-
-#### Scenario: A write that lost a race is made again
-
-- **WHEN** the write of a run's run record is refused because another process moved
-  the state branch first
-- **THEN** the run writes the record again on what the branch then holds
-
-#### Scenario: A write refused on its last try has failed
-
-- **WHEN** the write of a run's run record is refused because the state branch moved,
-  and each of the three further tries is refused for the same reason
-- **THEN** the write has failed
+#242's *A state write refused because the branch moved is retried* allows five tries. Where a write that a run or a
+later cycle makes to the state branch under this capability meets no answer, a timeout, a server error or a
+rate limit, it SHALL be made again too, and count toward those five. This is an exception to #242's
+requirement, by which a write that fails for any reason but a moved branch or file fails at once.
 
 #### Scenario: A write met by a server error is made again
 
 - **WHEN** the write of a run's run record gets a server error from the code host
 - **THEN** the run reads the branch again, and makes the write again where the branch does
   not already hold it
+
+#### Scenario: Refused and unanswered tries count together
+
+- **WHEN** the write of a run's run record is refused twice because the state branch moved, and then gets a
+  server error three times
+- **THEN** the write has failed, and no sixth try is made
 
 #### Scenario: A write refused for a missing permission is not made again
 
@@ -3272,7 +3281,7 @@ at once.
 
 ### Requirement: A write is not made twice, and a long rate limit ends its tries
 
-Before a write is made again under *A state-branch write that lost a race is made again*, the branch SHALL be read, and the write SHALL
+Before a write is made again under *An unanswered state-branch write is made again*, the branch SHALL be read, and the write SHALL
 count as landed where the branch already holds what it would store. Where a rate limit
 names a wait of over a minute, no further try SHALL be made, and the write has failed as
 after its last try.

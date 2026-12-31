@@ -113,7 +113,7 @@ Code is cited by file and name; line numbers drift.
       triage call* and *A resumed item does not hold its source's watermark back*: put `toResume` through
       the stop gate and the deferral gate as `toCatchUp` goes (`src/loop.ts`), then through the
       lane. The lane's `age` constraint is not applied to a resumed item;
-      every other lane constraint is. A resumed item does not hold its source's watermark back,
+      every other lane constraint is. A resumed item does not hold its source's watermark back, not even after a build that ended without publishing,
       and no triage call is made for it. Change #242's adoption of a left claim to make none
       either where the item's next run is phase two on a fresh branch: it then takes the item through the gates and
       the lane as above, and starts phase two under a fresh claim message or gives the claim back
@@ -296,8 +296,10 @@ Code is cited by file and name; line numbers drift.
       the archive (13.65), the loop starts the archive step once any read that is due and any fix round it led to are done (13.10, 13.14), or
       straight after the worker's commit where no read is due (13.3). The archive step is a
       new worker run on the same tree, with a fresh prompt that asks for two things: the
-      follow-up file of 9.10, then `openspec archive` on the change. The loop never runs that
-      command itself. The loop commits the archive only where four things hold. The step
+      follow-up file of 9.10, then `openspec archive` on the change. Where #174's code is on `main`, the step's system
+      prompt also holds the worked repository's conventions, through the function that task 2.12 of #174's
+      change builds. The loop never runs
+      `openspec archive` itself. The loop commits the archive only where four things hold. The step
       ended with the change under `openspec/changes/archive/`. `openspec validate`, run on the
       tree with the `openspec` the Igor itself has installed, passes. And every `(issue:
       <title>)` the step wrote has a `## <title>` heading of the same title in the follow-up
@@ -403,12 +405,13 @@ Code is cited by file and name; line numbers drift.
       approval, look for such a hand-over (a label older than the merge does not count) and for a reply that
       starts the build (10.4). Where there is neither, defer the item and post the notice of task
       14.4. Reuse #141's code for deferring and commenting, and build this after that code is on `main`.
-      *The merged-spec notice takes no claim and can be held back*: post
+      *The merged-spec notice takes no claim and can be held back* and *The merged-spec notice waits while a condition stops the role*: post
       the notice without a claim. Before posting, read the item, its pull requests and its comments
       again, as task 1.5 of #141's change does, and make the same
       checks that tasks 1.2 and 1.3 of #141's change make before #141's question. Those look for a
       stop, another holder, somebody else's open pull request, and a budget gate that names no
-      seat. Where one of these holds the notice back, the item is not worked either. The role's lane
+      seat. Look also for an open condition that stops the role, as #141's code does for its *The question waits while a condition
+      stops the role*. Where one of these holds the notice back, the item is not worked either. The role's lane
       does not hold the notice back. The loop writes a fixed, machine-readable line in the
       notice, the second block of 14.4. Before posting, look for that line among the item's comments authored by this
       Igor's own App account. Where it is found, post no second notice; the item is still
@@ -534,8 +537,8 @@ Code is cited by file and name; line numbers drift.
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step up to its push in the process that started it and keeps
-      what it holds back in that process's memory. Add the run records on the state branch as the one
-      exception to §5.0.2. Two facts make the run records an exception: read with the commits the pull request has held, they give
+      what it holds back in that process's memory. Add the run records on the state branch as a second
+      exception to §5.0.2, beside the serving record that #242's task 8.3 adds there. Two facts make the run records an exception: read with the commits the pull request has held, they give
       each artifact's phase; and the run logs 13.25's record, naming each write it will make and holding no text,
       before its push, so that a later cycle can make, in fixed words, each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late finish and a read-due
@@ -682,7 +685,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the report of the first read made
       before any archive holds a finding, the loop starts one new worker run on the same tree, with a
       fresh prompt that holds the report as untrusted data and asks the worker to amend the
-      change. The loop keeps of its edits only what the phase's path rule publishes. It then
+      change. Where #174's code is on `main`, that run's system prompt also holds the worked repository's conventions, as the archive step's does (9.3). The loop keeps of the run's edits only what the phase's path rule publishes. It then
       starts the read again (13.10) and puts every finding of that second report in the pull
       request's body, in a fenced block whose fence is longer than any run of backticks in the text, a block in which GitHub reads no `@` as a mention (13.21). It starts no second fix round
       after one that finished; one that 13.15 discarded does not count
@@ -811,7 +814,7 @@ Code is cited by file and name; line numbers drift.
       The run calls the function to fill its record. At the review request, the run or a late finish calls it
       again, to add each person who reviewed between the record and the push, or whose review the link commit
       ended.
-      **A failed write.** Where the write of the record fails after the tries *A state-branch write that lost a race is made again*
+      **A failed write.** Where the write of the record fails after the tries *An unanswered state-branch write is made again*
       allows, a refusal included, the run pushes nothing, ends without publishing (13.59) and counts
       as failed in the cycle's report; where the last try was unanswered in the sense 13.38 gives,
       the run also counts toward `work-claiming`'s *Two runs in a row that the surface failed stop a cycle*.
@@ -1060,8 +1063,8 @@ Code is cited by file and name; line numbers drift.
       and the archive step, the read after the archive, and a call of a step another change adds before the push go on
       the seat of the model run before each. In
       the third title, the ceiling is a role's `budget_share`, and the line is a reserve line, the seat's or
-      the role's. The other nine: *A write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
-      lost a race is made again*, *A step the gate still refuses costs the run and not the
+      the role's. The other nine: *A write is not made twice, and a long rate limit ends its tries*, *An unanswered state-branch
+      write is made again*, *A step the gate still refuses costs the run and not the
       item*,  *A refused text
       of a worker's second work leaves the first work to be published*, *A read that a mention's
       bounds admit is admitted with its fix round*, *A run whose text its step refuses has
@@ -1085,22 +1088,21 @@ Code is cited by file and name; line numbers drift.
       refused logins against the timeline's) compares it with the value it
       holds in memory, after redacting that value, as #217's *A value read back is compared in
       its redacted form* has it.
-      **Retries.** The retry rule below covers every write to the state branch that this task,
-      9.10, 13.11, 13.16, 13.25, 13.26, 13.40, 13.63 and 13.64 make for `two-phase-workflow` and `stuck-conditions`. Each
-      such write that is refused because the branch or the file changed since it was read (a
-      moved ref or a `sha` mismatch; both are tried again), or that the code host leaves
-      unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four
-      tries in all, the first included. Each further try first reads the branch's head, counts
-      the write as landed where the head already holds it (an unanswered write can have
-      landed), and otherwise writes on that head; a try after a rate-limit answer waits the time
+      **Retries.** #242's task 6.7 has `updateState` and `appendRecord` (`src/state.ts`) read again and
+      write again where the branch refuses a write because it moved, and give up after five tries. Add an option to both that
+      also tries again a write the code host leaves unanswered: no status, a 5xx, a 408, a 429 or a rate-limit
+      403. Such a try counts toward the same five. Turn the option on for every write to the state branch that a task of this
+      change makes, the deferrals and outcome rows of a two-phase run included.
+      Of those writes, the ones to `deferred.json` and any other JSON state file go through `updateState`, and the ones to a log
+      through `appendRecord`. A file that one run writes once, such as a transcript, goes through `writeState`, which #242 leaves
+      with a single try. Give it the same option, which there tries again after a moved branch too, five tries in all. With the option on, each further try first reads the branch's head and counts
+      the write as landed where the head already holds it, since an unanswered write can have
+      landed. A try after a rate-limit answer waits the time
       that answer names; where that is over a minute no further try is made, and the write has
       failed as after its last try. The test for a landed write looks for the row or entry the
       write would add, and for the file it would write, each compared in the form the write
-      would store, redacted as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on
-      `main` when this is built, they take this rule for `deferred.json`: four tries, the
-      unanswered answers retried, a 409 retried too, and a 422 retried only for a write naming no `sha`,
-      since #207's code already retries those for that file, and the head read before each
-      further try. A write refused for any other reason has failed at once.
+      would store, redacted as it would be. Without the option, the three functions stay as #242's code leaves them. Build this
+      after #242's code is on `main`.
       **Admissions.** Every model call the loop makes for a mention's run from its read onward
       (the read, the fix round and the archive step among them), where #257 counts that run as
       answering a requester (a run a mention asked for), is passed to `budgetGate` as answering
@@ -1283,8 +1285,8 @@ Code is cited by file and name; line numbers drift.
       does not stretch the hour. *A waiting run takes a seat ahead of new claims*: while any run of
       the role's process waits, `planCycle` starts no other item's run, new, resumed or adopted,
       on a seat on which `budgetGate` would admit a waiting step, so the waiting run gets the seat at its
-      next ask; that other item stays unclaimed and counts, for #242's watermark, as one that found no
-      free seat. *A waiting run ends when its process is asked to stop*: where the process is
+      next ask; a new or resumed item stays unclaimed and an adopted one stays claimed. Only a new one counts, for #242's watermark, as one
+      that found no free seat. *A waiting run ends when its process is asked to stop*: where the process is
       asked to stop while a run of it waits, `runItem` ends the run without publishing at once,
       as above, and the process exits without waiting for a seat, an exception to #242's *The
       cycle repeats without supervision*, under which a stopping process completes or hands off
@@ -1296,12 +1298,13 @@ Code is cited by file and name; line numbers drift.
       late finish, 13.33's claimless reply to an approval of a specification holding other paths, and the claimless acts `work-claiming`
       lists take up no run either. Tests for each of its scenarios
 - [ ] 13.61 *An item whose first run ended without publishing holds its watermark back*: where
-      a first run or a build ends without publishing, its `ItemRun` carries a field of its own,
+      a first run ends without publishing and hands nothing off, its `ItemRun` carries a field of its own,
       `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads so that the cycle does not
       move the source's watermark past the item; where pull request #221's `passesMark` is on
       `main` when this is built, the field is passed to it as a held item is. It is not passed
       as `outcome: 'refused'` with `unanswered: true`, which mean a claim the tracker refused or
-      left unanswered. A test for its scenario
+      left unanswered. A build on a fresh branch sets no `holdsMark` (5.4), and neither does a first run on a waiting item, such as one
+      whose specification was closed unmerged. A test for the scenario of the requirement this task names
 - [ ] 13.62 *A two-phase run keeps its tree from the sweep*: before each model step after the
       worker, and every 30 minutes while 13.59's wait lasts, `runItem` sets the tree's root
       directory's modification time to now, so that `sweepAbandonedTrees` (`src/sweep.ts`), which keeps a
@@ -1377,7 +1380,7 @@ Code is cited by file and name; line numbers drift.
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
       the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
       return `handed-off` with 14.20's text on the item.
-      Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one. Where the append of the row, or `saveDeferrals`, reports a refused write, keep it in the process: the count reads
+      Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one. Where the append of the row, or the save of the deferral through `updateState`, fails, keep it in the process: the count reads
       the kept rows, and `dropDeferred` the kept deferrals, beside what the branch holds. Take the row's `outcome` from what the run did and not from `execute`'s result,
       which is `produced` as soon as the worker left
       work: `produced` as *An outcome row says `produced` only for published work* has it, `handed-off`, `stopped` and `lost` for the ends `main` gives
