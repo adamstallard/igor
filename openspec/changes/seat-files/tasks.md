@@ -811,7 +811,7 @@ leaks.
 - [x] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
       level, read by the seat-file reader, and every `igor:budget` and `igor:seats` fence in the
       docs is retagged `igor:seat`
-- [ ] 9.13 `igor budget` names, for each seat, the roles its file lists
+- [x] 9.13 `igor budget` names, for each seat, the roles its file lists
 
 ## 10. Telling a lender about a change to their seat file
 

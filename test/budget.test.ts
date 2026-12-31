@@ -414,6 +414,25 @@ describe('a seat sitting exactly on its reserve', () => {
     expect(renderBudget([{ seat: a, usage }], new Map(), [], [], now).split('\n').filter((l) => l.includes(' week '))).toHaveLength(1)
   })
 
+  it('names the roles each seat file lists, a malformed or unused seat\'s included', () => {
+    const a = seat({ id: 'a', roles: ['frontend', 'backend'] })
+    const text = renderBudget([{ seat: a, error: 'token missing' }, { seat: seat({ id: 'b', roles: [] }), error: 'token missing' }],
+      new Map(), [], [], '2026-12-25T12:00:00.000Z', [], [], {
+        faults: [
+          { file: 'seats/c.yaml', id: 'c', roles: ['ops'], refusal: 'seats/c.yaml names no token' },
+          { file: 'seats/d.yaml', id: 'd', refusal: 'seats/d.yaml is not valid YAML' },
+          { file: 'seats/E.yaml', refusal: 'seats/E.yaml: a bad id' },
+        ],
+        unused: [seat({ id: 'f', roles: ['docs'] })],
+      })
+    expect(text.split(/^(?=seat  .*roles its file lists$)/m)[1]!.split('\n').map((l) => l.replace(/ {2,}/, ' '))).toEqual([
+      'seat roles its file lists', 'a frontend, backend', 'b none', 'c ops', 'd not known: see its line above', 'f docs', '',
+    ])
+    const nameless = renderBudget([], new Map(), [], [], '2026-12-25T12:00:00.000Z', [], [],
+      { faults: [{ file: 'seats/E.yaml', refusal: 'seats/E.yaml: a bad id' }] })
+    expect(nameless).not.toContain('roles its file lists')
+  })
+
   it('shows a role\'s line on a seat nothing has read, which that role\'s Igor passes over', () => {
     const a = seat({ id: 'a', reserve: 0, roles: ['frontend'] })
     const roles = roleReserves({ seats: [a], faults: [] }, [{ name: 'frontend', reserve: 0.3, seat: 'a' }])

@@ -412,19 +412,23 @@ nothing has run on yet is read by one minimal call on the server that runs the I
 seat's own token. Either way there is nothing to submit, nothing to keep up to date, and no way
 to read one seat and charge another.
 
-`igor budget` prints a row for each window of each seat. A window's *line* is how full the seat
+`igor budget` prints a row for each window of each seat, then the roles listed in each seat's file
+(see [Configuring seats](#configuring-seats)). A window's *line* is how full the seat
 may be before Igors start no new work on it, and every percentage is in points of the window:
 
 ```
 $ igor budget
 seat             window        used  reserve  headroom  resets
-fleet-1          session        17%       0%       83%  2026-09-19T08:00:00.000Z  within its line — 17% used at 2026-09-19T06:41:12.000Z (rate-limit event), 83% below its line of 100%; Igors have spent $0.00 in the current session
-fleet-1          week           12%       0%       88%  2026-09-24T16:00:00.000Z  within its line — 12% used at 2026-09-19T06:41:12.000Z (rate-limit event), 88% below its line of 100%; Igors have spent $0.00 in the current week
 adam             session         6%      50%       69%  2026-09-19T09:19:00.000Z  within its line — 6% used at 2026-09-19T04:28:55.803Z (rate-limit event), 69% below its line of 75%; Igors have spent $0.00 in the current session
 adam             week           55%      50%        0%  2026-09-25T22:59:00.000Z  holding back — 55% used at 2026-09-19T04:28:55.803Z (rate-limit event), at or past its line of 52.3313%; the line passes it around 2026-09-19T15:47:00.000Z; Igors have spent $0.00 in the current week
+fleet-1          session        17%       0%       83%  2026-09-19T08:00:00.000Z  within its line — 17% used at 2026-09-19T06:41:12.000Z (rate-limit event), 83% below its line of 100%; Igors have spent $0.00 in the current session
+fleet-1          week           12%       0%       88%  2026-09-24T16:00:00.000Z  within its line — 12% used at 2026-09-19T06:41:12.000Z (rate-limit event), 88% below its line of 100%; Igors have spent $0.00 in the current week
+seat             roles its file lists
+adam             generalist
+fleet-1          frontend, generalist
 ```
 
-Each row ends with a note. `rate-limit event` names the reading's source: the provider's report in
+Each window's row ends with a note. `rate-limit event` names the reading's source: the provider's report in
 a worker run's output stream. The note states the window's line as it stands now. The line is
 100% less the reserve's share of the time left, so adam's session, with half of its five hours
 left and a reserve of 50%, has a line of 75%. *The line passes it* gives the hour the rising line
@@ -516,18 +520,21 @@ roles: [frontend, generalist]
 token_env: IGOR_SEAT_FLEET_1
 ```
 
-A person's own seat, lent with `igor seat add`, `seats/adam.yaml`:
+A person's own seat, lent with `igor seat add`, `seats/bob.yaml`:
 
 ```yaml igor:seat
-owner: adamstallard
+owner: bob
 reserve: 0.5
 roles: [generalist]
 encrypted_token: YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB...
 ```
 
 A seat is a Claude subscription, not an Igor: several Igors may use one, and one may use several.
-`roles` lists the roles that may draw on it. A file names its token in exactly one of two ways.
-`encrypted_token` holds a lent token, encrypted so that only the server can read it. `token_env`
+`owner` is the GitHub login of whoever lent it, and is left out where nobody did. `roles` lists the
+roles that may draw on it. A file names its token in exactly one of two ways.
+`encrypted_token` holds a lent token, encrypted so that only the server can read it. This release's
+`igor serve` leaves such a seat unused, because its workers could read the server's key
+([#175](https://github.com/adamstallard/igor/issues/175)). `token_env`
 names the variable in the server's environment that holds a token the operator keeps, and must be
 `IGOR_SEAT_` plus the seat's id in capitals, with `_` for each hyphen. Igor never uses a stored Claude login.
 [`docs/deployment.md`](docs/deployment.md#declaring-a-seat-by-hand) says how to set both up, and
