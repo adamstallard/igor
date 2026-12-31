@@ -1447,7 +1447,7 @@ pull request counts as having published nothing. These four handoffs take nothin
 to` and the mention's link, with a blank line beneath it. #140's mentions source counts only such a
 comment as a reply, so without the line it would hand the mention on again. By *Only a handoff that
 defers the item answers a mention whose run has not replied*, a handoff that defers nothing, such as
-14.22's, is no such comment. The one exception is a handoff on the third failed run of a mention, which that requirement allows. For a mention on
+14.22's, answers no mention and has no such line. A handoff on a mention's third failed try has the line, since that requirement counts it as a reply. For a mention on
 the item, a handoff that defers it, such as 14.20's, 14.26's or 14.28's, is the comment, and opens with the line. For a mention
 on the pull request, the comment is a separate reply there, which task 1.5 of #257's change builds and
 which links the handoff, so the handoff has no such line. The reply of 14.24 opens with the line where

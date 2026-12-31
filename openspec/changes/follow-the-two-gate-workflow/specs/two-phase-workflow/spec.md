@@ -175,10 +175,10 @@ read due is recorded.
 ### Requirement: Only a handoff that defers the item answers a mention whose run has not replied
 
 While a run that a mention started has not replied to it, a handoff on the item SHALL serve as that
-reply only where `work-triage` then defers the item until a person responds. One handoff that defers
-nothing replies too: the one on the third failed run of #257's *A mention's third run ended by a fault
-ends its wait*. This is an exception to #257's *What ends a run doing work decides its mention's state*,
-by which any handoff can be the reply.
+reply only where `work-triage` then defers the item until a person responds. That limit is an
+exception to #257's *A run doing work replies where it was asked*, by which any handoff that a
+replying run posts where the mention was written is its reply. The limit does not hold for a mention's
+third failed try, whose handoff is a reply by #257's *How a run doing work ends*, as no further run follows.
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
@@ -189,10 +189,10 @@ by which any handoff can be the reply.
 
 #### Scenario: A handoff from a run that ends without publishing answers nothing
 
-- **WHEN** a run that a mention started ends without publishing, no earlier run for that mention failed, and its cause requires a handoff that defers
+- **WHEN** a run that a mention started ends without publishing because its seat's file was removed, and it posts a handoff that defers
   nothing
-- **THEN** that handoff links no mention, as #257's *A problem on the Igor's side leaves a mention
-  waiting* has it, and the mention waits for the next run
+- **THEN** that handoff links no mention, and the mention waits for the next run: #257's *Cut-offs and failed tries* counts such
+  a run as cut off, which is no failed try, even after two failed ones
 
 ### Requirement: A phase one with nothing to publish hands off
 
@@ -4356,9 +4356,9 @@ Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer 
 ### Requirement: That handoff answers the mention that started the run
 
 Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
-handoff SHALL answer the mention, on the item or, by #257's *A request on a pull request is replied to
-there*, through a reply on the pull request. This is an exception to #257's *A problem on the Igor's
-side leaves a mention waiting*: the handoff defers the item, so the work would not go on by waiting.
+handoff SHALL answer the mention, on the item or, by #257's *A run doing work replies where it
+was asked*, through a reply on the pull request. This is an exception to #257's *How a run doing work ends*, by which
+a mention waits where the run's work is started over. Here no later run would come for the mention, since the handoff defers the item.
 
 #### Scenario: A mention's run tells the person who mentioned the Igor
 
