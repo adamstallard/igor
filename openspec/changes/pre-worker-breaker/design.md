@@ -186,7 +186,9 @@ refusal about the item does not stop the cycle* holds. Since a refused call neve
 leaves no item unreached on its account. So decision 12, which holds the discovery watermark below
 the items an early-ended cycle never reached, never holds it back for a refused call. A refused call
 whose run records a cure key, such as a missing App permission, holds the watermark back at its own
-item instead, as the `work-discovery` delta says.
+item instead, as the `work-discovery` delta says. A waiting item, one whose pull request by the Igor
+was closed without merging, is the exception: it does not hold the watermark back, because #141 searches for waiting items in
+every cycle and so finds it again.
 
 **A clone is the one working-tree call whose failure can be tagged as the code host's.** A clone
 that fails because the code host did not answer is tagged `code-host`, with no answer, so two in a
@@ -356,8 +358,10 @@ in-force code posts nothing there.
 the third identical failure, its `failure` reason carries `next: 'set-down'`. An undirected
 handoff's "It will try again next cycle" becomes the set-down sentence (`tasks.md` 3.2). A
 directed handoff, whose tail is its relabel sentence alone, gets the set-down sentence first and
-keeps the relabel sentence after it. When a person adds the role's label again, that hand-over
-lifts the deferral. The relabel sentence asks for the label to be added again, so it needs no change.
+keeps the relabel sentence after it. When a person adds the role's label again, that
+lifts the deferral, since it hands the item to the Igor. The relabel sentence asks for the label to be added again, so it needs no change.
+Where a bot's label started the run, the set-down's post says that the Igor has stopped retrying and
+that a person can add the label, and names nothing else that brings the item back (`tasks.md` 3.2).
 
 **A failure in the claim window** is given back by `takeClaim`, and counts like any other failure
 before the worker (the proposal's decision 22). On the first two failures, what it posts depends on

@@ -89,7 +89,7 @@
       number of identical failures in a row, 3 or more, and "It" the role's Igor:
 
       ```
-      It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, or until this role's own pull request for it is merged or another role's work on it succeeds
+      It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, a person adds the `igor:<role>` label, this role's own pull request for this item is merged, or another role's work on this item succeeds
       ```
 
       It may be reworded only to keep it true of *What lifts a set-down*. Where the Igor has
@@ -110,7 +110,13 @@
       It has failed the same way <N> times in a row before starting work, so it has stopped retrying.
       ```
 
-      It may be reworded.
+      It may be reworded. Where a bot's label started the run, the set-down's post names the
+      failure as below, and then has these two sentences in place of the one that starts this task:
+      "It has failed the same way <N> times in a row before starting work, so it has stopped
+      retrying.", and then what `afterBotSentence` (`src/claiming.ts`, from #141) returns, "To have
+      **<role>** try again, a person can add the `igor:<role>` label, after removing it if it is
+      already there." So the post does not name a reply as a way to bring the item back, as #141's *A handoff after a bot's label names a person's label* requires. Test
+      *A set-down after a bot's label offers no reply* and *A set-down's post names adding the label*.
       The post of a refused run that a mention started says "It will try again next cycle" only where the
       table of #257's *How a run doing work ends* leaves the mention waiting. Where the table ends the
       mention's wait, as at its third fault, no later cycle tries again.
@@ -122,7 +128,8 @@
       tracker failed (HTTP 403)", "A call to the code host failed (HTTP 502)" and "Igor met an
       internal error". These examples may be reworded
 - [ ] 3.3 On the third identical failure in the claim window, whichever message `takeClaim` posts
-      carries the same sentence: `claimWithdrawn`, right after "Nothing was done, so there is
+      carries the sentence or sentences that 3.2 gives a set-down's post, which depend on what started
+      the run. The message is `claimWithdrawn`, right after "Nothing was done, so there is
       nothing to clean up.", or `claimStuck`, where the release did not clear the label, right after
       "Nothing was done.". Either way it comes before a directed claim's relabel sentence. Post it
       even where the claim message never landed, and remove the role's label, save a person's label
@@ -282,7 +289,9 @@
       carries `workerless` only where the read's run never started. Where spec-check's script ends such a run, by
       reporting an error or by failing to run, or where #150's code marks a run's outcome row as an unfinished end, write no
       `pre-worker` row, set nothing down, post no refusal, and have both two-in-a-row rules treat the run as
-      they treat a successful one, so the runs on either side of it are not in a row. Test each scenario of *In a resume for a read, the
+      they treat a successful one, so the runs on either side of it are not in a row. The
+      outage rule makes one exception, and still counts a run that ended because the tracker or code host did not answer, as when #150
+      could not read its pull request's state. Test each scenario of *In a resume for a read, the
       read is the worker* and *A run whose ending another rule counts is left out of the breaker*
 - [ ] 4.10 In #150's late finish, tag the calls as 2.1 tags a run's. Take the refused calls that left a write
       unmade, in the order they were made. Leave out a refused review request. If any call was refused with a 403
@@ -301,16 +310,19 @@
 
 ## 5. The watermark
 
-- [x] 5.0 `specs/work-discovery/spec.md` adds three requirements: the watermark stays below the items
+- [x] 5.0 `specs/work-discovery/spec.md` adds four requirements: the watermark stays below the items
       a cycle had not reached when either two-in-a-row rule ended it, with a scenario for each rule, and
-      below an item whose claim was refused in a run that records a cure key, with a third scenario (decision 12). A third requirement says
+      below an item whose claim was refused in a run that records a cure key, with a scenario of its own (decision 12).
+      *A waiting item's refused claim holds no watermark* lets the watermark pass such an item where it is a waiting item. The last requirement says
       that the watermark never moves back for an item that a cycle considers because its set-down
       lifted
-- [ ] 5.1 Build all three: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
+- [ ] 5.1 Build all four: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
       not reached; and in `passesMark` (`src/loop.ts`), which passes every claim the tracker refused,
-      keep the mark below an item whose claim was refused in a run that recorded a cure key. Never move
+      keep the mark below an item whose claim was refused in a run that recorded a cure key. #141's `saveMark` (`src/loop.ts`) takes every
+      waiting item out of the items that hold the mark. Have it do so after the items that `passesMark`
+      returns false for are added to them, so that a waiting item refused with a cure key is taken out too. Never move
       the mark back for an item it has already passed that the cycle considers because its set-down
-      lifted (3.7a). One test per scenario of `work-discovery`'s three
+      lifted (3.7a). One test per scenario of `work-discovery`'s four
       requirements
 
 ## 6. Close

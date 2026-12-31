@@ -254,6 +254,18 @@ stopped retrying, and what brings the item back.
   the item back
 - **AND** the item is not claimed next cycle
 
+#### Scenario: A set-down's post names adding the label
+
+- **WHEN** a run that triage chose, on an item nobody had labelled, sets the item down
+- **THEN** its post says that each of these brings the item back: a person adding the `igor:<role>`
+  label, and a reply or an edit by someone with write access
+
+#### Scenario: A set-down after a bot's label offers no reply
+
+- **WHEN** a run that started because a bot added the `igor:<role>` label sets its item down
+- **THEN** its post says that a person can add the label again, and does not say that a reply brings
+  the item back, as `graceful-handoff`'s *A handoff after a bot's label names a person's label* has it
+
 #### Scenario: A repeated failure in the claim window sets the item down
 
 - **WHEN** a tracker call in the claim window gets no answer, the same way, on three
@@ -648,8 +660,9 @@ breaker's row holds no message text* lists and no message text.
 ### Requirement: A fault in the Igor's own setup is not the item's failure
 
 A failure whose run records a *cure key*, `stuck-conditions`' name for what would cure a fault in
-the Igor's own setup, SHALL NOT count toward any item's breaker. A call the tracker or code host
-refuses because the GitHub App lacks a permission is such a fault: its run SHALL record a cure key naming the permission, scoped to the role. *A missing App permission is read from the installation*
+the Igor's own setup, SHALL NOT count toward any item's breaker. One such
+fault is a permission the GitHub App lacks: where the tracker or code host refuses a call for it, and
+that ends a run before the worker, the run SHALL record a cure key naming the permission, scoped to the role. *A missing App permission is read from the installation*
 says when a permission is missing.
 
 #### Scenario: A failure that records a cure key does not count
@@ -1172,6 +1185,18 @@ log, and only the fingerprint SHALL be made from its masked text.
 - **THEN** the `late-finish` row holds the HTTP status, the fingerprint and the run record's commit,
   and no part of the message
 
+### Requirement: A cycle two unanswered runs stop is recorded as failed
+
+A cycle that *Two runs in a row that the surface failed stop a cycle* stops SHALL be recorded as
+failed. A cycle SHALL NOT be recorded as failed for runs that rule counts where no
+two of them are in a row.
+
+#### Scenario: A run that ends between cycles counts toward the next
+
+- **WHEN** a run ends between two cycles because the tracker did not answer, and the first run to end
+  in the next cycle ends for the same reason
+- **THEN** that next cycle is recorded as failed, and its remaining items are not attempted
+
 ## MODIFIED Requirements
 
 ### Requirement: Two runs in a row that the surface failed stop a cycle
@@ -1180,8 +1205,7 @@ A run that ends because a tracker or code host did not answer (*Only a tracker o
 counts as the surface failing*), or that finished but whose release got no answer, SHALL be told
 apart from a refusal about the item, which does not count. Each such run SHALL count when it ends,
 toward the cycle then running or, where none is, the next. Two such runs in a row SHALL stop the
-cycle from attempting its remaining items. A cycle that meets no two such runs in a row SHALL NOT be
-recorded as failed for them.
+cycle from attempting its remaining items.
 
 #### Scenario: A cycle stops when the surface stops answering
 
@@ -1210,12 +1234,6 @@ recorded as failed for them.
 - **WHEN** a run ends because a surface did not answer, the next run to end finishes cleanly, and
   a third ends because a surface did not answer
 - **THEN** no cycle is stopped for those runs
-
-#### Scenario: A run that ends between cycles counts toward the next
-
-- **WHEN** a run ends between two cycles because the tracker did not answer, and the first run to end
-  in the next cycle ends for the same reason
-- **THEN** that next cycle is recorded as failed, and its remaining items are not attempted
 
 #### Scenario: A finished run whose release got no answer counts
 

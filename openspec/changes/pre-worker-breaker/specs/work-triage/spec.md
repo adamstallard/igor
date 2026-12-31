@@ -3,8 +3,8 @@
 ### Requirement: Which failures before the worker suppress their item
 
 *An item handed back is not re-worked until something answers* suppresses no item for a fact about
-the Igor. A failure before the worker, as `work-claiming` defines one, SHALL count as such a fact
-where its run recorded a cure key, and nowhere else. A set-down, which `work-claiming` also defines,
+the Igor. Where a run hands its item back after a failure before the worker, as `work-claiming` defines
+one, the failure SHALL count as such a fact only if the run recorded a cure key. A set-down, which `work-claiming` also defines,
 SHALL suppress its item for the role that made it, even where the failure came from the Igor's own
 machine, such as a full disk.
 

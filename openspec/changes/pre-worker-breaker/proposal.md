@@ -72,7 +72,10 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     states the two rules as further reasons, with a scenario for each, in a new requirement,
     *A cycle ended early holds the watermark below items it left*. Another new requirement, *A claim
     refused with a cure key holds the watermark*, keeps the watermark below an item whose claim was
-    refused when the run records a cure key, such as a missing App permission (decision 32). The
+    refused when the run records a cure key, such as a missing App permission (decision 32). A
+    waiting item, one that #141's own search finds each cycle wherever the watermark is, does not
+    hold the watermark back when its claim is refused so (*A waiting item's refused claim holds no
+    watermark*). The
     in-force watermark requirement lets the mark pass an item refused for a missing permission:
     holding it costs re-triage of the items after it while the condition lasts, and passing it
     would lose the item for good once the permission is granted.
@@ -181,8 +184,9 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     never be written for it.
 31. **A refused call never ends a cycle**. The in-force scenario *A refusal
     about the item does not stop the cycle* wins: a refusal about the item counts toward that
-    item's set-down only, never toward ending the cycle or holding the watermark, save one whose run
-    records a cure key, which holds the watermark (decision 12). Two identical
+    item's set-down only, never toward ending the cycle or holding the watermark. A refusal whose run
+    records a cure key differs in both: it counts toward no set-down (decision 32), and it holds the
+    watermark, unless the item is a waiting item (decision 12). Two identical
     refused calls on different items, such as a 404 on adding the claim label to items deleted
     since discovery, do not end the cycle under the identical-failure rule. So decision 12,
     which holds the discovery watermark below the items a cycle ended early never reached, never

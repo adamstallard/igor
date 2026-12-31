@@ -33,6 +33,23 @@ watermark, and curing a fault in the Igor's own setup updates no item.
   the App lacks, whose run records a cure key
 - **THEN** the watermark does not pass the item, and a later cycle reconsiders it
 
+### Requirement: A waiting item's refused claim holds no watermark
+
+As an exception to *A claim refused with a cure key holds the watermark*, a waiting item SHALL NOT hold the
+watermark back when its claim is refused in a run that recorded a cure key. Each cycle looks at the
+item wherever the watermark is (`work-triage`'s *Every cycle looks at each waiting item*). A
+*waiting item* is one whose pull request by the Igor was closed without merging, as `work-triage`'s
+*The Igor finds its waiting items on the tracker* defines it in full.
+
+#### Scenario: The search for waiting items brings a refused one back
+
+- **WHEN** the Igor's pull request for an item was closed without merging, someone with write access
+  has replied since, and the claim of the item is refused with a 403 for a permission the App lacks,
+  whose run records a cure key
+- **THEN** the watermark moves past the item
+- **AND** the first cycle after the permission is granted considers the item, though nothing has
+  updated it since the refusal
+
 ### Requirement: An item offered past the watermark never moves it back
 
 As an exception to *A cycle ended early holds the watermark below items it left*, *A claim refused
