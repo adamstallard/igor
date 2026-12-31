@@ -1285,10 +1285,19 @@ export async function planCycle(
     asked,
     (c) => catchUpStanding(c, c.inFlight!, recordOf(quiet, c), self, reads),
   )
-  for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
-  report.skippedStopped += asked.skippedStopped
-  report.skippedDeferred += asked.skippedDeferred
-  report.skippedUnreadable += asked.skippedUnreadable
+  // Adds the skips it is given to the cycle's report. An item that the search for waiting items found, and no source returned
+  // as new, gets no entry, because the same one would come back in every cycle. It does get one where a read
+  // failed, so that the failure shows.
+  const recordSkips = (skips: Skips['skipped']): void => {
+    for (const skip of skips) {
+      if (standby.has(skip.candidate.id) && skip.stage !== 'unreadable') continue
+      report.skipped.push(skip)
+      if (skip.stage === 'stopped') report.skippedStopped += 1
+      else if (skip.stage === 'deferred') report.skippedDeferred += 1
+      else report.skippedUnreadable += 1
+    }
+  }
+  recordSkips(asked.skipped.map(({ held: _held, ...entry }) => entry))
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
@@ -1300,13 +1309,7 @@ export async function planCycle(
     comments, closed, role.cooldownMinutes, self.identity, gated, now, Infinity, holding,
   )
   for (const candidate of await dropDeferred(unstopped, gated, standing)) throughLane(candidate)
-  for (const skip of gated.skipped) {
-    if (standby.has(skip.candidate.id) && skip.stage !== 'unreadable') continue
-    report.skipped.push(skip)
-    if (skip.stage === 'stopped') report.skippedStopped += 1
-    else if (skip.stage === 'deferred') report.skippedDeferred += 1
-    else report.skippedUnreadable += 1
-  }
+  recordSkips(gated.skipped)
   for (const candidate of unstopped) {
     const { ask } = await standing(candidate)
     if (ask === undefined) continue

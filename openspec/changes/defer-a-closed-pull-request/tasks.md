@@ -47,9 +47,11 @@
         from the item and from `deferred.json`. An item that both this search and
         a source returned is one candidate, not two, and holds no source's watermark. A search that
         failed is one of the cycle's failures, and the rest of the cycle goes on
-      - **The decision record** (*A waiting item with nothing new leaves no decision record*). Count
-        and record a skip of a waiting item only where a source returned it as new, or where the
-        item was skipped for a read that failed. A cycle that decided nothing else writes no record
+      - **The decision record** (*A waiting item with nothing new leaves no decision record*). A
+        skip of an item this search keeps, a skipped update of the Igor's own open pull request
+        included, goes into the cycle's report, its list of skips and its skip counts, only where a
+        source returned the item as new or a read failed. A cycle whose report holds no skip and no
+        other decision writes no record
       - **Hand-overs.** Add the waiting items that carry the Igor's label to those `findDirected`
         (`src/loop.ts`) judges.
       - **Read before acting.** Before posting the question, read the item, its pull requests and

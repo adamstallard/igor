@@ -438,6 +438,22 @@ describe('the search for waiting items', () => {
     expect([plan.toAsk, plan.toClaim]).toEqual([[], []])
   })
 
+  it.each([[true, 'newer'], [true, 'older'], [false, 'newer']])('names an open pull request whose update a stop holds back only where a source returned its item as new (found by the search alone: %s, %s)', async (alone, which) => {
+    const { issue, pull } = await asked(alone ? ELSEWHERE : {})
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    const second = issue.pulls.at(-1)!
+    g.close(second)
+    const open = which === 'newer' ? second : pull
+    g.reopen(open)
+    g.conflicting.add(open.number)
+    g.say(issue, 'stop')
+    const plan = await g.plan()
+    expect(plan.toCatchUp).toEqual([])
+    expect(plan.skipped.map((s) => s.stage)).toEqual(alone ? [] : ['stopped'])
+    expect(plan.skippedStopped).toBe(alone ? 0 : 1)
+  })
+
   // @scenario work-triage: An item with a newer pull request is no longer waiting
   it('has a hand-over found there while somebody else’s pull request is open, and says once that it waits', async () => {
     const { issue } = await asked({ repo: 'o/api' })
@@ -587,7 +603,7 @@ describe('the search for waiting items', () => {
       () => { issue.assignees = []; g.pull(issue, { author: 'guest', branch: 'fix' }) },
     ]) {
       act()
-      await g.cycle()
+      expect(await g.cycle()).toMatchObject({ returned: 1, skipped: [] })
     }
     expect(branch.decided).toHaveLength(1)
   })
@@ -596,7 +612,7 @@ describe('the search for waiting items', () => {
     const { issue } = await asked({ ...ELSEWHERE, labels: ['no-lane'] })
     const role = roleNamed('backend', { lane: { labels: { excludes: ['no-lane'] } } })
     g.say(issue, 'yes')
-    await g.cycle(role)
+    expect(await g.cycle(role)).toMatchObject({ skipped: [], skippedLane: 0 })
     expect(branch.decided).toHaveLength(1)
     expect(done(issue).triaged).toBe(0)
   })
