@@ -21,6 +21,19 @@ export interface Thread {
 }
 
 /**
+ * The id that ends a comment's link, from its `#` on, by which two links are compared. Renaming the
+ * repository changes the part before the `#` and keeps the id. A link with no `#` comes back whole.
+ */
+export const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
+
+/**
+ * Whether `link`, which the Igor stored in an earlier run or cycle, is the link of `comment` as just read.
+ * It still is where the repository was renamed in between.
+ */
+export const isLinkOf = (link: string | undefined, comment: Pick<Comment, 'link'>): boolean =>
+  link !== undefined && comment.link !== undefined && idIn(link) === idIn(comment.link)
+
+/**
  * The most characters one prompt spends on comments, their authors, links and delimiters included.
  * Only the note of how many were left out comes on top.
  */
@@ -93,7 +106,7 @@ const grouped = (n: number): string => n.toLocaleString('en-US')
  * The comments in `without` are never shown. They count as left out, apart from claim messages.
  */
 export function commentLines({ comments, handoff, answers }: Thread, without: readonly Comment[] = []): string[] {
-  const isHandoff = (c: Comment): boolean => handoff !== undefined && c.link === handoff
+  const isHandoff = (c: Comment): boolean => isLinkOf(handoff, c)
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 

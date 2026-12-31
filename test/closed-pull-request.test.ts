@@ -1829,3 +1829,49 @@ describe('a merged pull request of the Igor’s', () => {
     expect(done(issue)).toMatchObject({ triaged: 0, worked: 1 })
   })
 })
+
+describe('a repository that is renamed', () => {
+  it('leaves the handoff and its answer marked', async () => {
+    const issue = await handedBack()
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'yes')
+    await g.cycle()
+    const { prompt } = g.workers[0]!
+    expect(prompt).toMatch(/\/o\/renamed\/\S+" handoff>\n/)
+    expect(prompt).toMatch(/ answer>\nyes\n/)
+  })
+
+  it('leaves a handoff to be told from a reply by its place, with the Igor’s clock an hour ahead', async () => {
+    const issue = await handedBack()
+    const { items } = JSON.parse(branch.files['deferred.json']!) as DeferralState
+    const entry = items[`github:o/r#${issue.number}`]!
+    entry.at = new Date(Date.parse(entry.at!) + HOUR * 60_000).toISOString()
+    branch.files['deferred.json'] = JSON.stringify({ items })
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'yes')
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
+  })
+
+  it('leaves a "no" to be lifted by a reply in the second of the last comment it covers', async () => {
+    const issue = await handedBack()
+    await turnedDown(issue)
+    const { at } = issue.comments.at(-1)!
+    g.rename(issue, 'o/renamed')
+    g.say(issue, 'go ahead now').at = at
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 1, worked: 1 })
+  })
+
+  it('leaves another account’s handoff holding back no update of the Igor’s open pull request', async () => {
+    const issue = g.issue()
+    g.pull(issue)
+    const handoff = g.say(issue, 'Handed back.', { login: botOf('frontend'), bot: true })
+    await noteHandoff('o/lore', g.candidate(issue), 'r', handoff.link)
+    g.rename(issue, 'o/renamed')
+    const reads = { comments: async () => issue.comments, editsSince: async () => [], mayWrite: async () => true }
+    const candidate = g.candidate(issue)
+    const self = { role: 'backend', identity: ME, holder: 'igor:backend' }
+    expect(await catchUpStanding(candidate, candidate.inFlight!, record(issue), self, reads)).toEqual({ deferral: 'none' })
+  })
+})

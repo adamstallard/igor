@@ -1,5 +1,5 @@
 import type { Attempt, Candidate, Comment, Edit, InFlight, Tracker } from './adapter.js'
-import type { Thread } from './comments.js'
+import { isLinkOf, type Thread } from './comments.js'
 import { handoffIn, type Declined, type Deferral, type ItemRecord } from './deferred.js'
 import { readOnce } from './github.js'
 import { isStop } from './signals.js'
@@ -165,7 +165,7 @@ const atClose = (close: Close, spoken: readonly Comment[]): Point => ({
  * link to it, the record's time counts, which is by this machine's clock.
  */
 function atHandoff(entry: Deferral, spoken: readonly Comment[]): Point {
-  const place = entry.handoff === undefined ? -1 : spoken.findIndex((c) => c.link === entry.handoff)
+  const place = spoken.findIndex((c) => isLinkOf(entry.handoff, c))
   return place < 0
     ? { at: entry.at, since: spoken.filter((c) => !(instant(c.at) < instant(entry.at))) }
     : { at: spoken[place]!.at, since: spoken.slice(place + 1) }
@@ -196,7 +196,7 @@ function verdictEnded(
 function afterVerdict(verdict: Declined, spoken: readonly Comment[]): readonly Comment[] {
   const { last } = verdict
   if (last === undefined) return spoken
-  const place = last.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
+  const place = spoken.findIndex((c) => isLinkOf(last.link, c))
   return place >= 0 ? spoken.slice(place + 1) : spoken.filter((c) => isAfter(c.at, last.at))
 }
 
@@ -350,7 +350,7 @@ export async function catchUpStanding(
   } catch {
     return { deferral: 'unreadable' }
   }
-  const posted = entry.handoff === undefined ? undefined : spoken.find((c) => c.link === entry.handoff)
+  const posted = spoken.find((c) => isLinkOf(entry.handoff, c))
   if (posted !== undefined && posted.author !== self.identity) return { deferral: 'none' }
   const handoff = handoffStanding(candidate, entry, spoken, self)
   if (handoff === undefined || instant(handoff.at) <= instant(pull.createdAt)) return { deferral: 'none' }
@@ -393,7 +393,7 @@ export async function threadOf(
   if (point === undefined) return { comments, answers: [] }
   const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.author === close!.author && isQuestion(c, close!))?.link
   const { byWriters, found } = await replies(candidate, point.since, self.identity, reads)
-  const place = marked === undefined ? -1 : point.since.findIndex((c) => c.link === marked)
+  const place = point.since.findIndex((c) => isLinkOf(marked, c))
   const cannotAnswer = point.since.slice(place + 1).filter((c) => !byWriters.includes(c))
   return { comments, answers: found, cannotAnswer, ...(marked === undefined ? {} : { handoff: marked }) }
 }
