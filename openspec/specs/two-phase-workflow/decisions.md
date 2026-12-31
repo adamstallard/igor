@@ -150,7 +150,7 @@
   another rule added.
   Rejected: having the run act on a review given while it is under way before it pushes, which needs a second run beside the one under way.
   Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-05, whose report is not published, found that a run's archive commit lands after a review submitted meanwhile, and that a change request so ended starts no revision.
-  Evidence: this change's delta spec at commit cc4b628a has two rules on whom a run asks, in separate requirements, that contradict each other. In one, a mention's run after the build requests no review from anybody. In the other, a run of any kind asks each person whom an earlier run's dropped review request named, [spec.md at cc4b628a](https://github.com/adamstallard/igor/blob/cc4b628acb9195106d9cf79ff3d9d6ff3c4300e2/openspec/changes/follow-the-two-gate-workflow/specs/two-phase-workflow/spec.md?plain=1#L169)
+  Evidence: this change's delta spec at commit cc4b628a has two rules on whom a run asks, in separate requirements, that contradict each other, as separate lists can. In one, a mention's run after the build requests no review from the role's reviewers. In the other, a run of any kind asks each person named in an earlier run's review request, where that request was due and never made, who can be one of those reviewers, [spec.md at cc4b628a](https://github.com/adamstallard/igor/blob/cc4b628acb9195106d9cf79ff3d9d6ff3c4300e2/openspec/changes/follow-the-two-gate-workflow/specs/two-phase-workflow/spec.md?plain=1#L169)
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
   up to the run's end.
@@ -323,6 +323,14 @@
   restarts a run whose seat returns minutes later; and reserving the refused seat for the waiting run, which under #242's worker
   slots holds a seat idle that another slot could spend.
   Evidence: `main`'s worker ceiling is six hours, [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636), and `seat-budget` says the session window runs five hours, [openspec/specs/seat-budget/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/seat-budget/spec.md#L394)
+- **Rationale: A two-phase run counts as at work while its steps go on.**
+  By #141 a run stops counting as at work seven hours after the Igor set its label on the item. That is one worker's longest life
+  and an hour. A two-phase run makes several model steps, each with a worker's limit, so it can be at work for longer. The row that
+  each step leaves shows that the run was alive when the step ended. From there a live run leaves its next row, or ends, within eight hours: it waits
+  for a seat for at most one, its next step lasts at most six, and one is margin for what it does between steps.
+  Rejected: one longer time counted from the label, because the number of steps has no upper bound: a read follows the archive for
+  each thing spec-check's script names, and another change can add steps before the push.
+  Evidence: [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636) lets one worker run for six hours, and [src/sweep.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25) adds an hour.
 - **Rationale: A two-phase run keeps its tree from the sweep.**
   The sweep deletes a tree whose root is older than one worker's longest life plus an hour,
   measuring the newest of the root's birth, modification and change times. A two-phase run's

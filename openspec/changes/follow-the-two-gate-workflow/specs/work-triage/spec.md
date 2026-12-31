@@ -77,9 +77,10 @@ declined item*.
 ### Requirement: What answers the notice about a merged specification
 
 Where the Igor's merged-spec notice defers an item, only what these requirements of
-`two-phase-workflow` name SHALL lift the deferral: *A writer's reply of "build" starts the build of a spec merged unapproved*
-and *A hand-over is the go for a spec merged unapproved*. A writer's edit to the item and any other
-reply of a writer's do not, though *Only a writer answers a deferral* has them answer other deferrals.
+`two-phase-workflow` name SHALL lift the deferral: *A writer's reply of "build" starts the build of a spec merged unapproved*,
+*A hand-over is the go for a spec merged unapproved* and, for the pull request its run opens, *`igor run --claim` is the go for a
+spec merged unapproved*. A writer's edit to the item and other
+replies do not, though by *Only a writer answers a deferral* they answer other deferrals.
 
 #### Scenario: An edit to the item leaves the item waiting
 

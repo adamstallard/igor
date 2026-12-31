@@ -1075,7 +1075,7 @@ same, except an upkeep run, which then pushes nothing.
 
 #### Scenario: A lost claim whose record cannot be written pushes nothing
 
-- **WHEN** a run of any kind loses its claim after its worker finished, and the write of its run
+- **WHEN** a run other than an upkeep run loses its claim after its worker finished, and the write of its run
   record fails
 - **THEN** nothing is pushed and no pull request opens, the run's message on the item says that
   nothing was published,
@@ -2152,8 +2152,8 @@ after it.
 Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person then
 names the item to `igor run --claim`, that run SHALL be phase two, as after a hand-over. Its claim
 SHALL NOT answer the merged-spec notice, as `work-triage`'s *`igor run --claim` works a deferred
-item* has it for other deferrals. While the run is at work, the Igor SHALL NOT post the notice, as
-*No question while the Igor's own run is at work* has it for a closed pull request's question.
+item* has it. A pull request that the run opens SHALL answer the notice. While the run is at work, the Igor SHALL NOT
+post the notice, as in *No question while the Igor's own run is at work*.
 
 #### Scenario: A named item is built though nobody has answered the notice
 
@@ -2251,10 +2251,10 @@ by `>`.
 
 ### Requirement: No mention resumes an item after a merge that holds it
 
-Once an item's specification merged with no actionable approval, or its implementation merged, `work-triage`'s deferral gate SHALL
-hold back any mention's work on the item, even work given before the merge. By #257's *A mention's candidate meets the
-deferral gate after its verdict*, a mention gets only an answer or a filing. The hold ends with a hand-over after the merge, a pull
-request from `igor run --claim`, which the hold doesn't stop, or, for a specification, a reply that starts the build.
+While *A spec pull request merged without an approval defers its item* or *An item whose implementation merged starts again
+only on a new hand-over* keeps an item from being worked, `work-triage`'s deferral gate SHALL hold back a mention's work on that
+item, even work that triage gave the mention before the merge and that has not started. By #257's *A mention's candidate meets the deferral gate after its
+verdict*, the mention gets only an answer, or a new issue filed.
 
 #### Scenario: A mention does not start the build of a specification merged unapproved
 
@@ -2280,10 +2280,16 @@ request from `igor run --claim`, which the hold doesn't stop, or, for a specific
   the Igor on it, asking for an issue about a flaky test
 - **THEN** triage can choose to file it, and the Igor then files the issue and replies with its link
 
+#### Scenario: After a hand-over a mention can get work again
+
+- **WHEN** an open item's implementation merged, a person then hands the item over, and a person with write access mentions the
+  Igor on the item after that
+- **THEN** the merge is no longer a reason for the gate to hold back the mention's work, and #257's rules alone say what the mention gets
+
 ### Requirement: A mention held after a merge is told how to start work
 
-Where *No mention resumes an item after a merge that holds it* holds back a mention's work, an answer that the Igor posts to a mention on the item
-SHALL name each way to start work on the item: a hand-over, `igor run --claim` and, for a specification, a reply of "build" to the merged-spec notice.
+While *No mention resumes an item after a merge that holds it* holds back work on an item, any answer that the Igor posts to a
+mention on it SHALL name each way to start work on the item: a hand-over, `igor run --claim` and, for a specification, a reply of "build" to the merged-spec notice.
 
 #### Scenario: An answer after a merged specification says to reply "build"
 
@@ -2595,18 +2601,6 @@ that cannot merge still runs.
   actionable approval, whenever that approval was submitted
 - **THEN** the item is resumed for phase two in that cycle
 
-### Requirement: A resumed run claims the item and publishes on the same pull request
-
-A revision and phase two SHALL take their claim on the item and not on the pull request,
-because the item is where people look and where a stop is read. While the specification's pull
-request is open, phase two SHALL open no second pull request.
-
-#### Scenario: Phase two claims the item, not the pull request
-
-- **WHEN** phase two starts on an approved artifact
-- **THEN** the claim message is on the item and names the pull request being resumed, and no
-  second pull request is opened
-
 ### Requirement: A resumed run commits onto the artifact's head
 
 A revision and phase two SHALL build their commit on the head of the artifact's branch, carrying
@@ -2857,8 +2851,8 @@ two-phase item, and post nothing on one.
 ### Requirement: A two-phase run records each model step's cost as the step ends
 
 Each model step of a two-phase run SHALL be recorded as it ends, in an execution-log row of its
-own kind carrying the role, the step's seat, its end time and its cost, which `seat-budget`
-charges to that seat and the window holding its end. Code counting runs or conditions SHALL skip
+own kind carrying the role, the item, the step's seat, end time and cost, which `seat-budget`
+charges to that seat, in the seat's usage window that was open when the step ended. Code counting runs or conditions SHALL skip
 these rows, and every reader of spend SHALL count them, whatever `stuck-conditions` says of rows
 that are not runs. The run's outcome, with no cost, SHALL be written as the run ends.
 
@@ -2873,6 +2867,26 @@ that are not runs. The run's outcome, with no cost, SHALL be written as the run 
 - **WHEN** the process is killed during a run's fix round, after its worker and read ended
 - **THEN** the rows of the worker and the read are already written, and the gate counts their
   cost
+
+### Requirement: A two-phase run counts as at work while its steps go on
+
+By #141's *A crashed run does not silence the question*, a run counts as at work until seven hours after the Igor set its label on the
+item. As an exception, a two-phase run SHALL also count as at work, while that label is there, until eight hours after its last
+finished step ended, as the item's newest cost row says (*A two-phase run records each model step's cost as the step ends*). The
+eight are one hour's wait for a seat, six for the next step and one of margin.
+
+#### Scenario: A named run past seven hours is still at work
+
+- **WHEN** a run of `igor run --claim` set the Igor's label on the item of a merged specification nine hours ago, its worker ended
+  four hours ago, and its read is still running
+- **THEN** no cycle posts the merged-spec notice on the item
+- **AND** a second `igor run --claim` on the item claims nothing, and says that a run is at work there
+
+#### Scenario: A run that crashed after a step stops counting
+
+- **WHEN** a run of `igor run --claim` on the item of a merged specification crashed and left the Igor's label there, the label is more than
+  seven hours old, and the last step that the run finished ended more than eight hours ago
+- **THEN** the next cycle takes no run to be at work on the item, and posts the merged-spec notice if it is still to be posted
 
 ### Requirement: A run's outcome row names its first step's seat, and a condition row its own step's
 

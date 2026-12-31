@@ -145,9 +145,10 @@ Code is cited by file and name; line numbers drift.
       `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
 - [ ] 5.10 *What answers the notice about a merged specification*
       (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the notice
-      of task 10.3 until one of two things happens: a reply of "build" comes from a person whom task
-      4.1's permission read finds to have write access (10.4), or any person hands the item to the Igor as
-      10.3 reads a hand-over. A run of `igor run --claim` works the item and lifts nothing.
+      of task 10.3 until one of three things happens: a reply of "build" comes from a person whom task
+      4.1's permission read finds to have write access (10.4), any person hands the item to the Igor as
+      10.3 reads a hand-over, or a run of `igor run --claim` opens a pull request for the build. Before it opens one, that run
+      works the item and lifts nothing.
       No other comment lifts that deferral, and no
       edit does except the label that hands the item over.
       Tests for each of the requirement's scenarios
@@ -1021,9 +1022,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
       where #257's code starts a run from a mention on an own artifact past phase one by 13.25's phase test, `runItem` runs it as the revision 11.2 performs, with the reply going to the mention. *The read's run is a worker's run whose prompt is the
       read's brief alone*: 13.31 builds the prompt; the run goes through `budgetGate` and a
-      seat as a worker's does. *A resumed run claims the item and publishes on the same pull
-      request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
-      these three requirements
+      seat as a worker's does. Tests for each scenario of
+      these two requirements
 - [ ] 13.37 *The cause table decides how a run goes on*, *The cause of a step's end names what its
       run posts*, *A cause clears by itself while one seat needs no person* and *After the push, a
       condition's stop waits for a late finish*: write the table as one function, from a cause to a
@@ -1137,8 +1137,8 @@ Code is cited by file and name; line numbers drift.
       adds the step there. Where the function holds a step, `runItem` keeps the two passed
       texts in the held store with the transcript and publishes them. Every model call a later
       change puts between the worker's end and the push, the signing of a commit included, is
-      passed to `budgetGate` as a call of the latest read, fix round, archive step or worker's run before it
-      in that run: `budgetGate` chooses a seat as for any call, and where it chooses none, and
+      passed to `budgetGate` with the latest read, fix round, archive step or worker's run that ran before it
+      in that run, whose seat it can fall back on: `budgetGate` chooses a seat as for any call, and where it chooses none, and
       the seat that latest run ran on is refused only for a reserve or for the role's
       `budget_share`, it admits the call on that seat. Where it still refuses, or the seat's
       limit cuts the call off, `runItem` treats it as a refusal for budget, not as a refused
@@ -1194,7 +1194,8 @@ Code is cited by file and name; line numbers drift.
       13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.49 and 13.72, and give each handoff that answers a mention there the opening line that section 14 describes. Tests for the scenarios of these requirements
 - [ ] 13.74 *No mention resumes an item after a merge that holds it* and *A mention held after a merge is told how to start work*: have
       triage's deferral gate hold back a mention's work on an item once the item's specification merged with no actionable approval (10.3) or its
-      implementation merged (13.27). The first requirement names what ends the hold. The gate runs at triage and again just before the
+      implementation merged (13.27). The hold lasts as long as 5.10 keeps the item deferred, or as 13.27 has
+      `planCycle` start nothing on it, which ends with a new hand-over or with a pull request that a run of `igor run --claim` opens. The gate runs at triage and again just before the
       mention's run (tasks 1.2 and 2.2 of #257's change). While the hold lasts, `answerMention` (`src/answering.ts`) adds 14.29's text for the
       kind of merge beneath the model's answer, after a blank line. Tests for the scenarios of both requirements. Build this after
       #257's code is on `main`
@@ -1338,7 +1339,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
       step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
       code that counts runs and conditions (`observes`, `conditionOf`, #173's count where #173's code is on `main`, the cycle
-      report's run counts) skips, carrying the role, the step's seat, its end time as `at`, and
+      report's run counts) skips. The row carries the role, the item, the step's seat, the step's end time as `at`, and
       its cost, and, for a run answering a mention, #257's answering mark and the requester.
       `runsOf` (`src/budget.ts`), which despite its name selects the rows spend is counted
       from, lets these rows through, so that the spend its callers in `src/wiring.ts` and
@@ -1355,6 +1356,10 @@ Code is cited by file and name; line numbers drift.
       of them on every condition row and on the outcome row, and on no step row.
       The first condition or outcome row written is then the one #228's code reads as the run row. Tests
       for the scenarios of each requirement this task names
+- [ ] 13.75 *A two-phase run counts as at work while its steps go on*: `runAtWork` (`src/loop.ts`, from #141's code) also answers yes
+      while the Igor's own label is on the item and the `at` of the item's newest row of 13.64 is less than eight hours ago. Derive the eight hours in
+      code, as `SWEEP_AFTER_MS` (`src/sweep.ts`, seven hours) plus the 60 minutes of 13.59, in one constant. Each caller hands `runAtWork` the rows of
+      the execution log it has read. Tests for both scenarios, with the clock injected. Build this after #141's code is on `main`
 - [ ] 13.66 *A resume for a read and a late finish pass the item's gates*: a label naming this Igor's role whose `labeled`
       event names a person, as `main`'s adapter reads for *A label a person added is not a competing
       claim*, counts as no claim. Tests for their scenarios
