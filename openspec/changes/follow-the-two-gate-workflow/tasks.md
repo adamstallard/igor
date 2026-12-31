@@ -1269,17 +1269,20 @@ Code is cited by file and name; line numbers drift.
       a cycle whose start passes 13.40's check clears it, and runs no check itself. Build this after #82's code is
       on `main`. Tests for the requirement's scenario and for *A role the spec-check
       condition stops leaves the service running*
-- [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition*, *A mention held for the
-      spec-check condition gets the pause reply* and *An answer-only run leaves the
-      spec-check condition as it is*: where nothing but that condition and conditions about a refused command would
-      hold a mention, one that #257 allows only an answer is answered, and one on an item where work may start,
-      as #257 defines such an item, goes to triage, as #257's code sends it under `directed-interaction`'s *Under a
-      refused-command condition a mention is held only once triage gives it work*; only a
-      mention to which triage gives work other than a filing is held. A mention that #257 or triage allows
-      only an answer has its run start, and that run's row is neither counted under the condition's
-      key nor clears an open condition. A filing is no run and writes no run row, as
-      #257's *Filing an issue for a mention is not a run* has it; a test for each scenario. Build this after #257's
-      code is on `main`
+- [ ] 13.52 *The spec-check condition is a condition on the role's work* (`stuck-conditions`): wherever the code of #140 or #257 asks whether a
+      condition is on what the role may do as work (`role:<name>:commands` or `role:<name>:allow`), so as to hold a mention or
+      to stop an answer-only run, have it answer yes for the spec-check condition's key too. No run's row, of an answer or of work, counts toward
+      that condition or clears it: only `check` rows do. Those of 13.11 count toward it, and those of 13.26 and 13.40 end the count or clear it. So don't add the key where #257's task 1.5 has `observes` (`src/conditions.ts`) read the
+      row of a run doing work. By #257's task 1.6, a mention that triage gives work, other than filing an issue, is held for the condition.
+      It gets the pause reply, but not where `conversation_share` is 0 or where, after the condition opened, the mention was
+      told that it waits for the share. Have `faultKind` (`src/conditions.ts`) return the text below for the key, for that reply. It may be
+      reworded as long as it names spec-check and no cure key:
+
+      ```text
+      spec-check, which this Igor’s work needs, cannot run on its host
+      ```
+
+      Write an automated test for each scenario of the requirement. Build this after #257's code is on `main`
 - [ ] 13.58 *A check row of the spec-check condition counts but starts no cooldown*: in `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true`
       under the spec-check key as one occurrence and starts no cooldown from it,
       though #228's code makes the row that opens a condition start a cooldown; a test for its

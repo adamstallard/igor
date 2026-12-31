@@ -109,7 +109,7 @@ what observes that*, *No recurrence count or cooldown is fixed here* and `direct
 
 While an open condition stops a role or its instance from taking items, resuming a role's
 artifact for a read, revision or phase two SHALL count as taking an item, which a stopped role
-does only as its probe, after any held mention *A held mention probes the condition that paused its role* has chosen as that probe.
+does only as its probe, after any held mention that `directed-interaction`'s *Which held mention probes, and when* has chosen as that probe.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 
@@ -125,12 +125,12 @@ does only as its probe, after any held mention *A held mention probes the condit
   held because the role is stopped
 - **THEN** the held mention is the condition's next probe, ahead of that waiting read
 
-### Requirement: No answer-only or filing mention is held for the spec-check condition
+### Requirement: The spec-check condition is a condition on the role's work
 
-Where only the spec-check condition, alone or beside conditions about a refused command, would hold a
-mention, the loop SHALL send it to triage, and hold it only where triage gives it work beyond
-answering or filing an issue. A mention that #257 allows only an answer SHALL NOT be held for that condition or a refused command. This is an exception to *A held mention is held for the
-highest-ranked of its causes*.
+The spec-check condition SHALL count as a condition on what the role may do as work: a run that changes an item's
+specification needs spec-check's script, while an answer or a filing never calls it. So by #257's *A condition on the
+role's work holds no mention before triage*, the condition holds a mention only once triage gave it work other than filing
+an issue. By *A claimless run is governed by what it uses*, the condition does not stop an answer-only run.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
@@ -148,13 +148,7 @@ highest-ranked of its causes*.
 
 - **WHEN** the spec-check condition stops an instance, every seat of the role has an unset token, and
   someone asks the Igor a question
-- **THEN** the mention is held because no seat can be used, as it would be without the spec-check condition
-
-### Requirement: A mention held for the spec-check condition gets the pause reply
-
-A mention held only for the spec-check condition, or for it and conditions about a refused command,
-SHALL get the pause reply, unless `conversation_share` is 0 or the mention was already told, after the
-condition opened, that this share is spent.
+- **THEN** the mention is held for the condition about the unset token, as it would be without the spec-check condition
 
 #### Scenario: Work asked for on a host without spec-check waits, and the person is told
 
@@ -172,14 +166,6 @@ condition opened, that this share is spent.
 
 - **WHEN** the role's `conversation_share` is 0, and the spec-check condition holds a mention
 - **THEN** the mention gets no pause reply
-
-### Requirement: An answer-only run leaves the spec-check condition as it is
-
-As an exception to *A condition that recurs stops the affected scope from taking new work* and
-*A run that claims nothing is held to every condition but a refused command's*, the run of a mention that #257 allows only an answer, or to
-which triage gives only an answer, SHALL neither be stopped
-by the spec-check condition nor have its row counted under that key or clear it: the run needs
-no spec-check script.
 
 #### Scenario: An answer given on a host without spec-check counts nothing
 
