@@ -332,7 +332,7 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 7. `igor seat add`
 
-- [ ] 7.1 `src/cli.ts`: `igor seat add <id> [--lore <owner/repo>] [--reserve <r>] [--roles <a,b>]`.
+- [x] 7.1 `src/cli.ts`: `igor seat add <id> [--lore <owner/repo>] [--reserve <r>] [--roles <a,b>]`.
       `--lore` names the lore repository. In a clone of the lore repository, or of a fork of it,
       `--lore` may be left out, and the lore repository comes from the clone's `upstream` remote
       where there is one, and otherwise `origin`. Outside a clone, a missing `--lore` is refused
@@ -344,7 +344,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       The holder's login comes from `gh api user`
-- [ ] 7.1b For a new seat, prompt for whichever of `--reserve` and `--roles` is left out, before
+- [x] 7.1b For a new seat, prompt for whichever of `--reserve` and `--roles` is left out, before
       the token is read (proposal, decision 69). A rotation prompts for neither. The reserve is
       asked again until it is a number from 0 to 1; the roles are asked again while a name has no
       role file on the default branch or is the org base, and an empty answer writes `roles: []`. Worded so; Adam
@@ -361,7 +361,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       Test: *A left-out reserve and roles are asked for*
-- [ ] 7.1a Check `owner` with `gh api users/<owner>` before writing the seat file (proposal,
+- [x] 7.1a Check `owner` with `gh api users/<owner>` before writing the seat file (proposal,
       decision 12). With the owner taken from `gh api user` the check passes in every ordinary
       case; it is kept so that `owner` is checked the same way wherever it is written. A login it
       does not find is refused, worded so:
@@ -369,7 +369,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       <owner> is not a GitHub login, so no change to seats/<id>.yaml could mention you.
       ```
-- [ ] 7.2 Read `seats/recipient.txt` from the lore repository's default branch with `gh api`. Then
+- [x] 7.2 Read `seats/recipient.txt` from the lore repository's default branch with `gh api`. Then
       print this text, for a new seat and for a rotation. The first paragraph may be reworded only if
       it still says all that *A lender is told that Anthropic has not confirmed lending* requires:
 
@@ -388,7 +388,7 @@ contradicts it, and then `design.md` records the measurement.
       Read the token with echo off. Encrypt `<id>:<token>` with `age-encryption`, base64 on one
       line (proposal, decision 40). Tests: the ciphertext decrypts to the seat id, a colon and the
       token; and the scenario of *A lender is told that Anthropic has not confirmed lending*
-- [ ] 7.3 A new seat: write `seats/<id>.yaml`. The file it writes:
+- [x] 7.3 A new seat: write `seats/<id>.yaml`. The file it writes:
 
       ```yaml
       # <id>'s seat: a Claude subscription lent to this team's Igors, on the terms below.
@@ -406,7 +406,7 @@ contradicts it, and then `design.md` records the measurement.
       encrypted_token: <ciphertext>
       ```
 
-- [ ] 7.4 An existing seat naming `encrypted_token`: replace that key's value and change nothing
+- [x] 7.4 An existing seat naming `encrypted_token`: replace that key's value and change nothing
       else in the file. If the holder gives `--reserve` or `--roles` for such a seat, refuse before the token is read, with this message,
       not to be reworded:
 
@@ -429,7 +429,7 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml is not valid YAML, so igor seat add cannot tell what it holds. Fix or delete the file in a pull request, then run igor seat add <id> again.
       seats/<id>.yaml names neither encrypted_token nor token_env, so igor seat add has no token to replace. Fix or delete the file in a pull request, then run igor seat add <id> again.
       ```
-- [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
+- [x] 7.5 Commit on branch `seat/<id>`. If the repository committed to has that branch already, use `seat/<id>-2`, or the next
       free number. Commit in the lore repository if `gh api` says the holder may push there.
       Otherwise commit in their fork, which 7.5a readies before the token is read. Create the
       branch and commit the file through the GitHub API with `gh api`, inside a clone as outside one,
@@ -466,7 +466,11 @@ contradicts it, and then `design.md` records the measurement.
       igor seat add could not update your fork <login/repo> to match <owner/repo>: <reason>. Update the fork on GitHub, then run igor seat add <id> again. You have not given a token.
       ```
 
-- [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
+      Open: the measurement, which needs a branch created in a real fork. The command is built to update a
+      fork that lacks the lore repository's newest commit. If the measurement shows that a branch can start
+      at that commit anyway, the update is unneeded and comes out.
+
+- [x] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
       a seat file that is not valid YAML or names neither token key (7.4);
       a rotation given `--reserve` or `--roles` (7.4).
@@ -490,7 +494,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       igor seat add opens your pull request through gh, so it needs gh installed and signed in: https://cli.github.com, then `gh auth login`.
       ```
-- [ ] 7.7 Tests, some with a fake `gh` that works, some with one signed out and some with none installed: the scenarios of every requirement
+- [x] 7.7 Tests, with a fake `gh` that works, a fake `gh` that is signed out, and no `gh` at all. They cover the scenarios of every requirement
       from *`igor seat add` lends a seat in one step* to *Rotating a seat changes only its token*, as
       they stand in the `seat-budget` delta, and that no argument list, written file or child environment contains the
       unencrypted token

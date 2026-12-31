@@ -25,6 +25,8 @@ import { explainRole, loadRole, rolesFrom, RoleError, runnableRoles, type Role }
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleCandidate, type CycleReport, type ItemRun } from './loop.js'
 import { LastResort, working } from './probe.js'
 import { waitingNotice } from './claiming.js'
+import { addSeat, SeatAddError } from './seat-add.js'
+import { terminalOn } from './terminal.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
@@ -789,6 +791,24 @@ program
     }
   })
 
+const seat = program.command('seat').description('Lend a Claude subscription to the Igors')
+
+seat
+  .command('add')
+  .description('Open a pull request that lends your seat, or, for a seat already lent, replaces its token')
+  .argument('<id>', "the seat's name: lowercase letters, digits and hyphens")
+  .option('--lore <owner/repo>', "the lore repository; inside a clone of it, taken from the clone's remotes")
+  .option('--reserve <r>', 'for a new seat: how much of each usage window Igors try to leave for you, from 0 to 1')
+  .option('--roles <a,b>', 'for a new seat: the roles it serves, separated by commas')
+  // No config is loaded: a lender may hold no clone, and the lore repository is read on GitHub.
+  .action(async (id: string, opts: { lore?: string; reserve?: string; roles?: string }) => {
+    const terminal = terminalOn(process.stdin, process.stdout)
+    const url = await addSeat({ id, ...opts }, { terminal, cwd: process.cwd() })
+    terminal.say(`Opened ${url}\n`)
+    // A pipe that its writer keeps open would otherwise keep this process running.
+    process.stdin.destroy()
+  })
+
 // Before anything runs, because stale output looks exactly like current output. Silent in a
 // published package, which has no `src` to be newer than its `dist`.
 const stale = staleBuildWarning()
@@ -809,7 +829,8 @@ try {
     error instanceof RoleError ||
     error instanceof TriageError ||
     error instanceof BudgetError ||
-    error instanceof ProvenanceInputError
+    error instanceof ProvenanceInputError ||
+    error instanceof SeatAddError
   ) {
     process.stderr.write(`${error.message}\n`)
     process.exit(1)
