@@ -628,12 +628,35 @@ clone. Committing through the API alone costs the holder a local branch in their
 newer than the guide (proposal, decision 85). The description is the README's opening
 line, verbatim, so the package and the README cannot drift into two pitches (#27).
 
-A tag push runs a release workflow on GitHub-hosted runners. It builds the JavaScript, runs the
-licence check, and publishes through **npm trusted publishing**: npm trusts
+**The package carries its dependencies inside it** (`bundleDependencies`), so a lender runs the
+versions the release was tested with. *Rejected:* shipping `npm-shrinkwrap.json`. npm 12
+[no longer reads one](https://github.com/npm/cli/blob/v12.0.0/CHANGELOG.md) and names
+`bundleDependencies` as the replacement, and npm 11 also installs the development dependencies that
+an `npm-shrinkwrap.json` lists. Measured on 2026-12-31 on macOS, installing from a local registry:
+
+| Package ships | npm | Dependency versions | Development dependencies |
+|---|---|---|---|
+| `npm-shrinkwrap.json` | 11.16.0 | as locked | installed |
+| bundled dependencies | 11.16.0 | as locked | none |
+| bundled dependencies | 12.2.3 | as locked | none |
+
+A tag push runs a release workflow on GitHub-hosted runners. It runs the tests, builds the
+JavaScript, runs the licence check, and publishes through **npm trusted publishing**: npm trusts
 this workflow by its OIDC identity, so no npm token is stored anywhere, and each version gets
 provenance linking it to the workflow run and commit that built it. *Rejected:* an npm token held
 as a repository secret. Any writer can read a repository secret (*Options rejected*), so any
 writer could have published `igor-agent`, which lenders run through `npx`.
+
+**Three jobs keep a dependency's code away from what is published.** An install script could
+rewrite the bundled dependencies, so `package`, which builds the tarball, runs none. The tests
+need those scripts, so they run in a job of their own, `test`. Only `publish` holds npm's OIDC
+identity, and it runs no code from the repository or its dependencies. The jobs of a run share its
+artifacts, so code in `test` could upload another tarball in place of the one `package` built.
+`publish` therefore downloads by the ID that `package`'s upload got. A replacement has a different
+ID, so the download fails: the download action's source says so, but no run has shown it.
+
+**The first version is published by hand**, since npm lets a package trust a workflow
+[only once the package exists](https://docs.npmjs.com/cli/v11/commands/npm-trust).
 
 **The licence check covers the package and every dependency.** The package's
 own `license` field and each dependency's licence must be on an allowlist kept in the repository,

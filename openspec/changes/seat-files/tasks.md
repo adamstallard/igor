@@ -1049,17 +1049,17 @@ its requirements and adds requirements that except four others. Build each again
 
 ## 12. Publishing to npm as `igor-agent`
 
-- [ ] 12.1 `main` already builds to `dist/` with `tsc`, `prepack` runs the build, `bin.igor` is
+- [x] 12.1 `main` already builds to `dist/` with `tsc`, `prepack` runs the build, `bin.igor` is
       `./dist/cli.js`, and `files` is declared. Test that a tarball from `npm pack`, installed
       where no TypeScript tooling is, runs `igor --help`, and add to `files` whatever the installed
       package reads that it lacks
-- [ ] 12.2 `package.json`: `name` becomes `igor-agent` (it is `igor-lore` on `main`), `bin` stays
+- [x] 12.2 `package.json`: `name` becomes `igor-agent` (it is `igor-lore` on `main`), `bin` stays
       `igor`, and `description` is the README's opening line, verbatim and not reworded:
 
       ```
       AI teammates that find their own work, claim it in the open, and draw on what the team has already learned.
       ```
-- [ ] 12.2a A licence check, run by 12.3 before publishing: the package's own `license` field and
+- [x] 12.2a A licence check, run by 12.3 before publishing: the package's own `license` field and
       every dependency's licence are each on an allowlist kept in the repository, and any that is
       not fails the release, naming the package and its licence. The
       allowlist holds exactly these SPDX identifiers; any other, copyleft
@@ -1079,11 +1079,10 @@ its requirements and adds requirements that except four others. Build each again
 - [ ] 12.3 A release workflow under `.github/workflows/`, triggered by pushing a version tag, on
       GitHub-hosted runners: it builds, runs the licence check, and publishes through npm trusted
       publishing (OIDC), with `id-token: write` in its permissions and no npm token stored
-      anywhere. Configure `igor-agent` on npm to trust this workflow. Trusted
-      publishing adds provenance to each version. `igor-agent` does not exist on npm yet: first
-      measure whether a trusted publisher can be configured for a package that has never been
-      published. If trusted publishing cannot make the first publish, Adam makes that one publish
-      by hand (proposal, decision 59)
+      anywhere. Trusted publishing adds provenance to each version. The workflow is
+      `.github/workflows/release.yml`. Still to do: npm lets a package trust a workflow only once
+      the package exists, so Adam publishes the first version by hand (proposal, decision 59), then
+      configures `igor-agent` on npm to trust this workflow
 - [ ] 12.3a A GitHub ruleset on the repository that publishes `igor-agent` restricts creating and
       updating tags matching `v*` to the repository's administrators, so a writer cannot publish a
       release by pushing a tag. The publish workflow runs in a GitHub environment whose
@@ -1096,8 +1095,10 @@ its requirements and adds requirements that except four others. Build each again
       release's, in the same change, so the guide never runs an unpinned `npx igor-agent`. A test
       fails where the version `docs/seats.md` names differs from `package.json`'s, so a release
       that skips this fails CI
-- [ ] 12.3c The package ships `npm-shrinkwrap.json`, so `npx igor-agent@<version>` installs the
-      dependency versions the release was tested with, not whatever their ranges resolve to
+- [x] 12.3c The package bundles its dependencies (`"bundleDependencies": true`), so
+      `npx igor-agent@<version>` runs the dependency versions the release was tested with, not
+      whatever their ranges resolve to. `design.md`, *Publishing to npm*, says why it ships no
+      `npm-shrinkwrap.json`
 - [ ] 12.4 Test from a clean machine with only Node and a signed-in `gh` installed that
       `npx igor-agent@<version> seat add <id> --lore <owner/repo>` works outside any clone, after the first
       release. Record the result in `design.md`
