@@ -63,11 +63,11 @@ mark, because anyone may be able to comment.
 
 ### Requirement: A handoff and its answers are marked
 
-The comment with which an Igor, this one or another, last deferred the item SHALL be marked as the
-handoff. Each comment that answers it SHALL be marked as an answer.
-`work-triage`'s *An item handed back is not re-worked until something answers* says what answers.
-The marks come from `work-triage`'s record of deferrals. Where the record has no entry for
-a handoff of the item, for example because writing it failed, no comment on the item SHALL be marked.
+For each item, `work-triage`'s record of deferrals holds at most one handoff, this Igor's or
+another's. Triage's and the worker's prompts SHALL mark it as the handoff, and SHALL mark as an
+answer each comment that answers it (`work-triage`, *An item handed back is not re-worked until
+something answers*). Only that record says which comment is a handoff, so where saving a newer one
+failed, the recorded one SHALL still be marked. Where none is recorded, no comment SHALL be marked.
 
 #### Scenario: A reply after a handoff
 

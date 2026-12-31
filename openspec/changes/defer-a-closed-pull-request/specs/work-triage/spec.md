@@ -234,11 +234,12 @@ question and the answers to a close are marked*.
 
 ### Requirement: The question and the answers to a close are marked
 
-`item-comments`' *A handoff and its answers are marked* marks an item's last handoff and what
-answered it. As an exception, where the newest close of a pull request for the item without merging
-came after that handoff, or no handoff exists, the question about that close SHALL carry the handoff's
-mark, in what triage and the worker read. Each comment that answers that close SHALL be marked as an
-answer, even before the question is posted. No comment from before that close SHALL then carry a mark.
+`item-comments`' *A handoff and its answers are marked* marks an item's recorded handoff and its
+answers. As an exception, where the item's pull request was closed without merging, and no recorded
+handoff is later than the newest close, triage and the worker SHALL read the question about that
+close marked as the handoff instead. Each comment that answers the close SHALL be marked as an
+answer, also one posted before the question. In this case, no comment from before the close SHALL
+carry a mark.
 
 #### Scenario: A no before the question is marked as an answer
 
