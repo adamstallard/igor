@@ -914,8 +914,26 @@ export interface CycleCandidate {
   notice?: string
   /** For an item a person handed over: when, which is where its claim's stop scan starts. */
   handedOverAt?: string
+  /**
+   * For an item another bot handed over: when. It is claimed as a directed item is, but nothing about
+   * its run may say or assume that a person chose it, so `directed` and `handedOverAt` are absent.
+   */
+  botHandedAt?: string
   /** For a handed-over item stopped while nothing was running: the stop to answer. */
   stop?: ClaimVerdict
+}
+
+/** Whether a hand-over, a person's or a bot's, brought the item, and not triage. */
+export const isHandedOver = (c: Pick<CycleCandidate, 'directed' | 'botHandedAt'>): boolean =>
+  c.directed === true || c.botHandedAt !== undefined
+
+/**
+ * The options for claiming a cycle's item. Its claim is stopped by any stop said since the item was
+ * handed over, or, where nobody did that, since the cycle read it at `readAt`.
+ */
+export function claimOf(c: Pick<CycleCandidate, 'directed' | 'handedOverAt' | 'botHandedAt'>, readAt: string): Pick<ClaimOptions, 'directed' | 'byBot' | 'since'> {
+  if (c.botHandedAt !== undefined) return { byBot: true, since: c.botHandedAt }
+  return { ...(c.directed === true ? { directed: true } : {}), since: c.handedOverAt ?? readAt }
 }
 
 export interface CycleReport {
@@ -1206,7 +1224,7 @@ export async function planCycle(
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
     const { directed, waiting, stopped } = await findDirected(
-      deps.tracker, role, options.identity, holding, report, waitedOn, quiet,
+      deps.tracker, role, options.identity, holding, report, waitedOn, quiet, now,
     )
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
@@ -1267,7 +1285,7 @@ export async function planCycle(
     for (const { candidate } of report.toCatchUp) {
       if (!candidate.holders.includes(holding.holder)) continue
       const set = await deps.tracker.holderSetBy(candidate).catch(() => undefined)
-      if (set !== undefined && !set.self) handedOver.set(candidate.id, set.at)
+      if (set !== undefined && !set.self && set.bot !== true) handedOver.set(candidate.id, set.at)
     }
   }
   const catchUps = await dropDeferred(
@@ -1765,18 +1783,22 @@ export async function dropStopped(
 }
 
 /**
- * Items whose holder field anybody but this Igor set to it, read from the tracker each cycle.
+ * Items whose holder field names this Igor because somebody else put it there, read from the tracker each
+ * cycle.
  *
- * `directed` is what this Igor should claim now, without the settle interval. A hand-over counts until
- * this Igor claims the item, and a stop posted after it cancels it. The role's cooldown after a stop
- * does not hold back an item handed over after that stop: the new hand-over is a go-ahead.
+ * The returned `directed` list is what this Igor should claim now, without the settle interval, whether
+ * a person or another bot handed it over. A hand-over counts until this Igor claims the item, and a stop
+ * posted after it cancels it. The role's cooldown after a stop does not hold back an item that a person
+ * hands over after that stop: the new hand-over is a go-ahead.
  *
- * Another bot's hand-over counts as a person's does, except on an item that `standingOf` says is
- * deferred, or answered with no verdict from triage yet.
+ * Another bot's hand-over counts as a person's does, with two exceptions. It starts nothing where
+ * `standingOf` says that the item is deferred, or that somebody has answered and triage has not judged
+ * the answer yet. And it is no go-ahead after a stop, so the item waits until the role's cooldown runs
+ * out or a comment says to go ahead.
  *
  * `waiting` is the items that this Igor can't take yet, because another Igor holds them or a pull
- * request for them is open, and that need a notice saying so. `stopped` is the items whose hand-over
- * a stop has cancelled, where the stop has no receipt yet.
+ * request for them is open, and that need a notice saying so. `stopped` is the items whose hand-over a
+ * stop has cancelled, where this Igor has not yet posted its comment acknowledging the stop.
  *
  * A read that fails leaves its item to the next cycle and is reported; it never ends the cycle.
  */
@@ -1789,6 +1811,7 @@ export async function findDirected(
   /** The items this Igor waits on, which can be in repositories that no source names. */
   waitedOn: readonly Candidate[] = [],
   deferrals: DeferralState = NO_DEFERRALS,
+  now: number = Date.now(),
 ): Promise<{ directed: CycleCandidate[]; waiting: CycleCandidate[]; stopped: CycleCandidate[] }> {
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
@@ -1868,8 +1891,15 @@ export async function findDirected(
           continue
         }
         if (universalSkip(candidate, identity, holding) !== undefined) continue
+        if (setting.bot === true) {
+          const skips = noSkips()
+          const [awake] = await dropStopped(tracker, [candidate], role.cooldownMinutes, identity, skips, now, 1, holding)
+          if (skips.skippedUnreadable > 0) throw new Error('its comments could not be read')
+          if (awake === undefined) continue
+        }
         directed.push({
-          candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+          candidate, reason: `${setting.by} handed it to ${holding.holder}`,
+          ...(setting.bot === true ? { botHandedAt: setting.at } : { directed: true, handedOverAt: setting.at }),
         })
       } catch (error) {
         report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
@@ -1929,7 +1959,7 @@ export async function recordDecisions(
     report.toAsk.length === 0 &&
     report.condition === undefined &&
     report.heldPool === undefined &&
-    !report.toClaim.some((c) => c.directed === true)
+    !report.toClaim.some(isHandedOver)
   ) return
   await write(
     destination,
@@ -1975,7 +2005,7 @@ export async function recordDecisions(
         ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, reason: v.reason })),
         // A directed item reaches no stage that records it, so it is named here.
         ...report.toClaim
-          .filter((c) => c.directed === true)
+          .filter(isHandedOver)
           .map((c) => ({ item: c.candidate.id, stage: 'directed', outcome: 'proceed', reason: c.reason })),
         // Recorded so the items are named rather than only counted, and as their own outcome:
         // reading one of these back as a skip would say triage decided something about it.

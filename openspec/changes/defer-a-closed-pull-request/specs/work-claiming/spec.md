@@ -51,3 +51,25 @@ does this replace that requirement's "once it closes".
   up once it is merged, if the issue is still open then
 - **AND** the comment says that if the pull request is closed without merging, the Igor asks what
   the close meant instead
+
+### Requirement: A bot's hand-over lifts no stop
+
+Where the item's comments show a stop, a bot's hand-over, such as adding the Igor's label, SHALL
+start no work, and no update of the Igor's open pull request for the item, until the cooldown runs
+out or a go-ahead comment lifts the stop. The Igor's comment that somebody removed its label during
+a run shows a stop too. Only a person's hand-over is a go-ahead. Without a stop, `work-triage`'s *A
+bot's hand-over answers no deferral* says when a bot's hand-over starts work.
+
+#### Scenario: A bot's label after a stop waits out the cooldown
+
+- **WHEN** a person's comment stopped an Igor on an item that nothing defers, and a bot then adds the
+  Igor's `igor:<role>` label
+- **THEN** no work starts on the item while the cooldown runs, unless a later comment, whoever wrote
+  it, says to go ahead
+- **AND** once the cooldown has run out, the Igor starts work without triage
+
+#### Scenario: A bot's label after a stop starts no update of the pull request
+
+- **WHEN** a person's comment stopped an Igor whose own open pull request for the item conflicts with
+  its base, and a bot then adds the Igor's `igor:<role>` label
+- **THEN** the Igor does not update that pull request while the cooldown runs

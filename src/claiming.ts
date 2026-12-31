@@ -49,6 +49,8 @@ export interface ClaimResult {
   spoke?: boolean
   /** Set where a person handed the item to this Igor; see `ClaimOptions.directed`. */
   directed?: true
+  /** Set where a bot other than this Igor handed the item over; see `ClaimOptions.byBot`. */
+  byBot?: true
   /** Set where a go-ahead lifted a stop the claim's check found; see `ClaimVerdict.liftedAt`. */
   liftedAt?: string
 }
@@ -94,17 +96,17 @@ export function claimMessage(role: Role, identity: string, catchUp = false): str
  * It names no cause. What failed goes to the run's record, because the protocol keeps tracker
  * errors off the item.
  */
-export function claimWithdrawn(role: Role, directed = false): string {
+export function claimWithdrawn(role: Role, handedOver = false): string {
   return (
     `**${role.name}** could not finish taking this and has released it. ` +
     `Nothing was done, so there is nothing to clean up.` +
-    (directed ? ` ${relabelSentence(role)}` : '')
+    (handedOver ? ` ${relabelSentence(role)}` : '')
   )
 }
 
 /**
- * Said after a directed claim is released: the release removed the label a person added, which
- * was the only thing bringing the item to this Igor.
+ * Said after the claim of a handed-over item is released. The release removed the label that handed it
+ * over, and only a person adding that label again is sure to bring the item back to this Igor.
  */
 export function relabelSentence(role: Role): string {
   return `To have it try again, add the \`igor:${role.name}\` label again.`
@@ -113,6 +115,18 @@ export function relabelSentence(role: Role): string {
 /** Ends a handoff that defers its item, where no person's label or command started the run. */
 export function replySentence(role: Role): string {
   return `Someone with write access can reply here to have **${role.name}** try again.`
+}
+
+/**
+ * Ends a handoff that defers its item, where a bot's label started the run. It names only a person adding the
+ * label. A reply does nothing where none of the role's queries returns the item, where it is outside
+ * the role's lane, or where it is assigned to somebody, and a bot can label such an item.
+ */
+export function afterBotSentence(role: Role): string {
+  return (
+    `To have **${role.name}** try again, a person can add the \`igor:${role.name}\` label, ` +
+    `after removing it if it is already there.`
+  )
 }
 
 /**
@@ -150,13 +164,13 @@ export function closeQuestion(role: Role, ref: string, repo: string, number: num
  * false. It names the one action that clears the name, because nothing else will: the next run
  * cannot take an item somebody else appears to hold.
  */
-export function claimStuck(role: Role, directed = false): string {
+export function claimStuck(role: Role, handedOver = false): string {
   return (
     `**${role.name}** could not finish taking this and could not release it either, so it still carries ` +
     `its \`igor:${role.name}\` label. Nothing was done. Remove the label to let another run pick it up.` +
     // The label is still there, so adding it again records nothing: only a removal and a fresh
     // addition is a new hand-over.
-    (directed ? ` To have **${role.name}** try again, remove the label and add it again.` : '')
+    (handedOver ? ` To have **${role.name}** try again, remove the label and add it again.` : '')
   )
 }
 
@@ -293,6 +307,11 @@ export interface ClaimOptions {
    */
   directed?: boolean
   /**
+   * Another bot put this Igor in the holder field. The claim is taken as a directed one is, since the
+   * field is set already. Never set together with `directed`.
+   */
+  byBot?: boolean
+  /**
    * Where the stop scan starts, in place of the claim time minus the settle interval. A directed
    * claim passes the hand-over time, so a stop said between the cycle reading the item and this
    * claim stops it.
@@ -320,6 +339,7 @@ export async function takeClaim(
   options: ClaimOptions = {},
 ): Promise<ClaimResult> {
   const wait = options.wait ?? sleep
+  const handedOver = options.directed === true || options.byBot === true
   const now = options.now ?? Date.now
   const claimedAt = new Date(now()).toISOString()
   const since = options.since ?? new Date(now() - role.settleSeconds * 1000).toISOString()
@@ -332,7 +352,7 @@ export async function takeClaim(
   // call added here later is covered without anyone remembering to guard it.
   let announced = false
   try {
-    if (tracker.nativeHolderField && options.directed !== true) {
+    if (tracker.nativeHolderField && !handedOver) {
       const recorded = await tracker.claim(candidate, identity)
       if (!recorded) {
         // GitHub accepts an assignment naming a non-collaborator and silently drops it, so a
@@ -358,18 +378,19 @@ export async function takeClaim(
 
     // A directed item is checked at once rather than after the settle interval, which still
     // catches a person who took it back between the cycle finding it and this claim.
-    if (options.directed !== true) {
+    if (!handedOver) {
       options.onSettle?.()
       await wait(role.settleSeconds * 1000)
     }
     // A go-ahead lifts a stop for work the Igor found itself, never for a hand-over the stop
     // cancelled.
-    const verdict = await tracker.verifyClaim(candidate, identity, since, { liftable: options.directed !== true })
+    const verdict = await tracker.verifyClaim(candidate, identity, since, { liftable: !handedOver })
 
     if (verdict.status === 'held') {
       return {
         outcome: 'held', candidate, claimedAt, verdict, reason: 'claim stands',
         ...(options.directed === true ? { directed: true as const } : {}),
+        ...(options.byBot === true ? { byBot: true as const } : {}),
         ...(verdict.liftedAt === undefined ? {} : { liftedAt: verdict.liftedAt }),
       }
     }
@@ -423,8 +444,8 @@ export async function takeClaim(
         .report(
           candidate,
           stillHeld === undefined
-            ? claimWithdrawn(role, options.directed === true)
-            : claimStuck(role, options.directed === true),
+            ? claimWithdrawn(role, handedOver)
+            : claimStuck(role, handedOver),
         )
         .catch(() => undefined)
     }
