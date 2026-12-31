@@ -314,9 +314,9 @@ stay out of that number, as `item-comments`' *Igors' claim messages are left out
 
 Where *The question and the answers to a close are marked* says the newest close, it SHALL mean the
 newest close of any Igor's pull request for the item, whichever role opened it. Another Igor's close
-SHALL no longer be marked once another pull request that the same Igor opened for the item is merged
-after the close, whichever of the two was opened first, because the work went ahead after that
-close.
+SHALL no longer be marked once a pull request for the item, opened by that Igor or by the Igor
+reading the item, is merged after the close, even where that pull request was opened before the
+closed one, because the work went ahead after that close.
 
 #### Scenario: One role reads another role's question
 
@@ -331,6 +331,13 @@ close.
   merging, a writer replied to its question, another pull request of the frontend role's for the item
   was merged, and the backend role's triage then reads the item
 - **THEN** it reads the question and the reply with no mark, and no comment is left out for who wrote it
+
+#### Scenario: Another Igor's close ends with this Igor's merge
+
+- **WHEN** the frontend role's pull request for an item was closed without merging, a writer replied
+  "no" to its question, a pull request of the backend role's for the item was then merged, and the
+  backend role's triage reads the item
+- **THEN** it reads the question and the reply with no mark
 
 ### Requirement: A close is marked even if the record can't be read
 
@@ -802,9 +809,10 @@ a close on it.
 ### Requirement: A hand-over needs no write access to answer a deferral
 
 Where a person's hand-over of a deferred item starts work by `work-claiming`'s rules, the deferral
-SHALL NOT hold that work back, and the hand-over SHALL answer the deferral. As an exception to *Only
-a writer answers a deferral*, the person needs no write access, because GitHub lets only people with
-the triage role or higher add a label, while anyone can comment on a public repository.
+SHALL NOT hold that work back. The hand-over SHALL answer the deferral, except in two cases: an item
+that triage turned down stays deferred although work starts (*An item triage turns down on an answer
+stays deferred*), and *A hand-over that somebody takes back answers nothing*. As an exception to
+*Only a writer answers a deferral*, the person needs no write access.
 
 #### Scenario: A label from someone with only the triage role restarts a handed-back item
 
@@ -817,8 +825,8 @@ the triage role or higher add a label, while anyone can comment on a public repo
 A bot's hand-over, such as the Igor's label that a bot adds, SHALL start work as a person's does on
 an item that nothing defers. It SHALL NOT start work on a deferred item, nor where somebody has
 answered the deferral and triage has not judged that answer yet, because only a person may say that
-the work should go on. A person's hand-over SHALL NOT answer the deferral once anyone but the Igor
-itself, a bot included, has taken the label off again.
+the work should go on. *Only a new answer reopens a declined item* lets the Igor's label start work
+on an item that triage turned down. As an exception, a bot's label starts none there.
 
 #### Scenario: A label a bot adds to a deferred item starts nothing
 
@@ -839,6 +847,13 @@ itself, a bot included, has taken the label off again.
 - **THEN** the label starts work without triage, as a bot's label does on an item that was never
   deferred
 
+### Requirement: A hand-over that somebody takes back answers nothing
+
+Where a person hands a deferred item over by adding the Igor's label, the hand-over SHALL NOT answer
+the deferral once a person, or any bot but the Igor itself, has taken the label off again. Where the
+Igor takes it off as it releases a claim, the hand-over still answers. Nor SHALL it answer once a
+comment telling the Igor to stop has cancelled it (`work-claiming`, *A stop cancels a hand-over*).
+
 #### Scenario: A label that a bot takes off answers nothing
 
 - **WHEN** a person adds the Igor's label to a deferred item, and before the Igor's next cycle a bot
@@ -851,7 +866,7 @@ itself, a bot included, has taken the label off again.
 
 An item an Igor handed back rather than producing something SHALL be recorded, and SHALL NOT be
 worked again until something answers it: a reply or an edit that *Only a writer answers a
-deferral* accepts, or a hand-over. The item SHALL NOT be suppressed where the reason it was handed
+deferral* accepts, or a person's hand-over. The item SHALL NOT be suppressed where the reason it was handed
 back was a fact about the Igor rather than the item, such as a seat whose token is unset, a command
 its allowlist refuses, a seat nothing has read, so that its usage is unknown, or an exhausted budget.
 
@@ -899,10 +914,11 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 ### Requirement: An item triage turns down on an answer stays deferred
 
 Where something answered an item's deferral and a role's triage call then turns the item down, the
-item SHALL stay deferred for that role, and turning it down SHALL post nothing. It ends only as
-*Only a new answer reopens a declined item*, *A new close outranks an earlier no* or *A merged pull
-request ends earlier deferrals* says, or when any role hands the item back again. That handoff
-makes a new deferral, which holds for every role and replaces this one.
+item SHALL stay deferred for that role, and turning it down SHALL post nothing. A person's hand-over
+starts work on the item, and SHALL NOT end the deferral, which ends only as *Only a new answer
+reopens a declined item*, *A new close outranks an earlier no* or *A merged pull request ends
+earlier deferrals* says, or when a new handoff by any role replaces it with a deferral for every
+role.
 
 #### Scenario: A no is taken as a no
 
