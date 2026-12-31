@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stillHeld } from '../src/claiming.js'
@@ -21,7 +21,7 @@ import {
   type CommentSource, type CycleReport, type ItemDeps,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
-import { DECLARATION_FILE, ExecutionError } from '../src/execute.js'
+import { DECLARATION_FILE, ExecutionError, type WorkerEvent, type WorkerOutput } from '../src/execute.js'
 import { budgetGate } from '../src/budget.js'
 import { tempDir } from './tmp.js'
 
@@ -247,6 +247,33 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(released).toEqual(['igor-bot'])
     // Nothing about the item caused this, so it must come back when the capacity does.
     expect(shouldDefer(r.outcome, r.handoff)).toBe(false)
+  })
+
+  it.each([
+    ['threw', (envelope: WorkerOutput) => Promise.reject(new ExecutionError('worker exited 1', envelope))],
+    ['changed nothing', (envelope: WorkerOutput) => Promise.resolve(envelope)],
+  ])('hands off with the reset of the run\'s own refusal event, where the worker %s', async (_, end) => {
+    const captures = join(import.meta.dirname, '..', 'openspec', 'changes', 'read-seat-windows-from-the-stream', 'captures')
+    const lines = readFileSync(join(captures, '2026-12-31-refused-worker-run.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as WorkerEvent)
+    const { d, posts } = deps({ changes: [] })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T22:55:00.000Z') })
+    try {
+      const r = await runItem(d, candidate(), role(), 'igor-bot', {
+        ...noWait,
+        budget: { exhausted: () => false, seat: 'igor-1' },
+        worker: async ({ onRateLimit }) => {
+          for (const line of lines) if (line.type === 'rate_limit_event') onRateLimit?.(line, '2026-12-31T22:57:13.190Z')
+          return end(lines.find((line) => line.type === 'result') as WorkerOutput)
+        },
+      })
+      expect(r.handoff).toBe('budget')
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(posts.at(-1)).toContain('back at 2027-01-01 03:00 UTC')
   })
 
   it('says the reset time was not reported rather than inventing one', async () => {

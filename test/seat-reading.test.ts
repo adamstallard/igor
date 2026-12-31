@@ -158,6 +158,30 @@ describe('a malformed event yields no reading for what is missing, and never thr
     expect(reading?.windows.week?.percentUsed).toBe(86)
   })
 
+  /** A warning about the week whose thresholds sit in `unifiedWindows`, with `over` laid on its `rate_limit_info`. */
+  const nested = (over: Record<string, unknown> = {}) => {
+    const { surpassedThreshold: _, ...info } = WARNING.rate_limit_info
+    const unifiedWindows = {
+      five_hour: { ...info.unifiedWindows.five_hour, surpassedThreshold: 0.5 },
+      seven_day: { ...info.unifiedWindows.seven_day, surpassedThreshold: 0.75 },
+    }
+    return { rate_limit_info: { ...info, unifiedWindows, ...over } }
+  }
+
+  it('takes the threshold from the entry of the window the event names where the top level has none', () => {
+    expect(readingFrom(nested(), AT)?.surpassedThreshold).toBe(0.75)
+    expect(readingFrom(nested({ rateLimitType: 'five_hour' }), AT)?.surpassedThreshold).toBe(0.5)
+  })
+
+  it('takes the top level\'s threshold over the entry\'s', () => {
+    expect(readingFrom(nested({ surpassedThreshold: 0.9 }), AT)?.surpassedThreshold).toBe(0.9)
+  })
+
+  it('takes no threshold from an entry where the event names neither window', () => {
+    const unifiedWindows = { seven_day_opus: { utilization: 0.8, surpassedThreshold: 0.75 } }
+    expect(readingFrom(nested({ rateLimitType: 'seven_day_opus', unifiedWindows }), AT)).not.toHaveProperty('surpassedThreshold')
+  })
+
   it.each([[Number.POSITIVE_INFINITY], [Number.NaN]])('drops a threshold of %s', (surpassedThreshold) => {
     const info = { ...WARNING.rate_limit_info, surpassedThreshold }
     expect(readingFrom({ rate_limit_info: info }, AT)).not.toHaveProperty('surpassedThreshold')
@@ -219,6 +243,7 @@ describe('the refusal captured on 2026-12-31, of a seat whose session was used u
       named: 'session',
       namedResetsAt: iso(1798772400),
       status: 'rejected',
+      surpassedThreshold: 1,
       isUsingOverage: false,
       noSession: false,
       refusal: true,
