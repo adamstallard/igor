@@ -9,9 +9,9 @@
 
 ## Rationale
 - **Rationale: A seat's refused credential is a condition on that seat.**
-  Nothing on the machine separates a revoked credential from a working one, so the record of runs
-  and seat probes the provider refused is the only account of a refused credential, and
-  what `/usage` or `claude auth status` reports cannot overrule it.
+  Neither `claude -p '/usage'` nor `claude auth status` separates a revoked credential from a working
+  one, so Igor goes by the runs and seat probes whose credential the provider refused, and nothing
+  those two commands report overrules them.
   Evidence: `claude -p '/usage'` exits zero whatever the token is, and `claude auth status` reports the same fields for a valid `setup-token` and for the string `garbage`, measured in adamstallard/igor#56
 - **Rationale: A seat probe counts toward its seat's credential condition, and clears it when it gets an event.**
   A seat probe that gets a `rate_limit_event` shows that the provider accepted the seat's token,
