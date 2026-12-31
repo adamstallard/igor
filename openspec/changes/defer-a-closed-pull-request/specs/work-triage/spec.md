@@ -352,8 +352,8 @@ closed one, because the work went ahead after that close.
 
 ### Requirement: A close is marked even if the record can't be read
 
-Where a run can't read the record of deferrals, its prompt SHALL mark the question about the newest
-close and the comments that answer that close, since the tracker shows them. This is an exception to
+A run that can't read the record of deferrals SHALL mark the question and the answers to a close as
+a run does that finds no handoff there, until a merge ends the marks. This is an exception to
 `item-comments`' *A run goes ahead unmarked if the record can't be read*.
 
 #### Scenario: A no to a close is marked without the record
