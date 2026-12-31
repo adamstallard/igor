@@ -119,16 +119,19 @@ Updated(i) == looked' = looked \ {i}
 (* --------------------------- people and losses ------------------------- *)
 
 \* Every pull request here only mentions its item, as `Answers #n` does, so
-\* closing one does not update the item.
+\* closing one does not update the item. The code counts a question only where it
+\* was posted after the newest close. So a new close starts with none, even where
+\* one was posted while the pull request was open. ans[i] is already "no": opening
+\* the pull request set it, and nobody answers while it is open.
 Close(i) ==
     /\ pr[i] = "open" /\ closes < MaxCloses /\ closes' = closes + 1
-    /\ pr' = [pr EXCEPT ![i] = "closed"]
+    /\ pr' = [pr EXCEPT ![i] = "closed"] /\ asked' = [asked EXCEPT ![i] = 0]
     /\ askedRec' = askedRec \ {i}
-    /\ UNCHANGED <<asked, ans, item, declined, looked, pc, mem, badWork, fails, crashes, losses,
+    /\ UNCHANGED <<ans, item, declined, looked, pc, mem, badWork, fails, crashes, losses,
                    again, itemCloses>>
 
-\* While a pull request is open, the variables about its close hold their
-\* first values, which keeps the states few.
+\* When a pull request opens, asked[i] and ans[i] go back to their first values,
+\* which keeps the states few.
 Opened(i) ==
     /\ pr' = [pr EXCEPT ![i] = "open"] /\ asked' = [asked EXCEPT ![i] = 0]
     /\ ans' = [ans EXCEPT ![i] = "no"]

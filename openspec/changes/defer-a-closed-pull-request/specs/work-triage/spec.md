@@ -352,8 +352,8 @@ closed one, because the work went ahead after that close.
 
 ### Requirement: A close is marked even if the record can't be read
 
-Where a run can't read the record of deferrals, its prompt SHALL mark the question about the newest
-close and the comments that answer that close, since the tracker shows them. This is an exception to
+A run that can't read the record of deferrals SHALL mark the question and the answers to a close as
+a run does that finds no handoff there, until a merge ends the marks. This is an exception to
 `item-comments`' *A run goes ahead unmarked if the record can't be read*.
 
 #### Scenario: A no to a close is marked without the record
@@ -514,11 +514,11 @@ takes on, since it already worked the item.
 
 ### Requirement: A waiting item with nothing new leaves no decision record
 
-Where no source returned an item as new, and the item is waiting, or would be if nobody's pull request
-for it were open, a cycle that skips it before triage judges it SHALL record no decision about it,
-because the same decision would be recorded in every cycle. A skip after a failed read SHALL still be
-recorded. This is an exception to *Every decision records its reason, including skips* and to pull
-request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
+Where no source returned an item as new, and the item is waiting, or would be waiting if no pull
+request for it were open, a cycle that skips it before the model stage (triage's model call) SHALL
+record no decision about it, to avoid repeating it in every cycle. A skip after a failed read SHALL
+still be recorded. This is an exception to *Every decision records its reason, including skips* and
+pull request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
