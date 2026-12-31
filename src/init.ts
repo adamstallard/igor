@@ -58,9 +58,9 @@ const ROLE_STUB = `# One Igor: where it looks for work, and how it narrows what 
 #     repo: <owner>/<repo>
 #     query: "is:issue is:open label:ai"
 
-# Which declared seat pays for the reasoning. Required once budget.seats is declared in
-# ${DEFAULT_CONFIG_FILENAME}; until then this Igor runs unmetered.
-# seat: <seat id, or pool:<pool id>>
+# The seats whose files under seats/ list this role pay for its reasoning. To draw on
+# one of them alone, name it here.
+# seat: <seat id>
 
 # Narrow what ${ORG_ROLE}.yaml grants. A role may drop an action or a command it inherits
 # and may never add one, and a lane it declares is AND-ed with the one above.
@@ -137,15 +137,14 @@ function repositoryRoot(from: string): string {
 }
 
 /**
- * Blocks the example fills in with values, which a repository being set up must not inherit from
- * it. A name nobody chose is worse than a blank somebody has to fill: `reviewers` and `experts`
- * would load as though the team had picked them, and a declared seat makes every role that names
- * none refuse to load — so what arrives is a config that fails on a name the operator never typed.
+ * Blocks igor.config.example.yaml fills in with values, which a repository being set up must not
+ * inherit from it. A name nobody chose is worse than a blank somebody has to fill: `reviewers` and `experts`
+ * would load as though the team had picked them.
  */
-const UNCHOSEN = ['reviewers', 'experts', 'budget'] as const
+const UNCHOSEN = ['reviewers', 'experts'] as const
 
 /** What replaces a block's values, so the shape is there and the value is plainly missing. */
-const PLACEHOLDERS: Partial<Record<(typeof UNCHOSEN)[number], string[]>> = {
+const PLACEHOLDERS: Record<(typeof UNCHOSEN)[number], string[]> = {
   reviewers: ['  - <a github login>'],
   experts: ['  - <a github login>'],
 }
@@ -171,22 +170,14 @@ export function scaffoldConfig(example: string): string {
     }
     found.push(key)
 
-    // The block is the key line and everything indented under it. A blank line inside it is
-    // part of it; the blank lines that trail it belong to the file, which is why they are given
-    // back rather than commented.
-    const block: string[] = [lines[i] as string]
+    // The block is the key line and everything indented under it, blank lines inside it included.
+    // The blank lines that trail it belong to the file, and stay.
     let end = i + 1
-    for (; end < lines.length && (lines[end] === '' || /^\s/.test(lines[end] as string)); end++) {
-      block.push(lines[end] as string)
-    }
-    while (block.length > 1 && block[block.length - 1] === '') {
-      block.pop()
-      end--
-    }
+    while (end < lines.length && (lines[end] === '' || /^\s/.test(lines[end] as string))) end++
+    while (lines[end - 1] === '') end--
 
     const placeholder = PLACEHOLDERS[key as (typeof UNCHOSEN)[number]]
-    const body = placeholder === undefined ? block : [`${key}:`, ...placeholder]
-    out.push(...body.map((line) => (line === '' ? '#' : `# ${line}`)))
+    out.push(...[`${key}:`, ...placeholder].map((line) => `# ${line}`))
     i = end - 1
   }
 
@@ -327,20 +318,24 @@ export function renderInit(result: InitResult): string {
   )
   const config = join(result.root, DEFAULT_CONFIG_FILENAME)
   const stub = join(result.root, ROLES_DIR, `${STUB_ROLE}.yaml`)
+  const seats = join(result.root, 'seats')
 
   lines.push(
     '',
-    'Four values are nobody\'s to guess but yours, and this is not a runnable Igor until',
-    'each of them is filled in:',
+    'These values are nobody\'s to guess but yours, and this is not a runnable Igor until',
+    'reviewers, experts, a seat file and sources are filled in. The last two are for lent seats only:',
     `  reviewers, experts   ${config}`,
     '                       who may approve an entry, and whose provenance outweighs a drive-by',
-    `  budget.seats         ${config}`,
-    '                       the seat that pays for the reasoning, and where its token is read',
-    '                       from — token_env, token_file or token_command, exactly one',
+    `  seats/<id>.yaml      ${seats}`,
+    '                       the seat that pays for the reasoning: the roles it serves, its reserve, and',
+    '                       its token, as token_env or encrypted_token',
     `  sources              ${stub}`,
     '                       the tracker query this Igor looks for work with',
-    `  seat                 ${stub}`,
-    '                       which declared seat this Igor spends, once seats are declared',
+    `  seats/recipient.txt  ${seats}`,
+    '                       the public key that encrypts a lent seat\'s token, once somebody',
+    '                       lends one',
+    `  seatKey              ${config}`,
+    '                       where the server keeps the private key that decrypts lent seats\' tokens',
     '',
     'Two steps are not files, and init does not touch repository settings:',
     '  - Branch protection on the default branch: require a pull request before merging, and',

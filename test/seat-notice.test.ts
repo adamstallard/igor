@@ -481,7 +481,9 @@ describe('a seat file the workflow cannot read', () => {
     const store = lore()
     store.push({ 'seats/bob.yaml': seat('bob', 'x: 1\n') })
     store.put('garbled', '')
-    expect(store.notice()).toMatchObject({ status: 1, comments: [] })
+    const run = store.notice()
+    expect(run).toMatchObject({ status: 1, comments: [] })
+    expect(run.output).toContain("::error::The default branch's seats/bob.yaml is not a seat file")
   })
 
   // @scenario seat-budget: An owner that is not a GitHub login is not mentioned
