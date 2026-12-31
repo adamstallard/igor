@@ -131,12 +131,25 @@ below extend it, so build them after that task.
       ```
 
       Fill `<what is stuck>` with `faultKind` (`src/conditions.ts`), as `answerMention` does. It gives the
-      kind of blocker, never a cure key.
+      kind of blocker, never a cure key. For a refused command, whose key is `role:<name>:commands`,
+      `faultKind` returns `a run failed`. Have it return this text instead, which may be reworded as long as it says that the
+      role does not allow a command and does not name the command:
+
+      ```
+      this Igor’s role does not allow a command that the work needs
+      ```
+
+      When `answerMention` picks the fault to name, it skips each key that starts with `role:`. A run doing
+      work must not skip them. Change the test
+      in `test/conditions.test.ts` that expects `a run failed` for `role:web:commands`.
 - [ ] 1.5a Where the function of 1.5 returns yes, count the mention's failed tries before posting. Read
-      the run rows already in the execution log, and store nothing new. Count each row that names the
+      the run rows already in the execution log, and store no count. Count each row that names the
       mention, records it waiting, and has a non-empty `cures`. Leave out a row whose `outcome` is
-      `budget`, one marked as ended by a stop (#228), and one whose run a rule leaves to be started
-      over; a run whose process stopped has no row. Where the run now ending has a non-empty `cures`
+      `budget`, one marked as ended by a stop (#228), one whose run a rule leaves to be started
+      over (1.5), and one whose run ended because the role had no seat for it or its seat's file was removed.
+      Give the row a field that says that a missing seat ended the run, since its `reason` is free text. Count a run ended
+      by an unset seat token: that is a fault a person must fix, not a missing seat. A run whose
+      process stopped has no row, so it is never counted. Where the run now ending has a non-empty `cures`
       and none of those exclusions fits it, and two earlier rows count, handle it as if the function
       had returned no: it posts the failure line
       above, and its row records the mention answered. Where the run hands its item off, the handoff
@@ -188,8 +201,10 @@ below extend it, so build them after that task.
       `conversation_share` at 0, a mention may still start a pickup, and one held back for a seat
       or a pause still waits, kept by `MentionsSource` as any waiting mention is. It waits
       until triage judges it, and then, given a pickup, until that run starts; no reply
-      says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, it stops waiting unanswered, posting
-      nothing
+      says it waits. Given a filing, the issue is filed at once. Given any other verdict, or a skip, post
+      nothing and mark the mention unanswerable with `mentionStore`'s `recordReleased`, so that a later
+      cycle that reads it again skips it. Where that write fails, the mention keeps waiting, and
+      the next cycle triages it again
 - [ ] 2.2 Keep every mention's triage verdict until a run for it ends whose row records a state
       other than waiting (1.5), whatever the mention waits for (the
       share, a pause, a seat, a read of its issue's comments), in the execution log as
@@ -200,8 +215,8 @@ below extend it, so build them after that task.
       run triage's held, closed and in-flight skips and triage's deferral gate again on the mention's item just before its run starts, the in-flight
       skip still letting through the Igor's own pull request as 1.2 does, since the item may have
       changed while it waited; where one of these checks stops the work, or the artifact the mention is on has closed, start an answer-only run
-      instead, or, with `conversation_share` at 0, the mention stops waiting, unanswered, posting
-      nothing
+      instead, or, with `conversation_share` at 0, post
+      nothing and mark the mention unanswerable as 2.1 does
 - [ ] 2.3 Unless `conversation_share` is 0, mark the model call that triages a mention that
       may get work as answering spend: count it toward the role's budget, toward
       `conversation_share` where that is set and, where `requester_share` is set, toward the part it gives the

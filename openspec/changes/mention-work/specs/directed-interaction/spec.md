@@ -258,9 +258,8 @@ the budget.
 
 A mention that may get work SHALL wait until triage judges it, as *A mention waits until it is
 answered* says. At `conversation_share` 0 it SHALL still be one the role would handle, an exception to
-*A mention the role would handle* and *A conversation share of 0 turns answering off*. Where, at that share,
-triage gives it neither a pickup nor a filing, or another requirement would give it only an answer,
-it SHALL get no answer either, and stop waiting with nothing posted.
+*A mention the role would handle* and *A conversation share of 0 turns answering off*, under which the
+role handles no mention at that share.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
@@ -269,12 +268,27 @@ it SHALL get no answer either, and stop waiting with nothing posted.
 - **THEN** no reply says the mention waits, it still waits, and the issue is picked
   up once a seat returns
 
+### Requirement: With answering off, a mention that gets no work is marked unanswerable
+
+At `conversation_share` 0, where triage gives a mention that may get work neither a pickup nor a
+filing, or a requirement here would otherwise have the mention get only an answer, as after a failed
+claim, the Igor SHALL post nothing and mark the
+mention unanswerable, as *A waiting mention no run can answer is released* marks one. It then no longer
+waits, and no later cycle triages it again.
+
+#### Scenario: A mention that got no work is not triaged twice
+
+- **WHEN** a role sets `conversation_share: 0`, triage gives a mention neither a pickup nor a filing,
+  and the next cycle reads the mention again, since each cycle also reads the last few minutes before
+  the source's watermark
+- **THEN** the mentions source finds it marked unanswerable and skips it, and no model call triages it
+
 #### Scenario: An answer held for a seat with answering off is released once triaged
 
 - **WHEN** a role sets `conversation_share: 0`, someone with write access chooses an option on the
   Igor's pull request while the role has no seat it can spend, and it then has one
-- **THEN** triage's verdict classes the mention as answering, so it stops waiting, unanswered,
-  and nothing is posted or run for it
+- **THEN** triage's verdict is to act on the option, which is answering and is off at that share, so
+  nothing is posted or run for the mention, and it is marked unanswerable and stops waiting
 
 #### Scenario: A pickup whose claim fails with answering off stops waiting
 
@@ -728,10 +742,10 @@ chosen option, without the mention's words.
 ### Requirement: A waiting mention's item is checked again before its run
 
 Just before a run doing work for a mention starts, triage's held, closed and in-flight skips and its
-deferral gate SHALL run again on the item, as they did when the mention was triaged, so the Igor's own
-pull request still doesn't count as work in flight. Where one of them stops the work, or the artifact the
-mention is on has closed, no such run SHALL start, and the mention SHALL get only an answer. At
-`conversation_share` 0 it SHALL get nothing, and stop waiting.
+deferral gate SHALL run again on the item, as they did at triage, so the Igor's own pull request still
+isn't work in flight. Where one of them stops the work, or the artifact the
+mention is on has closed, no such run SHALL start, and the mention SHALL get only an answer or, at
+`conversation_share` 0, be marked unanswerable with nothing posted.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
