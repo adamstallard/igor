@@ -356,8 +356,8 @@ in-force code posts nothing there.
 the third identical failure, its `failure` reason carries `next: 'set-down'`. An undirected
 handoff's "It will try again next cycle" becomes the set-down sentence (`tasks.md` 3.2). A
 directed handoff, whose tail is its relabel sentence alone, gets the set-down sentence first and
-keeps the relabel sentence after it. Adding the label again is an edit that lifts the deferral,
-so the relabel sentence already says what brings the item back.
+keeps the relabel sentence after it. When a person adds the role's label again, that hand-over
+lifts the deferral. The relabel sentence asks for the label to be added again, so it needs no change.
 
 **A failure in the claim window** is given back by `takeClaim`, and counts like any other failure
 before the worker (the proposal's decision 22). On the first two failures, what it posts depends on
@@ -387,9 +387,9 @@ set-down there is saved by the run itself, so it defers the item as any other do
 
 ## What lifts a set-down
 
-**A reply or an edit from someone with write access, a merge of the role's own pull request for the
-item, or another role's successful run on the item** (the proposal's decision 8). A run of
-another role is successful when it produced that role's work, such as a pull request it opened for the
+**Whatever `work-triage` accepts as an answer to a deferral, a merge of the pull request
+for the item by the role that set it down, or another role's successful run on the item** (the
+proposal's decision 8). A run of another role is successful when it produced that role's work, such as a pull request it opened for the
 item. An Igor's other activity on the item lifts nothing: another role's set-down post, its comments,
 its label. Each role is a separate Igor, so without this rule
 two roles that both meet one failure would lift each other's set-downs with their own posts, and
