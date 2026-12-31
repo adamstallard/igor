@@ -391,7 +391,7 @@ export async function threadOf(
   const byHandoff = handoff !== undefined && (closed === undefined || instant(handoff.at) > instant(closed.at))
   const point = byHandoff ? handoff : closed
   if (point === undefined) return { comments, answers: [] }
-  const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.bot === true && isQuestion(c, close!))?.link
+  const marked = byHandoff ? entry!.handoff : point.since.find((c) => c.author === close!.author && isQuestion(c, close!))?.link
   const { byWriters, found } = await replies(candidate, point.since, self.identity, reads)
   const place = marked === undefined ? -1 : point.since.findIndex((c) => c.link === marked)
   const cannotAnswer = point.since.slice(place + 1).filter((c) => !byWriters.includes(c))

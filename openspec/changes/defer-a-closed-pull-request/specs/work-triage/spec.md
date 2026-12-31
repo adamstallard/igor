@@ -247,6 +247,17 @@ answer, even before the question is posted. No comment from before it SHALL carr
 - **THEN** triage reads the "no" marked as an answer, and the older handoff carries no mark
 - **AND** a reply from before the close, such as one that answered the older handoff, carries no mark
 
+### Requirement: A copy of the question carries no mark
+
+A comment SHALL count as the question about a close only where the account that opened the closed pull
+request posted it.
+
+#### Scenario: Another bot's copy of the question is not the question
+
+- **WHEN** an Igor's pull request is closed, and another bot posts a copy of the question before the
+  Igor asks it
+- **THEN** the copy carries no mark, and the Igor asks
+
 ### Requirement: Triage isn't shown comments that can't answer the question
 
 Triage's prompt SHALL leave out what is said after the comment marked as the handoff by anyone who
@@ -391,9 +402,9 @@ for it was merged after the newest such close. It SHALL ask about no close on an
 #### Scenario: The question waits while an older pull request is open again
 
 - **WHEN** the Igor's second pull request for an item is closed without merging, and before the Igor
-  asks about that close, somebody reopens the Igor's first one, which was closed earlier
-- **THEN** the Igor doesn't ask about the second pull request's close while the first is open
-- **AND** the Igor keeps the first up to date, as it does any open pull request of its own
+  asks about that close, somebody reopens the Igor's first one
+- **THEN** the Igor asks nothing while the first is open, and keeps it up to date, as it does any
+  open pull request of its own
 
 ### Requirement: Every cycle looks at each waiting item
 
@@ -619,8 +630,8 @@ because it can hold an earlier run's work that no pull request shows.
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
 asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
 because posting it starts no work. Where two processes of the role run cycles at once, as when a
-person runs `igor run` beside a serving process, each MAY post it, so that the item can have two,
-as an exception to asking once.
+person runs `igor run` beside a serving process, each MAY post it, though that requirement has
+the Igor ask once.
 
 #### Scenario: The question is posted without a claim
 
@@ -683,8 +694,8 @@ closed pull request there, because a stop tells it to leave the item alone.
 A reply SHALL answer a deferred item, whether handed back or deferred by a closed pull request,
 only where its author has write access to the repository, as `surface-adapter`'s *A tracker adapter
 reads whether a party may write to a repository* reports it. An edit SHALL answer only where the
-tracker names such a writer as its editor. While a verdict by which the role's triage turned the
-item down stands, no edit SHALL send it to triage (*No edit reopens a declined item*).
+tracker names such a writer as its editor. No edit answers while *No edit reopens a
+declined item* applies.
 
 #### Scenario: A reply from someone without write access does not
 

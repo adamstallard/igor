@@ -1376,6 +1376,33 @@ describe('what the prompts mark', () => {
     expect(g.workers[0]!.prompt).toMatch(/ handoff>\n\*\*backend\*\*'s pull request[\s\S]* answer>\nyes\n/)
   })
 
+  // @scenario work-triage: Another bot's copy of the question is not the question
+  it('asks where only another bot has posted a copy of the question', async () => {
+    const { issue, pull } = g.closed()
+    g.say(issue, `Mirrored.\n\n<!-- igor:closed o/r#${pull.number} -->`, BOT)
+    await g.cycle()
+    expect(issue.comments.filter((c) => c.author === ME && c.body.includes('<!-- igor:closed'))).toHaveLength(1)
+  })
+
+  // @scenario work-triage: Another bot's copy of the question is not the question
+  it('marks no comment that ends with the marker unless the account that opened the pull request posted it', async () => {
+    const { issue, pull } = g.closed()
+    const copy = g.say(issue, `Mirrored.\n\n<!-- igor:closed o/r#${pull.number} -->`, BOT)
+    g.say(issue, 'no')
+    await g.cycle()
+    const { thread } = g.triaged[0]!
+    expect(thread.handoff).toBeUndefined()
+    expect(thread.cannotAnswer).toEqual([copy])
+  })
+
+  it('still marks the question of an App that the role has since replaced, and has the new App ask nothing', async () => {
+    const { issue } = await asked()
+    const [question, self] = [g.questions(issue)[0]!, { role: 'backend', identity: 'igor-new[bot]', holder: 'igor:backend' }]
+    const reads = { comments: async () => issue.comments, editsSince: async () => [], mayWrite: async () => true }
+    expect((await threadOf(g.candidate(issue), undefined, issue.comments, self, reads)).handoff).toBe(question.link)
+    expect(await standingOf(g.candidate(issue), undefined, self, reads)).toEqual({ deferral: 'none' })
+  })
+
   // @scenario work-triage: One role reads another role's question
   it('marks another role’s question, and a reply to it', async () => {
     const frontend = roleNamed('frontend')

@@ -169,8 +169,8 @@
       a pull request is in the item's own repository, as task 1.1 reads that, and its branch name
       starts with `igor/<role>/<number>-`. Mark as answers only the comments that answer after that
       point. Where the point is the close, look for the question posted since, and give it the mark
-      that a handoff gets. The question is a comment that ends with 2.1's marker, from any bot
-      account, because another Igor may have posted it
+      that a handoff gets. The question is a comment that ends with 2.1's marker and was
+      posted by the account that opened the closed pull request
 
       The phrase `those marked "answer" reply to it.` stands in three texts of that change:
       triage's `systemPrompt`, and both texts of `workerSystemPrompt`, for new work and for
@@ -438,8 +438,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [x] 5.18 In triage's prompt and the worker's, the question gets the mark a handoff gets, and a "no"
       given before the question is marked as an answer. So are another role's question and a reply
       to it. A handoff from before the newest close carries no mark, and an answer from before the
-      last handoff carries none. The question ends with 2.1's marker, and a person's comment that
-      quotes the marker does not count as the question
+      last handoff carries none. The question ends with 2.1's marker, and a comment that ends with it does
+      not count as the question where an account other than the closed pull request's author posted it
 - [x] 5.21 For task 2.9, a handoff, a close, and a "no" that triage turned the item down on no
       longer defer the item once a merge has followed them, and a handoff or such a "no" after the
       merge does. The merge of another Igor's pull request, a person's, or one in another
