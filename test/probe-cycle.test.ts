@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Artifact, Candidate, CodeHost, Source, Tracker } from '../src/adapter.js'
 import type { Seat, SeatUsage } from '../src/budget.js'
-import type { Config } from '../src/config.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider } from '../src/worktree.js'
 import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import { TestClock } from './clock.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** `serve` wired as `igor serve` wires it, taking probes on a clock this file controls. */
@@ -50,15 +50,11 @@ const ROLE = 'role:web:commands'
 const SEAT = 'seat:fleet:credential'
 
 const role = {
-  name: 'web', seat: 'pool:eng', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
+  name: 'web', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
   instructions: [], reviewers: [], allow: ['comment', 'draft-pr'], commands: [], settleSeconds: 0, cooldownMinutes: 60,
   pollMinutes: 10,
 } as unknown as Role
-const config = {
-  destination: '/nowhere', experts: [],
-  budget: { seats: [{ id: 'fleet', reserve: 0 }], pools: [{ id: 'eng', seats: ['fleet'] }] },
-  conditions: CONDITION_DEFAULTS,
-} as unknown as Config
+const config = () => seatedConfig([{ id: 'fleet', reserve: 0, roles: ['web'] }])
 const ago = (minutes: number) => new Date(state.now() - minutes * MINUTE).toISOString()
 const issue = (n: number): Candidate =>
   ({
@@ -112,7 +108,7 @@ async function igor(numbers: number[], options: Options = {}) {
   }
   const codeHost = { name: 'github', produce: async (): Promise<Artifact> => ({ kind: 'pull-request', ref: '#9', url: 'u' }) } as unknown as CodeHost
   const out = { say: () => {}, warn: (line: string) => void said.push(line) }
-  const w = await wire(config, role, 'o/state', out, { root: tempDir('igor-cycle-sweep-') }, clock)
+  const w = await wire(config(), role, 'o/state', out, { root: tempDir('igor-cycle-sweep-') }, clock)
   let working = 0
   await serve({ tracker, codeHost, trees, destination: 'o/state' } as never, role, 'igor-bot', {
     maxCycles: options.cycles ?? 1, limit: 3, loreFor: () => '', triageModel: 'unused', sleep: clock.sleep,
@@ -141,6 +137,7 @@ async function igor(numbers: number[], options: Options = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv('IGOR_SEAT_FLEET', 'fleet-token')
   clock = new TestClock(Date.UTC(2030, 0, 2, 12))
   state.now = clock.now
   state.rows.length = 0
@@ -151,7 +148,7 @@ beforeEach(() => {
 })
 
 const wired = () =>
-  wire(config, role, 'o/state', { say: () => {}, warn: () => {} }, { root: tempDir('igor-cycle-sweep-') }, clock)
+  wire(config(), role, 'o/state', { say: () => {}, warn: () => {} }, { root: tempDir('igor-cycle-sweep-') }, clock)
 
 it('gives two Igors that both read the probe as due one item between them', async () => {
   due(ROLE)

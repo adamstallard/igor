@@ -135,7 +135,7 @@ export async function saveDeferrals(repo: string, state: DeferralState): Promise
  * every item it touched behind a cure nobody has been told to make.
  */
 export function shouldDefer(outcome: string, kind?: string, cures: readonly string[] = []): boolean {
-  return outcome === 'handed-off' && kind !== 'budget' && kind !== 'stopped' && cures.length === 0
+  return outcome === 'handed-off' && kind !== 'budget' && kind !== 'condition' && kind !== 'stopped' && cures.length === 0
 }
 
 export async function noteHandoff(

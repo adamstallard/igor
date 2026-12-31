@@ -7,6 +7,7 @@ import type { Seat } from '../src/budget.js'
 import { EXECUTIONS_PATH } from '../src/budget.js'
 import { CAPACITY_PATH } from '../src/capacity.js'
 import { wire } from '../src/wiring.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /**
@@ -42,7 +43,6 @@ vi.mock('../src/budget.js', async (actual) => ({
     })),
 }))
 
-const config = { destination: '/nowhere', experts: [], budget: { seats: [], pools: [] } } as unknown as Config
 const role = { name: 'generalist' } as unknown as Role
 const item = { id: 'github:o/r#7', repo: 'o/r', url: 'https://example.test/7' } as unknown as Candidate
 
@@ -74,7 +74,7 @@ const denied = (command: string): Denial => ({ tool: 'Bash', command, cure: 'rol
 
 describe('a command the sandbox refused reaches the operator', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(seatedConfig(), role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
 
   it('says the command and the cure key', async () => {
     const { out, denials } = reporter()
@@ -122,7 +122,7 @@ describe('a command the sandbox refused reaches the operator', () => {
 
 describe('a run that could not be recorded is said out loud', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(seatedConfig(), role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
 
   it('names the item and what the state branch said', async () => {
     // The record is the numerator a seat's capacity is derived from, so one dropped in silence
@@ -144,8 +144,8 @@ describe('a run that could not be recorded is said out loud', () => {
 describe('the gate both commands go through', () => {
   // `run` and `serve` drifted once because each built its gate itself. A seat is judged on the
   // log's readings only if the rows reach the gate, and `wire` is the one place they do.
-  const unreadable: Seat = { id: 'adam', owner: 'adam@example.test', reserve: 0.25, tokenEnv: 'IGOR_SEAT_ABSENT' }
-  const budget = { seats: [unreadable], pools: [{ id: 'eng', seats: ['adam'] }] }
+  // The seat's variable is unset, so nothing can read its usage.
+  const unreadable = { id: 'adam', reserve: 0.25, roles: ['generalist'] }
 
   // `wire` reads the clock, so the rows are written around it: an observation an hour old
   // inside an instance that has not reset, and ten dollars of Igor spend it could have seen.
@@ -164,17 +164,17 @@ describe('the gate both commands go through', () => {
 
   const gateFor = async () => {
     const { out, warned } = reporter()
-    const wiring = await wire({ ...config, budget } as unknown as Config, role, 'o/r', out, {
+    const wiring = await wire(seatedConfig([unreadable]), role, 'o/r', out, {
       root: tempDir('igor-wiring-test-'),
     })
     return { gate: await wiring.gate(), warned }
   }
 
-  it('judges a seat it could not read on the log\'s readings instead of reporting the pool empty', async () => {
+  it('judges a seat it could not read on the log\'s readings instead of holding the role', async () => {
     const { gate } = await gateFor()
     expect(gate.exhausted()).toBe(false)
     expect(gate.seat).toBe('adam')
-    expect(gate.token).toEqual({ tokenEnv: 'IGOR_SEAT_ABSENT' })
+    expect(gate.token).toEqual({ tokenEnv: 'IGOR_SEAT_ADAM' })
   })
 
   it('still says out loud that the credential could not be read', async () => {
@@ -185,7 +185,7 @@ describe('the gate both commands go through', () => {
     expect(warned.some((l) => l.startsWith('seat "adam":'))).toBe(true)
   })
 
-  it('reports the pool empty once a logged reading reaches the seat\'s line', async () => {
+  it('holds the role once a logged reading reaches the seat\'s line', async () => {
     // Three of the session's five hours are left, so a reserve of a quarter puts its line at 85%.
     logs.rows[CAPACITY_PATH] += `${JSON.stringify({
       at: iso(-0.5 * HOUR), seat: 'adam', window: 'session', percentUsed: 86, resetsAt: iso(3 * HOUR), source: 'stream',
@@ -193,6 +193,6 @@ describe('the gate both commands go through', () => {
     const { gate } = await gateFor()
     expect(gate.exhausted()).toBe(true)
     expect(gate.blocked).toBe('holding')
-    expect(gate.reason).toBe('every seat in "eng" is holding back at its reserve line')
+    expect(gate.reason).toBe('every seat serving role "generalist" is holding back at its reserve line')
   })
 })

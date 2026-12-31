@@ -20,7 +20,8 @@ vi.mock('../src/state.js', () => ({
   },
 }))
 
-const { planCycle, UNTRIAGED_CONDITION } = await import('../src/loop.js')
+const { UNTRIAGED_CONDITION } = await import('../src/loop.js')
+const { planCycle } = await import('./seated.js')
 const { triageBatch } = await import('../src/triage.js')
 
 /** Passed to every cycle, so nothing here reads the real clock. */
@@ -121,6 +122,7 @@ describe('an operator tells the four idle reasons apart from the record alone', 
     return recorded
   }
 
+  // @scenario stuck-conditions: The record says which kind of idle this is
   it('a condition names its key, its cure and when the probe is due, even with nothing to do', async () => {
     const rows = await record([], { budget: open, stopped: async () => commandsRefused })
     expect(rows).toHaveLength(1)
@@ -128,20 +130,20 @@ describe('an operator tells the four idle reasons apart from the record alone', 
       key: 'role:web:commands', state: 'open', count: 3, since: ago(40), probeAt: ago(-5),
     })
     expect(String((rows[0]?.['condition'] as { cure: string }).cure)).toContain('`commands`')
-    expect(rows[0]?.['heldPool']).toBeUndefined()
+    expect(rows[0]?.['heldSeats']).toBeUndefined()
   })
 
-  it('an exhausted budget is a held pool that ran out, with no condition', async () => {
+  it('an exhausted budget is held seats that ran out, with no condition', async () => {
     const spent: Gate = { exhausted: () => true, blocked: 'spent', reason: 'spent' }
     const rows = await record([candidate(1)], { budget: spent, stopped: async () => undefined })
-    expect(rows[0]?.['heldPool']).toMatchObject({ blocked: 'spent' })
+    expect(rows[0]?.['heldSeats']).toMatchObject({ blocked: 'spent' })
     expect(rows[0]?.['condition']).toBeUndefined()
   })
 
-  it("pacing is a held pool at the role's own share, with no condition", async () => {
+  it("pacing holds the seats at the role's own share, with no condition", async () => {
     const share: Gate = { exhausted: () => true, blocked: 'share', reason: 'share' }
     const rows = await record([candidate(1)], { budget: share, stopped: async () => undefined })
-    expect(rows[0]?.['heldPool']).toMatchObject({ blocked: 'share' })
+    expect(rows[0]?.['heldSeats']).toMatchObject({ blocked: 'share' })
     expect(rows[0]?.['condition']).toBeUndefined()
   })
 
@@ -158,7 +160,7 @@ describe('an operator tells the four idle reasons apart from the record alone', 
    * week. Nothing has read `quiet`.
    */
   const gateOver = (ids: string[]): Gate => {
-    const seats: Seat[] = ids.map((id) => ({ id, reserve: 0.5, tokenEnv: 'T' }))
+    const seats: Seat[] = ids.map((id) => ({ id, reserve: 0.5, roles: ['web'], tokenEnv: 'T' }))
     const resetsAt = new Date(NOW + 3.5 * 24 * 3_600_000).toISOString()
     const row = (seat: string, window: 'session' | 'week', percentUsed: number, source: 'stream' | 'limit'): Observation => ({
       at: ago(30), seat, window, percentUsed, source,
@@ -170,8 +172,8 @@ describe('an operator tells the four idle reasons apart from the record alone', 
     ].filter((o) => ids.includes(o.seat))
     const now = new Date(NOW).toISOString()
     return budgetGate(
-      { seats, pools: [{ id: 'p', seats: ids }] },
-      { name: 'web', seat: 'pool:p' },
+      { seats, faults: [] },
+      { name: 'web' },
       seats.map((seat) => ({ seat, error: 'no subscription', unmeasured: true as const })),
       [],
       boundsForSeats(observations, [], seats, now),
@@ -181,43 +183,43 @@ describe('an operator tells the four idle reasons apart from the record alone', 
   const held = async (ids: string[]) => {
     const gate = gateOver(ids)
     const rows = await record([candidate(1)], { budget: gate, stopped: async () => undefined })
-    const pool = rows[0]?.['heldPool'] as Parameters<typeof noCapacity>[0]
-    return { gate, pool, sentence: noCapacity(pool, NOW) }
+    const seats = rows[0]?.['heldSeats'] as Parameters<typeof noCapacity>[0]
+    return { gate, seats, sentence: noCapacity(seats, NOW) }
   }
 
-  // What the record says is which reason the pool is held for: holding back, or run out.
+  // The record says whether the seats were holding back or had run out.
   // @scenario seat-budget: The record says which
-  it('seats at their lines are a held pool that is holding back, not one that ran out', async () => {
-    const { gate, pool, sentence } = await held(['a', 'b'])
-    expect(pool).toMatchObject({
+  it('seats at their lines are recorded as holding back, not as run out', async () => {
+    const { gate, seats, sentence } = await held(['a', 'b'])
+    expect(seats).toMatchObject({
       blocked: 'holding',
       passedOver: [{ seat: 'a', verdict: 'holding' }, { seat: 'b', verdict: 'holding' }],
     })
-    expect(gate.reason).toBe('every seat in "p" is holding back at its reserve line')
+    expect(gate.reason).toBe('every seat serving role "web" is holding back at its reserve line')
     expect(sentence).toContain('is holding back its reserve, back around')
     expect(sentence).not.toContain('used up')
   })
 
   // @scenario seat-budget: Seats passed over for different reasons are each named
   it('a seat at its line and a refused seat are each named with their own reason', async () => {
-    const { gate, pool, sentence } = await held(['a', 'refused'])
-    expect(pool.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'refused', verdict: 'spent' }])
-    expect(sentence).toContain('no seat in the pool can take work — a is holding back its reserve; refused has run out. One is back')
+    const { gate, seats, sentence } = await held(['a', 'refused'])
+    expect(seats.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'refused', verdict: 'spent' }])
+    expect(sentence).toContain("none of the role's seats can take work — a is holding back its reserve; refused has run out. One is back")
     expect(sentence).not.toContain('the budget')
-    expect(gate.reason).toMatch(/^no seat in "p" could be used: a — .*; refused — /)
+    expect(gate.reason).toMatch(/^no seat serving role "web" could be used: a — .*; refused — /)
   })
 
   // @scenario seat-budget: A seat nothing has read is named as unread
   it('a seat at its line and a reserved seat nothing has read are each named with their own reason', async () => {
-    const { gate, pool, sentence } = await held(['a', 'quiet'])
-    expect(pool.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'quiet', verdict: 'unread' }])
-    expect(gate.reason).toMatch(/^no seat in "p" could be used: a — .*; quiet — /)
+    const { gate, seats, sentence } = await held(['a', 'quiet'])
+    expect(seats.passedOver).toEqual([{ seat: 'a', verdict: 'holding' }, { seat: 'quiet', verdict: 'unread' }])
+    expect(gate.reason).toMatch(/^no seat serving role "web" could be used: a — .*; quiet — /)
     expect(sentence).toContain('a is holding back its reserve; nothing has read quiet')
     expect(sentence).not.toContain('used up')
   })
 
-  it('orders no seat against the one hour a mixed pool has', () => {
-    // The gate gives a pool one hour, the earliest return it knows. Here `a` ran out and named
+  it('orders no seat against the one hour a role has', () => {
+    // The gate gives a role one hour, the earliest return it knows. Here `a` ran out and named
     // no return, so the hour would be `b`'s. Nothing says `a` is back later than that, so the
     // sentence does not call `b` the first.
     const sentence = noCapacity({
@@ -225,30 +227,30 @@ describe('an operator tells the four idle reasons apart from the record alone', 
       passedOver: [{ seat: 'a', verdict: 'spent' }, { seat: 'b', verdict: 'holding' }],
     }, NOW)
     expect(sentence).toBe(
-      'no seat in the pool can take work — a has run out; b is holding back its reserve. ' +
+      "none of the role's seats can take work — a has run out; b is holding back its reserve. " +
         'One is back around 2030-01-02 05:00 UTC (in about 17 hours)',
     )
     expect(noCapacity({
       blocked: 'holding', passedOver: [{ seat: 'a', verdict: 'holding' }, { seat: 'b', verdict: 'unread' }],
-    }, NOW)).toBe('no seat in the pool can take work — a is holding back its reserve; nothing has read b. When one returns is not known')
+    }, NOW)).toBe("none of the role's seats can take work — a is holding back its reserve; nothing has read b. When one returns is not known")
   })
 
   it('a seat whose readings have all reset is recorded as unread, not as at its line or refused', async () => {
     // Both of `a`'s readings are from before `NOW`'s windows began, so neither stands.
-    const seat: Seat = { id: 'a', reserve: 0.5, tokenEnv: 'T' }
+    const seat: Seat = { id: 'a', reserve: 0.5, roles: ['web'], tokenEnv: 'T' }
     const now = new Date(NOW).toISOString()
     const old = (window: 'session' | 'week', percentUsed: number, source: 'stream' | 'limit'): Observation => ({
       at: ago(60 * 24 * 9), seat: 'a', window, percentUsed, source, resetsAt: ago(60 * 24 * 8),
     })
     const gate = budgetGate(
-      { seats: [seat], pools: [{ id: 'p', seats: ['a'] }] },
-      { name: 'web', seat: 'pool:p' },
+      { seats: [seat], faults: [] },
+      { name: 'web' },
       [{ seat, error: 'no subscription', unmeasured: true }],
       [],
       boundsForSeats([old('session', 100, 'limit'), old('week', 90, 'stream')], [], [seat], now),
       now,
     )
     const rows = await record([candidate(1)], { budget: gate, stopped: async () => undefined })
-    expect(rows[0]?.['heldPool']).toMatchObject({ blocked: 'unread', passedOver: [{ seat: 'a', verdict: 'unread' }] })
+    expect(rows[0]?.['heldSeats']).toMatchObject({ blocked: 'unread', passedOver: [{ seat: 'a', verdict: 'unread' }] })
   })
 })

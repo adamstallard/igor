@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, existsSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { readFileSync, existsSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse as parseYaml } from 'yaml'
-import { parseOrgBudget, type OrgBudget } from './budget.js'
+import { BudgetError, localBudget, type OrgBudget } from './budget.js'
 import { CONDITION_DEFAULTS, COUNTED_NOT_GRADED, type ConditionSettings } from './conditions.js'
 import { keyCheck } from './keys.js'
+import { listRoles, ORG_ROLE } from './role.js'
+import { readSeatFiles } from './seat-file.js'
 
 export const DEFAULT_CONFIG_FILENAME = 'igor.config.yaml'
 export const EXAMPLE_CONFIG_FILENAME = 'igor.config.example.yaml'
@@ -22,8 +24,10 @@ export interface Config {
    * without a network call; looked up when absent.
    */
   publicStore?: boolean
-  /** Seats and pools an Igor may spend from. Absent means budget is not being enforced. */
+  /** The seats an Igor may spend, from the files under `seats/`. Without one, Igor spends nothing. */
   budget: OrgBudget
+  /** Absolute path to the private key that decrypts lent seats' tokens. */
+  seatKey?: string
   /**
    * When a condition stops its scope, and how long before one item may probe it. One setting for
    * every condition and every Igor, because a condition is shared: several Igors meeting one cure
@@ -37,7 +41,7 @@ export class ConfigError extends Error {}
 const refuseUnknownKeys = keyCheck(ConfigError)
 
 /** Every key this file may name. Anything else is refused by name — see `keyCheck`. */
-const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'budget', 'conditions']
+const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'seatKey', 'conditions']
 
 const CONDITION_KEYS = ['threshold', 'cooldown_minutes', 'max_cooldown_minutes']
 
@@ -71,6 +75,48 @@ function parseConditions(raw: unknown): ConditionSettings {
     throw new ConfigError('conditions.max_cooldown_minutes must be at least conditions.cooldown_minutes')
   }
   return { threshold, cooldownMs, maxCooldownMs }
+}
+
+/** A path with its links followed, through its nearest ancestor that exists. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    const parent = dirname(path)
+    return parent === path ? path : join(realPath(parent), basename(path))
+  }
+}
+
+/** The key's path, refused inside the lore checkout, whether by its spelling or through a link. */
+function parseSeatKey(raw: unknown, configDir: string, destination: string): string | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new ConfigError('seatKey must be a path: the private key that lent seats are encrypted to')
+  }
+  const path = resolve(configDir, raw)
+  if (isInside(path, destination) || isInside(realPath(path), realPath(destination))) {
+    throw new ConfigError(
+      `seatKey ${path} is inside the lore repository. The private key must live outside it: a file inside the ` +
+        'repository can be committed, and everyone who can read the repository could then read the key.',
+    )
+  }
+  return path
+}
+
+/**
+ * What is wrong with the configuration without failing it: each malformed seat file, and each seat
+ * whose token is encrypted where no key is named to decrypt it.
+ */
+export function configFindings(config: Config): string[] {
+  const { seats, faults } = config.budget
+  return [
+    ...faults.map((f) => f.refusal),
+    ...(config.seatKey === undefined
+      ? seats
+          .filter((s) => s.encryptedToken !== undefined)
+          .map((s) => `seats/${s.id}.yaml carries an encrypted token, and igor.config.yaml names no seatKey to decrypt it with.`)
+      : []),
+  ]
 }
 
 /** The root of the Igor installation — lore must never be written inside it. */
@@ -195,6 +241,11 @@ function storePrefix(dir: string): string {
   return lines.slice(2).join('\n')
 }
 
+/** The seats declared under a lore checkout's `seats/`. */
+export function readSeats(destination: string): OrgBudget {
+  return readSeatFiles(destination, listRoles(destination).filter((role) => role !== ORG_ROLE), ORG_ROLE)
+}
+
 export function resolveConfig(raw: unknown, configDir: string): Config {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new ConfigError('config must be a mapping')
@@ -224,9 +275,11 @@ export function resolveConfig(raw: unknown, configDir: string): Config {
     throw new ConfigError('publicStore must be true or false')
   }
 
+  const seatKey = parseSeatKey(data['seatKey'], configDir, destination)
   return {
     destination,
-    budget: parseOrgBudget(data['budget']),
+    budget: readSeats(destination),
+    ...(seatKey === undefined ? {} : { seatKey }),
     conditions: parseConditions(data['conditions']),
     reviewers: requireStringArray(data['reviewers'], 'reviewers'),
     experts: requireStringArray(data['experts'], 'experts'),
@@ -293,4 +346,29 @@ export function loadConfig(configPath?: string): Config {
   }
 
   return config
+}
+
+function canRead(path: string): boolean {
+  try {
+    readFileSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What `igor run` spends, in place of the seats the configuration declares: the token in its own
+ * variable. It refuses where it can read the key that decrypts lent seats' tokens, because its
+ * worker runs as the same user and could then read every lent token.
+ */
+export function localConfig(config: Config, env: NodeJS.ProcessEnv): Config {
+  const { seatKey } = config
+  if (seatKey !== undefined && canRead(seatKey)) {
+    throw new BudgetError(
+      `igor run can read the seat key at ${seatKey}, and its worker runs as the same user, so it could read every ` +
+        `lent token. Run igor run as a user that cannot read ${seatKey}.`,
+    )
+  }
+  return { ...config, budget: localBudget(env) }
 }

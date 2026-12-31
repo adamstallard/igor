@@ -177,6 +177,7 @@ describe('a seat file names its token by ciphertext or its own variable', () => 
     )
   })
 
+  // @scenario seat-budget: A seat naming no token is refused
   it.each(['roles: []', 'roles: []\ntoken_env:', 'roles: []\nencrypted_token: ""'])('refuses a file naming no token: %j', (text) => {
     expect(refusal('bob.yaml', text)).toBe(`seats/bob.yaml names no token. A seat file names its token with ${forms}`)
   })

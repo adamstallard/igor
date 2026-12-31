@@ -68,6 +68,7 @@ async function run(...flags: string[]): Promise<string[]> {
   return fake.did
 }
 beforeEach(() => {
+  vi.stubEnv('IGOR_RUN_TOKEN', 'run-token')
   Object.assign(fake, { did: [], opened: [], catchUps: [], claims: [1, 2, 3], stopped: false, handoff: '' })
 })
 

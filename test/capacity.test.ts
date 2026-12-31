@@ -17,8 +17,11 @@ import {
   standingReading,
   type Observation,
 } from '../src/capacity.js'
-import { parseOrgBudget, type SpendRecord } from '../src/budget.js'
+import type { SpendRecord } from '../src/budget.js'
+import { resolveConfig } from '../src/config.js'
+import { parseSeatFile } from '../src/seat-file.js'
 import type { appendRecord } from '../src/state.js'
+import { tempDir } from './tmp.js'
 
 /** A `write` that captures what it was called with, instead of touching `appendRecord`. */
 function fakeWrite(): {
@@ -547,8 +550,9 @@ describe('a window\'s length is fixed in code', () => {
 
   // @scenario seat-budget: A window's length is not settable
   it('refuses a window length in configuration', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops', session_hours: 4 }] })).toThrow(/session_hours/)
-    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops' }], window_length: { session: 4 } })).toThrow(/window_length/)
+    expect(parseSeatFile('fleet.yaml', 'roles: []\ntoken_env: IGOR_SEAT_FLEET\nsession_hours: 4\n', [], 'org'))
+      .toMatchObject({ refusal: expect.stringContaining('session_hours') })
+    expect(() => resolveConfig({ destination: '.', window_length: { session: 4 } }, tempDir('igor-capacity-'))).toThrow(/window_length/)
   })
 })
 

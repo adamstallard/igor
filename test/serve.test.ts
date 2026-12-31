@@ -16,10 +16,11 @@ import type { Gate } from '../src/budget.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
-import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
+import { untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+import { serve } from './seated.js'
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -307,7 +308,7 @@ describe('the budget stops the cycle, not the process', () => {
     const planned = events.find((e) => e.kind === 'planned')
     if (planned?.kind !== 'planned') throw new Error('the cycle produced no plan')
     expect(planned.report.untriaged).toHaveLength(1)
-    expect(planned.report.heldPool).toBeDefined()
+    expect(planned.report.heldSeats).toBeDefined()
     expect(planned.report.triaged).toBe(0)
     expect(events.some((e) => e.kind === 'working')).toBe(false)
     expect(s.worked).toBe(0)

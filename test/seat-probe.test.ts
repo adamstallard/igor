@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  chooseSeat, credentialFingerprint, EXECUTIONS_PATH, parseOrgBudget, renderBudget, roleSharePercent, runsOf, spendOf,
+  chooseSeat, EXECUTIONS_PATH, fingerprintToken, renderBudget, roleSharePercent, runsOf, spendOf,
   type ProbeAnswer, type Seat, type SpendRecord,
 } from '../src/budget.js'
 import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity.js'
@@ -14,6 +14,7 @@ import {
   probeDecision, probesDir, probeSeat, removeProbeDirs, SEAT_PROBE, stateDir, sweepProbeDirs,
   type DirectoryFs, type ProbeDeps, type ProbeInput, type ProbeRun, type ProbeSubject,
 } from '../src/seat-probe.js'
+import { parseSeatFile } from '../src/seat-file.js'
 import { TRIAGE_MODEL } from '../src/triage.js'
 import { tempDir } from './tmp.js'
 
@@ -23,10 +24,10 @@ const HOUR = 60 * MINUTE
 const iso = (ms: number): string => new Date(ms).toISOString()
 const ago = (ms: number): string => iso(NOW - ms)
 
-const fleet: Seat = { id: 'fleet', reserve: 0.5, tokenEnv: 'FLEET_TOKEN' }
+const fleet: Seat = { id: 'fleet', reserve: 0.5, roles: ['web'], tokenEnv: 'FLEET_TOKEN' }
 const KEY = 'seat:fleet:credential'
 const TOKEN = 'the-fleet-token'
-const HASH = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN })!
+const HASH = fingerprintToken(TOKEN)
 
 /** A `stream` row of one window, taken `takenAgo` before now. It resets two hours after now for the
  *  session and 72 for the week, unless `over` gives another reset. */
@@ -202,8 +203,8 @@ describe('the probe\'s intervals are fixed in code', () => {
 
   // @scenario seat-budget: The seat probe's intervals are not configuration
   it('refuses a seat that declares an interval, as it does any unknown key', () => {
-    const declare = () => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops', probe_interval_minutes: 30 }] })
-    expect(declare).toThrow(/probe_interval_minutes/)
+    const text = 'roles: []\ntoken_env: IGOR_SEAT_FLEET\nprobe_interval_minutes: 30\n'
+    expect(parseSeatFile('fleet.yaml', text, [], 'org')).toMatchObject({ refusal: expect.stringContaining('probe_interval_minutes') })
   })
 })
 
@@ -287,13 +288,13 @@ describe('a seat probe is one minimal call on the seat\'s token alone', () => {
     expect(removed).toEqual(['/var/lib/igor/probes/web/1-2-cwd', '/var/lib/igor/probes/web/1-2-home'])
   })
 
-  it('refuses to probe a seat that names no token, since the host\'s own login is not the seat\'s', async () => {
-    const run = probeSeat({ id: 'ambient', reserve: 0 }, {
+  it('refuses to probe a lent seat it holds no token for, rather than use the host\'s own login', async () => {
+    const run = probeSeat({ id: 'lent', reserve: 0, roles: ['web'], encryptedToken: 'CIPHERTEXT' }, {
       destination: 'o/state', role: 'web', state: '/s', settings: CONDITION_DEFAULTS,
       run: async () => ({}), write: async () => {}, rows: async () => [], warn: () => {}, env: { ANTHROPIC_API_KEY: 'sk' },
       dirs: { make: async () => ({ cwd: '/s/a', home: '/s/b' }), remove: async () => {}, check: async () => undefined },
     })
-    await expect(run).rejects.toThrow(/names no token/)
+    await expect(run).rejects.toThrow(/nothing has decrypted it/)
   })
 })
 
@@ -368,7 +369,7 @@ describe('a seat probe records what its answer shows', () => {
     expect(observations).toEqual([{ at: iso(NOW), seat: 'fleet', window: 'session', percentUsed: 100, source: 'limit', probe: true }])
     // The seat is then shut, and the next probe waits the hour and not five.
     const refusal = observations[0] as unknown as Observation
-    const choice = chooseSeat({ id: 'p', seats: ['fleet'] }, [{ seat: fleet, unmeasured: true, error: 'no window' }], [],
+    const choice = chooseSeat({ seats: [fleet], faults: [] }, [{ seat: fleet, unmeasured: true, error: 'no window' }], [],
       { name: 'web' }, boundsForSeats([refusal, read('week', 10)], [], [fleet], iso(NOW)), [], iso(NOW))
     expect(choice.considered[0]).toMatchObject({ verdict: 'spent' })
   })

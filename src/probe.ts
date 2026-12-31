@@ -137,8 +137,8 @@ export interface ProberOptions {
   log: ExecutionLog
   settings: ConditionSettings
   role: string
-  /** The seats the role draws on. */
-  seats: readonly string[]
+  /** The seats the role draws on now. */
+  seats: () => readonly string[]
   /** A hash of the credential a seat resolves now, or undefined where none does. */
   credentialOf: (seat: string) => Promise<string | undefined>
   out: { say: (line: string) => void; warn: (line: string) => void }
@@ -166,7 +166,7 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
   /** The open conditions of this Igor's scopes that a probe clears, as a read of the log shows them. */
   const openIn = async (rows: readonly SpendRecord[]): Promise<Condition[]> => {
     const found = recordedConditions(rows, settings, clock.now()).filter(
-      (c) => c.probe !== undefined && (c.scope.kind === 'role' ? c.scope.name === role : seats.includes(c.scope.name)),
+      (c) => c.probe !== undefined && (c.scope.kind === 'role' ? c.scope.name === role : seats().includes(c.scope.name)),
     )
     const holds = await Promise.all(
       found.map(async (c) => c.discriminator === undefined || (await credentialOf(c.scope.name)) === c.discriminator),

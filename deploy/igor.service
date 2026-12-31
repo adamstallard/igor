@@ -40,8 +40,8 @@ Environment=PATH=/home/igor/.local/bin:/usr/local/bin:/usr/bin:/bin
 # as the service user, then restart.
 Environment=DISABLE_AUTOUPDATER=1
 
-# Two files, because the two kinds of credential have different scopes. Seat tokens are
-# shared: a seat is a Claude subscription several Igors may draw from. The GitHub App is not:
+# Two files, because the two kinds of credential have different scopes. /etc/igor/env holds the
+# tokens of seats declared with token_env, which several Igors may draw from. The GitHub App is not:
 # each role acts as its own App, so a claim says which role has your issue. /etc/igor/%i.env
 # holds that App's GITHUB_APP_IDENTITY, GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_FILE, and no
 # GH_TOKEN; the Igor refuses to start without them, naming what is missing.
@@ -49,13 +49,6 @@ Environment=DISABLE_AUTOUPDATER=1
 # repositories.
 EnvironmentFile=/etc/igor/env
 EnvironmentFile=/etc/igor/%i.env
-
-# A seat token specifically may skip the line above instead: encrypt it once with
-# `systemd-creds encrypt`, name it here, and point that seat's `token_file` in
-# igor.config.yaml at the literal path systemd decrypts it to — `systemd.exec(5)` documents
-# where $CREDENTIALS_DIRECTORY resolves for a unit like this one. Nothing then sits in this
-# unit's own environment. See docs/deployment.md.
-#LoadCredential=igor-seat-example:/etc/igor/igor-seat-example.cred
 
 Restart=always
 RestartSec=30

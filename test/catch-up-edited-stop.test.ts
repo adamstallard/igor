@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
-import { catchUpItem } from '../src/loop.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { IGORS } from './igors.js'
+import { catchUpItem } from './seated.js'
 
 const role = { name: 'triage', reviewers: [], allow: ['comment', 'draft-pr'], commands: [],
   instructions: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
