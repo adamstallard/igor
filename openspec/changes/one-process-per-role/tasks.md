@@ -133,7 +133,18 @@ Every task here is built and pushed on this branch once the specification is app
   with no lock directory id; leave every tree not named for this
   process's role and lock directory to the age sweep.
 - [ ] 6.7 Retry a state write the branch refuses because it moved, re-reading and re-applying
-  the change.
+  the change. Use `updateState` (`src/state.ts`), which `item-comments` adds for `deferred.json`, for
+  each JSON state file that a process reads and changes, except the serving record. `updateState`
+  takes the content and the file's `sha` from one read, and gives up after five tries, with the last
+  error. Today `discovery.json` (`src/discovery.ts`) and `reconcile.json` (`src/reconcile.ts`) go
+  through `writeState`, which reads the `sha` just before it writes, so GitHub accepts content built
+  from an older read, and another process's write is lost. Give each of the two saves the change to
+  make, such as the watermarks to advance, not a whole state, so that a retry applies it to what the
+  file then holds. `writeState` stays for a file that one run writes once, such as a transcript. The
+  logs keep `appendRecord`, which takes the content and `sha` from one read: where its write is
+  refused, read the log again, add the line to that, and give up after five tries too. Test
+  `discovery.json` and `reconcile.json` each with a write by another process that lands between the
+  read and the write.
 - [ ] 6.8 For `igor serve` workers on the process's host, run slot 1 as #175's `igor-worker-<role>` and
   slot `k` of 2 and above as `igor-worker-<role>-<k>`: extend #175's user setup and sudoers rule
   to create and name each slot user, give each slot's tree and outbox its user's group, and give

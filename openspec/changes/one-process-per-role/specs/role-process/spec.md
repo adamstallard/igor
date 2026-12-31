@@ -645,12 +645,25 @@ its seat with busy seats included.
 - **THEN** triage's model call spends from the seat the budget gate would choose with no workers
   running
 
+### Requirement: A state write names the version its content came from
+
+A process that reads a state file in order to change it SHALL read the file's content and its version
+together, and send that version with its write, so that GitHub refuses the write where the file has
+changed since.
+
+#### Scenario: Another role writes a file between a process's read and its write
+
+- **WHEN** the `backend` process has read `deferred.json`, which every role writes, and the `frontend`
+  process records a deferral there before `backend` sends its write
+- **THEN** that write is refused, and after `backend` writes again the file holds both roles' changes
+
 ### Requirement: A state write refused because the branch moved is retried
 
-Where the state branch refuses a write because the branch or the file it writes has changed, the
-process SHALL read what the branch now holds, apply its own change to that, and write again. It
-SHALL NOT send again content built from what it read before. A serving-record write is tried again
-as *A refused record write is tried again at most four times* says instead.
+Where GitHub refuses a write because the file has changed since it was read, or because another write
+to the state branch landed at the same moment, the process SHALL read the file again, apply its own
+change to the new content, and write again. A write refused five times fails, as one refused for any
+other reason does. None of this covers the serving record, which *A refused record write is tried
+again at most four times* covers.
 
 #### Scenario: Two roles write state at once
 

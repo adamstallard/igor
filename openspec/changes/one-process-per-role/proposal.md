@@ -1,5 +1,9 @@
 # One process per role
 
+Builds on: item-comments (adamstallard/igor#290)
+
+The change `item-comments` merges first. It adds `updateState`, through which task 6.7 saves `discovery.json` and `reconcile.json`.
+
 ## Why
 
 - A role works one item at a time, so its throughput is one worker's, however many seats it could spend (#169).

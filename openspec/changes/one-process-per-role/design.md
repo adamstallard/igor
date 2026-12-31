@@ -443,7 +443,8 @@ violation in it:
   #140 (`directed-interaction`), #257 (`mention-work`) and #150 (`follow-the-two-gate-workflow`)
   modify none of the requirements that this change modifies, so they have no copy to keep in step
   with it.
-- **This change archives after #171 and #175, and once #220's code is on `main`.** Tasks 5.4 and
+- **This change is archived after the changes in #171, #175 and #290, and once #220's code is on
+  `main`.** It is built on #290, because task 6.7 uses the `updateState` added there. Tasks 5.4 and
   6.13 need #220's visibility guard, which lets go of an item whose repository is less visible
   than the lore store unless a run of the Igor is active on it. The `seat-budget` delta waits for
   #171 (decision 27). Task 6.12 lists the nineteen of #175's requirements that are written for the
