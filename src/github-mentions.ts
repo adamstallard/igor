@@ -379,7 +379,8 @@ export class GitHubMentions implements MentionSurface {
       removals: theirs.filter((e) => e.event === 'unlabeled').map((e) => ({
         id: e.id, at: e.created_at, ...(e.actor === null ? {} : { by: e.actor.login }),
       })),
-      handedOver: theirs.filter((e) => e.event === 'labeled').map((e) => e.created_at),
+      // Where GitHub no longer names the account that added the label, that account may have been a bot's.
+      handedOver: theirs.filter((e) => e.event === 'labeled' && e.actor !== null && e.actor.type !== 'Bot').map((e) => e.created_at),
     }
   }
 

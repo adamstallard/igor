@@ -875,6 +875,12 @@ every seat the role could spend were its own runs not on it.
   them start again, as when a condition clears
 - **THEN** the mention is answered
 
+#### Scenario: A bot's label frees no mention held for a stop
+
+- **WHEN** a mention is held for a stop on its item, and a bot then adds the Igor's label to the item
+- **THEN** the mention stays held, by `work-claiming`'s *A bot's hand-over lifts no stop*, until the
+  cooldown after the stop ends or something else lifts the stop. A person adding the label lifts it
+
 #### Scenario: A question asked while a refused-command condition pauses the role is answered
 
 - **WHEN** a condition about a refused command stops the role, and someone with write access
@@ -1311,6 +1317,15 @@ SHALL get its words separately, cut to 8,000 characters, and SHALL be told of a 
 - **AND** neither is given room before newer comments, an exception to the order in
   `item-comments`' *A prompt holds at most 8,000 characters of comments*
 
+#### Scenario: A question about a closed pull request carries no mark
+
+- **WHEN** an Igor's pull request for an item was closed unmerged, the Igor asked on the item what
+  that meant, someone with write access answered, and somebody with write access then mentions the
+  Igor there in another comment
+- **THEN** the run's worker is given that question and the answer with no mark, an exception to
+  `work-triage`'s *The question and the answers to a close are marked*, *Another Igor's close is
+  marked too* and *A close is marked even if the record can't be read*
+
 #### Scenario: A stranger's comment after a handoff is given to the run
 
 - **WHEN** an Igor handed an item back, someone without write access then comments there, and someone
@@ -1371,8 +1386,8 @@ the issue the pull request is for SHALL count too.
 - **WHEN** a run opened a pull request for an issue and ended, someone with write access then asks on
   the issue "@igor-backend are you working on this?", and an answer-only run is already answering an
   earlier question there
-- **THEN** the worker given this question is told that no run is at work on the issue, since an
-  answer-only run does not count
+- **THEN** the worker given this question is told that the process serving the role has no run at work
+  on the issue, since an answer-only run does not count
 
 #### Scenario: A run on the issue counts for a mention on its pull request
 

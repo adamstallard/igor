@@ -171,11 +171,11 @@ export function stopsOn(discussion: Discussion, identity: string): Stop[] {
 }
 
 /**
- * The stop in the discussion that is still in force at `at`, or none. A cycle passes the time it began,
- * and reads the item after that, so a stop said after `at` is in force too. A stop is over once the
- * role's cooldown has run out, once a later comment by anybody but this Igor is a go-ahead and not
- * itself a stop, or once anybody but this Igor put the Igor's label back. A stop counts even where this
- * Igor has not claimed the item, since a mention is answered without a claim.
+ * The stop in the discussion that is still in force at `at`, or none. A cycle passes the time it began
+ * and reads the item later, so the discussion can hold a stop said after `at`. That one is in force too.
+ * A stop is over once the role's cooldown has run out, once a later comment by anybody but this Igor is
+ * a go-ahead and not itself a stop, or once a person put the Igor's label on after the stop. A stop
+ * counts even where this Igor has not claimed the item, since a mention is answered without a claim.
  */
 function stopInForce(
   discussion: Discussion,

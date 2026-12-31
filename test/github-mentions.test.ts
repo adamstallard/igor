@@ -342,6 +342,19 @@ describe('what is said on an item', () => {
     expect((await reader().discussion(on)).removals).toEqual([{ id: 2, at: T('10:02'), by: 'dana' }, { id: 5, at: T('10:05') }])
   })
 
+  // @scenario directed-interaction: A bot's label frees no mention held for a stop
+  // Where the account that added the label was deleted, GitHub names none, so nothing shows that a person added it.
+  it.each<[string, object | null, string[]]>([
+    ['a person', DANA, [T('10:05')]],
+    ['another bot', { login: 'renovate[bot]', id: 77, type: 'Bot' }, []],
+    ['this Igor', ME, []],
+    ['an account GitHub no longer names', null, []],
+  ])('gives a label added after a stop as a hand-over only from a person: %s', async (_who, actor, handedOver) => {
+    at('repos/o/r/issues/7/comments', [comment({ body: '@igor-backend stop', created_at: T('10:04') })])
+    at('repos/o/r/issues/7/events', [{ id: 1, event: 'labeled', actor, label: { name: 'igor:backend' }, created_at: T('10:05') }])
+    expect((await reader().discussion(on)).handedOver).toEqual(handedOver)
+  })
+
   it('gives a pull request as a candidate, with the issues it closes', async () => {
     const closes = [{ number: 3, url: 'https://github.com/o/r/issues/3', repository: { nameWithOwner: 'o/r' } }, null]
     itemIs(pull({ closingIssuesReferences: { nodes: closes }, state: 'MERGED', labels: { nodes: [{ name: 'bug' }, { name: 'igor:web' }] } }))
