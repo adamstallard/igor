@@ -411,6 +411,8 @@
       - An answer on an item in private repository A, under a private lore repository: no entry
         from another private or an internal repository; entries all from A, and entries with no
         `source`, given. Under a public or internal lore repository 1.1b drops the mention before any run.
+      - An answer on an item in an internal repository, under a private lore repository: the same
+        entries given and withheld as for an item in A, an entry with no `source` among those given.
       - A provenance item whose `source` is private while its link is missing or public.
       - A declared-public source outside GitHub.
       - A failed visibility read.

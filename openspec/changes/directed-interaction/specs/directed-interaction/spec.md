@@ -1741,6 +1741,15 @@ by configuration; any other source is public only where configuration declares i
   which name who wrote the entry and carry no `source`
 - **THEN** the answering run is given that entry, since, for that answer, the entry has no sources
 
+#### Scenario: An answer in an internal repository gets a private lore repository's entry with no source
+
+- **WHEN** the lore repository is private, someone with write access mentions the Igor on an issue
+  in an internal repository, and an in-scope lore entry's provenance holds only authorship items,
+  with no `source`
+- **THEN** the answering run is given that entry, since, for that answer, the entry has no sources:
+  the lore repository is a source only for an answer on an item in a public repository, and an
+  internal repository is not public
+
 #### Scenario: Lore whose source cannot be read is withheld
 
 - **WHEN** one of a lore entry's provenance items names as its `source` a GitHub repository other

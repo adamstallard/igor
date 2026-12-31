@@ -754,8 +754,10 @@ an edit or the Igor's label restarts the item as after a handoff. A close doesn'
 item's `updatedAt`, and the item may be in no source's query, so each cycle also runs one search of
 its own. That search is for the open issues that the Igor has commented on. It finds every issue
 with a pull request of the Igor's, because a run comments on its issue before its worker starts. The
-cycle then looks at every one whose newest pull request by the Igor was closed without being merged,
-whatever the watermark.
+cycle then looks at every one with a closed, unmerged pull request of the Igor's, whatever the
+watermark. It asks nothing and starts no new work on an issue while a pull request for it is open,
+whoever opened it. A close no longer counts once a pull request of the Igor's for the issue is merged
+after it.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each

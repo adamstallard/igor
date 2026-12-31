@@ -272,7 +272,11 @@ export interface MentionDeps {
   settled(): Promise<ReadonlySet<string>>
   /** Undefined where the state branch or the file is gone. Throws where it could not be read. */
   readState(): Promise<MentionState | undefined>
-  writeState(state: MentionState): Promise<void>
+  /**
+   * Writes `next`, which a cycle made from `read`, the state that `readState` gave it, to the role's
+   * mentions file. Where another process has written that file since, writes `keepingOthers`'s merge.
+   */
+  writeState(read: MentionState | undefined, next: MentionState): Promise<void>
   /** Marks a mention unanswerable in the execution log, in a record that no reader counts as a run. */
   recordReleased(mention: MentionRef): Promise<void>
 }
@@ -298,6 +302,25 @@ export interface MentionReport {
   /** Waiting mentions that stopped waiting because the role answers none any more. */
   stoppedWaiting: string[]
   failures: string[]
+}
+
+/**
+ * The state that a cycle should write, given `read`, the state it began from, `next`, the state it
+ * made of that, and `held`, what the file holds now.
+ *
+ * That is `next` where the file still holds what the cycle read, or is gone. Otherwise another process of
+ * the role has written it since the read. Then each waiting mention which that process added is kept, and
+ * the watermark is the earlier of `next`'s and `held`'s. Where either has no watermark, none is written,
+ * so that the next cycle rebuilds the waiting set. This keeps a mention that only one of the two processes
+ * has seen. A later cycle may list an answered mention again, but the execution log shows that it was
+ * answered, so the mention gets no second answer.
+ */
+export function keepingOthers(read: MentionState | undefined, next: MentionState, held: MentionState | undefined): MentionState {
+  if (held === undefined || JSON.stringify(held) === JSON.stringify(read)) return next
+  const known = new Set([...(read?.waiting ?? []), ...next.waiting].map((w) => w.id))
+  const marks = [next.watermark, held.watermark]
+  const watermark = marks.includes(undefined) ? undefined : marks.reduce((a, b) => (instant(b!) < instant(a!) ? b : a))
+  return { ...(watermark === undefined ? {} : { watermark }), waiting: [...next.waiting, ...held.waiting.filter((w) => !known.has(w.id))] }
 }
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -411,7 +434,7 @@ export class MentionsSource {
     if (listed.whole) for (const id of this.unseen.keys()) if (!before.has(id) && !found.has(id)) this.unseen.delete(id)
     const watermark = nextWatermark(state?.watermark, began, listed.whole, holding)
     try {
-      await deps.writeState({ ...(watermark === undefined ? {} : { watermark }), waiting })
+      await deps.writeState(state, { ...(watermark === undefined ? {} : { watermark }), waiting })
       // Not before the write: where it fails, the next cycle must read these repositories that far back again.
       for (const repo of listed.joining) this.joined.add(repo)
     } catch (error) {

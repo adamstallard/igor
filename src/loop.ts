@@ -12,7 +12,7 @@ import {
 import { handOffFrom, type HandoffOutcome, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import {
-  catchUpStanding, closeAnswered, closeOf, isOwnFor, readsOf, standingOf, threadOf, type Reads, type Self, type Standing,
+  catchUpStanding, closeAnswered, closeOf, isOwnFor, readsOf, standingOf, threadOf, unmergedClose, type Reads, type Self, type Standing,
 } from './answers.js'
 import type { Thread } from './comments.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
@@ -222,6 +222,9 @@ async function notWorkable(
   const self = selfOf(tracker, role, identity)
   const universal = universalSkip(candidate, identity, holdingOf(tracker))
   if (universal !== undefined) return `not claimed: ${universal.reason}`
+  // `universalSkip` lets through an item whose open pull request is the Igor's own and conflicts with its
+  // base, so that a catch-up can update it. This claim is no catch-up, so it is refused there too.
+  if (candidate.inFlight !== undefined) return `not claimed: work already in flight: ${candidate.inFlight.ref}`
   const close = closeOf(candidate, self)
   if (close === undefined) return undefined
   const answer = await closeAnswered(candidate, close, self, reads)
@@ -252,7 +255,7 @@ export async function askAboutClose(
 ): Promise<boolean> {
   const holding = holdingOf(tracker)
   const current = await tracker.read(candidate)
-  if (universalSkip(current, identity, holding) !== undefined) return false
+  if (current.inFlight !== undefined || universalSkip(current, identity, holding) !== undefined) return false
   const reads = readsOf(tracker)
   const { ask } = await standingOf(current, undefined, selfOf(tracker, role, identity), reads)
   if (ask === undefined) return false
@@ -1109,14 +1112,17 @@ export async function planCycle(
 
   const stored = options.sinceDays === undefined ? await loadDiscoveryState(deps.destination) : EMPTY_STATE
   const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
-  // The items that wait on a close (`closeOf`), answered or not, are found by a search of their own,
-  // because there can be items among them that no source returns, or ever returned. The search keeps no mark: each of these items is looked at in every
-  // cycle, and the item and `deferred.json` tell whether anything is left to do on it.
+  // The items with a pull request of the Igor's that was closed unmerged are found by a search of their own,
+  // because there can be items among them that no source returns, or ever returned. The search has no watermark: each of these items
+  // is looked at in every cycle, and the item and `deferred.json` tell whether anything is left to do on it.
+  // The filter also keeps such an item while a pull request for it is open, when nothing may be asked or started
+  // there. A person who hands it over is then told that the Igor waits for that pull request, and one of the
+  // Igor's own that no longer merges is brought up to date.
   let waitedOn: Candidate[] = []
   if (options.identity !== undefined) {
     try {
       waitedOn = (await deps.tracker.commented([...new Set(role.sources.map((s) => s.repo))]))
-        .filter((c) => closeOf(c, self) !== undefined)
+        .filter((c) => unmergedClose(c, self) !== undefined)
     } catch (error) {
       report.failures.push(`could not look for items waiting on an answer: ${why(error)}`)
     }
@@ -1279,10 +1285,19 @@ export async function planCycle(
     asked,
     (c) => catchUpStanding(c, c.inFlight!, recordOf(quiet, c), self, reads),
   )
-  for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
-  report.skippedStopped += asked.skippedStopped
-  report.skippedDeferred += asked.skippedDeferred
-  report.skippedUnreadable += asked.skippedUnreadable
+  // Adds the skips it is given to the cycle's report. An item that the search for waiting items found, and no source returned
+  // as new, gets no entry, because the same one would come back in every cycle. It does get one where a read
+  // failed, so that the failure shows.
+  const recordSkips = (skips: Skips['skipped']): void => {
+    for (const skip of skips) {
+      if (standby.has(skip.candidate.id) && skip.stage !== 'unreadable') continue
+      report.skipped.push(skip)
+      if (skip.stage === 'stopped') report.skippedStopped += 1
+      else if (skip.stage === 'deferred') report.skippedDeferred += 1
+      else report.skippedUnreadable += 1
+    }
+  }
+  recordSkips(asked.skipped.map(({ held: _held, ...entry }) => entry))
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
@@ -1294,13 +1309,7 @@ export async function planCycle(
     comments, closed, role.cooldownMinutes, self.identity, gated, now, Infinity, holding,
   )
   for (const candidate of await dropDeferred(unstopped, gated, standing)) throughLane(candidate)
-  for (const skip of gated.skipped) {
-    if (standby.has(skip.candidate.id) && skip.stage !== 'unreadable') continue
-    report.skipped.push(skip)
-    if (skip.stage === 'stopped') report.skippedStopped += 1
-    else if (skip.stage === 'deferred') report.skippedDeferred += 1
-    else report.skippedUnreadable += 1
-  }
+  recordSkips(gated.skipped)
   for (const candidate of unstopped) {
     const { ask } = await standing(candidate)
     if (ask === undefined) continue
@@ -1489,8 +1498,10 @@ export async function planCycle(
             .filter((u) => instant(u.candidate.updatedAt) > decided)
             .map((u) => u.candidate.id),
         ])
-        // The next cycle looks at these whatever the mark.
-        for (const { id } of waitedOn) unexamined.delete(id)
+        // Such an item holds no mark, because the next cycle's search returns it whatever the mark. That
+        // goes by the copy of the item that this cycle used: the search can return an older copy, from
+        // before a pull request of the Igor's was merged.
+        for (const { id } of waitedOn) if (unmergedClose(items.get(id)!, self) !== undefined) unexamined.delete(id)
         return heldBelow([result], unexamined)
       })
       // Onto the file as it stands now, not as the cycle read it. It holds every role's sources,

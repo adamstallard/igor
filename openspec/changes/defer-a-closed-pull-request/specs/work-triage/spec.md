@@ -2,11 +2,11 @@
 
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
-A waiting item is one whose pull request by this Igor was closed without being merged, as *The Igor
-finds its waiting items on the tracker* defines it. The Igor SHALL NOT work a waiting item until
-something answers: a reply or an edit after the close that *Only a writer answers a deferral*
-accepts, or a person's hand-over. While nothing has, it SHALL ask on the item what the close meant,
-in one comment per close. A close does not say why, and a retry could propose the same change again.
+The Igor SHALL NOT work a waiting item, as *The Igor finds its waiting items on the tracker* defines
+one, until somebody answers after the newest close of the Igor's pull request for the item: with a reply
+or an edit that *Only a writer answers a deferral* accepts, which only sends it to triage again, or by a
+hand-over. While nobody has answered, the Igor SHALL ask on the item, once, what that close meant. A
+close does not say why, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -115,7 +115,7 @@ answer leaves nothing to ask* has it read from that record.
 
 Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
 that close, because somebody has already answered it. *Only a new answer reopens a declined item* says
-when the item goes to triage again. To follow both requirements, the Igor SHALL read from the record of
+when the item goes to triage again. The Igor SHALL read from the record of
 handed-back items whether triage turned the item down, since nothing on the item shows it.
 
 #### Scenario: A no leaves the item alone until a later go-ahead
@@ -247,6 +247,17 @@ answer, even before the question is posted. No comment from before it SHALL carr
 - **THEN** triage reads the "no" marked as an answer, and the older handoff carries no mark
 - **AND** a reply from before the close, such as one that answered the older handoff, carries no mark
 
+### Requirement: A copy of the question carries no mark
+
+A comment SHALL count as the question about a close only where the account that opened the closed pull
+request posted it.
+
+#### Scenario: Another bot's copy of the question is not the question
+
+- **WHEN** an Igor's pull request is closed, and another bot posts a copy of the question before the
+  Igor asks it
+- **THEN** the copy carries no mark, and the Igor asks
+
 ### Requirement: Triage isn't shown comments that can't answer the question
 
 Triage's prompt SHALL leave out what is said after the comment marked as the handoff by anyone who
@@ -354,10 +365,10 @@ close and the comments that answer that close, since the tracker shows them. Thi
 ### Requirement: The Igor finds its waiting items on the tracker
 
 Each cycle, the Igor SHALL search the tracker for the open items it has commented on in the
-repositories its App's installation covers. Its *waiting items* are those among them for which a run of
-the Igor's role opened a pull request, in the item's own repository, that was closed without merging.
-An item is not waiting while a pull request that the role opened for it after the closed one is open,
-nor once any pull request of the role's for it has been merged since the close.
+repositories its App's installation covers. One of them is a *waiting item*
+where the Igor's own account, in a run of the role, opened a pull request in the item's own repository that was
+closed without merging, nobody's pull request for the item is open, and no pull request of the role's
+for it was merged after the newest such close. It SHALL ask about no close on any other item.
 
 #### Scenario: A close made while the Igor was stopped is found
 
@@ -381,6 +392,19 @@ nor once any pull request of the role's for it has been merged since the close.
 - **WHEN** a closed pull request's item was worked again, the new pull request was merged, the item
   is still open, no source's query returns it, and a writer comments on it
 - **THEN** the comment does not bring the item to triage
+
+#### Scenario: The question waits while somebody else's pull request is open
+
+- **WHEN** the Igor's pull request for an item is closed while the item has somebody else's open pull
+  request, and that pull request is later closed without merging, with the item still open
+- **THEN** the Igor asks nothing while that pull request is open, and asks about its own once that one closes
+
+#### Scenario: The question waits while an older pull request is open again
+
+- **WHEN** the Igor's second pull request for an item is closed without merging, and before the Igor
+  asks about that close, somebody reopens the Igor's first one
+- **THEN** the Igor asks nothing while the first is open, and keeps it up to date, as it does any
+  open pull request of its own
 
 ### Requirement: Every cycle looks at each waiting item
 
@@ -490,11 +514,11 @@ takes on, since it already worked the item.
 
 ### Requirement: A waiting item with nothing new leaves no decision record
 
-Where no source returned a waiting item as new, and a cycle skips it without asking the model about
-it, the Igor SHALL record no decision about it, unless the cycle skips it because a read failed. This
-is an exception to *Every decision records its reason, including skips* and to pull request #220's
-(`visibility-guard`) *A candidate less visible than the lore store is skipped*, because the same skip
-would be recorded in every cycle for as long as the item waits.
+Where no source returned an item as new, and the item is waiting, or would be if nobody's pull request
+for it were open, a cycle that skips it before triage judges it SHALL record no decision about it,
+because the same decision would be recorded in every cycle. A skip after a failed read SHALL still be
+recorded. This is an exception to *Every decision records its reason, including skips* and to pull
+request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
@@ -532,18 +556,6 @@ seconds earlier.
 - **WHEN** the search returned an item whose close a writer had answered, and before the Igor reads
   the item, its pull request is reopened and closed again
 - **THEN** the Igor starts no work on the item, and asks about the second close
-
-### Requirement: The question waits for somebody else's pull request
-
-While somebody else's pull request for the item is open, the Igor SHALL NOT post its question about a
-closed pull request there, because the open one may settle the item.
-
-#### Scenario: A close waits while somebody else's pull request is open
-
-- **WHEN** the Igor's pull request for an item is closed while the item has somebody else's open pull
-  request, and that pull request is later closed without merging, with the item still open
-- **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
-  closed
 
 ### Requirement: No question while the Igor's own run is at work
 
@@ -618,8 +630,8 @@ because it can hold an earlier run's work that no pull request shows.
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
 asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
 because posting it starts no work. Where two processes of the role run cycles at once, as when a
-person runs `igor run` beside a serving process, each MAY post it once, as an exception to asking
-once per close.
+person runs `igor run` beside a serving process, each MAY post it, though that requirement has
+the Igor ask once.
 
 #### Scenario: The question is posted without a claim
 
@@ -682,8 +694,8 @@ closed pull request there, because a stop tells it to leave the item alone.
 A reply SHALL answer a deferred item, whether handed back or deferred by a closed pull request,
 only where its author has write access to the repository, as `surface-adapter`'s *A tracker adapter
 reads whether a party may write to a repository* reports it. An edit SHALL answer only where the
-tracker names such a writer as its editor. While a verdict by which the role's triage turned the
-item down stands, no edit SHALL send it to triage (*No edit reopens a declined item*).
+tracker names such a writer as its editor. No edit answers while *No edit reopens a
+declined item* applies.
 
 #### Scenario: A reply from someone without write access does not
 

@@ -36,18 +36,22 @@
         them, since the search also returns public issues the App can't act on. Reuse the search
         `src/github-adapter.ts` makes for a source, with its page size and its limit of 1,000
         results. Each result's own repository is the item's.
-      - **Which results are waiting items:** those on which a pull request recognised as in 1.1
-        was closed unmerged. Leave out an item where another pull request that the role opened for
-        it, later than the closed one, is still open, and one where any pull request of the role's
-        for it has been merged since the close. Drop those before anything else reads them.
+      - **Which results to keep:** every item on which a pull request recognised as in 1.1 was closed
+        unmerged, with none of the role's merged since the newest close. That is wider than the waiting
+        items, since an item with anybody's pull request open is not one: ask nothing and start no
+        work there. Such an item is kept for two reasons. A person who adds the Igor's label there is told that
+        the Igor waits for that pull request, and a pull request of the Igor's own that no longer
+        merges is brought up to date
       - **No watermark.** Make every waiting item a candidate in every cycle, whatever
         `discovery.json` holds, and store nothing about the search. Whether anything is left to do on one is read
         from the item and from `deferred.json`. An item that both this search and
         a source returned is one candidate, not two, and holds no source's watermark. A search that
         failed is one of the cycle's failures, and the rest of the cycle goes on
-      - **The decision record** (*A waiting item with nothing new leaves no decision record*). Count
-        and record a skip of a waiting item only where a source returned it as new, or where the
-        item was skipped for a read that failed. A cycle that decided nothing else writes no record
+      - **The decision record** (*A waiting item with nothing new leaves no decision record*). A
+        skip of an item this search keeps, a skipped update of the Igor's own open pull request
+        included, goes into the cycle's report, its list of skips and its skip counts, only where a
+        source returned the item as new or a read failed. A cycle whose report holds no skip and no
+        other decision writes no record
       - **Hand-overs.** Add the waiting items that carry the Igor's label to those `findDirected`
         (`src/loop.ts`) judges.
       - **Read before acting.** Before posting the question, read the item, its pull requests and
@@ -167,8 +171,8 @@
       a pull request is in the item's own repository, as task 1.1 reads that, and its branch name
       starts with `igor/<role>/<number>-`. Mark as answers only the comments that answer after that
       point. Where the point is the close, look for the question posted since, and give it the mark
-      that a handoff gets. The question is a comment that ends with 2.1's marker, from any bot
-      account, because another Igor may have posted it
+      that a handoff gets. The question is a comment that ends with 2.1's marker and was
+      posted by the account that opened the closed pull request
 
       The phrase `those marked "answer" reply to it.` stands in three texts of that change:
       triage's `systemPrompt`, and both texts of `workerSystemPrompt`, for new work and for
@@ -368,9 +372,9 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       the question and reopened later is asked about. A run with `--plan` asks nothing
 - [x] 5.9 The search for waiting items (1.5) has no `repo:`. An item in a repository no source names is asked about, a
       writer's reply there sends it to triage, and the Igor's label there starts work. A result in a
-      repository the App's installation does not cover is dropped. An item whose newest pull request
-      by the Igor was merged, or is open, is not a waiting item, and neither is an issue where the
-      Igor commented and opened no pull request. A stop holds the question back
+      repository the App's installation does not cover is dropped. An item with an open pull request,
+      or with one of the role's merged since the newest close, is no waiting item, and neither is
+      an issue where the Igor commented and opened no pull request. A stop holds the question back
       for as long as the stop holds
 - [x] 5.10 A close on an item with somebody else's open pull request is asked about as soon as that
       pull request is closed without merging. An item whose search result showed an unanswered close
@@ -436,8 +440,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [x] 5.18 In triage's prompt and the worker's, the question gets the mark a handoff gets, and a "no"
       given before the question is marked as an answer. So are another role's question and a reply
       to it. A handoff from before the newest close carries no mark, and an answer from before the
-      last handoff carries none. The question ends with 2.1's marker, and a person's comment that
-      quotes the marker does not count as the question
+      last handoff carries none. The question ends with 2.1's marker, and a comment that ends with it does
+      not count as the question where an account other than the closed pull request's author posted it
 - [x] 5.21 For task 2.9, a handoff, a close, and a "no" that triage turned the item down on no
       longer defer the item once a merge has followed them, and a handoff or such a "no" after the
       merge does. The merge of another Igor's pull request, a person's, or one in another

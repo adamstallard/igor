@@ -23,8 +23,9 @@
 (*  - Post posts the question. It may fail, with the question posted or    *)
 (*    not. The case that posts nothing also stands for a question that     *)
 (*    waits: no model account has usage left, an open condition stops the  *)
-(*    role, a person told the Igor to stop, somebody else's pull request   *)
-(*    for the item is open, or a run of the Igor's is at work on the item. *)
+(*    role, a person told the Igor to stop, a second pull request for the  *)
+(*    item, which the model leaves out, is open, or a run of the Igor's is *)
+(*    at work on the item.                                                 *)
 (*  - Save writes the items whose answer triage turned down.               *)
 (*                                                                         *)
 (* What people do can fall between any two of those steps: answer a close, *)
@@ -261,7 +262,8 @@ TypeOK ==
     /\ \A p \in Procs : pc[p] \in {"idle", "consider", "post"}
 
 \* *A pull request closed without merging defers its item, and asks why*:
-\* "The Igor SHALL NOT work a waiting item until something answers".
+\* "The Igor SHALL NOT work a waiting item [...] until somebody answers after
+\* the newest close of the Igor's pull request for the item".
 \* Also *An answer that could not be read starts nothing* and *A search
 \* result alone starts nothing*. Work on an answer that the
 \* cycle read as turned down also violates this property, because of *Only a
@@ -270,8 +272,8 @@ TypeOK ==
 NoWorkUnanswered == ~badWork
 
 \* *A pull request closed without merging defers its item, and asks why*:
-\* "it SHALL ask on the item what the close meant, in one comment per
-\* close", through a crash after the question is posted, a post for which
+\* the "once" in "the Igor SHALL ask on the item, once, what that close meant"
+\* holds through a crash after the question is posted, a post for which
 \* GitHub's response was lost, and a lost state branch (*The item itself shows whether a close was answered*).
 \* Two processes of one role may each ask, as *The question about a closed
 \* pull request needs no claim* accepts, so this is checked only with one

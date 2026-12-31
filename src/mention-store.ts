@@ -1,7 +1,7 @@
 import type { MentionRef } from './adapter.js'
 import { EXECUTIONS_PATH, loadLog, type SpendRecord } from './budget.js'
-import type { MentionDeps, MentionState, Waiting } from './mentions.js'
-import { appendRecord, readLog, readState, writeState } from './state.js'
+import { keepingOthers, type MentionDeps, type MentionState, type Waiting } from './mentions.js'
+import { appendRecord, readLog, readState, updateState } from './state.js'
 
 /** The state file of the role's mentions source: its watermark and its waiting mentions, written as one. */
 export const mentionStatePath = (role: string): string => `mentions/${role}.json`
@@ -41,7 +41,8 @@ export function mentionStore(
     // empty log. Do not start the mentions source from the serving loop before then.
     settled: async () => settledIn(await loadLog((log) => readLog(destination, log)), role),
     readState: async () => usable(await readState<unknown>(destination, path, undefined, 'throw')),
-    writeState: async (state) => void (await writeState(destination, path, state, `Mentions of ${role}`)),
+    writeState: (read, next) =>
+      updateState<unknown>(destination, path, (held) => keepingOthers(read, next, usable(held)), `Mentions of ${role}`),
     recordReleased: ({ id, link }: MentionRef) =>
       appendRecord(
         destination, EXECUTIONS_PATH,

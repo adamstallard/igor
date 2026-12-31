@@ -17,6 +17,10 @@ vi.mock('../src/state.js', async (actual) => ({
     return branch.files[path] === undefined || branch.failsRead ? undefined : (JSON.parse(branch.files[path]) as unknown)
   },
   writeState: async (_repo: string, path: string, value: unknown) => { branch.files[path] = JSON.stringify(value); return true },
+  updateState: async (_repo: string, path: string, change: (stored: unknown) => unknown) => {
+    const stored = branch.files[path]
+    branch.files[path] = JSON.stringify(change(stored === undefined ? undefined : JSON.parse(stored)))
+  },
   appendRecord: async (_repo: string, path: string, row: never) => { if (path.startsWith('decisions')) branch.decided.push(row) },
 }))
 
@@ -245,7 +249,7 @@ describe('a pull request of the Igor’s that was closed without being merged', 
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
 
-  // @scenario work-triage: A close waits while somebody else's pull request is open
+  // @scenario work-triage: The question waits while somebody else's pull request is open
   it('is asked about only once somebody else’s open pull request is closed', async () => {
     const { issue } = g.closed()
     const theirs = g.pull(issue, { author: 'guest', branch: 'fix' })
@@ -254,6 +258,81 @@ describe('a pull request of the Igor’s that was closed without being merged', 
     g.close(theirs)
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 0 })
+  })
+
+  // @scenario work-triage: The question waits while an older pull request is open again
+  it('is not asked about while an older pull request of the Igor’s for the item is open again', async () => {
+    const { issue, pull } = await asked()
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    g.reopen(pull)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+    g.close(pull)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 2, triaged: 1, worked: 1 })
+  })
+
+  /** An item with two closed pull requests of the Igor's, the older of which conflicts with its base. */
+  async function olderConflicts() {
+    const { issue, pull } = await asked()
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    g.conflicting.add(pull.number)
+    return { issue, pull }
+  }
+
+  // @scenario work-triage: The question waits while an older pull request is open again
+  it('leaves an older one that is open again, and no longer merges, to be brought up to date', async () => {
+    const { issue, pull } = await olderConflicts()
+    g.reopen(pull)
+    const plan = await g.plan()
+    expect(plan.toCatchUp.map((c) => c.candidate.native)).toEqual([String(issue.number)])
+    expect([plan.toAsk, plan.toClaim]).toEqual([[], []])
+  })
+
+  it('is not asked about where an older one that no longer merges is reopened after the search', async () => {
+    const { issue, pull } = await olderConflicts()
+    g.afterSearch = () => { g.reopen(pull) }
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+  })
+
+  it('is not asked about where the Igor’s pull request for another item, which no longer merges, is linked after the search', async () => {
+    const { issue } = g.closed()
+    g.afterSearch = () => { g.conflicting.add(g.pull(issue, { branch: 'igor/backend/9999-other' }).number) }
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 0, triaged: 0, worked: 0 })
+  })
+
+  it('has no work started on an answer where an older one that no longer merges is reopened after the search', async () => {
+    const { issue, pull } = await olderConflicts()
+    g.say(issue, 'yes, once more')
+    g.afterSearch = () => { g.reopen(pull) }
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 2, worked: 1 })
+  })
+
+  it('is asked about where it is an older one, reopened and closed after a newer one was merged', async () => {
+    const { issue, pull } = await asked()
+    g.merge(g.pull(issue))
+    g.reopen(pull)
+    g.close(pull)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 2, triaged: 0, worked: 0 })
+  })
+
+  it('is asked about once where two were closed since the last cycle, and names the one closed last', async () => {
+    const { issue, pull } = g.closed()
+    const newer = g.pull(issue)
+    g.reopen(pull)
+    g.close(newer)
+    g.close(pull)
+    await g.cycle()
+    await g.cycle()
+    expect(g.questions(issue).map((c) => c.body.includes(`pull request ${pull.ref} was closed`))).toEqual([true])
   })
 
   // @scenario work-triage: Two cycles at once may each ask
@@ -331,7 +410,64 @@ describe('the search for waiting items', () => {
     expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
   })
 
+  // @scenario work-claiming: Handed over while the Igor's own pull request is open
+  it('has a hand-over found there while an older pull request of the Igor’s is open again, and says once that it waits', async () => {
+    const { issue, pull } = await asked(ELSEWHERE)
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    g.reopen(pull)
+    g.label(issue)
+    const before = issue.comments.length
+    await g.cycle()
+    await g.cycle()
+    expect(issue.comments.slice(before).map((c) => c.body.includes(`its own pull request ${pull.ref} is already open for it`))).toEqual([true])
+    expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+  })
+
+  // @scenario work-triage: The question waits while an older pull request is open again
+  it('has an older pull request that is open again there, and no longer merges, brought up to date', async () => {
+    const { issue, pull } = await asked(ELSEWHERE)
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    g.close(issue.pulls.at(-1)!)
+    g.conflicting.add(pull.number)
+    g.reopen(pull)
+    const plan = await g.plan()
+    expect(plan.toCatchUp.map((c) => c.candidate.native)).toEqual([String(issue.number)])
+    expect([plan.toAsk, plan.toClaim]).toEqual([[], []])
+  })
+
+  it.each([[true, 'newer'], [true, 'older'], [false, 'newer']])('names an open pull request whose update a stop holds back only where a source returned its item as new (found by the search alone: %s, %s)', async (alone, which) => {
+    const { issue, pull } = await asked(alone ? ELSEWHERE : {})
+    g.say(issue, 'yes, try again')
+    await g.cycle()
+    const second = issue.pulls.at(-1)!
+    g.close(second)
+    const open = which === 'newer' ? second : pull
+    g.reopen(open)
+    g.conflicting.add(open.number)
+    g.say(issue, 'stop')
+    const plan = await g.plan()
+    expect(plan.toCatchUp).toEqual([])
+    expect(plan.skipped.map((s) => s.stage)).toEqual(alone ? [] : ['stopped'])
+    expect(plan.skippedStopped).toBe(alone ? 0 : 1)
+  })
+
   // @scenario work-triage: An item with a newer pull request is no longer waiting
+  it('has a hand-over found there while somebody else’s pull request is open, and says once that it waits', async () => {
+    const { issue } = await asked({ repo: 'o/api' })
+    const theirs = g.pull(issue, { author: 'guest', branch: 'fix' })
+    g.label(issue)
+    const before = issue.comments.length
+    await g.cycle()
+    await g.cycle()
+    expect(issue.comments.slice(before).map((c) => c.body.includes(`${theirs.ref}](${theirs.url}) is already open for it`))).toEqual([true])
+    g.close(theirs)
+    await g.cycle()
+    expect(done(issue)).toEqual({ asked: 1, triaged: 0, worked: 1 })
+  })
+
   it('leaves out an item whose newer pull request was merged, and one the Igor opened none for', async () => {
     const { issue } = await asked(ELSEWHERE)
     g.merge(g.pull(issue))
@@ -467,7 +603,7 @@ describe('the search for waiting items', () => {
       () => { issue.assignees = []; g.pull(issue, { author: 'guest', branch: 'fix' }) },
     ]) {
       act()
-      await g.cycle()
+      expect(await g.cycle()).toMatchObject({ returned: 1, skipped: [] })
     }
     expect(branch.decided).toHaveLength(1)
   })
@@ -476,7 +612,7 @@ describe('the search for waiting items', () => {
     const { issue } = await asked({ ...ELSEWHERE, labels: ['no-lane'] })
     const role = roleNamed('backend', { lane: { labels: { excludes: ['no-lane'] } } })
     g.say(issue, 'yes')
-    await g.cycle(role)
+    expect(await g.cycle(role)).toMatchObject({ skipped: [], skippedLane: 0 })
     expect(branch.decided).toHaveLength(1)
     expect(done(issue).triaged).toBe(0)
   })
@@ -537,6 +673,24 @@ describe('the search for waiting items', () => {
     expect(Date.parse(mark(SOURCE)!)).toBeGreaterThanOrEqual(Date.parse(issue.updatedAt))
     await g.cycle()
     expect(done(issue)).toEqual({ asked: 1, triaged: 1, worked: 1 })
+  })
+
+  it('holds a source’s mark below an untriaged item that waits only in an older copy the search returned', async () => {
+    const { issue } = await asked()
+    g.say(issue, 'yes')
+    await g.cycle()
+    const older = g.candidate(issue)
+    g.merge(issue.pulls.at(-1)!)
+    g.say(issue, 'one more thing')
+    const deps = g.deps.bind(g)
+    g.deps = (role) => {
+      const made = deps(role)
+      return { ...made, tracker: { ...made.tracker, commented: async () => [older] } }
+    }
+    await g.cycle(BACKEND, { seat: false })
+    g.deps = deps
+    await g.cycle()
+    expect(triagedNumbers()).toEqual([issue.number, issue.number])
   })
 
   // @scenario work-triage: A stopped role asks nothing
@@ -1236,6 +1390,33 @@ describe('what the prompts mark', () => {
     await g.cycle()
     expect(thread()).toEqual({ handoff: question.link, answers: ['yes'] })
     expect(g.workers[0]!.prompt).toMatch(/ handoff>\n\*\*backend\*\*'s pull request[\s\S]* answer>\nyes\n/)
+  })
+
+  // @scenario work-triage: Another bot's copy of the question is not the question
+  it('asks where only another bot has posted a copy of the question', async () => {
+    const { issue, pull } = g.closed()
+    g.say(issue, `Mirrored.\n\n<!-- igor:closed o/r#${pull.number} -->`, BOT)
+    await g.cycle()
+    expect(issue.comments.filter((c) => c.author === ME && c.body.includes('<!-- igor:closed'))).toHaveLength(1)
+  })
+
+  // @scenario work-triage: Another bot's copy of the question is not the question
+  it('marks no comment that ends with the marker unless the account that opened the pull request posted it', async () => {
+    const { issue, pull } = g.closed()
+    const copy = g.say(issue, `Mirrored.\n\n<!-- igor:closed o/r#${pull.number} -->`, BOT)
+    g.say(issue, 'no')
+    await g.cycle()
+    const { thread } = g.triaged[0]!
+    expect(thread.handoff).toBeUndefined()
+    expect(thread.cannotAnswer).toEqual([copy])
+  })
+
+  it('still marks the question of an App that the role has since replaced, and has the new App ask nothing', async () => {
+    const { issue } = await asked()
+    const [question, self] = [g.questions(issue)[0]!, { role: 'backend', identity: 'igor-new[bot]', holder: 'igor:backend' }]
+    const reads = { comments: async () => issue.comments, editsSince: async () => [], mayWrite: async () => true }
+    expect((await threadOf(g.candidate(issue), undefined, issue.comments, self, reads)).handoff).toBe(question.link)
+    expect(await standingOf(g.candidate(issue), undefined, self, reads)).toEqual({ deferral: 'none' })
   })
 
   // @scenario work-triage: One role reads another role's question
