@@ -194,9 +194,9 @@ export function defer(
 }
 
 /**
- * The record, empty where the file does not exist or holds no JSON. A read that fails throws. Taken
- * for an empty record, it would have the cycle work every handed-back item again, and the next save
- * would erase every deferral in the file.
+ * The record. It is empty where the file does not exist, or holds no JSON and so no deferral that can be
+ * read. Throws where GitHub gives no answer to the request for the file, since the file may be whole: a
+ * cycle that took that for an empty record would work every handed-back item again.
  */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
   const stored = await readState<DeferralState>(repo, STATE_PATH, undefined, 'throw').catch((error: unknown) => { throw unreadable(error) })
@@ -220,7 +220,10 @@ export async function deferralOf(repo: string, candidate: Candidate): Promise<De
   return handoffIn(items[candidate.id])
 }
 
-/** Every role's process writes the one record, so a save is a change to what it holds at that moment. */
+/**
+ * Saves the record by applying `change` to what the file holds at the save. Saving a changed copy of an
+ * earlier read would erase what another role's process has saved since.
+ */
 async function updateDeferrals(repo: string, change: (state: DeferralState) => DeferralState): Promise<void> {
   await updateState<DeferralState>(repo, STATE_PATH, (stored) => change(recordIn(stored)), 'Update deferred items')
     .catch((error: unknown) => { throw error instanceof UnreadError ? unreadable(error) : error })
