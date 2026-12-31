@@ -17,16 +17,13 @@ import type {
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
-  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
-  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
-  TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
-  describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading,
-  type ExecutionResult, type Progress, type WorkerEvent, type WorkerOutput, type WorkerRunner,
+  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage, TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt, describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading, type ExecutionResult, type Progress, type WorkerEvent, type WorkerOutput, type WorkerRunner,
 } from '../src/execute.js'
 import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity.js'
-import { chooseSeat, credentialFingerprint } from '../src/budget.js'
+import { chooseSeat, fingerprintToken } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+import { execute } from './seated.js'
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
 const OUTBOX = '/tmp/igor-outbox-test'
@@ -1401,6 +1398,8 @@ const REPORT_ARGV = `emit({ type: 'result', result: JSON.stringify(process.argv.
 describe('the worker is given an environment rather than inheriting one', () => {
   afterEach(() => vi.unstubAllEnvs())
 
+  // @scenario task-execution: The surface credential is absent
+  // @scenario task-execution: No credential for any surface the Igor acts on reaches the worker
   it('hands the worker no credential but the seat it spends', async () => {
     vi.stubEnv('GH_TOKEN', 'gh-secret')
     vi.stubEnv('IGOR_SEAT_1', 'seat-one-token')
@@ -1418,8 +1417,10 @@ describe('the worker is given an environment rather than inheriting one', () => 
     expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('seat-one-token')
   })
 
+  // @scenario task-execution: A toolchain still runs
+  // @scenario task-execution: Nothing beyond a toolchain's needs is passed
   it('passes what a toolchain needs to reach the network', async () => {
-    const env = await workerEnv(undefined, {
+    const env = await workerEnv({ held: () => 'tok' }, {
       PATH: '/usr/bin',
       HOME: '/home/igor',
       HTTPS_PROXY: 'http://proxy:3128',
@@ -1433,32 +1434,28 @@ describe('the worker is given an environment rather than inheriting one', () => 
       HTTPS_PROXY: 'http://proxy:3128',
       NO_PROXY: 'localhost',
       NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
+      CLAUDE_CODE_OAUTH_TOKEN: 'tok',
     })
   })
 
-  it('refuses a seat whose token variable is not set, rather than spawning without one', async () => {
-    await expect(workerEnv({ tokenEnv: 'IGOR_SEAT_9' }, { PATH: '/usr/bin' })).rejects.toThrow(/IGOR_SEAT_9/)
+  // @scenario task-execution: A proxy URL's user info reaches the worker
+  it("passes the user info in the host's proxy URL, and no other credential", async () => {
+    const HTTPS_PROXY = 'http://alice:s3cretpass@proxy.internal:3128'
+    const env = await workerEnv({ held: () => 'tok' }, { PATH: '/usr/bin', HTTPS_PROXY, GH_TOKEN: 'gh-secret', IGOR_SEAT_1: 'other' })
+    expect(env).toEqual({ PATH: '/usr/bin', HTTPS_PROXY, CLAUDE_CODE_OAUTH_TOKEN: 'tok' })
   })
 
-  it('reads the token from a file or a command just as well', async () => {
-    const path = join(tempDir('igor-test-token-'), 'token')
-    writeFileSync(path, 'tok-from-file')
-    const env = await workerEnv({ tokenFile: path }, { PATH: '/usr/bin' })
-    expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('tok-from-file')
-
-    const cmd = await workerEnv({ tokenCommand: 'printf tok-from-cmd' }, { PATH: '/usr/bin' })
-    expect(cmd['CLAUDE_CODE_OAUTH_TOKEN']).toBe('tok-from-cmd')
-  })
-
-  it('leaves the worker on the ambient login where no seat names a token', async () => {
-    const env = await workerEnv(undefined, { PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'ambient' })
-    expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('ambient')
-  })
-
-  it("records the failure on the item when the seat's token is missing", async () => {
-    const run = await reportingWorker(REPORT_ENV, { seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' } })
+  it.each([
+    // @scenario task-execution: A seat whose token variable is unset fails loudly
+    ['not set', undefined],
+    // @scenario task-execution: A seat whose token variable is empty fails loudly
+    ['empty', ''],
+  ])("records the failure on the item, naming the seat and its variable, where the variable is %s", async (state, value) => {
+    vi.stubEnv('IGOR_SEAT_ABSENT', value)
+    const run = await reportingWorker(REPORT_ENV, { seat: 'absent', seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' } })
     expect(run.outcome).toBe('failed')
-    expect(run.reason).toMatch(/IGOR_SEAT_ABSENT/)
+    expect(run.reason).toContain('"absent"')
+    expect(run.reason).toMatch(new RegExp(`IGOR_SEAT_ABSENT.*${state}`))
     // The stub reports whenever it runs, so silence is how "no worker was spawned" is visible.
     expect(run.transcript).toBe('')
   })
@@ -3035,13 +3032,15 @@ describe('a credential the provider refuses names itself, and names which creden
   const row = () => (ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0] ?? {})
   const captures = () => ledger.documents.filter((_, i) => (ledger.files[i] ?? '').startsWith('refusals/'))
 
+  // @scenario stuck-conditions: A refused credential is named where it is refused
+  // @scenario stuck-conditions: The published record discloses no credential
   it('mints the seat key off the provider’s own field, with the credential hashed beside it', async () => {
     const result = await ran(CREDENTIALS)
 
     expect(result.cures).toContain('seat:fleet-1:credential')
-    expect(result.tokenFingerprint).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(result.tokenFingerprint).toBe(fingerprintToken(TOKEN))
     expect(row()['cures']).toContain('seat:fleet-1:credential')
-    expect(row()['tokenFingerprint']).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(row()['tokenFingerprint']).toBe(fingerprintToken(TOKEN))
     // A hash, and never the credential or any part of it: this row is committed to the
     // destination, where a prefix of a secret is a prefix an attacker no longer has to guess.
     expect(JSON.stringify(row())).not.toContain(TOKEN)
@@ -3125,29 +3124,6 @@ describe('a credential the provider refuses names itself, and names which creden
     expect(result.tokenFingerprint).toBeUndefined()
   })
 
-  it('names the credential even where the seat names no token source and runs on the ambient one', async () => {
-    // `workerEnv` forwards the ambient login for such a seat, so the run is attributable, and a
-    // refusal row carrying no hash is one no condition can count. Such a seat would then burn an
-    // item on its refused credential every cycle (#56), for the whole configuration that
-    // forwarding exists to support.
-    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'ambient-one')
-    const { provider } = fakeProvider([])
-    const { host } = fakeCodeHost()
-    const { t } = fakeTracker()
-    const item = candidate()
-    const result = await execute(provider, t, host, item, role(), {
-      seat: 'fleet-1',
-      worker: async () => {
-        throw new ExecutionError('worker exited 1', CREDENTIALS)
-      },
-    })
-    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
-
-    expect(result.cures).toContain('seat:fleet-1:credential')
-    expect(row()['tokenFingerprint']).toMatch(/^[0-9a-f]{64}$/)
-    expect(JSON.stringify(row())).not.toContain('ambient-one')
-  })
-
   it('publishes the fingerprint only beside the key that reads it', async () => {
     // Every other row would carry a digest nothing looks at, on a log committed to a repository.
     const { provider } = fakeProvider(edited)
@@ -3178,7 +3154,7 @@ describe('a run that asked no worker observed no condition', () => {
 
   it('neither counts toward nor clears a seat condition it never presented a credential to', async () => {
     const { conditionOf, CONDITION_DEFAULTS } = await import('../src/conditions.js')
-    const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
+    const A = fingerprintToken('token-a')
     const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
     const refusal = (minutes: number) => ({
       at: at(minutes), role: 'triage', seat: 'fleet', cures: ['seat:fleet:credential'], tokenFingerprint: A,
@@ -3411,9 +3387,9 @@ describe('a run records what its rate-limit event says of the seat', () => {
     const result = await recorded(streaming([event({ status: 'allowed', utilization: 0.999, unifiedWindows: unified })]))
 
     expect(result.outcome).toBe('produced')
-    const seat = { id: 'fleet-1', reserve: 0.3 }
+    const seat = { id: 'fleet-1', reserve: 0.3, roles: ['dev'], tokenEnv: 'T' }
     const rows = observations() as unknown as Observation[]
-    const next = chooseSeat({ id: 'p', seats: ['fleet-1'] }, [{ seat, unmeasured: true, error: 'no window' }], [],
+    const next = chooseSeat({ seats: [seat], faults: [] }, [{ seat, unmeasured: true, error: 'no window' }], [],
       { name: 'dev' }, boundsForSeats(rows, [], [seat], ARRIVED))
     expect(next.seat).toBeUndefined()
     expect(next.considered[0]).toMatchObject({ verdict: 'holding' })

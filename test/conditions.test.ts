@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  budgetGate, chooseSeat, credentialFingerprint, loadSpend, readAllSeats, renderBudget, renderCredentials,
+  budgetGate, chooseSeat, fingerprintToken, loadSpend, readAllSeats, renderBudget, renderCredentials,
   type OrgBudget, type Seat, type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
 import {
@@ -21,8 +21,8 @@ const MINUTE = 60_000
 const ago = (minutes: number): string => new Date(NOW - minutes * MINUTE).toISOString()
 
 const settings = CONDITION_DEFAULTS
-const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
-const B = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-b' })!
+const A = fingerprintToken('token-a')
+const B = fingerprintToken('token-b')
 
 /** A run row on seat `fleet` for role `web`, carrying `cures`. `refused` below adds a credential. */
 const run = (minutes: number, cures: string[] = [], over: Partial<SpendRecord> = {}): SpendRecord => ({
@@ -51,13 +51,14 @@ describe('a condition is keyed by its cure, and its scope is read off the key', 
   it('says what would cure each kind of key', () => {
     expect(cureFor('role:web:commands')).toContain('`commands`')
     expect(cureFor('role:web:allow')).toContain('`allow`')
-    expect(cureFor('seat:fleet:token')).toContain('token source')
+    expect(cureFor('seat:fleet:token')).toContain('IGOR_SEAT_FLEET')
     expect(cureFor('seat:fleet:credential')).toContain('different credential')
     expect(cureFor('app:web:credential')).toContain('App "web"')
   })
 })
 
 describe('a recurring condition stops its scope', () => {
+  // @scenario stuck-conditions: A first occurrence is not a condition
   it('lets a first occurrence through, because one occurrence is what finds the cure', () => {
     const c = conditionOf([commands(5)], 'role:web:commands', settings, NOW)
     expect(c?.state).toBe('counting')
@@ -93,6 +94,7 @@ describe('a recurring condition stops its scope', () => {
     expect(roleConditions(all, 'docs')).toEqual([])
   })
 
+  // @scenario stuck-conditions: A refused App credential stops at once
   it('opens a refused App credential at once', () => {
     const rows: SpendRecord[] = [
       { at: ago(1), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: 'k1' },
@@ -131,32 +133,36 @@ describe('the decline names the key and what would cure it', () => {
   })
 })
 
-const seat = (id: string, over: Partial<Seat> = {}): Seat => ({ id, reserve: 0, ...over })
+const seat = (id: string, over: Partial<Seat> = {}): Seat => ({ id, reserve: 0, roles: ['web'], tokenEnv: `TOKEN_${id}`, ...over })
 const reading = (id: string, fingerprint?: string): SeatUsage => ({
-  seat: seat(id, { tokenEnv: `TOKEN_${id}` }),
+  seat: seat(id),
   usage: { session: { percentUsed: 10 }, week: { percentUsed: 10 }, perModel: [] },
   ...(fingerprint === undefined ? {} : { fingerprint }),
 })
-const org: OrgBudget = { seats: [seat('fleet'), seat('spare')], pools: [{ id: 'eng', seats: ['fleet', 'spare'] }] }
+const org: OrgBudget = { seats: [seat('fleet'), seat('spare')], faults: [] }
 
 describe('a seat whose credential the provider refuses is passed over', () => {
   const rows = [refused(60), refused(50), refused(40)]
   const atNow = (fingerprint = A, extra: SpendRecord[] = []): Condition[] =>
     conditionsFrom([...rows, ...extra], settings, NOW - 30 * MINUTE, () => fingerprint)
 
+  // @scenario stuck-conditions: A seat's own reading does not overrule the condition
   it('before its headroom is checked, saying the provider refused it', () => {
-    const choice = chooseSeat(org.pools[0]!, [reading('fleet', A), reading('spare', B)], [], { name: 'web' }, new Map(), atNow())
+    const choice = chooseSeat(org, [reading('fleet', A), reading('spare', B)], [], { name: 'web' }, new Map(), atNow())
     expect(choice.seat?.id).toBe('spare')
     expect(choice.considered[0]).toMatchObject({ seat: 'fleet', verdict: 'rejected' })
     expect(choice.considered[0]!.why).toContain('refused this credential')
   })
 
+  // @scenario stuck-conditions: A seat's own reading does not overrule the condition
   it('whatever its reading says, including nothing at all', () => {
     const silent: SeatUsage = { seat: seat('fleet'), error: 'claude exited 1', fingerprint: A }
-    const choice = chooseSeat({ id: 'one', seats: ['fleet'] }, [silent], [], { name: 'web' }, new Map(), atNow())
+    const choice = chooseSeat({ seats: [seat('fleet')], faults: [] }, [silent], [], { name: 'web' }, new Map(), atNow())
     expect(choice.considered[0]?.verdict).toBe('rejected')
   })
 
+  // @scenario stuck-conditions: A role left with no eligible seat follows seat-budget
+  // @scenario seat-budget: A role whose every seat is refused its credential stops
   it('states no hour from a window of a seat held out for its credential', () => {
     // The seat's session is also at 100%, and its reset is not when the seat is back: the
     // credential is what holds it.
@@ -165,15 +171,15 @@ describe('a seat whose credential the provider refuses is passed over', () => {
       usage: { session: { percentUsed: 100, resetsAt: 'Sep 14 at 1pm (UTC)' }, week: { percentUsed: 10 }, perModel: [] },
     }
     const gate = budgetGate(
-      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
-      { name: 'web', seat: 'pool:one' },
+      { seats: [seat('fleet')], faults: [] },
+      { name: 'web' },
       [shut],
       [],
       new Map(),
       new Date(NOW - 30 * MINUTE).toISOString(),
       atNow(),
     )
-    expect(gate.blocked).toBe('rejected')
+    expect(gate.condition?.key).toBe('seat:fleet:credential')
     expect(gate.resetAt).toBeUndefined()
     // And the same where /usage reports no window to the seat, and the session at 100% is a
     // row of the capacity log.
@@ -184,22 +190,22 @@ describe('a seat whose credential the provider refuses is passed over', () => {
     }
     const unmeasured: SeatUsage = { seat: seat('fleet'), error: 'no subscription', unmeasured: true, fingerprint: A }
     const logged = budgetGate(
-      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
-      { name: 'web', seat: 'pool:one' },
+      { seats: [seat('fleet')], faults: [] },
+      { name: 'web' },
       [unmeasured],
       [],
       boundsForSeats([refusal], [], [seat('fleet')], at),
       at,
       atNow(),
     )
-    expect(logged.blocked).toBe('rejected')
+    expect(logged.condition?.key).toBe('seat:fleet:credential')
     expect(logged.resetAt).toBeUndefined()
   })
 
   it('is chosen again as soon as a different credential resolves, with no probe taken', () => {
     const gate = budgetGate(
-      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
-      { name: 'web', seat: 'pool:one' },
+      { seats: [seat('fleet')], faults: [] },
+      { name: 'web' },
       [reading('fleet', B)],
       [],
       new Map(),
@@ -213,8 +219,8 @@ describe('a seat whose credential the provider refuses is passed over', () => {
   it('is chosen as a probe once the cooldown has passed', () => {
     const due = conditionsFrom(rows, settings, NOW, () => A)
     const gate = budgetGate(
-      { seats: [seat('fleet')], pools: [{ id: 'one', seats: ['fleet'] }] },
-      { name: 'web', seat: 'pool:one' },
+      { seats: [seat('fleet')], faults: [] },
+      { name: 'web' },
       [reading('fleet', A)],
       [],
       new Map(),
@@ -228,8 +234,8 @@ describe('a seat whose credential the provider refuses is passed over', () => {
     const due = conditionsFrom(rows, settings, NOW, () => A)
     const unmeasured: SeatUsage = { seat: { ...seat('fleet'), reserve: 0 }, error: 'no subscription', unmeasured: true, fingerprint: A }
     const gate = budgetGate(
-      { seats: [unmeasured.seat], pools: [{ id: 'one', seats: ['fleet'] }] },
-      { name: 'web', seat: 'pool:one' },
+      { seats: [unmeasured.seat], faults: [] },
+      { name: 'web' },
       [unmeasured],
       [],
       new Map(),
@@ -242,7 +248,7 @@ describe('a seat whose credential the provider refuses is passed over', () => {
   it('is held by one mechanism, and a failure of any other kind holds nothing', () => {
     const others = [1, 2, 3, 4].map((n) => run(n, [], { tokenFingerprint: A }))
     const choice = chooseSeat(
-      { id: 'one', seats: ['fleet'] }, [reading('fleet', A)], [], { name: 'web' }, new Map(),
+      { seats: [seat('fleet')], faults: [] }, [reading('fleet', A)], [], { name: 'web' }, new Map(),
       conditionsFrom(others, settings, NOW, () => A),
     )
     expect(choice.seat?.id).toBe('fleet')
@@ -252,6 +258,7 @@ describe('a seat whose credential the provider refuses is passed over', () => {
 describe('the budget report tells a refused credential from an unreadable one', () => {
   const open = conditionsFrom([refused(30), refused(20), refused(10)], settings, NOW, () => A)
 
+  // @scenario stuck-conditions: A stopped seat reads as stopped on its credential
   it('says so once, for the seat, and never calls it unreadable', () => {
     const silent: SeatUsage = { seat: seat('fleet', { tokenEnv: 'T' }), error: 'claude exited 1', fingerprint: A }
     const text = renderBudget([silent], new Map(), [], open)
@@ -259,6 +266,7 @@ describe('the budget report tells a refused credential from an unreadable one', 
     expect(text).not.toContain('credential unreadable')
   })
 
+  // @scenario stuck-conditions: The condition can be inspected without being cleared
   it('prints the credential, the refusals and the next probe, and changes nothing by being read', () => {
     const rows = [refused(30), refused(20), refused(10)]
     const copy = JSON.stringify(rows)
@@ -298,6 +306,15 @@ describe('the refusals reported for a credential include a seat probe\'s', () =>
   })
 })
 
+describe('a condition on the App\'s credential', () => {
+  it('is dropped where nothing resolves for it, though a malformed seat file has the role\'s name', () => {
+    const app: SpendRecord = { at: ago(5), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: A }
+    const file: SpendRecord = { at: ago(5), kind: 'check', key: 'seat:web:file', role: 'web', met: true }
+    expect(conditionsFrom([app, file], settings, NOW, () => A).map((c) => c.key).sort()).toEqual(['app:web:credential', 'seat:web:file'])
+    expect(conditionsFrom([app, file], settings, NOW).map((c) => c.key)).toEqual(['seat:web:file'])
+  })
+})
+
 describe('an open credential condition\'s next test may be a seat probe', () => {
   // Opened 10 minutes ago, so its first cooldown, 15 minutes, ends in 5.
   const rows = [refused(30), refused(20), refused(10)]
@@ -327,8 +344,10 @@ describe('an open credential condition\'s next test may be a seat probe', () => 
   })
 
   // @scenario stuck-conditions: A seat that cannot be probed reports its cooldown
-  it('names the end of the cooldown for a seat that names no token', () => {
-    expect(report([seat('fleet')], rows)).toContain(`One item is let through at ${cooldownEnds}`)
+  // A seat Igor holds no token for is one it cannot probe.
+  it('names the end of the cooldown for a seat whose token does not decrypt', () => {
+    const undecrypted: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:decrypt', role: 'web', met: true }
+    expect(report([named], [...rows, undecrypted])).toContain(`One item is let through at ${cooldownEnds}`)
   })
 
   // @scenario stuck-conditions: An excluded seat reports its cooldown
@@ -362,11 +381,6 @@ describe('reading a seat resolves its credential once and keeps the hash', () =>
       },
     )
     expect(r).toMatchObject({ error: 'claude exited 1', fingerprint: A })
-  })
-
-  it('names the ambient credential for a seat naming no token source', async () => {
-    const [r] = await readAllSeats([seat('fleet')], { ANTHROPIC_API_KEY: 'k' }, async () => 'Current session: 1% used')
-    expect(r?.fingerprint).toBe(credentialFingerprint({ ANTHROPIC_API_KEY: 'k' }))
   })
 })
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import { poolFor, type OrgBudget } from './budget.js'
+import { seatsServing, type OrgBudget } from './budget.js'
 import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
 import { COUNTED_NOT_GRADED } from './conditions.js'
@@ -555,37 +555,38 @@ export function rolesFrom(config: Config): string[] {
 }
 
 /**
- * Refuses a role whose seat nothing declares. An unresolvable name left to run time can only
- * be substituted, and the substitute charges a role written for its own seat to whatever pool
- * is declared first — possibly a person's.
+ * Refuses a role with no seat to spend. Such a role could make no model call, so its Igor would
+ * run and do nothing.
  *
- * No seats declared means budget is not enforced, the same condition `budgetGate` reads, so
- * there is no configuration where one of the two acts and the other does not.
+ * A malformed seat file refuses no role that it may be meant for: that role loads, and hands off
+ * naming the file's condition until somebody fixes it.
  */
-function checkSeat({ role, from }: ResolvedRole, budget: OrgBudget): void {
-  if (budget.seats.length === 0) return
-
-  const declared = [
-    `seats: ${budget.seats.map((s) => s.id).join(', ') || '(none)'}`,
-    `pools: ${budget.pools.map((p) => p.id).join(', ') || '(none)'}`,
-  ]
-
-  // Naming nothing reached the same place a typo did: the first pool declared, whatever that
-  // happens to be. Where budget is enforced at all, which seat a role spends from is not
-  // something to arrive at by omission.
-  if (role.seat === undefined) {
+function checkSeat({ role }: ResolvedRole, budget: OrgBudget): void {
+  // The one seat of `igor run` serves any role.
+  if (budget.local === true) return
+  const { seats, faults, unread } = seatsServing(budget, role)
+  const { seat } = role
+  const lent = (budget.unused ?? []).filter((s) => s.roles.includes(role.name) && (seat === undefined || s.id === seat))
+  if (seats.length + faults.length + unread.length > 0) return
+  if (seat !== undefined && lent.length === 0) {
+    const declared = [...budget.seats, ...(budget.unused ?? [])].map((s) => s.id).sort()
     throw new RoleError(
-      `role "${role.name}" names no seat, and one is required where seats are declared. ` +
-        `Set "seat:" on the role or on a level it inherits from. Declared ${declared.join('; ')}`,
+      declared.includes(seat)
+        ? `role "${role.name}" names seat "${seat}", and seats/${seat}.yaml does not list it. ` +
+            "The seat's holder lists the roles it serves in that file."
+        : `role "${role.name}" names seat "${seat}", which has no seat file. Seats: ${declared.join(', ') || '(none)'}`,
     )
   }
-  if (poolFor(budget, role.seat) !== undefined) return
-
-  const level = from['seat']
+  if (lent.length > 0) {
+    throw new RoleError(
+      `role "${role.name}" is served by no seat this igor serve can use: its seats are lent, and this version of igor ` +
+        'serve has no worker users, so it decrypts no lent seat. Until you install a version that has them, declare a ' +
+        'seat by token_env: docs/deployment.md, "Declaring a seat by hand".',
+    )
+  }
   throw new RoleError(
-    `role "${role.name}" names seat "${role.seat}"` +
-      (level !== undefined && level !== role.name ? `, inherited from ${level}` : '') +
-      `, which is not declared. Declared ${declared.join('; ')}`,
+    `role "${role.name}" is served by no seat. A seat serves a role when its file under seats/ lists the role in ` +
+      '`roles`. With no lender, declare one from your own token: docs/deployment.md, "Declaring a seat by hand".',
   )
 }
 
@@ -632,9 +633,7 @@ function checkClaimingTracker({ role }: ResolvedRole, dir: string): void {
 
 /**
  * Every role an Igor can run as, for a report that covers them all: each role file that loads.
- * The org base is among them where it loads, since nothing stops an Igor running as it. Where
- * seats are declared, a role file loads only if the role names a seat or pool, so an org base
- * that names none is not listed.
+ * A role no seat serves does not load, so the org base, which no seat may list, is never among them.
  *
  * A role file that does not load, for any reason, is left out without an error. The command
  * that runs that role reports it, and a report about seats must still print.
@@ -664,13 +663,30 @@ export function loadRole(config: Config, name: string): ResolvedRole {
   return resolved
 }
 
+/** The seats a role draws on, each with the file that lists it. */
+function drawsOn(budget: OrgBudget, role: Role): string[] {
+  const { seats, faults, unread } = seatsServing(budget, role)
+  const lent = (budget.unused ?? []).filter((s) => s.roles.includes(role.name) && (role.seat === undefined || s.id === role.seat))
+  const lines = [
+    ...seats.map((s) => `${s.id}  [seats/${s.id}.yaml]`),
+    ...lent.map((s) => `${s.id}  [seats/${s.id}.yaml]  not used: it is lent, and this version of igor serve has no worker users`),
+    ...faults.map((f) => `${f.id ?? ''}  [${f.file}]  not used: the file is malformed`),
+    ...unread.map((f) => `?  [${f.file}]  the file is malformed, and may be meant for this role`),
+  ]
+  return (lines.length === 0 ? ['(none)'] : lines).map((line, n) => `${(n === 0 ? 'draws on:' : '').padEnd(15)}${line}`)
+}
+
 /**
  * Renders the effective role with the level each value came from — the point of `explain`.
  *
  * It also says which GitHub App the role acts as and whether `env` holds that App's
  * credentials, naming what is missing. It reads no key and mints no token.
  */
-export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv = process.env): string {
+export function explainRole(
+  { role, from }: ResolvedRole,
+  env: NodeJS.ProcessEnv = process.env,
+  budget: OrgBudget = { seats: [], faults: [] },
+): string {
   const at = (key: string) => (from[key] ? `  [${from[key]}]` : '  [default]')
   const problem = credentialProblem(role.name, env)
   const lines = [
@@ -679,7 +695,8 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     '',
     `github app:    ${role.name}  [the role's name]`,
     `credentials:   ${problem === undefined ? 'in the environment' : problem}`,
-    `seat:          ${role.seat ?? '(none)'}${at('seat')}`,
+    `seat:          ${role.seat ?? '(any that lists the role)'}${at('seat')}`,
+    ...drawsOn(budget, role),
     `allow:         ${role.allow.join(', ') || '(none)'}${at('allow')}`,
     `commands:      ${role.commands.join(', ') || '(none)'}${at('commands')}`,
     `budget_share:  ${role.budgetShare ?? '(unset)'}${at('budget_share')}`,

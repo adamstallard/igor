@@ -3,13 +3,13 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, Tracker } from '../src/adapter.js'
 import type { Seat, SeatUsage } from '../src/budget.js'
-import type { Config } from '../src/config.js'
 import type { RunOptions } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { blobSha, type ChangedFile, type MergeState, type TreeProvider } from '../src/worktree.js'
 import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import { shouldDefer } from '../src/deferred.js'
 import { TestClock } from './clock.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** What a condition's stop does to a run already under way, from the log to the item and the host. */
@@ -83,26 +83,23 @@ vi.mock('../src/gh.js', async (load) => {
   },
 }})
 const { GitHubCodeHost } = await import('../src/github-adapter.js')
-const { catchUpItem, runItem } = await import('../src/loop.js')
+const { catchUpItem, runItem } = await import('./seated.js')
 const { NO_PROBE, working } = await import('../src/probe.js')
 const { wire } = await import('../src/wiring.js')
 
 let clock: TestClock
 beforeEach(() => {
+  vi.stubEnv('IGOR_SEAT_FLEET', 'fleet-token')
   clock = new TestClock(Date.UTC(2030, 0, 2, 12))
   Object.assign(state, { rows: [], reads: [], now: clock.now, unread: false, slowly: async () => {} })
   Object.assign(github, { writes: [], onWrite: () => {}, branches: new Map(), shas: new Map(), dated: true, bodies: [], heads: [], closed: 0, pushes: 0 })
 })
 
 const draftRole = {
-  name: 'web', seat: 'pool:eng', sources: [], lane: {}, instructions: [], reviewers: ['bob'],
+  name: 'web', sources: [], lane: {}, instructions: [], reviewers: ['bob'],
   allow: ['comment', 'draft-pr'], commands: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10,
 } as unknown as Role
-const config = {
-  destination: '/nowhere', experts: [],
-  budget: { seats: [{ id: 'fleet', reserve: 0 }], pools: [{ id: 'eng', seats: ['fleet'] }] },
-  conditions: CONDITION_DEFAULTS,
-} as unknown as Config
+const config = () => seatedConfig([{ id: 'fleet', reserve: 0, roles: ['web'] }])
 const item = {
   id: 'github:o/r#1', tracker: 'github', repo: 'o/r', native: '1', url: 'u1', title: 'A bug', body: '',
   author: 'alice', state: 'open', labels: [], assignees: [], holders: [], paths: [],
@@ -170,7 +167,7 @@ async function work(options: Options = {}) {
     }),
   }
   const out = { say: () => {}, warn: (line: string) => void warned.push(line) }
-  const w = await wire(config, role, 'o/state', out, { root: tempDir('igor-ended-sweep-') }, clock)
+  const w = await wire(config(), role, 'o/state', out, { root: tempDir('igor-ended-sweep-') }, clock)
   const taken = options.probes === undefined ? NO_PROBE : (await w.take(options.probes, item.id))!
   const codeHost = new GitHubCodeHost({}, clock)
   const how: RunOptions = {
@@ -293,7 +290,7 @@ describe('a run under way when a condition stops its scope', () => {
     expect(runRow()).toMatchObject({ stopped: true, probes: [probe()!['id']] })
     // Once the seat takes items again, the role's condition waits only for another probe item.
     state.rows = state.rows.filter((r) => !String(r['id']).startsWith(SEAT))
-    const w = await wire(config, draftRole, 'o/state', undefined, { root: tempDir('igor-ended-sweep-') }, clock)
+    const w = await wire(config(), draftRole, 'o/state', undefined, { root: tempDir('igor-ended-sweep-') }, clock)
     expect((await w.gate('github:o/r#2')).probes).toEqual([ROLE])
     await clock.until(w.settleProbes())
     expect(state.rows.filter((r) => r['kind'] === 'judgement')).toEqual([])

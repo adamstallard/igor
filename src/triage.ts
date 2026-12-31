@@ -132,14 +132,14 @@ export type TriageRunner = (
   system: string,
   prompt: string,
   model: string,
-  env?: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv,
 ) => Promise<TriageResponse>
 
 function runClaude(
   system: string,
   prompt: string,
   model: string,
-  env?: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv,
 ): Promise<TriageResponse> {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -160,8 +160,8 @@ function runClaude(
         '--exclude-dynamic-system-prompt-sections',
       ],
       // Written out by the caller rather than inherited, same as the worker: triage spends
-      // whichever seat the budget gate chose, not whatever login is ambient on the machine.
-      { stdio: ['ignore', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) },
+      // whichever seat the budget gate chose, never a login the machine holds.
+      { stdio: ['ignore', 'pipe', 'pipe'], env },
     )
     // A StringDecoder on each pipe, so a multi-byte character split across chunks arrives whole.
     // Decoded per chunk it becomes replacement characters and nothing fails: the envelope still
@@ -240,8 +240,9 @@ export interface TriageBatch {
 export async function triageBatch(
   candidates: readonly Candidate[],
   system: string,
-  model: string = TRIAGE_MODEL,
-  env?: NodeJS.ProcessEnv,
+  model: string,
+  /** The call's whole environment, holding the chosen seat's token. `workerEnv` makes it. */
+  env: NodeJS.ProcessEnv,
   run: TriageRunner = runClaude,
 ): Promise<TriageBatch> {
   const results: { candidate: Candidate; verdict: Verdict }[] = []

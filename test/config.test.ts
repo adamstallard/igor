@@ -7,7 +7,7 @@ const somewhere = () => tempDir('igor-config-')
 describe('the config file refuses a key nobody reads', () => {
   it('names the offending key and the ones it accepts', () => {
     expect(() => resolveConfig({ destination: '.', reviewer: ['alice'] }, somewhere())).toThrow(
-      /config names "reviewer", which is not a config key: destination, reviewers, experts, publicStore, budget/,
+      /config names "reviewer", which is not a config key: destination, reviewers, experts, publicStore, seatKey, conditions/,
     )
   })
 
@@ -24,11 +24,11 @@ describe('the config file refuses a key nobody reads', () => {
         reviewers: ['alice'],
         experts: ['alice'],
         publicStore: true,
-        budget: { seats: [{ id: 'adam', owner: 'alice', reserve: 0.5 }] },
+        seatKey: '/etc/igor/seat.key',
       },
       somewhere(),
     )
-    expect(config.budget.seats.map((s) => s.id)).toEqual(['adam'])
+    expect(config.seatKey).toBe('/etc/igor/seat.key')
     expect(config.publicStore).toBe(true)
   })
 })

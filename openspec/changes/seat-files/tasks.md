@@ -35,12 +35,12 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 2. Seats from files
 
-- [ ] 2.1 `src/budget.ts`: replace `parseOrgBudget` with a reader of `<destination>/seats/*.yaml`
+- [x] 2.1 `src/budget.ts`: replace `parseOrgBudget` with a reader of `<destination>/seats/*.yaml`
       that returns the seats, each with its `roles`. The id is the filename; the keys are those
       the requirement lists, refused by `keyCheck` in the shape every other level uses. `Pool`,
       `OrgBudget.pools`, `POOL_KEYS`, `BUDGET_KEYS` and `requireList`'s pool use go, and so do the
       `dedicated` key and the `Seat.dedicated` field
-- [ ] 2.2 Refusals, worded so:
+- [x] 2.2 Refusals, worded so:
 
       ```
       seats/<file>: the filename is the seat's id, so a seat file does not declare `id`
@@ -51,7 +51,7 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml lists "<role>", the org base, which is not a role a seat serves. Roles: <names>
       ```
 
-- [ ] 2.2a A seat file that a refusal of 2.2 or 3.2 names, or whose YAML does not parse, is
+- [x] 2.2a A seat file that a refusal of 2.2 or 3.2 names, or whose YAML does not parse, is
       malformed and takes only its own seat out (proposal, decisions 67 and 72; *A malformed seat
       file takes only its own seat out*). The configuration loads; the seat is ineligible and
       skipped by #143's probe, under the read-cleared condition `seat:<id>:file`, which a later
@@ -78,16 +78,16 @@ contradicts it, and then `design.md` records the measurement.
       stale process does not reopen a malformed file's condition* applies to it. Tests: the scenarios of *A malformed seat file takes only its own seat out*, of
       *A stale process does not reopen a malformed file's condition* and of *Removing a broken seat file clears its condition*, except the one on
       `seat:<id>:decrypt`, which task 3.9 tests
-- [ ] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
+- [x] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
       lore checkout is refused at load, worded so:
 
       ```
       seatKey <path> is inside the lore repository. The private key must live outside it: a file inside the repository can be committed, and everyone who can read the repository could then read the key.
       ```
-- [ ] 2.4 `Config.budget` is filled from the seat files at load, so callers of `config.budget` keep
+- [x] 2.4 `Config.budget` is filled from the seat files at load, so callers of `config.budget` keep
       working
-- [ ] 2.5 Tests in `test/config.test.ts` and `test/budget.test.ts`: each scenario of *A seat is a
+- [x] 2.5 Tests in `test/config.test.ts` and `test/budget.test.ts`: each scenario of *A seat is a
       file under `seats/`, and its filename is its id*, *A malformed seat file takes only its own
       seat out*, *A malformed seat file's condition quotes nothing from it*, *A malformed file
       whose roles are all known still serves them*, *A role a malformed
@@ -98,10 +98,10 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 3. The token: ciphertext in the file, or the seat's own variable
 
-- [ ] 3.1 `TokenSource` becomes `encryptedToken` or `tokenEnv`. `resolveToken` loses the
+- [x] 3.1 `TokenSource` becomes `encryptedToken` or `tokenEnv`. `resolveToken` loses the
       `tokenFile` and `tokenCommand` branches, and `runTokenCommand` and
       `TOKEN_COMMAND_TIMEOUT_MS` go
-- [ ] 3.2 Refusals, worded so. The last fails the configuration at load; each other takes its
+- [x] 3.2 Refusals, worded so. The last fails the configuration at load; each other takes its
       seat out (2.2a):
 
       ```
@@ -114,7 +114,7 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml: encrypted_token is not an age ciphertext. If it is a token, it is now in this repository's history: revoke it at Anthropic, then run `igor seat add <id>` with a new one.
       ```
 
-- [ ] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names at
+- [x] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names at
       start and when `seatKey`'s path changes, and hold its identity in memory. Decrypt each seat's
       `encryptedToken` with that identity on each lore read, and hold the plaintext in memory until the
       next one; `resolveToken` returns the held value and never decrypts. This change's `igor serve`
@@ -143,12 +143,14 @@ contradicts it, and then `design.md` records the measurement.
       replaces every credential the Igor knows* says, even once the process no longer uses the
       seat the token belongs to. Test: a seat token quoted in an error message
       that the state branch records has the literal text `[redacted]` in its place there.
+      This task waits for #217, which builds `rememberSecret`.
 - [ ] 3.3b Register the `age` identity that `seatKey` names with credential redaction (proposal,
       decision 77). The key file is read at start and when `seatKey`'s path changes (3.3); at
       each such read, pass each `AGE-SECRET-KEY-1…` line of the file, trimmed, to `rememberSecret`. Test: the identity
       quoted in an error message that the state branch records has the literal text `[redacted]`
       in its place there.
-- [ ] 3.4 Decryption failures report the seat unreadable, worded so, after the existing `seat
+      This task waits for #217, which builds `rememberSecret`.
+- [x] 3.4 Decryption failures report the seat unreadable, worded so, after the existing `seat
       "<id>"` subject:
 
       ```
@@ -160,26 +162,26 @@ contradicts it, and then `design.md` records the measurement.
       carries an encrypted token with no seat id before it. Its holder re-encrypts it with `igor seat add <id>`.
       ```
 
-- [ ] 3.5 #101's credential digest is taken of the decrypted token, without the seat id before it.
+- [x] 3.5 #101's credential digest is taken of the decrypted token, without the seat id before it.
       Test: the same token encrypted twice yields one digest
-- [ ] 3.6 Tests: each scenario of *A seat file names its token only by ciphertext or its own
+- [x] 3.6 Tests: each scenario of *A seat file names its token only by ciphertext or its own
       variable*, *A seat's `token_env` is fixed by its id*, *A `token_env` that may be a token is
       not repeated*, *A seat's token travels as ciphertext in its file*, and every requirement that stands in the `seat-budget` delta from *A plain token in a
       seat file fails the configuration* to *A command a person runs checks seat files without a
       lore read*; the plaintext appears in
       no record, transcript or handoff; the existing `token_file` and `token_command` tests in
       `test/budget.test.ts` are removed with the code they test
-- [ ] 3.7 `src/execute.ts`'s worker environment: a lent seat's worker gets the plaintext held
+- [x] 3.7 `src/execute.ts`'s worker environment: a lent seat's worker gets the plaintext held
       from the last read of the seat files, per the `task-execution` delta. Test: with the key
       file made unreadable after start, a worker on a seat decrypted at start still gets its
       token, and no decryption runs at spawn. The file and command cases and their tests go
-- [ ] 3.7a A decrypted token is held in memory only and reaches a worker only through its
+- [x] 3.7a A decrypted token is held in memory only and reaches a worker only through its
       environment (*A decrypted seat token never touches the server's disk*). Test: a run with a
       seat whose token is a known test value, then a search of every log, transcript, handoff,
       condition report and file on the state branch that the run wrote, and of the argument
       lists of processes Igor started, finds the value nowhere; a forced spawn failure and a
       forced crash print the seat's id and not the value
-- [ ] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
+- [x] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
       `IGOR_RUN_TOKEN`'s value and whose id is `_run-` and that token's hash, the one 3.5 takes, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
       needs to list the role. At start Igor prints, worded so:
 
@@ -199,7 +201,7 @@ contradicts it, and then `design.md` records the measurement.
       Tests: the scenarios of *`igor run` spends its own token as an implicit local seat*, *The
       implicit seat of `igor run` has an id for each token* and
       *A lent seat is decrypted only where the worker has a user of its own*
-- [ ] 3.8a Where the configuration names a `seatKey` and `igor run` can read the file at that
+- [x] 3.8a Where the configuration names a `seatKey` and `igor run` can read the file at that
       path, `igor run` refuses to start before any model call (proposal, decision 65), worded so:
 
       ```
@@ -207,7 +209,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       Test: *`igor run` refuses where it can read the server's key*
-- [ ] 3.8b `igor serve` decrypts no seat's `encrypted_token`, and neither draws on nor probes a
+- [x] 3.8b `igor serve` decrypts no seat's `encrypted_token`, and neither draws on nor probes a
       lent seat, raising no condition for it, while its code has no worker users (#175's
       `task-execution`; proposal, decision 78). Test that such a `serve` decrypts no lent seat; the spec carries no scenario for this interim state (`design.md`, *Settled by the agents*), so the test carries no spec-trace `@scenario` tag. Such a seat serves no role there: a role whose only seats are lent is
       refused at load, and `igor budget` shows the seat as not used, saying this `serve` has no
@@ -215,7 +217,7 @@ contradicts it, and then `design.md` records the measurement.
       Task 8.4a lifts this guard with #175's build. Until #175's code lands, no `serve` decrypts
       a seat, so the tests of decryption under `serve`, such as task 3.9's, stand in a fake
       worker-user setup for #175's, passed to the code under test.
-- [ ] 3.9 A seat whose file Igor fails to decrypt, for any reason, on a lore read, opens a condition on the seat, and a later read that decrypts it
+- [x] 3.9 A seat whose file Igor fails to decrypt, for any reason, on a lore read, opens a condition on the seat, and a later read that decrypts it
       clears the condition, as does a lore read whose commit lacks the file
       (*Removing a broken seat file clears its condition*). The seat is ineligible, #143's probe skips it,
       and its condition stops no role: a role with no other
@@ -245,21 +247,21 @@ contradicts it, and then `design.md` records the measurement.
       that decrypts the file. Its test writes ciphertext the key decrypts into the checkout's seat
       file, then calls 3.3's lore-read function again
 
-- [ ] 3.9a Where the gate would choose a lent seat for which the process holds no plaintext,
+- [x] 3.9a Where the gate would choose a lent seat for which the process holds no plaintext,
       because another process's passing read cleared the condition this process's read opened,
       the process first reads that seat's file again, not as a lore read, from the commit it last applied
       (proposal, decisions 60 and 71), at most once a cycle. A pass gives it the plaintext; a
       failure passes the seat over for this process only and appends no condition row. Test: *A process with no token for an
       eligible seat reads its file first*
 
-- [ ] 3.9b *A failing process does not reopen a condition another cleared*: the process keeps in
+- [x] 3.9b *A failing process does not reopen a condition another cleared*: the process keeps in
       memory, for each seat, whether its last lore read failed to decrypt the file. When another
       process's lore read clears the condition, by decrypting the file or by finding it removed, a
       process that could not decrypt the file at its last lore read before then does not reopen the
       condition until a lore read of its own decrypts the file or finds it removed. A failure after
       that opens the condition. Tests: the requirement's three scenarios
 
-- [ ] 3.10 No model call Igor makes, under `igor serve` or `igor run`, is given a stored Claude
+- [x] 3.10 No model call Igor makes, under `igor serve` or `igor run`, is given a stored Claude
       login in place of a seat's token (proposal, decision 36; *A spend with no seat behind it is
       not made*).
       Triage, worker runs and probes each carry the chosen seat's token, and where the gate names
@@ -270,7 +272,7 @@ contradicts it, and then `design.md` records the measurement.
       that removes a stored login from a worker's home is #174's and #175's. Task 3.12 confirms that
       under `igor serve` no stored login exists. Under `igor run`, #174's task 0.3 found that Claude Code uses
       the token in the environment even beside a stored login (proposal, decision 45)
-- [ ] 3.11 #143's probe skips a seat whose condition `seat:<id>:decrypt` or `seat:<id>:file` is
+- [x] 3.11 #143's probe skips a seat whose condition `seat:<id>:decrypt` or `seat:<id>:file` is
       open, `igor run` makes no seat probe, and a probe's environment carries the user info of the
       host's proxy URL (proposal, decisions 41 and 80). Tests: the scenarios of *`igor run` probes
       no seat*, *A seat whose file Igor cannot use is not probed* and *A seat probe carries the
@@ -281,7 +283,7 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 4. Which seats a role draws on
 
-- [ ] 4.1 `src/role.ts` `checkSeat` (`:531`): a role's seats are the seat files listing it;
+- [x] 4.1 `src/role.ts` `checkSeat` (`:531`): a role's seats are the seat files listing it;
       `seat:` narrows to one, which must list the role. Refusals, worded so:
 
       ```
@@ -291,22 +293,22 @@ contradicts it, and then `design.md` records the measurement.
       role "<role>" is served by no seat this igor serve can use: its seats are lent, and this version of igor serve has no worker users, so it decrypts no lent seat. Until you install a version that has them, declare a seat by token_env: docs/deployment.md, "Declaring a seat by hand".
       ```
 
-- [ ] 4.2 `poolFor` is replaced by a function returning the seats serving a role, and `budgetGate`
+- [x] 4.2 `poolFor` is replaced by a function returning the seats serving a role, and `budgetGate`
       (`src/budget.ts:1024`) uses it. The fallback to `org.pools[0]` (`:1042`) goes
-- [ ] 4.3 `igor role explain` shows the seats a role draws on, each with the file that lists it
-- [ ] 4.4 Tests: each scenario of *A role's seats are the seats whose files list it* and *A role no
+- [x] 4.3 `igor role explain` shows the seats a role draws on, each with the file that lists it
+- [x] 4.4 Tests: each scenario of *A role's seats are the seats whose files list it* and *A role no
       seat file serves is refused at load*
 
 ## 5. Choosing a seat by headroom
 
-- [ ] 5.1 `chooseSeat` (`src/budget.ts:732`): compute eligibility with the existing rules, then
+- [x] 5.1 `chooseSeat` (`src/budget.ts:732`): compute eligibility with the existing rules, then
       rank by headroom, the soonest week reset, then id, as *A role draws on the seat with the most
       headroom* states, with headroom as *A seat's headroom covers only the windows it has* defines
       it. Rewrite `chooseSeat`'s doc comment to describe ranking instead of pool order
-- [ ] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
+- [x] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
       user-facing "pool" in `src/budget.ts`, `src/handoff.ts` and `src/triage.ts` becomes "the
       seats serving role "<role>"", or "the role's seats" where the role is already named
-- [ ] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won:
+- [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won:
 
       ```
       <seat> has <n> points of headroom, the most of the seats serving <role> (next: <seat2>, <m>)
@@ -316,7 +318,7 @@ contradicts it, and then `design.md` records the measurement.
       <seat> and <seat2> both have <n> points of headroom, and neither's week is known to reset sooner; <seat> comes first by id
       ```
 
-- [ ] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat stops
+- [x] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat stops
       only on conditions no read clears* and *A handoff with every seat under a condition is a
       condition handoff*. The pool-order tests in `test/budget.test.ts`
       ('pool order is the allocation mechanism' and the tests #143's task 7.8 names) are rewritten
@@ -590,8 +592,8 @@ then the lender guide, and ends with a working seat. Every key and token the flo
 where it is created, where it lives, who can read it, how it is rotated, and what to do if it
 leaks.
 
-- [ ] 9.1 `deploy/igor.service`: the `LoadCredential=` example and its comment go
-- [ ] 9.2 `deploy/env.example`: the `LoadCredential=` and `token_file` paragraph goes. The seat
+- [x] 9.1 `deploy/igor.service`: the `LoadCredential=` example and its comment go
+- [x] 9.2 `deploy/env.example`: the `LoadCredential=` and `token_file` paragraph goes. The seat
       variable paragraph says the name is fixed and when to use one:
 
       ```
@@ -988,16 +990,16 @@ leaks.
 #101 is in force before this change is built. The `stuck-conditions` delta here modifies three of
 its requirements and adds requirements that except four others. Build each against #101's code:
 
-- [ ] 11.1 *A seat's refused credential is a condition on that seat*: the hash is of the decrypted
+- [x] 11.1 *A seat's refused credential is a condition on that seat*: the hash is of the decrypted
       token of a lent seat, never the ciphertext, and the ambient-credential case goes, since
       every seat file names a token source. Test: the same token encrypted twice leaves an open
       condition open
-- [ ] 11.2 *Reporting tells a refused credential from an unreadable one, and clears nothing*: the
+- [x] 11.2 *Reporting tells a refused credential from an unreadable one, and clears nothing*: the
       report's remedy for an unreadable seat names the seat's `IGOR_SEAT_<ID>` variable or the
       private key file that `seatKey` names, or says to have the lender lend the seat again; *A
       decryption condition's report names the cure, not the lender* says which fault gets which. It
       never names a token file path
-- [ ] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is taken
+- [x] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is taken
       out of every role's choice. An unset `token_env` variable alone takes no seat out: #143's *A
       seat whose token is missing is reported unreadable* still judges that seat by its recorded
       usage. A role stops where every seat
@@ -1010,7 +1012,7 @@ its requirements and adds requirements that except four others. Build each again
       file no longer decrypts names both* of *A seat refused
       and unreadable at once is reported as both*
 
-- [ ] 11.4 *A condition that recurs stops the affected scope from taking new work*, in the
+- [x] 11.4 *A condition that recurs stops the affected scope from taking new work*, in the
       exception to recurrence it states: a seat file Igor fails to decrypt opens the seat's
       condition on its first occurrence, and a later read
       that decrypts the file clears it, as does its removal under `seat-budget`'s *Removing a broken seat file clears its condition*, with no cooldown and no probe item (proposal, decision
@@ -1021,7 +1023,7 @@ its requirements and adds requirements that except four others. Build each again
       opens it; with a count of three, the third failed read in a row opens it and the first two
       do not; a good read clears it; no probe item is ever taken for it; it stops no scope by
       itself; and the scenario of *A read-cleared condition's count is fixed by its rule*
-- [ ] 11.5 *A read-cleared condition opens on a failing read and clears on a passing one*: a read-cleared
+- [x] 11.5 *A read-cleared condition opens on a failing read and clears on a passing one*: a read-cleared
       condition takes no probe item and waits for no cooldown; it clears only on a passing
       read, or on the reads the rule using it names instead (*A rule may name the reads that clear its
       read-cleared condition*; proposal, decision 38). Tests: the scenarios *A passing read clears it,

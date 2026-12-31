@@ -38,6 +38,7 @@ vi.mock('../src/github-adapter.js', async (a) => {
 describe('igor run, a cycle whose only finding is a waiting item', () => {
   it('posts the waiting notice', async () => {
     process.argv = ['node', 'igor', 'run', 'frontend']
+    vi.stubEnv('IGOR_RUN_TOKEN', 'run-token')
     const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     await import('../src/cli.js')
     await new Promise((r) => setTimeout(r, 200))

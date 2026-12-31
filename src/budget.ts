@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
-import { stops, type Condition } from './conditions.js'
-import { keyCheck } from './keys.js'
+import { decryptKey, describeCondition, fileKey, FILENAME_KEY, isReadCleared, stops, type Condition } from './conditions.js'
 import { resolveRecentReset } from './reset.js'
+import { isLogin, type SeatFault, type SeatFile } from './seat-file.js'
+import { RUN_TOKEN, runSeatId } from './seat-token.js'
 
 /**
- * Seats, pools, and what an Igor is allowed to spend.
+ * Seats, and what an Igor is allowed to spend.
  *
  * How much of a seat is gone is answered in one of two ways, and which one a seat gets depends
  * on its credential.
@@ -19,9 +19,9 @@ import { resolveRecentReset } from './reset.js'
  *
  * A `setup-token` credential resolves no subscription, so the provider reports no percentages
  * to it at all. Such a seat is judged on the readings the capacity log holds, each a percent of
- * the limit as well: the gate reads no log itself, and is handed the newest unreset one in
- * `SeatBounds`. Dollars
- * apportion a shared seat between roles and decide nothing else.
+ * the limit as well. The gate reads no log itself: `SeatBounds` hands it the newest reading of
+ * each window that has not reset since. Dollars apportion a shared seat between roles and decide
+ * nothing else.
  */
 
 export class BudgetError extends Error {}
@@ -30,11 +30,10 @@ export class BudgetError extends Error {}
  * A seat whose credential authenticates locally and carries no subscription, so no window will
  * ever be reported against it however often it is asked.
  *
- * This is the one unreadable seat that is judged on the log's readings. Every other way the
- * live `/usage` call fails means the seat could not be asked at all, such as an unset token or
- * a `claude` that is not on the path. Were a seat that could not be asked judged on the log,
- * the gate would choose it, and an Igor would claim an item with it every cycle and fail. Those
- * seats stay passed over.
+ * Such a seat is judged on the log's readings, and so is one whose token variable is unset or
+ * empty (`SeatUsage.tokenless`). Where the live `/usage` call fails in any other way, such as a
+ * `claude` that is not on the path, the seat is passed over. Were it judged on the log, the gate
+ * would choose it, and an Igor would claim an item with it every cycle and fail.
  *
  * What this does **not** separate is a valid `setup-token` from a revoked one. For a
  * `setup-token`, neither `/usage` nor `claude auth status` asks the provider anything, so both
@@ -47,109 +46,40 @@ export class SeatUnmeasurableError extends BudgetError {}
 export const EXECUTIONS_PATH = 'executions.ndjson'
 
 /**
- * Where a seat's token comes from — a name, a path, or a command, never the value, so nothing
- * carrying this ever holds the credential itself. At most one is ever set: `parseOrgBudget`
- * rejects a seat naming more than one, and none named means "read through whatever login is
- * ambient," unchanged from before these existed.
+ * Where a seat's token comes from: the variable that holds it, or its file's ciphertext. No field
+ * holds a decrypted token, so printing or serialising a seat never shows one.
  */
 export interface TokenSource {
   /** Environment variable holding the token, from `claude setup-token`. */
   tokenEnv?: string
-  /** Path to a file holding the token — a decrypted `LoadCredential=`, for instance. */
-  tokenFile?: string
-  /** Command whose stdout is the token — `pass show ...`, `op read ...`, and the like. */
-  tokenCommand?: string
+  /** The token as a lent seat's file carries it, encrypted. */
+  encryptedToken?: string
+  /**
+   * The token Igor decrypted from the ciphertext the last time it read the seat's file. Throws,
+   * saying why, where that read could not decrypt it. Absent where Igor decrypts no lent seat.
+   */
+  held?: () => string
 }
 
-export interface Seat extends TokenSource {
-  id: string
-  /** Who can read this seat's usage, and whose capacity the reserve protects. */
-  owner?: string
-  /** No person uses a dedicated seat: only Igors spend it. It may declare a reserve like any
-   *  other seat, which holds part of it back from every Igor. */
-  dedicated?: boolean
-  /** How much of the seat Igors leave unspent, as a fraction from 0 to 1 of the share of the
-   *  window still ahead of its reset. `lineFor` turns it into the window's line. A seat that
-   *  declares none has 0. */
-  reserve: number
-}
+export interface Seat extends SeatFile, TokenSource {}
 
 /**
- * How long a `token_command` may run before it is treated as failed. Provisional: no real
- * secret-store command has been timed. Long enough for a network round trip to a vault, short
- * enough that a command left waiting on an interactive prompt — `pass`/`gpg` with no TTY under
- * a service, `op read` wanting a fresh sign-in — fails rather than hanging `igor budget` or a
- * worker spawn forever.
- */
-export const TOKEN_COMMAND_TIMEOUT_MS = 10_000
-
-/** Runs a `token_command` and takes its trimmed stdout — what `pass`, `op read`, and
- *  `security find-generic-password` need, without a wrapper. */
-function runTokenCommand(command: string, timeoutMs: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'], timeout: timeoutMs })
-    // Text, not raw chunks: a multi-byte character the pipe splits in two decodes to replacement
-    // characters, and a secret or a failure message comes back wrong without anything failing.
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    let out = ''
-    let err = ''
-    child.stdout.on('data', (c) => (out += c))
-    child.stderr.on('data', (c) => (err += c))
-    child.on('error', reject)
-    child.on('close', (code, signal) => {
-      // A signal here is `timeout` reaching for `killSignal`: nothing else in this function
-      // sends the child one.
-      if (signal !== null) return reject(new Error(`timed out after ${timeoutMs / 1000}s`))
-      if (code !== 0) return reject(new Error(err.trim() || `exited ${code}`))
-      resolve(out.trim())
-    })
-  })
-}
-
-/**
- * Reads the token a source names, whichever of the three it is. Undefined when it names none.
+ * The token a source gives. It never decrypts: a lent seat's token is the one already held.
  *
- * Throws a message meant to follow a subject a caller supplies — `seat "x"` or `the chosen
- * seat` — so `readUsage` and `workerEnv` keep their own wording around one resolution.
+ * Throws a message meant to follow a subject a caller supplies, such as `seat "x"`, so
+ * `readUsage` and `workerEnv` keep their own wording around one resolution.
  */
-export async function resolveToken(
-  source: TokenSource,
-  env: NodeJS.ProcessEnv,
-  commandTimeoutMs = TOKEN_COMMAND_TIMEOUT_MS,
-): Promise<string | undefined> {
-  if (source.tokenEnv !== undefined) {
-    const token = env[source.tokenEnv]
-    if (token === undefined || token === '') {
-      throw new Error(
-        `reads its token from ${source.tokenEnv}, which is not set. ` +
-          `Run \`claude setup-token\` signed in as that seat and export it.`,
-      )
-    }
-    return token
+export function resolveToken(source: TokenSource, env: NodeJS.ProcessEnv): string {
+  if (source.held !== undefined) return source.held()
+  if (source.tokenEnv === undefined) throw new Error('carries an encrypted token, and nothing has decrypted it')
+  const token = env[source.tokenEnv]
+  if (token === undefined || token === '') {
+    throw new Error(
+      `reads its token from ${source.tokenEnv}, which is ${token === undefined ? 'not set' : 'empty'}. ` +
+        `Run \`claude setup-token\` signed in as that seat and export it.`,
+    )
   }
-  if (source.tokenFile !== undefined) {
-    let text: string
-    try {
-      text = await readFile(source.tokenFile, 'utf8')
-    } catch (e) {
-      throw new Error(`reads its token from ${source.tokenFile}, which could not be read: ${(e as Error).message}`)
-    }
-    const token = text.trim()
-    if (token === '') throw new Error(`reads its token from ${source.tokenFile}, which is empty`)
-    return token
-  }
-  if (source.tokenCommand !== undefined) {
-    let token: string
-    try {
-      token = await runTokenCommand(source.tokenCommand, commandTimeoutMs)
-    } catch (e) {
-      throw new Error(`reads its token by running \`${source.tokenCommand}\`, which failed: ${(e as Error).message}`)
-    }
-    if (token === '') throw new Error(`reads its token by running \`${source.tokenCommand}\`, which printed nothing`)
-    return token
-  }
-  return undefined
+  return token
 }
 
 /**
@@ -166,24 +96,8 @@ export function fingerprintToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex')
 }
 
-/** The variables a worker authenticates with: a seat's token goes in the first. */
-export const AMBIENT_TOKENS = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'] as const
-
-/**
- * The credential an environment carries, hashed, or nothing where it carries none.
- *
- * `execute` asks it of the environment it built for a worker, and `readAllSeats` of the one a
- * worker on that seat would get, so both hash the same thing: a seat's token as
- * `CLAUDE_CODE_OAUTH_TOKEN`, or the ambient pair a seat naming no source forwards. Over the whole
- * set rather than whichever variable the provider prefers, so replacing either reads as a new
- * credential. A signed-in `~/.claude` under the forwarded `HOME` is in no variable, so nothing
- * names it and no refusal can be held against it.
- */
-export function credentialFingerprint(env: NodeJS.ProcessEnv): string | undefined {
-  const held = AMBIENT_TOKENS.filter((name) => env[name] !== undefined && env[name] !== '')
-  if (held.length === 0) return undefined
-  return fingerprintToken(held.map((name) => `${name}=${env[name] ?? ''}`).join('\n'))
-}
+/** The variables Claude Code takes a credential from. A seat's token goes in the first. */
+export const CREDENTIAL_VARIABLES = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'] as const
 
 /**
  * The key a run mints where the provider refused the seat's credential outright.
@@ -195,15 +109,70 @@ export function credentialCure(seat: string): string {
   return `seat:${seat}:credential`
 }
 
-/** Ordered. The order is the allocation mechanism: dedicated capacity drains first. */
-export interface Pool {
-  id: string
-  seats: string[]
-}
-
+/** The seats an Igor may spend, and what is wrong with each malformed seat file. */
 export interface OrgBudget {
   seats: Seat[]
-  pools: Pool[]
+  /** Seat files that are malformed. No role draws on their seats. */
+  faults: SeatFault[]
+  /** Lent seats this Igor decrypts no token for, because its workers have no user of their own. */
+  unused?: Seat[]
+  /** Set under `igor run`, whose one seat serves whatever role it runs, with no reserve held back. */
+  local?: true
+}
+
+/** Whether `igor serve` runs each worker as a user of its own, who cannot read the seat key. */
+export const WORKER_USERS = false
+
+/**
+ * The seats an Igor may use. Where its workers run as its own user, lent seats are left out: such a
+ * worker could read the seat key, and with it every lent token.
+ */
+export function usableSeats(budget: OrgBudget, workerUsers: boolean = WORKER_USERS): OrgBudget {
+  if (workerUsers) return budget
+  return {
+    ...budget,
+    seats: budget.seats.filter((s) => s.encryptedToken === undefined),
+    unused: [...(budget.unused ?? []), ...budget.seats.filter((s) => s.encryptedToken !== undefined)],
+  }
+}
+
+/** The budget of `igor run`: one seat with no file, whose token is `IGOR_RUN_TOKEN`. */
+export function localBudget(env: NodeJS.ProcessEnv): OrgBudget {
+  const token = env[RUN_TOKEN]
+  if (token === undefined || token === '') {
+    throw new BudgetError(
+      `igor run needs a Claude token in ${RUN_TOKEN}. It spends that token and no other. To create one:\n` +
+        '  1. In another terminal, run: claude setup-token\n' +
+        '  2. Sign in with the Claude account whose subscription igor run should spend.\n' +
+        `  3. Copy the token it prints, set ${RUN_TOKEN} to it, and run igor run again.`,
+    )
+  }
+  return { seats: [{ id: runSeatId(fingerprintToken(token)), reserve: 0, roles: [], tokenEnv: RUN_TOKEN }], faults: [], local: true }
+}
+
+/** What serves a role: the seats it may draw on, and the malformed files that keep seats from it. */
+export interface Serving {
+  seats: Seat[]
+  /** Malformed files of seats that serve the role. */
+  faults: SeatFault[]
+  /** Malformed files that may be meant for any role, where nothing else is known to serve this one. */
+  unread: SeatFault[]
+}
+
+/** The seats whose files list the role, or the one of them its `seat` names. */
+export function seatsServing(budget: OrgBudget, role: { name: string; seat?: string }): Serving {
+  if (budget.local === true) return { seats: budget.seats, faults: [], unread: [] }
+  const named = role.seat
+  const lists = (s: { roles?: string[] }): boolean => s.roles?.includes(role.name) === true
+  const listed = [...budget.seats, ...budget.faults, ...(budget.unused ?? [])].some(lists)
+  const unread = listed ? [] : budget.faults.filter((f) => f.roles === undefined)
+  if (named !== undefined) {
+    // The named seat's malformed file is this role's fault whether or not the file's roles can be
+    // read, since the role may draw on no other seat.
+    const faults = budget.faults.filter((f) => f.id === named)
+    return { seats: budget.seats.filter((s) => s.id === named && lists(s)), faults, unread: faults.length > 0 ? [] : unread }
+  }
+  return { seats: budget.seats.filter(lists), faults: budget.faults.filter(lists), unread }
 }
 
 export type Window = 'session' | 'week'
@@ -240,7 +209,8 @@ export interface SpendRecord {
    * - `keepalive`: the Igor that wrote the probe row `probe` names is still working its item.
    * - `judgement`: what the probes of one cooldown showed, in `verdict`.
    * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` is true where the check found the condition holding.
+   *   attempt for its App, or a read of a seat's file. `met` is true where the check found the
+   *   condition holding.
    * - `seat-probe`: a seat probe, with its cost and its `answer`. It is spend on its seat and no
    *   role's, and it counts toward no condition.
    */
@@ -268,6 +238,8 @@ export interface SpendRecord {
   key?: string
   /** On a check: whether it met the condition. */
   met?: boolean
+  /** On a check that opened a read-cleared condition: what the read found, and the cure. */
+  report?: string
   /** On a check: what it was observed against, where the key does not say. */
   discriminator?: string
   /** On a probe or a judgement: the row that started the cooldown it belongs to. */
@@ -368,9 +340,9 @@ export async function readUsage(
   run: (env: NodeJS.ProcessEnv) => Promise<string> = runUsage,
   describe: (env: NodeJS.ProcessEnv) => Promise<AuthContext | undefined> = runAuthStatus,
 ): Promise<Usage> {
-  let token: string | undefined
+  let token: string
   try {
-    token = await resolveToken(seat, env)
+    token = resolveToken(seat, env)
   } catch (e) {
     throw new BudgetError(`seat "${seat.id}" ${(e as Error).message}`)
   }
@@ -381,18 +353,18 @@ export async function readUsage(
  * The reading itself, once the credential is in hand.
  *
  * A function separate from resolving the token, so `readAllSeats` can resolve once and keep the
- * hash of what it resolved. A second resolution would be a second `token_command` per seat per cycle, a vault
- * round trip or a prompt, for a string the first call already had.
+ * hash of what it resolved.
  */
 async function usageUnder(
-  token: string | undefined,
+  token: string,
   env: NodeJS.ProcessEnv,
   seatId: string,
   run: (env: NodeJS.ProcessEnv) => Promise<string> = runUsage,
   describe: (env: NodeJS.ProcessEnv) => Promise<AuthContext | undefined> = runAuthStatus,
 ): Promise<Usage> {
   const childEnv = { ...env }
-  if (token !== undefined) childEnv['CLAUDE_CODE_OAUTH_TOKEN'] = token
+  for (const name of CREDENTIAL_VARIABLES) delete childEnv[name]
+  childEnv['CLAUDE_CODE_OAUTH_TOKEN'] = token
 
   // Outside the try: a command that failed to run is already its own message, and running it
   // through the diagnosis below would relabel it as something it is not.
@@ -454,21 +426,29 @@ export interface SeatUsage {
   seat: Seat
   usage?: Usage
   error?: string
-  /** The credential answered and carries no subscription, so only the measurement is missing
-   *  and a derived bound applies. Unset for every other failure, where the credential itself is
-   *  in doubt and nothing a record says makes the seat safe to spend. */
+  /** No window was reported to the seat, and what the log records of it may still decide: its
+   *  credential answered and carries no subscription, or it is `tokenless`. Unset for every other failure,
+   *  where the credential itself is in doubt and nothing a record says makes the seat safe to
+   *  spend. */
   unmeasured?: boolean
-  /** A full hash of the credential that resolved, so a condition observed against another one is
-   *  seen to be cured. Absent where the seat names no token source and nothing is ambient, or
-   *  where resolving it failed. */
+  /**
+   * The seat's token variable is unset or empty. That alone takes no seat out, so the seat is judged on its
+   * recorded readings. Work given to it fails before it starts, naming the variable, so that somebody
+   * sets it. The gate therefore chooses it only where it can choose no seat that has a token.
+   */
+  tokenless?: boolean
+  /** The key at this path could not be read by the person running the command, so whether this
+   *  lent seat's token decrypts was not checked. */
+  notChecked?: string
+  /** A full hash of the seat's token, so a condition observed against another one is seen to be
+   *  cured. Absent where no token could be had. */
   fingerprint?: string
 }
 
-/** A hash of the credential a worker on this seat would get now, or undefined where none resolves. */
-export async function seatCredential(seat: Seat, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+/** A hash of the token a worker on this seat would get now, or undefined where there is none. */
+export function seatCredential(seat: Seat, env: NodeJS.ProcessEnv = process.env): string | undefined {
   try {
-    const token = await resolveToken(seat, env)
-    return credentialFingerprint(token === undefined ? env : { CLAUDE_CODE_OAUTH_TOKEN: token })
+    return fingerprintToken(resolveToken(seat, env))
   } catch {
     return undefined
   }
@@ -485,21 +465,23 @@ export async function readAllSeats(
     seats.map(async (seat) => {
       // Resolved here rather than inside the reading, because the hash has to survive a reading
       // that throws: a refused credential is exactly the one whose reading fails.
-      let token: string | undefined
+      let token: string
       try {
-        token = await resolveToken(seat, env)
-      } catch (e) {
-        return { seat, error: `seat "${seat.id}" ${(e as Error).message}` }
-      }
-      // What `workerEnv` would hand a worker on this seat: the token, or the ambient login.
-      const digest = credentialFingerprint(token === undefined ? env : { CLAUDE_CODE_OAUTH_TOKEN: token })
-      const fingerprint = digest === undefined ? {} : { fingerprint: digest }
-      try {
-        return { seat, ...fingerprint, usage: await usageUnder(token, env, seat.id, run, describe) }
+        token = resolveToken(seat, env)
       } catch (e) {
         return {
           seat,
-          ...fingerprint,
+          error: `seat "${seat.id}" ${(e as Error).message}`,
+          ...(seat.tokenEnv === undefined ? {} : { unmeasured: true, tokenless: true }),
+        }
+      }
+      const fingerprint = fingerprintToken(token)
+      try {
+        return { seat, fingerprint, usage: await usageUnder(token, env, seat.id, run, describe) }
+      } catch (e) {
+        return {
+          seat,
+          fingerprint,
           error: e instanceof Error ? e.message : String(e),
           ...(e instanceof SeatUnmeasurableError ? { unmeasured: true } : {}),
         }
@@ -608,19 +590,24 @@ export function roleSharePercent(
  * prose would be guessing at a distinction the gate already knows. Each verdict sends its
  * reader somewhere different: `spent` to a clock, `credential` to configuration, `holding` to
  * the hour the line passes the reading, `unread` to a run or a seat probe that reads the seat,
- * `share` to the role's own ceiling. Telling a caller only that no seat was chosen sends them
- * to the wrong one.
+ * `share` to the role's own ceiling. A caller told only that no seat was chosen
+ * cannot tell which of these to look at.
  *
  * New members are expected: a new reason to pass a seat over gets a member here and a case
  * wherever this is switched on. `credential` and `rejected` are the pair that most needs keeping
  * apart: one is a token
  * this machine could not read, the other a token the provider read and refused, and they are
- * fixed by different people in different places.
+ * fixed by different people in different places. `decrypt` is a lent seat whose token Igor could
+ * not decrypt, and `file` a seat whose file is malformed. `outranked` is a seat that could be
+ * spent while another had more headroom.
  */
 export type SeatVerdict =
   | 'chosen'
+  | 'outranked'
   | 'absent'
   | 'credential'
+  | 'decrypt'
+  | 'file'
   | 'rejected'
   | 'unread'
   | 'holding'
@@ -630,31 +617,28 @@ export type SeatVerdict =
 export interface Choice {
   seat?: Seat
   reason: string
-  /** Every seat considered, in pool order, with why each was passed over. */
-  considered: { seat: string; why: string; verdict: SeatVerdict }[]
+  /** Every seat considered, by id, with why each was passed over. `conditions` holds the open
+   *  conditions, where they are the reason. */
+  considered: { seat: string; why: string; verdict: SeatVerdict; conditions?: readonly Condition[] }[]
   /** The keys of the chosen seat's conditions whose cooldown has passed: this item is their probe. */
   probes?: string[]
 }
 
 /**
- * What stopped a pool, where nothing in it was chosen.
+ * What stopped a role's seats, where none was chosen.
  *
- * `spent` wins outright: one seat that really ran out makes "the budget is used up" a true
- * sentence about the pool, whatever else is also wrong. Where nothing ran out, the first seat
- * in pool order answers, because pool order is allocation order and that seat is the one that
- * should have been used.
+ * `spent` wins outright: where one seat really ran out, the role's budget is what ran out,
+ * whatever else is wrong with its other seats. Then `holding`, because a seat holding back
+ * its reserve comes back on a clock as a spent one does, and then `share`, because a role at its
+ * own ceiling is the next most specific thing to say: without it, another seat's unreadable token
+ * could come first, and the sentence would say nothing had been spent on a seat whose spend was
+ * the whole problem. Otherwise the first seat by id answers.
  */
-function poolVerdict(considered: Choice['considered']): SeatVerdict | undefined {
-  // The three that mean a bound was reached, in the order `spent`, `holding`, `share`: one seat that ran out makes "the
-  // budget is used up" true of the pool whatever else is wrong, a seat holding back its reserve
-  // comes back on a clock as a spent one does, and a role at its own ceiling is the next most
-  // specific thing to say. Leaving `share` out of this let a pool-mate's unreadable token
-  // outrank it on declaration order alone, and the sentence that came out said nothing had been
-  // spent on a seat whose spend was the whole problem.
+function verdictOf(considered: Choice['considered']): SeatVerdict | undefined {
   for (const winner of ['spent', 'holding', 'share'] as const) {
     if (considered.some((c) => c.verdict === winner)) return winner
   }
-  return considered.find((c) => c.verdict !== 'chosen')?.verdict
+  return considered[0]?.verdict
 }
 
 /**
@@ -800,16 +784,72 @@ function derivedWindow(
   }
 }
 
+/** A seat the gate could choose now. */
+interface Eligible {
+  seat: Seat
+  /** The smallest, over the windows the seat has, of the role's line less the reading, in points. */
+  headroom: number
+  /** When the week window resets, in milliseconds, where that is known. */
+  weekReset?: number
+  /** The keys of its conditions whose cooldown has passed. */
+  probes: string[]
+  tokenless: boolean
+}
+
+/** A figure at the precision the report prints, so that two seats printed alike rank alike. */
+const rounded = (n: number): number => Number(n.toFixed(PERCENT_DP))
+
+/** Ranks two eligible seats, as `chooseSeat` states. */
+function byHeadroom(a: Eligible, b: Eligible): number {
+  if (a.tokenless !== b.tokenless) return a.tokenless ? 1 : -1
+  const [m, n] = [rounded(a.headroom), rounded(b.headroom)]
+  if (m !== n) return n - m
+  const [first, second] = [a.weekReset ?? Infinity, b.weekReset ?? Infinity]
+  if (first !== second) return first < second ? -1 : 1
+  return a.seat.id < b.seat.id ? -1 : 1
+}
+
+/** Why the first of the ranked seats was chosen over the second. */
+function whyChosen(role: string, best: Eligible, next: Eligible | undefined): string {
+  const [a, n] = [best.seat.id, rounded(best.headroom)]
+  if (next === undefined) return `${a} has ${n} points of headroom, and is the only seat ${role} can draw on now`
+  const [b, m] = [next.seat.id, rounded(next.headroom)]
+  if (next.tokenless && !best.tokenless) {
+    return `${a} has ${n} points of headroom, and is the only seat ${role} can draw on now that has a token (without one: ${b}, ${m})`
+  }
+  if (n !== m) return `${a} has ${n} points of headroom, the most of the seats serving ${role} (next: ${b}, ${m})`
+  const both = `${a} and ${b} both have ${n} points of headroom`
+  if (best.weekReset === next.weekReset) return `${both}, and neither's week is known to reset sooner; ${a} comes first by id`
+  return next.weekReset === undefined ? `${both}; only ${a}'s week has a known reset` : `${both}; ${a}'s week resets sooner`
+}
+
+/** The word for a seat its open conditions pass over. */
+function verdictUnder(open: readonly Condition[]): SeatVerdict {
+  // `rejected` only for a credential the provider refused. Another seat key, such as
+  // `seat:<id>:token` for a token this machine could not read, is `credential`: calling it a
+  // refusal would send the reader to replace a credential never presented.
+  if (open.some((c) => c.key.endsWith(':credential'))) return 'rejected'
+  if (open.some((c) => c.key === decryptKey(c.scope.name))) return 'decrypt'
+  if (open.some((c) => c.key === fileKey(c.scope.name))) return 'file'
+  return 'credential'
+}
+
 /**
- * Picks the first seat in the pool with room in **both** windows. The session limit bites
- * first and the weekly one bites longest, so a seat is usable only when neither blocks it.
- * Each window is judged on its own reading, so a seat read in one window and not the other is
- * still passed over for the unread one where it carries a reserve.
+ * Of the seats serving a role that may be spent now, picks the one with the most headroom. A tie
+ * goes to the seat whose week resets soonest, a seat with no known week reset coming last, and
+ * then to the first by id. A seat with no token to spend comes after every seat that has one.
+ *
+ * A seat may be spent only with room in **every** window it has. The session limit bites first
+ * and the weekly one bites longest, so its headroom is the smaller of the two. Each window is
+ * judged on its own reading, so a seat read in one window and not the other is still passed over
+ * for the unread one where it carries a reserve. Where nothing is reserved, an unread window
+ * counts as 0% used.
  *
  * A seat whose usage could be read is judged on that reading. A seat whose `/usage` reports no
  * window (`unmeasured`) is judged on the readings `bounds` holds from the log, and one whose
- * read failed any other way is passed over as `credential`. Both are judged against the window's
- * reserve line, whose `r` is the larger of the seat's reserve and the role's.
+ * read failed any other way is passed over as `credential`, or as `decrypt` where its token could
+ * not be decrypted. A live reading and a logged one are judged against the same reserve line of
+ * the window, whose `r` is the larger of the seat's reserve and the role's.
  *
  * `budget_share` is a ceiling on what one role may draw, not capacity set aside for it:
  * several roles may declare the same one, an idle role holds nothing back, and adding an Igor
@@ -821,7 +861,7 @@ function derivedWindow(
  * passed over before anything its reading says.
  */
 export function chooseSeat(
-  pool: Pool,
+  serving: Pick<Serving, 'seats' | 'faults'>,
   readings: readonly SeatUsage[],
   records: readonly SpendRecord[],
   role: { name: string; budgetShare?: number; reserve?: number },
@@ -830,176 +870,176 @@ export function chooseSeat(
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
 ): Choice {
   const considered: Choice['considered'] = []
-
-  for (const id of pool.seats) {
-    const reading = readings.find((r) => r.seat.id === id)
-    if (reading === undefined) {
-      considered.push({ seat: id, why: 'declared in the pool but not among the seats', verdict: 'absent' })
-      continue
-    }
-    // The seat's conditions are checked before its reading, whether or not the reading succeeded. Nothing local separates a
-    // revoked credential from a working one, since `/usage` and `claude auth status` answer the
-    // same for either, so only the record of runs and seat probes the provider refused shows a revoked
-    // credential, and a seat chosen on its reading alone claims an item and burns it.
-    const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id)
-    const stopping = own.find(stops)
-    if (stopping !== undefined) {
-      considered.push({
-        seat: id,
-        why: describeStop(stopping),
-        // `rejected` only for a credential the provider refused. Any other seat key, such as
-        // `seat:<id>:token` for a token source this machine could not read, is `credential`:
-        // calling it a refusal would send the reader to replace a credential never presented.
-        verdict: stopping.key.endsWith(':credential') ? 'rejected' : 'credential',
-      })
-      continue
-    }
-    const probes = own.filter((c) => c.state === 'due').map((c) => c.key)
-    const probing = probes.length === 0 ? {} : { probes }
-    if (reading.usage === undefined) {
-      // Only a credential that answered and reported no window is bounded here. Anything else
-      // that stopped the reading leaves the credential in doubt, and a bound says what a seat
-      // may spend without giving it anything to spend with: chosen, it claims an item, fails on
-      // the worker's spawn, and does it again next cycle.
-      if (reading.unmeasured !== true) {
-        considered.push({ seat: id, why: reading.error ?? 'its usage could not be read', verdict: 'credential' })
-        continue
-      }
-
-      // A session the seat does not have is dropped here, so neither the role's share nor the
-      // chosen seat's reason is taken from it.
-      const r = reserveFor(reading.seat, role)
-      const derived = WINDOWS.map((window) => {
-        const bound = bounds.get(id)?.[window]
-        return { window, bound, ...derivedWindow(reading.seat, window, bound, r) }
-      }).filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
-
-      // A seat shut in both windows gets one verdict. `spent` is chosen before `holding`, and
-      // either before `unread`, since reading the unread window would not open the seat.
-      const shut = derived.filter((d) => d.blocked !== undefined)
-      const stopped =
-        shut.find((d) => d.verdict === 'spent') ?? shut.find((d) => d.verdict === 'holding') ?? shut[0]
-      if (stopped) {
-        considered.push({ seat: id, why: stopped.blocked!, verdict: stopped.verdict ?? 'spent' })
-        continue
-      }
-
-      if (role.budgetShare !== undefined) {
-        const ceiling = role.budgetShare * 100
-        // The role's share of the reading, taken from the spend recorded in the window the
-        // reading is of. A window nothing has read gives the ceiling nothing to measure.
-        const over = derived.find((d) => {
-          const standing = d.bound?.reading
-          if (standing === undefined) return false
-          const end = standing.estimated ? standing.from.at : standing.expiresAt
-          const cost = costInWindow(records, end, d.window)
-          return roleSharePercent(cost, id, role.name, standing.from.percentUsed) >= ceiling
-        })
-        if (over) {
-          considered.push({
-            seat: id,
-            why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${over.window}`,
-            verdict: 'share',
-          })
-          continue
-        }
-      }
-
-      considered.push({ seat: id, why: 'chosen', verdict: 'chosen' })
-      // The first window with a reading: the session, whose limit is reached soonest, or the
-      // week where the seat has no session window or nothing has read its session.
-      const first = derived.find((d) => d.headroomPercent !== undefined)
-      return {
-        seat: reading.seat,
-        reason:
-          first?.headroomPercent === undefined
-            ? `${id} carries no reserve and nothing has read it, so work starts on it unread`
-            : `${id} is ${percent(first.headroomPercent)} below its ${first.window} line`,
-        considered,
-        ...probing,
-      }
-    }
-    const usage = reading.usage
-    const r = reserveFor(reading.seat, role)
-    const statuses = WINDOWS.map((w) => seatStatus(reading.seat, usage, w, now, r))
-
-    const shut = statuses.filter((s) => !hasHeadroom(s))
-    const blocked = shut.find((s) => s.percentUsed >= 100) ?? shut[0]
-    if (blocked) {
-      considered.push({
-        seat: id,
-        why:
-          `${blocked.window} is ${percent(blocked.percentUsed)} used, ` +
-          `at or past its line of ${percent(blocked.linePercent)}`,
-        verdict: blocked.percentUsed >= 100 ? 'spent' : 'holding',
-      })
-      continue
-    }
-
-    if (role.budgetShare !== undefined) {
-      const ceiling = role.budgetShare * 100
-      // Over the cost of the current window: the one that ends at the reading's reset, or at
-      // this moment where the reset does not resolve.
-      const over = statuses.find(
-        (s) =>
-          roleSharePercent(costInWindow(records, s.resolvedReset ?? now, s.window), id, role.name, s.percentUsed) >=
-          ceiling,
-      )
-      if (over) {
-        considered.push({
-          seat: id,
-          why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${over.window}`,
-          verdict: 'share',
-        })
-        continue
-      }
-    }
-
-    considered.push({ seat: id, why: 'chosen', verdict: 'chosen' })
-    const left = percent(statuses[0]!.headroomPercent)
-    return { seat: reading.seat, reason: `${id} is ${left} below its session line`, considered, ...probing }
+  const eligible: Eligible[] = []
+  const openOn = (id: string): Condition[] =>
+    conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
+  const passUnder = (id: string, open: readonly Condition[]): void => {
+    considered.push({ seat: id, why: open.map(describeStop).join('; and '), verdict: verdictUnder(open), conditions: open })
   }
 
-  // One sentence about the pool only where it is true of every seat in it: "no headroom" where
+  for (const fault of serving.faults) {
+    if (fault.id === undefined) continue
+    const open = openOn(fault.id)
+    if (open.length > 0) passUnder(fault.id, open)
+    else considered.push({ seat: fault.id, why: `${fault.file} is malformed`, verdict: 'file' })
+  }
+
+  for (const seat of serving.seats) {
+    const { id } = seat
+    // The seat's conditions are checked before its reading, whether or not the reading succeeded.
+    // Nothing local separates a revoked credential from a working one, since `/usage` and
+    // `claude auth status` answer the same for either, so only the record of runs and seat probes
+    // the provider refused shows a revoked credential, and a seat chosen on its reading alone
+    // claims an item and burns it.
+    const open = openOn(id)
+    if (open.length > 0) {
+      passUnder(id, open)
+      continue
+    }
+    const reading = readings.find((r) => r.seat.id === id)
+    // The log's readings judge only a seat whose credential answered and reported no window, or
+    // whose token variable is unset. Anything else that stopped the reading leaves the credential
+    // in doubt: judged on the log, the seat would be chosen, claim an item, fail when the worker
+    // starts, and do it again next cycle.
+    if (reading === undefined || (reading.usage === undefined && reading.unmeasured !== true)) {
+      const undecrypted = seat.encryptedToken !== undefined && reading?.fingerprint === undefined
+      considered.push({
+        seat: id,
+        why: reading?.error ?? 'its usage could not be read',
+        verdict: undecrypted ? 'decrypt' : 'credential',
+      })
+      continue
+    }
+
+    const judged = judge(seat, reading, records, role, bounds.get(id), now)
+    if ('why' in judged) {
+      considered.push({ seat: id, ...judged })
+      continue
+    }
+    eligible.push({
+      seat,
+      ...judged,
+      probes: conditions
+        .filter((c) => c.scope.kind === 'seat' && c.scope.name === id && c.state === 'due')
+        .map((c) => c.key),
+      tokenless: reading.tokenless === true,
+    })
+  }
+
+  const [best, ...others] = eligible.sort(byHeadroom)
+  if (best !== undefined) considered.push({ seat: best.seat.id, why: 'chosen', verdict: 'chosen' })
+  for (const e of others) {
+    considered.push({ seat: e.seat.id, why: `has ${rounded(e.headroom)} points of headroom`, verdict: 'outranked' })
+  }
+  considered.sort((a, b) => (a.seat < b.seat ? -1 : a.seat > b.seat ? 1 : 0))
+  if (best !== undefined) {
+    return {
+      seat: best.seat,
+      reason: whyChosen(role.name, best, others[0]),
+      considered,
+      ...(best.probes.length === 0 ? {} : { probes: best.probes }),
+    }
+  }
+
+  // One sentence about the seats only where it is true of every one of them: "no headroom" where
   // every seat ran out, "holding back" where every seat is at its line. Where the seats were
-  // passed over for different reasons, each is named with its own reason. A pool none of whose
-  // seats could be read may have headroom that nobody counted, and reporting it as spent would
-  // send its reader to look at spend when the fix is a credential.
-  const verdict = poolVerdict(considered)
-  const detail = considered.map((c) => `${c.seat} — ${c.why}`).join('; ')
+  // passed over for different reasons, each is named with its own reason. Seats that could not be
+  // read may have headroom that nobody counted, and reporting them as spent would send the reader
+  // to look at spend when the fix is a credential.
+  const verdict = verdictOf(considered)
   const alike = considered.every((c) => c.verdict === verdict)
   return {
     reason:
       considered.length === 0
-        ? `pool "${pool.id}" declares no seats`
+        ? `no seat serves role "${role.name}"`
         : alike && verdict === 'spent'
-          ? `no seat in "${pool.id}" has headroom`
+          ? `no seat serving role "${role.name}" has headroom`
           : alike && verdict === 'holding'
-            ? `every seat in "${pool.id}" is holding back at its reserve line`
-            : `no seat in "${pool.id}" could be used: ${detail}`,
+            ? `every seat serving role "${role.name}" is holding back at its reserve line`
+            : `no seat serving role "${role.name}" could be used: ${considered.map((c) => `${c.seat} — ${c.why}`).join('; ')}`,
     considered,
   }
 }
 
-/**
- * What a role's `seat` names: a declared pool, or a declared seat as a pool of one, for an Igor
- * that must never borrow. Undefined when nothing declares it — the answer that must never be
- * substituted, since a name resolved to a default spends whatever seat happens to be first.
- */
-export function poolFor(org: OrgBudget, seat: string): Pool | undefined {
-  const target = seat.replace(/^pool:/, '')
-  return (
-    org.pools.find((p) => p.id === target) ??
-    (org.seats.some((s) => s.id === target) ? { id: target, seats: [target] } : undefined)
+/** A seat's headroom for a role by its reading alone, or why the reading keeps the role off it. */
+function judge(
+  seat: Seat,
+  reading: SeatUsage,
+  records: readonly SpendRecord[],
+  role: { name: string; budgetShare?: number; reserve?: number },
+  bounds: Partial<Record<Window, SeatBound>> | undefined,
+  now: string,
+): Pick<Eligible, 'headroom' | 'weekReset'> | { why: string; verdict: SeatVerdict } {
+  const r = reserveFor(seat, role)
+  const ceiling = (role.budgetShare ?? Infinity) * 100
+  const atCeiling = (window: Window) => ({
+    why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${window}`,
+    verdict: 'share' as const,
+  })
+  const placed = (headroom: number, week: string | undefined): Pick<Eligible, 'headroom' | 'weekReset'> => ({
+    headroom,
+    ...(week === undefined ? {} : { weekReset: Date.parse(week) }),
+  })
+
+  if (reading.usage !== undefined) {
+    const usage = reading.usage
+    const statuses = WINDOWS.map((w) => seatStatus(seat, usage, w, now, r))
+    const shut = statuses.filter((s) => !hasHeadroom(s))
+    const blocked = shut.find((s) => s.percentUsed >= 100) ?? shut[0]
+    if (blocked) {
+      return {
+        why:
+          `${blocked.window} is ${percent(blocked.percentUsed)} used, ` +
+          `at or past its line of ${percent(blocked.linePercent)}`,
+        verdict: blocked.percentUsed >= 100 ? 'spent' : 'holding',
+      }
+    }
+    // A role's share is its part of the cost recorded in the current window, which ends at the
+    // reading's reset, or now where that reset does not resolve.
+    const over = statuses.find(
+      (s) => roleSharePercent(costInWindow(records, s.resolvedReset ?? now, s.window), seat.id, role.name, s.percentUsed) >= ceiling,
+    )
+    if (over) return atCeiling(over.window)
+    return placed(Math.min(...statuses.map((s) => s.headroomPercent)), statuses.find((s) => s.window === 'week')?.resolvedReset)
+  }
+
+  // A session the seat does not have is dropped here, so neither the role's share nor the seat's
+  // headroom is taken from it.
+  const derived = WINDOWS.map((window) => ({
+    window, bound: bounds?.[window], ...derivedWindow(seat, window, bounds?.[window], r),
+  })).filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
+
+  // A seat shut in both windows gets one verdict. `spent` is chosen before `holding`, and
+  // either before `unread`, since reading the unread window would not open the seat.
+  const shut = derived.filter((d) => d.blocked !== undefined)
+  const stopped = shut.find((d) => d.verdict === 'spent') ?? shut.find((d) => d.verdict === 'holding') ?? shut[0]
+  if (stopped) return { why: stopped.blocked!, verdict: stopped.verdict ?? 'spent' }
+
+  // The role's share of the reading, taken from the spend recorded in the window the
+  // reading is of. A window nothing has read gives the ceiling nothing to measure.
+  const over = derived.find((d) => {
+    const standing = d.bound?.reading
+    if (standing === undefined) return false
+    const cost = costInWindow(records, standing.estimated ? standing.from.at : standing.expiresAt, d.window)
+    return roleSharePercent(cost, seat.id, role.name, standing.from.percentUsed) >= ceiling
+  })
+  if (over) return atCeiling(over.window)
+
+  // A window nothing has read gets this far only where its line is the whole window, so its
+  // headroom is all of it.
+  const week = bounds?.week?.reading
+  return placed(
+    Math.min(...derived.map((d) => d.headroomPercent ?? 100)),
+    week === undefined || week.estimated ? undefined : week.expiresAt,
   )
 }
 
 /**
- * The next instant at which a seat of the pool that is judged on the log has room, for a
+ * The next instant at which one of a role's seats that is judged on the log has room, for a
  * handoff to state.
  *
  * Per seat, the **latest** of its blocked windows: a seat shut out of the session until 15:00
- * and out of the week until Friday is back on Friday, and at 15:00 it would still be shut. Across the pool, the **earliest** of those, because the first seat back is the
+ * and out of the week until Friday is back on Friday, and at 15:00 it would still be shut. Across the seats, the **earliest** of those, because the first seat back is the
  * first Igor back.
  *
  * Only the seats in `waiting` contribute, those passed over as spent or holding back. A seat
@@ -1008,14 +1048,14 @@ export function poolFor(org: OrgBudget, seat: string): Pool | undefined {
  * nothing has read. Where no seat contributes, the handoff says when capacity returns is not known.
  */
 function derivedReset(
-  pool: Pool,
+  seats: readonly Seat[],
   readings: readonly SeatUsage[],
   bounds: SeatBounds,
   roleReserve: number,
   waiting: ReadonlySet<string>,
 ): { resetAt: string; estimated: boolean } | undefined {
   let soonest: { resetAt: string; estimated: boolean } | undefined
-  for (const id of pool.seats) {
+  for (const { id } of seats) {
     const reading = readings.find((r) => r.seat.id === id)
     if (reading === undefined || reading.usage !== undefined || reading.unmeasured !== true || !waiting.has(id)) continue
 
@@ -1071,12 +1111,12 @@ function resetInstant(resetAt: string, now: string): Temporal.Instant | undefine
 }
 
 /**
- * The earliest return among a pool's candidates, stated in whatever words it arrived in.
+ * The earliest return among the candidates, stated in whatever words it arrived in.
  *
  * A candidate `resetInstant` cannot place sits the race out rather than being ordered on its
  * text: `"Friday 9am"` sorts before `"Sep 18 at 4pm (America/Los_Angeles)"` as a string and
- * after it as a moment. Where none can be placed the first candidate answers, which is the
- * readable seats in pool order and then the derived figure — an unplaceable phrase is still the
+ * after it as a moment. Where none can be placed, the first candidate answers. Candidates come in
+ * order: the readable seats by id, then the derived figure. An unplaceable phrase is still the
  * provider's own answer for that seat, and dropping it says "not known" about an hour somebody
  * printed.
  */
@@ -1097,9 +1137,8 @@ export interface Gate {
   exhausted: () => boolean
   seat?: string
   /**
-   * The chosen seat's token source — a name, a path, or a command, never the value — so the
-   * seat that is billed is the seat that pays without a credential travelling through
-   * everything a gate is passed to.
+   * The chosen seat's token source, from which the run takes the token that pays for it. It is
+   * never the token itself, because a gate is passed through much code that needs no credential.
    */
   token?: TokenSource
   resetAt?: string
@@ -1113,18 +1152,28 @@ export interface Gate {
    * Why nothing was chosen, where nothing was. Absent on a gate that is not exhausted.
    *
    * A handoff is composed from this rather than from `reason`, which is prose for a log. Only
-   * `spent` and `share` mean the budget ran out; the rest mean the pool could not be used, and
+   * `spent` and `share` mean the budget ran out; the rest mean the seats could not be used, and
    * a reader sent to look at spend for one of those looks in the wrong place — #49.
    */
   blocked?: SeatVerdict
   /**
-   * Every seat the pool passed over, with its own verdict, so a sentence composed from this
-   * can be true of each of them rather than of the one that won the summary.
+   * Every seat of the role passed over, with its own verdict, so a sentence composed from this
+   * can be true of each of them, and not only of the seat whose verdict `blocked` gives.
    *
-   * Verdict words only, never a seat's error text: that can quote whatever the provider or a
-   * token command printed, and a handoff is posted where anyone can read it.
+   * Verdict words only, never a seat's error text: that can quote whatever the provider
+   * printed, and a handoff is posted where anyone can read it.
    */
   passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+  /**
+   * The open conditions on the role's seats, where no seat was chosen and at least one is open.
+   * A handoff names each.
+   */
+  open?: readonly Condition[]
+  /**
+   * Set where the conditions in `open`, and no reading, are why no seat was chosen. The handoff
+   * then gives them as its reason, and no return time.
+   */
+  heldByConditions?: true
   /**
    * The keys of the conditions this item is the probe for: their cooldown has passed, so the
    * item goes through with them still open. Whoever takes it bids for them first, so that
@@ -1138,9 +1187,10 @@ export interface Gate {
    */
   notThisItem?: true
   /**
-   * The condition that stops this role, where one does. `exhausted()` is then true although no
-   * budget ran out, and `reason` names the condition: a role stopped on its own configuration is
-   * neither out of budget nor out of work.
+   * The condition that stops this role, where one does: one on the role itself, or one on its
+   * seats where every seat serving it is under a condition and none is read-cleared.
+   * `exhausted()` is then true although no budget ran out, and `reason` names the condition: a
+   * role stopped on its own configuration is neither out of budget nor out of work.
    */
   condition?: Condition
   reason: string
@@ -1155,46 +1205,38 @@ export function budgetGate(
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
   conditions: readonly Condition[] = [],
 ): Gate {
-  // No seats declared means budget is not being enforced, which is a legitimate configuration
-  // and must not read as exhausted.
-  if (org.seats.length === 0) {
-    return { exhausted: () => false, reason: 'no seats configured, so budget is not enforced' }
-  }
-
-  // A role that names nothing falls to the first pool declared. A role that names something
-  // must resolve: `loadRole` rejects an undeclared name, and refusing here too keeps a role
-  // built in code from quietly spending a pool it never asked for.
-  const pool = role.seat === undefined ? org.pools[0] : poolFor(org, role.seat)
-  if (pool === undefined) {
-    return {
-      exhausted: () => true,
-      // Not a budget that ran out: a name in configuration that resolves to nothing. The
-      // handoff says so rather than sending its reader to look at spend.
-      blocked: 'absent',
-      reason:
-        role.seat === undefined
-          ? `role "${role.name}" names no pool and none is declared`
-          : `role "${role.name}" names "${role.seat}", which is not declared`,
-    }
-  }
-
-  const choice = chooseSeat(pool, readings, records, role, bounds, conditions, now)
+  // Under `igor run` nothing is held back: its seat has no reserve, and the role's is ignored.
+  const asking = org.local === true ? { name: role.name, ...(role.budgetShare === undefined ? {} : { budgetShare: role.budgetShare }) } : role
+  const serving = seatsServing(org, role)
+  // Files that may be meant for this role are its only hope of a seat, so their conditions are
+  // what holds it.
+  const unread = conditions.filter((c) => serving.unread.some((f) => c.key === (f.id === undefined ? FILENAME_KEY : fileKey(f.id))))
+  const choice = chooseSeat(serving, readings, records, asking, bounds, conditions, now)
   if (choice.seat === undefined) {
+    const open = [...choice.considered.flatMap((c) => c.conditions ?? []), ...unread]
+    const under = choice.considered.length > 0 && choice.considered.every((c) => (c.conditions ?? []).length > 0)
+    if (under && !open.some((c) => isReadCleared(c.key))) {
+      return {
+        exhausted: () => true,
+        condition: open[0]!,
+        reason: `role "${role.name}" is stopped, because every seat serving it is under a condition: ${open.map(describeCondition).join('; and ')}`,
+      }
+    }
     // A seat that could be read live takes its return from that reading: the provider's own
     // words for a window at 100%, a computed instant for one its line holds. A seat whose
     // `/usage` reports no window takes it from the reading `bounds` holds from the log.
     //
     // Only a seat `chooseSeat` passed over as spent or holding back may answer. One passed over
-    // for a role's `budget_share` ceiling, for a stuck condition or for its credential is not
-    // waiting on a reset, and its hour would displace the one a pool-mate is back at.
+    // for a role's `budget_share` ceiling, for a condition or for its credential is not
+    // waiting on a reset, and its hour would displace the one another seat is back at.
     const waiting = new Set(
       choice.considered.filter((c) => c.verdict === 'spent' || c.verdict === 'holding').map((c) => c.seat),
     )
-    const live = pool.seats.flatMap((id) => {
+    const live = serving.seats.flatMap(({ id }) => {
       const reading = readings.find((r) => r.seat.id === id)
       const usage = reading?.usage
       if (reading === undefined || usage === undefined || !waiting.has(id)) return []
-      const r = reserveFor(reading.seat, role)
+      const r = reserveFor(reading.seat, asking)
       const hourOf = (w: Window): WindowReturn | undefined => liveReturn(seatStatus(reading.seat, usage, w, now, r), r, now)
       const week = hourOf('week')
       const session = hourOf('session')
@@ -1239,34 +1281,30 @@ export function budgetGate(
     // is the first Igor back. A reading answers for its own seat in the provider's words and a
     // derived figure for a seat nothing could read; `resetInstant` places both on one clock, so
     // neither wins by being the kind of figure it is.
-    const derived = derivedReset(pool, readings, bounds, role.reserve ?? 0, waiting)
+    const derived = derivedReset(serving.seats, readings, bounds, asking.reserve ?? 0, waiting)
     const soonest = earliestReturn([...live, ...(derived === undefined ? [] : [derived])], now)
-    // An empty pool is a configuration fault like any other name that resolves to nothing, and
-    // not a budget that ran out: there was never anything there to spend.
-    const blocked = poolVerdict(choice.considered) ?? 'absent'
+    // With no seat considered, a file that may serve the role is what could not be used, or the
+    // role has no seat at all. Neither is a budget that ran out: there was never anything to spend.
+    const blocked = verdictOf(choice.considered) ?? (serving.unread.length > 0 ? 'file' : 'absent')
+    const onReading = choice.considered.some((c) => c.verdict === 'spent' || c.verdict === 'holding' || c.verdict === 'share')
     return {
       exhausted: () => true,
       ...(soonest === undefined ? {} : { resetAt: soonest.resetAt }),
       ...(soonest?.estimated === true ? { resetApproximate: true } : {}),
-      ...(blocked === undefined
-        ? {}
-        : {
-            blocked,
-            passedOver: choice.considered
-              .filter((c) => c.verdict !== 'chosen')
-              .map((c) => ({ seat: c.seat, verdict: c.verdict })),
-          }),
-      reason: choice.reason,
+      blocked,
+      passedOver: choice.considered.map((c) => ({ seat: c.seat, verdict: c.verdict })),
+      ...(open.length === 0 ? {} : { open }),
+      ...(open.length === 0 || onReading ? {} : { heldByConditions: true }),
+      reason:
+        choice.considered.length === 0 && serving.unread.length > 0
+          ? `no seat file is known to serve role "${role.name}", and these may be meant for it: ${serving.unread.map((f) => f.file).join(', ')}`
+          : choice.reason,
     }
   }
   return {
     exhausted: () => false,
     seat: choice.seat.id,
-    token: {
-      ...(choice.seat.tokenEnv === undefined ? {} : { tokenEnv: choice.seat.tokenEnv }),
-      ...(choice.seat.tokenFile === undefined ? {} : { tokenFile: choice.seat.tokenFile }),
-      ...(choice.seat.tokenCommand === undefined ? {} : { tokenCommand: choice.seat.tokenCommand }),
-    },
+    token: choice.seat.held === undefined ? { tokenEnv: choice.seat.tokenEnv! } : { held: choice.seat.held },
     ...(choice.probes === undefined ? {} : { probes: choice.probes }),
     reason: choice.reason,
   }
@@ -1274,6 +1312,7 @@ export function budgetGate(
 
 /** A seat's stop in a sentence, for the gate's reasons and the budget report. */
 function describeStop(c: Condition): string {
+  if (isReadCleared(c.key)) return c.report ?? `\`${c.key}\` is open`
   const refused = c.key.endsWith(':credential')
   const what = refused
     ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
@@ -1466,9 +1505,7 @@ export interface RoleReserve {
 }
 
 /**
- * Each role that declares a reserve, with the seats of the pool the gate would choose from for
- * it: the pool or seat its `seat` names, or the first pool declared where it names none. A role
- * whose `seat` names a pool or seat that is not declared draws on no seat, and is left out.
+ * Each role that declares a reserve, with the seats serving it.
  *
  * `renderBudget` shows a role's line only on a seat whose own reserve is smaller.
  */
@@ -1476,12 +1513,11 @@ export function roleReserves(
   org: OrgBudget,
   roles: readonly { name: string; reserve?: number; seat?: string }[],
 ): RoleReserve[] {
-  return roles.flatMap((role) => {
-    const pool = role.seat === undefined ? org.pools[0] : poolFor(org, role.seat)
-    return role.reserve === undefined || pool === undefined
+  return roles.flatMap((role) =>
+    role.reserve === undefined
       ? []
-      : [{ name: role.name, reserve: role.reserve, seats: pool.seats }]
-  })
+      : [{ name: role.name, reserve: role.reserve, seats: seatsServing(org, role).seats.map((s) => s.id) }],
+  )
 }
 
 /** The session row of a seat that has no session window and no reading of one. */
@@ -1509,8 +1545,11 @@ export function renderBudget(
   now: string = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
   rows: readonly SpendRecord[] = [],
   roles: readonly RoleReserve[] = [],
+  /** What the seat files declare beyond the seats read: malformed ones, and lent seats not used. */
+  files: Partial<Pick<OrgBudget, 'faults' | 'unused'>> = {},
 ): string {
-  if (readings.length === 0) return 'no seats configured\n'
+  const { faults = [], unused = [] } = files
+  if (readings.length + faults.length + unused.length === 0) return 'no seats configured\n'
   /** The reserves above a seat's own that roles drawing on it declare, smallest first, each
    *  with the roles that declare it. */
   const roleLines = (seat: Seat): { reserve: number; label: string }[] => {
@@ -1569,6 +1608,21 @@ export function renderBudget(
       )
   const stopped = (id: string): boolean =>
     conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
+  /**
+   * Who lent the seat, for the operator who has to ask them for a new token. The text is shown
+   * only in a login's form: the file's writer chose it, and it could hold anything.
+   */
+  const ownerLines = (seat: Seat): string[] => {
+    if (seat.encryptedToken === undefined && !underDecrypt(seat.id)) return []
+    const owner =
+      seat.owner === undefined
+        ? 'its seat file names no owner'
+        : isLogin(seat.owner)
+          ? `its owner is ${seat.owner}`
+          : 'its `owner` is not a GitHub login'
+    return [`${''.padEnd(WIDTH.seat)} !  ${owner}`]
+  }
+  const underDecrypt = (id: string): boolean => conditions.some((c) => c.key === decryptKey(id))
   /** The provider's warnings on a seat's readings, one line a window. They decide nothing. */
   const warningLines = (id: string): string[] =>
     WINDOWS.flatMap((w) => {
@@ -1583,6 +1637,15 @@ export function renderBudget(
 
   for (const r of readings) {
     if (r.usage === undefined) {
+      if (r.notChecked !== undefined) {
+        lines.push(
+          `${r.seat.id.padEnd(WIDTH.seat)} —  not checked: its token is encrypted, and you cannot read the key at ` +
+            `${r.notChecked}, though the server may`,
+          ...conditionLines(r.seat.id, false),
+          ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []),
+        )
+        continue
+      }
       if (r.unmeasured !== true) {
         // A reading that failed for any reason but a missing subscription. No record makes such a
         // seat spendable, so it gets no window rows: the credential itself is in doubt, the gate
@@ -1594,7 +1657,11 @@ export function renderBudget(
         // reading, and "unreadable" said of a token this machine read well enough to hash sends
         // its operator to the wrong fix. A condition only due a probe replaces nothing, since the
         // gate passes the seat over for its reading.
-        const refusal = [...warningLines(r.seat.id), ...conditionLines(r.seat.id, false)]
+        const refusal = [
+          ...warningLines(r.seat.id),
+          ...conditionLines(r.seat.id, false),
+          ...(r.fingerprint === undefined || underDecrypt(r.seat.id) ? ownerLines(r.seat) : []),
+        ]
         if (stopped(r.seat.id) && r.fingerprint !== undefined) {
           lines.push(`${r.seat.id.padEnd(WIDTH.seat)} —  no reading: ${r.error ?? 'unreadable'}`, ...refusal)
           continue
@@ -1643,13 +1710,18 @@ export function renderBudget(
       }
       // Printed only where neither window has an unexpired reading. Once a run or a probe has
       // reported a window, the rows above show that reading, and the line would be false.
-      if (WINDOWS.every((w) => seatBounds?.[w]?.reading === undefined)) {
+      if (r.tokenless === true) {
+        lines.push(
+          `${''.padEnd(WIDTH.seat)} !  unreadable: ${r.error ?? ''} Until then a role draws on it only where no seat ` +
+            'that has a token can be used, and the run fails',
+        )
+      } else if (WINDOWS.every((w) => seatBounds?.[w]?.reading === undefined)) {
         lines.push(
           `${''.padEnd(WIDTH.seat)} !  seat "${r.seat.id}" has no unexpired reading: /usage reports no window ` +
             'to its token, and no worker run or probe has read a window of it since that window last reset',
         )
       }
-      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
+      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
       continue
     }
     const usage = r.usage
@@ -1685,20 +1757,20 @@ export function renderBudget(
           `${percent(m.percentUsed).padStart(WIDTH.used)}`,
       )
     }
-    // Reading a seat inherits this process's environment, so a keychain or an interactive login
-    // answers for it. A worker's environment does not, being written out rather than inherited. Such a
-    // seat reports healthy here and cannot pay for a single item, which is the one
-    // misconfiguration this command would otherwise conceal.
-    //
-    // Asked of the hash rather than of the token fields: a seat naming no source still spends
-    // whatever `AMBIENT_TOKENS` holds, which `workerEnv` forwards.
-    if (r.fingerprint === undefined) {
-      lines.push(
-        `${''.padEnd(WIDTH.seat)} !  readable here but cannot pay: no token source and nothing ` +
-          `ambient to inherit. See docs/seats.md.`,
-      )
-    }
-    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true))
+    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
+  }
+  for (const f of faults) {
+    lines.push(`${(f.id ?? '').padEnd(WIDTH.seat)} —  malformed, so no role draws on it: ${f.refusal}`)
+    if (f.id !== undefined) lines.push(...conditionLines(f.id, false))
+  }
+  for (const c of conditions) {
+    if (c.key === FILENAME_KEY) lines.push(`${''.padEnd(WIDTH.seat)} !  \`${c.key}\`: ${describeStop(c)}`)
+  }
+  for (const seat of unused) {
+    lines.push(
+      `${seat.id.padEnd(WIDTH.seat)} —  not used: its token is lent, and this version of igor serve has no worker ` +
+        'users, so it decrypts no lent seat',
+    )
   }
   return `${lines.join('\n')}\n`
 }
@@ -1728,16 +1800,18 @@ export function renderCredentials(
   ]
   for (const r of readings) {
     const c = conditions.find((x) => x.key === credentialCure(r.seat.id))
+    const open = conditions.filter((x) => x.state !== 'counting' && x.scope.kind === 'seat' && x.scope.name === r.seat.id)
     const state =
       r.fingerprint === undefined
-        ? 'no credential resolved, so no refusal can be held against one'
+        ? `credential hash not computed, because its token could not be read${open.length > 0 ? '' : ', so no refusal can be held against it'}`
         : c === undefined
           ? 'clear: no refusal of this credential on record'
           : c.state === 'counting'
             ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, short of the ${threshold} that stop the seat`
             : describeStop(c)
-    lines.push(`${r.seat.id.padEnd(WIDTH.seat)} ${r.fingerprint ?? '—'}`)
-    lines.push(`${''.padEnd(WIDTH.seat)} ${state}`)
+    lines.push(`${r.seat.id.padEnd(WIDTH.seat)} ${r.seat.tokenEnv ?? 'encrypted_token'}  ${r.fingerprint ?? '—'}`)
+    const stops = r.fingerprint === undefined ? open.map((x) => `stopped on \`${x.key}\`: ${describeStop(x)}`) : []
+    lines.push(...[state, ...stops].map((line) => `${''.padEnd(WIDTH.seat)} ${line}`))
   }
   return `${lines.join('\n')}\n`
 }
@@ -1774,106 +1848,4 @@ export const spendOf = (rows: readonly SpendRecord[]): SpendRecord[] =>
 
 export async function loadSpend(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
   return runsOf(await loadLog(read))
-}
-
-const refuseUnknownKeys = keyCheck(BudgetError)
-
-/** Every key a seat may name. Anything else is refused by name — see `keyCheck`. */
-const SEAT_KEYS = [
-  'id',
-  'owner',
-  'dedicated',
-  'reserve',
-  'token_env',
-  'token_file',
-  'token_command',
-]
-
-const BUDGET_KEYS = ['seats', 'pools']
-
-const POOL_KEYS = ['id', 'seats']
-
-/**
- * A list left out is empty; a list that is present and is not one is refused.
- *
- * Taken as empty, a misspelt or malformed `seats:` is not a smaller budget but no budget at
- * all: every ceiling disappears, no seat is ever passed over, and the report says budget is
- * not being enforced — which is what it says for an operator who meant that.
- */
-function requireList(raw: unknown, subject: string): unknown[] {
-  if (raw === undefined) return []
-  if (!Array.isArray(raw)) {
-    throw new BudgetError(`${subject} must be a list, or left out entirely`)
-  }
-  return raw
-}
-
-/**
- * What to call an entry in a refusal: its id, or its position while the id is still unread.
- *
- * The keys are checked before the id is required, so a misspelt `id` reads as the typo on the
- * line rather than as an absence — and at that point there is no id to quote.
- */
-function subjectOf(entry: Record<string, unknown>, kind: string, position: string): string {
-  const id = entry['id']
-  return typeof id === 'string' && id.trim() !== '' ? `${kind} "${id}"` : position
-}
-
-export function parseOrgBudget(raw: unknown): OrgBudget {
-  if (raw === undefined || raw === null) return { seats: [], pools: [] }
-  if (typeof raw !== 'object' || Array.isArray(raw)) throw new BudgetError('budget must be a mapping')
-  const data = raw as Record<string, unknown>
-  refuseUnknownKeys(data, BUDGET_KEYS, 'budget', 'a budget key')
-
-  const seats: Seat[] = []
-  for (const [index, entry] of requireList(data['seats'], 'budget.seats').entries()) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw new BudgetError('each seat must be a mapping')
-    }
-    const s = entry as Record<string, unknown>
-    refuseUnknownKeys(s, SEAT_KEYS, subjectOf(s, 'seat', `budget.seats[${index}]`), 'a seat key')
-    if (typeof s['id'] !== 'string' || s['id'].trim() === '') throw new BudgetError('each seat needs an id')
-    const dedicated = s['dedicated'] === true
-    const reserveRaw = s['reserve']
-    if (reserveRaw !== undefined && (typeof reserveRaw !== 'number' || !(reserveRaw >= 0 && reserveRaw <= 1))) {
-      throw new BudgetError(
-        `seat "${s['id']}".reserve is ${typeof reserveRaw === 'number' ? String(reserveRaw) : JSON.stringify(reserveRaw)}, ` +
-          'and must be a number from 0 to 1',
-      )
-    }
-    const tokenEnv = typeof s['token_env'] === 'string' ? s['token_env'] : undefined
-    const tokenFile = typeof s['token_file'] === 'string' ? s['token_file'] : undefined
-    const tokenCommand = typeof s['token_command'] === 'string' ? s['token_command'] : undefined
-    if ([tokenEnv, tokenFile, tokenCommand].filter((v) => v !== undefined).length > 1) {
-      throw new BudgetError(`seat "${s['id']}" may name only one of token_env, token_file, token_command`)
-    }
-    seats.push({
-      id: s['id'],
-      ...(typeof s['owner'] === 'string' ? { owner: s['owner'] } : {}),
-      ...(tokenEnv === undefined ? {} : { tokenEnv }),
-      ...(tokenFile === undefined ? {} : { tokenFile }),
-      ...(tokenCommand === undefined ? {} : { tokenCommand }),
-      ...(dedicated ? { dedicated } : {}),
-      reserve: reserveRaw ?? 0,
-    })
-  }
-
-  const pools: Pool[] = []
-  for (const [index, entry] of requireList(data['pools'], 'budget.pools').entries()) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw new BudgetError('each pool must be a mapping')
-    }
-    const p = entry as Record<string, unknown>
-    refuseUnknownKeys(p, POOL_KEYS, subjectOf(p, 'pool', `budget.pools[${index}]`), 'a pool key')
-    if (typeof p['id'] !== 'string' || p['id'].trim() === '') throw new BudgetError('each pool needs an id')
-    const list = requireList(p['seats'], `pool "${p['id']}".seats`)
-    if (list.some((x) => typeof x !== 'string')) throw new BudgetError(`pool "${p['id']}".seats must be seat ids`)
-    for (const id of list as string[]) {
-      if (!seats.some((s) => s.id === id)) {
-        throw new BudgetError(`pool "${p['id']}" lists seat "${id}", which is not declared`)
-      }
-    }
-    pools.push({ id: p['id'], seats: list as string[] })
-  }
-  return { seats, pools }
 }

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
-import type { Config } from '../src/config.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import type { SeatUsage, SpendRecord } from '../src/budget.js'
-import { CONDITION_DEFAULTS } from '../src/conditions.js'
+import { CONDITION_DEFAULTS, cureFor } from '../src/conditions.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** The execution log, in memory: appends land here, stamped as `appendRecord` stamps them. */
@@ -35,20 +35,15 @@ vi.mock('../src/budget.js', async (actual) => ({
 }))
 
 const { wire } = await import('../src/wiring.js')
-const { credentialFingerprint, fingerprintToken } = await import('../src/budget.js')
+const { fingerprintToken } = await import('../src/budget.js')
 
-const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
-const B = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-b' })!
+const A = fingerprintToken('token-a')
+const B = fingerprintToken('token-b')
 
-const config = {
-  destination: '/nowhere',
-  experts: [],
-  budget: { seats: [{ id: 'fleet', reserve: 0, tokenEnv: 'T' }], pools: [{ id: 'eng', seats: ['fleet'] }] },
-  conditions: CONDITION_DEFAULTS,
-} as unknown as Config
-const role = { name: 'web', seat: 'pool:eng' } as unknown as Role
+const config = () => seatedConfig([{ id: 'fleet', reserve: 0, roles: ['web'] }])
+const role = { name: 'web' } as unknown as Role
 const quiet = { say: () => {}, warn: () => {} }
-const wiring = () => wire(config, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
+const wiring = () => wire(config(), role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
 
 /** A row as old as `minutes`, stamped from the real clock, since the gate reads the real clock. */
 const row = (minutes: number, over: Partial<SpendRecord>): Record<string, unknown> => ({
@@ -73,7 +68,7 @@ describe("the gate resolves each seat's credential before it declines the seat",
     log.rows.push(...refusedOn(A))
     const gate = await (await wiring()).gate()
     expect(gate.exhausted()).toBe(true)
-    expect(gate.blocked).toBe('rejected')
+    expect(gate.condition?.key).toBe('seat:fleet:credential')
   })
 
   it('chooses a seat stopped on token A once token B resolves, with no probe taken', async () => {
@@ -87,6 +82,8 @@ describe("the gate resolves each seat's credential before it declines the seat",
 })
 
 describe("a role's own condition", () => {
+  // @scenario stuck-conditions: A recurring condition stops the scope
+  // @scenario stuck-conditions: The stop names its cure
   it('stops the role before triage and at the gate, naming the key', async () => {
     log.rows.push(...commandsRefused([3, 2, 1]))
     const w = await wiring()
@@ -95,6 +92,7 @@ describe("a role's own condition", () => {
     expect(gate.exhausted()).toBe(true)
     expect(gate.condition?.key).toBe('role:web:commands')
     expect(gate.reason).toContain('`role:web:commands`')
+    expect(gate.reason).toContain(cureFor('role:web:commands'))
   })
 
   it('reads the outcome of a run still being recorded before deciding the next item', async () => {

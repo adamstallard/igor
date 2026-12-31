@@ -601,8 +601,8 @@ export function spentFor(
  * as data.
  *
  * `budget.ts` calls nothing in this module: this one imports `parseNdjson` from it, so an
- * import back would close a runtime cycle. The gate is left with policy — the reserve, pool
- * order, and what to say about a seat it passes over.
+ * import back would close a runtime cycle. The gate is left with policy — the reserve, which
+ * seat to choose, and what to say about a seat it passes over.
  */
 export function boundsForSeats(
   observations: readonly Observation[],
