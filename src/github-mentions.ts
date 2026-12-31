@@ -20,7 +20,7 @@ import {
   type RawEvent,
 } from './github-adapter.js'
 import { mentionsAccount, notifyingNobody } from './github-text.js'
-import { mayWrite, readOnce, type WriteAccess } from './github.js'
+import { branchSha, defaultBranch, mayWrite, readOnce, type WriteAccess } from './github.js'
 import { type Accounts, withoutCommands } from './signals.js'
 
 const AUTHOR = 'author { __typename login ... on User { databaseId } ... on Bot { databaseId } }'
@@ -153,6 +153,13 @@ interface RawCommit {
   commit?: { verification?: { verified?: boolean } }
 }
 
+/** One page of what GitHub gives for `compare/A...B`: some of the commits that B holds and A does not. */
+interface Comparison {
+  /** How many there are over all the pages. */
+  total_commits: number
+  commits: RawCommit[]
+}
+
 interface Found {
   repository: { nameWithOwner: string }
   createdAt: string
@@ -166,8 +173,8 @@ const VERDICTS: Readonly<Record<string, string>> = {
   APPROVED: 'approved', CHANGES_REQUESTED: 'changes requested', COMMENTED: 'commented', DISMISSED: 'dismissed',
 }
 
-/** The most commits of a pull request that GitHub lists. */
-const MOST_COMMITS = 250
+/** GitHub counts and lists no more commits than this in one comparison. */
+const MOST_COMPARED = 10_000
 
 const SEAT_FILE = /^seats\/[^/]+\.ya?ml$/
 
@@ -389,11 +396,13 @@ export class GitHubMentions implements MentionSurface {
     const { raw } = await this.item(repo, native)
     // Where the head's repository is gone, nothing shows that it was not a fork.
     if (raw.isCrossRepository !== false || raw.headRepository == null) return false
-    // GitHub lists the first 250 commits, so any past those would go unread.
-    if (!((raw.commits?.totalCount ?? Infinity) <= MOST_COMMITS)) return false
-    const commits = await ghPaginated<RawCommit>(['api', `repos/${repo}/pulls/${native}/commits?per_page=100`])
-    // Someone may have pushed since the checkout: the list then says nothing about what was checked out.
-    if (!commits.some((c) => c.sha === head)) return false
+    // Compared with the default branch because the checkout also holds the commits of the pull request's
+    // base branch, which GitHub's list of the pull request's commits leaves out.
+    const tip = await branchSha(repo, await defaultBranch(repo))
+    const pages = await ghPaginated<Comparison>(['api', `repos/${repo}/compare/${tip}...${head}?per_page=100`])
+    const commits = pages.flatMap((page) => page.commits)
+    const total = pages[0]?.total_commits ?? MOST_COMPARED
+    if (total >= MOST_COMPARED || commits.length !== total) return false
     const self = this.tracker.claimSelf()
     const isApp = (who: RawCommit['author']): boolean => who?.id !== undefined && isSelf({ id: who.id, ...(who.type === undefined ? {} : { type: who.type }) }, self)
     // Another bot is refused by its type: the access GitHub reports for a bot is no guide to what it can do.

@@ -116,11 +116,18 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   - in all code after an HTML tag or comment. A browser takes everything after a tag with an unclosed
     quote, such as `<p align='center>`, for part of the tag, blank lines and code included;
   - in all code after a paragraph that shows a tag in a code span and also holds a `[` or a `|`.
-- **Which commits of a long pull request GitHub lists**, for *An answer runs no commands on code from a
-  fork or a bot* and *Which commits an answer trusts*. On 2026-12-30 GitHub's REST listing gave 250
-  commits of [NixOS/nixpkgs#580394](https://github.com/NixOS/nixpkgs/pull/580394), its newest among
-  them, and GraphQL's `commits.totalCount` gave all 3,076. So finding the checked-out commit in the
-  list does not show that the list is whole, and the run compares the count with 250.
+- **Which commits a pull request's head holds beyond the default branch**, for *An answer runs no
+  commands on code from a fork or a bot*. Measured over REST on 2026-12-30:
+  - [vercel/next.js#104036](https://github.com/vercel/next.js/pull/104036) is based on the branch of
+    another pull request. Its commit listing gave its own 10 commits. `compare/canary...<head>`,
+    `canary` being the default branch, gave those and 8 more, the base branch's.
+  - `compare` gives each commit's `author`, `committer` and `commit.verification`, as the listing does.
+  - `compare` gives 100 commits a page. Its pages gave all 283 commits that this change's branch held
+    beyond `main`, the same set as `git rev-list`, and all 8,783 of cli/cli's `v2.0.0...trunk`. The
+    pull request listing stops at 250.
+  - For two longer ranges, vercel/next.js's `v13.0.0...canary` and NixOS/nixpkgs' `24.05...25.05`,
+    `total_commits` was exactly 10,000 for both, and the pages ended there. So 10,000 is taken as the
+    most GitHub counts, and a range with that count may hold more.
 - **How GitHub times a line comment drafted before its review**, for *A mention's `updatedAt` is when
   its text last changed* and *An Igor learns it was addressed by being mentioned*. On 2026-12-30 comment
   [5054317011](https://github.com/rust-lang/rust/pull/168120#discussion_r5054317011) had the

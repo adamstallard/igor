@@ -1113,9 +1113,11 @@ since either could act on every Igor on the item.
 ### Requirement: An answer runs no commands on code from a fork or a bot
 
 A run that answers a mention on a pull request SHALL NOT run the role's `commands` on the pull
-request's head where the pull request is from a fork, holds more commits than the 250 GitHub lists, or holds a commit that
-*Which commits an answer trusts* does not trust. Such code may come from someone without write
-access, and could read the seat's token.
+request's head where the pull request is from a fork. Otherwise, it SHALL judge every commit the
+head holds that is not on the repository's default branch, its base branch's included, and SHALL run
+no `commands` where *Which commits an answer trusts* doesn't trust one of them, or where it can't
+read them all. Such code may come from someone without write access, and could read the seat's
+token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -1130,11 +1132,24 @@ access, and could read the seat's token.
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
 
-#### Scenario: A pull request with more commits than GitHub lists runs no commands
+#### Scenario: No commands run over a base branch's untrusted commit
 
-- **WHEN** a run answers a mention on a pull request that is not from a fork and holds 300 commits
-- **THEN** the run executes none of the role's `commands`, since the commits past the 250 GitHub
-  lists go unchecked
+- **WHEN** a run answers a mention on a pull request whose own commits are all trusted, and whose base
+  branch, not the default branch, holds a Dependabot commit that the default branch does not
+- **THEN** the run executes none of the role's `commands`
+
+#### Scenario: Commands may run on a long stack of trusted commits
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork and whose head holds 300
+  commits that are not on the default branch, each by people with write access
+- **THEN** those commits do not keep the run from executing the role's `commands`
+
+#### Scenario: A pull request with too many commits to read runs no commands
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork, and GitHub reports that
+  its head holds 10,000 commits that are not on the default branch
+- **THEN** the run executes none of the role's `commands`, since GitHub counts and lists no more than
+  10,000, and the head may hold others
 
 ### Requirement: Which commits an answer trusts
 

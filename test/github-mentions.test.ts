@@ -91,7 +91,7 @@ beforeEach(() => {
   github.searches.length = 0
   github.calls.length = 0
   github.sent.length = 0
-  at('repos/o/r', { id: 9 })
+  at('repos/o/r', { id: 9, default_branch: 'main' })
   at('repos/o/r/collaborators/dana/permission', { user: { permissions: { push: true } } })
   itemIs(issue())
 })
@@ -416,13 +416,19 @@ describe('whether a pull request\'s commits are trusted', () => {
   /** A commit whose committer is `web-flow`, GitHub's own account: signed by GitHub, or only naming it. */
   const byGitHub = (author: unknown, verified = true) =>
     ({ ...commit(author, WEB), commit: { verification: { verified, reason: verified ? 'valid' : 'unsigned' } } })
+  /** Sets the commits, and their count, that GitHub gives as held by `head` and not by the default branch. */
+  const held = (commits: unknown[], total = commits.length): void => {
+    const pages = Array.from({ length: Math.max(1, Math.ceil(commits.length / 100)) }, (_, n) => commits.slice(n * 100, (n + 1) * 100))
+    at('repos/o/r/compare/tip...head', pages.map((page) => ({ total_commits: total, commits: page })))
+  }
   const trusts = (...commits: unknown[]): Promise<boolean> => {
-    at('repos/o/r/pulls/7/commits', commits)
+    held(commits)
     return reader().trusts(on, 'head')
   }
   const NONE = { user: { permissions: { push: false } } }
   beforeEach(() => {
     itemIs(pull())
+    at('repos/o/r/git/ref/heads/main', { sha: 'tip' })
     for (const login of ['web-flow', 'guest', 'dependabot%5Bbot%5D', 'acme-backend%5Bbot%5D']) at(`repos/o/r/collaborators/${login}/permission`, NONE)
   })
 
@@ -474,17 +480,23 @@ describe('whether a pull request\'s commits are trusted', () => {
     expect(await trusts(commit(DANA))).toBe(false)
   })
 
-  it('trusts none with more commits than GitHub lists', async () => {
-    itemIs(pull({ commits: { totalCount: 250 } }))
-    expect(await trusts(commit(DANA))).toBe(true)
-    itemIs(pull({ commits: { totalCount: 251 } }))
-    expect(await trusts(commit(DANA))).toBe(false)
+  it('trusts none where GitHub gives fewer commits than it counts, or may not count them all', async () => {
+    held([commit(DANA)], 2)
+    expect(await reader().trusts(on, 'head')).toBe(false)
+    at('repos/o/r/compare/tip...head', [])
+    expect(await reader().trusts(on, 'head')).toBe(false)
+    expect(await trusts(...Array.from({ length: 9_999 }, () => commit(DANA)))).toBe(true)
+    expect(await trusts(...Array.from({ length: 10_000 }, () => commit(DANA)))).toBe(false)
+  })
+
+  it('trusts a head that is on the default branch', async () => {
+    expect(await trusts()).toBe(true)
   })
 
   /** The commands given to the worker of a run that answers a mention on the pull request `item`. */
   const commandsOf = async (item: Record<string, unknown>, ...commits: unknown[]): Promise<readonly string[] | undefined> => {
     itemIs(item)
-    at('repos/o/r/pulls/7/commits', commits)
+    held(commits)
     at('repos/o/r/issues/7/comments', [comment()])
     at('repos/o/r/issues/comments', [comment()])
     let given: readonly string[] | undefined
@@ -506,8 +518,9 @@ describe('whether a pull request\'s commits are trusted', () => {
     ['from a fork', pull({ isCrossRepository: true }), [commit(DANA)]],
     // @scenario directed-interaction: A Dependabot pull request is answered without running its code
     ['by Dependabot', pull(), [byGitHub(BOT)]],
-    // @scenario directed-interaction: A pull request with more commits than GitHub lists runs no commands
-    ['of 300 commits', pull({ commits: { totalCount: 300 } }), [commit(DANA)]],
+    // @scenario directed-interaction: A pull request with too many commits to read runs no commands
+    // GitHub counts no further than 10,000, so there may be more.
+    ['of 10,000 commits', pull(), Array.from({ length: 10_000 }, () => commit(DANA))],
     // @scenario directed-interaction: A commit linked to no account is treated as a bot's
     // No commands run on a bot's commit either: see Dependabot's, above.
     ['with a commit linked to no account', pull(), [commit(null)]],
@@ -517,6 +530,19 @@ describe('whether a pull request\'s commits are trusted', () => {
     ['with a website commit by someone without write access', pull(), [byGitHub({ login: 'guest', id: 6, type: 'User' })]],
   ])('answers on a pull request %s without running a command', async (_name, item, commits) => {
     expect(await commandsOf(item, ...commits)).toEqual([])
+  })
+
+  // @scenario directed-interaction: No commands run over a base branch's untrusted commit
+  it('answers without running a command where only the base branch holds an untrusted commit', async () => {
+    at('repos/o/r/pulls/7/commits', [commit(DANA)])
+    expect(await commandsOf(pull(), byGitHub(BOT), commit(DANA))).toEqual([])
+  })
+
+  // @scenario directed-interaction: Commands may run on a long stack of trusted commits
+  it('runs the role\'s commands on 300 commits by people with write access, and reads them all', async () => {
+    const commits = Array.from({ length: 300 }, () => commit(DANA))
+    expect(await commandsOf(pull(), ...commits)).toEqual(['Bash(npm test)'])
+    expect(await commandsOf(pull(), ...commits, commit(BOT))).toEqual([])
   })
 
   // @scenario directed-interaction: A commit whose author's access cannot be read runs no commands
@@ -535,11 +561,6 @@ describe('whether a pull request\'s commits are trusted', () => {
   // as the committer.
   it('runs the role\'s commands on the App\'s own commits', async () => {
     expect(await commandsOf(pull(), commit(ME, WEB))).toEqual(['Bash(npm test)'])
-  })
-
-  it('trusts none where the commit checked out is not among those listed', async () => {
-    expect(await trusts(commit(DANA, DANA, 'pushed-since'))).toBe(false)
-    expect(await trusts()).toBe(false)
   })
 })
 
