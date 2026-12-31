@@ -111,10 +111,9 @@
       ```
 
       It may be reworded.
-      The post of a refused run that a mention started leaves out "It will try again next cycle",
-      because by #257's *What ends a run doing work decides its mention's state* no later cycle runs
-      for the mention. The post keeps the sentence where the fault is one of #257's *What counts as a
-      problem on the Igor's side*, since a later cycle then does run for the mention.
+      The post of a refused run that a mention started says "It will try again next cycle" only where the
+      table of #257's *How a run doing work ends* leaves the mention waiting. Where the table ends the
+      mention's wait, as at its third fault, no later cycle tries again.
       In place of the raw error message the in-force handoff quotes, a set-down's post names the
       failure from the row's `source` and status, such as "Setting up the working tree failed
       (exit code 128)", and quotes no part of the message. The refused runs
@@ -166,6 +165,14 @@
       set-down replaces the stored handoff and verdicts, and changes no set-down. Of the set-downs, have `noteHandoff`
       and `standingOf`, which says whether something answered, use only those of the role the Igor runs.
       Tests: one per scenario of `work-triage`'s *Each role has its own set-down of an item* and *An item's record keeps each role's set-down*
+- [ ] 3.4d Once #257's code is on `main`, give a filing 3.4a's cure key too. A filing opens an issue that a
+      mention asked for, and is not a run. After a failed `createIssue` call it lists the App's recent issues, in case
+      the call opened one. Where that listing finds none, and the call was refused with a 403 that is not for a
+      rate limit, or a 404, compare a new token's permissions with `REQUIRED` as 3.4a does. Where one is
+      missing, pass its cure key to the function that task 1.5 of #257 writes for the table of *How a run doing
+      work ends*. The table counts a failure with a cure key as a fault: the mention's first two get no reply, and
+      the filing is tried again; the third gets a reply that the Igor could not file the issue. Write no run row,
+      since a filing has none. Test a filing refused for a missing permission at its first, second and third try
 - [ ] 3.5 The threshold is a named constant, 3, with a comment saying why three
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
