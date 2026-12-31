@@ -413,9 +413,11 @@ Code is cited by file and name; line numbers drift.
       seat. Look also for an open condition that stops the role, as #141's code does for its *The question waits while a condition
       stops the role*. Where one of these holds the notice back, the item is not worked either. The role's lane
       does not hold the notice back. The loop writes a fixed, machine-readable line in the
-      notice, the second block of 14.4. Before posting, look for that line among the item's comments authored by this
+      notice, the second block of 14.4, which names the merged pull request. Before posting, look for that line, holding this
+      pull request's `<owner>/<repo>#<number>`, among the item's comments authored by this
       Igor's own App account. Where it is found, post no second notice; the item is still
-      deferred. So that text a worker wrote cannot carry the line, remove it from every other
+      deferred. A line that names another pull request does not count. This check and 10.4's test of a reply build *A reply of "build" answers the
+      newest notice before it*. So that text a worker wrote cannot carry the line, remove it, whatever pull request it names, from every other
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
 - [ ] 10.4 *A writer's reply of "build" starts the build of a spec merged unapproved*,
@@ -423,7 +425,8 @@ Code is cited by file and name; line numbers drift.
       *A mention does not start the build of a spec merged unapproved* and
       *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment posted on
       the item after the notice starts the build only where it says "build" and its author is not a `Bot`
-      account and has write access, read by the permission read of task 4.1. To tell that it says
+      account and has write access, read by the permission read of task 4.1. Of the notices this Igor posted earlier than the comment, take the
+      newest: the comment counts only where that notice's hidden line names the merged pull request. To tell that it says
       "build", add a function beside `isStop` (`src/signals.ts`) that tests a pattern built by the `verb`
       helper there, which already reads the word in emphasis or alone in a code span. `isStop` and
       `isGoAhead` use that helper too, and what they read must not change. So give the helper an option that only
@@ -941,9 +944,15 @@ Code is cited by file and name; line numbers drift.
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
       implementation merged starts again only on a new hand-over* and *No triage and no old label
       restarts a merged implementation*: `planCycle` starts no two-phase run on an item whose phase-two pull
-      request merged, unless the item's timeline dates a hand-over after that merge. Such a
+      request merged, unless the item's timeline dates a hand-over after that merge. While the Igor has opened no pull request for
+      the item since that merge, such a
       hand-over starts a first run, and the phase and review checks that tasks 3.5 and 5.1 build then ignore
-      every pull request of the Igor's for the item that was opened before it. This rule on a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. *A closed build is not
+      every pull request of the Igor's for the item that was opened before it. *`igor run --claim` starts anew after a merged
+      implementation* and *A left claim after a merged implementation is given back*: once 13.25's check of a named item has let the run go on, `src/cli.ts` starts a first run on such an item, and
+      that run ignores every pull request the Igor opened for the item before the run. A later cycle knows such a new start by a pull
+      request that the Igor opened for the item after the implementation merged: `planCycle` then starts whatever run that pull request
+      calls for, and ignores each one the Igor opened before it. From then on that pull request also decides what a new hand-over does. A named run that opened
+      none leaves nothing that starts a run: where no hand-over since the merge calls for a run either, change #242's adoption of a left claim to give the claim back with a comment and no triage call. The rule that an old hand-over starts nothing after a merged implementation, and 10.3 for a merged specification, also build `work-claiming`'s *A hand-over made before a two-phase artifact's merge starts nothing*. *A closed build is not
       started again unanswered* and *The answer to a closed build starts a new phase two*: where a `-build` pull request
       was closed unmerged, #141's code defers the item, asks, and tells an answer: a writer's reply or edit goes
       through triage, and a hand-over made after the close starts work without it. This task adds that `planCycle` starts no
@@ -1461,7 +1470,7 @@ what `replyTo` returns and not to what it is given.
       ```
 
       ```text
-      <!-- igor:merged-spec-notice -->
+      <!-- igor:merged-spec-notice <owner>/<repo>#<number> -->
       ```
 - [ ] 14.5 The answer the worker ends phase two with (9.3, 13.32). The prompt asks for one of
       the two lines below as the last line of the worker's final message, the worker putting

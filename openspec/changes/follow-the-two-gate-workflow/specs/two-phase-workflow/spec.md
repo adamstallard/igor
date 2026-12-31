@@ -2037,6 +2037,25 @@ The loop SHALL tell from the item, not a stored record, whether the notice is th
 - **AND** the item stays unworked until a person with write access replies "build" on it, or a person
   hands it to the Igor or names it to `igor run --claim`
 
+### Requirement: A reply of "build" answers the newest notice before it
+
+Each merged-spec notice SHALL hold a hidden line that names the merged specification's pull request. The Igor SHALL count a notice as posted only for the specification it names. A reply of
+"build" SHALL count only for the specification that the newest of the Igor's notices before the reply names.
+
+#### Scenario: A reply after two notices builds the later specification
+
+- **GIVEN** the Igor posted a notice about an item's first specification, nobody replied, and a hand-over had that
+  specification built and merged
+- **AND** a later specification for the item merged unapproved, and the Igor posted a notice about it too
+- **WHEN** a person with write access replies "build"
+- **THEN** the next run on the item is phase two of the later specification, and the reply starts nothing for the first
+
+#### Scenario: A reply to an earlier notice does not build a later specification
+
+- **WHEN** a person with write access replied "build" to a notice, that build merged, and a later
+  specification for the item merges unapproved
+- **THEN** the Igor posts a notice about the later specification, and the earlier reply does not start a build of it
+
 ### Requirement: The merged-spec notice takes no claim and can be held back
 
 The Igor SHALL post its merged-spec notice without a claim, so two cycles may each post it, and
@@ -2428,18 +2447,55 @@ SHALL then ignore the artifacts the Igor opened for the item before it.
 - **AND** the pull request that merged earlier, or both where the specification merged apart
   from its implementation, is read as neither this run's phase-one nor its phase-two artifact
 
+### Requirement: `igor run --claim` starts anew after a merged implementation
+
+`igor run --claim` on an item whose phase-two artifact has merged SHALL start a new first run, as a hand-over does,
+except where *`igor run --claim` refuses an item that is owed a write* applies. It is an exception to *An item whose
+implementation merged starts again only on a new hand-over*. For every requirement of this capability, the run SHALL ignore the artifacts the Igor
+opened for the item earlier. Once it has opened a pull request, later runs SHALL go on from that and ignore them too.
+
+#### Scenario: A named item starts a new specification
+
+- **WHEN** an item's phase-two artifact has merged, nobody has handed the item over since, and a person names it to
+  `igor run --claim`
+- **THEN** the run is a first run, which asks the worker for a new OpenSpec change
+- **AND** an approval of the pull request it opens starts phase two on that pull request
+
+#### Scenario: A named run that opens no pull request starts nothing later
+
+- **WHEN** such a named run ends without opening a pull request, and nobody hands the item over
+- **THEN** no cycle starts a run on the item
+
+#### Scenario: A merged implementation still owed an issue is not started anew
+
+- **WHEN** an item's phase-two artifact has merged, its run record still lists one follow-up issue to be filed, and a person
+  names the item to `igor run --claim`
+- **THEN** the run claims nothing and names that follow-up issue, as
+  *`igor run --claim` refuses an item that is owed a write* has it
+
 ### Requirement: No triage and no old label restarts a merged implementation
 
-`work-triage`'s *A merged pull request ends earlier deferrals* has a reopened item go to triage, and
-its *A bot's hand-over answers no deferral* lets a bot's label, even one from before a merge, start
-work once the merge has ended the deferral. As an exception to both, an item whose phase-two artifact has merged SHALL start again only as *An
-item whose implementation merged starts again only on a new hand-over* says.
+An item whose phase-two artifact has merged SHALL start again only as *An item whose implementation merged starts
+again only on a new hand-over* and *`igor run --claim` starts anew after a merged implementation* say. This is an exception to
+`work-triage`'s *A merged pull request ends earlier deferrals* and *A bot's hand-over answers no deferral*.
 
 #### Scenario: A bot's label from before the merge starts nothing
 
 - **WHEN** a bot added the Igor's label before the item's phase-two artifact merged, and the item is
   still open with that label
 - **THEN** the Igor starts no run on the item
+
+### Requirement: A left claim after a merged implementation is given back
+
+Where a process that takes over a role finds a left claim on an item whose phase-two artifact has merged, and nobody has
+handed the item over since the merge, it SHALL give the claim back with a comment and make no triage call for the item. This is
+an exception to #242's *A process that takes over adopts or gives back every claim of its role*, which triages such an item again.
+
+#### Scenario: The claim of a killed named run is given back
+
+- **WHEN** a named run on an item whose implementation merged is killed before it opens a pull request, nobody has handed
+  the item over since the merge, and another process takes over the role
+- **THEN** that process gives the claim back with a comment, makes no triage call for the item and starts no run on it
 
 ### Requirement: The consistency read is spec-check's read of a change against everything else
 
