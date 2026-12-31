@@ -1091,10 +1091,10 @@ its requirements and adds requirements that except four others. Build each again
       since only an administrator can push the tag it would need.
       Measure that a run from a branch is refused, and record the result in `design.md`. `igor doctor` does not check it: doctor reads the lore
       repository, and this ruleset lives on Igor's source repository
-- [ ] 12.3b At each release, update the version the lender guide names (task 9.6) to that
-      release's, in the same change, so the guide never runs an unpinned `npx igor-agent`. A test
-      fails where the version `docs/seats.md` names differs from `package.json`'s, so a release
-      that skips this fails CI
+- [x] 12.3b A test fails where `docs/seats.md`, the lender guide (task 9.6), tells a lender to run
+      `npx igor-agent` with no version, or with one other than `package.json`'s. Whoever raises the
+      version in `package.json` for a release therefore changes the guide in the same commit: the
+      release workflow runs the tests, and publishes nothing where one fails
 - [x] 12.3c The package bundles its dependencies (`"bundleDependencies": true`), so
       `npx igor-agent@<version>` runs the dependency versions the release was tested with, not
       whatever their ranges resolve to. `design.md`, *Publishing to npm*, says why it ships no

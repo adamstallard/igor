@@ -30,6 +30,12 @@ describe('the npm package', () => {
     expect(pkg.description).toBe(opening.replaceAll('\n', ' '))
   })
 
+  it('is the version the lender guide runs, everywhere the guide runs it', () => {
+    const named = [...read('docs/seats.md').matchAll(/\bigor-agent(@[\w.-]*\w)?/g)]
+    expect(named.length).toBeGreaterThan(0)
+    for (const [command] of named) expect(command).toBe(`igor-agent@${pkg.version}`)
+  })
+
   it('runs from its tarball, which holds the locked dependencies and no TypeScript tooling', { timeout: 60_000 }, () => {
     // Packed from a copy, since packing deletes and rebuilds dist/, which someone may be running igor from.
     const source = tempDir('igor-pack-')
