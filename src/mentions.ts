@@ -8,6 +8,7 @@ import {
   type MentionSurface,
 } from './adapter.js'
 import { STOPPED_MARKER } from './claiming.js'
+import { idIn } from './comments.js'
 import { mentionsAccount } from './github-text.js'
 import type { Role } from './role.js'
 import { isGoAhead, isStop } from './signals.js'
@@ -135,12 +136,6 @@ export interface Stop {
   /** Set on this Igor's own receipt for a stop. */
   receipt?: true
 }
-
-/**
- * The id that ends a comment's link, from its `#` on: the part before that changes where the repository is
- * renamed. A link with no `#`, as to an item, comes back whole.
- */
-const idIn = (link: string): string => /#.+$/.exec(link)?.[0] ?? link
 
 /**
  * Whether the comment is the mention. By id, since the two are read apart, and a repository renamed
@@ -668,7 +663,11 @@ function entry(ref: MentionRef, failing: Waiting['failing'], rebuilt: true | und
   }
 }
 
-/** The watermark after a cycle: where its listings began, unless something has to be listed again. */
+/**
+ * The watermark after a cycle: `began`, the time the cycle started, or the old one where a listing could not
+ * be read. Where `holding` has times, it is kept below the earliest of them, or left unset where there was
+ * no old one, so that the next cycle lists those mentions again.
+ */
 function nextWatermark(old: string | undefined, began: string, whole: boolean, holding: readonly string[]): string | undefined {
   const reached = whole ? began : old
   // With no watermark yet, the next cycle rebuilds again, which finds a held-back mention again.

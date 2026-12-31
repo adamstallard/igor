@@ -19,10 +19,11 @@ export interface Thread {
   room?: number
   /**
    * The entries of `comments` after the handoff whose authors can't answer it, or whose access could not
-   * be read. Triage's prompt leaves these out. A comment in which another Igor asks why its own pull
-   * request was closed is not listed. Someone with write access may have replied to it, and triage could
-   * not make sense of their reply without it.
-   * Where `handoff` is absent, the list starts where `threadOf` in `answers.ts` starts to count answers.
+   * be read. Triage's prompt leaves these out. A bot can't answer, but where another Igor asks why its own
+   * pull request was closed, that question is kept out of this list, so that triage sees what a later
+   * reply may be to. Where `handoff` is absent, no comment marks the start: the list then holds what was
+   * said since the item was handed back, or since the pull request whose close answers are counted from
+   * was closed.
    */
   cannotAnswer?: readonly Comment[]
 }
@@ -112,13 +113,14 @@ const grouped = (n: number): string => n.toLocaleString('en-US')
  * as it takes an item, is not shown unless it is the handoff. Where that leaves no comment, there are no lines.
  *
  * The comments share the room in this order: those in `first`, then the handoff, then the answers, then
- * the rest. Within each group, a newer comment gets room before an older one. An answer is shown whole, and any other comment up to
- * `PER_COMMENT` characters. At the first comment that does not fit, it stops: an answer is cut to the
- * room left, any other comment is left out, and so is every comment after it in that order. Going
- * on to a shorter one could show an older comment of the same group without the newer one that overruled it.
+ * the rest. Within each group, a newer comment gets room before an older one. An answer is shown whole,
+ * and any other comment up to `PER_COMMENT` characters. The first comment that does not fit ends this:
+ * an answer is cut to the room left, any other comment is left out, and so is every comment after it in
+ * that order. Going on to a shorter one could show an older comment of the same group without the newer
+ * one that overruled it.
  *
- * The comments in `without` are never shown. A line says how many comments were left out, those in
- * `without` included. Claim messages that are not shown aren't counted.
+ * The comments in `without` are never shown. Where any comment was left out, the first line says how
+ * many, those in `without` included. Claim messages that are not shown aren't counted.
  */
 export function commentLines(
   { comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread, without: readonly Comment[] = [],
