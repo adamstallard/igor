@@ -234,7 +234,12 @@ const itemOf = ({ repoId, native }: Pick<MentionRef, 'repoId' | 'native'>): stri
  */
 export class AnswerRuns {
   private readonly runs = new Map<string, 'going' | 'settled'>()
-  /** Every run so far: its item, the removals of the label known to the cycle that handed on its mention, and when it ended. */
+  /**
+   * Every run so far: its item, the removals of the label known to the cycle that handed on its mention,
+   * and when it ended. Never drop a run, however old. Without it, a label taken off during the run would
+   * no longer count as a stop. A go-ahead that lifted that stop would then look like a request and be
+   * answered, and a cycle can first read a go-ahead long after it was posted.
+   */
   private readonly spans: { id: string; item: string; before: ReadonlySet<number>; ended?: number }[] = []
 
   /**

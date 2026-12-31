@@ -354,11 +354,11 @@
       them as they stand, and the model answered worse with other wordings of the second (design.md, *What an
       Igor answers when asked if it is working*). Test each scenario of *An answer-only run is told whether work on its item is under
       way*
-- [x] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
-      for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
-      item, as a claim's re-read counts only stops said after the cycle that chose the item read
-      it. On such
-      a stop, post nothing and have the run's row record the mention answered, since the stop tells
+- [x] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item for
+      a stop aimed at the Igor, counting only one made after the read of the item by which a cycle
+      handed the mention on: a comment posted since, an earlier comment edited into a stop since, or
+      the Igor's label taken off since by anyone but the Igor. On such a stop, post nothing and have
+      the run's row record the mention answered, since the stop tells
       the Igor to leave the item's work, answering included. Record on that row who made the stop and when
       (*A stopped answer's row says who stopped it and when*). Also mark on that row that a stop ended the run, so that the run changes no condition's count: `stuck-conditions`' *A run row
       marked as ended by a stop counts as nothing* requires the mark for a person's stop too. Where that read fails, post nothing

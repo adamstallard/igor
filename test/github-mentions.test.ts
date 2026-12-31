@@ -443,12 +443,18 @@ describe('a mention after the Igor\'s label was taken off', () => {
   // @scenario directed-interaction: A label taken off while no run is at work holds no mention
   it.each<[string, Step[]]>([
     ['no run ever claimed the item', [[DANA, 'labeled'], [DANA, 'unlabeled']]],
-    ['the last run gave its claim back', [[IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, 'unlabeled'], [DANA, 'labeled'], [DANA, 'unlabeled']]],
-    ['the last run answered a stop', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, { says: RECEIPT }], [DANA, 'labeled'], [DANA, 'unlabeled']]],
     ['only a person\'s comment has a claim\'s mark', [[DANA, 'labeled'], [DANA, { says: CLAIM }], [DANA, 'unlabeled']]],
     ['only another Igor had claimed the item', [[DANA, 'labeled'], [OTHER, { says: CLAIM }], [DANA, 'unlabeled']]],
     ['a run claimed the item only later, and gave it back', [[DANA, 'labeled'], [DANA, 'unlabeled'], [IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, 'unlabeled']]],
   ])('is answered at once where %s', async (_name, steps) => {
+    expect(await answered(steps)).toBe(true)
+  })
+
+  // @scenario directed-interaction: A label taken off after a claim has ended holds no mention
+  it.each<[string, Step[]]>([
+    ['gave its claim back', [[IGOR, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, 'unlabeled'], [DANA, 'labeled'], [DANA, 'unlabeled']]],
+    ['answered a stop', [[DANA, 'labeled'], [IGOR, { says: CLAIM }], [IGOR, { says: RECEIPT }], [DANA, 'labeled'], [DANA, 'unlabeled']]],
+  ])('is answered at once where the last run %s', async (_name, steps) => {
     expect(await answered(steps)).toBe(true)
   })
 
