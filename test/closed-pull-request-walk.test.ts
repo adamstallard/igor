@@ -8,6 +8,10 @@ vi.mock('../src/state.js', async (actual) => ({
   readState: async (_repo: string, path: string) =>
     branch.files[path] === undefined ? undefined : (JSON.parse(branch.files[path]) as unknown),
   writeState: async (_repo: string, path: string, value: unknown) => { branch.files[path] = JSON.stringify(value); return true },
+  updateState: async (_repo: string, path: string, change: (stored: unknown) => unknown) => {
+    const stored = branch.files[path]
+    branch.files[path] = JSON.stringify(change(stored === undefined ? undefined : JSON.parse(stored)))
+  },
   appendRecord: async () => undefined,
 }))
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })

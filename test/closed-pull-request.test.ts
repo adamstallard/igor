@@ -17,6 +17,10 @@ vi.mock('../src/state.js', async (actual) => ({
     return branch.files[path] === undefined || branch.failsRead ? undefined : (JSON.parse(branch.files[path]) as unknown)
   },
   writeState: async (_repo: string, path: string, value: unknown) => { branch.files[path] = JSON.stringify(value); return true },
+  updateState: async (_repo: string, path: string, change: (stored: unknown) => unknown) => {
+    const stored = branch.files[path]
+    branch.files[path] = JSON.stringify(change(stored === undefined ? undefined : JSON.parse(stored)))
+  },
   appendRecord: async (_repo: string, path: string, row: never) => { if (path.startsWith('decisions')) branch.decided.push(row) },
 }))
 
