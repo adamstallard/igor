@@ -400,9 +400,10 @@ docker compose -f deploy/docker-compose.yml exec maintenance igor release mainte
 handed the item back, so the item's `igor:<role>` label or Linear delegate is gone; the role is
 the one whose App posted the handback comment. On a Linear item, an edit does not release a hold as it can on GitHub (below), so
 `igor release` is the only way. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so it works when run as the service user, which has no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. On
-GitHub, an edit by someone with write access to the item's repository also starts its release, which Igor then
-carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder
-label, or an edit to its title or body, counted only where the tracker names who made it. A reply never releases it. Where `igor release` says other state
+GitHub, someone with write access to the item's repository can also start its release, by editing its title or body,
+changing its assignee, or adding or removing a label, where the tracker names who did it. One label is an exception: removing
+the `igor:<role>` label of the role that holds the item releases nothing. Neither does a reply. Each of the role's
+processes then deletes the item's files in its own state directory, as `igor release` does. Where `igor release` says other state
 directories still hold files, find the hosts whose directories have those ids, since `igor
 release` prints its own directory's id on each host, and run it there.
 

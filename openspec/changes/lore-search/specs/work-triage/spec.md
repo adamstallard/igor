@@ -90,9 +90,9 @@ hold on a single item, and a flagged hold is one.
 
 Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it while the hold
 stands, an exception to `work-claiming`'s *A person can direct an Igor through the holder field*.
-A writer's edit to the holder field requests a release like any writer's edit, which a process of
-the role completes by deleting the hold's files and clearing its entry, and only then does the
-Igor claim the item as directed.
+Where a writer sets it so, that edit requests a release. A process of the role whose hold it is
+completes the release by deleting the hold's files and clearing its entry, and only then does the
+Igor that the field names claim the item as directed.
 
 #### Scenario: A triager's label does not start a flagged-held item
 
@@ -289,13 +289,15 @@ answers a handoff.
 
 ### Requirement: No stop releases a flagged hold
 
-No stop, as `work-claiming` defines one, SHALL release a flagged hold, even where it is a writer's
-edit, an exception to *A flagged hold is released only by the operator or a writer's edit*.
+No stop, as `work-claiming` defines one, SHALL release a flagged hold. Nor SHALL removing the
+`igor:<role>` label of the Igor that holds the item, whoever removes it and whether or not that stops
+a run. A writer's removal of the label is an edit, so this is an exception to *A flagged hold is
+released only by the operator or a writer's edit*.
 
 #### Scenario: A writer's removal of the Igor's label does not release a flagged-held item
 
-- **WHEN** someone with write access removes `igor:reviewer` from a flagged-held issue, which
-  `work-claiming` counts as a stop
+- **WHEN** the `reviewer` Igor flagged-held an issue and has no run at work on it, and someone with
+  write access removes `igor:reviewer` from it, which is then no stop
 - **THEN** the item stays flagged-held
 
 ### Requirement: A condition's stop still lets a flagged run start its hold

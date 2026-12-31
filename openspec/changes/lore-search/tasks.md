@@ -176,9 +176,14 @@
 ## 4. The handback
 
 - [ ] 4.1 `composeHandoff` (`src/handoff.ts`) starts every handoff with the marker line, which
-      no other comment the Igor posts starts with. Where the handoff answers a mention, build
-      its text with `replyTo` (`src/mentions.ts`) and then put the marker line above the result. `replyTo`
-      breaks up every HTML comment in the text passed to it, so a marker passed in would be lost.
+      no other comment the Igor posts starts with. Where the handoff answers a mention, put
+      the line `In reply to <the mention's link>`, the first line that `replyTo` (`src/mentions.ts`)
+      writes, directly below the marker line. Don't pass the handoff through `replyTo`, which breaks up
+      HTML comments, and with them the handoff's own marks, which are HTML comments such as the marker
+      line. A handoff that answers a mention must still notify nobody and never read as a stop or a
+      go-ahead, so pass all of it but those marks, the `In reply to` line included, through
+      `notifyingNobody` (`src/github-text.ts`) and `withoutCommands` (`src/signals.ts`), as `reply` in
+      `src/github-mentions.ts` does, and test both.
       `repliesTo` (also in `src/mentions.ts`) looks for the `In reply to` line only on a comment's first
       line, so have it skip a first line that is the marker. Tests for *Every handoff comment starts with
       igor's handback marker* and *A handoff that answers a mention names it on its second line*
