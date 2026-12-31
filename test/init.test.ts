@@ -43,6 +43,16 @@ const paths = (root: string) => ({
   seatNotice: join(root, '.github', 'workflows', SEAT_NOTICE_FILE),
 })
 
+/** Writes a seat file listing the role `init` writes, since a role loads only where a seat file lists it. */
+function withSeat(root: string): string {
+  mkdirSync(join(root, 'seats'))
+  writeFileSync(
+    join(root, 'seats', 'me.yaml'),
+    `reserve: 0\nroles: [${STUB_ROLE}]\ntoken_env: IGOR_SEAT_ME\n`,
+  )
+  return root
+}
+
 describe('what init writes', () => {
   // @scenario lore-store: The seat-notice workflow is written with the rest
   it('writes the configuration, the org role, a role stub and both workflows', () => {
@@ -84,7 +94,7 @@ describe('what init writes', () => {
   })
 
   it('leaves a store whose role stub resolves through the org base it wrote beside it', () => {
-    const root = repo()
+    const root = withSeat(repo())
     initialize(root)
 
     const { role } = loadRole(loadConfig(paths(root).config), STUB_ROLE)
@@ -95,7 +105,7 @@ describe('what init writes', () => {
 
 describe('the action space the shipped org role gives a worker', () => {
   const shipped = () => {
-    const root = repo('igor-init-commands-')
+    const root = withSeat(repo('igor-init-commands-'))
     initialize(root)
     return loadRole(loadConfig(paths(root).config), STUB_ROLE).role
   }
@@ -149,18 +159,15 @@ describe('the values init leaves for the operator', () => {
     expect(config.experts).toEqual([])
   })
 
-  it('declares no seat, so no role is refused for naming a seat nobody chose', () => {
+  it('writes no budget, since a seat is a file of its own', () => {
     const root = repo()
     initialize(root)
 
-    const config = loadConfig(paths(root).config)
-
-    expect(config.budget.seats).toEqual([])
-    expect(readFileSync(paths(root).config, 'utf8')).not.toMatch(/^budget:/m)
+    expect(readFileSync(paths(root).config, 'utf8')).not.toMatch(/^#? ?budget:/m)
   })
 
   it('comments the role stub’s sources, since no tracker query is guessable', () => {
-    const root = repo()
+    const root = withSeat(repo())
     initialize(root)
 
     expect(readFileSync(paths(root).stub, 'utf8')).toContain('# sources:')
@@ -176,28 +183,47 @@ describe('the values init leaves for the operator', () => {
     expect(Object.keys(parseYaml(scaffoldConfig(example)) as object)).toEqual(['destination'])
   })
 
+  it('replaces each block whole, and leaves every line around it as it is', () => {
+    const example = 'a: 1\nreviewers:\n  - alice\n\n  - bob\n# next\nexperts:\n  - alice\n\n\nb: 2\n'
+
+    expect(scaffoldConfig(example)).toBe(
+      'a: 1\n# reviewers:\n#   - <a github login>\n# next\n# experts:\n#   - <a github login>\n\n\nb: 2\n',
+    )
+  })
+
   it('refuses rather than copying the example when a block it must blank is gone', () => {
     // The scaffold is derived from the example, so the example moving on is the way a config
     // with somebody else's reviewers live in it would reach a repository.
     expect(() => scaffoldConfig('destination: .\n')).toThrow(InitError)
-    expect(() => scaffoldConfig('destination: .\n')).toThrow(/reviewers or experts or budget/)
+    expect(() => scaffoldConfig('destination: .\n')).toThrow(/reviewers or experts block/)
+    expect(() => scaffoldConfig('experts:\n  - alice\n')).toThrow(/top-level reviewers block/)
   })
 })
 
 describe('what init says it has not done', () => {
+  // @scenario lore-store: What one command cannot finish is said out loud
   it('names the operator’s values, the settings that are not files, and no runnable Igor', () => {
     const root = repo()
 
     const said = renderInit(initialize(root))
 
-    expect(said).toContain('reviewers, experts')
-    expect(said).toContain('budget.seats')
-    expect(said).toContain('token_env, token_file or token_command')
-    expect(said).toContain('sources')
-    expect(said).toContain('seat')
+    const { config, stub } = paths(root)
+    const seats = join(root, 'seats')
+    for (const [value, where] of [
+      ['reviewers, experts', config],
+      ['seats/<id>.yaml', seats],
+      ['sources', stub],
+      ['seats/recipient.txt', seats],
+      ['seatKey', config],
+    ] as const) {
+      expect(said).toContain(`  ${value.padEnd(21)}${where}\n`)
+    }
+    expect(said).toContain('token_env or encrypted_token')
+    expect(said).not.toMatch(/budget\.seats|token_file|token_command|pool:/)
     expect(said).toContain('Branch protection')
     expect(said).toContain('bypass list')
     expect(said).toContain('not a runnable Igor')
+    expect(said).toContain('reviewers, experts, a seat file and sources are filled in')
   })
 
   it('names every file it skipped', () => {

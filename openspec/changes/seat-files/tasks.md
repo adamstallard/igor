@@ -788,7 +788,7 @@ leaks.
       [§6.8](architecture.md#68-igor-is-necessarily-self-hosted--constraint) quotes the terms, and
       says what they leave open about seats lent to a team's own server.
       ```
-- [ ] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
+- [x] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
       and `seatKey`:
 
       ```yaml
@@ -797,8 +797,8 @@ leaks.
       # https://github.com/adamstallard/igor/blob/main/docs/seats.md
       # and for running the server, docs/deployment.md beside that page.
       #
-      # The age private key that decrypts the encrypted_token in each seat file. Only needed once
-      # a seat carries one; a seat naming token_env needs no key.
+      # Where the server keeps its private key, made with the tool `age`. The key decrypts the
+      # encrypted_token of each seat file that has one. Seat files that name token_env need no key.
       # seatKey: /etc/igor/seat-key.txt
       ```
 
@@ -929,7 +929,7 @@ leaks.
       `lore-store` delta. The refusal of a bare `--force` says "Overwriting all of them at once" in place of
       "all four", since there are now five files. The comments in `src/init.ts` and `test/init.test.ts` that say
       `igor init` writes four files lose the count too
-- [ ] 10.2a `src/init.ts`, in the same commit as task 9.11: `budget` leaves `UNCHOSEN`, since `igor init` refuses an
+- [x] 10.2a `src/init.ts`, in the same commit as task 9.11: `budget` leaves `UNCHOSEN`, since `igor init` refuses an
       example config that lacks a block the list names, and the comment above `UNCHOSEN` loses its
       clause "and a declared seat makes every role that names none refuse to load". In the role stub, the comment on `seat` becomes:
 
