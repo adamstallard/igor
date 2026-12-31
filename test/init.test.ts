@@ -15,6 +15,7 @@ import {
   scaffoldConfig,
   InitError,
   INIT_TARGETS,
+  SEAT_NOTICE_FILE,
   STUB_ROLE,
   WORKFLOW_FILE,
 } from '../src/init.js'
@@ -39,10 +40,12 @@ const paths = (root: string) => ({
   org: join(root, ROLES_DIR, `${ORG_ROLE}.yaml`),
   stub: join(root, ROLES_DIR, `${STUB_ROLE}.yaml`),
   workflow: join(root, '.github', 'workflows', WORKFLOW_FILE),
+  seatNotice: join(root, '.github', 'workflows', SEAT_NOTICE_FILE),
 })
 
 describe('what init writes', () => {
-  it('writes the configuration, the org role, a role stub and the workflow', () => {
+  // @scenario lore-store: The seat-notice workflow is written with the rest
+  it('writes the configuration, the org role, a role stub and both workflows', () => {
     const root = repo()
 
     const result = initialize(root)
@@ -50,6 +53,9 @@ describe('what init writes', () => {
     expect(result.outcomes.map((o) => o.target)).toEqual([...INIT_TARGETS])
     expect(result.outcomes.every((o) => o.wrote)).toBe(true)
     for (const path of Object.values(paths(root))) expect(existsSync(path), path).toBe(true)
+    expect(readFileSync(paths(root).seatNotice, 'utf8')).toBe(
+      readFileSync(join(igorRoot(), 'templates', SEAT_NOTICE_FILE), 'utf8'),
+    )
   })
 
   it('sets destination to the repository it wrote into', () => {
@@ -239,9 +245,26 @@ describe('overwriting', () => {
     expect(readFileSync(paths(root).workflow, 'utf8')).toBe(
       readFileSync(join(igorRoot(), 'templates', WORKFLOW_FILE), 'utf8'),
     )
-    for (const path of [paths(root).config, paths(root).org, paths(root).stub]) {
+    const { workflow: _, ...others } = paths(root)
+    for (const path of Object.values(others)) {
       expect(readFileSync(path, 'utf8'), path).toContain('# mine')
     }
+  })
+
+  // @scenario lore-store: The seat-notice workflow alone is replaced
+  it('replaces the seat-notice workflow alone', () => {
+    const root = repo()
+    initialize(root)
+    for (const path of Object.values(paths(root))) writeFileSync(path, '# mine\n')
+
+    const result = initialize(root, { force: ['seat-notice'] })
+
+    expect(result.outcomes).toEqual([
+      { target: 'seat-notice', path: paths(root).seatNotice, wrote: true },
+    ])
+    const { seatNotice, ...others } = paths(root)
+    expect(readFileSync(seatNotice, 'utf8')).not.toBe('# mine\n')
+    for (const path of Object.values(others)) expect(readFileSync(path, 'utf8'), path).toBe('# mine\n')
   })
 
   it('touches no target it did not name, whether that target is there or not', () => {
@@ -279,7 +302,9 @@ describe('overwriting', () => {
   it('refuses when no target is named, and says which can be', () => {
     const root = repo()
 
-    expect(() => initialize(root, { force: true })).toThrow(/config, org-role, role-stub, workflow/)
+    expect(() => initialize(root, { force: true })).toThrow(
+      /config, org-role, role-stub, workflow, seat-notice\.\nOverwriting all of them at once/,
+    )
     expect(() => initialize(root, { force: [] })).toThrow(InitError)
     expect(existsSync(paths(root).config)).toBe(false)
   })
@@ -339,7 +364,7 @@ describe('where init refuses to write at all', () => {
   it('refuses a config path it cannot honour rather than writing somewhere else', () => {
     // `--config` points every other command at a store it is not standing in. init has no
     // config to read — it writes one, at the root of the repository it is in — so honouring the
-    // flag is impossible and ignoring it writes four files somewhere the caller did not name.
+    // flag is impossible and ignoring it writes files somewhere the caller did not name.
     const root = repo()
 
     expect(() => initialize(root, { config: join(root, DEFAULT_CONFIG_FILENAME) })).toThrow(

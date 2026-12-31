@@ -15,6 +15,9 @@ export class InitError extends Error {}
 /** The destination's single on-push job, named for what it runs. */
 export const WORKFLOW_FILE = 'reconcile-on-merge.yml'
 
+/** The workflow that mentions a seat's owner on a pull request that changes their seat file. */
+export const SEAT_NOTICE_FILE = 'seat-notice.yml'
+
 /** The org-level base every role inherits, shipped so the action space is not guessed at. */
 export const ORG_TEMPLATE = 'org.yaml'
 
@@ -22,11 +25,11 @@ export const ORG_TEMPLATE = 'org.yaml'
 export const STUB_ROLE = 'maintenance'
 
 /**
- * What `init` writes, each nameable so that one can be replaced by itself. Only the workflow
- * goes stale — Igor owns it and it changes when Igor does — but a name per file is what keeps
+ * What `init` writes, each nameable so that one can be replaced by itself. Only the workflows
+ * go stale — Igor owns them and they change when Igor does — but a name per file is what keeps
  * `--force` from meaning "all of them".
  */
-export const INIT_TARGETS = ['config', 'org-role', 'role-stub', 'workflow'] as const
+export const INIT_TARGETS = ['config', 'org-role', 'role-stub', 'workflow', 'seat-notice'] as const
 export type InitTarget = (typeof INIT_TARGETS)[number]
 
 export interface InitOutcome {
@@ -221,6 +224,7 @@ function plan(root: string): Writeable[] {
   const orgRole = join(root, ROLES_DIR, `${ORG_ROLE}.yaml`)
   const stub = join(root, ROLES_DIR, `${STUB_ROLE}.yaml`)
   const workflow = join(root, '.github', 'workflows', WORKFLOW_FILE)
+  const seatNotice = join(root, '.github', 'workflows', SEAT_NOTICE_FILE)
   return [
     {
       target: 'config',
@@ -233,6 +237,7 @@ function plan(root: string): Writeable[] {
     { target: 'org-role', path: orgRole, write: copy(shipped(ORG_TEMPLATE), orgRole) },
     { target: 'role-stub', path: stub, write: put(() => ROLE_STUB, stub) },
     { target: 'workflow', path: workflow, write: copy(shipped(WORKFLOW_FILE), workflow) },
+    { target: 'seat-notice', path: seatNotice, write: copy(shipped(SEAT_NOTICE_FILE), seatNotice) },
   ]
 }
 
@@ -244,7 +249,7 @@ function forced(force: readonly string[] | boolean | undefined): InitTarget[] {
     throw new InitError(
       `--force overwrites the targets you name, and names none.\n` +
         `Name one or more of: ${INIT_TARGETS.join(', ')}.\n` +
-        `Overwriting all four at once is starting over, which is a deletion and a plain run; ` +
+        `Overwriting all of them at once is starting over, which is a deletion and a plain run; ` +
         `filling in what is missing is what a plain run already does.`,
     )
   }
@@ -270,9 +275,9 @@ export function initialize(
   from: string,
   opts: { force?: readonly string[] | boolean; config?: string } = {},
 ): InitResult {
-  // Every other command takes `--config` to work a store it is not standing in. init has none to
-  // read — it writes one, at the root of the repository it is in — so the flag cannot be
-  // honoured, and ignoring it puts four files somewhere the caller did not name. An ambient
+  // Every other command takes `--config` to work a store it is not standing in. init reads no
+  // config — it writes one, at the root of the repository it is in — so the flag cannot be
+  // honoured, and ignoring it puts files somewhere the caller did not name. An ambient
   // IGOR_CONFIG is left alone: it is the environment, not an instruction about this run.
   if (opts.config !== undefined) {
     throw new InitError(
