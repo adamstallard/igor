@@ -50,6 +50,26 @@ item wherever the watermark is (`work-triage`'s *Every cycle looks at each waiti
 - **AND** the first cycle after the permission is granted considers the item, though nothing has
   updated it since the refusal
 
+### Requirement: A carried candidate holds no watermark back
+
+As an exception to *A cycle ended early holds the watermark below items it left* and *A claim refused
+with a cure key holds the watermark*, neither SHALL hold the watermark below a *carried candidate*, an
+item that a cycle keeps by its id because a triage call about it failed (*A failed candidate is
+carried by its id*). Neither SHALL stop the item being carried, so a later cycle offers it again.
+
+#### Scenario: A carried candidate's claim is refused with a cure key
+
+- **WHEN** triage chooses a carried candidate that the watermark has passed, and its claim is refused
+  with a 403 for a permission the App lacks, whose run records a cure key
+- **THEN** the watermark does not move back below the item, and the role's next cycle that calls triage
+  offers it again
+
+#### Scenario: A carried candidate is chosen and never reached
+
+- **WHEN** triage chooses a carried candidate that the watermark has passed, and a two-in-a-row rule
+  ends the cycle before the role claims it
+- **THEN** the watermark does not move back below the item, and the next cycle offers it to triage again
+
 ### Requirement: An item offered past the watermark never moves it back
 
 As an exception to *A cycle ended early holds the watermark below items it left*, *A claim refused

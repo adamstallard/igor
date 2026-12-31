@@ -209,6 +209,18 @@ the worker, because in each the Igor ends the run on purpose.
 - **THEN** the run hands the item back as any run that finds the budget exhausted does, and counts
   toward no item's breaker
 
+### Requirement: A resume for a read with no seat is no failure
+
+A resume for a read, a run started only for the consistency read due on a pull request (*In a resume for a read, the read is
+the worker*) SHALL NOT count as failing before the worker where it ends because no seat was found for
+that read within the wait `two-phase-workflow` allows. A missing seat says nothing about the item.
+
+#### Scenario: A resume for a read gets no seat
+
+- **WHEN** a run claims an item only to run the consistency read due on its pull request, no seat is
+  found for the read before the wait ends, and the run ends
+- **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
+
 ### Requirement: A run that lost its item did not fail before the worker
 
 A run SHALL NOT count as failing before the worker where it stands down because the item is another's:
@@ -447,9 +459,9 @@ failure these leave without a source SHALL take the Igor's own code.
 ### Requirement: Masking replaces what varies in a failure's message
 
 Masking SHALL replace item references, including an issue number in an API path; repository names;
-timestamps; temporary paths, including the working tree's; hexadecimal identifiers; and any other
-sequence of four or more digits. Masking SHALL keep every other sequence of up to three digits,
-because those hold HTTP statuses and exit codes.
+timestamps; durations, each a number and its unit of time; temporary paths, including the
+working tree's; hexadecimal identifiers; and any other sequence of four or more digits. Masking SHALL
+keep a sequence of up to three digits outside these, because HTTP statuses and exit codes are that short.
 
 #### Scenario: The same failure on two items is identical
 
@@ -474,6 +486,26 @@ because those hold HTTP statuses and exit codes.
 - **WHEN** an item's clone fails three runs in a row with messages that differ only in a
   hexadecimal request id and a five-digit process id
 - **THEN** the third run sets the item down
+
+#### Scenario: Connect times are masked
+
+- **WHEN** the code host's port refuses the connection of an item's clone in three runs in a row, in cycles
+  that the outage rule does not end, with messages that differ only in the time it took,
+  `after 0 ms`, `after 9 ms` and `after 141 ms`
+- **THEN** the third run sets the item down
+
+#### Scenario: Failures with different exit statuses are not identical
+
+- **WHEN** an item's working-tree call fails before the worker twice with a message that ends
+  `exit status 128`, then once with `exit status 1`, with messages otherwise the same
+- **THEN** the item is not set down, and the newest failure is the first of its count
+
+#### Scenario: A number before a word that is no unit is kept
+
+- **WHEN** an item's tracker call fails before the worker twice with `HTTP 404 sent`, then once with
+  `HTTP 500 sent`, with messages otherwise the same
+- **THEN** the item is not set down: `404 s` and `500 s` are not masked as durations, because the word is
+  `sent`, so the third failure differs from the first two
 
 #### Scenario: Failures with different HTTP statuses are not identical
 
@@ -866,8 +898,8 @@ set-down.
 
 Where another role's successful run lifts a set-down, the role that set the item down SHALL consider
 the item in each cycle, whatever discovery's watermark says, until it claims the item or skips it for
-a reason other than an open pull request or somebody else's claim. A row in the execution log changes nothing on the
-item that discovery would see.
+a reason other than an open pull request, somebody else's claim or the cooldown after a person's stop.
+These end without updating the item, and the row that lifts the set-down doesn't update it either.
 
 #### Scenario: The watermark has already passed the item
 
@@ -886,6 +918,12 @@ item that discovery would see.
 - **WHEN** another role's pull request lifted a role's set-down on an item, the role's cycles skip the
   item because that pull request is open, and the pull request is then closed without merging
 - **THEN** the role's next cycle considers the item, although the close updated nothing on it
+
+#### Scenario: Somebody stopped the Igors on the item
+
+- **WHEN** another role's run lifted a role's set-down on an item, the role's cycles skip the item
+  because someone told the Igors to stop on it, and the stop's cooldown then ends
+- **THEN** the role's next cycle considers the item, although nothing has updated it since the stop
 
 #### Scenario: The budget runs out before the item is claimed
 
@@ -1074,7 +1112,7 @@ A *late finish* (`two-phase-workflow`'s *What is still written depends on the pu
 writes that an ended run left unmade after its push. A *refused late finish* is one
 in which a refused call (*A refused call never pairs, and separates its neighbours*) keeps a write
 unmade. Each SHALL count once toward the item's breaker, with the source and message of its first
-refusal that the next requirement does not except. No other late finish SHALL count.
+refusal not listed in *Some refusals do not make a late finish refused*. No late finish without one SHALL count.
 
 #### Scenario: A late finish that fails without a refusal does not count
 

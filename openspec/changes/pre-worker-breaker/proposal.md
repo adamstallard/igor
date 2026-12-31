@@ -75,7 +75,9 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
     refused when the run records a cure key, such as a missing App permission (decision 32). A
     waiting item, one that #141's own search finds each cycle wherever the watermark is, does not
     hold the watermark back when its claim is refused so (*A waiting item's refused claim holds no
-    watermark*). The
+    watermark*). A carried candidate, an item #99 keeps by its id and offers again because a triage
+    call about it failed, does not hold it back where its claim is refused in a run that
+    records a cure key, or where a two-in-a-row rule ends the cycle before reaching it (*A carried candidate holds no watermark back*). The
     in-force watermark requirement lets the mark pass an item refused for a missing permission:
     holding it costs re-triage of the items after it while the condition lasts, and passing it
     would lose the item for good once the permission is granted.
@@ -210,9 +212,8 @@ Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
 
 **Still open.** Each item names who answers it.
 
-- **Unmeasured, for gate two.** That real repeated failures give one signature after the masks, on one
-  item and across items (task 0.1); and whether #242's retry covers appends to `executions.ndjson`
-  (task 0.3), which decides whether a refused append is lost (decision 19).
+- **Unmeasured; the agent that implements this change measures it.** Whether #242's retry covers appends to `executions.ndjson` (task 0.3),
+  which decides whether a refused append is lost (decision 19).
 - **#106 (`role-keyed-watermark`), for #106.** Both #106 and this change create
   `openspec/specs/work-discovery/decisions.md`, which is not on `main`. #106 archives second, so its
   branch must keep the two Rationale entries this change writes there.

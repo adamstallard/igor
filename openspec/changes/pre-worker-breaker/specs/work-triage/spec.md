@@ -39,13 +39,6 @@ makes a new deferral, which holds for every role.
 - **THEN** the handoff keeps both roles from working the item until something answers it, and the
   first role's set-down still stands beside it
 
-#### Scenario: Another role's set-down is marked as the handoff
-
-- **WHEN** one role handed an item back, someone who can answer replied, another role then set the item
-  down, and the first role works the item
-- **THEN** the first role's prompt marks the set-down's comment as the handoff, and not the earlier handoff,
-  because `item-comments`' *A handoff and its answers are marked* marks the latest deferral by any Igor
-
 ### Requirement: An item's record keeps each role's set-down
 
 The Igor SHALL keep each role's set-down of an item in `deferred.json`, in the item's record, which
@@ -55,3 +48,16 @@ is looked up as `task-execution`'s *A deferral is looked up by its item's redact
 
 - **WHEN** one role has set an item down, and another role then sets the same item down
 - **THEN** `deferred.json` holds both set-downs, and each stands until something that lifts it happens
+
+### Requirement: Prompts mark the latest handoff or set-down
+
+An item's record can hold a handoff and each role's set-down. As an exception to `item-comments`' *A
+handoff and its answers are marked*, by which a record holds at most one handoff, the recorded
+handoff that prompts mark SHALL be the latest of these.
+
+#### Scenario: Another role's set-down is marked as the handoff
+
+- **WHEN** one role handed an item back, someone who can answer replied, another role then set the item
+  down, and the first role works the item
+- **THEN** the first role's prompt marks the set-down's comment as the handoff, and not the earlier handoff, which
+  the reply has already answered: the set-down is the latest of the two in the item's record

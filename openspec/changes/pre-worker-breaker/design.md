@@ -92,8 +92,9 @@ form. Apply to each row the first step that fits it:
    (below); a catch-up, which merges the base branch into the Igor's own pull request, whose merge
    came out clean; and a run that was stopped before its worker started. What stops such a run is a
    person, a condition, an exhausted budget, a seat nothing has read, so that its usage is unknown,
-   or its process stopping its workers (#242). The code task 4.1 adds marks the row of a run stopped
-   by a person, a budget or an unread seat. A run that a condition stops before its worker starts
+   its process stopping its workers (#242), or, for a run started only for a pull request's consistency
+   read, a missing seat for that read. Task 4.1's code marks the row of a run stopped
+   by a person, a budget, a seat of unknown usage or a missing seat for that read. A run that a condition stops before its worker starts
    writes no row (#228), and neither does one its process stops, because that process writes nothing
    more to the state branch (#242). A row without the mark started the worker, so a row written
    before #101 marked rows stops the count. That errs toward fewer set-downs (the proposal's
@@ -188,7 +189,10 @@ the items an early-ended cycle never reached, never holds it back for a refused 
 whose run records a cure key, such as a missing App permission, holds the watermark back at its own
 item instead, as the `work-discovery` delta says. A waiting item, one whose pull request by the Igor
 was closed without merging, is the exception: it does not hold the watermark back, because #141 searches for waiting items in
-every cycle and so finds it again.
+every cycle and so finds it again. A carried candidate, an item #99 keeps by its id and offers again
+because a triage call about it failed, is an exception to both holds: it does not hold the
+watermark back where its claim is refused in a run that records a cure key, nor, against decision 12,
+where a two-in-a-row rule ends the cycle before reaching it.
 
 **A clone is the one working-tree call whose failure can be tagged as the code host's.** A clone
 that fails because the code host did not answer is tagged `code-host`, with no answer, so two in a
@@ -232,7 +236,11 @@ could break up a token's shape before the redaction can match it. In order:
    temporary directory does not become `<tmp>`, and one outside it is caught too, as a tree is under #175 (`worker-user`), which moves the
    trees out of the temporary directory.
    Any other path under the system's temporary directory becomes `<tmp>`.
-2. Timestamps, dates and times of day, become `<time>`.
+2. Timestamps become `<time>`, and so do a date and a time of day on their own. A duration does too: a number, with or without
+   decimals, and the unit of time right after it, or after one space. The units are `ms`, `s`, `sec`,
+   `min`, `hr`, `millisecond`, `second`, `minute` and `hour`, and the plurals `secs`, `mins`, `hrs`,
+   `milliseconds`, `seconds`, `minutes` and `hours`, matched as whole words in lower case. So `after 9 ms` becomes `after <time>`, while
+   `HTTP 404 sent` and `exit status 128` stay as they are.
 3. Hexadecimal runs of seven or more characters, either case, become `<hex>`. These are SHAs and
    request ids.
 4. Item references and repository names: an issue or pull request number, `#` followed by
@@ -602,7 +610,7 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   until something else updated it. The run that lifts a set-down
   usually leaves a pull request open, and triage skips the item while that is so. So each cycle
   considers the item until the role claims it, or skips it for a reason other than an open pull
-  request or somebody else's claim. The cost is one read of the execution log in each cycle for which
+  request, somebody else's claim or the cooldown after a person's stop. The cost is one read of the execution log in each cycle for which
   the role has a set-down recorded.
 
 - **A20. The third identical refusal ends a late finish and does not defer its item.** Deferring the
@@ -624,10 +632,9 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 All are for gate two, the implementation, which is pushed onto this change's branch once the
 specification, gate one, is approved; none needs an answer before then.
 
-- **Facts that tasks measure.** Task 0.1: whether real repeated failures give one signature
-  after the masks. Task 0.3: whether #242's retry covers appends to `executions.ndjson`.
+- **A fact that a task measures.** Task 0.3: whether #242's retry covers appends to `executions.ndjson`.
 
 - **Three is unmeasured.** Decision 1 fixes the breaker's threshold at three identical failures in
   a row, by reasoning (one trips on a blip, two can be coincidence), not by a measurement of how
-  often a real transient failure repeats. Task 0.1's capture of real failures can show whether
-  three sets down items a retry would have cured.
+  often a real transient failure repeats. The failures that `work-claiming`'s decision record
+  holds were caused on purpose, so they do not show whether a threshold of three sets down items that a retry would have cured.

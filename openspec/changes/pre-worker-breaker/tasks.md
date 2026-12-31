@@ -1,18 +1,15 @@
 ## 0. Before building
 
-- [ ] 0.1 Capture real failure messages, each twice on separate runs: a clone on a full disk, a
-      clone whose token the code host refuses, a catch-up merge that fails, and a tracker call
-      answered 5xx. Check that each pair gives one signature after `design.md`'s masks and that
-      different causes give different ones, and record the captures in `design.md`. If a pair does
-      not match, change the masks; a breaker whose signatures never match never trips, and every
-      failure is retried as in the in-force code. Check too that a tracker call answered 404 and one
-      answered 500 give different signatures. Capture each failure on two different items too, to
-      check that the masks make them identical, and capture a 429 and a 403 for a rate limit, which
-      the outage rule counts. The other captures check the masks in `design.md`
+- [x] 0.1 Capture real failure messages on separate runs, for two repositories, and check that the
+      masks of `design.md` make each failure's messages identical and keep different failures apart.
+      `work-claiming`'s decision record holds the captures and what they do not cover, under
+      *Identical failures share a source and a masked message*. The time curl reports for a refused
+      connection varied from run to run, which is why the masks replace durations
 - [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until the
       code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in),
       #228 (which row ends a probe), #141 (who answers a deferral) and #150 (resumes for a read and late
-      finishes) has merged. Tasks 3.1
+      finishes) has merged. Task 3.4c also waits for the code of #290 (the handoff and verdicts kept for an
+      item), and section 5 for that of #99 (carried candidates) and #141 (`saveMark`). Tasks 3.1
       and 4.1 call #213's redaction function
 - [ ] 0.3 Check that #242's retry of a state write the branch refused (*A state write refused
       because the branch moved is retried*) covers appends to `executions.ndjson`, with several
@@ -84,7 +81,8 @@
       `design.md` in order, and returns the masked text's unkeyed SHA-256 as the fingerprint;
       and a pure `trailing(rows, item, role, source, fingerprint)` counting as `design.md`
       *Counting* says, with `item` and `role` compared in their redacted form. Tests for an item whose
-      repository name holds a registered secret's text, which redaction changes, for each mask, for three-digit statuses and exit codes kept, for a
+      repository name holds a registered secret's text, which redaction changes, for each mask, for a 404 and a 500 kept apart, for an exit status of 128
+      left as it is, for `HTTP 404 sent` left as it is, although `404 s` in it looks like a duration, for a
       seat's token redacted before the masks run, for each way the count stops,
       for a run row marked `workerless` skipped, and for the outage exclusion
 - [ ] 3.2 A `failure` handoff's `next` gains `'set-down'`, whose tail is, exactly, with `<N>` the
@@ -164,8 +162,8 @@
       out again and refuse the run; where the set-down can't be taken out, have the process treat the item
       as not set down, and try the removal again each cycle. A caller of `runItem` that saves a handoff through `noteHandoff` doesn't save a set-down
       again. Test each scenario of *A set-down is saved before it is posted*
-- [ ] 3.4a Where a run fails before the worker on a tracker or code-host call refused with a 403
-      that is not for a rate limit, or a 404, call `InstallationTokens.renew()` and compare the new
+- [ ] 3.4a Where a run fails before the worker on a tracker or code-host call, a clone included, refused with a
+      404, or with a 403 that nothing shows to be for a rate limit, call `InstallationTokens.renew()` and compare the new
       token's `permissions` with `REQUIRED` in `src/app.ts`. Record one cure key under #101's
       mechanism for each permission missing, scoped to the role, so the breaker does not count the
       failure (proposal, decision 32); where none is missing, or the mint fails, record none. Tests:
@@ -183,7 +181,7 @@
       (`src/answers.ts`) says whether something answered. Have it ignore other roles' set-downs, because they don't keep
       this role off the item. Have `deferralOf` (`src/deferred.ts`), from which a prompt marks the handoff and its answers,
       return the latest of the stored handoff and every role's set-down.
-      Tests: one per scenario of `work-triage`'s *Each role has its own set-down of an item* and *An item's record keeps each role's set-down*
+      Tests: one per scenario of `work-triage`'s *Each role has its own set-down of an item*, *An item's record keeps each role's set-down* and *Prompts mark the latest handoff or set-down*
 - [ ] 3.4d Once #257's code is on `main`, give a filing 3.4a's cure key too. A filing opens an issue that a
       mention asked for, and is not a run. After a failed `createIssue` call it lists the App's recent issues, in case
       the call opened one. Where that listing finds none, and the call was refused with a 403 that is not for a
@@ -207,7 +205,8 @@
       `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
       each to the cycle's candidates, whatever the watermark says. Reading an item by its id needs a
       new method on `Tracker`, unless another change has added one. Delete the set-down's record from
-      `deferred.json` once the role claims the item, or skips it for any reason but an open pull request or somebody else's claim.
+      `deferred.json` once the role claims the item, or skips it for any reason but an open pull request, somebody else's
+      claim or the cooldown after a person's stop.
       Until then every cycle adds the item again, for example after the budget runs out before the claim.
       Tests: one per scenario in *A lifted set-down brings its item back to discovery*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
@@ -233,8 +232,10 @@
       (agents' decision A4). The run row's `reason` and the set-down's deferral record carry the
       plain words of 3.2, not the error message (agents' decision A3). *Counting* reads #101's
       `workerless` mark; no second marker is added. Mark `workerless` too the run row of a run that
-      ended before its worker started because of a person's stop, an exhausted budget, or a seat
-      nothing has read, so that its usage is unknown. A run that a condition stops (#228) or its
+      ended before its worker started because of a person's stop, an exhausted budget, a seat
+      whose usage nothing has read, or, in a run started only for a pull request's consistency read, no
+      seat for that read
+      (*A resume for a read with no seat is no failure*). A run that a condition stops (#228) or its
       process stops (#242) before its worker starts writes no run row to mark. None of these stopped
       runs writes a `pre-worker` row (*A stopped run did not fail before the worker*)
 - [ ] 4.2 Each cycle, `serve`'s and `igor run`'s, appends a `kind: 'outage'` row when it ends on
@@ -312,19 +313,25 @@
 
 ## 5. The watermark
 
-- [x] 5.0 `specs/work-discovery/spec.md` adds four requirements: the watermark stays below the items
+- [x] 5.0 `specs/work-discovery/spec.md` adds five requirements. The first two say that the watermark stays below the items
       a cycle had not reached when either two-in-a-row rule ended it, with a scenario for each rule, and
       below an item whose claim was refused in a run that records a cure key, with a scenario of its own (decision 12).
-      *A waiting item's refused claim holds no watermark* lets the watermark pass such an item where it is a waiting item. The last requirement says
+      *A waiting item's refused claim holds no watermark* lets the watermark pass such an item where it is a waiting item.
+      *A carried candidate holds no watermark back* lets it pass one of #99's carried candidates, where
+      the candidate's claim is refused in a run that records a cure key, or a two-in-a-row rule ends the
+      cycle before reaching it. The last requirement says
       that the watermark never moves back for an item that a cycle considers because its set-down
       lifted
-- [ ] 5.1 Build all four: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
+- [ ] 5.1 Build all five: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
       not reached; and in `passesMark` (`src/loop.ts`), which passes every claim the tracker refused,
       keep the mark below an item whose claim was refused in a run that recorded a cure key. #141's `saveMark` (`src/loop.ts`) takes every
       waiting item out of the items that hold the mark. Have it do so after the items that `passesMark`
-      returns false for are added to them, so that a waiting item refused with a cure key is taken out too. Never move
+      returns false for are added to them, so that a waiting item refused with a cure key is taken out too. #99's `settleSource`
+      (`src/discovery.ts`) already lets no carried candidate hold the mark, and goes on carrying each
+      item that the cycle did not finish with. Check that a carried candidate never reached, and one that
+      `passesMark` returns false for, neither holds the mark nor stops being carried. Never move
       the mark back for an item it has already passed that the cycle considers because its set-down
-      lifted (3.7a). One test per scenario of `work-discovery`'s four
+      lifted (3.7a). One test per scenario of `work-discovery`'s five
       requirements
 
 ## 6. Close
