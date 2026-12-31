@@ -115,7 +115,7 @@ answer leaves nothing to ask* has it read from that record.
 
 Where the role's triage turned an item down on an answer to a close, the Igor SHALL NOT ask about
 that close, because somebody has already answered it. *Only a new answer reopens a declined item* says
-when the item goes to triage again. To follow both requirements, the Igor SHALL read from the record of
+when the item goes to triage again. The Igor SHALL read from the record of
 handed-back items whether triage turned the item down, since nothing on the item shows it.
 
 #### Scenario: A no leaves the item alone until a later go-ahead
@@ -514,11 +514,11 @@ takes on, since it already worked the item.
 
 ### Requirement: A waiting item with nothing new leaves no decision record
 
-Where no source returned a waiting item as new, and a cycle skips it without asking the model about
-it, the Igor SHALL record no decision about it, unless the cycle skips it because a read failed. This
-is an exception to *Every decision records its reason, including skips* and to pull request #220's
-(`visibility-guard`) *A candidate less visible than the lore store is skipped*, because the same skip
-would be recorded in every cycle for as long as the item waits.
+Where no source returned an item as new, and the item is waiting, or would be if nobody's pull request
+for it were open, a cycle that skips it before triage judges it SHALL record no decision about it,
+because the same decision would be recorded in every cycle. A skip after a failed read SHALL still be
+recorded. This is an exception to *Every decision records its reason, including skips* and to pull
+request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
