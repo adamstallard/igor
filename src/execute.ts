@@ -156,12 +156,13 @@ export interface ExecutionResult {
   unstarted?: true
   /**
    * The whole terminal envelope, for `recordExecution` to write to `refusals/`. Set on a budget
-   * stop, and on any run not reported as a success whose envelope names a limit in a field the
+   * stop, and on any run whose envelope does not state success and names a limit in a field the
    * provider fills, whatever the run then did.
    *
-   * Kept whole rather than as more fields beside `apiErrorStatus` and `terminalReason`: nobody
-   * has yet captured a live limit refusal, so which fields matter is unknown, and whatever is
-   * not carried here is lost when the worker process exits.
+   * Kept whole rather than as more fields beside `apiErrorStatus` and `terminalReason`: the only
+   * refusal captured is of a call turned away at its start because the five-hour window was used
+   * up, so which fields matter in any other refusal is unknown, and whatever is not carried here
+   * is lost when the worker process exits.
    */
   limitEnvelope?: WorkerOutput
   reason: string
@@ -493,12 +494,16 @@ function asIso(value: unknown): string | undefined {
 /**
  * The reset time a limit envelope names, from `rate_limit_info` or from the envelope's text.
  *
- * Don't use `resolveReset` from `reset.ts` here, though it reads the very phrase the provider
- * is believed to print. It answers with the first occurrence at or after the moment it is
+ * Don't use `resolveReset` from `reset.ts` here, though it reads a dated phrase such as
+ * `Sep 18 at 4pm (America/Los_Angeles)`. It answers with the first occurrence at or after the moment it is
  * given, so a reset already gone comes back a year out, straight past the staleness check in
  * `usageLimit`, which compares against that same moment. And cutting the phrase out of
  * `envelope.result` also takes any date the worker quoted from the item. `resolveRecentReset`
  * avoids the first problem; using it still needs a pattern anchored on the reset wording.
+ *
+ * The captured refusal of a session has no `rate_limit_info` in its envelope, and its text says
+ * `You've hit your 5-hour limit · resets 7pm (<time zone>)`, with no date. Nothing here reads that
+ * form, so such an envelope gives no reset. A worker run's reset then comes from its stream's event.
  */
 function resetFrom(envelope: WorkerOutput, info: Record<string, unknown> | undefined): string | undefined {
   for (const key of ['resetsAt', 'resets_at', 'resetAt', 'reset_at']) {
@@ -506,7 +511,7 @@ function resetFrom(envelope: WorkerOutput, info: Record<string, unknown> | undef
     if (iso !== undefined) return iso
   }
   const text = envelope.result ?? ''
-  // The shape the CLI is believed to print: `Claude AI usage limit reached|1780000000`.
+  // A form no captured refusal has: `Claude AI usage limit reached|1780000000`.
   const piped = /usage limit reached\s*\|\s*(\d{10,13})/i.exec(text)
   if (piped?.[1] !== undefined) return fromEpoch(Number(piped[1]))
   const stamped = /(?:resets?|until|again)\D{0,12}(\d{4}-\d{2}-\d{2}T[\d:]{5,8}(?:\.\d+)?Z?)/i.exec(text)
@@ -542,9 +547,9 @@ export function limitSignals(envelope: WorkerOutput): string[] {
 
 /**
  * Whether a limit is named in a field the provider fills, rather than only in the worker's
- * prose. This decides whether an envelope is captured whatever the run went on to do. Prose
- * alone does not count: a crash on an item that discusses rate limits uses the same words, and
- * `refusals/` filled with those buries the first real refusal, the capture anyone is waiting for.
+ * prose. On a run that was not a budget stop, this decides whether the envelope is captured. There,
+ * prose alone does not count: a crash on an item that discusses rate limits uses the same words, and
+ * `refusals/` filled with those buries the real refusals.
  */
 export function structuralLimit(envelope: WorkerOutput): boolean {
   return limitSignals(envelope).some((signal) => signal !== PROSE_SIGNAL)
@@ -554,12 +559,13 @@ export function structuralLimit(envelope: WorkerOutput): boolean {
 const FURTHEST_RESET_MS = WINDOW_LENGTH.week.total({ unit: 'millisecond' }) + 60_000
 
 /**
- * Whether the terminal envelope is a seat with no capacity left, and when capacity returns.
+ * Whether the terminal envelope shows that the seat has no capacity left, and when capacity returns.
  *
- * **These patterns are unverified against a live usage-limit error.** Nobody has captured one
- * from this provider, so they guess across every field that might carry it. Correct them here
- * and nowhere else once one is seen: every envelope this fires on is written whole to
- * `refusals/` on the state branch.
+ * **Of the patterns in `limitSignals`, only the 429 in `api_error_status` has matched a captured
+ * refusal.** The refusal was a session's, met at the start of a call. Its `terminal_reason` was
+ * `api_error`, and none of the text patterns matches its text. The other patterns are guesses for
+ * refusals not yet captured, such as a week's. Correct them in `limitSignals` and nowhere else:
+ * every envelope this fires on is written whole to `refusals/` on the state branch.
  *
  * It errs toward calling an ambiguous envelope an ordinary failure. A crash reported as "out of
  * budget" hides a bug behind a reason nobody questions, while a budget stop reported as a
@@ -593,8 +599,8 @@ function outOfCapacity(resetsAt: string | undefined): string {
 }
 
 /**
- * Which window a refusal exhausted, session or week. The envelope does not say, and the two are
- * separate caps.
+ * Which window a refusal exhausted, session or week, which are separate caps. Only the envelope's
+ * text says which, and it is not read for that, as the last paragraph here explains.
  *
  * Only one case is deduced: a reset further off than a session lasts cannot be a session reset,
  * so it is `week`. Everything else reads as `session`, including a reset within a session's
@@ -604,9 +610,8 @@ function outOfCapacity(resetsAt: string | undefined): string {
  * of the seat ("A co-consumer makes the estimate low, not high").
  *
  * Don't read the window from the worker's prose. A failed run's `result` is model output, and
- * an item about a weekly report would match "weekly": the reason `LIMIT_TEXT` leaves out bare
- * "rate limit". Add a pattern here, and nowhere else, once a live refusal has been captured and
- * its wording is known rather than guessed.
+ * an item about a weekly report would match "weekly". `LIMIT_TEXT` leaves out bare "rate limit"
+ * for the same reason: an item can hold those words.
  */
 export function limitWindow(resetsAt: string | undefined, now: number = Date.now()): Window {
   if (resetsAt === undefined) return 'session'
@@ -1356,8 +1361,8 @@ export const REFUSALS_DIR = 'refusals'
  *
  * - The item and the random tail keep names apart: two seats can refuse in the same
  *   millisecond, and on a collision the later file replaces the earlier one. Losing one
- *   matters most for the first: no real refusal has been captured yet, and the limit patterns
- *   in `usageLimit` are guesses until one is.
+ *   matters most for a kind not captured before, such as a week's: most of the limit patterns in
+ *   `limitSignals` are guesses, and such a file is what they would be corrected from.
  * - The time leads, so sorting by name sorts by when.
  * - Each is a whole JSON document, for a person to open and quote, not a line cut out of a log.
  * - Every run of characters outside `[A-Za-z0-9_-]` becomes `-`, the timestamp's `:` included:
@@ -1848,8 +1853,8 @@ export async function execute(
     }
 
     /**
-     * The two envelope fields `usageLimit` reads, kept only where it fired or the worker threw.
-     * Its patterns are unverified against a live limit error, and a misclassification can only
+     * Two of the envelope fields that `usageLimit` reads, kept only where it fired or the worker threw.
+     * Most of its patterns have matched no captured refusal, and a misclassification can only
      * be diagnosed where the fields it judged on were written down; on a healthy run they are
      * noise.
      */
@@ -2002,7 +2007,7 @@ export async function execute(
           ...cured(),
           // A failure, because `usageLimit` declined the envelope, and an ambiguous one is read
           // as an ordinary fault. The envelope is still kept whole where a provider field named a
-          // limit: a run that names one and dies is where `usageLimit`'s unverified patterns are
+          // limit: a run that names one and dies is where `usageLimit`'s guessed patterns are
           // most likely wrong, and the capture is what they get corrected from.
           ...(envelope !== undefined && structuralLimit(envelope) ? { limitEnvelope: envelope } : {}),
           reason: error instanceof Error ? error.message : String(error),
@@ -2453,9 +2458,10 @@ export async function complete(
  * - The transcript, one file per item: why the worker did what it did. Far larger, and only
  *   wanted for one item at a time.
  * - A refusal envelope in `refusals/`, where the run's envelope named a usage limit: kept whole,
- *   because no pattern has yet been fitted to a real one.
+ *   because most of the patterns that recognise one have matched no captured refusal.
  * - The run's reading of its seat, where its stream gave one: a capacity observation per window.
- * - A capacity observation at 100%, on a budget stop that has a seat and whose reading is no refusal.
+ * - A capacity observation at 100%, on a budget stop that has a seat, unless the run's reading
+ *   already records the refusal.
  */
 export async function recordExecution(
   destination: string,
@@ -2483,14 +2489,15 @@ export async function recordExecution(
   // **The only write that is caught**, and it goes first. The other writes are ordered so the
   // most valuable lands before one fails (see the observation at the end); this one is caught
   // instead, because if it threw it would take the run's ledger row, transcript and capacity
-  // observation with it. It goes first because nobody has yet seen what this provider returns
-  // when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
-  // the reset phrase sits are all guesses, and this envelope is the first chance to check them.
+  // observation with it. It goes first because its envelope is the hardest to replace. Only a
+  // session's refusal at the start of a call has been captured. For any other, such as a week's,
+  // `usageLimit`'s patterns, `resetFrom`'s, and where the reset phrase sits are guesses, and this
+  // envelope is a chance to check them.
   // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
   // next exhausted window, hours or a week away.
   //
   // Nothing is redacted. `envelope.result` is worker prose about an item and could say
-  // anything, but it is also where the reset phrase is believed to be, so redacting it removes
+  // anything, but it is also where the captured refusal has its reset phrase, so redacting it removes
   // the thing being captured. The transcript below writes the same text to the same branch,
   // except on the path where the worker threw, which has no transcript.
   //

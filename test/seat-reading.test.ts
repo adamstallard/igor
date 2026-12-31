@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { claudeWorker, readingFrom, type WorkerEvent } from '../src/execute.js'
+import { claudeWorker, ExecutionError, limitSignals, readingFrom, runReading, usageLimit, type WorkerEvent, type WorkerOutput } from '../src/execute.js'
 import { tempDir } from './tmp.js'
 
 const CAPTURES = join(import.meta.dirname, '..', 'openspec', 'changes', 'read-seat-windows-from-the-stream', 'captures')
@@ -15,6 +15,12 @@ function captured(file: string): unknown {
     .filter((event) => event.type === 'rate_limit_event')
   expect(events).toHaveLength(1)
   return events[0]
+}
+
+/** The lines of a capture file that the CLI printed, without the capture's own note. */
+function printed(file: string): string[] {
+  const lines = readFileSync(join(CAPTURES, file), 'utf8').split('\n').filter((line) => line.trim() !== '')
+  return lines.filter((line) => (JSON.parse(line) as { type?: string }).type !== 'capture_note')
 }
 
 /** The event `docs/architecture.md` §6.3.3 quotes, captured on 2026-09-27. */
@@ -199,6 +205,44 @@ describe('what an event shows about the session window', () => {
     const info = { rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 'low' } } }
     expect(readingFrom({ rate_limit_info: info }, AT)).not.toHaveProperty('noSession')
   })
+})
+
+describe('the refusal captured on 2026-12-31, of a seat whose session was used up', () => {
+  it('reads the event of an errored run as a refusal of the session, and keeps the week\'s figure', () => {
+    const event = captured('2026-12-31-refused-worker-run.jsonl')
+    expect(runReading({ event, at: AT }, true)).toEqual({
+      at: AT,
+      windows: {
+        session: { percentUsed: 100, resetsAt: iso(1798772400) },
+        week: { percentUsed: 13, resetsAt: iso(1799110800) },
+      },
+      named: 'session',
+      namedResetsAt: iso(1798772400),
+      status: 'rejected',
+      isUsingOverage: false,
+      noSession: false,
+      refusal: true,
+    })
+  })
+
+  it('reaches Igor from the CLI\'s own output as one event and an envelope that names the limit', async () => {
+    const seen: unknown[] = []
+    const failed = await run(streamOf(printed('2026-12-31-refused-worker-run.jsonl'), 1), (event) => seen.push(event)).catch(
+      (error: unknown) => error,
+    )
+    expect(seen).toEqual([captured('2026-12-31-refused-worker-run.jsonl')])
+    expect(failed).toBeInstanceOf(ExecutionError)
+    expect(usageLimit((failed as ExecutionError).output)).toEqual({})
+  })
+
+  it.each([['2026-12-31-refused-worker-run.jsonl'], ['2026-12-31-refused-triage-call.jsonl']])(
+    'recognises the envelope of %s by its status alone, and finds no reset in it',
+    (file) => {
+      const envelope = JSON.parse(printed(file).at(-1) ?? '') as WorkerOutput
+      expect(limitSignals(envelope)).toEqual(['api_error_status'])
+      expect(usageLimit(envelope)).toEqual({})
+    },
+  )
 })
 
 /** Stands in for the CLI: a script that writes `lines` to its stdout and exits. */

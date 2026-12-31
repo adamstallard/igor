@@ -16,6 +16,17 @@
   Evidence: two one-call haiku runs under a Pro seat's `setup-token`, at 22:09 and 22:22 UTC on 2026-12-31, read the session at 0% and then 3%, and the week at 0% and then 1%, with both reset times unchanged, so both runs read the same two windows; apart from the two runs' own small calls, the only known use of the account in that time was one long Opus 5.6 chat that its owner held at claude.ai in a browser, under their own sign-in, so a seat's reading counts its owner's use; Claude Code 2.1.358 was the installed version, though the runs did not record it; both readings are in `2026-12-31-owner-use-between-two-readings.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: two readings of that seat on 2026-12-31 were compared with the session figure its account's claude.ai usage page showed at about the same time: a reading of 3% with about 5% on the page, which the account's owner recalled afterwards, a difference that is unexplained; and, after heavy use through the seat's `setup-token`, a reading of 79% with 79% on the page; the readings are in `2026-12-31-owner-use-between-two-readings.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: the JSON envelope of a `claude -p --output-format json` call, the form triage uses, carried no `rate_limit_info` or other reading at any depth, so a triage call yields no reading, measured on Claude Code 2.1.358 on 2026-12-25 under a `setup-token` on a Pro seat, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A refusal the stream reports is not recorded twice.**
+  A refused worker run reports its refusal in two places: a `rejected` event in its stream, and its
+  terminal envelope. Recording both would log one refusal as two rows. The stream's row is the one
+  kept, because the event names the window and gives its reset, and the envelope does neither in a
+  form Igor reads.
+  Evidence: a sonnet run under a `setup-token`, refused at its start on a Pro seat whose session was used up, carried one `rejected` event that named `five_hour`, at 100%, with its reset, and an envelope with a 429 status, no `rate_limit_info`, and the text "You've hit your 5-hour limit · resets 7pm", followed by a time zone; no refusal of a week, and none midway through a run, has been captured; measured on Claude Code 2.1.358 on 2026-12-31, in `2026-12-31-refused-worker-run.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A refusal no stream row records comes from the envelope.**
+  A worker run's stream may hold no event that Igor can read as a refusal. Without this rule, the
+  seat would then not be held. The envelope alone is enough to recognise the refusal, by its 429
+  status.
+  Evidence: the envelope of a sonnet worker run under a `setup-token`, refused at its start on a Pro seat whose session was used up, held `is_error: true` and a 429 status, which Igor reads as a refusal without the run's event; no refusal of a week has been captured; measured on Claude Code 2.1.358 on 2026-12-31, in `2026-12-31-refused-worker-run.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat's fullness is read from the seat, not supplied by a person.**
   The requirement uses a live `/usage` read only where the credential yields windows to it, and
   says a `setup-token` does not. That rests on the measurement below. A seat holding a
@@ -62,7 +73,10 @@
   hourly even where the provider refuses it for a usage limit, because a refusal shows that the
   window is still full. A probe that fails in any other way without an event shows nothing about the
   window, so no further probe is made for five hours, and usage returned to 0 can then go unseen for
-  that long. What a refused probe costs has not been measured. When the line rises past the reading
+  that long. What a refused
+  probe costs has not been measured, but two other calls that were refused at
+  their start on 2026-12-31 each reported a cost of 0, in `2026-12-31-refused-worker-run.jsonl` and
+  `2026-12-31-refused-triage-call.jsonl`. When the line rises past the reading
   that held a seat, the gate decides on that reading and makes no further probe. The hourly probe
   normally keeps that reading recent. That has a drawback after the Igor server was down, or after a
   probe that read nothing: one item can start for each worker on an older reading, from before the

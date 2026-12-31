@@ -16,11 +16,14 @@ fact's entry says it does for now.
 - **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
   current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
   on, and `igor budget` says that nothing has read it.
-- **The shape of a `rejected` event** (task 1.5), reported by contributors as an event with
-  `status: "rejected"` and `utilization: 1`, on a run that exits non-zero (#57, #15), and never
-  captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
-  recorded, including where the stream carries no event the parser can read, *A refusal no stream
-  row records comes from the envelope* has the refusal recorded from the run's envelope.
+- **What a refusal of a seat's week looks like** (#57), and one midway through a run. The refusal
+  captured was of the session, on a call refused at its start. Igor reads a week's refusal as it
+  reads that one. If a week's event cannot be read, Igor
+  records the refusal from the run's envelope.
+- **Where a current release puts a warning's threshold** (#57). In the warning captured on
+  2026-09-27, `surpassedThreshold` is at the event's top level, where Igor reads it. In the refusal
+  captured on Claude Code 2.1.358 it is only inside the window's entry in `unifiedWindows`. If a warning now has
+  it only there, `igor budget` shows the warning without its threshold. No gate decision changes.
 
 ## What the implementation settled where the spec left a choice
 

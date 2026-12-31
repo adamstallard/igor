@@ -1373,8 +1373,10 @@ its session. So the provider reports a window even while it is unused.
   limit in the event's `usageScopes.claimed`, and a Haiku call on the same seat listed that limit
   under `usageScopes.others`. Igor ignores the field: a limit under `others` does not apply to the call
   that reports it, and no Igor runs on Fable.
-- **The exhausted shape** is contributor-reported as `status: "rejected"`, `utilization: 1`, and a
-  non-zero exit rather than a block, and has not been captured here (#57, #15).
+- **A refusal of the week, or one midway through a run**, has not been captured (#57). A refusal of
+  the session was captured on 2026-12-31, on a call refused at its start. The event had `status: "rejected"`,
+  named `five_hour` at `utilization: 1` with its reset, and gave the week's figure too. The run
+  exited 1 at once, and did not wait for the reset.
 
 **Calibration was built once and deleted** in `188a762`, on the premise that the CLI reports the
 number for free. It does, for a login. Anything reviving it should start from that history rather
