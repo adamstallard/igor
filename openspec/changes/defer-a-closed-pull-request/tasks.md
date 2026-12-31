@@ -164,16 +164,20 @@
       until that pull request is closed. Where it ends otherwise, the next cycle asks, unless the Igor has already asked about that
       close or something has answered it
 
-- [x] 2.7 The requirements *The question and the answers to a close are marked* and *Another Igor's close
-      is marked too*, the second about a closed pull request that another Igor opened: extend the marking that the change `item-comments` builds. Where the item has no close,
-      leave that marking as it is. Otherwise count answers from a starting point: the newest close,
-      or the handoff that the item's record in `deferred.json` links, where it links one and that
-      one is later. The close may be of any Igor's pull request for the item, under any role. Such
-      a pull request is in the item's own repository, as task 1.1 reads that, and its branch name
-      starts with `igor/<role>/<number>-`. Mark as answers only the comments that answer after that
-      point. Where the point is the close, look for the question posted since, and give it the mark
-      that a handoff gets. The question is a comment that ends with 2.1's marker and was
-      posted by the account that opened the closed pull request
+- [x] 2.7 The requirements *The question and the answers to a close are marked* and *Another Igor's
+      close is marked too*, the second about a closed pull request that another Igor opened, with
+      *Another Igor's close ends with a merge*: extend the marking that the change `item-comments`
+      builds. Where neither this Igor nor another has a closed pull request for the item, leave that
+      marking as it is. Otherwise count answers from a starting point. That is the newest close of
+      this Igor's own pull request or the handoff recorded for the item in `deferred.json`,
+      whichever is later, or the only one there is. Where there is neither, it is the newest close
+      of another Igor's pull request for the item, under any role. A recorded handoff whose comment
+      is gone, or whose record has no link to it, is dated by the record. Such a pull request is in
+      the item's own repository, as task 1.1 reads that, and its branch name starts with
+      `igor/<role>/<number>-`. Mark as answers only the comments that answer after that point. Where
+      the point is the close, look for the question posted since, and give it the mark that a
+      handoff gets. The question is a comment that ends with 2.1's marker and was posted by the
+      account that opened the closed pull request
 
       The phrase `those marked "answer" reply to it.` stands in three texts of that change:
       triage's `systemPrompt`, and both texts of `workerSystemPrompt`, for new work and for
@@ -205,15 +209,16 @@
       deferred, triage has not judged an answer yet, or the item could not be read. `handedOver`
       (`src/answers.ts`) counts a person's hand-over as taken back when anyone but the Igor's own
       account has removed the label since
-- [x] 2.11 *Triage isn't shown comments that can't answer the question* and *Triage's prompt
-      counts what it isn't shown*. `threadOf` (`src/answers.ts`) lists the comments, after the one
-      marked as the handoff, whose authors can't answer, by the same reads of write access that
-      decide the marks. Where no comment is marked, the list starts where the deferral did.
-      `itemPrompt` (`src/triage.ts`) has `commentLines` leave those comments out and count them.
-      The worker's prompts show them. A writer's stop is no answer, but triage is shown it, since
-      its author could answer. For another Igor's close, both the marks and the list of comments
-      left out ignore the close once a pull request for the item, that Igor's or this Igor's own,
-      is merged after that close
+- [x] 2.11 *Triage isn't shown comments that can't answer the question* and *Triage's prompt counts
+      what it isn't shown*. `threadOf` (`src/answers.ts`) lists the comments, after the one marked
+      as the handoff, whose authors can't answer, by the same reads of write access that decide the
+      marks. Where no comment is marked, the list starts where the deferral did. `itemPrompt`
+      (`src/triage.ts`) has `commentLines` leave those comments out and count them. The worker's
+      prompts show them. A writer's stop is no answer, but triage is shown it, since its author
+      could answer. It is also shown another Igor's question about a close (*Another Igor's question
+      is shown to triage*). For another Igor's close, both the marks and the list of comments left
+      out ignore the close once a pull request for the item, that Igor's or this Igor's own, is
+      merged after that close
 - [x] 2.12 *A bot's hand-over lifts no stop* and *A handoff after a bot's label names a person's
       label*. Where a cycle claims an item because of its label, record in the cycle's candidate
       whether a bot added that label. A bot's hand-over is claimed as a person's is, but its worker
@@ -450,11 +455,15 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       the item to triage. Check both where the second close came during the triage call that turned
       the item down, where it came after a later reply had sent the item to triage, and where it
       closed the pull request of a run that the label started
-- [x] 5.18 In triage's prompt and the worker's, the question gets the mark a handoff gets, and a "no"
-      given before the question is marked as an answer. So are another role's question and a reply
-      to it. A handoff from before the newest close carries no mark, and an answer from before the
-      last handoff carries none. The question ends with 2.1's marker, and a comment that ends with it does
-      not count as the question where an account other than the closed pull request's author posted it
+- [x] 5.18 In triage's prompt and the worker's, the question gets the mark a handoff gets, and a
+      "no" given before the question is marked as an answer. Another role's question gets the mark
+      of a handoff too, and a reply to it that of an answer, where the reading role has neither a
+      recorded handoff nor a closed pull request of its own for the item. Where the reading role has
+      a handoff or a close of its own, a "no" to that handoff or close keeps its mark after the
+      other role's close, and the other role's question is shown without a mark. A handoff from
+      before the newest close carries no mark, and an answer from before the last handoff carries
+      none. The question ends with 2.1's marker, and a comment that ends with it does not count as
+      the question where an account other than the closed pull request's author posted it
 - [x] 5.21 For task 2.9, a handoff, a close, and a "no" that triage turned the item down on no
       longer defer the item once a merge has followed them, and a handoff or such a "no" after the
       merge does. The merge of another Igor's pull request, a person's, or one in another

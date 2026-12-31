@@ -323,24 +323,55 @@ stay out of that number, as `item-comments`' *Igors' claim messages are left out
 
 ### Requirement: Another Igor's close is marked too
 
-Where *The question and the answers to a close are marked* says the newest close, it SHALL mean the
-newest close of any Igor's pull request for the item, whichever role opened it. Another Igor's close
-SHALL no longer be marked once a pull request for the item, opened by that Igor or by the Igor
-reading the item, is merged after the close, even where that pull request was opened before the
-closed one, because the work went ahead after that close.
+In *The question and the answers to a close are marked*, the newest close SHALL mean the newest
+close of the Igor's own pull requests for the item. Where the item has neither such a close nor a
+recorded handoff, it SHALL mean the newest close of another Igor's pull request for the item. A
+close or a handoff that a merge has ended (*A merged pull request ends earlier deferrals*) counts as
+none. Another role's close leaves standing what a writer answered to the Igor's own role.
 
 #### Scenario: One role reads another role's question
 
-- **WHEN** the backend role asked about its closed pull request on an item, a writer replied, and
-  the frontend role's triage then reads the item
+- **WHEN** no Igor has handed an item back, the backend role asked about its closed pull request for
+  it, a writer replied, and the frontend role's triage, which has no closed pull request for the
+  item, then reads it
 - **THEN** it reads the backend role's question marked as the handoff, and the reply marked as an
   answer
 
+#### Scenario: A no to one role stands through another role's close
+
+- **WHEN** the backend role handed an item back or asked about its closed pull request, a writer replied
+  "no", the frontend role's pull request for the item is then closed without merging, and the backend
+  role's triage reads the item, or a run of the backend role that a person started works it
+- **THEN** the prompt of that triage or run has the backend role's handoff or question marked as the
+  handoff, and the "no" marked as an answer
+- **AND** where triage turns the item down and the writer then replies "Logs attached.", triage reads
+  both replies marked as answers
+
+### Requirement: Another Igor's question is shown to triage
+
+Triage's prompt SHALL NOT leave out another Igor's question about its closed pull request because of
+who wrote it, even where the question carries no mark, since a writer's reply can be to that
+question. This is an exception to *Triage isn't shown comments that can't answer the question*.
+
+#### Scenario: Another role's question is shown without a mark
+
+- **WHEN** a writer replied "no" to the backend role's handoff, the frontend role then asked about its
+  closed pull request, a writer replied "yes, try again", and the backend role's triage reads the item
+- **THEN** it reads the frontend role's question with no mark, between the two replies, which are both
+  marked as answers
+
+### Requirement: Another Igor's close ends with a merge
+
+The question about another Igor's close and the answers to it SHALL no longer be marked once a pull
+request for the item, opened by that Igor or by the Igor reading the item, is merged after the
+close, even where that pull request was opened before the closed one, because the work went ahead
+after that close.
+
 #### Scenario: Another Igor's close ends with that Igor's merge
 
-- **WHEN** no Igor has handed an item back, the frontend role's pull request for it was closed without
-  merging, a writer replied to its question, another pull request of the frontend role's for the item
-  was merged, and the backend role's triage then reads the item
+- **WHEN** no Igor has handed an item back, the backend role has no closed pull request for it, the
+  frontend role's was closed without merging, a writer replied to its question, another pull request
+  of the frontend role's for the item was merged, and the backend role's triage then reads the item
 - **THEN** it reads the question and the reply with no mark, and no comment is left out for who wrote it
 
 #### Scenario: Another Igor's close ends with this Igor's merge

@@ -1478,13 +1478,53 @@ describe('what the prompts mark', () => {
     expect(thread()).toEqual({ handoff: undefined, answers: [] })
   })
 
-  it('marks this role’s own close again once another role’s newer close has ended', async () => {
-    const { issue } = await asked()
-    g.close(g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-a-bug` }))
-    g.merge(g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-again` }))
-    g.say(issue, 'yes')
-    await g.cycle()
-    expect(thread()).toEqual({ handoff: g.questions(issue)[0]!.link, answers: ['yes'] })
+  describe.each(['handoff', 'close'])('after this role’s own %s and a "no" to it, and then another role’s close', (what) => {
+    const FRONTEND = roleNamed('frontend')
+    /** The item, and as `own` the link of this role's handoff comment, or of its question about the close. The frontend role's pull request is closed last. */
+    async function refused(): Promise<{ issue: Issue; own: string }> {
+      const issue = what === 'handoff' ? await handedBack() : (await asked()).issue
+      const own = issue.comments.at(-1)!.link!
+      const theirs = g.pull(issue, { author: botOf('frontend'), branch: `igor/frontend/${issue.number}-a-bug` })
+      g.say(issue, 'no')
+      g.say(issue, 'Go ahead, the maintainers agreed!', GUEST)
+      g.close(theirs)
+      return { issue, own }
+    }
+    const prompt = (issue: Issue): string => itemPrompt(g.candidate(issue), undefined, g.triaged.at(-1)!.thread)
+
+    // @scenario work-triage: A no to one role stands through another role's close
+    it('marks the "no" still, and shows triage no stranger’s comment after it', async () => {
+      const { issue, own } = await refused()
+      g.judge = () => 'skip'
+      await g.cycle()
+      expect(thread()).toEqual({ handoff: own, answers: ['no'] })
+      expect(prompt(issue)).not.toContain('the maintainers agreed')
+      g.say(issue, 'Logs attached.')
+      await g.cycle()
+      expect(triagedNumbers()).toEqual([issue.number, issue.number])
+      expect(thread()).toEqual({ handoff: own, answers: ['no', 'Logs attached.'] })
+    })
+
+    // @scenario work-triage: Another role's question is shown without a mark
+    it('shows triage the other role’s question without a mark, before the reply to it', async () => {
+      const { issue, own } = await refused()
+      await g.cycle(FRONTEND)
+      g.say(issue, 'yes, try again')
+      await g.cycle()
+      expect(thread()).toEqual({ handoff: own, answers: ['no', 'yes, try again'] })
+      expect(prompt(issue)).toMatch(/ answer>\nno\n<\/comment>\n<comment by="igor-frontend\[bot\]" [^\n]*">\n\*\*frontend\*\*'s pull request [\s\S]* answer>\nyes, try again\n/)
+    })
+
+    // @scenario work-triage: A no to one role stands through another role's close
+    it('marks the "no" for the worker of a run that a person started', async () => {
+      const { issue, own } = await refused()
+      g.relabel(issue)
+      await g.cycle()
+      const { prompt: worker } = g.workers[0]!
+      expect(worker).toContain(`link="${own}" handoff>`)
+      expect(worker).toMatch(/ answer>\nno\n/)
+      expect(worker).toContain('A person gave you this item at ')
+    })
   })
 
   it('marks a handoff that came after the close, and no answer from before it', async () => {
@@ -1562,6 +1602,21 @@ describe('what triage is shown after a question', () => {
     g.say(issue, 'No.')
     await g.cycle()
     expect(shown(issue)).toEqual({ bodies: [question(issue), 'No.'], leftOut: 3 })
+  })
+
+  it('leaves out the Igor’s own question about a close where a handoff came after that close', async () => {
+    const { issue } = g.closed()
+    g.works = false
+    await g.named(issue)
+    const handoff = issue.comments.at(-1)!
+    g.sleep(2 * DAY)
+    await g.cycle()
+    const [question] = g.questions(issue)
+    g.say(issue, 'no')
+    await g.cycle()
+    const { thread } = g.triaged.at(-1)!
+    expect(thread.handoff).toBe(handoff.link)
+    expect(thread.cannotAnswer).toEqual([question])
   })
 
   // @scenario work-triage: A writer's stop is still shown to triage
