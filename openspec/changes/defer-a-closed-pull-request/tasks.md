@@ -460,8 +460,10 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.20 With #220 (`visibility-guard`), which withholds a post about a private repository's item
       while the store, the repository that holds the Igor's records, is public: the Igor does not ask
       about such an item while the store is public, and asks once the store is private
-- [ ] 5.23 Test *A close is marked even if the record can't be read*: have a run's request for the
-      record of deferrals fail. Tag the test with the requirement's scenario
+- [x] 5.23 Test `work-triage`'s *A no to a close is marked without the record*, tagged with its name:
+      have a worker's run fail to read the record of deferrals, and check that its prompt marks the
+      question about the close and the reply that answers it. Check too that it marks neither once a
+      later pull request of the role's, or of the role whose pull request was closed, is merged
 
 ## 6. Docs
 
