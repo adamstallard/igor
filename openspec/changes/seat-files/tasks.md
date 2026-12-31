@@ -608,7 +608,7 @@ leaks.
       # file, and Igor decrypts it with the key igor.config.yaml names as seatKey.
       ```
 
-- [ ] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
+- [x] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
       a file under `seats/`, and points at the new sections for adding one. *When a seat token
       expires* says that the holder of a lent seat rotates it with `igor seat add <id>`, which takes
       effect once the pull request it opens is merged and the operator updates the server's lore checkout and restarts Igor, and that the operator rotates a
@@ -660,7 +660,7 @@ leaks.
   - Every passage saying that a seat may name no token, or that a login on the server can answer
     for a seat, goes, such as step 4's sentence that "an ambient login or a keychain can answer
     for a seat that names no token source"
-- [ ] 9.4 `docs/seats.md`, the lender guide, rewritten around the seat file. The guide opens with this
+- [x] 9.4 `docs/seats.md`, the lender guide, rewritten around the seat file. The guide opens with this
       paragraph, which may be reworded only if it keeps all it says:
 
       ```markdown
@@ -692,18 +692,18 @@ leaks.
       account and organization endpoints a person's login reaches, and record in `design.md` what
       each returned. Measured 2026-12-31; creating or changing something was not
       tried: `design.md`, *What a lender's control rests on*
-- [ ] 9.5 `docs/seats.md`, **getting the token:** the steps, numbered: run `claude setup-token`
+- [x] 9.5 `docs/seats.md`, **getting the token:** the steps, numbered: run `claude setup-token`
       once, in your own terminal; sign in with the Claude account whose subscription you lend;
       copy the token it prints, which is shown once; and paste it when `igor seat add` asks,
       which prints the same steps (7.2). Why it never goes into chat, email, or a file
       unencrypted. A plain token
       pasted into a pull request is public as soon as it is pushed, before Igor can refuse it, and
       is to be revoked at once
-- [ ] 9.6 `docs/seats.md`, **lending it:** one path, `npx igor-agent@<version> seat add <id> --lore <owner/repo>`, naming the exact version of the release the guide ships with (task 12.3b), with Node and
+- [x] 9.6 `docs/seats.md`, **lending it:** one path, `npx igor-agent@<version> seat add <id> --lore <owner/repo>`, naming the exact version of the release the guide ships with (task 12.3b), with Node and
       `gh`, installed and signed in, as the prerequisites: what it asks for, and that it opens the
       pull request through `gh`. A person with no GitHub account lends through the operator, whose
       login is then the seat file's `owner`. No manual `age` steps and no route through a clone
-- [ ] 9.7 `docs/seats.md`, **afterwards:** watching your usage at claude.ai, and what to do when
+- [x] 9.7 `docs/seats.md`, **afterwards:** watching your usage at claude.ai, and what to do when
       you are mentioned on a pull request changing your seat file (say so there if you object; revoke
       the token if it merges anyway); **changing your mind:** rotating (`npx igor-agent@<version> seat add`
       again, changing only `encrypted_token`), changing roles or reserve (a pull request to your
@@ -713,9 +713,9 @@ leaks.
       ```text
       Revoking your token at Anthropic is the only real withdrawal. Removing your seat file only stops Igor's own use of your token.
       ```
-- [ ] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
+- [x] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
       line (#143) and choice by headroom, with no pool and no listed order
-- [ ] 9.8a `docs/seats.md` gives the details of the reserve that `igor seat add`'s prompt points to
+- [x] 9.8a `docs/seats.md` gives the details of the reserve that `igor seat add`'s prompt points to
       (7.1b). Keep what #143's version of the page says of them:
       - how much of a window Igors leave at each moment, with its table;
       - that the same holds for the five-hour window and the week, or for the week alone where the
@@ -726,7 +726,7 @@ leaks.
       Leave out the model calls #150 lets an item's run make past the reserve once its worker has
       finished, such as a fix round. #150 is built later, and #150's own task 12.4 adds them to
       the page
-- [ ] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
+- [x] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
       environment, with the shell wrapper `docs/deployment.md` keeps (9.3); `token_command` and
       `token_file` go. *Budgets* loses `pools:` and `pool:engineering`, and its sample `igor budget`
       output loses the `pool engineering:` line, and its `dedicated: true` seat goes. The note
@@ -747,7 +747,7 @@ leaks.
       Where the README runs `igor run`, it first sets `IGOR_RUN_TOKEN` to a token from `claude
       setup-token`, and says `igor run` spends that token and no seat under `seats/` (proposal,
       decision 39)
-- [ ] 9.10 `docs/architecture.md` §6.5.1: a seat file lists the roles it serves, and the seat is
+- [x] 9.10 `docs/architecture.md` §6.5.1: a seat file lists the roles it serves, and the seat is
       chosen by headroom; "Order is the whole allocation mechanism today" and the `pools:`
       example go, and the heading loses its "being replaced (#148)" marker. §6.3.2's list of
       token mechanisms becomes `encrypted_token` and `token_env`. §6.7.1's "One secret store for
@@ -755,7 +755,7 @@ leaks.
       "Distribution: public repository now, npm later", loses its **planned** marker and its
       "when a second adopter appears" rule, and says Igor is published to npm as `igor-agent`; §8's list of deferred work loses publishing to npm
       (proposal, decision 19)
-- [ ] 9.10a `docs/architecture.md` §6.8, *Igor is necessarily self-hosted*: replace its first
+- [x] 9.10a `docs/architecture.md` §6.8, *Igor is necessarily self-hosted*: replace its first
       paragraph and the second paragraph's first sentence, "This is a consequence of the auth model
       rather than a preference, and it has two effects.", with this text, which may be reworded:
 
@@ -806,7 +806,7 @@ leaks.
       # seatKey: /etc/igor/seat-key.txt
       ```
 
-- [ ] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
+- [x] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
       level, read by the seat-file reader, and every `igor:budget` and `igor:seats` fence in the
       docs is retagged `igor:seat`
 - [ ] 9.13 `igor budget` names, for each seat, the roles its file lists
