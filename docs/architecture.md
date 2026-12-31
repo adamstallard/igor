@@ -1607,10 +1607,11 @@ load-bearing rather than cosmetic: a promotion workflow in someone else's lore r
 Igor out by path, so **Igor's visibility and repository path are a commitment**. Taking it private
 or renaming it breaks every adopter's promotion.
 
-**Igor is published to npm as `igor-agent`**, with the command `igor`. An adopter installs
-a version by its number, so nothing changes until they choose another. A lender runs `npx igor-agent@<version> seat add` with only Node
-and `gh` installed. Pushing a version tag publishes it, through npm's trusted publishing, so no npm
-token is stored anywhere.
+**Igor's npm package is `igor-agent`**, and its command is `igor`. When a `v*` tag is pushed,
+`.github/workflows/release.yml` publishes that version. npm accepts it because GitHub vouches for
+which workflow is running, so no npm token is stored anywhere. The package's first users are the
+people who lend a seat (§6.5.1), who run `npx igor-agent@<version> seat add` with only Node and `gh`
+installed. Nothing updates itself: a new release reaches somebody only when they name or install it.
 
 The promotion workflow's template does not use npm. It checks out `ref: main` of this repository, so
 every adopter's CI runs whatever is on that branch, and a breaking change reaches their pipeline
