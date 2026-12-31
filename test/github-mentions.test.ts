@@ -411,6 +411,7 @@ it('leaves a mention waiting where a page of its pull request\'s reviews could n
 describe('whether a pull request\'s commits are trusted', () => {
   const on = { repo: 'o/r', native: '7' }
   const WEB = { login: 'web-flow', id: 19864447, type: 'User' }
+  const BOT = { login: 'dependabot[bot]', id: 8, type: 'Bot' }
   const commit = (author: unknown, committer: unknown = author, sha = 'head') => ({ sha, author, committer })
   const trusts = (...commits: unknown[]): Promise<boolean> => {
     at('repos/o/r/pulls/7/commits', commits)
@@ -439,11 +440,22 @@ describe('whether a pull request\'s commits are trusted', () => {
     ['a commit GitHub links to no account', null, DANA],
     ['a commit whose committer it links to none', DANA, {}],
     ['a commit by an account without write access', { login: 'guest', id: 6, type: 'User' }, DANA],
-    ['another App\'s commit', { login: 'dependabot[bot]', id: 8, type: 'Bot' }, WEB],
+    ['another App\'s commit', BOT, WEB],
     ['a person\'s commit made in the web interface', DANA, WEB],
     ['an account of another type with the App\'s number', { ...ME, type: 'User' }, ME],
   ])('does not trust %s, beside a trusted one', async (_name, author, committer) => {
     expect(await trusts(commit(author, committer), commit(DANA, DANA, 'second'))).toBe(false)
+  })
+
+  // @scenario directed-interaction: Another bot's commit runs no commands, whatever its access
+  it.each([
+    ['author', BOT, DANA],
+    ['committer', DANA, BOT],
+  ])('does not trust a commit whose %s is another bot with write access, nor read that access', async (_name, author, committer) => {
+    const access = 'repos/o/r/collaborators/dependabot%5Bbot%5D/permission'
+    at(access, { user: { permissions: { push: true } } })
+    expect(await trusts(commit(author, committer))).toBe(false)
+    expect(github.calls).not.toContain(access)
   })
 
   it('counts a failed read of an author\'s access as none', async () => {

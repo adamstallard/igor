@@ -60,8 +60,11 @@
   A run that answers holds the seat's token, so running the role's commands, or loading settings
   and instructions from the tree, on code nobody with write access wrote would run that code with
   the token. A fork's code comes from its author, who may have no write access. A bot's commits,
-  such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
-  permission read shows no write access. The Igor's own App's commits do not make a pull request
+  such as Dependabot's dependency updates, bring in code no person wrote. Every
+  bot except the Igor's own App is refused by its account's type, not by a permission read: GitHub
+  can report no write access for an App's bot while the App writes through its installation, so the
+  read doesn't show what a bot can do, as the measurement under *A mention the role would handle*
+  shows. The Igor's own App's commits do not make a pull request
   untrusted: they come from the role's own runs, whose commands the role already runs. GitHub
   names `web-flow` as committer of every commit the App makes through the Git Data API, which is
   how the Igor publishes, so a commit the App authored and `web-flow` committed counts as the

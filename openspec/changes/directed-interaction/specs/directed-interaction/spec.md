@@ -1138,9 +1138,11 @@ access, and could read the seat's token.
 
 ### Requirement: Which commits an answer trusts
 
-An answer SHALL trust a commit whose author and committer are each the Igor's own App or an account a
-read shows has write access, a failed read counting as no access. It SHALL also trust a commit the App authored and `web-flow` committed, since GitHub
-names its own `web-flow` account as committer of the commits the App makes through its API. It SHALL trust no other commit.
+An answer SHALL trust a commit only where its author and its committer are each the Igor's own App
+or an account, not a bot's, that a read shows has write access, a failed read counting as no access;
+or where the App authored it and `web-flow` committed it, since GitHub names its own `web-flow`
+account as committer of the commits the App makes through its API. It SHALL NOT read another bot's
+access, since what GitHub reports there doesn't show what the bot can do.
 
 #### Scenario: A commit linked to no account is treated as a bot's
 
@@ -1155,6 +1157,12 @@ names its own `web-flow` account as committer of the commits the App makes throu
 - **WHEN** a run answers a mention on a pull request that is not from a fork, and the read of the
   write access of one of its commits' authors fails
 - **THEN** the run executes none of the role's `commands`
+
+#### Scenario: Another bot's commit runs no commands, whatever its access
+
+- **WHEN** a run answers a mention on a pull request holding a commit by another GitHub App's bot
+  account, for which GitHub reports write access
+- **THEN** the run executes none of the role's `commands`, and does not read the bot's access
 
 #### Scenario: Commands may run on the Igor's own pushed commits
 

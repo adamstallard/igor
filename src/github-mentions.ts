@@ -395,8 +395,9 @@ export class GitHubMentions implements MentionSurface {
     if (!commits.some((c) => c.sha === head)) return false
     const self = this.tracker.claimSelf()
     const isApp = (who: RawCommit['author']): boolean => who?.id !== undefined && isSelf({ id: who.id, ...(who.type === undefined ? {} : { type: who.type }) }, self)
+    // Another bot is refused by its type: the access GitHub reports for a bot is no guide to what it can do.
     const writes = async (who: RawCommit['author']): Promise<boolean> =>
-      isApp(who) || (who?.login !== undefined && (await this.mayWrite(repo, who.login).catch(() => false)))
+      isApp(who) || (who?.login !== undefined && who.type !== 'Bot' && (await this.mayWrite(repo, who.login).catch(() => false)))
     for (const { author, committer } of commits) {
       // GitHub names its own account as committer of the commits the App makes through the API.
       const byApi = isApp(author) && committer?.login === 'web-flow'
