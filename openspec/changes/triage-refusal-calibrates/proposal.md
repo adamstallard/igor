@@ -5,10 +5,10 @@ that is the reading of a full window that does not depend on undocumented output
 `rate_limit_event` also reads the seat, with nobody signed in (`docs/architecture.md` §6.3.3), and
 reading it is specified by `read-seat-windows-from-the-stream`
 ([#143](https://github.com/adamstallard/igor/pull/143)). But that event is not in the provider's
-documentation, its `rejected` shape has never been captured (#57), and triage does not see it at
-all. **So this change records a triage refusal from the envelope**, the JSON result the call
-prints on exit. Triage runs `--output-format json` and receives no events, so recording from the
-envelope covers every triage refusal.
+documentation, and one that reports a refusal, by `status: "rejected"`, has been captured only once,
+from a run refused because its seat's session was used up (#143). Triage runs `--output-format json`,
+which prints no events, so it never sees a `rate_limit_event`. **So this change records a triage
+refusal from the envelope**, the JSON result that a call prints when it ends, refused or not.
 
 The code from #39 that writes that observation is the last of four writes in `recordExecution`, which runs **once per execution**.
 Triage never reaches it. `usageLimit` has no call site in `src/triage.ts`, so a refusal met at

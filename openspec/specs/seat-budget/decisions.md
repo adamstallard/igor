@@ -8,14 +8,24 @@
   The observation names no model, because the only limit seen that covers a single model is on Fable,
   which Igor does not run.
   Evidence: on `main` at `841e0e0b`, a provider refusal met during triage is recorded nowhere as a reading of the seat, [#55](https://github.com/adamstallard/igor/issues/55)
-  Evidence: the JSON envelope of a `claude -p --output-format json` call that was not refused carried no `rate_limit_info` or other reading, measured on Claude Code 2.1.358 on 2026-12-25; a refused call's envelope has not been captured, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: the JSON envelope of a `claude -p --output-format json` call that was not refused carried no `rate_limit_info` or other reading, measured on Claude Code 2.1.358 on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: a haiku call with `--output-format json`, refused at its start on a seat whose session was used up, printed an envelope with `is_error: true`, a 429 status and no `rate_limit_info`, so the envelope shows that the call was refused, and has no figure for how full any window is; no call refused because a seat's week was used up has been captured; measured on Claude Code 2.1.358 on 2026-12-31, in `2026-12-31-refused-triage-call.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a call with `--model fable` listed a limit of its own under `claimed` in its event, and a haiku call listed the same limit under `others`, captured on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A triage refusal's reset comes only from `rate_limit_info`.**
   A reading at 100% can hold a seat until its reset. For a refused run, Igor also looks for the
-  reset in the result text. A date that the text quotes from an item could then hold the seat for
-  months, so for a triage call Igor does not look there. The cost is a real reset that only the text
-  states. Losing one costs little: the row expires five hours after the refusal, and if the window
-  is still full, the next triage call is refused and recorded again.
+  reset in the result text. A date that the text quotes from an item could then hold the seat far
+  longer than its session lasts, so for a triage call Igor does not look there. The cost is a real
+  reset that only the text states. Losing one costs little: the row expires five hours after the
+  refusal, and if the window is still full, the next triage call is refused and recorded again.
+  The one refusal captured from a call in triage's form is such a case: its reset stands only in its
+  result text, as "resets 7pm" and a time zone. Igor does not read a reset from that wording either,
+  because on another call the result text can hold the same words quoted from the item, and nothing
+  marks whose words they are. Reading it would let Igor use the seat again at the session's real
+  reset, and not when the row expires, at most five hours later. In most cases Igor learns before
+  the row expires that the seat has room again: `igor serve` makes a small call every hour on a seat
+  that a refusal is holding, to read its usage. The wording also gives no date, and nobody has seen
+  how the provider words the reset when a seat's week is used up.
+  Evidence: the result text of a call refused at its start was "You've hit your 5-hour limit · resets 7pm", followed by a time zone, and no field of the envelope gave the reset, measured on Claude Code 2.1.358 on 2026-12-31, in `2026-12-31-refused-triage-call.jsonl`, in the `captures/` of the change `read-seat-windows-from-the-stream`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: on `main` at `841e0e0b`, `usageLimit` was given an envelope with a 429 status, no `rate_limit_info` and the result text `The item asks to wait until 2027-06-01T00:00:00Z before the migration.`, and it returned that date as the reset, run on 2026-12-25, [src/execute.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L478-L489)
 - **Rationale: A triage refusal is recognised from a provider-filled field.**
   A call's result text is either the model's answer about an item or an error message, and nothing
@@ -55,11 +65,13 @@
   The state branch is a branch of the lore repository, where an organization keeps its Igor's
   configuration, so it is public if that repository is. A message can quote the item, whether the
   model or the provider wrote it. The model's answer is about the item, and the provider's error
-  messages can quote values from the request, which holds the item. No real refusal has been
-  captured, so nobody can say that its message never does. That is why a call that spent no tokens
-  is no exception. The cost is that a triage refusal cannot show how the provider words the reset
-  time. Only a refused worker run's file in `refusals/`, which holds the whole envelope, can show
-  that.
+  messages can quote values from the request, which holds the item. The refusals captured so far, all
+  for a used-up session, have a message that quotes nothing from the request, but they cannot show
+  that no refusal's message ever does. A message might seem safe to publish where the call spent no
+  tokens, since then no model wrote it. It is kept out too, because a message the provider wrote can
+  quote the request. The cost is that Igor's record of a triage refusal leaves out how the provider
+  worded the reset time. Of the files that Igor keeps, only a refused worker run's in `refusals/`,
+  which holds the whole envelope, shows that.
   Evidence: the triage prompt holds the item's title and body, and asks the model for a one-sentence reason, which comes back in `result`, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L46-L84)
   Evidence: a call with a bad token returned `is_error: true`, `api_error_status: 401`, `terminal_reason: "api_error"` and, as its `result`, Claude Code's own text, `Failed to authenticate. API Error: 401 Invalid bearer token`, [#57](https://github.com/adamstallard/igor/issues/57)
   Evidence: the provider documents an error message that quotes a value from the request, `messages.N: output_config.effort 'low' differs from the 'high' in effect before it`, read on 2026-12-25, [Claude API errors](https://platform.claude.com/docs/en/api/errors)

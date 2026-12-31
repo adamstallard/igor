@@ -113,9 +113,11 @@
 
 - [x] 5.3 Moved, which is why this is ticked: two facts can be learned only from a real refusal, so
       finding them out is now part of [#57](https://github.com/adamstallard/igor/issues/57). One is
-      whether a refusal's envelope names the limit in any field the recogniser reads. Where no such
-      field names it, Igor treats the call as an ordinary failure, reports it as one, and goes on to
-      the next candidate. The other is whether a 429 can be a brief throttle rather than a used-up
+      whether a refusal's envelope names the limit in any field that `usageLimit` reads. For a
+      used-up session it does: the refused call captured for #143 has a 429 status. For a used-up
+      week it is still unknown, because no such refusal has been captured. Where no such field names
+      the limit, Igor treats the call as an ordinary failure, reports it as one, and goes on to the
+      next candidate. The other is whether a 429 can be a brief throttle rather than a used-up
       window. Until that is known, every 429 counts as a used-up window
 
 ## 6. At archive
