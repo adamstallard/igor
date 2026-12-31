@@ -27,6 +27,7 @@
     "igor": "tsx src/cli.ts"
   },
   "dependencies": {
+    "age-encryption": "^0.3.1",
     "commander": "^12.1.0",
     "gray-matter": "^4.0.3",
     "picomatch": "^4.0.2",
