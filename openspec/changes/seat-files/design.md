@@ -532,8 +532,15 @@ So this workflow takes only the names of changed paths from the head, and runs n
   Usually its author is the lender, or an operator declaring a seat by hand. Where it is a copy
   of another seat's ciphertext, as in the `eve.yaml` attack above, the notice does not catch it:
   the seat id bound inside the ciphertext does, and Igor refuses the copy.
-- **Only a missing default-branch copy is passed over.** GitHub answers 404 where the default branch
-  has no such file, so no lender is on record there to tell. On any other error from GitHub, or a
+- **Only a missing default-branch copy is passed over.** Where the default branch has no such file, no
+  lender is on record there to tell. The workflow fetches the default
+  branch's tree, which lists the seat files that branch has, and calls GitHub's API for those files
+  only. The workflow's token gets
+  [1,000 API requests an hour](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+  for the whole repository. If each file a pull request adds cost a request too, a pull request
+  adding 1,000 seat files would use them all up, and the workflow could not mention the owner of
+  another seat file that the same pull request changes. A 404 can still come
+  back for a file the default branch loses between the fetch and the read. On any other error from GitHub, or a
   copy that does not parse as YAML, the run fails, because a run that passed would hide that a lender was not told.
 - **The token is scoped** to `contents: read` and `pull-requests: write`.
 - **No earlier comment decides a mention.** Every workflow of the lore repository posts as
@@ -780,3 +787,26 @@ matter.
 **The check says whether the server's key matches the committed one.** A mismatched key fails
 silently: every token encrypted from then on is unreadable on the server, and nothing says so until
 each seat is reported unreadable in turn.
+
+## Open Questions
+
+**Should a push also count as changing a seat file that the pull request did not change before it?**
+*A push changes a seat file only where the pull request does* compares the pull request's head before
+the push with the head after it. Some pushes make a pull request change a seat file while those two
+heads hold the same copy, and the owner is then never mentioned, though every run passes:
+
+- The default branch's history can hold a copy of `seats/bob.yaml` with any content somebody chose:
+  an earlier pull request sets it in one commit, undoes it in the next, and is merged. A second pull
+  request's branch then starts from the first of those commits, and a push to it merges the newest
+  default branch but keeps the chosen copy.
+- The default branch changes `seats/bob.yaml`, and a push merges that change but keeps the old copy.
+
+A second gap needs no push. The requirement compares the head with one commit it shares with its base
+branch. Where two branches have merged each other, they can have several such commits, and git picks
+one by its date. If the picked commit holds an older copy of a seat file, a pull request that puts
+that older copy back shows no change to the file.
+
+The first gap closes if a push also counts as changing each seat file that the pull request changes
+now and did not change before the push. The second closes if a seat file counts as changed where it
+differs from any of the shared commits. The cost is an extra mention now and then. Until this is answered, the workflow
+follows the requirement as written.

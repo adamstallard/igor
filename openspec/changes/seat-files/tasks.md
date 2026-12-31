@@ -813,12 +813,13 @@ leaks.
 
 ## 10. Telling a lender about a change to their seat file
 
-- [ ] 10.1 `templates/seat-notice.yml`, worded so. The comment's text is the deliverable too:
+- [x] 10.1 `templates/seat-notice.yml`, worded so. The wording of the comment it posts is part of the deliverable:
 
       ```yaml
       # Tells a seat's owner about a pull request that changes their seat file, by mentioning
-      # them on it, and again on every push to it that changes that file. Revoking their token is a lender's veto over how their seat is used, and this
-      # workflow is how they hear about a change before it lands. It posts nothing after a change lands.
+      # them on it, and again on every push to it that changes that file. The owner is the seat's
+      # lender. Revoking the token is their veto over how the seat is used, and this workflow is how
+      # they hear about a change before it lands. It posts nothing after a change lands.
       # GitHub does not run it for anything another workflow does with its GITHUB_TOKEN. Before
       # merging a seat-file change made that way, tell the seat's owner yourself.
       #
@@ -827,8 +828,9 @@ leaks.
       # nothing from the pull request's head but the names of the paths it changes. It fetches the
       # head's commits and trees as git data, with no checkout and no file contents, and runs
       # nothing from them. Each name is matched against the seat-file pattern before use. The owner
-      # comes from the default branch's copy of the file. Keep it that way: reading or running the
-      # head's files here would hand a fork's code a token that can write to this repository.
+      # comes from the default branch's copy of the file. Keep it that way: don't read or run the
+      # head's files here. Code from a fork that runs here holds a token that can write to this
+      # repository, and a file that is read can end up being run.
       #
       # The trigger has no paths filter, and must not get one: GitHub's filter misses a seat file
       # that sorts after a pull request's first 3,000 files, so a padded pull request could hide
@@ -872,9 +874,10 @@ leaks.
                 gh auth setup-git
                 url="https://github.com/$REPO"
                 git fetch -q --no-tags --filter=blob:none "$url" \
-                  "+$BASE:refs/igor/base" "+refs/pull/$PR/head:refs/igor/head"
-                # A push names what that push changed. Where the head before it cannot be
-                # fetched, as after some force-pushes, compare with the base instead.
+                  "+$BASE:refs/igor/base" "+refs/heads/$DEFAULT:refs/igor/default" \
+                  "+refs/pull/$PR/head:refs/igor/head"
+                # On a push, the comment names only the files that push changed. Where the head before
+                # it cannot be fetched, as after some force-pushes, compare with the base instead.
                 range=(refs/igor/base...refs/igor/head)
                 if [[ "$ACTION" == synchronize ]] &&
                   git fetch -q --no-tags --filter=blob:none "$url" "+$BEFORE:refs/igor/before" 2>/dev/null; then
@@ -885,13 +888,20 @@ leaks.
                 # changes, so a path counts only where the pull request changes it too.
                 git diff --name-only --no-renames -z refs/igor/base...refs/igor/head -- seats/ \
                   > "$RUNNER_TEMP/changed"
+                # The owner comes from the default branch, so only files that branch has are read.
+                # Reading every new file as well would let a pull request that adds enough of them
+                # use up the token's hourly API calls, leaving none to read and mention the owner of
+                # a file it changes.
+                git ls-tree -r --name-only -z refs/igor/default -- seats/ > "$RUNNER_TEMP/existing"
                 lines=()
                 failed=0
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
                   grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
+                  grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
                   if ! copy=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2> "$RUNNER_TEMP/err"); then
-                    # On a 404 the default branch has no such file, so it names no owner to tell.
+                    # On a 404 the default branch has lost the file since the fetch above, so it
+                    # names no owner to tell.
                     grep -qF '(HTTP 404)' "$RUNNER_TEMP/err" && continue
                     echo "::error::Could not read the default branch's $path, so its owner was not mentioned."
                     failed=1
@@ -904,8 +914,8 @@ leaks.
                   fi
                   [[ "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] || continue
                   me=$(tr A-Z a-z <<<"$owner")
-                  # The owner's own push to their own pull request needs no notice; anyone
-                  # else's push to it does.
+                  # An owner needs no notice of anything they do to their own pull request, but does
+                  # of what anyone else does to it.
                   [[ "$me" == "$(tr A-Z a-z <<<"$AUTHOR")" && "$me" == "$(tr A-Z a-z <<<"$SENDER")" ]] && continue
                   lines+=("- @$owner: this pull request changes your seat file, \`$path\`.")
                 done < "$RUNNER_TEMP/paths"
@@ -918,7 +928,7 @@ leaks.
                 exit "$failed"
       ```
 
-- [ ] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
+- [x] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
       under the same rules for an existing file, and it can be named as a target, `seat-notice`, per the
       `lore-store` delta. The refusal of a bare `--force` says "Overwriting all of them at once" in place of
       "all four", since there are now five files. The comments in `src/init.ts` and `test/init.test.ts` that say
@@ -959,12 +969,12 @@ leaks.
       `budget.seats`, `token_file`, `token_command` or `pool:`. `loadRole` refuses the role `igor init`
       writes until a seat file lists it (task 4.1), so each test there that loads that role has to write such a
       seat file before loading it. Delete the test *declares no seat, so no role is refused for naming a seat nobody chose*
-- [ ] 10.3 Tests in `test/template.test.ts`: the template parses; its only trigger is
+- [x] 10.3 Tests in `test/template.test.ts`: the template parses; its only trigger is
       `pull_request_target`, with no `paths` or `paths-ignore` filter; its permissions are exactly
       `contents: read` and `pull-requests: write`; it runs on `ubuntu-latest`; it has no
       `uses:` step and no `actions/checkout`; and no expression in it reads
       `github.event.pull_request.head`
-- [ ] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
+- [x] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
       for GitHub's: each scenario of these requirements: *A pull request that
       changes a seat file mentions that seat's owner*; *A push changes a seat file only where the
       pull request does*; and every one whose title begins *The seat-notice workflow* or *A
@@ -984,8 +994,14 @@ leaks.
       commit that changes the file again. Confirm both the opening and the push mention the
       seat's owner. Then, on a pull request from a branch of the scratch repository, have
       another workflow push a change to the seat file with its `GITHUB_TOKEN`, and confirm that no run starts (*A push made with a workflow's token mentions
-      nobody*). Record the result in `design.md`, *The lender hears about a change to their
-      seat file*
+      nobody*). Check three more things there, each of which would let a change pass unmentioned if
+      GitHub behaves otherwise: that a run starts for a pull request and a push whose head commit's
+      message holds `[skip ci]`; that a run starts, with `github.event.changes.base` set, when
+      GitHub itself retargets a pull request because its base branch was deleted; and that
+      `github.event.pull_request.base.sha` is the base branch's newest commit when a pull request is
+      reopened after that branch moved, since against an older commit a pull request that undoes the
+      base branch's newer change to a seat file shows no change. Record each result in `design.md`, *The lender hears about a
+      change to their seat file*
 
 ## 11. Matching condition-backoff (#101)
 
