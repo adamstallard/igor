@@ -64,6 +64,50 @@
       Make that error quote the start of the redacted reply. Leave out of it the JSON object found
       in the reply, and the JSON parser's message, which quotes a few characters of that object:
       both hold a piece of the reply taken before redaction, which could hold part of a secret.
+- [ ] 2.8 Have `updateState`, which pull request #290 (`item-comments`) adds to `src/state.ts`,
+      redact what it writes, as `writeState` does. If #290 merges before this change, do this task
+      when merging `main`, with #290 in it, into this branch. If this change merges first, drop this
+      task: #290 then does the same work, under its task 5.4.
+
+      - In `src/state.ts`, have `updateState` and `writeState` serialize and write through one
+        function. It serializes with `stringifyRedacted` and passes the commit message through
+        `redact`.
+      - Use `deferralKey` wherever `src/deferred.ts` and `src/loop.ts` store or look up an item's
+        record in `deferred.json`. That includes `noteVerdicts` and `deferralOf`, and two places in
+        `planCycle`: where it builds the thread for triage's prompt, and where it handles the
+        verdict that triage returns.
+      - An item's record holds more than its key in redacted form: the link of the comment in which
+        an Igor handed the item back, the link of the last comment that a verdict covers, and the
+        role's name, under which `declined` holds the verdict. Wherever the code compares one of
+        these with a comment's link or a role's name as written, pass the latter through
+        `storedForm` first.
+      - Have `fingerprint` hash the `storedForm` of every label on the item. `editedSince` computes
+        a fingerprint from the `igor:` labels in the record, which are redacted, and compares it
+        with the stored one, so both have to be made from redacted labels.
+      - Add a test that saves a deferral through `noteHandoff`. Register two values: one stands in
+        the item's id, in its comments' links and in the role's name, and so in the item's `igor:`
+        label, and the other stands in the deferral's reason. Check that `deferred.json` holds
+        `[redacted]` everywhere either value stood. Check too that the record is found again, that
+        the prompt marks the comment that handed the item back, and that `editedSince` reports no
+        edit where only `igor:` labels changed.
+      - Add a test that saves the same deferral, then adds a verdict to it through `noteVerdicts`.
+        Check that the record holds both, and that `dropDeferred` drops the item because of the
+        verdict. Then add a reply made in the same second as the last comment that the verdict
+        covers, so that only the comments' links tell the two apart, and check that `dropDeferred`
+        keeps the item.
+      - Add a test that calls `updateState` with a registered value in the commit message, and check
+        that the message is sent with `[redacted]` in its place.
+      - Adapt four of this change's tests, which fail in the merge until then:
+        - *deferred.json's reason*, *a deferral for an item whose repository name holds a GitHub
+          prefix still holds* and *a deferral for an item whose id holds a registered value is still
+          found*, all in `test/state-redaction.test.ts`, call `saveDeferrals`, which #290 removes.
+          Have them save through `noteHandoff`. In that test file, also give the `FakeGhError`
+          thrown for a missing state file a `status` of 404, and fix the two type errors that #290's
+          record and report types cause.
+        - *reads such an item once where its id holds a registered value*, in
+          `test/plan-cycle.test.ts`, expects one read of the item's comments. #290 makes that read
+          go back to the item's creation, and a second read follows where the deferral is older than
+          that. The test's item is created after its deferral, so have the test create it no later.
 
 ## 3. Tests
 
