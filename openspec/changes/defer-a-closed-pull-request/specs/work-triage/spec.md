@@ -5,8 +5,8 @@
 The Igor SHALL NOT work a waiting item, as *The Igor finds its waiting items on the tracker* defines
 one, until somebody answers after the newest close of the Igor's pull request for the item: with a reply
 or an edit that *Only a writer answers a deferral* accepts, which only sends it to triage again, or by a
-hand-over. While nobody has answered, the Igor SHALL ask on the item, once, what that close meant. A
-close does not say why, and a retry could propose the same change again.
+person's hand-over. While nobody has answered, the Igor SHALL ask on the item, once, what that close
+meant. A close gives no reason, and a retry could propose the same change again.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -123,8 +123,8 @@ handed-back items whether triage turned the item down, since nothing on the item
 - **WHEN** a writer replies "no" to the question about a close, and the role's triage turns the item
   down
 - **THEN** no later cycle asks about that close again
-- **AND** while the record holds that verdict, no cycle sends the item to triage again until a writer
-  replies later, for example to go ahead, even where a writer has edited the item
+- **AND** while triage's verdict stands and the record holds it, no cycle sends the item to triage
+  again until a writer replies later, for example to go ahead, even where a writer has edited the item
 - **AND** until then no cycle starts new work on it, unless a person hands it over or names it to
   `igor run --claim`
 
@@ -133,8 +133,8 @@ handed-back items whether triage turned the item down, since nothing on the item
 - **WHEN** triage turned an item down on a writer's "no" to a close, a person then names the item to
   `igor run --claim`, and that run ends with neither a pull request nor a handoff, so that it leaves
   people nothing new to answer
-- **THEN** while the record holds that verdict, no cycle sends the item to triage again until a
-  writer replies
+- **THEN** while triage's verdict stands and the record holds it, no cycle sends the item to
+  triage again until a writer replies
 
 #### Scenario: A no before the question leaves nothing to ask
 
@@ -238,7 +238,7 @@ question and the answers to a close are marked*.
 answered it. As an exception, where the newest close of a pull request for the item without merging
 came after that handoff, or no handoff exists, the question about that close SHALL carry the handoff's
 mark, in what triage and the worker read. Each comment that answers that close SHALL be marked as an
-answer, even before the question is posted. No comment from before it SHALL carry a mark.
+answer, even before the question is posted. No comment from before that close SHALL then carry a mark.
 
 #### Scenario: A no before the question is marked as an answer
 
@@ -516,9 +516,9 @@ takes on, since it already worked the item.
 
 Where no source returned an item as new, and the item is waiting, or would be waiting if no pull
 request for it were open, a cycle that skips it before the model stage (triage's model call) SHALL
-record no decision about it, to avoid repeating it in every cycle. A skip after a failed read SHALL
+record no decision about it, to avoid repeating it every cycle. A skip after a failed read SHALL
 still be recorded. This is an exception to *Every decision records its reason, including skips* and
-pull request #220's (`visibility-guard`) *A candidate less visible than the lore store is skipped*.
+to the record in `visibility-guard`'s *A candidate less visible than the lore store is skipped*.
 
 #### Scenario: A quiet waiting item is not in the decision record
 
@@ -834,11 +834,12 @@ stays deferred*), and *A hand-over that somebody takes back answers nothing*. As
 
 ### Requirement: A bot's hand-over answers no deferral
 
-A bot's hand-over, such as the Igor's label that a bot adds, SHALL start work as a person's does on
-an item that nothing defers. It SHALL NOT start work on a deferred item, nor where somebody has
-answered the deferral and triage has not judged that answer yet, because only a person may say that
-the work should go on. *Only a new answer reopens a declined item* lets the Igor's label start work
-on an item that triage turned down. As an exception, a bot's label starts none there.
+Extending `work-claiming`'s *A person can direct an Igor through the holder field*, a bot's
+hand-over, such as adding the Igor's label, SHALL start work as a person's does on an item that
+nothing defers. It SHALL NOT start work on a deferred item, since only a person may say to go on,
+nor on one whose answer triage has not judged, since it may be a "no". *Only a new answer reopens a
+declined item* lets a hand-over start work on one turned down on an answer. As an exception, a bot's
+does not.
 
 #### Scenario: A label a bot adds to a deferred item starts nothing
 
