@@ -268,7 +268,9 @@ below extend it, so build them after that task.
       from a source's query or by any other way the cycle finds items, and the mention has a verdict,
       new or kept, whose work claims the item, a pickup or work on the Igor's own artifact, count the
       copy as decided in that cycle: make no model call for it, and let its source's watermark pass
-      it. Otherwise triage the copy on its own. Test each scenario of *Discovery's copy of an
+      it. Don't count it as decided while the mention's work waits and `staleOwnArtifact` (`src/predicate.ts`) finds that the Igor's pull
+      request for the item can no longer merge. Triage a copy that isn't counted as
+      decided on its own, as if there were no mention, so that triage's in-flight skip lets that conflicting one through to a run. Test each scenario of *Discovery's copy of an
       item follows the mention's verdict* and *A mention's waiting work holds no watermark back*
 
 ## 3. The record
@@ -301,7 +303,7 @@ below extend it, so build them after that task.
       after. File the title the verdict gives (1.2), the mention's words, its
       link and who asked, in the mention's repository. The filed issue links the issue or pull request
       the mention is on and, for the Igor's pull request, the issue that pull request is for, and
-      carries none of their text. File through the GitHub adapter's `createIssue`,
+      carries none of their text in its body; the title may draw on it. File through the GitHub adapter's `createIssue`,
       which already changes the title and body so that no `@` in them notifies anybody
 - [ ] 4.2a Write a new intent record each time before calling `createIssue`: the mention, the
       repository, the title, a new random identifier, and the

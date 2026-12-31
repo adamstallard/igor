@@ -170,11 +170,12 @@ waits until it is answered* says, and a later cycle reads it by its id and triag
 
 ### Requirement: Discovery's copy of an item follows the mention's verdict
 
-Where a cycle considers one item both as a mention's candidate and as discovery's copy, however
+Where a cycle has one item both as a mention's candidate and as discovery's copy, however
 discovery found it, triage SHALL consider the mention's candidate first. Where that candidate has a
-verdict, new or kept, naming work that claims the item, the copy SHALL count as decided. Otherwise
-the copy SHALL be triaged on its own. This is an exception to *The mentions source is considered
-first*, which has both copies triaged.
+verdict, new or kept, naming work that claims the item, the copy SHALL count as decided, unless that
+work waits and the Igor's pull request for the item can no longer merge. A copy that
+does not count as decided SHALL be triaged on its own. This is an exception to *The mentions source is
+considered first*.
 
 #### Scenario: An item both sources return is triaged once
 
@@ -188,6 +189,13 @@ first*, which has both copies triaged.
   the mention asks the Igor to file another issue
 - **THEN** triage's filing verdict does not decide the open issue, and discovery's copy of it is
   triaged on its own
+
+#### Scenario: A conflicting pull request is updated while a mention waits
+
+- **WHEN** a mention on the Igor's pull request has a verdict to act on an option and waits because
+  `conversation_share` is spent, and the pull request can no longer merge into its base
+- **THEN** triage judges discovery's copy of the pull request's issue as if there were no mention, and lets it
+  through, so a run brings the pull request up to date while the mention waits
 
 ### Requirement: A mention's waiting work holds no watermark back
 

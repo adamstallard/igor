@@ -456,11 +456,11 @@ passed since the first failed read and none has worked since, the mention SHALL 
 
 ### Requirement: A mention on an item a worker is working gets only an answer
 
-Where one of the workers of the process serving the role is working the item that a mention's work
-would be on, or that item is an adopted one waiting for a slot or a seat, the mention SHALL get only
-`directed-interaction`'s answer, or a filing where triage gives it one, since a filing works no
-item. So no second worker or claim goes to that item. The answer comes as `directed-interaction`'s
-*A mention's candidate is not passed over for a worker on its item* says.
+Where a worker of the process serving the role is working the item that a mention's work would be on, or
+that item is an adopted one waiting for a slot or a seat, and its claim was not taken for this mention, the
+mention SHALL get only an answer, or a filing where triage gives it one, since a filing works no
+item. So no second worker or claim goes to that item. The answer comes as *A mention's candidate is not
+passed over for a worker on its item* says.
 
 #### Scenario: A request on the Igor's pull request while a worker works its issue
 
@@ -964,13 +964,20 @@ the execution log records one filed for the mention. Filing the issue SHALL NOT 
 
 An issue filed for a mention SHALL hold triage's title, the mention's words, the mention's link and
 who asked. It SHALL link the issue or pull request the mention is on and, for the Igor's pull
-request, the issue that pull request is for, and SHALL hold none of their text.
+request, the issue that pull request is for. The body of the filed issue SHALL hold no text
+of that issue or pull request but the mention's words. The title MAY draw on that text.
 
-#### Scenario: A filing copies nothing but the mention's words
+#### Scenario: A filed issue's body copies only the mention's words
 
 - **WHEN** someone with write access, on the Igor's pull request, asks the Igor to file an issue
-- **THEN** the issue filed carries the mention's words and links to the pull request and the issue it
-  is for, and none of either's text or comments
+- **THEN** the body of the issue filed carries the mention's words and links to the pull request and the issue it is for, and no other text or comment of either
+
+#### Scenario: A filing's title says what the thread suggested
+
+- **WHEN** a stranger suggests on the Igor's pull request that a flaky test be fixed, and someone with write
+  access asks the Igor there to file an issue for that suggestion
+- **THEN** the issue filed has the title triage gave it, which names the flaky test
+- **AND** its body holds none of the suggestion's words, only the link to the pull request where they are
 
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
@@ -1188,22 +1195,15 @@ again, and the mention SHALL be triaged as one with no verdict.
 
 Just before calling `createIssue`, and before replying that it could not file, a filing SHALL check
 the mention's item for a stop aimed at its Igor. Only a stop made since triage read the item, at the
-time the intent holds, SHALL count. Somebody else taking the Igor's label off since then SHALL be a
-stop for the filing, though no run is at work. On a stop it SHALL file and post nothing, and mark the
-mention unanswerable. If the check fails, the filing SHALL end, for a later cycle to finish.
+time the intent holds, SHALL count. On a stop the filing SHALL file and post nothing, and mark the
+mention unanswerable, whatever *How a run doing work ends* gives a run. If the item cannot be read,
+the filing SHALL end, for a later cycle to finish.
 
 #### Scenario: A stop said before the issue is opened
 
 - **WHEN** someone stops the Igor on the mention's item after triage's verdict named a filing and
   before the filing calls `createIssue`
 - **THEN** nothing is filed or posted, and no later cycle files for the mention
-
-#### Scenario: A label taken off during a filing stops it
-
-- **WHEN** no run has claimed the mention's item, and a person takes the Igor's label off it after triage's
-  verdict named a filing and before the filing calls `createIssue`
-- **THEN** nothing is filed or posted, and no later cycle files for the mention
-- **AND** the Igor still answers the item's other mentions, since the removal is a stop for the filing alone
 
 #### Scenario: A stop said while a failed filing lists
 
@@ -1222,6 +1222,21 @@ mention unanswerable. If the check fails, the filing SHALL end, for a later cycl
 - **WHEN** a filing's read of the mention's item for a stop fails, just before it would call
   `createIssue`
 - **THEN** it opens no issue and posts nothing, and a later cycle goes on with the filing
+
+### Requirement: Taking the Igor's label off stops a filing
+
+Where anyone but the Igor takes the Igor's label off the mention's item after triage read the item, and
+before the issue is opened, the filing SHALL count that as a stop aimed at its Igor, though no run is at work. The removal SHALL put none of the item's other mentions
+on hold. This is an exception to `work-claiming`'s *On GitHub, a label removed by anyone but the Igor is a stop*,
+which counts only a removal while a run of the Igor is at work.
+
+#### Scenario: A label taken off during a filing stops it
+
+- **WHEN** a person put the Igor's label on the mention's item, no run has claimed the item yet, and the
+  person takes the label off again after triage's
+  verdict named a filing and before the filing calls `createIssue`
+- **THEN** nothing is filed or posted, and no later cycle files for the mention
+- **AND** the Igor still answers the item's other mentions, since the removal is a stop for the filing alone
 
 ### Requirement: A filed issue's link is posted once, despite a stop
 

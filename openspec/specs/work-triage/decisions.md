@@ -99,8 +99,9 @@
 - **Rationale: Discovery's copy of an item follows the mention's verdict.**
   Discovery's search can return the same item, and triage then has it twice. Where the
   mention has a verdict for work on the item, that verdict settles the second copy too, and discovery's
-  watermark moves past the item. The mention can wait days for its run, for a seat, a share or a
-  condition. If the watermark waited below the item until that run claimed it, each cycle would read
+  watermark moves past the item. The exception is an item whose pull request by the Igor can no longer merge, while the mention's work waits: the
+  second copy is then what gets the pull request updated. The mention's run can start days later, once a seat is free,
+  the share has room or a condition has cleared. If the watermark waited below the item until that run claimed it, each cycle would read
   every newer item again, and could pay to triage it again. The mention needs no such hold, since the mentions
   source reads each waiting mention by its id.
   Discovery needs no hold either, since the item comes back to it when the mention ends with a reply.
