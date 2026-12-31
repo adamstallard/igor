@@ -1,8 +1,12 @@
 {
-  "name": "igor-lore",
+  "name": "igor-agent",
   "version": "0.1.0",
   "license": "ISC",
-  "description": "The lore store: curated team knowledge as markdown in git",
+  "description": "AI teammates that find their own work, claim it in the open, and draw on what the team has already learned.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adamstallard/igor.git"
+  },
   "type": "module",
   "bin": {
     "igor": "./dist/cli.js"
@@ -23,6 +27,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "licences": "node scripts/check-licences.ts",
     "lore": "tsx src/cli.ts",
     "igor": "tsx src/cli.ts"
   },
@@ -33,6 +38,7 @@
     "picomatch": "^4.0.2",
     "yaml": "^2.5.1"
   },
+  "bundleDependencies": true,
   "devDependencies": {
     "@types/node": "^22.7.5",
     "@types/picomatch": "^3.0.1",

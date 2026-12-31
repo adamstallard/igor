@@ -334,7 +334,7 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 7. `igor seat add`
 
-- [ ] 7.1 `src/cli.ts`: `igor seat add <id> [--lore <owner/repo>] [--reserve <r>] [--roles <a,b>]`.
+- [x] 7.1 `src/cli.ts`: `igor seat add <id> [--lore <owner/repo>] [--reserve <r>] [--roles <a,b>]`.
       `--lore` names the lore repository. In a clone of the lore repository, or of a fork of it,
       `--lore` may be left out, and the lore repository comes from the clone's `upstream` remote
       where there is one, and otherwise `origin`. Outside a clone, a missing `--lore` is refused
@@ -346,7 +346,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       The holder's login comes from `gh api user`
-- [ ] 7.1b For a new seat, prompt for whichever of `--reserve` and `--roles` is left out, before
+- [x] 7.1b For a new seat, prompt for whichever of `--reserve` and `--roles` is left out, before
       the token is read (proposal, decision 69). A rotation prompts for neither. The reserve is
       asked again until it is a number from 0 to 1; the roles are asked again while a name has no
       role file on the default branch or is the org base, and an empty answer writes `roles: []`. Worded so; Adam
@@ -363,7 +363,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       Test: *A left-out reserve and roles are asked for*
-- [ ] 7.1a Check `owner` with `gh api users/<owner>` before writing the seat file (proposal,
+- [x] 7.1a Check `owner` with `gh api users/<owner>` before writing the seat file (proposal,
       decision 12). With the owner taken from `gh api user` the check passes in every ordinary
       case; it is kept so that `owner` is checked the same way wherever it is written. A login it
       does not find is refused, worded so:
@@ -371,7 +371,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       <owner> is not a GitHub login, so no change to seats/<id>.yaml could mention you.
       ```
-- [ ] 7.2 Read `seats/recipient.txt` from the lore repository's default branch with `gh api`. Then
+- [x] 7.2 Read `seats/recipient.txt` from the lore repository's default branch with `gh api`. Then
       print this text, for a new seat and for a rotation. The first paragraph may be reworded only if
       it still says all that *A lender is told that Anthropic has not confirmed lending* requires:
 
@@ -390,7 +390,7 @@ contradicts it, and then `design.md` records the measurement.
       Read the token with echo off. Encrypt `<id>:<token>` with `age-encryption`, base64 on one
       line (proposal, decision 40). Tests: the ciphertext decrypts to the seat id, a colon and the
       token; and the scenario of *A lender is told that Anthropic has not confirmed lending*
-- [ ] 7.3 A new seat: write `seats/<id>.yaml`. The file it writes:
+- [x] 7.3 A new seat: write `seats/<id>.yaml`. The file it writes:
 
       ```yaml
       # <id>'s seat: a Claude subscription lent to this team's Igors, on the terms below.
@@ -408,7 +408,7 @@ contradicts it, and then `design.md` records the measurement.
       encrypted_token: <ciphertext>
       ```
 
-- [ ] 7.4 An existing seat naming `encrypted_token`: replace that key's value and change nothing
+- [x] 7.4 An existing seat naming `encrypted_token`: replace that key's value and change nothing
       else in the file. If the holder gives `--reserve` or `--roles` for such a seat, refuse before the token is read, with this message,
       not to be reworded:
 
@@ -431,7 +431,7 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml is not valid YAML, so igor seat add cannot tell what it holds. Fix or delete the file in a pull request, then run igor seat add <id> again.
       seats/<id>.yaml names neither encrypted_token nor token_env, so igor seat add has no token to replace. Fix or delete the file in a pull request, then run igor seat add <id> again.
       ```
-- [ ] 7.5 Commit on branch `seat/<id>`. If that branch exists, use `seat/<id>-2`, or the next
+- [x] 7.5 Commit on branch `seat/<id>`. If the repository committed to has that branch already, use `seat/<id>-2`, or the next
       free number. Commit in the lore repository if `gh api` says the holder may push there.
       Otherwise commit in their fork, which 7.5a readies before the token is read. Create the
       branch and commit the file through the GitHub API with `gh api`, inside a clone as outside one,
@@ -468,7 +468,11 @@ contradicts it, and then `design.md` records the measurement.
       igor seat add could not update your fork <login/repo> to match <owner/repo>: <reason>. Update the fork on GitHub, then run igor seat add <id> again. You have not given a token.
       ```
 
-- [ ] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
+      Open: the measurement, which needs a branch created in a real fork. The command is built to update a
+      fork that lacks the lore repository's newest commit. If the measurement shows that a branch can start
+      at that commit anyway, the update is unneeded and comes out.
+
+- [x] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
       a seat file that is not valid YAML or names neither token key (7.4);
       a rotation given `--reserve` or `--roles` (7.4).
@@ -492,7 +496,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
       igor seat add opens your pull request through gh, so it needs gh installed and signed in: https://cli.github.com, then `gh auth login`.
       ```
-- [ ] 7.7 Tests, some with a fake `gh` that works, some with one signed out and some with none installed: the scenarios of every requirement
+- [x] 7.7 Tests, with a fake `gh` that works, a fake `gh` that is signed out, and no `gh` at all. They cover the scenarios of every requirement
       from *`igor seat add` lends a seat in one step* to *Rotating a seat changes only its token*, as
       they stand in the `seat-budget` delta, and that no argument list, written file or child environment contains the
       unencrypted token
@@ -606,7 +610,7 @@ leaks.
       # file, and Igor decrypts it with the key igor.config.yaml names as seatKey.
       ```
 
-- [ ] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
+- [x] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
       a file under `seats/`, and points at the new sections for adding one. *When a seat token
       expires* says that the holder of a lent seat rotates it with `igor seat add <id>`, which takes
       effect once the pull request it opens is merged and the operator updates the server's lore checkout and restarts Igor, and that the operator rotates a
@@ -658,7 +662,7 @@ leaks.
   - Every passage saying that a seat may name no token, or that a login on the server can answer
     for a seat, goes, such as step 4's sentence that "an ambient login or a keychain can answer
     for a seat that names no token source"
-- [ ] 9.4 `docs/seats.md`, the lender guide, rewritten around the seat file. The guide opens with this
+- [x] 9.4 `docs/seats.md`, the lender guide, rewritten around the seat file. The guide opens with this
       paragraph, which may be reworded only if it keeps all it says:
 
       ```markdown
@@ -690,18 +694,18 @@ leaks.
       account and organization endpoints a person's login reaches, and record in `design.md` what
       each returned. Measured 2026-12-31; creating or changing something was not
       tried: `design.md`, *What a lender's control rests on*
-- [ ] 9.5 `docs/seats.md`, **getting the token:** the steps, numbered: run `claude setup-token`
+- [x] 9.5 `docs/seats.md`, **getting the token:** the steps, numbered: run `claude setup-token`
       once, in your own terminal; sign in with the Claude account whose subscription you lend;
       copy the token it prints, which is shown once; and paste it when `igor seat add` asks,
       which prints the same steps (7.2). Why it never goes into chat, email, or a file
       unencrypted. A plain token
       pasted into a pull request is public as soon as it is pushed, before Igor can refuse it, and
       is to be revoked at once
-- [ ] 9.6 `docs/seats.md`, **lending it:** one path, `npx igor-agent@<version> seat add <id> --lore <owner/repo>`, naming the exact version of the release the guide ships with (task 12.3b), with Node and
+- [x] 9.6 `docs/seats.md`, **lending it:** one path, `npx igor-agent@<version> seat add <id> --lore <owner/repo>`, naming the exact version of the release the guide ships with (task 12.3b), with Node and
       `gh`, installed and signed in, as the prerequisites: what it asks for, and that it opens the
       pull request through `gh`. A person with no GitHub account lends through the operator, whose
       login is then the seat file's `owner`. No manual `age` steps and no route through a clone
-- [ ] 9.7 `docs/seats.md`, **afterwards:** watching your usage at claude.ai, and what to do when
+- [x] 9.7 `docs/seats.md`, **afterwards:** watching your usage at claude.ai, and what to do when
       you are mentioned on a pull request changing your seat file (say so there if you object; revoke
       the token if it merges anyway); **changing your mind:** rotating (`npx igor-agent@<version> seat add`
       again, changing only `encrypted_token`), changing roles or reserve (a pull request to your
@@ -711,9 +715,9 @@ leaks.
       ```text
       Revoking your token at Anthropic is the only real withdrawal. Removing your seat file only stops Igor's own use of your token.
       ```
-- [ ] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
+- [x] 9.8 `docs/seats.md` *What the floor rests on* and *Several people, one fleet* describe the
       line (#143) and choice by headroom, with no pool and no listed order
-- [ ] 9.8a `docs/seats.md` gives the details of the reserve that `igor seat add`'s prompt points to
+- [x] 9.8a `docs/seats.md` gives the details of the reserve that `igor seat add`'s prompt points to
       (7.1b). Keep what #143's version of the page says of them:
       - how much of a window Igors leave at each moment, with its table;
       - that the same holds for the five-hour window and the week, or for the week alone where the
@@ -724,7 +728,7 @@ leaks.
       Leave out the model calls #150 lets an item's run make past the reserve once its worker has
       finished, such as a fix round. #150 is built later, and #150's own task 12.4 adds them to
       the page
-- [ ] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
+- [x] 9.9 `README.md`: the quick start declares a seat file and puts the token in the
       environment, with the shell wrapper `docs/deployment.md` keeps (9.3); `token_command` and
       `token_file` go. *Budgets* loses `pools:` and `pool:engineering`, and its sample `igor budget`
       output loses the `pool engineering:` line, and its `dedicated: true` seat goes. The note
@@ -745,7 +749,7 @@ leaks.
       Where the README runs `igor run`, it first sets `IGOR_RUN_TOKEN` to a token from `claude
       setup-token`, and says `igor run` spends that token and no seat under `seats/` (proposal,
       decision 39)
-- [ ] 9.10 `docs/architecture.md` §6.5.1: a seat file lists the roles it serves, and the seat is
+- [x] 9.10 `docs/architecture.md` §6.5.1: a seat file lists the roles it serves, and the seat is
       chosen by headroom; "Order is the whole allocation mechanism today" and the `pools:`
       example go, and the heading loses its "being replaced (#148)" marker. §6.3.2's list of
       token mechanisms becomes `encrypted_token` and `token_env`. §6.7.1's "One secret store for
@@ -753,7 +757,7 @@ leaks.
       "Distribution: public repository now, npm later", loses its **planned** marker and its
       "when a second adopter appears" rule, and says Igor is published to npm as `igor-agent`; §8's list of deferred work loses publishing to npm
       (proposal, decision 19)
-- [ ] 9.10a `docs/architecture.md` §6.8, *Igor is necessarily self-hosted*: replace its first
+- [x] 9.10a `docs/architecture.md` §6.8, *Igor is necessarily self-hosted*: replace its first
       paragraph and the second paragraph's first sentence, "This is a consequence of the auth model
       rather than a preference, and it has two effects.", with this text, which may be reworded:
 
@@ -790,7 +794,7 @@ leaks.
       [§6.8](architecture.md#68-igor-is-necessarily-self-hosted--constraint) quotes the terms, and
       says what they leave open about seats lent to a team's own server.
       ```
-- [ ] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
+- [x] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
       and `seatKey`:
 
       ```yaml
@@ -799,24 +803,25 @@ leaks.
       # https://github.com/adamstallard/igor/blob/main/docs/seats.md
       # and for running the server, docs/deployment.md beside that page.
       #
-      # The age private key that decrypts the encrypted_token in each seat file. Only needed once
-      # a seat carries one; a seat naming token_env needs no key.
+      # Where the server keeps its private key, made with the tool `age`. The key decrypts the
+      # encrypted_token of each seat file that has one. Seat files that name token_env need no key.
       # seatKey: /etc/igor/seat-key.txt
       ```
 
-- [ ] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
+- [x] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
       level, read by the seat-file reader, and every `igor:budget` and `igor:seats` fence in the
       docs is retagged `igor:seat`
 - [ ] 9.13 `igor budget` names, for each seat, the roles its file lists
 
 ## 10. Telling a lender about a change to their seat file
 
-- [ ] 10.1 `templates/seat-notice.yml`, worded so. The comment's text is the deliverable too:
+- [x] 10.1 `templates/seat-notice.yml`, worded so. The wording of the comment it posts is part of the deliverable:
 
       ```yaml
       # Tells a seat's owner about a pull request that changes their seat file, by mentioning
-      # them on it, and again on every push to it that changes that file. Revoking their token is a lender's veto over how their seat is used, and this
-      # workflow is how they hear about a change before it lands. It posts nothing after a change lands.
+      # them on it, and again on every push to it that changes that file. The owner is the seat's
+      # lender. Revoking the token is their veto over how the seat is used, and this workflow is how
+      # they hear about a change before it lands. It posts nothing after a change lands.
       # GitHub does not run it for anything another workflow does with its GITHUB_TOKEN. Before
       # merging a seat-file change made that way, tell the seat's owner yourself.
       #
@@ -825,8 +830,9 @@ leaks.
       # nothing from the pull request's head but the names of the paths it changes. It fetches the
       # head's commits and trees as git data, with no checkout and no file contents, and runs
       # nothing from them. Each name is matched against the seat-file pattern before use. The owner
-      # comes from the default branch's copy of the file. Keep it that way: reading or running the
-      # head's files here would hand a fork's code a token that can write to this repository.
+      # comes from the default branch's copy of the file. Keep it that way: don't read or run the
+      # head's files here. Code from a fork that runs here holds a token that can write to this
+      # repository, and a file that is read can end up being run.
       #
       # The trigger has no paths filter, and must not get one: GitHub's filter misses a seat file
       # that sorts after a pull request's first 3,000 files, so a padded pull request could hide
@@ -870,9 +876,10 @@ leaks.
                 gh auth setup-git
                 url="https://github.com/$REPO"
                 git fetch -q --no-tags --filter=blob:none "$url" \
-                  "+$BASE:refs/igor/base" "+refs/pull/$PR/head:refs/igor/head"
-                # A push names what that push changed. Where the head before it cannot be
-                # fetched, as after some force-pushes, compare with the base instead.
+                  "+$BASE:refs/igor/base" "+refs/heads/$DEFAULT:refs/igor/default" \
+                  "+refs/pull/$PR/head:refs/igor/head"
+                # On a push, the comment names only the files that push changed. Where the head before
+                # it cannot be fetched, as after some force-pushes, compare with the base instead.
                 range=(refs/igor/base...refs/igor/head)
                 if [[ "$ACTION" == synchronize ]] &&
                   git fetch -q --no-tags --filter=blob:none "$url" "+$BEFORE:refs/igor/before" 2>/dev/null; then
@@ -883,27 +890,38 @@ leaks.
                 # changes, so a path counts only where the pull request changes it too.
                 git diff --name-only --no-renames -z refs/igor/base...refs/igor/head -- seats/ \
                   > "$RUNNER_TEMP/changed"
+                # The owner comes from the default branch, so only files that branch has are read.
+                # Reading every new file as well would let a pull request that adds enough of them
+                # use up the token's hourly API calls, leaving none to read and mention the owner of
+                # a file it changes.
+                git ls-tree -r --name-only -z refs/igor/default -- seats/ > "$RUNNER_TEMP/existing"
                 lines=()
                 failed=0
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
+                  grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
                   grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
-                  if ! copy=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2> "$RUNNER_TEMP/err"); then
-                    # On a 404 the default branch has no such file, so it names no owner to tell.
+                  # This call names no branch, so GitHub returns the default branch's copy. The `raw` in the
+                  # header asks for the file itself: GitHub's usual answer leaves out the contents of a file
+                  # over 1 MB.
+                  if ! gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/$path" \
+                    > "$RUNNER_TEMP/copy" 2> "$RUNNER_TEMP/err"; then
+                    # On a 404 the default branch has lost the file since the fetch above, so it
+                    # names no owner to tell.
                     grep -qF '(HTTP 404)' "$RUNNER_TEMP/err" && continue
                     echo "::error::Could not read the default branch's $path, so its owner was not mentioned."
                     failed=1
                     continue
                   fi
-                  if ! owner=$(base64 -d <<<"$copy" | yq -r '.owner // ""' 2>/dev/null); then
+                  if ! owner=$(yq -r '.owner // ""' < "$RUNNER_TEMP/copy" 2>/dev/null); then
                     echo "::error::The default branch's $path is not a seat file yq can read, so its owner was not mentioned."
                     failed=1
                     continue
                   fi
                   [[ "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] || continue
                   me=$(tr A-Z a-z <<<"$owner")
-                  # The owner's own push to their own pull request needs no notice; anyone
-                  # else's push to it does.
+                  # An owner needs no notice of anything they do to their own pull request, but does
+                  # of what anyone else does to it.
                   [[ "$me" == "$(tr A-Z a-z <<<"$AUTHOR")" && "$me" == "$(tr A-Z a-z <<<"$SENDER")" ]] && continue
                   lines+=("- @$owner: this pull request changes your seat file, \`$path\`.")
                 done < "$RUNNER_TEMP/paths"
@@ -916,12 +934,12 @@ leaks.
                 exit "$failed"
       ```
 
-- [ ] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
+- [x] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
       under the same rules for an existing file, and it can be named as a target, `seat-notice`, per the
       `lore-store` delta. The refusal of a bare `--force` says "Overwriting all of them at once" in place of
       "all four", since there are now five files. The comments in `src/init.ts` and `test/init.test.ts` that say
       `igor init` writes four files lose the count too
-- [ ] 10.2a `src/init.ts`, in the same commit as task 9.11: `budget` leaves `UNCHOSEN`, since `igor init` refuses an
+- [x] 10.2a `src/init.ts`, in the same commit as task 9.11: `budget` leaves `UNCHOSEN`, since `igor init` refuses an
       example config that lacks a block the list names, and the comment above `UNCHOSEN` loses its
       clause "and a declared seat makes every role that names none refuse to load". In the role stub, the comment on `seat` becomes:
 
@@ -957,12 +975,12 @@ leaks.
       `budget.seats`, `token_file`, `token_command` or `pool:`. `loadRole` refuses the role `igor init`
       writes until a seat file lists it (task 4.1), so each test there that loads that role has to write such a
       seat file before loading it. Delete the test *declares no seat, so no role is refused for naming a seat nobody chose*
-- [ ] 10.3 Tests in `test/template.test.ts`: the template parses; its only trigger is
+- [x] 10.3 Tests in `test/template.test.ts`: the template parses; its only trigger is
       `pull_request_target`, with no `paths` or `paths-ignore` filter; its permissions are exactly
       `contents: read` and `pull-requests: write`; it runs on `ubuntu-latest`; it has no
       `uses:` step and no `actions/checkout`; and no expression in it reads
       `github.event.pull_request.head`
-- [ ] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
+- [x] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
       for GitHub's: each scenario of these requirements: *A pull request that
       changes a seat file mentions that seat's owner*; *A push changes a seat file only where the
       pull request does*; and every one whose title begins *The seat-notice workflow* or *A
@@ -982,8 +1000,14 @@ leaks.
       commit that changes the file again. Confirm both the opening and the push mention the
       seat's owner. Then, on a pull request from a branch of the scratch repository, have
       another workflow push a change to the seat file with its `GITHUB_TOKEN`, and confirm that no run starts (*A push made with a workflow's token mentions
-      nobody*). Record the result in `design.md`, *The lender hears about a change to their
-      seat file*
+      nobody*). Check three more things there, each of which would let a change pass unmentioned if
+      GitHub behaves otherwise: that a run starts for a pull request and a push whose head commit's
+      message holds `[skip ci]`; that a run starts, with `github.event.changes.base` set, when
+      GitHub itself retargets a pull request because its base branch was deleted; and that
+      `github.event.pull_request.base.sha` is the base branch's newest commit when a pull request is
+      reopened after that branch moved, since against an older commit a pull request that undoes the
+      base branch's newer change to a seat file shows no change. Record each result in `design.md`, *The lender hears about a
+      change to their seat file*
 
 ## 11. Matching condition-backoff (#101)
 
@@ -1031,17 +1055,17 @@ its requirements and adds requirements that except four others. Build each again
 
 ## 12. Publishing to npm as `igor-agent`
 
-- [ ] 12.1 `main` already builds to `dist/` with `tsc`, `prepack` runs the build, `bin.igor` is
+- [x] 12.1 `main` already builds to `dist/` with `tsc`, `prepack` runs the build, `bin.igor` is
       `./dist/cli.js`, and `files` is declared. Test that a tarball from `npm pack`, installed
       where no TypeScript tooling is, runs `igor --help`, and add to `files` whatever the installed
       package reads that it lacks
-- [ ] 12.2 `package.json`: `name` becomes `igor-agent` (it is `igor-lore` on `main`), `bin` stays
+- [x] 12.2 `package.json`: `name` becomes `igor-agent` (it is `igor-lore` on `main`), `bin` stays
       `igor`, and `description` is the README's opening line, verbatim and not reworded:
 
       ```
       AI teammates that find their own work, claim it in the open, and draw on what the team has already learned.
       ```
-- [ ] 12.2a A licence check, run by 12.3 before publishing: the package's own `license` field and
+- [x] 12.2a A licence check, run by 12.3 before publishing: the package's own `license` field and
       every dependency's licence are each on an allowlist kept in the repository, and any that is
       not fails the release, naming the package and its licence. The
       allowlist holds exactly these SPDX identifiers; any other, copyleft
@@ -1061,11 +1085,10 @@ its requirements and adds requirements that except four others. Build each again
 - [ ] 12.3 A release workflow under `.github/workflows/`, triggered by pushing a version tag, on
       GitHub-hosted runners: it builds, runs the licence check, and publishes through npm trusted
       publishing (OIDC), with `id-token: write` in its permissions and no npm token stored
-      anywhere. Configure `igor-agent` on npm to trust this workflow. Trusted
-      publishing adds provenance to each version. `igor-agent` does not exist on npm yet: first
-      measure whether a trusted publisher can be configured for a package that has never been
-      published. If trusted publishing cannot make the first publish, Adam makes that one publish
-      by hand (proposal, decision 59)
+      anywhere. Trusted publishing adds provenance to each version. The workflow is
+      `.github/workflows/release.yml`. Still to do: npm lets a package trust a workflow only once
+      the package exists, so Adam publishes the first version by hand (proposal, decision 59), then
+      configures `igor-agent` on npm to trust this workflow
 - [ ] 12.3a A GitHub ruleset on the repository that publishes `igor-agent` restricts creating and
       updating tags matching `v*` to the repository's administrators, so a writer cannot publish a
       release by pushing a tag. The publish workflow runs in a GitHub environment whose
@@ -1074,12 +1097,14 @@ its requirements and adds requirements that except four others. Build each again
       since only an administrator can push the tag it would need.
       Measure that a run from a branch is refused, and record the result in `design.md`. `igor doctor` does not check it: doctor reads the lore
       repository, and this ruleset lives on Igor's source repository
-- [ ] 12.3b At each release, update the version the lender guide names (task 9.6) to that
-      release's, in the same change, so the guide never runs an unpinned `npx igor-agent`. A test
-      fails where the version `docs/seats.md` names differs from `package.json`'s, so a release
-      that skips this fails CI
-- [ ] 12.3c The package ships `npm-shrinkwrap.json`, so `npx igor-agent@<version>` installs the
-      dependency versions the release was tested with, not whatever their ranges resolve to
+- [x] 12.3b A test fails where `docs/seats.md`, the lender guide (task 9.6), tells a lender to run
+      `npx igor-agent` with no version, or with one other than `package.json`'s. Whoever raises the
+      version in `package.json` for a release therefore changes the guide in the same commit: the
+      release workflow runs the tests, and publishes nothing where one fails
+- [x] 12.3c The package bundles its dependencies (`"bundleDependencies": true`), so
+      `npx igor-agent@<version>` runs the dependency versions the release was tested with, not
+      whatever their ranges resolve to. `design.md`, *Publishing to npm*, says why it ships no
+      `npm-shrinkwrap.json`
 - [ ] 12.4 Test from a clean machine with only Node and a signed-in `gh` installed that
       `npx igor-agent@<version> seat add <id> --lore <owner/repo>` works outside any clone, after the first
       release. Record the result in `design.md`

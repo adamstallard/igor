@@ -613,7 +613,7 @@ where that branch's `seats/<id>.yaml` is not valid YAML, names `token_env`, or n
 - **THEN** the command refuses before asking for the token, saying the operator commits the
   server's public key there
 
-#### Scenario: A seat file whose token key cannot be found is refused
+#### Scenario: A seat file that is not valid YAML or names neither token key is refused
 
 - **WHEN** a holder runs `igor seat add bob`, and the default branch's `seats/bob.yaml` is not valid
   YAML, or names neither `encrypted_token` nor `token_env`
@@ -660,7 +660,7 @@ Given `--reserve` or `--roles`, it SHALL refuse before it reads the token, sayin
 the token, and that the holder changes the reserve or roles by editing the seat's file in a pull
 request of their own.
 
-#### Scenario: A rotation asks for neither
+#### Scenario: A rotation asks for no reserve or roles
 
 - **WHEN** a holder runs `igor seat add bob` without `--reserve` or `--roles`, and
   the default branch's `seats/bob.yaml` names `encrypted_token`
@@ -682,7 +682,7 @@ credentials, with a link. It SHALL say that lending a seat rests on Igor's own r
 terms, that Anthropic has not confirmed that reading, and that any enforcement would fall on the
 account of the subscription being lent.
 
-#### Scenario: The lender sees it before pasting a token
+#### Scenario: The lender sees Anthropic's terms before pasting a token
 
 - **WHEN** a holder runs `igor seat add bob`, for a new seat or to rotate its token
 - **THEN** the quotation, its link and the statement are printed before the token is asked for

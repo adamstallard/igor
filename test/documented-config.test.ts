@@ -3,25 +3,23 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse as parseYaml } from 'yaml'
-import { parseOrgBudget } from '../src/budget.js'
 import { resolveConfig } from '../src/config.js'
-import { resolveRole, ROLES_DIR } from '../src/role.js'
+import { ORG_ROLE, resolveRole, ROLES_DIR } from '../src/role.js'
+import { isFault, parseSeatFile } from '../src/seat-file.js'
 import { tempDir } from './tmp.js'
 
 /**
  * Every configuration anybody is shown, run through the parser that would read it.
  *
- * A parser that refuses a key nobody reads refuses a documented example the moment the two
- * disagree, and the example is what people copy. Nothing else here reads the docs, so a block
+ * A parser that refuses a key nobody reads refuses a documented example as soon as the
+ * example names one, and examples are what people copy. Nothing else here reads the docs, so a block
  * can go stale for as long as nobody types it out.
  *
- * Each fence declares the level it sits at, because guessing gets it wrong in the one direction
- * that matters: a seat list read as a whole config lands in a parser that never looks at it, and
- * the block passes without being checked at all.
+ * Each fence declares which kind of file its block belongs in, and is read by that file's parser.
  */
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-const LEVELS = ['config', 'budget', 'seats', 'role', 'none'] as const
+const LEVELS = ['config', 'seat', 'role', 'none'] as const
 type Level = (typeof LEVELS)[number]
 
 interface Block {
@@ -120,11 +118,13 @@ const parseAt: Record<Level, (text: string) => void> = {
     const raw = parseYaml(text) as Record<string, unknown>
     resolveConfig({ destination: '.', ...raw }, tempDir('igor-doc-config-'))
   },
-  budget: (text) => {
-    parseOrgBudget(parseYaml(text))
-  },
-  seats: (text) => {
-    parseOrgBudget({ seats: parseYaml(text) })
+  seat: (text) => {
+    // The fence shows a file's contents and not its name, so the id is the one its `token_env`
+    // is right for, and every role it lists is taken to exist.
+    const { roles, token_env: variable } = parseYaml(text) as { roles?: string[]; token_env?: string }
+    const id = variable?.replace(/^IGOR_SEAT_/, '').toLowerCase().replaceAll('_', '-') ?? 'documented'
+    const parsed = parseSeatFile(`${id}.yaml`, text, roles ?? [], ORG_ROLE)
+    if (isFault(parsed)) throw new Error(parsed.refusal)
   },
   role: (text) => {
     const dir = tempDir('igor-doc-role-')
