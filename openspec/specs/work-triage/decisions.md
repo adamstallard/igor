@@ -120,9 +120,9 @@
   - A read shows that the mention's repository is less visible than the lore store, the repository that holds the Igor's
     records, so the mention is dropped.
   - The role stops answering mentions.
-  - `conversation_share` is 0, so nothing is posted for a mention that gets no work, and one of
-    triage's skips or its deferral gate stops the pickup before it starts, as when the issue was closed
-    meanwhile, or the pickup's claim is refused. Whatever stopped the pickup would have stopped discovery's copy in that cycle too.
+  - `conversation_share` is 0, so nothing is posted for a mention that gets no work, and the
+    pickup never starts its work: one of triage's skips or its deferral gate stops it, as when the issue
+    was closed meanwhile, or somebody else claims the issue first. Whatever stopped the pickup would have stopped discovery's copy in that cycle too.
   Leaving the issue unworked in these cases is accepted, since any later comment, edit or label on it brings it back.
   Evidence: a watermark that waits below unfinished work, a "floor", is rejected because it re-reads everything newer on every run, the [architecture](../../../docs/architecture.md)
   Evidence: the igor-generalist App's comment of 2026-12-29T04:54:37Z set issue 53's `updated_at` to that same second, [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53) (igor-throwaway-tests is a private repository; its links open only for its collaborators)

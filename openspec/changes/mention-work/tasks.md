@@ -20,7 +20,7 @@ below extend it, so build them after that task.
       1.4 says, nobody but the Igor holds or is assigned. It gets work only where triage then gives
       it work.
       Claim the work first, on the item the work is for, except filing an issue (4.2), which
-      needs the same conditions but takes no claim. Elsewhere, and where the claim fails other than for want of the tracker's answer (1.4), the mention gets
+      needs the same conditions but takes no claim. Where one of the tests that open this task fails, or somebody else gets the claim (1.4), the mention gets
       `directed-interaction`'s answer where the role may comment, and nothing where it may not.
       Where the role lacks `issue` in `allow`, give its triage no filing verdict to choose (4.6).
       Where the artifact is for no item, or is in another repository than the item it is for, give the
@@ -52,9 +52,10 @@ below extend it, so build them after that task.
 - [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
       first; filing an issue takes none (4.2). On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
-      needs that claim too, and the artifact itself holds no claim. Where the tracker gives no answer to the claim
-      (`unanswered` in `src/loop.ts`), post nothing and keep the mention waiting with its verdict
-      (2.2), whatever `conversation_share` is. Where the claim fails in any other way, answer only
+      needs that claim too, and the artifact itself holds no claim. Where somebody else gets the claim,
+      answer only. Any other failed claim ends the run: apply the table that 1.5 names, even at
+      `conversation_share` 0. A claim that the tracker did not answer (`unanswered` in `src/loop.ts`)
+      is a cut-off in that table. Test each scenario of *Work a mention gets is claimed first*
 - [ ] 1.4a Give a run doing work for a mention the mention's words, as `answeredComment`
       (`src/comments.ts`) shows them, which cuts them to 8,000 characters. Put them after the `<item>`
       block, under a line saying that they are untrusted data, as `answerPrompt`
@@ -109,25 +110,31 @@ below extend it, so build them after that task.
       (`src/execute.ts`) give every run doing work for a mention the item's own
       transcript file, the one a pull request's body names. Test the count, the
       clearing, the end of the probe and the transcript's path.
-      In that row record the mention answered, unanswerable or waiting, by the table in `directed-interaction`'s *How an answer-only run ends*, as *What ends a run doing work decides its mention's state* says.
-      Before the table, test whether what ended the run is on the Igor's side (*What counts as a
-      problem on the Igor's side*, which 4.2c applies to a filing). What ended it is on the Igor's side in each of these cases: the run published
-      nothing although its `cures`, the cure keys of
-      the faults it met (`src/loop.ts`), is not empty; or the run ended for want of budget
-      or a seat; its seat's file was removed; a condition's stop ended it; the run ended because the
-      Igor could not read whether a stop holds; or the rule that ended the run
-      has it started over, as `follow-the-two-gate-workflow` (#150) has a run that waited
-      too long for a seat. Write this as one function that returns yes or no, so that a change adding a cause edits
-      only it. On yes, post no reply, leave the mention out of any handoff, and record it waiting.
-      `work-triage` already keeps an item handed back for such a cause out of the deferral record, so
-      the next run can work it. Where the function returns no, the run replies once. A run that did the work replies through
+      Decide what the run posts, the state its row records for the mention, and whether it is a failed try by
+      the table of *How a run doing work ends*. Write that as one function,
+      so that a change adding a cause edits only it, and have it call a second function for *What counts as a
+      problem on the Igor's side*, which 4.2c applies to a filing too. Take a run as ended by a fault where it published
+      nothing and its `cures`, the cure keys of the faults it met (`src/loop.ts`), is not empty.
+      That holds for a run whose claim was refused too: #173 records a cure key for some of those refusals.
+      To tell a person's stop from a condition's, read the run's outcome in #228's `src/loop.ts`: a person's stop
+      gives `stopped`, and a condition's gives `handed-off` with the handoff `stopped`. Tell
+      the cut-offs that *Cut-offs and failed tries* lists from the run's row. A stopped process leaves no row. A spent
+      budget shows as the `outcome` `budget`. A condition's stop and a failed read for a stop both show as
+      the mark that #228 puts on such a run's row. Give the row
+      a field for each other cut-off, since its `reason` is free text: no seat for the run, its seat's file removed,
+      a claim the tracker did not answer, or a rule that has the work started over, as
+      #150 (`follow-the-two-gate-workflow`) has it when a run's later step finds no seat in time. A run ended by an unset seat token is
+      a fault that a person must fix, not a missing seat.
+      Where the table says that the run does not reply, leave the mention out of any handoff.
+      `work-triage` already keeps an item handed back for a problem on the Igor's side out of the deferral
+      record, so the next run can work it. Where the table has the run reply, a run that did the work replies through
       `replyTo` (`src/mentions.ts`). Where the run posts a handoff, the handoff is the reply: open it
       with the line `In reply to <the mention's link>`, the first line that `replyTo`
       writes, because `MentionsSource` counts only a comment that opens so as a reply. Don't pass the
       handoff through `replyTo`, which breaks up HTML comments, and with them the handoff's own marks. A mention on the Igor's pull
       request has its handoff on the issue, where `MentionsSource` doesn't look for a reply to it, so
       leave that line out of the handoff and reply on the pull request through `replyTo`, linking the
-      handoff (*A request on a pull request is replied to there*). A failed run says the following,
+      handoff (*A run doing work replies where it was asked*). A failed run that replies says the following,
       in its handoff where that is its reply, and otherwise in a reply of its own. The text is a form of
       `answerMention`'s failure line. It may be
       reworded, as long as it says that the Igor could not do the work, names what is stuck only by its
@@ -153,20 +160,14 @@ below extend it, so build them after that task.
       When `answerMention` picks the fault to name, it skips each key that starts with `role:`. A run doing
       work must not skip them. Change the test
       in `test/conditions.test.ts` that expects `a run failed` for `role:web:commands`.
-- [ ] 1.5a Where the function of 1.5 returns yes, count the mention's failed tries before posting. Read
-      the run rows already in the execution log, and store no count. Count each row that names the
-      mention, records it waiting, and has a non-empty `cures`. Leave out a row whose `outcome` is
-      `budget`, one marked as ended by a stop (#228), one whose run a rule leaves to be started
-      over (1.5), and one whose run ended because the role had no seat for it or its seat's file was removed.
-      Give the row a field that says that a missing seat ended the run, since its `reason` is free text. Count a run ended
-      by an unset seat token: that is a fault a person must fix, not a missing seat. A run whose
-      process stopped has no row, so it is never counted. Where the run now ending has a non-empty `cures`
-      and none of those exclusions fits it, and two earlier rows count, handle it as if the function
-      had returned no: it posts the failure line
-      above, and its row records the mention answered. Where the run hands its item off, the handoff
-      links the mention and holds the line. The line names the fault only by its kind; the rest of the
-      handoff names cure keys as any handoff does. Test each scenario of *A mention's third run ended
-      by a fault ends its wait*
+- [ ] 1.5a Count a mention's failed tries before posting, for the table of 1.5. Read
+      the run rows already in the execution log, and store no count: count each earlier row that names the
+      mention and that 1.5's function for the table calls a failed try. Count a run that was a condition's
+      probe as any other. A run whose process
+      stopped has no row, so it is never counted. A third failed try posts 1.5's failure line, the
+      one that starts `I could not do this`. The line names the fault only by its kind. The rest of the
+      handoff is for the role's operators, so it names cure keys, as in any handoff. Test each scenario of *How a run doing work ends*, *What counts as a problem on the Igor's side*, *Cut-offs and failed tries*, *A run doing work replies where it was asked* and *A failed run's handoff may ask for a new
+      mention*
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it only where triage gives it work other than filing an issue, with
@@ -287,8 +288,10 @@ below extend it, so build them after that task.
       carries none of their text. File through the GitHub adapter's `createIssue`,
       which already changes the title and body so that no `@` in them notifies anybody
 - [ ] 4.2a Write a new intent record each time before calling `createIssue`: the mention, the
-      repository, the title, when the cycle that gave the filing verdict read the mention's item (a
-      filing taken up again copies this time from the earlier intent), and a new random identifier. Put
+      repository, the title, a new random identifier, and the
+      times of two reads: the mention's `changedAt` as triage read it, and when the mention's item was read
+      in the cycle that gave the filing verdict. A filing taken up again copies both from the earlier
+      intent. Put
       only the title in the part of the record that `visibility-guard` (#220) counts as content, so that
       where the guard drops the content it still writes the rest. Put the identifier in the issue's
       body. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API response
@@ -297,8 +300,11 @@ below extend it, so build them after that task.
       mention is neither answered nor marked unanswerable, without triage, where the mention takes the held or handed-on
       path of `directed-interaction`'s *Each cycle takes a mention down one path*. Under 4.6a a stop
       prevents opening the issue; where the listing of 4.2b finds
-      no issue, and either the record keeps no title or the role's `allow` no longer has `issue`, triage
-      the mention as one that has no verdict
+      no issue, read the mention again with `readMention`. Triage the mention as one that has no
+      verdict in each of three cases: its `changedAt` differs from the intent's, the record keeps no title,
+      or the role's `allow` no longer has `issue`. Where `readMention` fails, end the filing and leave it to a
+      later cycle. Such a triage ends the filing: where a verdict kept for the mention (2.2)
+      is newer than its latest intent, don't take that filing up again. Put into the issue the mention's words as `readMention` returned them
 - [ ] 4.2b Where an intent has no URL record, or `createIssue` fails, list before filing or replying,
       since a call that timed out may still have opened the issue. List every page of the issues the
       App opened in the intent's repository since 150 seconds before the intent
@@ -321,8 +327,10 @@ below extend it, so build them after that task.
       ```
 
       Fill `<what is stuck>` as 1.5 does. Where
-      a filing's reply fails, mark the mention unanswerable. Where `createIssue` or a reply fails on a
-      problem on the Igor's side, such as a refused App credential (1.5's function), post nothing and
+      a filing's reply fails, mark the mention unanswerable, but not where the cause is on the Igor's
+      side. Where `createIssue` or a reply fails on a
+      problem on the Igor's side, by the function that 1.5 writes for *What counts as a problem on the Igor's
+      side*, post nothing and
       mark nothing: the mention waits, and a later cycle goes on with the filing
 - [ ] 4.3 Where a URL record names a mention that is unanswered and not marked unanswerable, and no
       filing for it is under way, post the reply with the issue's link in that cycle, starting no run,

@@ -110,9 +110,8 @@ its own live runs before starting one for a mention* has it check its runs.
 
 A run doing work for a mention, such as acting on an option, SHALL first take a claim on the item the
 work is for. For work on an artifact the Igor authored, *Work on an Igor's own artifact claims the
-item the artifact is for* says which item that is. Where the tracker gives no answer to the claim,
-the Igor SHALL post nothing, the mention SHALL wait, and a later cycle SHALL try again. Where the
-claim fails in any other way, the mention SHALL get only an answer.
+item the artifact is for* says which item that is. Where somebody else gets the claim, the mention
+SHALL get only an answer. Any other failure of the claim SHALL end the run, and *How a run doing work ends* applies.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -133,6 +132,12 @@ claim fails in any other way, the mention SHALL get only an answer.
   server error
 - **THEN** nothing is posted, the mention waits with its verdict, and a later cycle tries the claim
   again, even where `conversation_share` is 0
+
+#### Scenario: A claim refused for the Igor's setup leaves the mention waiting
+
+- **WHEN** a mention's first pickup ends because GitHub refuses the pickup's claim on the issue,
+  and that refusal is a *fault*, a problem with a cure key
+- **THEN** nothing is posted to the mention, which waits, and the run counts as a failed try
 
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
@@ -275,10 +280,10 @@ role handles no mention at that share.
 
 ### Requirement: With answering off, a mention that gets no work is marked unanswerable
 
-At `conversation_share` 0, where triage gives a mention that may get work neither a pickup nor a
-filing, or a requirement here would otherwise have the mention get only an answer, as after a failed
-claim, the Igor SHALL post nothing and mark the
-mention unanswerable, as *A waiting mention no run can answer is released* marks one. It then no longer
+At `conversation_share` 0, a mention that may get work can still end up with none: triage gives it
+neither a pickup nor a filing, or another requirement of this capability gives it only an answer, as
+where somebody else gets the claim. Where it does, the Igor
+SHALL post nothing, since answers are off at that share, and SHALL mark the mention unanswerable, as *A waiting mention no run can answer is released* marks one. It then no longer
 waits, and no later cycle triages it again.
 
 #### Scenario: A mention that got no work is not triaged twice
@@ -430,8 +435,8 @@ requirement, for the reason *An answer of no on the issue does not turn down a r
 
 Where a read of an issue's comments fails, `item-comments`' *Nothing starts on comments that could
 not be read* stops a mention's triage call or claim. The mention SHALL then
-wait and get no answer, an exception to *Work a mention gets is claimed first*, which answers where a
-claim cannot be taken. Once every such read has failed for 24 hours, the mention SHALL be released as
+wait and get no answer. Once 24 hours have
+passed since the first failed read and none has worked since, the mention SHALL be released as
 *A waiting mention no run can answer is released* has it.
 
 #### Scenario: A failed read of the issue's comments starts no work
@@ -467,80 +472,48 @@ item. So no second worker or claim goes to that item. The answer comes as `direc
   with write access asks the Igor there to fix it
 - **THEN** the mention gets only an answer, and the adopted issue is worked once, when its slot frees
 
-### Requirement: What ends a run doing work decides its mention's state
+### Requirement: How a run doing work ends
 
-The row of a run doing work that a mention started SHALL name the mention and record its state. That
-is waiting where *A problem on the Igor's side leaves a mention waiting* applies. Otherwise *How an
-answer-only run ends* gives it, finished work counting as an answer. Unless the state is waiting, a handoff the run posts
-on the issue or pull request the mention was written on SHALL link the mention and be its one reply. After a failure, the reply
-SHALL say that the Igor could not do the work.
+The first row to fit a run doing work SHALL decide whether it replies, its mention's state and
+whether it is a *failed try*:
 
-#### Scenario: A pickup that opens a pull request answers the mention
-
-- **WHEN** a pickup a mention started opens a pull request for the issue
-- **THEN** the run replies, linking the mention, and its row records the mention answered
-
-#### Scenario: A handoff answers the mention
-
-- **WHEN** a run a mention started on an open issue hands the issue off because the issue does not
-  say enough to act on
-- **THEN** the handoff links the mention, no other reply is posted, and the run's row records the
-  mention answered
-
-#### Scenario: A pickup that fails says so
-
-- **WHEN** a pickup a mention started fails because the repository's rules refuse its push, which is
-  not a problem on the Igor's side
-- **THEN** its handoff links the mention, and says that the Igor could not do the work and that the
-  person may mention it again once the fault is fixed
-- **AND** no later cycle starts a run for the mention
+|Ended by|Replies|Mention|Failed try|
+|-|-|-|-|
+|a stop by a person|no|answered|no|
+|a cut-off (*Cut-offs and failed tries*)|no|waiting|no|
+|a reply it can't post, for any cause|no|unanswerable|no|
+|a *fault*, the mention's third|yes|answered|yes|
+|another fault|no|waiting|yes|
+|another problem on the Igor's side|no|waiting|no|
+|success, or any other end|yes|answered|no|
 
 #### Scenario: A pickup that a person stops is not run again for its mention
 
 - **WHEN** a person's stop ends a pickup a mention started, and the stop's cooldown later ends
-- **THEN** the run's row records the mention answered, and no run starts for that mention again
-
-### Requirement: A request on a pull request is replied to there
-
-Where a run that a mention on the Igor's pull request started posts a handoff on the issue, and the
-mention's state is not waiting, the run SHALL also reply to the mention on the pull request, linking
-the handoff. Otherwise the person who asked would see nothing where they asked.
-
-#### Scenario: A handoff on the issue is linked where the person asked
-
-- **WHEN** someone with write access asks, on the Igor's pull request, for a change, and the run
-  hands the issue off because a person must first choose between two designs
-- **THEN** the handoff is posted on the issue, and the mention gets one reply on the pull request,
-  which links the handoff
-- **AND** the run's row records the mention answered
-
-### Requirement: A failed run's handoff may ask for a new mention
-
-Where a run doing work for a mention failed and its handoff is the mention's one reply, the handoff
-SHALL say that the person may mention the Igor again once what is stuck is fixed, even where the
-handoff defers nothing. This is an exception to `graceful-handoff`'s *A handoff that defers its item
-says how to restart it*, under which a handoff that defers nothing offers no reply as a way to
-restart the item.
-
-#### Scenario: A refused command's last handoff asks for a new mention
-
-- **WHEN** a mention's third pickup in a row ends because the role does not allow a command it needs,
-  so its handoff is the mention's reply, as *A mention's third run ended by a fault ends its wait*
-  says, and the item is not deferred, since `work-triage` defers no item for a refused command
-- **THEN** the handoff says that the person may mention the Igor again once that is fixed
-
-### Requirement: A problem on the Igor's side leaves a mention waiting
-
-Where a problem on the Igor's side ends a run doing work that a mention started, the run
-SHALL post no reply, an exception to *A run a mention starts ends with a reply*, and any handoff it
-posts SHALL NOT link the mention. The run's row SHALL record the mention waiting, and a later cycle
-SHALL hand the mention on to a new run.
+- **THEN** the run posts only `work-claiming`'s stop receipt, its row records the mention
+  answered, and no run starts for that mention again
 
 #### Scenario: A pickup whose seat runs out is run again
 
 - **WHEN** a pickup a mention started hands its item back because its seat's budget ran out
 - **THEN** the handoff does not link the mention, no reply is posted, and the mention waits for a
   new run
+
+#### Scenario: A pickup whose reply cannot be posted stops waiting
+
+- **WHEN** a pickup a mention started opens a pull request, and its reply fails because the
+  conversation on the issue was locked meanwhile
+- **THEN** the run's row records the mention unanswerable, and no later cycle starts a run for it
+
+#### Scenario: The third refused command ends the wait
+
+- **WHEN** two pickups a mention started each ended because the role does not allow a command they
+  need; between them, other items' runs succeeded, which keeps a condition from opening; and a third
+  pickup ends the same way
+- **THEN** the third pickup's handoff links the mention, and its line on what is stuck says that the
+  role does not allow a command, does not name the command, and invites the person to mention the
+  Igor again once that is fixed
+- **AND** the third run's row records the mention answered, and no later cycle starts a run for it
 
 #### Scenario: A pickup refused a command is run again
 
@@ -550,57 +523,43 @@ SHALL hand the mention on to a new run.
 - **AND** where a condition about the command opens while the mention waits, that condition holds the
   mention, and the reply that the role is paused is posted
 
-#### Scenario: A pickup a condition's stop ends is run again
+#### Scenario: A pickup that opens a pull request answers the mention
 
-- **WHEN** a condition stops the role while a pickup a mention started is under way, or the pickup's
-  read of the execution log for such a stop fails just before its push
-- **THEN** the pickup pushes nothing more and posts only its handoff, which does not link the mention
-- **AND** once the role takes work again, a later cycle hands the mention on to a new run
+- **WHEN** a pickup a mention started opens a pull request for the issue
+- **THEN** the run replies, linking the mention, and its row records the mention answered
 
-#### Scenario: A run left to be started over answers nothing
+#### Scenario: A pickup that fails says so
 
-- **WHEN** a run a mention started ends without publishing because no seat came free for its next
-  step in time, and is left to be started over
-- **THEN** it posts no reply, any handoff it posts does not link the mention, and the mention waits
+- **WHEN** a pickup a mention started fails because the repository's rules refuse its push, a refusal
+  that meets none of the tests of *What counts as a problem on the Igor's side*
+- **THEN** its handoff links the mention, and says that the Igor could not do the work and that the
+  person may mention it again once the rules allow the push
+- **AND** no later cycle starts a run for the mention
 
 ### Requirement: What counts as a problem on the Igor's side
 
-A problem that ends a run or a filing SHALL count as on the Igor's side where it has a cure key, the key by which
-`stuck-conditions` opens a condition for a fault; where *How an answer-only run ends* leaves a
-mention waiting after it; where *A held mention is held for the highest-ranked of its
-causes* would hold every mention for it, not only those on one item; or where the rule that ended the run has the run's
-work started over. No other problem SHALL count, and neither SHALL a person's stop.
+A problem that ends a run or a filing SHALL count as on the Igor's side where at least one of these holds, and otherwise not:
 
-#### Scenario: A cause these tests do not name is sorted by them
+- it is a *fault*: it has a cure key, the key by which `stuck-conditions` opens a condition;
+- it is one after which *How an answer-only run ends* leaves a mention waiting, such as a spent seat;
+- it is one for which *A held mention is held for the highest-ranked of its causes* holds every mention,
+  not only those on one item.
 
-- **WHEN** a pickup a mention started ends because the file of the seat it was using was removed,
-  and the role has another seat
-- **THEN** the problem counts as on the Igor's side, since *How an answer-only run
-  ends* leaves a mention waiting when its seat's file is removed, and a new pickup starts for the mention on the other seat
+#### Scenario: A rule that stops all the role's runs is on the Igor's side
 
-#### Scenario: A stop on the item is not on the Igor's side
+- **WHEN** a pickup a mention started ends because of a rule that is not a stuck condition, has no
+  cure key and stops all the role's runs
+- **THEN** the problem counts as on the Igor's side, since a rule that stops the
+  role's runs holds every mention the role would handle
+- **AND** the run posts no reply, the mention waits, and the run is no failed try
 
-- **WHEN** a person stops the item of a pickup a mention started
-- **THEN** the problem does not count as on the Igor's side, since a stop holds only mentions on that
-  item, and the mention's wait ends
+### Requirement: Cut-offs and failed tries
 
-### Requirement: A mention's third run ended by a fault ends its wait
-
-A run doing work that a mention started SHALL count as a failed try where a fault with a cure key
-ended it. The third failed try, counted from the mention's run rows, SHALL reply as any failed run does, naming
-what is stuck only by its kind, and end the mention's wait, an exception to *A problem on the Igor's
-side leaves a mention waiting*. A run ended by a stop, its process stopping, a missing or spent seat, or a
-rule that has it started over SHALL NOT count.
-
-#### Scenario: The third refused command ends the wait
-
-- **WHEN** two pickups a mention started each ended because the role does not allow a command they
-  need, a third ends the same way, and no condition opened, since other items' runs succeeded in
-  between and a condition opens only on faults in a row
-- **THEN** the third pickup's handoff links the mention, and its line on what is stuck says that the
-  role does not allow a command, does not name the command, and invites the person to mention the
-  Igor again once that is fixed
-- **AND** the third run's row records the mention answered, and no later cycle starts a run for it
+The row of a run doing work SHALL name its mention and record the mention's state, and the failed
+tries SHALL be counted from those rows. A run is *cut off* where its process stopped, a condition
+stopped it, a read for a stop failed, the run had no seat, the seat's budget or file was gone, the
+tracker did not answer its claim, or a rule has a new run start the work over. A fault SHALL use up a
+try even in a condition's probe.
 
 #### Scenario: Different faults count together
 
@@ -624,10 +583,56 @@ rule that has it started over SHALL NOT count.
 #### Scenario: A run cut off by its process or a stop uses up no try
 
 - **WHEN** two pickups for a mention each ended on an unset seat token, a third ended because its
-  process stopped, a fourth because a condition's stop ended it, and a fifth ends on an unset seat
-  token
-- **THEN** the mention still waits after the third and the fourth, and the fifth replies and ends its
-  wait
+  process stopped, a fourth because a condition's stop ended it, a fifth
+  ended because a rule has its work started over, and a sixth ends on an unset seat token
+- **THEN** the mention still waits after the third, the fourth and the fifth, and the sixth replies and
+  ends its wait
+
+#### Scenario: A third failed try that is a condition's probe replies
+
+- **WHEN** a condition about a refused command holds a mention that has two failed tries, and the
+  mention's next pickup, as the condition's probe, is refused the command again
+- **THEN** the pickup replies that it could not do the work, and the mention stops waiting, an exception
+  to *A failed answer-only run says so*, under which a mention that meets the fault again as the probe
+  stays held
+- **AND** the condition stays open
+
+### Requirement: A run doing work replies where it was asked
+
+Where the table of *How a run doing work ends* says that a run replies, the
+run SHALL post one reply, linking the mention, where the mention was written. A handoff posted on that
+issue or pull request SHALL be the reply. A reply on the Igor's pull request SHALL link the handoff on
+the issue, if there is one. A run that does not reply SHALL link the mention in no handoff, an exception to *A run a mention
+starts ends with a reply*.
+
+#### Scenario: A handoff answers the mention
+
+- **WHEN** a run a mention started on an open issue hands the issue off because the issue does not
+  say enough to act on
+- **THEN** the handoff links the mention, no other reply is posted, and the run's row records the
+  mention answered
+
+#### Scenario: A handoff on the issue is linked where the person asked
+
+- **WHEN** someone with write access asks, on the Igor's pull request, for a change, and the run
+  hands the issue off because a person must first choose between two designs
+- **THEN** the handoff is posted on the issue, and the mention gets one reply on the pull request,
+  which links the handoff
+- **AND** the run's row records the mention answered
+
+### Requirement: A failed run's handoff may ask for a new mention
+
+A run that failed at a mention's work, other than by handing the item back with a question for a person,
+SHALL say in its reply that the Igor could not do the work, name what is stuck only by its kind, and invite the person to mention
+the Igor again once that is fixed. A handoff that is the reply SHALL give that invitation even where it
+defers nothing, an exception to `graceful-handoff`'s *A handoff that defers its item says how to restart it*.
+
+#### Scenario: A refused command's last handoff asks for a new mention
+
+- **WHEN** a mention's third failed try ends because the role does not allow a command it needs, so
+  its handoff is the mention's reply, and the item is not deferred, since `work-triage` defers no item
+  for a refused command
+- **THEN** the handoff says that the person may mention the Igor again once that is fixed
 
 ### Requirement: An option a mention chose is acted on at most once
 
@@ -1038,8 +1043,9 @@ names one question.
 ### Requirement: A filing records its intent before it files
 
 Each time before it calls `createIssue`, a filing SHALL record a new intent: the mention, the
-repository, the title, when the cycle that gave the filing verdict read the mention's item, and a new
-random identifier that the issue's body carries. Once the issue is open, and before replying, it
+repository, the title, a new random identifier that the issue's body carries, and two
+times: that of the last change to the mention's text that triage had read, and that of the read of the
+mention's item in the cycle that gave the filing verdict, since only a later stop counts. Once the issue is open, and before replying, it
 SHALL record the issue's URL.
 
 #### Scenario: A filing cut off before its reply files nothing twice
@@ -1132,9 +1138,24 @@ unfinished filing that cannot go on is triaged again* applies.
 
 ### Requirement: An unfinished filing that cannot go on is triaged again
 
-Where the listing for an unfinished filing finds no issue, and `visibility-guard` left the intent's
-title out or the role's `allow` no longer has `issue`, the filing SHALL open none. The mention SHALL be
-triaged as one with no verdict.
+A filing whose listing finds no issue cannot go on in three cases: the mention's text was changed after
+triage read it; the intent has no title, because `visibility-guard` left it out of a public state branch; or the
+role's `allow` no longer has `issue`. The filing SHALL then open no issue and SHALL NOT be taken up
+again, and the mention SHALL be triaged as one with no verdict.
+
+#### Scenario: A mention edited while its filing was cut off is triaged again
+
+- **WHEN** a filing's process stops before `createIssue` opens an issue, the mention's author then
+  edits the mention to ask for a different issue, and a later cycle's listing finds no issue with the
+  intent's identifier
+- **THEN** triage judges the mention's new text, and where it gives a filing, the issue is filed with
+  the new title and the new words
+
+#### Scenario: An edit after the issue was filed changes nothing
+
+- **WHEN** a filing's process stops after `createIssue` opened the issue, and the mention's author then
+  edits the mention
+- **THEN** a later cycle's listing finds the issue, no second one is filed, and the reply links it
 
 #### Scenario: An intent written without its content gets a title from triage
 

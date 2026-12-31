@@ -19,7 +19,8 @@ and the model stage SHALL judge whether the mention asks for work.
   role's lane that nobody holds
 - **THEN** the model stage finds that the mention asks for no work
 - **AND** the Igor answers, and the mention's run neither claims nor works the issue
-- **AND** triage's record shows a skip, with the reason that the mention asks for no work
+- **AND** triage's record shows a skip, with the reason "a mention's candidate gets only an answer", which is
+  the reason for every mention that is answered and gets no work
 
 #### Scenario: A request for work on a handed-back issue gets only an answer
 
@@ -203,7 +204,7 @@ a watermark does not pass an item that triage chose and the cycle did not take.
 
 #### Scenario: A pickup that becomes an answer brings the issue back to discovery
 
-- **WHEN** a mention on an issue has a pickup verdict, the tracker refuses the pickup's claim, and the
+- **WHEN** a mention on an issue has a pickup verdict, somebody else gets the claim first, and the
   Igor answers the mention with a comment on the issue
 - **THEN** the comment moves the issue's `updatedAt`, so the next cycle's discovery considers the issue
   again

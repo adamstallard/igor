@@ -415,6 +415,8 @@
   keeps when the text that triage read was last changed. GitHub gives that time with each read of the mention, so
   a later read with another time shows an edit, and the log needs none of the mention's words. An edit
   that changes nothing about the request costs one more triage call.
+  A filing that was cut off and is taken up later is triaged again too if its mention was edited, as *An unfinished filing that
+  cannot go on is triaged again* says, unless its issue is already open.
   A run doesn't look for edits once it has started. The mention's author can still end the run
   by telling the Igor to stop, and the Igor's work reaches people as commits on a pull request, which they can review and undo.
   Evidence: the mentions source already reads each waiting mention again in every cycle, with the time its text last changed, `readMention` and `changedAt`, [src/mentions.ts](../../../src/mentions.ts)
@@ -436,7 +438,7 @@
   filed issue may say. An answer needs none of them, and the person can ask on the issue instead.
   Evidence: `execute` passes the item's own repository to `codeHost.produce`, which opens the pull request there, [src/execute.ts at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/execute.ts#L2028)
   Evidence: a person can transfer an open issue to another repository, [GitHub docs on transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
-- **Rationale: A problem on the Igor's side leaves a mention waiting.**
+- **Rationale: How a run doing work ends.**
   A failure reply counts as the mention's answer and asks the person to mention the Igor again. Where
   the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
   once its own problem is gone. So the mention waits, and the handoff does not link it, since a
@@ -444,8 +446,12 @@
   side* name no cause, so a cause that another change adds needs no edit here. What
   limits repeated runs depends on the kind of cause. While a cause that holds mentions lasts, such as the lack of
   a seat, no new run starts for the mention. A seat whose file was removed is offered to no later run. A fault with a cure key ends the wait at the
-  mention's third failed try, as *A mention's third run ended by a fault ends its wait* says. A rule
+  mention's third failed try, by a row of the requirement's table. A rule
   that has a run started over sets its own limit.
+  One run can fit several rows, such as one that a stop ends after it met a fault, so the first row
+  that fits decides. A person's stop comes first: it ends the wait whatever else happened, and the mention is
+  recorded answered, as *How an answer-only run ends* records it after a stop. The cut-offs
+  come before the faults, so a run that was cut off never uses up a try.
   `work-triage` treats items the same way as mentions that ask for work: it does not suppress an item
   handed back for a fact about the Igor, so the next run is free to work it.
   A question is treated differently: under *How an answer-only run ends*, a run answering one that
@@ -453,7 +459,7 @@
   costs its author one comment to ask again, and a reply at once tells them that no answer is coming.
   Evidence: *An item handed back is not re-worked until something answers* excepts an unset seat token, a refused command and a spent budget, [work-triage spec](../work-triage/spec.md)
   Evidence: a two-phase run that cannot finish in its process ends without publishing and is started over by any Igor of the role, with a limit on repeated unfinished ends, [#150](https://github.com/adamstallard/igor/pull/150)
-- **Rationale: A mention's third run ended by a fault ends its wait.**
+- **Rationale: Cut-offs and failed tries.**
   A condition does not limit one mention's runs. It opens at the third occurrence of a fault in a row,
   and a run of the same scope that does not meet the fault sets the count back to zero, so while other
   items' runs succeed, one mention could fail without end, each time leaving a handoff on the item.
@@ -464,6 +470,8 @@
   stopped process only cuts a run off. A run whose seat runs out does leave a handoff, but
   the next run takes another seat with room, so a role with three nearly spent seats could use up
   three tries in one ordinary shortage; once no seat has room, the shortage holds the mention.
+  A condition's probe counts too. Without that, a mention whose every run is the probe of a refused-command condition
+  would wait for as long as the fault lasts, though three tries are meant to be enough for its author to hear of the fault. The reply changes nothing about the condition, which a later probe can still clear.
   Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
   Evidence: a run takes only a seat in the pool that has room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)
   Evidence: a run's row holds its `outcome`, `budget` where its seat ran out, and its `cures`, [src/execute.ts](../../../src/execute.ts)
@@ -482,7 +490,7 @@
   branch, is more visible than that one, it leaves the content out. That repository is always
   the mention's own, since a mention on an artifact in another repository than its item gets no work.
   Of the records this change adds, the kept triage verdict holds only the kind of work it names, any chosen option and when the mention's text was last changed. The question record is written with the records of the run that asks. A filing's
-  intent record keeps triage's title, drawn from the mention, and the guard covers it as it covers
+  intent record keeps triage's title, drawn from the mention, and when the mention's text was last changed, and the guard covers the title as it covers
   any content written to the state branch.
   Evidence: *Visibilities are read again before records are written* and *Nothing from a private repository is written to a public state branch* in `visibility-guard`, [#220](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: A filing looks for an issue it may already have opened.**
