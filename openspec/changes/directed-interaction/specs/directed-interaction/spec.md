@@ -864,11 +864,11 @@ its claim, though it may; that is an exception to that rule.
 ### Requirement: A label taken off holds an answer only where a run was at work
 
 `work-claiming`'s *On GitHub, a label removed by anyone but the Igor is a stop* counts only a
-removal while a run of the Igor is at work. For a mention, a run SHALL count as at work on its item
-while a claim there counts as held or an answer-only run is under way, and any other removal SHALL
-NOT put the mention on hold. A
-removal between the read that led to an answer-only run and the end of that run SHALL stop its answer,
-and SHALL hold the item's other mentions, as any stop does.
+removal while a run of the Igor is at work. For a mention, that SHALL mean while a claim on its item
+counts as held, or from the cycle's read of the item that led to an answer-only run until that run
+ends. Any other removal SHALL hold no mention. One that counts SHALL hold every mention on the item
+that no run is answering, as any stop does, and SHALL end an answer whose run sees it before
+posting.
 
 #### Scenario: A label taken off while no run is at work holds no mention
 
@@ -896,6 +896,13 @@ claim SHALL still count as held: that can hold an answer for a cooldown, but mis
 - **WHEN** a person takes the Igor's label off an issue that a run of the Igor has claimed, and someone
   with write access then mentions the Igor there
 - **THEN** the mention is held for the stop, even if the run never posts its stop receipt
+
+#### Scenario: A label taken off after a claim has ended holds no mention
+
+- **WHEN** a run of the Igor claims an issue and ends by taking the Igor's label off, a person later
+  puts the label back and takes it off before any run claims the issue again, and someone with write
+  access then mentions the Igor there
+- **THEN** the mention is answered without waiting out a cooldown
 
 #### Scenario: A label left on by a finished update holds a mention once taken off
 

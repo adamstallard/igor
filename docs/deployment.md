@@ -125,9 +125,9 @@ unless it carries that Igor's label, and a person adding the label hands the iss
 Igor, which starts without waiting the settle interval. Adding a label the repository lacks
 creates it, so a new role needs no label set up.
 
-**One App per role, never shared.** An Igor tells a person removing its label, which is a
-stop, from its own release by comparing the event's actor with its own bot account, and that
-works only if no other Igor shares the account. Processes of one role share its App.
+**One App per role, never shared.** An Igor distinguishes a person removing its label,
+which is a stop during a run, from its own release by comparing the event's actor with its own bot
+account, and that works only if no other Igor shares the account. Processes of one role share its App.
 
 **Revoking** an Igor is uninstalling its App. Its history stays attributable to it.
 

@@ -1104,6 +1104,20 @@ describe('a label taken off during a run that answers', () => {
     w.mention(item, { text: '@igor-backend go ahead' })
     expect(await w.cycle(1)).toMatchObject({ on: [], report: { held: [] } })
   })
+
+  it('is still such a stop where a cycle first reads the go-ahead long after the cooldown', async () => {
+    const w = await World.started(undefined, { cooldownMinutes: 60 })
+    const item = w.item()
+    w.runs.begin(on('a', item.native), NONE)
+    item.discussion.removals.push({ id: 3, at: w.iso(), unclaimed: true })
+    w.now += MINUTE
+    w.runs.end('a', 'answered', w.iso())
+    w.mention(item, { text: '@igor-backend go ahead' })
+    w.now += 48 * 60 * MINUTE
+    w.runs.begin(on('b', '77'), NONE)
+    w.runs.end('b', 'answered', w.iso())
+    expect(await w.cycle(1)).toMatchObject({ on: [], report: { held: [], passed: [] } })
+  })
 })
 
 it('rebuilds a mention that only the Igor\'s own receipt for an earlier stop follows', async () => {

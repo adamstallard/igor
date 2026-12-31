@@ -69,8 +69,8 @@ would be a bare message with nothing to verify. A request in chat becomes an iss
 claiming tracker, and the issue's link is posted back in the chat.
 
 **Stop needs no push either.** A stop happens on the claiming tracker: a person replies stop,
-or removes the Igor's `igor:<role>` label or its Linear delegation. Igors already poll that
-tracker, so the stop is seen on the next poll.
+removes the Igor's Linear delegation, or, during a run, removes its `igor:<role>` label. Igors
+already poll that tracker, so the stop is seen on the next poll.
 
 ---
 

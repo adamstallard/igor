@@ -753,6 +753,18 @@ declined item* applies.
 - **WHEN** a deferred item changed, and no record of the change names who made it
 - **THEN** it is not worked again
 
+### Requirement: Adding or removing the Igor's label is no answering edit
+
+An edit that adds the Igor to the holder field or takes it out, as adding or removing its label does
+on GitHub, SHALL NOT count as an answering edit, whether or not it stops a run. Adding the Igor's label can still answer, but as a hand-over
+(*A hand-over needs no write access to answer a deferral*).
+
+#### Scenario: A writer takes the Igor's label off a deferred item
+
+- **WHEN** someone with write access takes the Igor's `igor:<role>` label off a deferred item on
+  which no run is at work
+- **THEN** the item stays deferred
+
 ### Requirement: Neither a bot nor a stop answers a deferral
 
 A reply or an edit from a bot account SHALL NOT answer a deferral, even where that account has write
@@ -943,7 +955,7 @@ its allowlist refuses, a seat nothing has read, so that its usage is unknown, or
 
 - **WHEN** no verdict by which the role's triage turned a handed-back item down stands, and someone
   with write access retitles, rewrites or relabels the item, or changes its holder, in an edit that
-  neither names the Igor in the holder field nor is a stop, such as removing the Igor's own label
+  neither makes the Igor a holder nor ends that
 - **THEN** it goes through triage like any other candidate, whether or not anyone commented
 
 #### Scenario: Running out of budget is not a decision about the item
