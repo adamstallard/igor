@@ -529,10 +529,16 @@
   would need an exception for it: slots, seats, shares, claims, run rows, a condition's stop, handoffs.
   A claim on the mention's item would also leave one of two Igors mentioned in the same comment
   unable to file, though the person asked both.
-  A filing has no limit on its tries. Where GitHub refuses the App's credential or answers none of its
+  A filing that a fault ends uses up one of the mention's three tries,
+  as a run does, so the person hears of the fault at the third. A refused App credential uses up none, because the filing's listing is refused too and the
+  filing ends before it can tell whether an issue was opened. Where GitHub refuses that credential or answers none of the App's
   calls, the mentions source's reads of the mention fail too, so *A waiting mention no run can answer
-  is released* ends the wait after 24 hours. Where GitHub refuses only to open the issue, the filing
-  replies to the person at once that it could not. Before it opens an issue, a filing lists the App's
+  is released* ends the wait after 24 hours. Where GitHub refuses only to open the issue and the refusal has no cure key,
+  as where issues are turned off in the repository, the filing
+  replies to the person at once that it could not. Where the filing has opened the issue and cannot post its reply, the wait ends
+  whatever the cause, as it does for a run whose reply cannot be posted. That keeps a
+  mention from waiting on a post that may never succeed.
+  The person then gets no link, but the next cycle's report names the mention for whoever runs the Igor. Before it opens an issue, a filing lists the App's
   recent issues, if an earlier try may have opened one, and reads the comments for a person telling the Igor to stop. Where only the
   comments can't be read, the mention is released after 24 hours too, since the mentions source reads the same
   comments. The source doesn't make the listing, so where only that fails, the filing

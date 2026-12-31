@@ -46,13 +46,15 @@ VARIABLES
     issues,     \* issues opened that carry the mention's intent identifier
     replies,    \* replies that answer the mention
     step,       \* the filing's next step, or "none" where the process's memory holds none under way
-    crashes
+    crashes,
+    tries       \* failed tries recorded for the mention
 
-vars == <<intent, url, issues, replies, step, crashes>>
+vars == <<intent, url, issues, replies, step, crashes, tries>>
 
 Init ==
     /\ intent = FALSE /\ url = FALSE
     /\ issues = 0 /\ replies = 0 /\ step = "none" /\ crashes = 0
+    /\ tries = 0
 
 (* A cycle of the serving process. It checks its own filings in memory:
    while one is under way for the mention, the cycle takes no step, as *One
@@ -76,7 +78,7 @@ Cycle ==
               /\ UNCHANGED step
          ELSE /\ step' = "check"
               /\ UNCHANGED replies
-    /\ UNCHANGED <<intent, url, issues, crashes>>
+    /\ UNCHANGED <<intent, url, issues, crashes, tries>>
 
 (* The filing's first step: with an intent and no URL, look for the issue
    that the process may have opened before it stopped. *)
@@ -85,56 +87,63 @@ Check ==
     /\ IF LookUpIntent /\ intent /\ issues > 0
          THEN /\ url' = TRUE /\ step' = "reply"
          ELSE /\ step' = "intent" /\ UNCHANGED url
-    /\ UNCHANGED <<intent, issues, replies, crashes>>
+    /\ UNCHANGED <<intent, issues, replies, crashes, tries>>
 
 WriteIntent ==
     /\ step = "intent"
     /\ intent' = TRUE /\ step' = "create"
-    /\ UNCHANGED <<url, issues, replies, crashes>>
+    /\ UNCHANGED <<url, issues, replies, crashes, tries>>
 
 Create ==
     /\ step = "create"
     /\ issues' = issues + 1 /\ step' = "url"
-    /\ UNCHANGED <<intent, url, replies, crashes>>
+    /\ UNCHANGED <<intent, url, replies, crashes, tries>>
 
 (* The call fails, by a timeout or otherwise, whether or not GitHub opened
    the issue. The filing lists what the App opened since its intent: where an
    issue carries the intent's identifier it records the URL and replies with
-   the link, and otherwise replies that it could not file, which also answers
-   the mention. *)
+   the link. Where none does and the failure has a cure key, the mention's first
+   two failed tries are recorded with no reply, and a later cycle starts the
+   filing again. The third, and any failure without a cure key, gets a reply
+   that the Igor could not file, which also answers the mention (*A filing
+   that fails says so*). The model does not count the third, since nothing
+   reads the count after the reply. *)
 CreateTimesOut ==
     /\ step = "create"
     /\ issues' \in {issues, issues + 1} /\ step' = "recheck"
-    /\ UNCHANGED <<intent, url, replies, crashes>>
+    /\ UNCHANGED <<intent, url, replies, crashes, tries>>
 
 Recheck ==
     /\ step = "recheck"
     /\ IF LookUpIntent /\ issues > 0
-         THEN /\ url' = TRUE /\ step' = "reply"
-         ELSE /\ step' = "reply" /\ UNCHANGED url
+         THEN /\ url' = TRUE /\ step' = "reply" /\ UNCHANGED tries
+         ELSE /\ UNCHANGED url
+              /\ \/ /\ step' = "reply"  \* no cure key, or the third try
+                    /\ UNCHANGED tries
+                 \/ tries < 2 /\ tries' = tries + 1 /\ step' = "none"
     /\ UNCHANGED <<intent, issues, replies, crashes>>
 
 WriteUrl ==
     /\ step = "url"
     /\ url' = TRUE /\ step' = "reply"
-    /\ UNCHANGED <<intent, issues, replies, crashes>>
+    /\ UNCHANGED <<intent, issues, replies, crashes, tries>>
 
 Reply ==
     /\ step = "reply"
     /\ replies' = replies + 1 /\ step' = "end"
-    /\ UNCHANGED <<intent, url, issues, crashes>>
+    /\ UNCHANGED <<intent, url, issues, crashes, tries>>
 
 End ==
     /\ step = "end"
     /\ step' = "none"
-    /\ UNCHANGED <<intent, url, issues, replies, crashes>>
+    /\ UNCHANGED <<intent, url, issues, replies, crashes, tries>>
 
 (* The process stops and restarts. Its filing ends where it was, and the new
    process's memory holds none. *)
 Crash ==
     /\ crashes < MaxCrashes
     /\ crashes' = crashes + 1 /\ step' = "none"
-    /\ UNCHANGED <<intent, url, issues, replies>>
+    /\ UNCHANGED <<intent, url, issues, replies, tries>>
 
 (* Without SkipLiveFiling, a cycle can read the records while the filing is
    still going in the same process. The model lets a cycle act beside the
@@ -142,7 +151,7 @@ Crash ==
 CycleBeside ==
     /\ ~SkipLiveFiling /\ step # "none" /\ replies = 0 /\ url
     /\ replies' = replies + 1
-    /\ UNCHANGED <<intent, url, issues, step, crashes>>
+    /\ UNCHANGED <<intent, url, issues, step, crashes, tries>>
 
 Next ==
     \/ Cycle \/ Check \/ WriteIntent \/ Create \/ CreateTimesOut \/ Recheck
@@ -156,7 +165,8 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ WF_vars(Check) /\ WF_vars(Wri
 (* ---------------------------- properties ------------------------------- *)
 
 TypeOK ==
-    step \in {"none", "check", "intent", "create", "recheck", "url", "reply", "end"}
+    /\ tries \in 0..2
+    /\ step \in {"none", "check", "intent", "create", "recheck", "url", "reply", "end"}
 
 \* *A filing looks for an issue it may already have opened*: a crash between
 \* `createIssue` and the URL record files no second issue.

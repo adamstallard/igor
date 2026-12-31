@@ -122,8 +122,9 @@ below extend it, so build them after that task.
       budget shows as the `outcome` `budget`. A condition's stop and a failed read for a stop both show as
       the mark that #228 puts on such a run's row. Give the row
       a field for each other cut-off, since its `reason` is free text: no seat for the run, its seat's file removed,
-      a claim the tracker did not answer, or a rule that has the work started over, as
-      #150 (`follow-the-two-gate-workflow`) has it when a run's later step finds no seat in time. A run ended by an unset seat token is
+      a claim the tracker did not answer, or an end after which
+      #150, whose capability is `two-phase-workflow`, has the work started over. Where this change is built
+      before #150, leave that field and the test of a started-over run to #150. A run ended by an unset seat token is
       a fault that a person must fix, not a missing seat.
       Where the table says that the run does not reply, leave the mention out of any handoff.
       `work-triage` already keeps an item handed back for a problem on the Igor's side out of the deferral
@@ -162,7 +163,7 @@ below extend it, so build them after that task.
       in `test/conditions.test.ts` that expects `a run failed` for `role:web:commands`.
 - [ ] 1.5a Count a mention's failed tries before posting, for the table of 1.5. Read
       the run rows already in the execution log, and store no count: count each earlier row that names the
-      mention and that 1.5's function for the table calls a failed try. Count a run that was a condition's
+      mention and that 1.5's function for the table calls a failed try, and each failed try that a filing for the mention recorded (4.2c). Count a run that was a condition's
       probe as any other. A run whose process
       stopped has no row, so it is never counted. A third failed try posts 1.5's failure line, the
       one that starts `I could not do this`. The line names the fault only by its kind. The rest of the
@@ -319,19 +320,25 @@ below extend it, so build them after that task.
       open the issue. On 2026-12-13 the listing left out issue 57 of igor-throwaway-tests 5 seconds
       after the App opened it and showed it 12 seconds after, a lag measured once, so 60 seconds is
       five times it. Where the listing fails, end the filing and leave it to a later cycle
-- [ ] 4.2c Where `createIssue` fails and the listing finds no issue, reply with this form of the
-      failure line in 1.5, which may be reworded as that one may:
+- [ ] 4.2c When a filing replies that it opened no issue, give the reply this line. It may be reworded within the
+      limits that 1.5 sets for its failure line:
 
       ```
       I could not file the issue (cause: <what is stuck>). Once that is fixed, mention me again.
       ```
 
-      Fill `<what is stuck>` as 1.5 does. Where
-      a filing's reply fails, mark the mention unanswerable, but not where the cause is on the Igor's
-      side. Where `createIssue` or a reply fails on a
-      problem on the Igor's side, by the function that 1.5 writes for *What counts as a problem on the Igor's
-      side*, post nothing and
-      mark nothing: the mention waits, and a later cycle goes on with the filing
+      Fill `<what is stuck>` from `faultKind`, as 1.5 does. For a failure with no cure key, and for a key it
+      has no text for, it returns `a run failed`; a filing is no run, so write `GitHub did not open it`
+      instead, which may be reworded as long as it quotes nothing from GitHub's message. Whether the filing replies, and what becomes of the mention, is
+      for 1.5's function for the table: give it the failure, with the cure key it has if it is a fault, and
+      the mention's failed tries (1.5a). Give a refused `createIssue` call the cure key that a run's refused
+      call gets. #173 adds the key for a permission that the App lacks; until then such a refusal has none, and
+      the filing replies at once. So the tests of a
+      fault use a stubbed refusal that has one. Where the function calls this failure a failed try, record that in the execution log.
+      The record names the mention and nothing else, since only the count is read from it. Where the mention waits, post no reply and mark the mention neither answered nor
+      unanswerable: a
+      later cycle goes on with the filing. Where a filing's reply can't be posted, the one with the issue's link
+      included, mark the mention unanswerable, whatever the cause. Test each scenario of *A filing that fails says so*
 - [ ] 4.3 Where a URL record names a mention that is unanswered and not marked unanswerable, and no
       filing for it is under way, post the reply with the issue's link in that cycle, starting no run,
       where the mention takes the held or handed-on path of *Each cycle takes a mention down one path*. The
@@ -366,8 +373,8 @@ below extend it, so build them after that task.
       question's and option's text, with the records of the run that asks, so that #220's guard
       re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row; its value here may be
       `question`. Code counting runs from the log, such as spend attribution, then skips the record.
-      Every other record this change adds that is no run row needs a kind too, each a value of its own. With the question's there are six values. The other five are for the kept
-      verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2a), the filed issue's URL (4.2a), and the record of acting
+      Every other record this change adds that is no run row needs a kind too, each a value of its own. With the question's there are seven values. The other six are for the kept
+      verdict (2.2), the cost of a mention's triage call (2.3), the filing intent (4.2a), the filed issue's URL (4.2a), a filing's failed try (4.2c), and the record of acting
       on an option (5.2). This follows a rule of `stuck-conditions` (#228), which this change must agree with: every row but a run row carries a kind
 - [ ] 5.1a Number a new question one higher than the highest number among the artifact's question records
       and the numbered questions in its description (*A question's number is used once on an artifact*).

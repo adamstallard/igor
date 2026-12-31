@@ -55,8 +55,9 @@ mention SHALL get work only where triage gives it. Any other mention SHALL get a
 
 Where triage's verdict on a mention names a filing, the process serving the role SHALL start filing
 the issue itself, in the cycle that gave the verdict, with no run. So a filing takes no claim, worker
-slot, seat or share, writes no run row, and is held back by no open `stuck-conditions` condition. Its records in the execution log SHALL be only its intent,
-its URL record and any record that marks the mention unanswerable.
+slot, seat or share, writes no run row, and is held back by no open `stuck-conditions` condition. Its records in the execution log
+SHALL be only its intent, its URL record, its failed tries and any record that marks the mention
+unanswerable.
 
 #### Scenario: A filing waits for nothing once triaged
 
@@ -555,10 +556,11 @@ A problem that ends a run or a filing SHALL count as on the Igor's side where at
 
 ### Requirement: Cut-offs and failed tries
 
-The row of a run doing work SHALL name its mention and record the mention's state, and the failed
-tries SHALL be counted from those rows. A run is *cut off* where its process stopped, a condition
-stopped it, a read for a stop failed, the run had no seat, the seat's budget or file was gone, the
-tracker did not answer its claim, or a rule has a new run start the work over. A fault SHALL use up a
+The row of a run doing work SHALL name its mention and record the mention's state, and its
+failed tries SHALL be counted from them and from those that filings record. A run is *cut off*
+where its process stopped, a condition stopped it, it could not check for a stop, it got no seat or lost its seat's
+budget or token file, the tracker did not answer its claim, or `two-phase-workflow` (pull request #150) has the work started
+over. A fault SHALL use up a
 try even in a condition's probe.
 
 #### Scenario: Different faults count together
@@ -584,7 +586,8 @@ try even in a condition's probe.
 
 - **WHEN** two pickups for a mention each ended on an unset seat token, a third ended because its
   process stopped, a fourth because a condition's stop ended it, a fifth
-  ended because a rule has its work started over, and a sixth ends on an unset seat token
+  ended in a way after which `two-phase-workflow` (pull request #150) has its work started over, and a
+  sixth ends on an unset seat token
 - **THEN** the mention still waits after the third, the fourth and the fifth, and the sixth replies and
   ends its wait
 
@@ -1060,7 +1063,8 @@ Where a filing finds an intent with no URL record, or its `createIssue` call fai
 until 60 seconds past the intent's time plus `createIssue`'s timeout, then list, never search, the
 issues the Igor's App opened in the intent's repository from 150 seconds before the intent, by
 GitHub's clock. Where one carries the identifier, the filing SHALL record its URL and open no other.
-Where none does, it SHALL go on: open the issue or, after a failed call, say so.
+Where none does, it SHALL open one, or, if its call just
+failed, follow *A filing that fails says so*.
 
 #### Scenario: A filing cut off before the URL record files nothing twice
 
@@ -1219,17 +1223,17 @@ request*, because it reports what was done before the stop.
 
 ### Requirement: A filing that fails says so
 
-Where a filing opened no issue because `createIssue` failed, it SHALL reply to the mention, with a
-link to it, that it could not file the issue, naming the blocker only by its kind, and that the
-person may mention the Igor again once the blocker is fixed. Where a filing's reply fails, it SHALL mark the
-mention unanswerable. Where a problem on the Igor's side causes either failure, it SHALL post and
-mark nothing, and the mention SHALL wait for a later cycle to finish the filing.
+Where a filing cannot open the issue or cannot post its reply, the table of *How a run doing work ends*
+SHALL apply to it as to a run, with its failed tries recorded in the execution log. Where the mention
+waits, a later cycle SHALL go on with the filing. A reply sent with no issue opened SHALL link the
+mention, say that the Igor could not file the issue, name the blocker only by its kind, and invite the
+person to mention the Igor again once the blocker is fixed.
 
 #### Scenario: A filing that cannot open the issue says so
 
 - **WHEN** a filing's `createIssue` call is refused because issues are turned off in the repository
 - **THEN** the filing replies, linking the mention, that it could not file the issue and that the
-  person may mention the Igor again once that is fixed
+  person may mention the Igor again once the blocker is fixed
 - **AND** no later cycle files for the mention
 
 #### Scenario: A filing's failure reply names only the kind of blocker
@@ -1248,8 +1252,24 @@ mark nothing, and the mention SHALL wait for a later cycle to finish the filing.
 #### Scenario: A filing whose App credential is refused waits
 
 - **WHEN** a filing's `createIssue` call is refused because GitHub refuses the Igor's App credential
-- **THEN** the filing posts nothing and marks nothing unanswerable
+- **THEN** the filing's listing is refused too, and the filing ends, posting nothing and recording no
+  failed try
 - **AND** once GitHub accepts the credential again, a cycle finishes the filing
+
+#### Scenario: A filing that a fault ends is tried again
+
+- **WHEN** GitHub refuses the first `createIssue` call for a mention with a refusal that has a cure key,
+  and the filing's listing finds no issue
+- **THEN** the filing posts nothing and records a failed try, and the mention waits
+- **AND** a later cycle goes on with the filing
+
+#### Scenario: A filing's third failed try ends the wait
+
+- **WHEN** two failed tries are recorded for a mention, GitHub then refuses the filing's `createIssue`
+  call with a refusal that has a cure key, and the filing's listing finds no issue
+- **THEN** the filing replies, linking the mention, that it could not file the issue and that the person
+  may mention the Igor again once the blocker is fixed
+- **AND** no later cycle files for the mention
 
 ### Requirement: Ambiguity is asked about rather than guessed at
 
