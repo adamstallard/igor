@@ -16,16 +16,22 @@ fact's entry says it does for now.
 - **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
   current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
   on, and `igor budget` says that nothing has read it.
-- **The shape of a `rejected` event** (task 1.5), reported by contributors as an event with
-  `status: "rejected"` and `utilization: 1`, on a run that exits non-zero (#57, #15), and never
-  captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
-  recorded, including where the stream carries no event the parser can read, *A refusal no stream
-  row records comes from the envelope* has the refusal recorded from the run's envelope.
-- **Whether a seat's reading counts its owner's own use** from other devices (task 1.7). The
-  provider's usage limits are per subscription, and the reserve line is designed on the reading
-  being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one
-  does, the line treats the reading as the whole seat's. If task 1.7 finds that it does not count
-  the owner's use, the line cannot see that use, and the reserve's design goes back to review.
+- **What a refusal of a seat's week looks like** (#57), and one midway through a run. The refusal
+  captured was of the session, on a call refused at its start. Igor reads a week's refusal as it
+  reads that one. If a week's event cannot be read, Igor
+  records the refusal from the run's envelope.
+
+### A case where the code does not meet the spec
+
+- **The hour stated when a run is refused on a seat with a reserve.** The reserve line, the most of
+  a window that Igor may use, rises as the window's reset nears. A run can be refused for the seat's
+  session while the seat's week is below 100% but past its line, and the seat then opens only when
+  the session has reset and the week's line has risen past the week's reading. *A seat shut in both
+  windows returns on the later of the two* asks the handoff to state the later of those two hours.
+  It states the session's reset, because the code that handles a refused run does not know the
+  seat's reserve. Either that code gets the hour from the gate, which knows the reserve and can read
+  the refusal from the capacity log, or the requirement makes an exception for a refused run's
+  handoff.
 
 ## What the implementation settled where the spec left a choice
 
@@ -38,6 +44,15 @@ Each line states what the code does. None changes a requirement.
 - A `rejected` event from a run that Igor stopped counts as a refusal, as it does from a run that
   ended by itself.
 - Triage's model call records no reading. Its output form carries none (task 11.1).
+- Igor reads an event's `surpassedThreshold` from its top level, where the warning captured on
+  2026-09-27 has it. Where the top level has none, Igor reads it from `unifiedWindows`, in the entry
+  for the window that the event names. The refusal captured on Claude Code 2.1.358 has it there.
+- Where a run's own event is read as its refusal, the handoff and the run's ledger row state the
+  reset that the event gives for the used-up window. Where the event shows both windows at 100%, they
+  state the later of the two resets, or none if one is missing. If one of the two resets has gone by
+  the time the run ends, that window is open again, and they state the other's. For any other refused
+  run they state the reset in the envelope. A reset already gone, or more than seven days and one
+  minute away, is never stated.
 - An event that names a five-hour window with no readable figure, and holds no readable week,
   writes no row in the capacity log.
 

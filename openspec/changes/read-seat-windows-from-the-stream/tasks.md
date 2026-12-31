@@ -47,9 +47,23 @@
 
       *Extra usage holds a seat probe off* stays in this change: task 6.1 builds it without waiting
       for a capture
-- [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
-      check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
-      comes from the envelope* and task 3.3 against the event, and record which window it names
+- [x] 1.5 Capture a real refusal (#57) of a worker run, with its `rejected` event, and one of a
+      triage call, and check *A refusal the stream reports is not recorded twice*, *A refusal no
+      stream row records comes from the envelope* and task 3.3 against them. Done on 2026-12-31, on
+      Claude Code 2.1.358, on a Pro seat whose session was used up:
+      - **Worker run.** Its one event is `rejected` and names `five_hour`, with its reset. Its
+        envelope reports the refusal too, by a 429 status. As the first requirement and task 3.3
+        say, Igor records one row for the refusal, from the stream, at 100% of the session.
+      - **Triage call.** It has only an envelope, with a 429 status, no `rate_limit_info`, and a
+        reset given only in its text, as an hour, which Igor does not read. The worker run's
+        envelope has the same status and text, and no `rate_limit_info` either. As the second
+        requirement says, Igor records a worker run's refusal from such an envelope where the stream
+        holds no event, and the row then has no reset. Igor does not record a triage call's refusal:
+        that is #75's work.
+
+      Both calls were refused at their start. No refusal of a week, and none midway through a run,
+      has been captured. The captures are `2026-12-31-refused-worker-run.jsonl` and
+      `2026-12-31-refused-triage-call.jsonl` in `captures/`, and tests run on both
 - [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be
       before the line distrusts it, with this change's reasoning. A reading needs no age limit. A
       reading that is too low, because the seat was used since, can let one item start for each worker,
@@ -57,11 +71,18 @@
       provider returned the usage to 0 early, holds the seat back, and a held seat is probed every
       hour (*A seat held by a reading is probed once an hour*). Closing the issue is the whole of
       this task: no doc is edited for it
-- [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
-      the owner's own session on another device, probe again, and record whether the second
-      reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
-      rate-limit event is recorded as a reading of the seat that paid* entry. If it did not rise,
-      the reserve line does not see the owner's use, and the reserve's design goes back to review
+- [x] 1.7 Check that a seat's reading counts its owner's own use: read a seat, have its owner use
+      the account under their own sign-in, and read it again. Done on 2026-12-31, on a Pro seat:
+      after the owner's chat at claude.ai in a browser, the session's usage had risen from 0% to 3%
+      of its limit and the week's from 0% to 1%. Apart from the two small calls that took the
+      readings, that chat was the only known use of the account in that time. So a reading counts
+      the owner's use, and that use brings a seat nearer its reserve line, past which Igor starts no
+      new work on it. The 3% reading was compared with the session figure on the account's usage page,
+      which showed about 5%, as the owner recalled afterwards; the difference is unexplained. A third
+      reading, taken after heavy use through the seat's own `setup-token`, said 79% when the page
+      showed 79%. Seat-budget's
+      decision record holds the measurement and both comparisons as Evidence on its *A worker run's
+      rate-limit event is recorded as a reading of the seat that paid* entry
 - [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
       Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner

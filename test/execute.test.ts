@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -2127,8 +2127,8 @@ describe('what the sandbox refused, and the configuration that would permit it',
   })
 
   it('keeps the evidence of a seat stop that came back with the exit code', async () => {
-    // The path `usageLimit` is least verified on, and the one the ledger most needs to carry:
-    // a limit reported alongside a non-zero exit, where nothing else says what it read.
+    // A limit reported alongside a non-zero exit. The ledger row holds two of the envelope
+    // fields that `usageLimit` judged on, so a wrong verdict can be seen from the row itself.
     const { provider } = fakeProvider(edited)
     const { host } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -2158,8 +2158,9 @@ describe('what the sandbox refused, and the configuration that would permit it',
   })
 
   it('keeps what a budget stop was classified on, and leaves a healthy run alone', async () => {
-    // `usageLimit` reads these and drops them, and its patterns are unverified against a live
-    // limit error — so a misclassification is only diagnosable where they were written down.
+    // `usageLimit` reads `api_error_status` and `terminal_reason` and drops them, and most of
+    // its patterns have matched no captured refusal, so a misclassification is only
+    // diagnosable where they were written down.
     const { provider } = fakeProvider([])
     const { host } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -2465,15 +2466,18 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
 })
 
 /**
- * Nobody has seen what this provider returns when it refuses a run for a spent window, and
- * `usageLimit` kept the verdict and dropped the evidence. What is asserted here is that the
- * first real one writes itself down whole — the patterns it will be read against do not exist
- * yet, so anything this suite summarised would be summarising to a guess.
+ * `usageLimit` keeps the verdict and drops the evidence. What is asserted here is that
+ * `recordExecution` writes a refusal's whole envelope to `refusals/`. The only refusal captured is of
+ * a call turned away at its start because the five-hour window was used up, so which fields of any
+ * other refusal matter is not known.
  */
 describe('a refusal leaves the envelope behind, not only the verdict', () => {
   const RESET = new Date(Date.now() + HOUR).toISOString()
 
-  /** A 429 as the CLI is believed to report one, plus a field `WorkerOutput` does not model. */
+  /**
+   * A made-up 429 that names its limit in four of the fields `limitSignals` reads, plus a field
+   * `WorkerOutput` does not model.
+   */
   const REFUSED = {
     is_error: true,
     result: 'Claude AI usage limit reached. Your limit will reset at Sep 18 at 4pm (America/Los_Angeles).',
@@ -2595,9 +2599,9 @@ describe('a refusal leaves the envelope behind, not only the verdict', () => {
 
   it('captures a refusal the worker met after it had already edited files', async () => {
     // The diff is why this is not a budget stop: work that reached the tree is published
-    // rather than thrown away over a limit, so the run is `produced` — and the envelope used
-    // to leave with the process. A seat running out is likeliest once a worker is well into an
-    // item, which makes this the path the first real refusal most probably arrives on.
+    // rather than thrown away over a limit, so the run is `produced`. Its envelope must be captured
+    // all the same: it is lost once the worker process exits. A refusal midway through a
+    // run takes this path wherever the worker had already edited files.
     const { provider } = fakeProvider(edited)
     const { host, seen } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -3412,7 +3416,7 @@ describe('a run records what its rate-limit event says of the seat', () => {
     expect(observations().filter((o) => o['percentUsed'] === 100).map((o) => o['window'])).toEqual(['week'])
   })
 
-  it('reads the capture\'s window from the envelope where the run has no seat to record a reading against', async () => {
+  it('names the session in the capture where the run has no seat to record a reading against', async () => {
     const { item, result } = await run({}, { worker: streaming([rejected()], new ExecutionError('exited 1', LIMIT)) })
     await recordExecution('acme/lore', item, role(), result)
 
@@ -3460,6 +3464,165 @@ describe('a run records what its rate-limit event says of the seat', () => {
   // @scenario seat-budget: No event, the envelope still records
   it('records a refusal from the envelope where the stream carried no event', async () => {
     await recorded(streaming([], new ExecutionError('exited 1', LIMIT)))
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+    ])
+  })
+
+  /** The event and the envelope of the worker run refused on 2026-12-31, as captured. */
+  const refusedRun = () => {
+    const captures = join(import.meta.dirname, '..', 'openspec', 'changes', 'read-seat-windows-from-the-stream', 'captures')
+    const lines = readFileSync(join(captures, '2026-12-31-refused-worker-run.jsonl'), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map((line) => JSON.parse(line) as WorkerEvent)
+    const envelope = lines.find((line) => line.type === 'result')
+    if (envelope === undefined) throw new Error('the capture holds no envelope')
+    return { events: lines.filter((line) => line.type === 'rate_limit_event'), envelope }
+  }
+
+  // @scenario seat-budget: A rejection that ended the run is a refusal
+  // @scenario seat-budget: One refusal, one row
+  it('records the captured refusal once, from its event, with the session\'s reset', async () => {
+    const { events, envelope } = refusedRun()
+    const result = await recorded(streaming(events, new ExecutionError('exited 1', envelope)))
+
+    expect(result.outcome).toBe('budget')
+    expect(observations()).toEqual([
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'session', percentUsed: 100, resetsAt: iso(1798772400),
+        source: 'stream', named: true, status: 'rejected', surpassedThreshold: 1, isUsingOverage: false,
+      },
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'week', percentUsed: 13, resetsAt: iso(1799110800),
+        source: 'stream', isUsingOverage: false, noSession: false,
+      },
+    ])
+  })
+
+  /** Two minutes before the captured refusal, so its resets are still to come. */
+  const BEFORE_RESET = new Date('2026-12-31T22:55:00.000Z')
+  const SAYS_WHEN = 'the seat ran out of capacity; it returns at 2027-01-01T03:00:00.000Z'
+  const SAYS_NOT_REPORTED = 'the seat ran out of capacity, and the provider did not report when it returns'
+
+  /** The two endings that make a refused run a budget stop: the worker exits non-zero, or exits zero having changed nothing. */
+  const ENDINGS: [string, (envelope: WorkerOutput) => WorkerOutput | Error][] = [
+    ['threw', (envelope) => new ExecutionError('exited 1', envelope)],
+    ['changed nothing', (envelope) => envelope],
+  ]
+
+  describe.each(ENDINGS)('a refused run whose worker %s', (_, end) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: BEFORE_RESET })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const stopped = async (events: readonly unknown[], envelope: WorkerOutput) => {
+      const { t } = fakeTracker()
+      const item = candidate()
+      const result = await execute(fakeProvider([]).provider, t, fakeCodeHost().host, item, role(), {
+        worker: streaming(events, end(envelope)),
+      })
+      expect(result.outcome).toBe('budget')
+      await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+      return result
+    }
+
+    it('states the captured event\'s reset, which the envelope lacks, in its reason, ledger row and refusal capture', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, envelope)
+
+      expect(result).toMatchObject({ resetsAt: iso(1798772400), reason: SAYS_WHEN })
+      expect(ledger.records[ledger.paths.indexOf('executions.ndjson')]).toMatchObject({ reason: SAYS_WHEN })
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ resetsAt: iso(1798772400), window: 'session' })
+    })
+
+    it('states the refused window\'s reset over another one its envelope gives', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, { ...envelope, rate_limit_info: { resetsAt: 1798772400 - 3600 } })
+      expect(result.resetsAt).toBe(iso(1798772400))
+    })
+
+    /** The captured events, with `week` in place of the `seven_day` entry of `unifiedWindows`. */
+    const withWeek = (events: readonly WorkerEvent[], week: Record<string, unknown>): unknown[] =>
+      events.map((e) => {
+        const { rate_limit_info: info } = e as unknown as { rate_limit_info: { unifiedWindows: Record<string, unknown> } }
+        return { ...e, rate_limit_info: { ...info, unifiedWindows: { ...info.unifiedWindows, seven_day: week } } }
+      })
+
+    it('states the later reset where the event shows the other window used up too, and keeps the refused one\'s in the capture', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(withWeek(events, { utilization: 1, resetsAt: 1799110800 }), envelope)
+
+      expect(result.resetsAt).toBe(iso(1799110800))
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ resetsAt: iso(1798772400), window: 'session' })
+    })
+
+    it('states no reset where the other window is used up and gives none', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(withWeek(events, { utilization: 1 }), envelope)
+      expect(result).not.toHaveProperty('resetsAt')
+    })
+
+    it('passes over a used-up window whose reset has gone by the time the run ends', async () => {
+      vi.setSystemTime(new Date(1798772400_000 + 5_000))
+      const { events, envelope } = refusedRun()
+      const week = withWeek(events, { utilization: 1, resetsAt: 1799110800 }).map((e) => {
+        const { rate_limit_info: info } = e as { rate_limit_info: Record<string, unknown> }
+        return { ...(e as object), rate_limit_info: { ...info, rateLimitType: 'seven_day', resetsAt: 1799110800 } }
+      })
+      const result = await stopped(week, envelope)
+      expect(result.resetsAt).toBe(iso(1799110800))
+    })
+
+    it('puts no reset of another window beside the capture\'s window where the run has no seat', async () => {
+      const { events, envelope } = refusedRun()
+      const item = candidate()
+      const result = await execute(fakeProvider([]).provider, fakeTracker().t, fakeCodeHost().host, item, role(), {
+        worker: streaming(withWeek(events, { utilization: 1, resetsAt: 1798772400 + 1800 }), end(envelope)),
+      })
+      await recordExecution('acme/lore', item, role(), result)
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ outcome: 'budget', window: 'session' })
+      expect(capture).not.toHaveProperty('resetsAt')
+    })
+
+    it('takes the reset from the envelope where the event is no refusal', async () => {
+      const { envelope } = refusedRun()
+      const result = await stopped([event()], { ...envelope, rate_limit_info: { resetsAt: 1798772400 } })
+      expect(result).toMatchObject({ resetsAt: iso(1798772400), reason: SAYS_WHEN })
+    })
+
+    it.each([
+      ['already gone', new Date(1798772400_000)],
+      ['further away than any window lasts', new Date('2026-12-24T02:58:59.000Z')],
+    ])('states no reset where the event\'s is %s', async (_name, now) => {
+      vi.setSystemTime(now)
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, envelope)
+      expect(result).not.toHaveProperty('resetsAt')
+      expect(result.reason).toBe(SAYS_NOT_REPORTED)
+    })
+  })
+
+  it('writes no reset or window in the capture of a refused run that published its work', async () => {
+    const { events, envelope } = refusedRun()
+    const result = await recorded(streaming(events, envelope))
+    expect(result.outcome).toBe('produced')
+    const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+    expect(capture).toMatchObject({ outcome: 'produced' })
+    expect(capture).not.toHaveProperty('resetsAt')
+    expect(capture).not.toHaveProperty('window')
+  })
+
+  // @scenario seat-budget: No event, the envelope still records
+  // @scenario seat-budget: A refusal with no readable reset is taken for the session's
+  it('records the captured refusal from its envelope, with no reset, where the event is missing', async () => {
+    await recorded(streaming([], new ExecutionError('exited 1', refusedRun().envelope)))
     expect(observations()).toEqual([
       { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
     ])
