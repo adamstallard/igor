@@ -347,11 +347,12 @@ none. Another role's close leaves standing what a writer answered to the Igor's 
 - **AND** where triage turns the item down and the writer then replies "Logs attached.", triage reads
   both replies marked as answers
 
-### Requirement: Another Igor's question is shown to triage
+### Requirement: An Igor's question is shown to triage
 
-Triage's prompt SHALL NOT leave out another Igor's question about its closed pull request because of
-who wrote it, even where the question carries no mark, since a writer's reply can be to that
-question. This is an exception to *Triage isn't shown comments that can't answer the question*.
+Triage's prompt SHALL NOT leave out an Igor's question about its closed pull request because of who
+wrote it, since a writer's reply can be to that question. This holds whether this Igor or another
+asked, and where the question carries no mark. This is an exception to *Triage isn't shown comments
+that can't answer the question*.
 
 #### Scenario: Another role's question is shown without a mark
 
@@ -359,6 +360,14 @@ question. This is an exception to *Triage isn't shown comments that can't answer
   closed pull request, a writer replied "yes, try again", and the backend role's triage reads the item
 - **THEN** it reads the frontend role's question with no mark, between the two replies, which are both
   marked as answers
+
+#### Scenario: The Igor's own question is shown where a handoff after the close has the mark
+
+- **WHEN** the Igor's pull request for an item was closed without merging, a run that a person
+  started then handed the item back, the Igor asked about the close after that, a writer replied
+  "no", and triage reads the item
+- **THEN** it reads the handoff marked as the handoff, the question with no mark, and the "no"
+  marked as an answer
 
 ### Requirement: Another Igor's close ends with a merge
 

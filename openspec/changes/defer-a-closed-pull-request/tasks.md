@@ -81,8 +81,7 @@
       ```
       **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
       working on this. Should it try a different approach?
-      - A reply here from someone with write access has **<role>** work on this again, if it
-        fits the role.
+      - If someone with write access replies here, **<role>** considers this again.
       - Anyone who can add labels here can add `igor:<role>`, after removing it if it is already
         there, and **<role>** starts work whether or not this fits the role.
       - Closing this issue drops it.
@@ -117,8 +116,8 @@
         before that close does not answer it
       - **What lifts a verdict.** While a verdict counts, no edit lifts it, whoever made it (*No
         edit reopens a declined item*). Only a writer's comment that answers lifts it, posted after
-        the last comment that the verdict covers; a stop does not. The Igor's label and `igor run
-        --claim` start work whatever the verdict, and do not lift it
+        the last comment that the verdict covers; a stop does not. A person adding the Igor's label, and `igor run
+        --claim`, start work whatever the verdict, and do not lift it
 - [x] 2.3 A hand-over, which is a person adding the Igor's label, made before the close does not start work: the Igor asks its
       question instead. A person who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
@@ -215,10 +214,10 @@
       marks. Where no comment is marked, the list starts where the deferral did. `itemPrompt`
       (`src/triage.ts`) has `commentLines` leave those comments out and count them. The worker's
       prompts show them. A writer's stop is no answer, but triage is shown it, since its author
-      could answer. It is also shown another Igor's question about a close (*Another Igor's question
-      is shown to triage*). For another Igor's close, both the marks and the list of comments left
-      out ignore the close once a pull request for the item, that Igor's or this Igor's own, is
-      merged after that close
+      could answer. Triage is also shown any Igor's question about a close, the one this Igor asked
+      included (*An Igor's question is shown to triage*). For another Igor's close, both the marks
+      and the list of comments left out ignore the close once a pull request for the item, that
+      Igor's or this Igor's own, is merged after that close
 - [x] 2.12 *A bot's hand-over lifts no stop* and *A handoff after a bot's label names a person's
       label*. Where a cycle claims an item because of its label, record in the cycle's candidate
       whether a bot added that label. A bot's hand-over is claimed as a person's is, but its worker
@@ -231,6 +230,10 @@
       ```
       To have **<role>** try again, a person can add the `igor:<role>` label, after removing it if it is already there.
       ```
+- [x] 2.13 *On GitHub, a label removed by anyone but the Igor is a stop*. No code: only a run looks
+      for a removed label, and `findDirected` (`src/loop.ts`) reads the label's latest event alone.
+      A test adds the label again, once as a bot and once as a person, after a person took it off
+      while no run was at work
 
 ## 3. Who answers a deferral
 
@@ -448,7 +451,7 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       once with an edit alone. Later cycles then neither work the item, nor send it to triage, nor
       post the question. Check this also where the item's `updatedAt` moves, where the answer came
       before the question, and where anyone edits the item, a writer included, during or after the
-      triage call. A writer's later reply sends the item to triage, unless it is a stop. The Igor's
+      triage call. A writer's later reply sends the item to triage, unless it is a stop. A person's
       label and `igor run --claim` each start work on the item. Where the run they started ends
       with neither a pull request nor a handoff, a writer's edit afterwards sends nothing to
       triage. Then check a second close: the Igor asks about it, and a writer's edit after it sends

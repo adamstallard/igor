@@ -15,8 +15,8 @@ export interface Thread {
   answers: readonly Comment[]
   /**
    * The entries of `comments` after the handoff whose authors can't answer it, or whose access could not
-   * be read, save for another Igor's question about its closed pull request. Where `handoff` is absent,
-   * these are the entries since the deferral began.
+   * be read, save for an Igor's question about its closed pull request. Where `handoff` is absent,
+   * the entries since the deferral began are held to the same rule.
    */
   cannotAnswer?: readonly Comment[]
 }

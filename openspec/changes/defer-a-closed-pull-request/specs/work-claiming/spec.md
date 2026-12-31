@@ -73,3 +73,33 @@ bot's hand-over answers no deferral* says when a bot's hand-over starts work.
 - **WHEN** a person's comment stopped an Igor whose own open pull request for the item conflicts with
   its base, and a bot then adds the Igor's `igor:<role>` label
 - **THEN** the Igor does not update that pull request while the cooldown runs
+
+## MODIFIED Requirements
+
+### Requirement: On GitHub, a label removed by anyone but the Igor is a stop
+
+On GitHub, when an Igor finds its `igor:<role>` label gone, it SHALL read the latest `unlabeled`
+event for that label from the issue's events. If that event's actor is the Igor's own bot account,
+the removal was the Igor's own release. If the actor is anyone else, the removal is a stop by that
+person: the Igor SHALL halt, and its stop receipt SHALL name them. A removal while no run of that
+Igor is at work is no stop: it SHALL NOT delay the work when a person or a bot adds the label later.
+
+#### Scenario: A person removing the label is a stop that names them
+
+- **WHEN** an Igor working a GitHub issue finds its `igor:<role>` label gone, and the latest
+  `unlabeled` event for that label was made by anyone other than the Igor's own bot account
+- **THEN** the Igor halts as for any stop
+- **AND** its stop receipt names whoever removed the label
+
+#### Scenario: The Igor's own removal is its release
+
+- **WHEN** an Igor finds its `igor:<role>` label gone, and the latest `unlabeled` event for that
+  label was made by the Igor's own bot account
+- **THEN** the removal is the Igor's own release, and it posts no stop receipt
+
+#### Scenario: A label taken off while nothing runs holds back no later label
+
+- **WHEN** a person takes an Igor's `igor:<role>` label off an issue that nothing defers, on which
+  no run of that Igor is at work and no comment says stop, and a person or a bot then adds the label
+  again
+- **THEN** the Igor starts work without waiting out a cooldown

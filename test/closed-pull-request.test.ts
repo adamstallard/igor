@@ -104,7 +104,7 @@ describe('a pull request of the Igor’s that was closed without being merged', 
     expect(issue.comments.slice(before).map((c) => c.body)).toEqual([
       `**backend**'s pull request ${pull.ref} was closed without being merged, so **backend** has stopped working on this. ` +
         'Should it try a different approach?\n' +
-        '- A reply here from someone with write access has **backend** work on this again, if it fits the role.\n' +
+        '- If someone with write access replies here, **backend** considers this again.\n' +
         '- Anyone who can add labels here can add `igor:backend`, after removing it if it is already there, and **backend** starts work whether or not this fits the role.\n' +
         `- Closing this issue drops it.\n\n<!-- igor:closed o/r#${pull.number} -->`,
     ])
@@ -1604,7 +1604,8 @@ describe('what triage is shown after a question', () => {
     expect(shown(issue)).toEqual({ bodies: [question(issue), 'No.'], leftOut: 3 })
   })
 
-  it('leaves out the Igor’s own question about a close where a handoff came after that close', async () => {
+  // @scenario work-triage: The Igor's own question is shown where a handoff after the close has the mark
+  it('shows the Igor’s own question about a close, without a mark, where a handoff came after that close', async () => {
     const { issue } = g.closed()
     g.works = false
     await g.named(issue)
@@ -1612,11 +1613,14 @@ describe('what triage is shown after a question', () => {
     g.sleep(2 * DAY)
     await g.cycle()
     const [question] = g.questions(issue)
+    const other = g.say(issue, 'The label is still on.', { login: ME, bot: true })
     g.say(issue, 'no')
     await g.cycle()
     const { thread } = g.triaged.at(-1)!
     expect(thread.handoff).toBe(handoff.link)
-    expect(thread.cannotAnswer).toEqual([question])
+    expect(thread.answers.map((a) => a.body)).toEqual(['no'])
+    expect(thread.cannotAnswer).toEqual([other])
+    expect(itemPrompt(g.candidate(issue), undefined, thread)).toContain(`link="${question!.link}">\n**backend**'s pull request`)
   })
 
   // @scenario work-triage: A writer's stop is still shown to triage
