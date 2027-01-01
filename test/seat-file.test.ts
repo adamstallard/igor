@@ -118,6 +118,34 @@ describe('a seat file is refused, naming what is wrong', () => {
     )
   })
 
+  it.each([
+    ['a role', 'bob.yaml', String.raw`roles: ["z\e[31m\nadam"]`],
+    ['a key', 'bob.yaml', bob(String.raw`"z\e[31m\nadam": 1`)],
+    ['a filename', 'z\u001b[31m\nadam.yaml', bob('')],
+  ])('escapes the control characters of %s it quotes, which could forge a line of a report', (_what, name, text) => {
+    const { file, refusal: said } = fault(name, text)
+    expect(said).toContain(String.raw`z\u001b[31m\u000aadam`)
+    expect(`${file}${said}`).not.toMatch(/\p{Cc}/u)
+  })
+
+  // A token from `claude setup-token` begins `sk-ant-`, and a person can paste one in the wrong place.
+  it.each([
+    ['a role', 'bob.yaml', 'roles: [generalist, sk-ant-oat01-SECRET]', 'seats/bob.yaml lists role "[hidden: '],
+    ['a wrapped role', 'bob.yaml', String.raw`roles: ["sk-ant-oat01-ab\n cd SECRET"]`, 'seats/bob.yaml lists role "[hidden: '],
+    ['a key', 'bob.yaml', bob('sk-ant-oat01-SECRET: 1'), 'seats/bob.yaml names "[hidden: '],
+    ['a reserve', 'bob.yaml', bob('reserve: sk-ant-oat01-SECRET'), 'seats/bob.yaml: `reserve` is "[hidden: '],
+    ['a filename', 'sk-ant-oat01-SECRET.yaml', bob('reserv: 1'), 'seats/[hidden: '],
+  ])('hides a token pasted as %s, and says to revoke it', (_what, name, text, start) => {
+    const { file, refusal: said } = fault(name, text)
+    expect(said.startsWith(start)).toBe(true)
+    expect(said).toContain('revoke it at Anthropic')
+    expect(`${file}${said}`).not.toMatch(/SECRET|sk-ant/)
+  })
+
+  it('escapes the control characters of the name of a file that holds a plain token', () => {
+    expect(() => read('z\nadam.yaml', 'encrypted_token: sk-ant-x')).toThrow(String.raw`seats/z\u000aadam.yaml: encrypted_token`)
+  })
+
   // @scenario seat-budget: The org base is not a role a seat can serve
   it('refuses the org base', () => {
     expect(refusal('bob.yaml', 'roles: [org]\ntoken_env: IGOR_SEAT_BOB')).toBe(

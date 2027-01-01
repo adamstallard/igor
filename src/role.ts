@@ -5,6 +5,7 @@ import { seatsServing, type OrgBudget } from './budget.js'
 import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
 import { COUNTED_NOT_GRADED } from './conditions.js'
+import { printable } from './printable.js'
 import type { Config } from './config.js'
 
 export const ROLES_DIR = 'roles'
@@ -137,7 +138,7 @@ export function readRoleFile(dir: string, name: string): Record<string, unknown>
     const available = listRoles(dir)
     throw new RoleError(
       `no role "${name}" at ${file}` +
-        (available.length > 0 ? `\nRoles here: ${available.join(', ')}` : ''),
+        (available.length > 0 ? `\nRoles here: ${available.map(printable).join(', ')}` : ''),
     )
   }
   const raw = parseYaml(readFileSync(file, 'utf8')) as unknown
@@ -623,7 +624,7 @@ function checkClaimingTracker({ role }: ResolvedRole, dir: string): void {
     }
   }
   if (claimedOn.size > 1) {
-    const which = [...claimedOn].map(([tracker, roles]) => `${tracker} (${roles.join(', ')})`)
+    const which = [...claimedOn].map(([tracker, roles]) => `${tracker} (${roles.map(printable).join(', ')})`)
     throw new RoleError(
       `this organization's roles claim on more than one tracker: ${which.join('; ')}. An Igor ` +
         `cannot see a claim held on a tracker it does not read, so all of them claim on one`,
@@ -727,5 +728,5 @@ export function explainRole(
       for (const line of block.split('\n')) lines.push(`  ${line}`)
     }
   }
-  return lines.join('\n')
+  return lines.map(printable).join('\n')
 }

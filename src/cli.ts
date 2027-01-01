@@ -29,6 +29,7 @@ import { addSeat, SeatAddError } from './seat-add.js'
 import { terminalOn } from './terminal.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
+import { printable } from './printable.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
@@ -303,7 +304,7 @@ role
       process.stdout.write(`no roles in ${config.destination}/roles\n`)
       return
     }
-    for (const name of names) process.stdout.write(`${name}\n`)
+    for (const name of names) process.stdout.write(`${printable(name)}\n`)
   })
 
 role
@@ -792,7 +793,9 @@ program
     }
     for (const role of roles) {
       const gate = budgetGate(config.budget, role, readings, spend, bounds, new Date(now).toISOString(), conditions)
-      process.stdout.write(`\nrole ${role.name}: ${gate.reason}\n`)
+      // A role's name is its filename, which can hold anything, and the reason repeats the name.
+      const named = printable(role.name)
+      process.stdout.write(`\nrole ${named}: ${gate.reason.replaceAll(role.name, () => named)}\n`)
     }
   })
 

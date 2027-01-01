@@ -6,21 +6,25 @@ import { tempDir } from './tmp.js'
 
 const REPO = join(import.meta.dirname, '..')
 
-/** `igor role explain generalist`, over a store with these seat files. */
-const explain = (seats: Record<string, string>) => {
+/**
+ * Runs a command of `igor` on a new lore checkout, and returns its output and exit status. The
+ * checkout holds these seat files, and these roles beside `org` and `generalist`.
+ */
+const igor = (command: string[], seats: Record<string, string>, roles: string[] = []) => {
   const dir = tempDir('igor-explain-')
   execFileSync('git', ['init', '-q', dir])
   mkdirSync(join(dir, 'roles'))
   mkdirSync(join(dir, 'seats'))
   writeFileSync(join(dir, 'igor.config.yaml'), 'destination: .\n')
-  for (const role of ['org', 'generalist']) writeFileSync(join(dir, 'roles', `${role}.yaml`), 'allow: [comment]\n')
+  for (const role of ['org', 'generalist', ...roles]) writeFileSync(join(dir, 'roles', `${role}.yaml`), 'allow: [comment]\n')
   for (const [name, text] of Object.entries(seats)) writeFileSync(join(dir, 'seats', name), text)
   return spawnSync(
     join(REPO, 'node_modules', '.bin', 'tsx'),
-    [join(REPO, 'src', 'cli.ts'), '--config', join(dir, 'igor.config.yaml'), 'role', 'explain', 'generalist'],
+    [join(REPO, 'src', 'cli.ts'), '--config', join(dir, 'igor.config.yaml'), ...command],
     { encoding: 'utf8' },
   )
 }
+const explain = (seats: Record<string, string>) => igor(['role', 'explain', 'generalist'], seats)
 const CIPHER = Buffer.from('age-encryption.org/v1\n-> X25519 abc').toString('base64')
 const LENT = `roles: [generalist]\nencrypted_token: ${CIPHER}\n`
 
@@ -35,5 +39,18 @@ describe('igor role explain', () => {
     const { status, stderr } = explain({ 'bob.yaml': LENT })
     expect(status).toBe(1)
     expect(stderr).toContain('is served by no seat this igor serve can use: its seats are lent')
+  })
+})
+
+describe('a role file whose name holds a line break', () => {
+  it('adds no line of its own to a list of roles', () => {
+    const list = igor(['role', 'list'], {}, ['a\nadmin'])
+    expect(list.stdout.split('\n')).toEqual(['a\\u000aadmin', 'generalist', 'org', ''])
+    const missing = igor(['role', 'explain', 'missing'], {}, ['a\nadmin'])
+    expect(missing.stderr).toContain('Roles here: a\\u000aadmin, generalist, org\n')
+    const seats = { 'bob.yaml': 'roles: ["a\\nadmin"]\ntoken_env: IGOR_SEAT_BOB\n' }
+    const explained = igor(['role', 'explain', 'a\nadmin'], seats, ['a\nadmin'])
+    expect(explained.stdout).toContain('role: a\\u000aadmin\n')
+    expect(explained.stdout).not.toMatch(/^admin/m)
   })
 })

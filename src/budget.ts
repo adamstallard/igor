@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
 import { decryptKey, describeCondition, fileKey, FILENAME_KEY, isReadCleared, stops, type Condition } from './conditions.js'
 import { resolveRecentReset } from './reset.js'
+import { printable } from './printable.js'
 import { isLogin, type SeatFault, type SeatFile } from './seat-file.js'
 import { RUN_TOKEN, runSeatId } from './seat-token.js'
 
@@ -1516,7 +1517,7 @@ export function roleReserves(
   return roles.flatMap((role) =>
     role.reserve === undefined
       ? []
-      : [{ name: role.name, reserve: role.reserve, seats: seatsServing(org, role).seats.map((s) => s.id) }],
+      : [{ name: printable(role.name), reserve: role.reserve, seats: seatsServing(org, role).seats.map((s) => s.id) }],
   )
 }
 
@@ -1618,7 +1619,7 @@ export function renderBudget(
       seat.owner === undefined
         ? 'its seat file names no owner'
         : isLogin(seat.owner)
-          ? `its owner is ${seat.owner}`
+          ? `its owner is ${printable(seat.owner)}`
           : 'its `owner` is not a GitHub login'
     return [`${''.padEnd(WIDTH.seat)} !  ${owner}`]
   }

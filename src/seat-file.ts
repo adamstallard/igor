@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { Decrypter, Encrypter, identityToRecipient } from 'age-encryption'
 import { isMap, isScalar, parseDocument } from 'yaml'
 import { keyCheck } from './keys.js'
+import { printable } from './printable.js'
 
 /**
- * Seat files: `seats/<id>.yaml` in the lore repository, one per seat, and the encryption of the
- * token a lent seat's file carries.
+ * Reads seat files, `seats/<id>.yaml` in the lore repository, one per seat. Encrypts and decrypts
+ * the token that a lent seat's file carries.
  *
- * A person can paste a token into `encrypted_token` or `token_env`, so no refusal repeats one put there.
+ * A person can paste a token anywhere in a seat file, so the error that refuses a file passes what
+ * it quotes through `printable`.
  */
 
 export const SEATS_DIR = 'seats'
@@ -108,7 +110,7 @@ export function parseSeatFile(
   roles: readonly string[],
   base: string,
 ): SeatFile | SeatFault {
-  const file = `${SEATS_DIR}/${name}`
+  const file = printable(`${SEATS_DIR}/${name}`)
   const id = name.replace(/\.yaml$/, '')
   const named = isSeatId(id)
   // Not `silent`, which drops the error on a second document and reads the first alone. The
@@ -129,8 +131,12 @@ export function parseSeatFile(
   // The refusal for any other fault also says to revoke a token pasted as `token_env`. Without
   // that, a holder could delete the `token_env` line and never learn that git history holds the token.
   const pasted = top === undefined ? PLAIN_TOKEN.token_env.test(text) : maybeToken(top.get('token_env'))
-  const refused = (said: string): string =>
-    pasted && !said.includes(NOT_A_NAME) ? [`${said.replace(/\.$/, '')}. Also, ${NOT_A_NAME}`, ...(named ? [mustBe(id)] : [])].join(' ') : said
+  const refused = (reason: string): string => {
+    const said = printable(reason)
+    return pasted && !said.includes(NOT_A_NAME)
+      ? [`${said.replace(/\.$/, '')}. Also, ${NOT_A_NAME}`, ...(named ? [mustBe(id)] : [])].join(' ')
+      : said
+  }
   if (!named) {
     return { file, refusal: refused(`${file}: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit`) }
   }
@@ -200,7 +206,7 @@ function seatFrom(
   if (!Array.isArray(listed) || listed.some((r) => typeof r !== 'string')) {
     throw new Error(`${file}: \`roles\` must be a list of role names`)
   }
-  const names = roles.join(', ') || '(none)'
+  const names = roles.map(printable).join(', ') || '(none)'
   for (const role of listed as string[]) {
     if (role === base) {
       throw new Error(`${file} lists "${role}", the org base, which is not a role a seat serves. Roles: ${names}`)

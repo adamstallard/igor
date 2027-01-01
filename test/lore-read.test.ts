@@ -801,6 +801,14 @@ describe('a person\'s command checks the seats without a lore read', () => {
     expect(renderBudget(readings)).not.toContain('bobsmith')
   })
 
+  it('hides a token pasted as the owner', async () => {
+    put('bob.yaml', await lent('bob', { owner: 'sk-ant-oat01-SECRET' }))
+    const [bob] = await readForAPerson(seats(), undefined, usage)
+    const table = renderBudget([bob!])
+    expect(table).toContain('its owner is [hidden: ')
+    expect(table).not.toContain('SECRET')
+  })
+
   it('shows a lent seat as not used where no worker has a user of its own', async () => {
     put('adam.yaml', VARIABLE('adam'))
     put('bob.yaml', await lent('bob'))
