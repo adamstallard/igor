@@ -95,9 +95,11 @@ export interface Handoff {
   /** Whether this handoff defers its item (`shouldDefer`), so that no cycle works it until a writer answers. */
   deferred?: boolean
   /**
-   * Set where the Igor stopped for a cause that needs nobody to fix the Igor: the worker found nothing
-   * to do or needs an answer, capacity returns by itself, or the pull request still conflicts. Only the
-   * code that knows the cause sets it, so a stop that nobody classified mentions the operator.
+   * Set where the Igor stopped for a cause that needs nothing about the Igor fixed: the worker found
+   * nothing to do or needs an answer, capacity returns by itself, or the pull request still conflicts.
+   * Not set where the worker did resolve the conflict and the Igor refused the result, because it would
+   * undo a change on the base branch. Where it is unset, the handoff mentions the operator first. Only
+   * the code that knows the cause sets it, so that is what a stop that nobody classified gets.
    */
   nobodyToFixIgor?: true
 }

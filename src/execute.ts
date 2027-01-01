@@ -87,9 +87,11 @@ export interface ExecutionResult {
    */
   conflictResolved?: boolean
   /**
-   * Set where a worker finished and the run stopped for a cause that needs nobody to fix the Igor: the
-   * worker changed nothing, or it was sent to resolve a conflict that the pull request still has. A
-   * worker that reports an error of its own did not finish.
+   * Set where a worker finished and the run stopped for a cause that needs nothing about the Igor fixed:
+   * the worker changed nothing, or it was sent to resolve a conflict that the pull request still has.
+   * Not set where the worker did resolve it and the Igor refused the result, because it would undo a
+   * change on the base branch: there it was the Igor that stopped the run. A worker that reports an
+   * error of its own did not finish.
    */
   nobodyToFixIgor?: true
   /**

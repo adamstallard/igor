@@ -1590,7 +1590,9 @@ the author:
 - The budget is used up, the handoff says when it comes back, and no seat of the role has a fault that a
   person must put right.
 - A worker sent to resolve a conflict finished, and the pull request still conflicts. The people on the item
-  can settle what the worker could not.
+  can settle what the worker could not. But where the worker did resolve it and the Igor
+  refused the result, because it would undo a change on the base branch, it was the Igor that stopped the
+  run, so the operator comes first.
 
 If the run was also refused something that an operator can grant, such as a command, the operator comes
 first after these three kinds of stop too. After a stop that the code doesn't classify, the operator comes
