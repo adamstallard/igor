@@ -1,10 +1,10 @@
 ## 1. The agreement (gate one — this pull request)
 
-- [x] 1.1 Fourteen `setup-check` requirements: the command; one for each thing it checks (roles,
-      direct pushes, required approvals, the reconciliation workflow, the state branch, whether each
-      role can push to it, and each role's App); two further rules (existing checks invoked, with
-      the configuration validated and no secret's value read; no report line that GitHub Actions would
-      run as one of its `::` commands); and the four
+- [x] 1.1 Fifteen `setup-check` requirements: the command; one for each thing it checks (roles,
+      direct pushes, required approvals, the reconciliation workflow, the environment that holds
+      its key, the state branch, whether each role can push to it, and each role's App); two further
+      rules (the command invokes existing checks without reading a secret's value, and prints no line that
+      GitHub Actions would run as one of its `::` commands); and the four
       constraints:
       the command changes nothing, every finding names its remedy and who performs it, a check that
       cannot be made is skipped and said, and the exit status tells a finding from a clean run
@@ -118,6 +118,10 @@
       reconciliation hands over copies a file from outside the lore*
 - [x] 3.5c Check which branches and tags the key's environment admits. Test: the scenarios of *The
       environment that holds the deploy key is checked*
+- [x] 3.5d Give the job that runs Igor a token that only reads, and have the job that pushes lore save
+      Igor's reading position. In the throwaway repository, measure that the first job's token is refused
+      a push and a merge, and that the reading position is saved. Test: the scenarios of *The job that
+      pushes lore saves the reading position*
 - [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,

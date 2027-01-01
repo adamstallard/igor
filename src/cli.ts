@@ -246,9 +246,13 @@ program
   .command('reconcile')
   .description('Promote merged entries, report declines, and flag stale pull requests')
   .option('--stale-after <days>', 'days without activity before a pull request is stale', '7')
+  .option('--position-file <path>', 'write how far it read to this file, and not to the state branch')
   .action(async (opts) => {
     const config = loadConfig(program.opts()['config'])
-    const r = await reconcile(config, { staleAfterDays: Number(opts.staleAfter) })
+    const r = await reconcile(config, {
+      staleAfterDays: Number(opts.staleAfter),
+      ...(opts.positionFile === undefined ? {} : { positionFile: opts.positionFile }),
+    })
 
     process.stdout.write(renderReconciliation(r, config.reviewers))
   })

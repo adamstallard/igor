@@ -39,6 +39,44 @@ and SHALL push only those under `entries/` and `rejected/`.
   holds the second job's credentials
 - **THEN** nothing is pushed, and the run fails
 
+### Requirement: The job that pushes lore saves the reading position
+
+Reconciliation keeps its reading position: the time of the newest closed pull request it has read, and the
+numbers of up to 100 older ones to read again.
+
+In the workflow that `init` writes, the GitHub token of the job that runs Igor SHALL only be able to read.
+`igor reconcile` SHALL have an option that writes the position to a file instead of the state branch. The
+job that pushes lore SHALL save a valid position to that branch, once its push of lore succeeded or there
+was none.
+
+#### Scenario: Code that reconciliation runs cannot write to the repository
+
+- **WHEN** the workflow runs
+- **THEN** the token that the job that runs Igor is given cannot push, and cannot merge a pull request
+
+#### Scenario: The reading position is saved
+
+- **WHEN** reconciliation ends with a reading position that differs from the saved one, and its push of lore
+  succeeded or had nothing to push
+- **THEN** the state branch holds the new position, and keeps whatever else it holds
+
+#### Scenario: The push of lore fails
+
+- **WHEN** the second job's push to the default branch is refused
+- **THEN** that run's reading position is not saved, and the next run reads the same pull requests again
+
+#### Scenario: The reading position handed over is invalid
+
+- **WHEN** the first job hands over a reading position with a time in the future, more than the 100 pull requests
+  that Igor keeps, or
+  text where a time or a number belongs
+- **THEN** nothing is saved, and the run fails
+
+#### Scenario: Reconciliation is asked to write its reading position to a file
+
+- **WHEN** `igor reconcile` runs with that option
+- **THEN** the file holds the new reading position, and the state branch is not written
+
 ## MODIFIED Requirements
 
 ### Requirement: `init` names what it leaves undone

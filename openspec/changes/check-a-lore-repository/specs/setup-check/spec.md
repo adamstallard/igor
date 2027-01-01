@@ -113,7 +113,8 @@ whether from everyone with write access or only from administrators.
 - **WHEN** the default branch requires a pull request before merging, and administrators may push past
   that rule, as with `enforce_admins` off in classic branch protection, or with the
   administrator, maintain or write role in a ruleset's bypass list, since a bypass for the maintain or
-  write role also covers administrators
+  write role also covers administrators. Administrators are those of the repository, its organization and
+  its enterprise
 - **AND** not everyone with write access can push past that rule, and administrators' pushes
   are not refused by another protection, such as a ruleset that restricts updates to the branch and that
   administrators may not bypass

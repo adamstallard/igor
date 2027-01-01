@@ -193,17 +193,17 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    access.
 
    **Igor's code never gets the key.** The workflow runs Igor, and the npm packages Igor needs, in
-   one job, with the token that GitHub gives each run. A second job, which runs none of that code,
-   holds the key and pushes only changes under `entries/` and `rejected/`. Two risks remain:
+   one job, with a GitHub token that can only read. A second job, which runs none of that code, holds
+   the key. It pushes the changes that the first job made under `entries/` and `rejected/`, and saves
+   which pull requests Igor has read. Two risks remain:
 
    - If Igor or one of those packages is compromised, it can still write what it likes into your
-     lore. With GitHub's token it can also merge an open pull request, and push to any branch that
-     no rule protects.
+     lore, and mark pull requests as read that it never handled, so that the lore in them never fires.
    - Whoever can merge a change to a workflow file into `main` can use the key, so review those changes
      with care.
 
    A push with the key starts the workflow once more, unlike a push with GitHub's token. That
-   second run finds nothing to reconcile and stops.
+   second run finds no lore to change, so it pushes nothing more to `main`.
 
 5. **Run `igor doctor`**, which checks the setup these steps made and changes nothing.
 
