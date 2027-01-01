@@ -10,16 +10,21 @@ import {
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
 import {
+  CONFLICT_MARKER,
   carried,
-  sameBlob,
+  isObject,
   showName,
+  unreadableIn,
   withTree,
   type BaseChange,
   type ChangedFile,
   type MergeState,
+  type Side,
+  type Stored,
   type TreeProvider,
   type WorkingTree,
 } from './worktree.js'
+import { everyPath, type PathList } from './post.js'
 import { appendRecord, STATE_BRANCH, writeState } from './state.js'
 
 /**
@@ -140,6 +145,11 @@ export interface ExecutionResult {
    */
   limitEnvelope?: WorkerOutput
   reason: string
+  /**
+   * Set only where `reason` names paths: the same text with each list of them written by `list`.
+   * `reason` can name more paths than a comment can hold, so a handoff uses this instead.
+   */
+  reasonWith?: (list: PathList) => string
 }
 
 export function permits(role: Role, action: Action): boolean {
@@ -301,6 +311,14 @@ export function conflictPrompt(
     'Where a conflicted file has no markers because one side deleted what the other edited, the',
     'copy left on disk is the side that survived the delete — keep it to take that side, or delete',
     'it to take the deletion.',
+    'Other conflicted paths can have no markers. A file that each side renamed is on disk under',
+    'both names: delete the one you do not want, and if you delete the name the base gave it,',
+    'declare that deletion as you would any base change you undo. Resolve any markers in the one you',
+    'keep. If one side turned a file into a link or a directory, git puts the other side\'s version',
+    'beside it under a made-up name such as `a~HEAD`: keep what you want at the original name and',
+    'delete the made-up one. Any other path without markers, such as a binary file, a symbolic link',
+    'or a submodule, is as the merge left it. If you leave such a path as it is, or leave a made-up',
+    'name on disk, nothing is published and a person is asked to resolve it.',
   ].join('\n')
 }
 
@@ -1257,17 +1275,11 @@ export interface ExecuteOptions {
 }
 
 /**
- * The markers that carry a label — the two ends of a hunk, and diff3's base. Each is followed
- * by a ref name, so it does not occur in ordinary source, and every file is read for it.
+ * The markers that are also prose: seven equals signs alone on a line are a heading rule, and eight
+ * `>` can start a line quoted in a mail. So Igor looks for them only in files that git reported
+ * unmerged, where a marker is the likelier reading.
  */
-const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
-
-/**
- * The separator, which is the one marker that is also prose: seven equals signs alone on a
- * line is a heading rule. Read only in files git itself reported unmerged, where it cannot
- * plausibly be anything else.
- */
-const SEPARATOR_MARKER = /^={7}$/m
+const PROSE_MARKER = /^(?:={7}$|>{8} )/m
 
 /**
  * The file a worker writes its revert declarations to, in the run's outbox: a directory outside
@@ -1338,11 +1350,11 @@ export interface Undone {
  */
 export function undone(
   baseChanges: readonly BaseChange[],
-  files: readonly { path: string; content: string }[],
+  files: readonly ({ path: string } & Stored)[],
   deletions: readonly string[],
   declared: readonly Declaration[],
 ): Undone[] {
-  const written = new Map(files.map((f) => [f.path, f.content]))
+  const written = new Map(files.map((f) => [f.path, f]))
   const removed = new Set(deletions)
   const out: Undone[] = []
   for (const change of baseChanges) {
@@ -1350,15 +1362,16 @@ export function undone(
     // paths as strings. Such a path is checked on head's copy alone, which needs no name. A
     // resolution that changed one never reaches `undone`: the run stops on it first.
     const named = change.rawName === undefined
-    // Skip a change of mode alone: the same blob at the merge base and on the base. Nothing here
-    // reads modes, so counted as a content change it would treat every resolution that leaves
-    // the file alone as a revert, and refuse it.
-    if (change.before !== undefined && change.before === change.after) continue
-    // What publishes at this path comes from one of two places. `content` is the resolution's
-    // own text, where it writes the path. `blob` is head's copy, which publishes only where the
-    // resolution neither writes nor deletes the path. Both undefined means nothing publishes.
-    const content = named ? written.get(change.path) : undefined
-    const blob = content !== undefined || (named && removed.has(change.path)) ? undefined : change.head
+    const isLink = (side: Side): boolean => change.links?.includes(side) === true
+    // Skip a change of the executable bit alone: the same kind and blob at the merge base and on
+    // the base. Nothing here reads that bit, so without this skip every resolution that leaves the
+    // file alone would count as undoing the change, and be refused.
+    if (change.before !== undefined && change.before === change.after && isLink('before') === isLink('after')) continue
+    // What publishes at this path comes from one of two places. `own` is what the resolution
+    // writes there. `kept` is head's copy, which publishes only where the resolution neither
+    // writes nor deletes the path. Both undefined means nothing publishes.
+    const own = named ? written.get(change.path) : undefined
+    const kept = own !== undefined || (named && removed.has(change.path)) ? undefined : change.head
     // The base's change is undone in a different way for each kind of change:
     // - the base deleted the path: undone if anything publishes there, whatever it holds;
     // - the base added it: undone if nothing publishes there;
@@ -1368,12 +1381,12 @@ export function undone(
     // invites, publishes content that matches nothing, and the deletion would be undone silently.
     const restored =
       change.after === undefined
-        ? content !== undefined || blob !== undefined
+        ? own !== undefined || kept !== undefined
         : change.before === undefined
-          ? content === undefined && blob === undefined
-          : content !== undefined
-            ? sameBlob(content, change.before)
-            : blob === change.before
+          ? own === undefined && kept === undefined
+          : own !== undefined
+            ? isObject(own, change.before) && (own.link !== undefined) === isLink('before')
+            : kept === change.before && isLink('head') === isLink('before')
     if (!restored) continue
     const discards = change.after === undefined ? 'deleted' : change.after
     out.push({
@@ -1634,6 +1647,7 @@ export async function execute(
     const asksAWorker = merge === undefined || merge.conflicts.length > 0
     let worker: WorkerOutput = {}
     try {
+      await tree.beforeWorker?.()
       if (asksAWorker) {
         const env = await workerEnv(options.seatToken, process.env, options.seat)
         credential = credentialFingerprint(env)
@@ -1749,11 +1763,13 @@ export async function execute(
       }
     }
 
-    if (changed.length === 0) {
+    if (changed.length === 0 || (status === 'held' && changed.every((c) => c.kind === 'unreadable'))) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
-      // and the two owe opposite messages. Asked only of a run that produced nothing: an
-      // envelope can carry a limit the run then retried past, and work that reached the tree
-      // must be published rather than thrown away over it.
+      // and the two owe opposite messages. Look for a limit only where no change could be
+      // published: the worker's result can name a limit that the worker then retried past, and
+      // work that reached the tree must be published rather than thrown away over it. A lost
+      // claim with a path Igor could not read goes on to the refusal below, whose message names
+      // the path.
       const limit = usageLimit(worker)
       if (limit !== undefined) {
         return {
@@ -1769,6 +1785,9 @@ export async function execute(
           reason: outOfCapacity(limit.resetsAt),
         }
       }
+    }
+
+    if (changed.length === 0) {
       if (artifact !== undefined) {
         // A conflicted merge leaves its own files staged, so an empty tree here means they
         // were thrown away — `git merge --abort`, most likely. Calling that already up to
@@ -1810,6 +1829,16 @@ export async function execute(
       }
     }
 
+    // Each refusal below that can come first for another reason names the unreadable paths too,
+    // so that the person who fixes that reason also learns of them.
+    const unreadable = changed.some((c) => c.kind === 'unreadable')
+    const andUnreadable = (list: PathList) => (unreadable ? `. Also, ${unreadableIn(changed, list)}` : '')
+    const because = (write: (list: PathList) => string) => ({ reason: write(everyPath), reasonWith: write })
+    // `refused` where there is an unreadable path and the claim was lost, so the caller leaves
+    // a message naming the path for whoever took the item, instead of a handoff.
+    const unpublished =
+      unreadable && status === 'lost' ? ('refused' as const) : ('failed' as const)
+
     // A draft pull request is preferred over a ready one wherever the role allows both, an order
     // `allow` does not express: the task-execution spec admits only reversible artifacts by
     // default, and a draft announces nothing as ready and cannot be merged by accident. `allow`
@@ -1831,7 +1860,11 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason: `the work is done but ${role.name} may not open a pull request, so nothing was published`,
+        ...because(
+          (list) =>
+            `the work is done but ${role.name} may not open a pull request, so nothing was published` +
+            andUnreadable(list),
+        ),
       }
     }
 
@@ -1843,16 +1876,37 @@ export async function execute(
     const unnameable = changed.flatMap((c) => (c.rawName === undefined ? [] : [`\`${showName(c)}\``]))
     if (unnameable.length > 0) {
       return {
-        outcome: 'failed' as const,
+        outcome: unpublished,
         changed,
         refusals,
         transcript,
         ...kept,
         ...cured(),
-        reason:
-          `${unnameable.join(', ')} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
-          'that are not text, and an artifact can only publish at a path that is, ' +
-          'so nothing was published',
+        ...because(
+          (list) =>
+            `${list(unnameable)} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
+            'that are not text, and an artifact can only publish at a path that is, ' +
+            'so nothing was published' +
+            andUnreadable(list),
+        ),
+      }
+    }
+
+    // Stop on any path Igor could not read, whoever holds the claim. Git reports a rename as a
+    // removal and an unrelated addition, so publishing the rest could publish a removal whose
+    // other half is the path left out.
+    if (unreadable) {
+      return {
+        outcome: unpublished,
+        changed,
+        refusals,
+        transcript,
+        ...kept,
+        ...cured(),
+        ...because(
+          (list) =>
+            `${unreadableIn(changed, list)}, and an artifact would be incomplete without that, so nothing was published`,
+        ),
       }
     }
 
@@ -1861,12 +1915,19 @@ export async function execute(
     // Both lists cannot come out empty: `carried` drops a deletion only where a file is written
     // at the same path, and an empty `changed` has already returned above.
     const { written, removed: deletions } = carried(changed)
-    const files = written.map((c) => ({
+    const files = written.map((c): { path: string } & Stored => ({
       path: c.path,
-      content: c.content,
-      // Sent on both paths: each lays these files over a tree that may already hold them, and
-      // a file sent without it loses the executable bit it has there.
-      ...(c.executable === true ? { executable: true } : {}),
+      ...(c.link !== undefined
+        ? { link: c.link }
+        : c.submodule !== undefined
+          ? { submodule: c.submodule }
+          : {
+              content: c.content,
+              // Sent for a new pull request and for a resolution: each lays these files over a
+              // tree that may already hold them, and a file sent without it loses the executable
+              // bit it has there.
+              ...(c.executable === true ? { executable: true } : {}),
+            }),
     }))
 
     // The resolution goes on the branch that exists, with both sides as parents. A one-parent
@@ -1881,18 +1942,24 @@ export async function execute(
       // Every marker, not just the opening one: a worker that edits the top of a hunk and stops
       // leaves `=======` and `>>>>>>>` behind, which is the ordinary way this goes wrong.
       //
-      // Every file for the labelled markers, not only the ones git reported unmerged. That list
-      // is taken before the worker runs, so a file the worker creates — a function moved out of
-      // the hunk, a note it wrote to itself — is on no list, and scoping to the list lets markers
-      // through in exactly the file most likely to have been written carelessly. `=======` alone
-      // is looked for only in the listed files, where it cannot be a heading rule.
+      // `<<<<<<<` and `>>>>>>>` are searched for in every file, not only the ones git reported
+      // unmerged. That list is taken before the worker runs, so a file the worker creates — a
+      // function moved out of the hunk, a note it wrote to itself — is on no list, and scoping to
+      // the list lets markers through in exactly the file most likely to have been written
+      // carelessly. `=======` alone
+      // is searched for only in the listed files, since in any other it is more likely the line
+      // under a Markdown heading.
+      //
+      // A file that is not text is searched too, because git writes markers into any file it does
+      // not take to be binary, whatever its encoding. The markers are ASCII, so latin1, which
+      // decodes any bytes, finds them. A link and a submodule can hold none.
       const conflicted = new Set(merge.conflicts)
       const unresolved = files
-        .filter(
-          (f) =>
-            CONFLICT_MARKER.test(f.content) ||
-            (conflicted.has(f.path) && SEPARATOR_MARKER.test(f.content)),
-        )
+        .filter((f) => {
+          if (f.content === undefined) return false
+          const text = typeof f.content === 'string' ? f.content : f.content.toString('latin1')
+          return CONFLICT_MARKER.test(text) || (conflicted.has(f.path) && PROSE_MARKER.test(text))
+        })
         .map((f) => f.path)
       if (unresolved.length > 0) {
         return {

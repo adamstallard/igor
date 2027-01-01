@@ -8,6 +8,7 @@
  */
 
 import type { Accounts } from './signals.js'
+import type { Stored } from './worktree.js'
 
 /**
  * Whether an artifact still merges into its base.
@@ -244,7 +245,7 @@ export interface ArtifactRequest {
   baseSha?: string
   title: string
   body: string
-  files: { path: string; content: string; executable?: boolean }[]
+  files: ({ path: string } & Stored)[]
   /**
    * Paths the work removed. Left out, the artifact looks complete to a reviewer and is not —
    * a refactor still carrying the module it removes, a rename with the file in two places.
@@ -285,7 +286,7 @@ export interface ResolutionRequest {
   branch: string
   /** The artifact's head, then the base it takes in. Order is the commit's parent order. */
   parents: readonly [string, string]
-  files: { path: string; content: string; executable?: boolean }[]
+  files: ({ path: string } & Stored)[]
   /**
    * Paths the merge removed. Carried rather than dropped, because this commit names the base
    * as a parent: a deletion left out of it is not a gap in the artifact, it is a revert of the
