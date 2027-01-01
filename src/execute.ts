@@ -1771,12 +1771,19 @@ export async function execute(
     }
 
     if (changed.length === 0 || (status === 'held' && changed.every((c) => c.kind === 'unreadable'))) {
-      // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
-      // and the two owe opposite messages. Look for a limit only where no change could be
-      // published: the worker's result can name a limit that the worker then retried past, and
-      // work that reached the tree must be published rather than thrown away over it. A lost
-      // claim with a path Igor could not read goes on to the refusal below, whose message names
-      // the path.
+      // A worker whose account (its seat) hit a usage limit leaves no changes, like one that looked
+      // and found nothing to do. The handoff must say which it was: the first is tried again once the
+      // limit resets. Look for a limit only here, where no change could be published. A worker's
+      // result can name a limit that the worker then retried past, and its work must not be thrown
+      // away over that.
+      //
+      // Where `status` is `lost` and a path could not be read, this is skipped: a refusal below
+      // names the path for whoever took the item.
+      //
+      // Don't skip this check where the run is resolving a conflict. A worker that keeps the
+      // artifact's own files leaves no changes, but so can one that the limit stopped at once: where
+      // one side renamed a file and the other deleted it, git leaves the file on disk as the
+      // artifact has it, with no conflict markers.
       const limit = usageLimit(worker)
       if (limit !== undefined) {
         return {

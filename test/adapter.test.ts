@@ -365,5 +365,11 @@ describe('a publish that changes a workflow', () => {
         files: [{ path: '.github/workflows/ci.yml', content: 'x' }], deletions: [],
       }),
     ).rejects.toThrow(/Workflows write/)
+    await expect(
+      host.resolve({
+        repo: 'o/r', branch: 'b', parents: ['abc', 'def'], message: 'm',
+        files: [], deletions: ['.github/workflows/ci.yml'],
+      }),
+    ).rejects.toThrow(/Workflows write/)
   })
 })
