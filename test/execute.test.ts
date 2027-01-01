@@ -17,7 +17,7 @@ import type {
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
-  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage, TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt, describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading, type ExecutionResult, type Progress, type WorkerEvent, type WorkerOutput, type WorkerRunner,
+  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage, TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt, describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading, type ExecutionResult, type Progress, type RunSpend, type WorkerEvent, type WorkerOutput, type WorkerRunner,
 } from '../src/execute.js'
 import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity.js'
 import { chooseSeat, fingerprintToken } from '../src/budget.js'
@@ -782,10 +782,10 @@ describe('a run whose worker the model never answered is marked so', () => {
 
   it('tells the caller as soon as such a worker returns, and not of one the model answered', async () => {
     let told = 0
-    const onUnanswered = () => void (told += 1)
-    await run({}, { worker: async () => OFFLINE, onUnanswered })
+    const onSpend = (spend: RunSpend) => void (told += spend.unanswered === true ? 1 : 0)
+    await run({}, { worker: async () => OFFLINE, onSpend })
     expect(told).toBe(1)
-    await run({}, { worker: async () => ({ result: 'Fixed it.', total_cost_usd: 0.02 }), onUnanswered })
+    await run({}, { worker: async () => ({ result: 'Fixed it.', total_cost_usd: 0.02 }), onSpend })
     expect(told).toBe(1)
   })
 })
@@ -1659,6 +1659,51 @@ emit({ type: 'result', result: 'Looked, found nothing to change.', total_cost_us
     const record = ledger.records[0] ?? {}
     expect('costUsd' in record).toBe(false)
     expect(record['usage']).toEqual({ assistantTurns: 1, cacheReadTokensPeak: 2048 })
+  })
+})
+
+describe('a result that a crashed worker sent with its cost zeroed', () => {
+  const ANSWER = `emit({ type: 'assistant', message: { content: [{ type: 'text' }], usage: { cache_read_input_tokens: 2048 } } })`
+  const PRICED = `emit({ type: 'result', result: 'Fixed.', total_cost_usd: 0.42, modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 5, costUSD: 0.42 } } })`
+  const zeroed = (usage: string) =>
+    `emit({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'crashed', total_cost_usd: 0, modelUsage: ${usage} })`
+
+  // @scenario seat-budget: A zeroed last result keeps the cost an earlier one reported
+  it.each(['{}', "{ 'claude-x': { inputTokens: 0, outputTokens: 0, costUSD: 0 } }"])(
+    'keeps the cost and models of the result before it, and its own error: %s',
+    async (usage) => {
+      const result = await reportingWorker(`${ANSWER}\n${PRICED}\n${zeroed(usage)}\n${zeroed(usage)}\nprocess.exitCode = 1`)
+      expect(result).toMatchObject({ outcome: 'failed', costUsd: 0.42, models: [{ model: 'claude-x', costUsd: 0.42 }] })
+      expect(result.reason).toContain('crashed')
+    },
+  )
+
+  it('takes the last result that reports a cost, since each is a running total', async () => {
+    const result = await reportingWorker(
+      `${ANSWER}\n${PRICED}\nemit({ type: 'result', result: 'More.', total_cost_usd: 0.5, modelUsage: { 'claude-x': { inputTokens: 12, outputTokens: 6, costUSD: 0.5 } } })`,
+    )
+    expect(result).toMatchObject({ costUsd: 0.5, models: [{ inputTokens: 12 }] })
+  })
+
+  // @scenario seat-budget: A run whose only cost is zeroed is recorded with no cost
+  it('records no cost, and not a free run, where no result reported one', async () => {
+    const result = await reportingWorker(`${ANSWER}\n${zeroed('{}')}\nprocess.exitCode = 1`)
+    expect(result.costUsd).toBeUndefined()
+    expect(result.usage).toEqual({ assistantTurns: 1, cacheReadTokensPeak: 2048 })
+    const zeroModels = await reportingWorker(`${ANSWER}\n${zeroed("{ 'claude-x': { inputTokens: 0, costUSD: 0 } }")}\nprocess.exitCode = 1`)
+    expect(zeroModels).not.toHaveProperty('models')
+  })
+
+  it('keeps a cost of zero where the model never answered, since such a run was free', async () => {
+    const result = await reportingWorker(`${zeroed('{}')}\nprocess.exitCode = 1`)
+    expect(result).toMatchObject({ costUsd: 0, unanswered: true })
+  })
+
+  it('keeps a cost of zero where the tokens say the model is free', async () => {
+    const result = await reportingWorker(
+      `${ANSWER}\nemit({ type: 'result', result: 'Done.', total_cost_usd: 0, modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 5, costUSD: 0 } } })`,
+    )
+    expect(result.costUsd).toBe(0)
   })
 })
 

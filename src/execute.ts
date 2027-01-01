@@ -330,6 +330,9 @@ export function conflictPrompt(
   ].join('\n')
 }
 
+/** The fields of `ExecutionResult` that `execute` knows once the worker returns: what the run spent, whether the model answered, and why it stopped. */
+export type RunSpend = Pick<ExecutionResult, 'costUsd' | 'usage' | 'models' | 'unanswered' | 'stopReason'>
+
 export interface WorkerOutput {
   result?: string
   /** Null, not merely absent, on a run the envelope declines to price. */
@@ -364,6 +367,26 @@ export interface ModelSpend {
   cacheReadTokens: number
   cacheCreationTokens: number
   costUsd: number
+}
+
+/** Whether the envelope reports a cost above zero or any tokens. An envelope that Claude Code sends after a crash may report both as zero. */
+const reportsSpend = (output: WorkerOutput): boolean =>
+  Number(output.total_cost_usd) > 0 ||
+  spendByModel(output.modelUsage).some((m) => m.inputTokens + m.outputTokens + m.cacheReadTokens + m.cacheCreationTokens > 0)
+
+/**
+ * The newest `result` event. Where its cost and token counts are zero or missing, it gets the cost and
+ * per-model usage of `before`, the result kept so far. A cost and a usage are running totals, so a
+ * newer result where both are zero or missing has lost them.
+ */
+function withSpendKept(before: WorkerOutput | undefined, newest: WorkerOutput): WorkerOutput {
+  if (before === undefined || reportsSpend(newest) || !reportsSpend(before)) return newest
+  const { total_cost_usd, modelUsage } = before
+  return {
+    ...newest,
+    ...(total_cost_usd === undefined ? {} : { total_cost_usd }),
+    ...(modelUsage === undefined ? {} : { modelUsage }),
+  }
 }
 
 /** Tolerant by design: an unfamiliar shape records nothing rather than failing a finished run. */
@@ -1323,7 +1346,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         if (typeof event !== 'object' || event === null) return
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
-        if (event.type === 'result') final = event
+        if (event.type === 'result') final = withSpendKept(final, event)
         if (event.type === 'rate_limit_event') onRateLimit?.(event, new Date().toISOString())
         onEvent?.(event)
       }
@@ -1553,11 +1576,11 @@ export interface ExecuteOptions {
   checkpointMs?: number
   onPublish?: () => void
   /**
-   * Called as soon as the worker returns, where the model never answered it. The caller cannot tell
-   * from the worker's output, because the stream of events shows it too. If `execute` then throws, no
-   * result carries `unanswered`.
+   * Called as soon as the worker returns, with what the run spent. The worker's output
+   * alone does not show it, because part of it is counted from the stream of events. If `execute` then throws,
+   * it returns no `ExecutionResult` to carry the spend.
    */
-  onUnanswered?: () => void
+  onSpend?: (spend: RunSpend) => void
   /**
    * Called with what the worker left in the tree as soon as it is read, before anything is
    * published. A publish that throws leaves `execute` with no result, so without this the
@@ -1834,15 +1857,18 @@ export async function execute(
     const unanswered = (output: WorkerOutput): boolean =>
       observed.assistantTurns === 0 && spendByModel(output.modelUsage).length === 0 && !(Number(output.total_cost_usd) > 0)
     /**
-     * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
-     * counted from the stream stands in.
+     * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and `usage` holds
+     * the turns and tokens counted from the stream. A cost of zero counts as not reported where the
+     * model answered and the envelope's token counts are zero too: Claude Code may send such an
+     * envelope after a crash.
      */
-    const spend = (output: WorkerOutput = {}) => {
-      const models = spendByModel(output.modelUsage)
+    const spend = (output: WorkerOutput = {}): RunSpend => {
       // Anything but a finite number counts as no cost reported. The envelope arrives
       // unvalidated, and a cost the record's arithmetic does not expect loses the whole record.
       const raw = output.total_cost_usd
-      const cost = typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
+      const zeroed = raw === 0 && observed.assistantTurns > 0 && !reportsSpend(output)
+      const cost = typeof raw === 'number' && Number.isFinite(raw) && !zeroed ? raw : undefined
+      const models = zeroed ? [] : spendByModel(output.modelUsage)
       return {
         ...(cost === undefined
           ? { costUsd: undefined, usage: { ...observed } }
@@ -2006,7 +2032,7 @@ export async function execute(
           },
           signal: stop.signal,
         })
-        if (unanswered(worker)) options.onUnanswered?.()
+        options.onSpend?.(spend(worker))
       }
     } catch (error) {
       // A worker killed by a stop, whether a person's or a condition's, has not failed.

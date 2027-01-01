@@ -487,6 +487,24 @@ describe('a claim held through a failure that is not the item\'s', () => {
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
   })
 
+  // @scenario seat-budget: A run whose only cost is zeroed is recorded with no cost
+  it('records no cost where the publish threw after a worker whose cost a crash zeroed', async () => {
+    const { d } = deps({
+      changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      produceThrows: true,
+    })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async (input) => {
+        input.onEvent?.({ type: 'assistant', message: { content: [{ type: 'text' }], usage: { cache_read_input_tokens: 9 } } } as never)
+        return { result: 'crashed', is_error: true, total_cost_usd: 0, modelUsage: {} }
+      },
+    })
+
+    expect(r.outcome).toBe('handed-off')
+    expect(r.execution).toMatchObject({ costUsd: undefined, usage: { assistantTurns: 1, cacheReadTokensPeak: 9 } })
+  })
+
   it('keeps the worker\'s reading of its seat where the publish threw after it', async () => {
     const { d } = deps({
       changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],

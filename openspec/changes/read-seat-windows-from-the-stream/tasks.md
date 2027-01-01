@@ -428,11 +428,9 @@
       second, systemd gives the directory mode `0755`. Where the container image exists (#192,
       `deploy-image`), have its `Dockerfile` create `/var/lib/igor` with mode `0711`, owned by the
       user Igor runs as, and have `deploy/docker-compose.yml` set `STATE_DIRECTORY=/var/lib/igor`.
-      #175's task 8.3 keeps that `STATE_DIRECTORY` value and owns the compose setting from then on. Mode `0711` lets every
-      other user pass through the directory but not list it. #175 needs the directory
-      open to passing and closed to listing: its worker users
-      reach their own trees below the directory, and its `igor serve` refuses to start where a
-      worker user can list the directory.
+      #175's task 8.3 keeps that `STATE_DIRECTORY` value and owns the compose setting from then on. Mode `0711` stops
+      other users from listing the directory. It still lets them pass through it, which none needs, because
+      #175 keeps its worker users' trees elsewhere. So #175's task 8.2 tightens the unit's mode to `0700`.
       Tests: both directories are in `<state dir>/probes/<role>` and neither is under the system's temporary directory; a start leaves the probe directories of a live process alone, of its own role or another; both are gone after the probe exits, and a start removes ones a crash
       left; an ancestor that is group-writable, one that is world-writable with the sticky bit as
       `/tmp` is, one owned by another user, and one holding a `CLAUDE.md` each refuse the probe;
@@ -534,6 +532,18 @@
       stated, as #74 requires, marked approximate where either hour is a crossing. Tests: the scenarios of *A handoff for a window the
       line shut states its crossing, marked approximate*, and a seat shut in both windows where
       one window's crossing is later than the other's reset
+
+- [x] 7.12 *A cost that a crash zeroed is taken from an earlier result* and *An answered run is not
+      recorded as free*: in `claudeWorker`'s `consume`
+      (`src/execute.ts`), where a result's cost and token counts are all zero, fill in the cost and
+      per-model usage from the last result before it whose cost or token counts are above zero.
+      In `spend`, record no cost for a run in which the model answered and no result has a cost or token count above zero.
+      The first change puts a crashed run's cost back into its role's share of the seat, which
+      `budget_share` limits. The second leaves that share as it was, since a cost of 0 and no cost both add nothing to
+      it, but the record no longer says that the run was free.
+      Claude Code's documentation says the cost fields of a crashed session's last result may be zeroed: [*Recover totals after a session
+      crash*](https://code.claude.com/docs/en/agent-sdk/cost-tracking#recover-totals-after-a-session-crash),
+      read on 2027-01-01.
 
 ## 8. Window length and schedule
 
@@ -732,6 +742,10 @@ in `openspec/specs/stuck-conditions/spec.md`.
       that takes no role is a person's*, the requirement this change modifies. On main, *On
       GitHub, every call an Igor makes acts as its App* lists no commands, so a block there would
       state the list in two requirements
+- [ ] 16.1a If the change in pull request #189 has not archived yet, cut the last sentence of this
+      change's requirement *A cost that a crash zeroed is taken from an earlier result*. That sentence names
+      *The last result describes how a run ended*, which the specs in force would not hold yet. Then ask on
+      #189 to add an exception to its requirement, for a cost and per-model usage that a crash zeroed
 - [ ] 16.2 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios
