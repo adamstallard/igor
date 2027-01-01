@@ -6,6 +6,7 @@ import { parse as parseYaml } from 'yaml'
 import { parseOrgBudget, type OrgBudget } from './budget.js'
 import { CONDITION_DEFAULTS, COUNTED_NOT_GRADED, type ConditionSettings } from './conditions.js'
 import { keyCheck } from './keys.js'
+import { quoted, sourceProblem } from './source.js'
 
 export const DEFAULT_CONFIG_FILENAME = 'igor.config.yaml'
 export const EXAMPLE_CONFIG_FILENAME = 'igor.config.example.yaml'
@@ -22,6 +23,12 @@ export interface Config {
    * without a network call; looked up when absent.
    */
   publicStore?: boolean
+  /**
+   * Sources on hosts Igor cannot ask, declared public, each as a provenance item's `source` is
+   * written. Never a `github:` one: Igor asks GitHub, and a declaration would outlive the day
+   * the repository was made private.
+   */
+  publicSources?: string[]
   /** Seats and pools an Igor may spend from. Absent means budget is not being enforced. */
   budget: OrgBudget
   /**
@@ -37,7 +44,7 @@ export class ConfigError extends Error {}
 const refuseUnknownKeys = keyCheck(ConfigError)
 
 /** Every key this file may name. Anything else is refused by name — see `keyCheck`. */
-const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'budget', 'conditions']
+const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'budget', 'conditions', 'publicSources']
 
 const CONDITION_KEYS = ['threshold', 'cooldown_minutes', 'max_cooldown_minutes']
 
@@ -89,6 +96,25 @@ function requireStringArray(value: unknown, field: string): string[] {
     throw new ConfigError(`${field} must be a list of names`)
   }
   return value as string[]
+}
+
+function parsePublicSources(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    throw new ConfigError('publicSources must be a list of sources, such as jira:ACME')
+  }
+  return raw.map((value: unknown, i) => {
+    const named = typeof value === 'string' ? quoted(value) : `an entry, number ${i + 1}, that is not text`
+    if (typeof value === 'string' && value.startsWith('github:')) {
+      throw new ConfigError(
+        `publicSources lists ${named}, and a GitHub repository cannot be declared public: Igor asks ` +
+          `GitHub each time, so drop it from the list`,
+      )
+    }
+    // The rule a provenance item's `source` is held to. A value it refuses could match no item.
+    const problem = sourceProblem(value)
+    if (problem !== undefined) throw new ConfigError(`publicSources lists ${named}: a source ${problem}`)
+    return value as string
+  })
 }
 
 /**
@@ -224,6 +250,8 @@ export function resolveConfig(raw: unknown, configDir: string): Config {
     throw new ConfigError('publicStore must be true or false')
   }
 
+  const publicSources = data['publicSources']
+
   return {
     destination,
     budget: parseOrgBudget(data['budget']),
@@ -231,6 +259,7 @@ export function resolveConfig(raw: unknown, configDir: string): Config {
     reviewers: requireStringArray(data['reviewers'], 'reviewers'),
     experts: requireStringArray(data['experts'], 'experts'),
     ...(publicStore === undefined ? {} : { publicStore }),
+    ...(publicSources === undefined ? {} : { publicSources: parsePublicSources(publicSources) }),
   }
 }
 

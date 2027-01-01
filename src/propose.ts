@@ -3,6 +3,7 @@ import type { Config } from './config.js'
 import type { Entry, ProvenanceItem } from './entry.js'
 import { GhError } from './gh.js'
 import { slugFromClaim } from './id.js'
+import { githubRepo, quoted, visible } from './source.js'
 import { ENTRIES_DIR, REJECTED_DIR } from './store.js'
 import {
   assign,
@@ -13,6 +14,7 @@ import {
   isPublic,
   openPullRequest,
   repoFromCheckout,
+  repoVisibility,
   requestReviewers,
   type OpenedPr,
 } from './github.js'
@@ -86,35 +88,95 @@ export function groupByDominant(entries: readonly Entry[]): Map<string, Entry[]>
   return groups
 }
 
-function repoOf(url: string): string | undefined {
-  return url.match(/github\.com\/([^/]+\/[^/]+)/)?.[1]
+/**
+ * Why a source is not known to be public, or undefined where it is.
+ *
+ * A repository that could not be read is never called private: GitHub answers the same for one
+ * the credential cannot see, one that is gone and one that is misspelt.
+ */
+async function notKnownPublic(
+  source: string,
+  publicSources: readonly string[],
+): Promise<string | undefined> {
+  const repo = githubRepo(source)
+  if (repo === undefined) {
+    if (publicSources.includes(source)) return undefined
+    return 'Igor cannot check that host. If the source is public, list it under publicSources in the config'
+  }
+  let visibility: string | undefined
+  try {
+    visibility = await repoVisibility(repo)
+  } catch (error) {
+    if (!(error instanceof GhError)) throw error
+    return `it could not be read, so check its name and what your GitHub login can see (${error.message})`
+  }
+  if (visibility === 'public') return undefined
+  return visibility === undefined ? 'GitHub did not report its visibility' : `GitHub reports it as ${visibility}`
 }
 
 /**
- * A public store must not accumulate knowledge derived from private repositories — the
- * failure is silent and nobody notices it later.
+ * A public store must not accumulate knowledge derived from private places — the failure is
+ * silent and nobody notices it later. Opening the pull request is what publishes an entry, so this
+ * runs before any is opened. One source not known to be public stops every candidate, because they
+ * are proposed together.
+ *
+ * Only an item's `source` is read, never its `url`. An item with no `source` cites nothing,
+ * because validation has already refused a `url` with no `source`.
  */
 export async function checkProvenanceVisibility(
   entries: readonly Entry[],
   storeIsPublic: boolean,
+  publicSources: readonly string[] = [],
 ): Promise<void> {
   if (!storeIsPublic) return
-  const repos = new Set<string>()
-  for (const entry of entries) {
-    for (const item of entry.provenance) {
-      const repo = item.url === undefined ? undefined : repoOf(item.url)
-      if (repo) repos.add(repo)
-    }
+  // GitHub ignores letter case in a name, so a repository spelt two ways is asked about once.
+  // Another host's identifiers may differ by case alone.
+  const sources = new Map<string, string>()
+  for (const { source } of entries.flatMap((entry) => entry.provenance)) {
+    if (source === undefined) continue
+    const key = githubRepo(source) === undefined ? source : source.toLowerCase()
+    if (!sources.has(key)) sources.set(key, source)
   }
-  const offending: string[] = []
-  for (const repo of repos) {
-    if (!(await isPublic(repo))) offending.push(repo)
+  const refused: string[] = []
+  for (const source of sources.values()) {
+    const why = await notKnownPublic(source, publicSources)
+    if (why !== undefined) refused.push(`  ${quoted(source)}: ${why}`)
   }
-  if (offending.length > 0) {
+  if (refused.length > 0) {
     throw new ProposeError(
-      `the destination is public but these entries cite private repositories: ${offending.join(', ')}`,
+      `nothing was proposed: the destination is public, and these sources are not known to be public:\n` +
+        refused.join('\n'),
     )
   }
+}
+
+/** The longest fence GitHub opens a code span for. It prints a longer one as text. */
+const LONGEST_FENCE = 80
+
+/**
+ * A markdown code span, in which an `@name` is plain text and notifies nobody. Only a run of
+ * backticks exactly as long as the fence ends the span, so the fence is the shortest length that no
+ * run in the text has.
+ */
+function codeSpan(value: string): string {
+  const text = visible(value)
+  const runs = new Set([...text.matchAll(/`+/g)].map((run) => run[0].length))
+  let length = 1
+  while (runs.has(length)) length++
+  // Here the text has a run of every length up to the limit, which nobody writes by accident. Each
+  // run is cut to one backtick, which leaves a fence of two free.
+  if (length > LONGEST_FENCE) return codeSpan(text.replace(/`+/g, '`'))
+  const fence = '`'.repeat(length)
+  // Markdown drops one space from each end, which is what lets the text itself start or end with
+  // a backtick.
+  const pad = runs.size > 0 ? ' ' : ''
+  return `${fence}${pad}${text}${pad}${fence}`
+}
+
+function citation(item: ProvenanceItem): string {
+  if (item.url !== undefined) return item.url
+  // "Written by" is only for an item that cites nothing. With a source, the knowledge came from there.
+  return item.source === undefined ? `written by ${item.author}` : codeSpan(item.source)
 }
 
 export function pullRequestBody(entries: readonly Entry[], author: string): string {
@@ -153,7 +215,7 @@ export function pullRequestBody(entries: readonly Entry[], author: string): stri
     }
     lines.push(`**Derived from ${entry.provenance.length} comment(s):**`)
     for (const item of entry.provenance) {
-      lines.push(`- ${item.url ?? `written by ${item.author}`} — ${item.at}`)
+      lines.push(`- ${citation(item)} — ${item.at}`)
     }
     lines.push('')
   }
@@ -295,7 +357,7 @@ export async function propose(
 
   const repo = await repoFromCheckout(config.destination)
   const storeIsPublic = config.publicStore ?? (await isPublic(repo))
-  await checkProvenanceVisibility(entries, storeIsPublic)
+  await checkProvenanceVisibility(entries, storeIsPublic, config.publicSources)
 
   const base = await defaultBranch(repo)
   const baseSha = await branchSha(repo, base)

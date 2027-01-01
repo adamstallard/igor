@@ -51,8 +51,6 @@ lore-review: Merge promotes to active
 lore-review: Merged by someone else
 lore-review: Merged proposal promoted on the next run
 lore-review: Mixed-authorship candidate
-lore-review: Private destination is unrestricted
-lore-review: Private provenance into a public store
 lore-review: Quiet pull request reported
 lore-review: Setup documentation states the consequence
 lore-review: The branch cannot be read while minting

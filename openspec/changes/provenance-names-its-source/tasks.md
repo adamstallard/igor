@@ -32,16 +32,17 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 ## 3. The check
 
-- [ ] 3.1 `checkProvenanceVisibility` in `src/propose.ts` reads `source`; remove `repoOf`. Ask GitHub
+- [x] 3.1 `checkProvenanceVisibility` in `src/propose.ts` reads `source`; remove `repoOf`. Ask GitHub
       once per distinct source. Count a repository as public only where its `visibility` is `public`.
       Tests for *A public destination refuses privately-sourced entries*, *One refused candidate
       stops the whole proposal* and *The visibility check reads each item's source*
-- [ ] 3.2 Catch the `GhError` a failed read raises, and report that source with the others. Tests for
+- [x] 3.2 Catch the `GhError` a failed read raises, and list that source in the same refusal as every other
+      source not known to be public. Tests for
       *A refusal says why a source's visibility is unknown*
-- [ ] 3.3 Add `publicSources` to `CONFIG_KEYS` and `Config` in `src/config.ts`. Tests for
+- [x] 3.3 Add `publicSources` to `CONFIG_KEYS` and `Config` in `src/config.ts`. Tests for
       *Configuration may declare a source public*, including the refusal of a `github:` source, and
       for *A malformed `publicSources` value is refused*
-- [ ] 3.4 `pullRequestBody` in `src/propose.ts` shows a `source` that has no link. Test for *A
+- [x] 3.4 `pullRequestBody` in `src/propose.ts` shows an item's `source` where the item has no `url`. Test for *A
       proposal shows a citation that has no link by its source*
 
 ## 4. Documentation
