@@ -607,6 +607,12 @@ Adds to the `igor doctor` command that `check-a-lore-repository` (#113) builds. 
       ```
 
       An `owner` that `gh api users/<owner>` reports as an organization gets the first finding above
+- [ ] 8.6 When #113's code is merged into this branch, the comment at the top of
+      `templates/reconcile-on-merge.yml` conflicts. Take #113's paragraph on the deploy key, and
+      delete this branch's, which says to add the GitHub Actions actor to the ruleset's bypass list:
+      GitHub refuses that. `README.md` and `src/init.ts` merge without a conflict, and hold
+      #113's deploy-key step after the merge.
+      Open: it waits for #113's code
 
 ## 9. Docs and templates
 
@@ -1204,7 +1210,9 @@ its requirements and adds requirements that except four others. Build each again
 
 - [ ] 13.1 Archive this change only after each of these has archived:
       - #143. This change's `MODIFIED` blocks apply to its in-force text, and to that of #101, which has already archived (proposal, decision 32);
-      - #113, which creates the `setup-check` spec this change's delta adds to;
+      - #113. It creates the `setup-check` spec this change's delta adds to. It also modifies
+        *`init` names what it leaves undone*, and this change's `MODIFIED` block is #113's text with
+        seat files added to the values `init` names;
       - #228 and #175, which the proposal's `Builds on:` lines also name because this change modifies requirements of theirs;
       - #75 and #217, whose text task 13.2 edits;
       - #120 and #137, which #175 archives after; nothing in this change rests on either (proposal, *Impact*).

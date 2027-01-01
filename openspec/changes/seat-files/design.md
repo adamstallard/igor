@@ -502,8 +502,10 @@ request.
 **The lore repository's default branch requires a pull request before merging**, because only a pull
 request's notice reaches the lender before the change lands. `check-a-lore-repository` (#113)
 reports a default branch that accepts direct pushes from people, and a pull-request rule that
-administrators can bypass. Lore setup lets GitHub Actions bypass that rule on purpose, so that
-`reconcile-on-merge.yml` can push after a merge, and #113 checks that this bypass is there.
+administrators can bypass. `reconcile-on-merge.yml` pushes straight to that branch after a merge, so
+lore setup puts deploy keys on that rule's bypass list on purpose, which lets past any deploy key
+that can write to the repository. The README that #113 changes gives the steps for the workflow's
+key, and #113's `igor doctor` checks that the workflow's push is let past.
 
 ### The notice workflow
 
@@ -514,10 +516,12 @@ or edited to change its base branch, it lists the seat files the event changes, 
 deletes, and posts one comment mentioning the owner of each. It mentions an owner again on every
 later push that changes their file. An event that touches no seat file gets no comment.
 
-**It has no `push` trigger**, for two reasons. A push trigger would mention a lender a second time
-for a change Igor also announces. And it would miss what `reconcile-on-merge.yml` commits after a
-merge, which lore setup lets past the pull-request rule: that workflow pushes with its own
-`GITHUB_TOKEN`, for which GitHub starts no workflow.
+**It has no `push` trigger.** Igor itself mentions the lender after a changed or added seat file
+lands, so a push trigger would mention them twice for the same landing. The seat-notice workflow
+therefore says nothing about what `reconcile-on-merge.yml` commits after a merge. That commit goes
+straight to the default branch, and a push there is no pull request event. This holds whether
+`reconcile-on-merge.yml` pushes with its deploy key, whose pushes do start workflows, or with its
+own `GITHUB_TOKEN`, whose pushes do not.
 
 **The trigger has no `paths` filter**, because GitHub's filter can miss a seat file on a large pull
 request. Measured 2026-10-19 (task 10.7) in a scratch repository, with a `pull_request_target` workflow

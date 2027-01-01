@@ -69,16 +69,18 @@ The specs of the changes named above archive before this one's. The code of #175
 13. **A plain token pasted into a pull request is public before Igor can refuse it, and that is
     accepted**. The notice workflow must not read the pull request's head, so
     nothing can catch it there. The lender guide says so (task 9.5).
-14. **The lore repository's default branch requires a pull request before merging**, so the lender is told of a change to their seat file made through a pull
-    request before it lands. `check-a-lore-repository` (#113) reports a default branch that does
-    not require one. GitHub Actions may still push past the rule, so that the reconciliation
-    workflow can commit merged lore. A seat-file change can arrive that way only if a workflow
-    with that bypass writes one. A seat file changed that way reaches the lender only
-    through Igor's notice, the comment Igor posts mentioning the owner once it pulls the change
-    into its lore checkout (decision 26; `lore-pull`, #208). Igor's notice covers a changed or
-    added file (decision 75); one deleted or renamed that way reaches the lender through nothing,
-    since #208 gives those no notice. Where branch protection does not bind administrators, an
-    administrator can push past the rule too, and #113 reports that (decision 76).
+14. **The lore repository's default branch requires a pull request before merging**, so the lender
+    is told of a change to their seat file made through a pull request before it lands.
+    `check-a-lore-repository` (#113) reports a default branch that does not require one. Deploy keys
+    may still push past the rule, so that the reconciliation workflow can use its deploy key to push
+    the commit it makes after a merge (#113). The reconciliation workflow changes no seat file, but
+    anything else that pushes with a deploy key could change one, and that is accepted. A seat file
+    changed by such a push reaches the lender only through Igor's notice, the comment Igor posts
+    mentioning the owner once it pulls the change into its lore checkout (decision 26; `lore-pull`,
+    #208). Igor's notice covers a changed or added file (decision 75); the lender is told nothing of
+    one deleted or renamed by such a push, since #208 gives those no notice. Where branch protection
+    does not bind administrators, an administrator can push past the rule too, and #113 reports that
+    (decision 76).
 15. **An undecryptable seat is passed over where the role has another usable seat**. Under #101 it
     would otherwise stop every role its file lists. This decision states the whole rule for a role
     with no eligible seat, as it and decisions 25, 31 and 33 settle it: the role stops, as #101 says
@@ -123,9 +125,10 @@ The specs of the changes named above archive before this one's. The code of #175
     at their reserve lines, hands off, naming the condition in the handoff**.
     Decision 15 states the whole rule.
 26. **The notice workflow has no `push` trigger; `seat-notice.yml` runs on `pull_request_target`
-    only**. The only notice after a
-    change lands comes from Igor, when it pulls the lore change (`lore-pull`, #208). *Rejected:* a push trigger
-    as well, which would mention a lender twice for one change, and which GitHub does not start for a push made with a workflow's own `GITHUB_TOKEN`, though such a push is the very commit a push trigger was meant to catch.
+    only**. The only notice after a change lands comes from Igor, when it pulls the lore change
+    (`lore-pull`, #208). *Rejected:* a push trigger as well, which would mention a lender twice for
+    one change, and would still miss a change that a workflow pushes to the default branch with its
+    own `GITHUB_TOKEN`, since GitHub starts no run for that.
 27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change's additions to it**. Section 8 of `tasks.md` lists those additions. The rest of this change's code can be built without #113's, but #113 merges before this change does, because this change's docs and condition reports tell people to run `igor doctor`.
 28. **`igor seat add` takes `--lore <owner/repo>`, required outside a clone and inferred inside
     one**. It commits through the GitHub API, inside a clone or outside one, and opens the
@@ -461,8 +464,9 @@ Further answers:
     reports such an edit when `igor doctor` next runs, not when it merges; until then a lender
     whose seat file changes gets Igor's notice after the change lands, but none before. `lore-pull` (#208)
     carries the notice's mention of the removed file's last owner; *The check says whether the notice workflow is the one `igor init`
-    writes* and task 8.2a carry the content check. A third way to change a seat file unnoticed, a `push`
-    workflow committing a seat-file edit under the Actions bypass, stays as decision 14 has it. *Rejected:*
+    writes* and task 8.2a carry the content check. A workflow on the
+    default branch could also push a seat-file edit with the deploy key, with no notice before it lands.
+    That gap is accepted (decision 14). *Rejected:*
     code-owner review on `seats/`, which decision 3 already turned down.
 85. **Release tags are protected and the lender guide pins a version.** A GitHub ruleset limits
     who may push `v*` tags on the repository that publishes `igor-agent`, only a `v*` tag may run

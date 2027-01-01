@@ -1585,8 +1585,8 @@ pull request's notice reaches the lender before the change lands. `igor doctor` 
 
 #### Scenario: A branch that accepts direct pushes is reported
 
-- **WHEN** the lore repository has seat files and its default branch does not require a pull
-  request before merging
+- **WHEN** the lore repository has seat files, and people can push straight to its default
+  branch
 - **THEN** `igor doctor` reports it, by `check-a-lore-repository`'s check of direct pushes
 
 ### Requirement: The seat-notice workflow fails on an unreadable seat file
@@ -1699,7 +1699,8 @@ is stated by *A role's seats are the seats whose files list it*.
 
 #### Scenario: Seat declared and referenced
 
-- **WHEN** a seat file declares an owner and a reserve and lists a role
+- **WHEN** a seat file declares an owner and a reserve and lists a role, and no other seat file lists
+  that role
 - **THEN** that role's spend is accounted against that seat
 - **AND** the seat's owner is identifiable from the seat file alone
 
@@ -1780,4 +1781,5 @@ chose pays with its own token, and that no call is made where the gate names non
 exemption for an organization that declares no seats, with its scenario *An unenforced budget is
 untouched*, because Igor never uses a stored Claude login (proposal, decision 36), and drops *A
 seat naming no token is still a seat*. *A spend nothing can attribute is refused rather than
-recorded as ambient* becomes *…recorded as a stored login*.
+recorded as ambient* becomes *A spend no seat pays for is refused, not recorded as paid by a
+stored login*.
