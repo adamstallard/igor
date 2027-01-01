@@ -1560,8 +1560,10 @@ describe('a seat nothing can read live is judged on its readings and its line', 
     expect(c.seat?.id).toBe('adam')
   })
 
-  // The seat's usage cannot be read live. It is judged on its logged readings against its line, and is not passed over for being unreadable.
+  // The seat's credential has no subscription, so no live read gives its usage. The seat is neither
+  // taken to be unused nor passed over for that: it is judged on its logged readings against its line.
   // @scenario seat-budget: An unreadable seat is not treated as free
+  // @scenario seat-budget: A seat that answers without a window is judged on its readings
   it('does not pass a seat over on the unreadable ground alone', () => {
     const s = seat({ reserve: 0.25 })
     const c = choose(s, [sessionObs(), weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
@@ -1761,6 +1763,33 @@ describe('a seat nothing can read live is judged on its readings and its line', 
     const noToken = await readAllSeats([seat({ id: 'no-token', reserve: 0, tokenEnv: 'NOPE' })], {}, async () => REAL)
     expect(noToken[0]?.error).toMatch(/is not set/)
     expect(noToken[0]?.unmeasured).toBeUndefined()
+  })
+
+  describe('a seat whose readings in the log are below its lines, where the live read fails', () => {
+    const cases: [string, Partial<Seat>, () => Promise<string>, RegExp][] = [
+      // @scenario seat-budget: A missing token is refused, not substituted
+      ['its token variable is unset', { tokenEnv: 'NOPE' }, async () => REAL, /NOPE, which is not set/],
+      // @scenario seat-budget: A missing token is refused, not substituted
+      ['its token variable is empty', { tokenEnv: 'EMPTY' }, async () => REAL, /EMPTY, which is not set/],
+      // @scenario seat-budget: A token source that cannot be read keeps its seat out
+      ['its token file cannot be read', { tokenFile: '/nonexistent/igor-token' }, async () => REAL, /could not be read/],
+      // @scenario seat-budget: A live read that fails keeps its seat out
+      ['`/usage` fails with a token in hand', { tokenEnv: 'SET' }, async () => Promise.reject(new BudgetError('claude exited 1')), /claude exited 1/],
+    ]
+    it.each(cases)('is passed over and reported where %s, and the next seat is used', async (_, names, run, why) => {
+      const bad = seat({ id: 'bad', reserve: 0, ...names })
+      const good = seat({ id: 'good', reserve: 0, tokenEnv: 'GOOD' })
+      const obs = [sessionObs({ seat: 'bad' }), weekObs('bad')]
+      // Where a token is missing, a read made with the ambient login instead would give `bad` a reading.
+      const env = { CLAUDE_CODE_OAUTH_TOKEN: 'ambient', EMPTY: '', SET: 'tok', GOOD: 'good' }
+      const readings = await readAllSeats([bad, good], env, (e) => (e['CLAUDE_CODE_OAUTH_TOKEN'] === 'good' ? Promise.resolve(REAL) : run()))
+      const bounds = boundsForSeats(obs, [], [bad, good], NOW)
+      const c = chooseSeat({ id: 'p', seats: ['bad', 'good'] }, readings, [], { name: 'triage' }, bounds)
+      expect(c.considered[0]).toMatchObject({ seat: 'bad', verdict: 'credential' })
+      expect(c.considered[0]?.why).toMatch(why)
+      expect(c.seat?.id).toBe('good')
+      expect(renderBudget(readings, bounds, [], [], NOW)).toMatch(/^bad +— +credential unreadable, so the seat is passed over/m)
+    })
   })
 
   it('leaves a seat that could be read judged on its reading alone', () => {

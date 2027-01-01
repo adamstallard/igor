@@ -745,7 +745,8 @@ in `openspec/specs/stuck-conditions/spec.md`.
 - [ ] 16.1a If the change in pull request #189 has not archived yet, cut the last sentence of this
       change's requirement *A cost that a crash zeroed is taken from an earlier result*. That sentence names
       *The last result describes how a run ended*, which the specs in force would not hold yet. Then ask on
-      #189 to add an exception to its requirement, for a cost and per-model usage that a crash zeroed
+      #189 to add an exception to its requirement, for a cost and per-model usage that a crash zeroed.
+      If #189's change has archived, cut only the words "in open pull request #189" from that sentence
 - [ ] 16.2 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios

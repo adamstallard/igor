@@ -977,28 +977,48 @@ figure, and neither a usage figure nor a capacity SHALL be configured.
 
 ### Requirement: A seat whose token is missing is reported unreadable
 
-A seat whose named token is not available SHALL be reported unreadable, and no other credential
-SHALL be used in its place. An unreadable seat SHALL be judged on its recorded observations, and
-SHALL NOT keep the other seats from being reported or used.
+A seat whose named token is not available SHALL be passed over, whatever its recorded observations say,
+because a run on it could not start. It SHALL be reported unreadable, saying why the token is not
+available, and no other credential SHALL be used in its place. The other seats SHALL still be reported
+and used.
 
 #### Scenario: A missing token is refused, not substituted
 
-- **WHEN** a seat names a token that is not available
-- **THEN** the seat is reported unreadable
+- **WHEN** a seat names an environment variable for its token, and the variable is unset or empty
+- **THEN** the seat is passed over and reported unreadable, naming the variable
 - **AND** no other credential is used in its place
 
-#### Scenario: An unreadable seat is not treated as free
+#### Scenario: A token source that cannot be read keeps its seat out
 
-- **WHEN** a seat's usage cannot be read
-- **THEN** it is judged on its recorded observations against its line rather than passed over on
-  that ground alone
-- **AND** where it has no unreset observation, it is judged as *A seat with no reading is drawn on
-  only where its line is the whole window* says
+- **WHEN** the place a seat's token is kept cannot be read, and the seat's recorded observations are below
+  its lines
+- **THEN** the seat is passed over and reported unreadable, with the reason
 
 #### Scenario: One unreadable seat does not blind the rest
 
 - **WHEN** one seat of several cannot be read
 - **THEN** the others are still reported and still usable
+
+### Requirement: A seat whose credential yields no window is judged on its recorded observations
+
+Where a seat's token is available, and a live `/usage` read reports no window only because the credential
+has no subscription, the seat SHALL be judged on its recorded observations. Seats usually hold a
+`setup-token` credential, and none of those has a subscription, so a missing window is no sign of a fault. Where a live read fails for
+any other reason, the seat SHALL be passed over, with that reason, because a run on it might not start.
+
+#### Scenario: A seat that answers without a window is judged on its readings
+
+- **WHEN** a seat's credential answers, and has no subscription for `/usage` to report on
+- **THEN** the seat is judged on its recorded observations against its line, and is not passed over for
+  having no live reading
+- **AND** where the windows of all its recorded observations have since reset, it is judged as *A seat with no reading is
+  drawn on only where its line is the whole window* says
+
+#### Scenario: A live read that fails keeps its seat out
+
+- **WHEN** a seat's token is available, `/usage` fails for a reason other than a missing subscription, and
+  the seat's recorded observations are below its lines
+- **THEN** the seat is passed over, with the failure as the reason
 
 ### Requirement: Recorded spend attributes a seat between its roles, and decides no headroom
 
@@ -1309,9 +1329,14 @@ An hour that a handoff marks approximate SHALL read "back around", and an unmark
 **Reason**: It derives what a seat has left from recorded spend where no reading answers. Under
 the moving line a seat is admitted on its reading alone, and recorded spend decides nothing.
 
-**Migration**: Replaced by *A seat's fullness is read from the seat, not supplied by a person* and
-*A seat whose token is missing is reported unreadable*, added by this change. Between them they
-keep every other rule and scenario, and remove `capacity_estimate`, which is no longer a seat key.
+**Migration**: Replaced by three requirements that this change adds: *A seat's fullness is read from the
+seat, not supplied by a person*, *A seat whose token is missing is reported unreadable*, and *A seat whose
+credential yields no window is judged on its recorded observations*. The scenario *An unreadable
+seat is not treated as free* judged every unreadable seat on its observations. The last two of the
+three requirements replace it: a seat whose credential has no subscription is still judged on its
+observations, and every other unreadable seat is now passed over.
+What a seat has left is no longer derived from recorded spend, and `capacity_estimate` is no longer a seat key. Everything else
+in the removed requirement is kept.
 
 ### Requirement: A declared capacity is a starting figure for each window it names
 
@@ -1377,8 +1402,8 @@ stated, not how seats are ordered: a role is still back when its first seat is.
 
 #### Scenario: The later hour is stated for a seat that could not be read
 
-- **WHEN** a seat that no live read reaches at the gate is shut in both windows by readings and
-  refusals recorded earlier
+- **WHEN** a seat whose credential has no subscription, so that no live read gives its usage, is shut in
+  both windows by readings and refusals recorded earlier
 - **THEN** the hour stated for that seat is the later of the two returns
 
 #### Scenario: Both paths answer alike
@@ -1584,13 +1609,14 @@ observation with no recorded spend in its instance SHALL yield none.
 Reporting SHALL show, per seat and window, the newest unreset reading and when it was taken, the
 reserve, the line now and the headroom to it, the reset, and what Igors have spent. A window with
 no unreset reading SHALL be reported as unread, distinct from one at its line or refused. Where a
-seat has no session window, reporting SHALL say so instead of calling the session unread.
+seat has no session window, reporting SHALL say so instead of calling the session unread. For a seat passed
+over as unreadable, reporting SHALL give the reason in place of all these figures.
 
 #### Scenario: Headroom legible per window
 
 - **WHEN** an operator inspects the budget
-- **THEN** each seat's reading, reserve, line, headroom, reset time and Igor spend are shown for
-  every window
+- **THEN** the reading, reserve, line, headroom, reset time and Igor spend of each seat not passed over as
+  unreadable are shown for every window
 - **AND** each reading is shown with its source and the time it was taken
 
 #### Scenario: An unmeasured seat reads as unmeasured

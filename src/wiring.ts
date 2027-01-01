@@ -313,9 +313,9 @@ export async function wire(
         loadLog(read),
         loadObservations(read),
       ])
-      // An unreadable seat is bounded by observation and record rather than skipped, so
-      // nothing further in the cycle mentions the credential. Still worth one line: a seat
-      // read live is judged on the owner's consumption too, and a derived one is not.
+      // Each seat without a live reading gets a warning here, whether its token is missing, the read
+      // failed or its credential has no subscription. A seat of the last kind is still judged, on its
+      // recorded observations, so nothing else in the cycle would say that it has no live reading.
       for (const r of readings) {
         if (r.error !== undefined) out.warn(`seat "${r.seat.id}": ${r.error}`)
       }
