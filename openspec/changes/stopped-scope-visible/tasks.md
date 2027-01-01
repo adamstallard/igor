@@ -3,18 +3,18 @@
 - [x] 0.1 `condition-backoff` is implemented and archived: conditions are rebuilt from the execution
       log, keyed by cure key, with scope, count and next-probe time
 - [ ] 0.2 Build on the code of #171 (`seat-files`), whose branch holds #143's and #228's code too: the
-      read-cleared kind, the seat's line in `igor budget`, seat probes and probe rows. Nothing here
-      waits for #174, #175, #208 or #242: each later change sends the start checks it adds through the
+      read-cleared kind, the seat's line in `igor budget`, seat probes and probe rows. Task 2.4
+      needs #175's code. Nothing else here waits for #174, #175, #208 or #242: each later change sends the start checks it adds through the
       exit path that task 1.3 builds, and tests them itself
-- [ ] 0.3 Archive this change after #143, #171 and #228 and before #208 (`lore-pull`), which modifies
-      *A fix the process does not reread takes effect at a start*
+- [ ] 0.3 Archive this change after #143, #171, #175 and #228, and before #208 (`lore-pull`), which
+      modifies *A fix the process does not reread takes effect at a start*
 
 ## 1. Running on through every condition
 
 - [ ] 1.1 Nothing in `igor serve`'s loop ends the process because a condition is open, whatever
       its scope
-- [ ] 1.2 Each cycle's report names every open condition, as *Each cycle's report names every open
-      condition* requires, a condition that leaves the role working included
+- [ ] 1.2 Each cycle's report names the conditions that *Each cycle's report names this Igor's open
+      conditions* requires, including a condition that does not stop the role
 - [ ] 1.3 One exit path for start checks, in `igor serve` and `igor run`, that later changes' checks use
       too: it logs which check failed and exits 78, or exits 1 where GitHub or the model provider
       did not answer or GitHub refused the App's credential. The checks that exist are config
@@ -71,23 +71,38 @@
 
 - [ ] 2.1 One read of the conditions rebuilt from the execution log, shared by the cycle report, the
       listing and the budget line, as *The reports of open conditions share one read* requires.
-      `recordedConditions` in #171's `src/conditions.ts` keeps a seat's condition whatever token the
-      machine resolves, as the listing needs. `conditionsFrom` drops one whose token the
-      machine cannot read or resolves differently, so the listing cannot use it
+      In
+      #171's `src/conditions.ts`, `recordedConditions` keeps a refused-credential condition whatever
+      token the machine resolves, and the listing uses it. `conditionsFrom` drops one where the
+      machine resolves a different token, for which the condition is closed: the cycle report and the
+      budget line leave that one out. It also drops one where the machine cannot read the token.
+      Where the machine cannot read the token, the condition is still open, so the cycle report and the
+      budget line both name it and say that this machine could not check the credential
 - [ ] 2.2 `igor conditions [role]` prints one line per open condition of every role, holding what *The
       listing shows each condition as its kind defines it* and *The listing shows a probe's time as
-      when its cooldown passes* require
-- [ ] 2.3 Given no role, the command reads the execution log with the person's own `gh` login; given a
+      when its cooldown passes* require. A refused credential's next test comes from
+      `nextCredentialProbe` in `src/seat-probe.ts`, which needs the capacity log
+- [ ] 2.3 Given no role, the command reads both logs with the person's own `gh` login; given a
       role, as that role's GitHub App, with the credentials `igor run` uses for the role. A test for
       each scenario of the `surface-adapter` requirement, tagged `@scenario surface-adapter:
       <Scenario name>`
+- [ ] 2.4 Test *A sudoers condition says a passing check clears it* once #175's code is on the branch:
+      until then no code opens such a condition, and `scopeOf` in `src/conditions.ts` does not read
+      its key. spec-trace asks for no test of it while this change is open. It does once the change
+      is archived, and `openspec/spec-trace-baseline.txt`, its list of scenarios that need no test, takes
+      no new line. So write the test before the archive
 
 ## 3. The seat's line in `igor budget`
 
 - [ ] 3.1 Write one function that says what clears a condition of any kind, and use it for the listing
       and for the seat's line. `standing` in #171's `src/conditions.ts` writes that line, and now says
-      what clears a condition only for a refused credential: have it call the function instead. Test it with
-      `@scenario seat-budget: A seat Igor cannot decrypt says that a read clears its condition`
+      what clears a condition only for a refused credential: have it call the function instead. Test
+      it with `@scenario seat-budget: A seat Igor cannot decrypt says that a read clears its
+      condition` and `@scenario seat-budget: A refused credential is named as stopping its seat`.
+      Write a tag without a line break, since a tag ends where its line ends
+- [ ] 3.2 Test that a condition on a role or an App changes nothing in `igor budget`, with
+      `@scenario seat-budget: A stop on a role or on the App credential is not in the budget`. #171's code
+      already leaves both out
 
 ## 4. Documentation
 

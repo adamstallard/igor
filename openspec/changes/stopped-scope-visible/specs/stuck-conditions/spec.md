@@ -21,13 +21,13 @@
   from
 - **THEN** the service goes on polling
 
-### Requirement: Each cycle's report names every open condition
+### Requirement: Each cycle's report names this Igor's open conditions
 
-Each cycle's report, the summary `igor serve` logs for the cycle, SHALL name every open condition
-that *The reports of open conditions share one read* gives it, and a condition on the Igor's own App credential
-even where the execution log lacks it. For each it SHALL give, as *The listing shows each condition
-as its kind defines it* does, the cure key, what the condition stops or keeps out of use, or that it
-does neither, and its cure.
+Each cycle's report, the summary `igor serve` logs for the cycle, SHALL name every open condition on
+the role the process serves, on the Igor's own App credential, and on each seat the role can spend
+from. It SHALL name one on the App credential even where the execution log lacks it. For each it
+SHALL give, as *The listing shows each condition as its kind defines it* does, the cure key, what
+the condition stops or keeps out of use, or that it does neither, and what would cure it.
 
 #### Scenario: A stop is named at each cycle
 
@@ -47,6 +47,12 @@ does neither, and its cure.
 - **WHEN** `seat:bob:decrypt` is open, and the role this process serves works on its other seat
 - **THEN** each cycle's report names `seat:bob:decrypt`, says that it keeps `bob` out of use, and
   says what would cure it
+
+#### Scenario: Another role's condition is left to the listing
+
+- **WHEN** a condition stops another role, and none is open on this Igor's role, App credential or
+  seats
+- **THEN** the cycle's report names no condition, and `igor conditions` lists the other role's
 
 ### Requirement: A fix the process does not reread takes effect at a start
 
@@ -203,9 +209,9 @@ status.
 ### Requirement: Every open condition is listed, role given or not
 
 `igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever scope
-it stops, whether or not a role is given. The role SHALL NOT change which conditions are
-listed. It sets the identity the command reads the execution log under, as `surface-adapter`'s *`igor conditions` acts as a role's
-App only when given the role* says.
+it stops, whether or not a role is given. The role SHALL NOT change which conditions are listed. It
+sets the identity the command reads the execution log under, as `surface-adapter`'s *`igor
+conditions` acts as a role's App only when given the role* says.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
@@ -238,9 +244,10 @@ the condition and say which of the two it is.
 ### Requirement: The reports of open conditions share one read
 
 The cycle report, the listing of `igor conditions` and budget reporting SHALL take the open
-conditions from one shared read of the execution log. Where that read fails, each SHALL say that it
-could not tell which conditions are open, and SHALL NOT say that none is. Making a report SHALL
-change no condition.
+conditions from one shared read of the execution log. The cycle report alone adds one that the log
+lacks: a condition on the Igor's App credential, which the running process knows of itself. Where
+the read fails, each SHALL say that it could not tell which conditions are open, and SHALL NOT say
+that none is. Making a report SHALL change no condition.
 
 #### Scenario: Nothing open reads as nothing open
 
@@ -287,22 +294,31 @@ defines the condition's kind says.
 - **WHEN** a condition on the Igor's refused GitHub App credential is open
 - **THEN** the listing shows no probe time, and says a token minted again clears it
 
+#### Scenario: A sudoers condition says a passing check clears it
+
+- **WHEN** the condition `instance:dev@host-a:sudoers` is open, of the kind #175 adds for the role
+  `dev` on the host `host-a`
+- **THEN** the listing shows its count and no probe time, and says a passing check at the start
+  of a cycle on `host-a` clears it
+
 ### Requirement: The listing shows a probe's time as when its cooldown passes
 
-For a seat's refused credential, the listing of `igor conditions` SHALL show the time of its
-next test, as #143's *An open credential condition's next test may be a seat probe* defines it. For any other condition
-that clears by a probe item, it SHALL show the instant the condition's cooldown passes, when that
-probe can first run, unchanged until the condition clears or a new cooldown starts.
+For a seat's refused credential, the listing of `igor conditions` SHALL show the time of its next
+test, as #143's *An open credential condition's next test may be a seat probe* defines it. For any
+other condition that clears by a probe item, it SHALL show the instant the condition's cooldown
+passes, when that probe can first run, unchanged until the condition clears or a new cooldown
+starts.
 
 #### Scenario: The listing says when the probe's cooldown passes
 
 - **WHEN** an open `role:dev:commands`, which a probe item clears, is listed
 - **THEN** the listing shows the instant the condition's cooldown passes
 - **AND** it shows the same instant once the cooldown has passed, while the probe is still to run,
-  is running, or has run and is not yet judged
+  is running, or has run without hitting the fault again and is not yet judged
 
 #### Scenario: A seat's refused credential shows what budget reporting shows
 
-- **WHEN** a seat's refused-credential condition is open
+- **WHEN** a seat's refused-credential condition is open, its cooldown has not passed, and this
+  machine resolves the credential that was refused
 - **THEN** the listing shows the same count of refusals and the same time of its next test that
   budget reporting prints for it
