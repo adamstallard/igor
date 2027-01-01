@@ -9,28 +9,17 @@
 # scenario is left in it: it records that this repository adopted spec-trace.
 graceful-handoff: A directed stop names partial work
 graceful-handoff: A directed stop posts no handoff
-graceful-handoff: Artifact referenced in the handoff
 graceful-handoff: Busy is not a reason
-graceful-handoff: Handoff content complete
 graceful-handoff: Handoff posted after an unrecoverable failure
 graceful-handoff: Handoff posted after the budget is exhausted
-graceful-handoff: Handoff posted on exhaustion
-graceful-handoff: Handoff posted on unrecoverable failure
-graceful-handoff: Reset time included
 lore-firing: An item cannot introduce lore
-lore-firing: Conditions travel with the claim
-lore-firing: Deprecated entries do not fire
 lore-firing: Entries present without being requested
-lore-firing: Everything in scope reaches the worker
 lore-firing: Fire counts derivable from the record
 lore-firing: Firing recorded off the curated branch
 lore-firing: Lore and item are distinguishable
 lore-firing: No search affordance offered
-lore-firing: No silent truncation
 lore-firing: Out-of-scope entries do not fire
 lore-firing: Overage reported with its numbers
-lore-firing: Provisional entries do not fire
-lore-firing: Support accompanies the entry
 lore-firing: Two contradictory entries both reach the worker
 lore-review: A candidate whose id is already an entry on the default branch
 lore-review: A candidate whose id the default branch records as rejected
