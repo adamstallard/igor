@@ -23,9 +23,9 @@ and no `url` and no `source`. Mining is one way to populate lore, not a precondi
 ### Requirement: A provenance item with a url names its source
 
 An item's `source` names the place its content came from, and an item with a `source` is a citation.
-Validation SHALL reject an item that has a `url` and no `source`, whether a miner or a person wrote
-it. Igor cannot tell a miner's item from a person's, so a rule for mined items alone would let a
-miner's omission pass.
+Validation SHALL reject an item that has a `url` and no `source`, whether it was written by a person
+or by a miner, a tool that drafts entries from past work. Igor cannot tell a miner's item from a
+person's, so a rule for mined items alone would let a miner's omission pass.
 
 #### Scenario: A url with no source rejected
 
@@ -149,8 +149,8 @@ Validation SHALL compare no other link with its `source`.
 
 #### Scenario: A link without https:// is compared
 
-- **WHEN** a provenance item has the url `github.com/acme/private-api/pull/3` and the source
-  `github:acme/web`
+- **WHEN** a provenance item has the url `github.com/acme/private-api/pull/3`, or the same with
+  `http://` in front, and the source `github:acme/web`
 - **THEN** validation fails, and the error names both `acme/private-api` and `acme/web`
 
 #### Scenario: A link to an owner's page is not compared

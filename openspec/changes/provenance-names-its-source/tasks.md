@@ -2,7 +2,7 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 ## 1. The lore repository
 
-- [ ] 1.1 Before this change's code merges, add `source: github:adamstallard/igor` to each of the 11
+- [x] 1.1 Before this change's code merges, add `source: github:adamstallard/igor` to each of the 11
       provenance items that have a `url`, in 7 of the 8 entries of `adamstallard/igor-lore`. Edit them
       by hand and land them by pull request. Every one of those links is in `adamstallard/igor`, so
       each item passes *A GitHub link and its source name one repository*. The merge is the deadline
@@ -10,7 +10,7 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
       accepts the new field. With this change, an entry holding an item with a `url` and no `source`
       is invalid, and `loreFor` in `src/wiring.ts` leaves an invalid entry out of a worker's lore
       without reporting it
-- [ ] 1.2 In the same pull request, remove or rename any field of a provenance item in
+- [x] 1.2 In the same pull request, remove or rename any field of a provenance item in
       `adamstallard/igor-lore` other than `author`, `at`, `url` and `source`. With this change's code, such an item makes
       its whole entry invalid
 
@@ -47,10 +47,10 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 ## 4. Documentation
 
-- [ ] 4.1 `docs/architecture.md` §3.1: a provenance item with a `url` carries a `source`; when the
+- [x] 4.1 `docs/architecture.md` §3.1: a provenance item with a `url` carries a `source`; when the
       link is in a GitHub repository, the `source` names that repository; and a source's visibility is looked up
       when an entry is proposed, never stored
-- [ ] 4.2 `README.md`: what the check refuses for a public lore repository, and `--source` on
+- [x] 4.2 `README.md`: what `igor propose` refuses for a public lore repository, and `--source` on
       `create`
-- [ ] 4.3 `igor.config.example.yaml`: `publicSources`, commented out, with when to use it. `igor init` copies
+- [x] 4.3 `igor.config.example.yaml`: `publicSources`, commented out, with when to use it. `igor init` copies
       this file into a new lore repository, so a live example would declare a source public there

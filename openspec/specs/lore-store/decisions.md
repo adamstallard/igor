@@ -12,7 +12,7 @@
   If only mined items needed a `source`, an item without one would have to count as a person's, and a
   miner that left it out would have its entries proposed into a public repository unchecked. The cost
   is one more value for a person who pastes a link.
-  Evidence: an item records only its `url`, `author` and `at`, so nothing tells a mined item from a person's, [`ProvenanceItem` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/entry.ts#L12-L18)
+  Evidence: neither the fields an item had at 6fc2dad7, `url`, `author` and `at`, nor the `source` added since says whether a miner or a person wrote it, [`ProvenanceItem` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/entry.ts#L12-L18)
 - **Rationale: A source names a host and an identifier.**
   A bare `acme/widgets` could be a GitHub repository or a GitLab project. The check before proposing
   would have to assume GitHub, and could ask about a different repository from the one cited. With
@@ -23,7 +23,11 @@
 - **Rationale: A source is recorded, never read back from a url.**
   Whatever fetched an artifact knows where it fetched it from. Parsing the link later loses that for
   every link of an unexpected shape.
-  Evidence: `checkProvenanceVisibility`, which parses each link with a pattern for `github.com/<owner>/<name>`, raised nothing for an item linking a GitLab merge request or a Jira issue, run on 2026-12-31 for a public lore repository, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
+  So `create` does not fill in a missing `source` even from a GitHub link. The link to an
+  organization's GitHub Projects board, such as `https://github.com/orgs/acme/projects/3`, would
+  give the source `github:orgs/acme`, which is no repository.
+  Evidence: at 6fc2dad7 the check before proposing read each link with a pattern for `github.com/<owner>/<name>`, so an item linking a GitLab merge request or a Jira issue passed unchecked into a public lore repository, run on 2026-12-31, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
+  Evidence: GitHub's public roadmap is an organization's Projects board, and its link names no repository, [github.com/orgs/github/projects/4247](https://github.com/orgs/github/projects/4247)
 - **Rationale: Validation rejects a provenance item with an unknown field.**
   An item with neither a `url` nor a `source` counts as a person's own knowledge, and the visibility
   check lets it through. So if validation ignored a misspelt `source` on an item with no `url`,
@@ -38,7 +42,7 @@
   text, with no lookup, so validation works offline and its answer does not change when a repository
   does. As a consequence, a link under a repository's old name and a `source` under its new one are
   rejected, though both lead to one repository. The fix is to write both the same way.
-  Evidence: `checkProvenanceVisibility`, which reads the repository from the link, refused an item linking a pull request in a private repository, run on 2026-12-31 for a public lore repository, a refusal that reading only the `source` would lose, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
+  Evidence: at 6fc2dad7 the check before proposing read the repository from the link, and refused an item linking a pull request in a private repository, run on 2026-12-31 for a public lore repository. A check that reads only the `source` would let that item through if its `source` named a public repository, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
   Evidence: GitHub redirects a renamed repository's old links to its new name, so both names stay in use, [GitHub's documentation on renaming a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
 - **Rationale: Which links are in a GitHub repository.**
   The comparison makes no exception for GitHub's own pages, such as

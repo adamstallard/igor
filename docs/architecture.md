@@ -163,9 +163,16 @@ timestamp). The body holds the reasoning and any exceptions.
 
 **Provenance is the single source of truth for scoring.** Each provenance item carries an
 `author` and an `at` date, plus a `url` when it cites a mined artifact — a hand-authored entry
-records authorship with no link (§3.2.1). That makes support count (how many items), the date of
-the newest, and author-weighting all *derived* rather than stored. Storing them as fields would
-desync — a support count written in September is wrong the moment somebody adds a citation.
+records authorship with no link (§3.2.1). An item with a `url` also carries a `source`, naming the
+place it came from as `<host>:<identifier>`, such as `github:acme/api` or `jira:ACME`. Where the
+link is in a GitHub repository, validation refuses a `source` that names another one. It compares
+the names as text, with no call to GitHub. An entry never says whether its source is public,
+because a repository that was public when the entry was written may be private when it is proposed.
+So for a public store, `propose` asks GitHub each time whether each repository cited is public. It
+cannot ask any other host, so the operator lists the public sources there in `publicSources`.
+
+Support count (how many items), the date of the newest, and author-weighting are all *derived* from
+the items rather than stored. Storing them as fields would desync — a support count written in September is wrong the moment somebody adds a citation.
 
 **The id is derived from the claim at creation, then frozen.** A kebab slug keeps diffs and
 supersession pointers legible, but rewording a claim later must not move the id, since other
