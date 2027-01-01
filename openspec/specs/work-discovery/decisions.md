@@ -55,7 +55,7 @@
   The lane runs after discovery. With one watermark for all roles, the first role to run moves it past
   the items its lane rejects, and no other role is offered them. Having each role use a query of its own
   instead would not do, because a lane can select by path and GitHub's issue search cannot.
-  Evidence: with one watermark per source, an item that one role's lane skips is never offered to a second role polling that source, found by reading the code, [#104](https://github.com/adamstallard/igor/issues/104)
+  Evidence: with one watermark per source, an item that one role's lane skips is not offered to a second role polling that source until something updates it, found by reading the code, [#104](https://github.com/adamstallard/igor/issues/104)
   Evidence: GitHub's search qualifiers for issues and pull requests include none for the paths a pull request changes, [GitHub's documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests)
 - **Rationale: Each role's discovery state is in its own file.**
   The alternative is one file for all roles, with the role's name in each key. Every save would then
@@ -66,4 +66,4 @@
   The alternative is to take a file that could not be read for an empty one. The save would then drop
   the carried candidates and watermarks of every source that the cycle did not search, such as one whose
   query failed, and an item dropped that way may wait until something updates it.
-  Evidence: in [a model of the file](model/RoleFile.tla) where a save takes an unread file for an empty one, TLC, the TLA+ model checker, found an item lost after one cycle, measured on 2027-01-01
+  Evidence: in [a model of the file](model/RoleFile.tla) where a cycle takes a file it failed to read for an empty one, TLC, the TLA+ model checker, found an item that no later cycle would offer to triage, after one cycle, measured on 2027-01-01

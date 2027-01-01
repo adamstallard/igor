@@ -51,11 +51,11 @@ it, or its claim got no answer. An item whose claim the tracker refused SHALL co
 
 ### Requirement: Losing the carried record loses its candidates
 
-Losing a role's discovery file, or renaming the role, SHALL cost no more than repeated triage and, for
-an untriaged or untaken item last updated before a first run's look-back window, a wait until the item
-changes. This is an exception to *State is a cache and correctness never depends on it*, *A candidate
-left untriaged is not a candidate triage decided about* and *Watermarks reduce reconsideration without
-governing it*.
+Losing a role's discovery file, or leaving it behind by renaming the role, SHALL cost discovery no more
+than repeated triage and a wait. An untriaged or untaken item last updated before a first run's look-back
+window might wait until it changes; that wait is an exception to *State is a cache and correctness never
+depends on it*, *A candidate left untriaged is not a candidate triage decided about* and *Watermarks
+reduce reconsideration without governing it*.
 
 #### Scenario: All discovery state is lost
 
@@ -74,9 +74,9 @@ governing it*.
 
 ### Requirement: A role's watermark is its own
 
-A watermark SHALL belong to one source and to one role, known by its name. A role with no watermark
-of its own for a source SHALL be on its first run there, which *A first run does not face the whole
-backlog* bounds, even where another role has a watermark for that source.
+Discovery SHALL know a role by its name. A role with no watermark of its own for a source SHALL be on
+its first run there, which *A first run does not face the whole backlog* bounds, even where another role
+has a watermark for that source.
 
 #### Scenario: One role's lane rejection does not hide the item from another
 
@@ -98,9 +98,9 @@ backlog* bounds, even where another role has a watermark for that source.
 
 ### Requirement: Each role's discovery state is in its own file
 
-The Igor SHALL keep a role's watermarks, and the candidates carried beside them, in one file on the
-state branch, `discovery/<role>.json`, where `<role>` is the role's name. A role's cycles SHALL write
-no other role's file.
+The Igor SHALL keep the watermark of every source listed in a role's configuration, and the candidates
+carried beside it, in one file on the state branch, `discovery/<role>.json`, where `<role>` is the role's
+name. A role's cycles SHALL write no other role's file.
 
 #### Scenario: Two roles save at once
 
@@ -113,27 +113,14 @@ no other role's file.
 
 A cycle SHALL save by applying its own changes to what its role's file holds at that moment, because
 another process of the role, such as `igor run` beside `igor serve`, may have saved since the cycle
-began. Its changes, for each source it searched, are the candidates it starts or stops carrying and
-the watermark it reached, even where that is below the stored one because the cycle left an item untaken.
+began. Its changes, for each source it searched, are the candidates it starts or stops carrying and the
+watermark it reached, even where that is below the stored one.
 
 #### Scenario: Two processes of one role save in turn
 
 - **WHEN** two processes of one role have both read the role's file, each then starts to carry a
   different candidate, and the bound on carried candidates leaves room for both
 - **THEN** the file carries both candidates after the two saves
-
-#### Scenario: Another process saves while a save is under way
-
-- **WHEN** a cycle has read the file to save, and before its write lands another process of the role saves,
-  starting to carry a candidate that the cycle did not triage
-- **THEN** the file ends with the cycle's changes, and still carries that candidate unless the bound on
-  carried candidates sheds it
-
-#### Scenario: Other saves land first every time
-
-- **WHEN** another process writes the role's file each time a cycle tries to save, until the cycle gives
-  up
-- **THEN** the file holds what the other process wrote, and the cycle reports the failure
 
 #### Scenario: The cycle that saves later had left an item untaken
 
@@ -146,18 +133,37 @@ the watermark it reached, even where that is below the stored one because the cy
 - **WHEN** a source is removed from a role's configuration, and a later cycle of the role saves
 - **THEN** the role's watermark for that source is still stored, unchanged
 
+### Requirement: A save that another write overtakes starts over
+
+Where another process writes the role's file after a save has read it and before the save's own write
+lands, the save SHALL write nothing and start over from the new content. After five tries the cycle
+SHALL stop trying and report the failure.
+
+#### Scenario: Another process saves while a save is under way
+
+- **WHEN** a cycle has read the file to save, and before its write lands another process of the role saves,
+  starting to carry a candidate that the cycle did not triage
+- **THEN** the file ends with the cycle's changes, and still carries that candidate unless the bound on
+  carried candidates sheds it
+
+#### Scenario: Other saves land first every time
+
+- **WHEN** another process writes the role's file during each of a cycle's five tries to save
+- **THEN** the file holds what the other process wrote, and the cycle reports the failure
+
 ### Requirement: A cycle that fails to read its file saves nothing
 
 A cycle that fails to read its role's file, when it begins or when it saves, SHALL write nothing to the
-file and report the failure, because its save would drop what it could not read, or replace a watermark
-it never saw. A file that does not exist, or whose content is not valid JSON, SHALL count as empty, not as a
-failed read, since it holds nothing that a cycle could use.
+file and report the failure, because its save would drop the watermarks and candidates the file may
+hold. A file that does not exist, or whose content is not valid JSON, holds none, so it SHALL count as
+empty, not as a failed read.
 
 #### Scenario: The read at the start of a cycle fails
 
 - **WHEN** the code host answers with a server error when a cycle first reads the role's file
-- **THEN** the cycle reports the failure, and the file's watermarks and carried candidates are unchanged
-  after it
+- **THEN** the cycle reports the failure, and otherwise runs as a first run does: it offers recent items to
+  triage, and claims and works what triage chooses
+- **AND** when the cycle ends, the file's watermarks and carried candidates are as they were
 
 #### Scenario: The read for a save fails
 

@@ -26,7 +26,11 @@
       waiting, carried or above the old watermark, is offered again if it was updated in the last 7
       days; an older one waits until it changes. A person may delete the old file
 - [ ] 2.5 Rewrite the comments that say one file holds every role's watermarks: above
-      `updateDiscoveryState` in `src/discovery.ts`, and above its call in `src/loop.ts`. In the README
+      `updateDiscoveryState` in `src/discovery.ts`, and above its call in `src/loop.ts`. Two more comments in
+      `src/discovery.ts`, above `settle` and above `missed` in `settleSource`, say that a cycle
+      whose first read failed still saves. It no longer does. Have them give the other way the file can
+      hold more at the save than at the first read: it did not exist or was not valid JSON then, and
+      another process wrote it before the save. In the README
       text that `src/state.ts` writes to a new state branch, say that deleting the branch also costs
       items still waiting for triage, not only those whose call failed
 
@@ -44,8 +48,8 @@ Each test names its scenario with `@scenario`, as `AGENTS.md` requires.
       and carried candidates
 - [ ] 3.4 Point the tests that use `discovery.json` at the role's file. In
       `test/carried-candidates.test.ts` and `test/carried-interleaving.test.ts`, tag the tests that
-      already check a scenario of *A save applies only its own cycle's changes* or *A cycle
-      that fails to read its file saves nothing*, and add a test for each scenario that has none. Some
+      already check a scenario of *A save applies only its own cycle's changes*, *A save that
+      another write overtakes starts over* or *A cycle that fails to read its file saves nothing*, and add a test for each scenario that has none. Some
       tests expect a save from a cycle whose first read failed: change them
 - [ ] 3.5 Where credential redaction changes a source's repository name, the role's next cycle still
       finds that source's watermark
