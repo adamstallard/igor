@@ -4,7 +4,8 @@
 
 Where a run comes to publish, and the working tree holds a path that execution cannot read, the
 run SHALL publish nothing, whether it holds its claim or lost it. This is an exception to *Work
-finished before a claim is lost is offered, not discarded*.
+finished before a claim is lost is offered, not discarded* and to this capability's requirements
+on renames and removals.
 
 #### Scenario: A rename whose destination cannot be read
 
@@ -63,10 +64,10 @@ finished before a claim is lost is offered, not discarded*.
 ### Requirement: What counts as a path execution cannot read
 
 These SHALL count: a path that the worker or a merge of the base branch added or modified, that
-the working tree still holds, and whose read fails; a separate git repository in the place of a
-file git tracks; and a directory, changed or not, that execution cannot list or enter. Such a
-directory SHALL NOT count where it is inside `.git` or a submodule, or where git ignores it and
-tracks nothing in it.
+the working tree still holds as something other than an ordinary directory, and whose read fails;
+a separate git repository in the place of a file git tracks; and a directory, changed or not,
+that execution cannot list or enter. A directory of that last kind SHALL NOT count where it is
+`.git`, is inside `.git` or a submodule, or is ignored by git and holds nothing git tracks.
 
 #### Scenario: An unmerged path still present is not read as a removal
 
@@ -84,13 +85,14 @@ tracks nothing in it.
 
 - **WHEN** a worker replaces a conflicted file with a directory that is not a git repository, and
   execution can read everything in it
-- **THEN** nothing at that path counts, and the run publishes the directory's files and the file's
-  removal
+- **THEN** nothing at that path counts, and the run publishes the directory's files
+- **AND** it also publishes the removal of the conflicted file, where the branch the run publishes
+  to holds that file
 
 #### Scenario: A removed file's place holds another git repository
 
 - **WHEN** a worker replaces a file git tracks with a directory that is a separate git
-  repository, so that git reports only the file's removal
+  repository, whether or not that repository has a commit yet
 - **THEN** nothing is published, and the refusal names the path
 
 #### Scenario: A directory execution cannot enter
@@ -129,7 +131,8 @@ tracks nothing in it.
 A run that publishes nothing because of a path execution cannot read SHALL hand the item off,
 where the `graceful-handoff` capability requires a handoff, or, where it lost its claim to
 another party, leave a message on the item. The handoff or message SHALL name each such path, in
-a form that markup in the path cannot alter.
+a form that markup in the path cannot alter. A handoff for a spent usage limit need not name
+them.
 
 #### Scenario: A path holding a backtick is not rendered as markup
 
@@ -153,9 +156,33 @@ published under a name that is not text*.
 
 #### Scenario: A lost claim's message names the unreadable path
 
-- **WHEN** a run that lost its claim left a path that cannot be read, whose name is not text
-- **THEN** no handoff is posted, and the run's message names the path by its bytes and says that it
-  could not be read
+- **WHEN** a run that lost its claim left a path that cannot be read, and its role may not open a
+  pull request, or the name of that path or of another changed path is not text
+- **THEN** no handoff is posted, and the run's message names the path that could not be read, by
+  its bytes where its name is not text
+
+### Requirement: A message naming paths keeps within the host's limit
+
+A handoff or a lost claim's message SHALL give every path it is required to name: each path
+execution cannot read, and each path whose name is not text. Where giving them all would pass the
+host's limit on a comment's length, it SHALL name as many as fit and give the number left out. *A
+change is not published under a name that is not text* has the handoff name each such file, and
+this is an exception to that.
+
+#### Scenario: More unreadable paths than a comment can hold
+
+- **WHEN** a handoff or a lost claim's message, with everything the Igor writes around the paths,
+  would be longer than the host accepts
+- **THEN** it is posted with as many whole paths as fit and the number left out, and never with
+  part of a path
+- **AND** a path too long to fit is left out, and the others are still named
+- **AND** the recorded outcome still names every path
+
+#### Scenario: More names that are not text than a comment can hold
+
+- **WHEN** a handoff names changed paths whose names are not text, with or without paths that
+  cannot be read, and would be longer than the host accepts
+- **THEN** it is posted with as many whole paths as fit, and gives the number of each kind left out
 
 ### Requirement: An unreadable path is recorded among what the run changed
 

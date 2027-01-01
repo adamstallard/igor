@@ -10,6 +10,7 @@ import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
+import { fitPost } from './post.js'
 import type { Role } from './role.js'
 import { unreadableIn, type ChangedFile, type TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
@@ -79,10 +80,13 @@ function lossNote(
   changed: readonly ChangedFile[],
 ): string | undefined {
   if (artifact !== undefined) return handOverNote(role, by, artifact.url)
-  const unreadable = unreadableIn(changed)
-  if (unreadable === undefined) return undefined
+  if (!changed.some((c) => c.kind === 'unreadable')) return undefined
   const who = by === undefined ? '' : ` ${by} has it now.`
-  return `**${role.name}** was working this and has released it.${who} Nothing was published: ${unreadable}.`
+  return fitPost(
+    (list) =>
+      `**${role.name}** was working this and has released it.${who} ` +
+      `Nothing was published: ${unreadableIn(changed, list)}.`,
+  )
 }
 
 export interface ItemDeps {
@@ -531,7 +535,11 @@ async function runClaimedItem(
       const cures = execution.cures ?? []
       const out = await handOffFrom(
         tracker, candidate, role, identity, claim,
-        { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }, execution,
+        {
+          kind: 'failure', detail: execution.reason, detailWith: execution.reasonWith,
+          ...(cures.length === 0 ? {} : { cures }),
+        },
+        execution,
       )
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
@@ -571,7 +579,10 @@ async function runClaimedItem(
       const reason: HandoffReason =
         execution.outcome === 'nothing-to-do'
           ? { kind: 'nothing-to-do', detail: declineReason(execution.transcript) }
-          : { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }
+          : {
+              kind: 'failure', detail: execution.reason, detailWith: execution.reasonWith,
+              ...(cures.length === 0 ? {} : { cures }),
+            }
       const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,

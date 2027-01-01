@@ -21,6 +21,7 @@ import {
   type TreeProvider,
   type WorkingTree,
 } from './worktree.js'
+import { everyPath, type PathList } from './post.js'
 import { appendRecord, STATE_BRANCH, writeState } from './state.js'
 
 /**
@@ -141,6 +142,11 @@ export interface ExecutionResult {
    */
   limitEnvelope?: WorkerOutput
   reason: string
+  /**
+   * Set only where `reason` names paths: the same text with each list of them written by `list`.
+   * `reason` can name more paths than a comment can hold, so a handoff uses this instead.
+   */
+  reasonWith?: (list: PathList) => string
 }
 
 export function permits(role: Role, action: Action): boolean {
@@ -1818,12 +1824,13 @@ export async function execute(
 
     // Each refusal below that can come first for another reason names the unreadable paths too,
     // so that the person who fixes that reason also learns of them.
-    const unreadable = unreadableIn(changed)
-    const andUnreadable = unreadable === undefined ? '' : `. Also, ${unreadable}`
+    const unreadable = changed.some((c) => c.kind === 'unreadable')
+    const andUnreadable = (list: PathList) => (unreadable ? `. Also, ${unreadableIn(changed, list)}` : '')
+    const because = (write: (list: PathList) => string) => ({ reason: write(everyPath), reasonWith: write })
     // `refused` where there is an unreadable path and the claim was lost, so the caller leaves
     // a message naming the path for whoever took the item, instead of a handoff.
     const unpublished =
-      unreadable !== undefined && status === 'lost' ? ('refused' as const) : ('failed' as const)
+      unreadable && status === 'lost' ? ('refused' as const) : ('failed' as const)
 
     // A draft pull request is preferred over a ready one wherever the role allows both, an order
     // `allow` does not express: the task-execution spec admits only reversible artifacts by
@@ -1846,9 +1853,11 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason:
-          `the work is done but ${role.name} may not open a pull request, so nothing was published` +
-          andUnreadable,
+        ...because(
+          (list) =>
+            `the work is done but ${role.name} may not open a pull request, so nothing was published` +
+            andUnreadable(list),
+        ),
       }
     }
 
@@ -1866,18 +1875,20 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason:
-          `${unnameable.join(', ')} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
-          'that are not text, and an artifact can only publish at a path that is, ' +
-          'so nothing was published' +
-          andUnreadable,
+        ...because(
+          (list) =>
+            `${list(unnameable)} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
+            'that are not text, and an artifact can only publish at a path that is, ' +
+            'so nothing was published' +
+            andUnreadable(list),
+        ),
       }
     }
 
     // Stop on any path Igor could not read, whoever holds the claim. Git reports a rename as a
     // removal and an unrelated addition, so publishing the rest could publish a removal whose
     // other half is the path left out.
-    if (unreadable !== undefined) {
+    if (unreadable) {
       return {
         outcome: unpublished,
         changed,
@@ -1885,7 +1896,10 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason: `${unreadable}, and an artifact would be incomplete without that, so nothing was published`,
+        ...because(
+          (list) =>
+            `${unreadableIn(changed, list)}, and an artifact would be incomplete without that, so nothing was published`,
+        ),
       }
     }
 

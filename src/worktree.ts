@@ -4,6 +4,7 @@ import { constants } from 'node:fs'
 import { access, chmod, lstat, mkdir, mkdtemp, readdir, rm, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { everyPath, type PathList } from './post.js'
 
 /**
  * How execution gets a working copy. Only execution needs a checkout: discovery, triage,
@@ -486,10 +487,10 @@ export function codeSpan(file: Pick<ChangedFile, 'path' | 'rawName'>): string {
   return `${fence}${pad}${name}${pad}${fence}`
 }
 
-/** A clause naming every unreadable path in `changed`, or undefined where there is none. */
-export function unreadableIn(changed: readonly ChangedFile[]): string | undefined {
+/** A clause naming the unreadable paths in `changed`, or undefined where there is none. */
+export function unreadableIn(changed: readonly ChangedFile[], list: PathList = everyPath): string | undefined {
   const names = changed.filter((c) => c.kind === 'unreadable').map(codeSpan)
-  return names.length === 0 ? undefined : `${names.join(', ')} could not be read by this Igor`
+  return names.length === 0 ? undefined : `${list(names)} could not be read by this Igor`
 }
 
 /** macOS takes composed and decomposed spellings, and by default both cases, for one name. */

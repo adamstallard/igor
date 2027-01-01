@@ -313,6 +313,21 @@ describe('a file execution cannot read', () => {
     expect(last).toContain('bob has it now. Nothing was published: `caf\\xe9/` could not be read')
   })
 
+  // @scenario task-execution: A lost claim's message names the unreadable path
+  it.each([
+    { what: 'its role may not open a pull request', role: { allow: ['comment'] } as Partial<Role>, others: [] },
+    {
+      what: 'another path has a name that is not text', role: {},
+      others: [{ path: 'caf\ufffd', rawName: Buffer.from([0x63, 0x61, 0x66, 0xe9]), content: 'x', kind: 'added' as const }],
+    },
+  ])('is what the message after a lost claim names where $what', async ({ role, others }) => {
+    const { r, last } = await run(origin({}), {
+      found: lost, role, work: () => {}, changes: [...others, { path: 'added.md', content: '', kind: 'unreadable' }],
+    })
+    expect(r.outcome).toBe('lost')
+    expect(last).toContain('bob has it now. Nothing was published: `added.md` could not be read')
+  })
+
   // @scenario task-execution: A handoff for another refusal names the path too
   it('is named in the handoff where another path has a name that is not text', async () => {
     const { last, published } = await run(origin({}), {
@@ -362,6 +377,78 @@ describe('a file execution cannot read', () => {
     expect(handoffs[0]).toMatch(/worker produced nothing for .* and was killed/)
     expect(handoffs[0]).not.toContain('could not be read')
     expect(await recorded(r.execution)).toEqual(['unreadable added.md'])
+  })
+})
+
+// @scenario task-execution: More unreadable paths than a comment can hold
+describe('a post that names more paths than a comment can hold', () => {
+  const bytes = (text: string) => Buffer.byteLength(text, 'utf8')
+  const unreadable = (path: string): ChangedFile => ({ path, content: '', kind: 'unreadable' })
+  const notText = (n: number): ChangedFile => ({
+    path: `n${n}\ufffd`, rawName: Buffer.concat([Buffer.from(`n${n}`), Buffer.from([0xe9])]), content: '', kind: 'added',
+  })
+  // Four bytes to a character, so a limit that counted characters would allow a post of too many bytes.
+  const many = Array.from({ length: 3000 }, (_, n) => unreadable(`src/${'\u{1f600}'.repeat(10)}/${n + 1000}.ts`))
+  const post = async (changes: ChangedFile[], opts: Partial<Run> = {}) => {
+    const { r, posts, last, published } = await run(origin({}), { work: () => {}, changes, ...opts })
+    expect(published).toEqual([])
+    for (const text of posts) expect(bytes(text)).toBeLessThanOrEqual(65_536)
+    return { r, last, named: last.match(/`src\/[^`]*`/gu) ?? [] }
+  }
+
+  it.each([
+    { what: 'a handoff', opts: {} },
+    { what: 'the message after a lost claim', opts: { found: lost } },
+    { what: 'the handoff for a role that may not open a pull request', opts: { role: { allow: ['comment'] } as Partial<Role> } },
+    { what: 'a handoff that suggests many people', opts: { role: { reviewers: Array.from({ length: 900 }, (_, n) => `reviewer-${n}`) } } },
+  ])('gives in $what as many whole paths as fit, in order, and the number left out', async ({ opts }) => {
+    const { r, last, named } = await post(many, opts)
+    const spans = many.map((c) => `\`${c.path}\``)
+    expect(named).toEqual(spans.slice(0, named.length))
+    expect(last).toContain(`${named.at(-1)} and ${3000 - named.length} more paths not named here could not be read by this Igor`)
+    // `fitPost` allows a post 64,000 bytes, and one more path would have gone over that.
+    expect(bytes(last) + bytes(`, ${spans[named.length]}`)).toBeGreaterThan(64_000)
+    expect(r.execution?.changed).toHaveLength(3000)
+    expect(await recorded(r.execution)).toHaveLength(3000)
+  })
+
+  // @scenario task-execution: More names that are not text than a comment can hold
+  it('counts both lists of a handoff for names that are not text, and names all it can of each', async () => {
+    const odd = Array.from({ length: 9000 }, (_, n) => notText(n))
+    // `src/a/long/path.ts` is the longest path of all, so keeping the shortest would leave it out.
+    // It still fits, because naming it takes less room than the words `1 path not named here`.
+    const { last } = await post([...odd, unreadable('src/a/long/path.ts')])
+    const names = last.match(/`n\d+\\xe9`/g) ?? []
+    expect(names).toEqual(odd.slice(0, names.length).map((_, n) => `\`n${n}\\xe9\``))
+    expect(last).toContain(`and ${9000 - names.length} more paths not named here are named in bytes that are not text`)
+    expect(last).toContain('Also, `src/a/long/path.ts` could not be read by this Igor')
+
+    expect((await post(odd)).last).toMatch(/and \d+ more paths not named here are named in bytes that are not text/)
+  })
+
+  it.each([
+    { what: 'a handoff', opts: {} },
+    { what: 'the message after a lost claim', opts: { found: lost } },
+  ])('posts $what for a run that left 200,000 paths', async ({ opts }) => {
+    const { named } = await post(Array.from({ length: 200_000 }, (_, n) => unreadable(`src/${n}.ts`)), opts)
+    expect(named.length).toBeGreaterThan(1000)
+  })
+
+  it('leaves out a path too long to fit, never part of it, and names the others', async () => {
+    const long = unreadable(`src/${'x'.repeat(70_000)}`)
+    const { last } = await post([unreadable('src/a.ts'), long, unreadable('src/b.ts')])
+    expect(last).toContain('`src/a.ts`, `src/b.ts` and 1 more path not named here could not be read by this Igor')
+    expect(last).not.toContain('xxx')
+
+    expect((await post([long])).last).toContain('1 path not named here could not be read by this Igor')
+    expect((await post([long, unreadable(`src/${'y'.repeat(70_000)}`)], { found: lost })).last)
+      .toContain('2 paths not named here could not be read by this Igor')
+  })
+
+  it('names every path where all of them fit', async () => {
+    const { last, named } = await post(many.slice(0, 1000))
+    expect(named).toHaveLength(1000)
+    expect(last).not.toContain('more path')
   })
 })
 
@@ -448,10 +535,11 @@ it('takes a conflicted file replaced by a directory as removed, and a conflicted
 // @scenario task-execution: An unmerged path still present is not read as a removal
 // @scenario task-execution: A removed file's place holds another git repository
 it.each([
-  { where: 'a tracked file', catchUp: false },
-  { where: 'a file the base removed', catchUp: true },
-])('publishes no lone removal where a git repository now stands at $where', async ({ catchUp }) => {
-  // `git status` reports the file as gone and says nothing of the repository.
+  { where: 'a tracked file', catchUp: false, commit: false },
+  { where: 'a tracked file, with a commit', catchUp: false, commit: true },
+  { where: 'a file the base removed', catchUp: true, commit: false },
+])('publishes no lone removal where a git repository now stands at $where', async ({ catchUp, commit }) => {
+  // While the new repository has no commit, `git status` in the clone reports only the file as gone.
   const from = catchUp
     ? origin({ 'both.md': 'first\n' }, (dir) => unlinkSync(join(dir, 'both.md')))
     : origin({ 'both.md': 'first\n' })
@@ -461,6 +549,7 @@ it.each([
       rmSync(join(dir, 'both.md'), { force: true })
       put(dir, { 'both.md/z': 'work\n' })
       execFileSync('git', ['init', '-q', join(dir, 'both.md')])
+      if (commit) git(join(dir, 'both.md'), 'commit', '-q', '--allow-empty', '-m', 'work')
     },
   })
   expect(changed).toEqual(['unreadable both.md'])

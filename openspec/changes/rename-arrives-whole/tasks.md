@@ -1,9 +1,10 @@
 ## 1. The requirement
 
-- [x] 1.1 Five added `task-execution` requirements. A run publishes nothing where the tree holds
+- [x] 1.1 Six added `task-execution` requirements. A run publishes nothing where the tree holds
       a path that execution cannot read. The others say what counts as such a path, that the
-      handoff or message names it, that two other refusals name it too, and that it is recorded
-      among what the run changed
+      handoff or message names it, that two other refusals name it too, that a message naming
+      paths keeps within the host's limit, and that the path is recorded among what the run
+      changed
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds the evidence for *A path execution
       cannot read is never silently omitted*, as its Rationale entry
 
@@ -54,6 +55,12 @@
       when it holds a file, and the working tree would stay on disk. One such directory can
       hold another, so go into each once it is open. Open ignored directories and `.git` too.
       Do all this as well before the startup sweep deletes a working tree that a dead process left
+- [x] 2.9 A handoff or a lost claim's message that names paths never passes what the host accepts.
+      Measure the whole text as it is posted. Keep the shortest paths, until no other
+      fits. Name those in the order `changes()` returns them, then give the number left out.
+      GitHub says `maximum is 65536 characters` and does not document what it counts, so allow
+      64,000 bytes of UTF-8: no text has more characters than bytes. The run's recorded outcome
+      keeps every path
 
 ## 3. Tests
 
@@ -91,3 +98,8 @@
       handoff names the file
 - [x] 3.12 After a run whose worker left a directory with mode `000` that holds a file, the
       working tree is gone from disk
+- [x] 3.13 With more unreadable paths than a comment can hold, each of these is posted within the
+      limit and says how many paths it leaves out: the handoff, the message after a lost claim,
+      and the handoffs for a role that may not open a pull request and for a name that is not
+      text. A path too long to fit by itself is left out and counted, whether it is the only path
+      or one of several
