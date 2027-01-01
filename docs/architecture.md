@@ -710,14 +710,15 @@ that it is.
 Watermarks and seen-item records are an efficiency measure, not a correctness mechanism. **The
 tracker is the source of truth for what is claimed.** An Igor that loses its state re-examines
 an old item, finds it assigned or closed, and skips — so losing state never costs a
-duplicate claim. It costs API calls, triage tokens and some of the items still waiting for triage.
+duplicate claim. It costs API calls and triage tokens, and some items still waiting to be triaged or worked
+then wait until they change.
 
 Each role keeps a file of its own on the state branch, `discovery/<role>.json`. It holds the role's
 watermark for each source it polls and, beside it, the ids of the source's *carried candidates*:
-items whose triage call failed and that the watermark has already passed. Later cycles ask about them
+items whose triage call failed and that the watermark has already passed. Later cycles triage them
 again. One file holds both so that a single write moves a watermark and keeps the ids it passed. If
 the file is lost, the role starts again with the items updated in the last 7 days. An older item that
-was still waiting for triage is then not triaged until it changes.
+was still waiting to be triaged or worked is then not offered to triage until it changes.
 
 **A watermark records how far one role has considered a source.** A role's lane, its local filter,
 runs after discovery, so the role's watermark also passes the items its lane rejected. Another role

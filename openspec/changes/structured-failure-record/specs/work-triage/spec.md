@@ -17,7 +17,7 @@ read can be judged only by comparing both across every decision.
 #### Scenario: Idleness is recorded for an item the age constraint let through
 
 - **WHEN** a candidate passes the age constraint and is decided at a later stage
-- **THEN** its idleness at the moment of that decision is readable from its entry
+- **THEN** its idleness as it stood in that cycle is readable from its entry
 
 ### Requirement: The ages add to a decision's entry and replace nothing
 

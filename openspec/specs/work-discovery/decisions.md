@@ -27,12 +27,7 @@
 - **Rationale: A failed triage call leaves the candidate in the pool.**
   Discovery offers only items updated after their source's mark. If a candidate whose call failed were
   not carried, the mark would pass it, and nothing about the item would change to bring it back.
-  Carrying the candidate is not enough by itself. Carried candidates may use at most half of a cycle's
-  calls, so only some of them get one. If the cycle chose those with the oldest updates, ones whose
-  calls always fail would use those calls every cycle, and a carried one updated later would never be
-  asked about again. So the cycle chooses at random.
   Evidence: a triage call that threw put its candidate only in the cycle's failure list, and the mark passed it, [#78](https://github.com/adamstallard/igor/issues/78)
-  Evidence: on 2026-12-27, with code that chose the oldest first, a carried candidate behind one that always failed got no call in 60 cycles, and the test "reaches each of them in time, though the oldest fail every time" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
 - **Rationale: A failed candidate is carried by its id.**
   The alternative is to hold the source's mark below the failed candidate. Triage takes
   candidates oldest first, so those decided after the failed one are newer than it, and a mark below
@@ -40,17 +35,19 @@
   calls. Where no candidate decided in the cycle is as new as the failed one, holding the mark has no such
   cost, so in that case the mark is held and the candidate is not carried.
   Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
-- **Rationale: A carried candidate clears once a cycle decides about it.**
-  A cycle may write the state file hours after it read it, and another process may have written the
-  carried ids of the same source in between. So the cycle reads the file again just before it writes,
-  and makes its changes to the ids the file holds then. If it worked only from the ids it read at its start, a candidate it had decided about
-  would stay carried where another process began to carry it meanwhile.
-  Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
+- **Rationale: Carried candidates take their calls in random order.**
+  Carried candidates may use at most half of a cycle's calls, the `CARRIED_SHARE` of
+  [src/discovery.ts](../../../src/discovery.ts), so some may get none. Suppose the cycle
+  chose the ones with the oldest updates, and the calls for those always failed. Where they were enough
+  to use up that half, they would use it every cycle, and a carried candidate whose last update is more
+  recent than theirs would never be asked about again.
+  Evidence: on 2026-12-27, with code that chose the oldest first, where a cycle had one call for carried candidates, and the call for the oldest of them always failed, a more recently updated one got no call in 60 cycles, and the test "reaches each of them in time, though the oldest fail every time" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
 - **Rationale: Watermarks reduce reconsideration without governing it.**
-  A role's watermark passes an item its lane rejected, as it passes any item the cycle skipped. If it
+  The watermark only saves calls: it keeps items already decided about from being triaged again. So a
+  role's watermark passes an item its lane rejected, as it passes any item the cycle skipped. If it
   stayed below such an item, a role whose lane rejects much of what its query returns would triage again,
   every cycle, each item newer than the oldest rejected one.
-  Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
+  Evidence: a watermark held below candidates already decided, as a rejected item is, cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
 - **Rationale: A role's watermark is its own.**
   The lane runs after discovery. With one watermark for all roles, the first role to run moves it past
   the items its lane rejects, and no other role is offered them. Having each role use a query of its own
@@ -60,10 +57,18 @@
 - **Rationale: Each role's discovery state is in its own file.**
   The alternative is one file for all roles, with the role's name in each key. Every save would then
   write every other role's watermarks and carried candidates again, so a fault in one role's save, or
-  damaged content in the file, would cost them all.
+  damaged content in the file, would lose the discovery state of every role.
   Evidence: a write through GitHub's contents API sends the file's whole new content, [GitHub's documentation](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+- **Rationale: A save applies only its own cycle's changes.**
+  A cycle may save hours after it first read the file, and another process of the role may have saved in
+  between. The alternative is to work only from what the cycle read when it began. Suppose another process
+  then begins to carry a candidate, and this cycle decides about it. Under that
+  alternative the save would leave the candidate carried, because the cycle had not read that it was.
+  Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
 - **Rationale: A cycle that fails to read its file saves nothing.**
-  The alternative is to take a file that could not be read for an empty one. The save would then drop
-  the carried candidates and watermarks of every source that the cycle did not search, such as one whose
-  query failed, and an item dropped that way may wait until something updates it.
-  Evidence: in [a model of the file](model/RoleFile.tla) where a cycle takes a file it failed to read for an empty one, TLC, the TLA+ model checker, found an item that no later cycle would offer to triage, after one cycle, measured on 2027-01-01
+  The alternative is to take a file that could not be read for an empty one. Where the
+  save's own read failed, the save would then drop the carried candidates and watermarks of every source
+  that the cycle did not search, such as one whose query failed. Where the first read failed, the cycle
+  would consider only items from a first run's look-back window, and its save would move the watermark past
+  older ones. Either way, an item can be left waiting until something updates it.
+  Evidence: in [a model of the file](model/RoleFile.tla) where a cycle takes a file it failed to read for an empty one, TLC, the TLA+ model checker, found that one such cycle is enough to leave an item that no later cycle offers to triage, measured on 2027-01-01

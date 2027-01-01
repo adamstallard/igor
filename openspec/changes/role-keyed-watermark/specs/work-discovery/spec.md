@@ -10,7 +10,7 @@ it, or its claim got no answer. An item whose claim the tracker refused SHALL co
 
 #### Scenario: Seen items not re-triaged
 
-- **WHEN** discovery runs twice with no intervening tracker activity
+- **WHEN** one role's discovery runs twice with no intervening tracker activity
 - **THEN** the second run performs no triage calls
 
 #### Scenario: New items picked up
@@ -52,10 +52,11 @@ it, or its claim got no answer. An item whose claim the tracker refused SHALL co
 ### Requirement: Losing the carried record loses its candidates
 
 Losing a role's discovery file, or leaving it behind by renaming the role, SHALL cost discovery no more
-than repeated triage and a wait. An untriaged or untaken item last updated before a first run's look-back
-window might wait until it changes; that wait is an exception to *State is a cache and correctness never
-depends on it*, *A candidate left untriaged is not a candidate triage decided about* and *Watermarks
-reduce reconsideration without governing it*.
+than repeated triage and a wait. An item that is untriaged, or that triage chose and no cycle has taken,
+might wait until it changes if it was last updated before a first run's look-back window. That wait is
+an exception to these requirements: *State is a cache and correctness never
+depends on it*, *A candidate left untriaged is not a candidate triage decided about*, *A failed triage
+call leaves the candidate in the pool* and *Watermarks reduce reconsideration without governing it*.
 
 #### Scenario: All discovery state is lost
 
@@ -65,7 +66,7 @@ reduce reconsideration without governing it*.
 
 #### Scenario: A renamed role had left an old item untriaged
 
-- **WHEN** a role's cycle leaves an item untriaged for want of a seat, the role is then renamed, and the
+- **WHEN** a role's cycle leaves an item untriaged because no subscription had room for the call, the role is then renamed, and the
   item was last updated before the look-back window
 - **THEN** the renamed role's cycles do not offer the item to triage until it changes, except a cycle
   run with `--since` reaching back to the item's last update
@@ -119,7 +120,7 @@ watermark it reached, even where that is below the stored one.
 #### Scenario: Two processes of one role save in turn
 
 - **WHEN** two processes of one role have both read the role's file, each then starts to carry a
-  different candidate, and the bound on carried candidates leaves room for both
+  different candidate, and the two are within *The number of carried candidates is bounded*
 - **THEN** the file carries both candidates after the two saves
 
 #### Scenario: The cycle that saves later had left an item untaken
@@ -137,7 +138,8 @@ watermark it reached, even where that is below the stored one.
 
 Where another process writes the role's file after a save has read it and before the save's own write
 lands, the save SHALL write nothing and start over from the new content. After five tries the cycle
-SHALL stop trying and report the failure.
+SHALL stop trying and report the failure; it then moves no watermark, as an exception to
+*Watermarks reduce reconsideration without governing it*.
 
 #### Scenario: Another process saves while a save is under way
 
@@ -154,9 +156,10 @@ SHALL stop trying and report the failure.
 ### Requirement: A cycle that fails to read its file saves nothing
 
 A cycle that fails to read its role's file, when it begins or when it saves, SHALL write nothing to the
-file and report the failure, because its save would drop the watermarks and candidates the file may
-hold. A file that does not exist, or whose content is not valid JSON, holds none, so it SHALL count as
-empty, not as a failed read.
+file and report the failure, because its save could drop what the file holds, or move a watermark past
+items that the cycle did not consider. This is an exception to *Watermarks reduce reconsideration without governing it*. A file that does
+not exist, or whose content is not valid JSON, holds none, so it SHALL count as empty, not as a failed
+read.
 
 #### Scenario: The read at the start of a cycle fails
 

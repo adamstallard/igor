@@ -4,7 +4,7 @@
       what it holds and what losing it costs
 - [x] 1.2 A TLA+ model of two processes that save one role's file, in
       `openspec/specs/work-discovery/model/`, which `.github/workflows/tla-role-file.yml` checks in CI
-- [ ] 1.3 Before archiving, compare the three `MODIFIED` blocks with the requirements in force, and bring
+- [ ] 1.3 Before archiving, compare the three `MODIFIED` blocks (two in `work-discovery`, one in `task-execution`) with the requirements in force, and bring
       in any change those had after they were copied here. `one-process-per-role` (#242) also replaces
       *Watermarks reduce reconsideration without governing it*, so whichever change is archived second
       adds the other's edits to its own block. In `openspec/specs/task-execution/decisions.md`, have the
@@ -17,7 +17,9 @@
       request's path. `planCycle` in `src/loop.ts` passes `role.name`
 - [ ] 2.2 Keep the rest as it is: `sourceKey`, since the key names only the source; `settle`; and the
       way `updateDiscoveryState` saves. It reads the file again, throws if that read fails, and starts
-      over, up to five tries, if another process wrote the file in between
+      over, up to five tries, if another process wrote the file in between. One thing changes in `settle`,
+      `settleSource` and `planCycle`: the file holds carried ids redacted (#217), so redact the
+      tracker's id the same way before comparing it with one of them
 - [ ] 2.3 Where `planCycle`'s first read of the file fails, other than with a 404, the cycle records the
       failure and its `save` writes nothing. The cycle still offers, claims and works items as a
       first run does
@@ -28,11 +30,11 @@
 - [ ] 2.5 Rewrite the comments that say one file holds every role's watermarks: above
       `updateDiscoveryState` in `src/discovery.ts`, and above its call in `src/loop.ts`. Two more comments in
       `src/discovery.ts`, above `settle` and above `missed` in `settleSource`, say that a cycle
-      whose first read failed still saves. It no longer does. Have them give the other way the file can
-      hold more at the save than at the first read: it did not exist or was not valid JSON then, and
-      another process wrote it before the save. In the README
+      whose first read failed still saves. It no longer does. Another case remains, and
+      the two comments should give it: at the first read the file did not exist or was not valid JSON, and
+      another process wrote it before the save, so the save finds more in it than the first read did. In the README
       text that `src/state.ts` writes to a new state branch, say that deleting the branch also costs
-      items still waiting for triage, not only those whose call failed
+      items still waiting to be triaged or worked, not only those whose call failed
 
 ## 3. Tests
 
@@ -52,4 +54,6 @@ Each test names its scenario with `@scenario`, as `AGENTS.md` requires.
       another write overtakes starts over* or *A cycle that fails to read its file saves nothing*, and add a test for each scenario that has none. Some
       tests expect a save from a cycle whose first read failed: change them
 - [ ] 3.5 Where credential redaction changes a source's repository name, the role's next cycle still
-      finds that source's watermark
+      finds that source's watermark. Where it changes a carried item's id, the next cycle still offers
+      the item to triage. Compared unredacted, the two ids would differ, and the item would be dropped as
+      missing from the query's result

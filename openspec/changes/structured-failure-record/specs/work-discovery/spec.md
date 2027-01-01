@@ -194,14 +194,14 @@ SHALL change no candidate carried under a key that belongs to none of its own so
 
 ### Requirement: A failed triage call is recorded as no verdict
 
-Where a triage call about a candidate fails, the cycle SHALL record that it reached no verdict on
-that candidate, with a reason that holds none of the fault's message. The failure entry MUST NOT be
-the only record the cycle leaves of that candidate, and the candidate MUST NOT be recorded as
-decided about.
+Where a triage call about a candidate fails in a cycle that writes a record, the cycle SHALL record
+that it reached no verdict on that candidate, with a reason that holds none of the fault's message.
+The failure entry, which records the fault itself, MUST NOT be the only record the cycle leaves of
+that candidate, and the candidate MUST NOT be recorded as decided about.
 
 #### Scenario: The failure entry is not the whole record
 
-- **WHEN** a candidate's triage call fails
+- **WHEN** a candidate's triage call fails in a cycle that writes a record
 - **THEN** the cycle records that no verdict was reached on that candidate, and why
 - **AND** that reason holds no part of the fault's message
 - **AND** nothing records it as skipped, out of lane, or otherwise decided about
@@ -297,21 +297,35 @@ candidate, because an outage of the model provider can fail more candidates than
 
 ### Requirement: A carried candidate is offered from its source's query
 
-Where a source's query returns a carried candidate, the cycle SHALL offer it to triage although the
-mark has passed it. Where the query's result is complete and the candidate is not in it, a cycle
-that saves its marks SHALL stop carrying it, because the source no longer offers the item.
+Where a source's query returns a carried candidate, a cycle that starts from the stored marks SHALL
+offer it to triage although the mark has passed it. Where the query's result is complete and the
+candidate, carried when the cycle began, is not in it, a cycle that saves its marks SHALL stop
+carrying it, because the source no longer offers the item. A run told to look back a number of days
+does not start from the stored marks.
 
 #### Scenario: A carried candidate is offered although the mark has passed it
 
-- **WHEN** a cycle begins, an earlier cycle carried a candidate whose call failed, and the source's
-  query returns it
+- **WHEN** an earlier cycle carried a candidate whose call failed, and in a cycle that starts from the
+  stored marks, the candidate's source returns it
 - **THEN** that candidate is offered to triage even though its `updatedAt` is below the source's mark
+
+#### Scenario: A run that looks back leaves out an older carried candidate
+
+- **WHEN** a run is told to look back 3 days, and its source's query returns a carried candidate last
+  updated 10 days ago
+- **THEN** the run does not offer that candidate to triage, and it is still carried
 
 #### Scenario: A carried item no longer matches the query
 
-- **WHEN** a carried item was closed, relabelled or deleted since its triage call failed, and its
-  source's query no longer returns it
+- **WHEN** a carried item was closed, relabelled or deleted since its triage call failed, and it is not
+  in the complete result of its source's query in a cycle that saves its marks
 - **THEN** the cycle does not offer it to triage, and stops carrying it
+
+#### Scenario: Another process starts to carry an item meanwhile
+
+- **WHEN** another Igor process, which shares the state branch, starts to carry an item after a cycle
+  began, and the item is not in the complete result of that cycle's query
+- **THEN** the item is still carried after the cycle saves its marks
 
 #### Scenario: The query fails
 
@@ -404,15 +418,21 @@ same cycle, the one whose item was updated longest ago.
 
 ### Requirement: A candidate the bound sheds is reported
 
-Where the bound on carried candidates sheds one, that candidate is lost, because its source's mark
-has already passed it. The cycle SHALL report what it stopped carrying both where a person watching
-the run sees it and in the cycle's record on the state branch.
+Where the bound on carried candidates sheds one that its source's mark has passed, that candidate is
+lost: it might not be triaged again until its item changes. The cycle SHALL report it both where a
+person watching the run sees it and in the cycle's record on the state branch.
 
 #### Scenario: A shed candidate is reported to whoever watches the run
 
-- **WHEN** the bound sheds a carried candidate
+- **WHEN** the bound sheds a carried candidate that its source's mark has passed
 - **THEN** the cycle reports that it stopped carrying it where a person watching the run sees it
 - **AND** its record on the state branch names the candidate
+
+#### Scenario: The mark has not passed a shed candidate
+
+- **WHEN** the bound sheds a carried candidate whose item was edited, and its source's mark is still
+  earlier than the time of that edit
+- **THEN** the cycle does not report the candidate as lost, and the next cycle offers it to triage
 
 ### Requirement: Carried candidates do not starve fresh ones
 
@@ -436,6 +456,6 @@ decided about*, under which the candidates left without a call are the newest.
 
 #### Scenario: The oldest carried candidates fail every time
 
-- **WHEN** a source carries more candidates than get a call in one cycle, and the calls for the ones
-  with the oldest updates fail every time
+- **WHEN** a source carries more candidates than get a call in one cycle, every cycle has at least one
+  call for a carried candidate, and the calls for the ones with the oldest updates fail every time
 - **THEN** over many cycles, each of its carried candidates gets a call

@@ -7,8 +7,8 @@ the tracker unmodified. This spec covers that polling cycle, the watermarks that
 old items from being reconsidered every cycle, the limit on a first run's backlog, and where the
 watermarks are kept. The watermarks are a cache: the tracker stays the source of truth for what
 is claimed, so losing them never causes a duplicate claim. Losing them has two costs: triage is
-repeated, and an item still waiting for triage, last updated before a first run's look-back window,
-waits until it changes. Choosing which candidates to take is `work-triage`.
+repeated, and where an item last updated before a first run's look-back window is still waiting for
+triage, or was chosen by triage and not yet taken, it waits until it changes. Choosing which candidates to take is `work-triage`.
 ## Requirements
 ### Requirement: Nothing may require inbound reachability
 

@@ -355,7 +355,8 @@ prose, which a crash on an item about rate limits trips too. Readable with `git 
 checkout needed.
 
 If you delete a role's file in `discovery/`, the role starts again with the items updated in the last
-7 days. An older item that was still waiting for triage is then not triaged until it changes.
+7 days. An older item that was still waiting to be triaged or worked is then not triaged or
+worked until it changes.
 
 ## When something is wrong
 
