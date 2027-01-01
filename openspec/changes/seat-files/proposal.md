@@ -323,9 +323,11 @@ Answers to the questions this change left open:
     decryption to lore reads, and #208 makes one at every cycle start, even with no new commit,
     so a seat lent again clears its condition within a cycle. This change keeps citing #208
     for it.
-58. **A lender's login appears only in `igor doctor` and `igor budget`.** Handoffs and condition
-    reports on items name only the seat id, even where the lore repository is private, since a
-    handoff may sit on a public issue. *A lender's login appears only where the operator reads*.
+58. **Besides the notices of a change to a seat file, only `igor doctor` and `igor budget` show who
+    lends a seat.** No handoff or condition report shows it, even where the lore repository is
+    private, since a handoff may sit on a public issue. They name a seat only by its id. A handoff
+    may still mention a lender for a different reason: they opened the item, for example. *Only the
+    operator is shown who lends a seat*.
 59. **Adam makes the first publish of `igor-agent` by hand**, since npm lets a package trust a
     workflow only once the package exists. Task 12.3.
 60. **A process holding no token for a seat reads that seat's file again, not as a lore read, before using it.** A condition is shared by every Igor process, but a decrypted token is not, so a

@@ -1208,14 +1208,14 @@ public key.
 - **THEN** the condition's report says the plaintext names another seat or none, and shows none
   of the text before the colon
 
-### Requirement: A lender's login appears only where the operator reads
+### Requirement: Only the operator is shown who lends a seat
 
-Besides the notices of a change to their seat file, a lender's login SHALL appear only in
-`igor doctor` and `igor budget`, which the operator reads. Where `igor budget` shows a seat it cannot
-decrypt, or whose condition `seat:<id>:decrypt` is open, it SHALL name the `owner` if that has a
-GitHub login's form, as *The seat-notice workflow mentions only an owner in a GitHub login's form*
-defines it. If that seat's `owner` has any other form, it SHALL say it is not a GitHub login, without
-its text.
+Apart from notices of a change to a seat file, Igor SHALL show a person as a seat's lender only in
+`igor doctor` and `igor budget`. Elsewhere it may mention them for other reasons. So the operator
+knows who must lend it again, `igor budget` SHALL name the `owner` of a seat it cannot decrypt, or
+whose condition `seat:<id>:decrypt` is open. If the `owner` lacks the form in *The seat-notice
+workflow mentions only an owner in a GitHub login's form*, it SHALL say only that it is not a GitHub
+login.
 
 #### Scenario: `igor budget` shows an owner only in a login's form
 

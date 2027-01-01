@@ -107,8 +107,8 @@ on whose cure it is:
   encrypts the token to the committed public key. The report names the seat and says so. Where the
   server's private key does not match the committed public key, lending again cures nothing until
   the operator corrects that, and `igor doctor` reports the mismatch to them. The report does not
-  name the lender, because a handoff may quote the report on a public issue. A lender's login
-  appears only in `igor doctor` and `igor budget`, which the operator reads.
+  name the lender, because a handoff may quote the report on a public issue. The operator finds the
+  lender's login in `igor budget`.
 - **A missing `seatKey` or an unreadable key file:** the operator cures it, and the report names the
   key, in the wording task 3.4 gives.
 
