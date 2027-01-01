@@ -719,12 +719,16 @@ function liveReturn(s: SeatStatus, reserve: number, now: string): WindowReturn |
 }
 
 /**
- * When a window lets a role work again, for a role at its `budget_share` ceiling there. `line` is the
- * hour at which the reserve line alone would let it work, where the window is at its line too, and
- * `reset` the window's reset, where that is known. The reading falls for certain only at the reset, and
- * the line lets work start by then, so a known reset is the hour. A later reading can end the ceiling
-  * sooner. Where the reset is not known, the hour is the line's, and there is none where the window is
- * not at its line.
+ * When a window lets a role work again, for a role at its `budget_share` ceiling there.
+ *
+ * `reset` is the window's reset, where that is known. `line` is the hour at which the seat's reserve
+ * line lets work start again, and is undefined where the line isn't what stops the role.
+ *
+ * The role needs to be below its ceiling and the seat below its line. The ceiling is compared with the
+ * window's reported usage, which is sure to fall only at the reset. The line's hour is never after the
+ * reset, so a known reset is the later of the two. A newer, lower usage reading can let the role work
+ * sooner. Where the reset is not known, `line` is one window length after the reading, or after now
+ * for a live one. The window has reset by then, so that hour holds for the ceiling too.
  */
 const ceilingReturn = (line: WindowReturn | undefined, reset: string | undefined): WindowReturn =>
   reset === undefined ? line ?? { estimated: false } : { resetAt: reset, estimated: false }
