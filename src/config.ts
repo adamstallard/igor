@@ -148,7 +148,8 @@ function requireStringArray(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
     throw new ConfigError(`${field} must be a list of names`)
   }
-  return value as string[]
+  // A private key pasted here as a name is hidden, because Igor prints these names and sends them to GitHub.
+  return (value as string[]).map(withoutPrivateKeys)
 }
 
 /**

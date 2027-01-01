@@ -1094,16 +1094,22 @@ showing the key, and with the advice to make a new key pair.
 
 ### Requirement: A private key pasted into configuration is hidden
 
-Wherever Igor prints a value from a seat file, or refuses `igor.config.yaml`, it SHALL hide any private key
-in the text it prints: everything from the key's first character to the next double quote or backtick, or to
-the end where there is neither. Text counts as an age private key where `AGE-SECRET-KEY-1` or
-`AGE-SECRET-KEY-PQ-1`, in upper or lower case, is followed by at least 20 letters or digits. With fewer, as
-in the file name `age-secret-key-1.txt`, the text is shown.
+Igor SHALL hide any private key in a seat file's value that it prints, in a message refusing
+`igor.config.yaml`, and in a name under that file's `reviewers` or `experts`. It hides from the key's start to
+the next double quote or backtick, or the text's end, in case the key was split. An age private key is
+`AGE-SECRET-KEY-1` or `AGE-SECRET-KEY-PQ-1`, in upper or lower case, then at least 20 letters or digits. With
+fewer, as in `age-secret-key-1.txt`, the text is shown.
 
 #### Scenario: A key that breaks the configuration's YAML is not printed
 
 - **WHEN** a private key pasted on the line after `seatKey:` leaves `igor.config.yaml` invalid as YAML
 - **THEN** the file is refused, and the message gives the number of the line at fault but none of its text
+
+#### Scenario: A key pasted as a reviewer is hidden
+
+- **WHEN** `reviewers` in `igor.config.yaml` lists a private key, and `igor reconcile` reports a stale
+  pull request
+- **THEN** the report shows a placeholder where the reviewer's name would be
 
 #### Scenario: A key pasted as a role is not printed
 

@@ -157,8 +157,9 @@ contradicts it, and then `design.md` records the measurement.
       This task waits for #217, which builds `rememberSecret`.
 - [x] 3.3c Refuse a `seatKey` that is itself a private key, in `parseSeatKey` (`src/config.ts`), as *A
       private key given as `seatKey` is refused* requires. Hide a private key, as *A private key pasted
-      into configuration is hidden* requires, in two places: what Igor prints from a seat file, through `printable` (`src/printable.ts`); and
-      every refusal of `igor.config.yaml`, through `ConfigError`
+      into configuration is hidden* requires. `requireStringArray` hides one in each name under
+      `reviewers` and `experts`, `printable` (`src/printable.ts`) in what Igor prints from a seat file, and
+      `ConfigError` in every refusal of `igor.config.yaml`
 - [x] 3.4 Decryption failures report the seat unreadable, worded so, after the existing `seat
       "<id>"` subject:
 

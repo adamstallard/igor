@@ -9,6 +9,7 @@ import {
   type Gate, type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
 import { ConfigError, configFindings, loadConfig, localConfig, resolveConfig } from '../src/config.js'
+import { renderReconciliation } from '../src/reconcile.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, describeCondition, type ConditionSettings } from '../src/conditions.js'
 import { composeHandoff, noCapacity } from '../src/handoff.js'
 import { readCleared, readForAPerson, seatReader, type Finding, type SeatReader } from '../src/lore-read.js'
@@ -984,6 +985,18 @@ describe('the configuration beside the seat files', () => {
       expect(load).toThrow(/must be the path of the file.*make a new pair/s)
       expect(load).not.toThrow(new RegExp(pasted.slice(20, 40), 'i'))
     }
+  })
+
+  // @scenario seat-budget: A key pasted as a reviewer is hidden
+  it('hides a private key pasted as a reviewer or an expert', () => {
+    const pasted = `AGE-SECRET-KEY-1${'Q'.repeat(58)}`
+    const config = resolveConfig({ destination: '.', reviewers: ['bob', pasted, 'carol'], experts: [pasted] }, dir)
+    const stale = [{ pr: 7, url: 'https://example.test/7', assignees: [], lastActivity: '2026-01-01' }]
+    const empty = { promoted: [], declined: [], deferred: [], carried: [], evicted: [], missingLocally: [], unreadable: [] }
+    const text = renderReconciliation({ ...empty, stale } as never, config.reviewers)
+    expect(text).toContain('escalate to bob, [hidden: it begins as an age private key does.')
+    expect(text).toContain(', carol\n')
+    expect(text + config.experts.join()).not.toContain('QQQQ')
   })
 
   // @scenario seat-budget: A key pasted as a role is not printed
