@@ -58,53 +58,69 @@ export async function ensureStateBranch(repo: string, branch = STATE_BRANCH): Pr
   if (!(await branchExists(repo, branch))) await createOrphanBranch(repo, branch)
 }
 
-/** Raw bytes, for the append-only logs that are newline-delimited rather than a JSON document. */
+/**
+ * A state file's text and the sha of that version, or undefined where the file does not exist. Read
+ * a state file only through this function: it never takes a file for empty because its content is missing.
+ *
+ * For a file over 1 MB, GitHub's contents API answers with an empty `content` and the encoding `none`.
+ * This function then asks the blobs API for the content of that sha, and throws a `StateError` where
+ * that request fails or its answer has no content either. Where the contents request itself fails,
+ * other than with a 404, it throws that request's error.
+ */
+async function readFile(
+  repo: string,
+  path: string,
+  branch: string,
+): Promise<{ text: string; sha: string } | undefined> {
+  let file: { content: string; encoding: string; sha: string }
+  try {
+    file = await gh(['api', `repos/${repo}/contents/${path}?ref=${branch}`, '--jq', '{content, encoding, sha}'])
+  } catch (error) {
+    if (error instanceof GhError && error.status === 404) return undefined
+    throw error
+  }
+  const { sha } = file
+  if (file.encoding !== 'base64') {
+    try {
+      file = await gh(['api', `repos/${repo}/git/blobs/${sha}`, '--jq', '{content, encoding, sha}'])
+    } catch (error) {
+      throw new StateError(`could not read ${path} on ${branch}: ${(error as Error).message}`)
+    }
+    if (file?.encoding !== 'base64') throw new StateError(`could not read ${path} on ${branch}: GitHub left its content out`)
+  }
+  return { text: Buffer.from(file.content, 'base64').toString('utf8'), sha }
+}
+
+/**
+ * A state file's text. Undefined where the file does not exist, and also where the contents request
+ * failed: a caller cannot tell the two apart, so one that writes the file back needs `readFile`. Throws
+ * where the file exists and its content could not be had from either API.
+ */
 export async function readStateRaw(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
 ): Promise<string | undefined> {
   try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{content}',
-    ])) as { content: string }
-    return Buffer.from(file.content, 'base64').toString('utf8')
-  } catch {
+    return (await readFile(repo, path, branch))?.text
+  } catch (error) {
+    if (error instanceof StateError) throw error
     return undefined
   }
 }
 
-/** Returns undefined rather than throwing when absent — state is a cache, not a dependency. */
+/** A state file parsed as JSON. As `readStateRaw`, and undefined too where the text is not JSON. */
 export async function readState<T>(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
 ): Promise<T | undefined> {
-  try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{content}',
-    ])) as { content: string }
-    return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T
-  } catch {
-    return undefined
-  }
+  return parsed(await readStateRaw(repo, path, branch)) as T | undefined
 }
 
-async function currentSha(repo: string, path: string, branch: string): Promise<string | undefined> {
+function parsed(text: string | undefined): unknown {
   try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{sha}',
-    ])) as { sha: string }
-    return file.sha
+    return JSON.parse(text ?? '')
   } catch {
     return undefined
   }
@@ -123,17 +139,17 @@ export async function writeState(
 ): Promise<boolean> {
   await ensureStateBranch(repo, branch)
   const next = `${JSON.stringify(value, null, 2)}\n`
-  const existing = await readState<unknown>(repo, path, branch)
+  const file = await readFile(repo, path, branch)
+  const existing = parsed(file?.text)
   if (existing !== undefined && `${JSON.stringify(existing, null, 2)}\n` === next) return false
 
-  const sha = await currentSha(repo, path, branch)
   await ghJson(
     ['api', `repos/${repo}/contents/${path}`, '--method', 'PUT', '--input', '-'],
     JSON.stringify({
       message,
       branch,
       content: Buffer.from(next, 'utf8').toString('base64'),
-      ...(sha === undefined ? {} : { sha }),
+      ...(file === undefined ? {} : { sha: file.sha }),
     }),
   )
   return true
@@ -234,28 +250,16 @@ export async function appendRecord(
   const line = `${JSON.stringify({ at, ...record })}\n`
   const target = partitionPath(path, at)
 
-  let existing = ''
-  let sha: string | undefined
-  try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${target}?ref=${branch}`,
-      '--jq',
-      '{content, sha}',
-    ])) as { content: string; sha: string }
-    existing = Buffer.from(file.content, 'base64').toString('utf8')
-    sha = file.sha
-  } catch {
-    // First record of the day for this log.
-  }
+  // Undefined for the day's first record. Where the read fails it throws, and nothing is written.
+  const file = await readFile(repo, target, branch)
 
   await ghJson(
     ['api', `repos/${repo}/contents/${target}`, '--method', 'PUT', '--input', '-'],
     JSON.stringify({
       message,
       branch,
-      content: Buffer.from(existing + line, 'utf8').toString('base64'),
-      ...(sha === undefined ? {} : { sha }),
+      content: Buffer.from((file?.text ?? '') + line, 'utf8').toString('base64'),
+      ...(file === undefined ? {} : { sha: file.sha }),
     }),
   )
 }
