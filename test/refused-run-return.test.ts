@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { generateX25519Identity } from 'age-encryption'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,8 +6,10 @@ import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Config } from '../src/config.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider } from '../src/worktree.js'
+import { PROBE_SETTLE_MS } from '../src/conditions.js'
 import type { WorkerEvent, WorkerOutput } from '../src/execute.js'
 import type { RunOptions } from '../src/loop.js'
+import { fingerprintToken } from '../src/budget.js'
 import { encryptSeatToken, recipientOf } from '../src/seat-file.js'
 import { seatedConfig } from './seat-store.js'
 import { runItem } from './seated.js'
@@ -17,7 +19,7 @@ import { tempDir } from './tmp.js'
 
 /** The state branch, in memory. `did` holds the appends and the item's comments, in order. */
 const log = vi.hoisted(() => ({
-  rows: {} as Record<string, Record<string, unknown>[]>, did: [] as string[], write: 'works' as 'works' | 'slow' | 'fails' | 'hangs', readable: true,
+  rows: {} as Record<string, Record<string, unknown>[]>, did: [] as string[], write: 'works' as 'works' | 'slow' | 'fails' | 'hangs', readable: true, unreadable: '',
 }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
@@ -35,7 +37,7 @@ vi.mock('../src/state.js', async (actual) => ({
   },
   clockOffset: async () => 0,
   readLog: async (_repo: string, path: string) => {
-    if (!log.readable) throw new Error('no state branch')
+    if (!log.readable || log.unreadable === path) throw new Error('no state branch')
     return (log.rows[path] ?? []).map((r) => JSON.stringify(r)).join('\n')
   },
 }))
@@ -66,6 +68,13 @@ interface Case {
   envelope?: Partial<WorkerOutput>
   /** True to lend the seat: its file holds an encrypted token, which this process decrypts. */
   lent?: boolean
+  /**
+   * True to skip asking the wiring's gate for the seat before the run. By default a test with
+   * `meanwhile` asks, because the wiring answers for a seat whose file is gone only if its gate chose it.
+   */
+  ungated?: boolean
+  /** True to take the item as the probe of the condition due on the seat. */
+  probe?: boolean
   /** What happens while the worker runs, before its refusal. `file` is the seat's file. */
   meanwhile?: (file: string, loreRead: () => Promise<void>) => unknown
   /** Used in place of the wiring's own `returnAfterRefusal`. */
@@ -73,7 +82,7 @@ interface Case {
 }
 
 /** Refuses one run and hands its item back. Returns the handoff's text, the run and its wiring, the warnings given, and the signal that ends each timed wait. */
-async function handBack({ week, sessionResetsAt, reserve = 0, role: over = {}, seat = true, envelope = {}, lent = false, meanwhile, returnAfterRefusal }: Case) {
+async function handBack({ week, sessionResetsAt, reserve = 0, role: over = {}, seat = true, envelope = {}, lent = false, meanwhile, ungated = false, probe = false, returnAfterRefusal }: Case) {
   const config = seatedConfig(seat ? [{ id: 'other', reserve: 0, roles: ['app'] }, { id: 'fleet', reserve, roles: ['web'] }] : [])
   const file = join(config.destination, 'seats', 'fleet.yaml')
   if (lent) {
@@ -91,14 +100,20 @@ async function handBack({ week, sessionResetsAt, reserve = 0, role: over = {}, s
   const wiring = await wire(
     config, role, 'o/state', { say: () => {}, warn: (line) => warned.push(line) }, { root: tempDir('igor-refused-') },
     // A deadline passes only in a test whose writes hang. In the others the work that the deadline covers always ends first.
-    { now: () => Date.now(), sleep: (_ms, until) => {
+    { now: () => Date.now(), sleep: (ms, until) => {
+      if (ms === PROBE_SETTLE_MS) return Promise.resolve()
       if (until !== undefined) waits.push(until)
       return log.write === 'hangs' ? Promise.resolve() : new Promise((resolve) => until?.addEventListener('abort', () => resolve()))
     } },
     {},
     lent,
   )
-  if (meanwhile !== undefined && !lent) expect((await wiring.gate()).seat).toBe('fleet')
+  if (meanwhile !== undefined && !lent && !ungated) expect((await wiring.gate()).seat).toBe('fleet')
+  if (probe) {
+    const gate = await wiring.gate(item.id)
+    expect(gate.probes).toEqual(['seat:fleet:credential'])
+    expect(await wiring.take(gate.probes!, item.id)).toBeDefined()
+  }
   const posts: string[] = []
   const tracker = {
     name: 'fake', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:web',
@@ -139,7 +154,7 @@ async function handBack({ week, sessionResetsAt, reserve = 0, role: over = {}, s
 }
 
 beforeEach(() => {
-  Object.assign(log, { rows: {}, did: [], write: 'works', readable: true })
+  Object.assign(log, { rows: {}, did: [], write: 'works', readable: true, unreadable: '' })
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T22:57:14.000Z') })
   return () => vi.useRealTimers()
 })
@@ -185,6 +200,87 @@ describe("a refused run's handoff", () => {
   it('says the return is not known where the reset is further away than any window lasts', async () => {
     const sessionResetsAt = Date.parse(ARRIVED) / 1000 + 400 * 24 * 3600
     expect((await handBack({ week: 0.13, sessionResetsAt })).said).toContain('when it returns is not known')
+  })
+
+  it("states a used-up week's reset from the log where the conditions cannot be read", async () => {
+    log.rows[CAPACITY] = [
+      { at: '2026-12-31T20:00:00.000Z', seat: 'fleet', window: 'week', percentUsed: 100, resetsAt: '2027-01-05T01:00:00.000Z', source: 'stream' },
+    ]
+    log.unreadable = 'executions.ndjson'
+    const envelope = { rate_limit_info: { status: 'rejected', resetsAt: '2027-01-01T01:00:00.000Z' } }
+    const { said, warned } = await handBack({ envelope })
+    expect(said).toMatch(/back \w+ 2027-01-05 01:00 UTC/)
+    expect(warned).toContain('could not read the conditions on seat "fleet": no state branch')
+  })
+
+  describe('on a seat whose credential or token other runs are refused', () => {
+    const refusals = (times: string[], key = 'credential') => times.map((at) => ({
+      at: `2026-12-31T${at}:00.000Z`, id: `${key}-${at}`, role: 'app', seat: 'fleet', item: 'github:o/r#1', costUsd: 0,
+      cures: [`seat:fleet:${key}`], ...(key === 'credential' ? { tokenFingerprint: fingerprintToken('fleet-token') } : { workerless: true }),
+    }))
+    const during = (...rows: Record<string, unknown>[]) => () => {
+      log.rows['executions.ndjson'] = rows
+    }
+    beforeEach(() => {
+      vi.stubEnv('IGOR_SEAT_FLEET', 'fleet-token')
+      // A `claude` that reports no usage window, as it does for a `claude setup-token` token.
+      const bin = tempDir('igor-refused-claude-')
+      writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho \'{"result":"Total cost: $0","authMethod":"oauth_token"}\'\n')
+      chmodSync(join(bin, 'claude'), 0o755)
+      vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`)
+      return () => vi.unstubAllEnvs()
+    })
+
+    it('names every condition that stops the seat, and states no hour', async () => {
+      const meanwhile = during(...refusals(['22:50', '22:52', '22:54']), ...refusals(['22:51', '22:53', '22:55'], 'token'))
+      const { said } = await handBack({ week: 0.13, meanwhile, ungated: true })
+      expect(said).toContain('when it returns is not known')
+      expect(said).toContain('`seat:fleet:credential`')
+      expect(said).toContain('`seat:fleet:token`')
+    })
+
+    it('names a condition that is due beside the hour, as the gate does', async () => {
+      log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
+      const { said, wiring } = await handBack({ week: 0.13 })
+      expect(said).toContain('back at 2027-01-01 03:00 UTC')
+      expect(said).toContain('`seat:fleet:credential`')
+      const gate = await wiring.gate()
+      expect(gate.resetAt).toBeDefined()
+      expect(gate.open?.map((c) => c.key)).toEqual(['seat:fleet:credential'])
+      expect(gate.heldByConditions).toBeUndefined()
+    })
+
+    it('names a condition that stopped the seat again after this run\'s own probe of it was given up', async () => {
+      log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
+      const mine = () => log.rows['executions.ndjson']!.find((row) => row['kind'] === 'probe')!
+      const meanwhile = () => {
+        const { id, key, occurrence } = mine()
+        const [theirs] = refusals(['22:56'])
+        log.rows['executions.ndjson']!.push(
+          { at: '2026-12-31T22:55:00.000Z', id: 'void', kind: 'probe', void: true, probes: [id], probe: id, key, role: 'app' },
+          { at: '2026-12-31T22:55:30.000Z', id: 'second', kind: 'probe', key, occurrence, item: 'github:o/r#9', role: 'app' },
+          { ...theirs, item: 'github:o/r#9', probes: ['second'] },
+        )
+      }
+      const { said } = await handBack({ week: 0.13, probe: true, meanwhile, ungated: true })
+      expect(said).toContain('`seat:fleet:credential`')
+      expect(said).toContain('when it returns is not known')
+    })
+
+    it('names the same next test as the gate', async () => {
+      const probed = { at: '2026-12-31T22:00:00.000Z', id: 'probed', kind: 'seat-probe', seat: 'fleet', role: 'app', answer: 'none' }
+      const { said } = await handBack({ week: 0.13, meanwhile: during(probed, ...refusals(['22:50', '22:52', '22:54'])), ungated: true })
+      expect(said).toContain('a seat probe is due at 2026-12-31T23:00:00.000Z')
+    })
+
+    // The provider answered this run before refusing it for its budget, so the credential is good.
+    it('states the hour for a run that was the probe, and does not name the condition', async () => {
+      log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
+      const envelope = { num_turns: 3, total_cost_usd: 0.4, usage: { input_tokens: 10, output_tokens: 500 }, modelUsage: { x: { inputTokens: 10, outputTokens: 500 } } } as never
+      const { said } = await handBack({ week: 0.13, probe: true, envelope })
+      expect(said).toContain('back at 2027-01-01 03:00 UTC')
+      expect(said).not.toContain('seat:fleet:credential')
+    })
   })
 
   it("does not fall back to the session's reset where the log's reset of a used-up week is that far away", async () => {
@@ -248,10 +344,15 @@ describe("a refused run's handoff", () => {
       expect((await handBack({ week: 0.13, lent: true, meanwhile })).said).toContain('when it returns is not known')
     })
 
-    it.each(['file', 'decrypt'])('states no hour where another process opens its `:%s` condition during the run', async (kind) => {
+    it.each(['file', 'decrypt'])('names its `:%s` condition, which another process opens during the run, and states no hour', async (kind) => {
       const row = { at: '2026-12-31T22:57:13.000Z', id: 'theirs', kind: 'check', key: `seat:fleet:${kind}`, role: 'app', met: true, report: 'It cannot be used.' }
       const meanwhile = () => (log.rows['executions.ndjson'] ??= []).push(row)
-      expect((await handBack({ week: 0.13, meanwhile })).said).toContain('when it returns is not known')
+      const { said } = await handBack({ week: 0.13, meanwhile })
+      expect(said).toContain('when it returns is not known')
+      expect(said).toContain(row.key)
+      // The condition is named though the capacity log cannot be read.
+      log.unreadable = CAPACITY
+      expect((await handBack({ week: 0.13, meanwhile, ungated: true })).said).toContain(row.key)
     })
   })
 

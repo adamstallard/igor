@@ -170,7 +170,11 @@ export interface Condition {
   probe?: ProbeState
   /** On a read-cleared condition: what the read that opened it found, and the cure. */
   report?: string
-  /** Why this Igor does not probe it now, though it is due. `src/wiring.ts` sets it: no row records it. */
+  /**
+   * Why this Igor can take no item as its probe now. No row records it. `conditionsFrom` sets it on
+   * the conditions of a seat whose file Igor cannot use. `src/wiring.ts` sets it on a due condition
+   * that the next item may not probe, for example because this machine's clock is wrong.
+   */
   barred?: string
   /**
    * On a seat's open credential condition: when the seat's next seat probe tests it, where that
@@ -215,9 +219,17 @@ export interface Unjudged {
 /** What a cooldown's probes showed: the fault is gone, or the scope stops for another cooldown. */
 export type Verdict = 'clear' | 'stop'
 
+/** The probe rows of its current cooldown that are unended, or whose outcome is not judged yet. */
+export const probeRows = (c: Condition): string[] => [
+  ...(c.probe?.standing ?? []).filter((p) => p.current).map((p) => p.id),
+  ...(c.probe?.unjudged ?? []).filter((u) => u.occurrence === c.probe?.occurrence).flatMap((u) => u.probes),
+]
+
+/** Whether the next item in its scope would be its probe. */
+export const probeable = (c: Condition): boolean => c.state === 'due' && c.barred === undefined
+
 /** Whether the condition keeps its scope from taking a new item. */
-export const stops = (c: Condition): boolean =>
-  c.state !== 'counting' && (c.state !== 'due' || c.barred !== undefined)
+export const stops = (c: Condition): boolean => c.state !== 'counting' && !probeable(c)
 
 /** Whether this probe row has won its bid, so that its Igor may take the item. */
 export const decides = (c: Condition | undefined, id: string): boolean =>
@@ -427,8 +439,8 @@ function walk(
       if (!reopens) continue
     }
     const seen = named ? discriminatorOf(row) : undefined
-    // A refusal nothing can attribute to a credential neither counts nor clears: a seat whose
-    // login lives in a `~/.claude` the environment does not carry has no hash to hold against.
+    // A refusal row that carries no hash of its token neither counts nor clears. Nothing says whether
+    // the seat still has the credential that was refused.
     if (met && named && seen === undefined) continue
     // A cooldown measured from a moment nothing can place never ends, so such a row ends the
     // occurrence rather than extending it.
@@ -468,8 +480,8 @@ function probesOf(rows: readonly SpendRecord[], key: string): Map<string, Probe>
   })
   rows.forEach((row, at) => {
     if (row.kind === 'probe' && row.void === true) {
-      // A void row counts though it lies ahead of the probe row it names: the store can accept a probe
-      // row after its Igor gave it up and voided it.
+      // A void row ends the probe it names even where it comes earlier in the log: the store can accept a
+      // probe row after its Igor gave it up and voided it.
       const probe = probes.get(row.probe ?? '')
       if (probe !== undefined) probe.end ??= at
     }
@@ -608,9 +620,9 @@ function probeState(rows: readonly SpendRecord[], cooldowns: readonly Cooldown[]
  * `current` gives, for the key of a condition on a credential, the hash of the credential its seat or App has
  * now.
  *
- * While Igor cannot use a seat's file, no credential resolves for the seat, and that says nothing of the
- * credential the provider refused. Its condition then stays open beside the file's own, and no item
- * can be its probe.
+ * While the log has an open condition on a seat's file, no item runs on the seat, so none can probe the
+ * seat's other conditions. The one on its credential then stays open even where no credential resolves:
+ * a credential that cannot be read is not shown to have been replaced.
  */
 export function conditionsFrom(
   rows: readonly SpendRecord[],
@@ -620,12 +632,14 @@ export function conditionsFrom(
 ): Condition[] {
   const all = recordedConditions(rows, settings, now)
   return all.flatMap((c) => {
-    if (c.discriminator === undefined) return [c]
+    const unusable = c.scope.kind === 'seat' && fileUnusable(all, c.scope.name)
     const resolved = current(c.key)
-    if (resolved !== undefined || c.scope.kind !== 'seat' || !fileUnusable(all, c.scope.name)) return c.discriminator === resolved ? [c] : []
-    if (c.state !== 'due' && c.state !== 'open') return [c]
-    const cooling = c.state === 'open' && c.probeAt !== undefined ? `its cooldown ends at ${c.probeAt}, but ` : ''
-    return [{ ...c, barred: `${cooling}no item can probe it until Igor can use the seat's file` }]
+    if (c.discriminator !== undefined && c.discriminator !== resolved && (resolved !== undefined || !unusable)) return []
+    if (!unusable || isReadCleared(c.key) || c.state === 'counting') return [c]
+    const until = "until Igor can use the seat's file"
+    // The sentence does not say that the probe is running, because the Igor that made it may have gone.
+    if (c.state === 'probing' || c.state === 'judging') return [{ ...c, barred: `the log holds a probe of it, and no other can be made ${until}` }]
+    return [{ ...c, barred: `its cooldown ${c.state === 'open' ? 'ends' : 'ended'} at ${c.probeAt}, but no item can probe it ${until}` }]
   })
 }
 

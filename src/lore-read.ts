@@ -205,7 +205,7 @@ function removed(read: OrgBudget): (key: string) => Finding | undefined {
   const present = new Set([...read.seats, ...(read.unused ?? []), ...read.faults].map((s) => s.id))
   return (key) => {
     const scope = scopeOf(key)
-    return isReadCleared(key) && scope?.kind === 'seat' && !present.has(scope.name) ? passed : undefined
+    return scope?.kind === 'seat' && !present.has(scope.name) ? passed : undefined
   }
 }
 

@@ -117,7 +117,7 @@ describe('a condition carrying a discriminator counts per occurrence', () => {
   })
 
   it('holds nothing against a refusal no credential can be named for', () => {
-    // A seat whose login lives in a `~/.claude` the environment does not carry has no hash.
+    // None of these rows carries a hash of the token it ran on.
     const rows = [1, 2, 3].map((n) => run(n, ['seat:fleet:credential']))
     expect(conditionOf(rows, 'seat:fleet:credential', settings, NOW, undefined)).toBeUndefined()
   })
@@ -306,6 +306,75 @@ describe('the refusals reported for a credential include a seat probe\'s', () =>
   })
 })
 
+describe('a seat whose file Igor cannot use is never due a probe', () => {
+  const closed = (kind: string): SpendRecord => ({ at: ago(1), kind: 'check', key: `seat:fleet:${kind}`, role: 'web', met: true })
+  const token = (minutes: number) => run(minutes, ['seat:fleet:token'])
+  const credential = (minutes: number) => refused(minutes)
+  /** Every sentence an operator or a handoff is given of the seat. */
+  const told = (rows: SpendRecord[], resolved: string | undefined): string => {
+    const conditions = conditionsFrom(rows, settings, NOW, () => resolved)
+    const readings = [resolved === undefined ? { seat: seat('fleet'), error: 'not set', unmeasured: true, tokenless: true } : reading('fleet', resolved)]
+    const { why } = chooseSeat({ seats: [seat('fleet')], faults: [] }, readings, [], { name: 'web' }, new Map(), conditions).considered[0]!
+    return [why, ...conditions.map(describeCondition), renderBudget(readings, new Map(), [], conditions, ago(0)), renderCredentials(readings, conditions, 3)].join('\n')
+  }
+
+  it.each([
+    ['whose credential resolves', credential, A], ['whose credential does not', credential, undefined], ['whose variable was unset', token, undefined],
+  ])('and says so of a seat %s, within its cooldown and past it', (_, met, resolved) => {
+    for (const kind of ['file', 'decrypt']) {
+      for (const minutes of [[30, 20, 10], [90, 80, 70]]) {
+        const text = told([...minutes.map(met), closed(kind)], resolved)
+        expect(text).not.toMatch(/let through|due a probe|the next item/)
+        const sentence = "no item can probe it until Igor can use the seat's file"
+        // The sentence is in four places: the reason the seat is passed over, the condition's own
+        // description, the table and the `--credentials` list. So it splits the text in five.
+        expect(text.split(sentence)).toHaveLength(5)
+        expect(/ts cooldown ends at/.test(text)).toBe(minutes[2] === 10)
+      }
+    }
+  })
+})
+
+describe('igor budget --credentials', () => {
+  const seats = [90, 80, 70].map((minutes) => refused(minutes))
+  const malformed: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }
+  const fault = { file: 'seats/fleet.yaml', id: 'fleet', refusal: 'no' }
+
+  it('shows a malformed file\'s seat with its refusals, and a lent seat this Igor does not use', () => {
+    const conditions = conditionsFrom([...seats, malformed], settings, NOW)
+    for (const readings of [[], [reading('other', B)]]) {
+      const text = renderCredentials(readings, conditions, 3, { faults: [fault], unused: [{ id: 'bob', reserve: 0, roles: [], encryptedToken: 'x' }] })
+      expect(text).toContain('refused this credential 3 times in a row')
+      expect(text).toContain('seats/fleet.yaml is malformed')
+      expect(text).toMatch(/^bob .*encrypted_token/m)
+    }
+    expect(renderCredentials([], [], 3)).toBe('no seats configured\n')
+  })
+
+  it('names the owner of a lent seat this Igor does not use, where its token does not decrypt', () => {
+    const undecrypted: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:bob:decrypt', role: 'web', met: true, report: 'r' }
+    const unused = [{ id: 'bob', reserve: 0, roles: [], owner: 'bobsmith', encryptedToken: 'x' }]
+    expect(renderBudget([], new Map(), [], conditionsFrom([undecrypted], settings, NOW), ago(0), [], [], { unused })).toContain('its owner is bobsmith')
+  })
+
+  it('has both reports name the conditions on a lent seat this Igor does not use', () => {
+    const closed: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }
+    const conditions = conditionsFrom([...seats, closed], settings, NOW)
+    const files = { unused: [{ id: 'fleet', reserve: 0, roles: [], encryptedToken: 'x' }] }
+    for (const text of [renderCredentials([], conditions, 3, files), renderBudget([], new Map(), [], conditions, ago(0), [], [], files)]) {
+      expect(text).toContain('`seat:fleet:credential`')
+      expect(text).toContain('`seat:fleet:file`')
+    }
+  })
+
+  it('says of a condition due a probe what the table says, and names no hour gone by', () => {
+    const conditions = conditionsFrom([90, 80, 70].map((minutes) => run(minutes, ['seat:fleet:token'])), settings, NOW)
+    const text = renderCredentials([{ seat: seat('fleet'), error: 'not set', unmeasured: true, tokenless: true }], conditions, 3)
+    expect(text).toContain('`seat:fleet:token` is due a probe')
+    expect(text).not.toMatch(/stopped on|let through/)
+  })
+})
+
 describe('a condition on the App\'s credential', () => {
   it('is dropped where nothing resolves for it, though a malformed seat file has the role\'s name', () => {
     const app: SpendRecord = { at: ago(5), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: A }
@@ -347,7 +416,7 @@ describe('an open credential condition\'s next test may be a seat probe', () => 
   // A seat Igor holds no token for is one it cannot probe.
   it('names the end of the cooldown for a seat whose token does not decrypt', () => {
     const undecrypted: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:decrypt', role: 'web', met: true }
-    expect(report([named], [...rows, undecrypted])).toContain(`One item is let through at ${cooldownEnds}`)
+    expect(report([named], [...rows, undecrypted])).toContain(`Its cooldown ends at ${cooldownEnds}`)
   })
 
   // @scenario stuck-conditions: An excluded seat reports its cooldown

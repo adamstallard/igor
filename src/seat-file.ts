@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Decrypter, Encrypter, identityToRecipient } from 'age-encryption'
-import { isMap, isScalar, parseDocument } from 'yaml'
+import { isMap, isScalar, parseDocument, visit, type Document } from 'yaml'
 import { keyCheck } from './keys.js'
 import { printable } from './printable.js'
 
@@ -78,10 +78,18 @@ const CIPHERTEXT = 'YWdlLWVuY3J5cHRpb24ub3JnL3Yx'
 
 const refuseUnknownKeys = keyCheck(Error)
 
-/** A plain token as a key's value, on the key's line or the next. Searched for in the file's text only where parsing gave no such key. */
-const PLAIN_TOKEN = {
-  encrypted_token: /encrypted_token["']?\s*:?\s*(?:[>|][-+\d]*\s+)?["']?sk-ant-/,
-  token_env: /token_env["']?\s*:?\s*(?:[>|][-+\d]*\s+)?["']?sk-ant-/,
+/** A plain token as the value of `encrypted_token`, on the key's line or the next. */
+const PLAIN_ENCRYPTED_TOKEN = /encrypted_token["']?\s*:?\s*(?:[>|][-+\d]*\s+)?["']?sk-ant-/
+
+/**
+ * A file's keys and values in order, a line each, which leaves out the comments. So a key and its
+ * value are found together at any depth. So is a pair with no space after its colon, which YAML takes
+ * as one string, and may join to the value on the line above.
+ */
+function scalarsOf(doc: Document.Parsed): string {
+  const found: string[] = []
+  visit(doc, { Scalar: (_, { value }) => void found.push(String(value)) })
+  return found.join('\n')
 }
 
 /** Whether a `token_env` value could not be a variable's name, and might be a pasted token. */
@@ -94,6 +102,8 @@ const maybeToken = (variable: unknown): boolean =>
 const NOT_A_NAME =
   "token_env does not hold a variable's name. If it holds a token, that token is now in this repository's " +
   'history: revoke it at Anthropic.'
+/** For a file that does not parse, where nothing says which key a token was pasted under. */
+const HOLDS_A_TOKEN = "if the file holds a token, that token is now in this repository's history: revoke it at Anthropic."
 
 const mustBe = (id: string): string => `The token variable of seat "${id}" must be ${tokenVariable(id)}.`
 
@@ -120,7 +130,7 @@ export function parseSeatFile(
   const top = broken === undefined && isMap(doc.contents) ? doc.contents : undefined
   const cipher: unknown = top?.get('encrypted_token')
   if (
-    (cipher === undefined && PLAIN_TOKEN.encrypted_token.test(text)) ||
+    (cipher === undefined && PLAIN_ENCRYPTED_TOKEN.test(broken === undefined ? scalarsOf(doc) : text)) ||
     (cipher !== undefined && cipher !== null && cipher !== '' && !(typeof cipher === 'string' && cipher.startsWith(CIPHERTEXT)))
   ) {
     throw new SeatFileError(
@@ -130,11 +140,12 @@ export function parseSeatFile(
   }
   // The refusal for any other fault also says to revoke a token pasted as `token_env`. Without
   // that, a holder could delete the `token_env` line and never learn that git history holds the token.
-  const pasted = top === undefined ? PLAIN_TOKEN.token_env.test(text) : maybeToken(top.get('token_env'))
+  const pasted =
+    top === undefined ? (text.includes('sk-ant-') ? HOLDS_A_TOKEN : undefined) : maybeToken(top.get('token_env')) ? NOT_A_NAME : undefined
   const refused = (reason: string): string => {
     const said = printable(reason)
-    return pasted && !said.includes(NOT_A_NAME)
-      ? [`${said.replace(/\.$/, '')}. Also, ${NOT_A_NAME}`, ...(named ? [mustBe(id)] : [])].join(' ')
+    return pasted !== undefined && !said.includes(pasted)
+      ? [`${said.replace(/\.$/, '')}. Also, ${pasted}`, ...(named ? [mustBe(id)] : [])].join(' ')
       : said
   }
   if (!named) {

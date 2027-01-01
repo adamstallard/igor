@@ -276,6 +276,23 @@ describe('a token pasted as token_env is to be revoked, whatever else its file g
   })
 })
 
+describe('a token pasted after token_env in a file that is no mapping of keys', () => {
+  it.each([
+    `token_env: IGOR_SEAT_BOB: ${TOKEN}`, `token_env = ${TOKEN}`, `token_env=${TOKEN}`, `token_env: 'bob's ${TOKEN}'`,
+    `token_env: !!str ${TOKEN}\nroles: [`, `token_env: # mine\n  ${TOKEN}\nroles: [`, `token_env:\n- ${TOKEN}\nroles: [`,
+  ])('is to be revoked too: %j', (text) => {
+    for (const name of ['bob.yaml', 'Bob_1.yaml']) {
+      const said = refusal(name, text)
+      expect(said).toMatch(/revoke it at Anthropic/)
+      expect(said).not.toContain(TOKEN)
+    }
+  })
+
+  it('is not suspected of a file that holds none', () => {
+    expect(refusal('bob.yaml', 'roles: [generalist\ntoken_env: IGOR_SEAT_BOB')).not.toMatch(/revoke/)
+  })
+})
+
 describe('a token pasted as token_env in a badly named file', () => {
   it('is to be revoked too', () => {
     const said = refusal('Bob Smith.yaml', `roles: []\ntoken_env: ${TOKEN}`)
@@ -292,6 +309,28 @@ describe('what a seat file mentions is not what it holds', () => {
 
   it('takes only its own seat out where a token sits beside the ciphertext', () => {
     expect(refusal('bob.yaml', `{roles: [], encrypted_token: ${CIPHER}, token_env: ${TOKEN}}`)).toMatch(/names both encrypted_token and token_env/)
+  })
+})
+
+describe('a token that YAML folds into the value of the key above it', () => {
+  it.each([
+    `owner: adam\n  encrypted_token:${TOKEN}\nroles: []\ntoken_env: IGOR_SEAT_BOB`, `{owner: adam encrypted_token:${TOKEN}, roles: []}`,
+  ])('fails the configuration as any plain token does: %j', (text) => {
+    expect(() => read('bob.yaml', text)).toThrow(/encrypted_token is not an age ciphertext\..*revoke it/)
+  })
+})
+
+describe('a plain token in a seat file whose keys are not at its top', () => {
+  it.each([
+    `bob:\n  roles: []\n  encrypted_token: ${TOKEN}`, `roles: []\nseat: {encrypted_token: ${TOKEN}}`,
+  ])('fails the configuration too: %j', (text) => {
+    expect(() => read('bob.yaml', text)).toThrow(/encrypted_token is not an age ciphertext\..*revoke it/)
+  })
+})
+
+describe('a file that names a variable', () => {
+  it('loads though a comment holds a token under `encrypted_token`', () => {
+    expect(seat('bob.yaml', bob(`# not encrypted_token: ${TOKEN}`)).tokenEnv).toBe('IGOR_SEAT_BOB')
   })
 })
 

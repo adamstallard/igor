@@ -161,8 +161,8 @@ export interface RunOptions extends ExecuteOptions {
   returnAfterRefusal?: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
 }
 
-/** When a seat can take work again, as a budget handoff states it. No `resetAt` means it is not known. */
-export type SeatReturn = Pick<Extract<HandoffReason, { kind: 'budget' }>, 'resetAt' | 'resetApproximate'>
+/** When a seat can take work again, and the conditions open on it, as a budget handoff states them. No `resetAt` means that the hour is not known. */
+export type SeatReturn = Pick<Extract<HandoffReason, { kind: 'budget' }>, 'resetAt' | 'resetApproximate' | 'open'>
 
 /**
  * Refuses an item outright where a condition stops the role, before any claim or host request.

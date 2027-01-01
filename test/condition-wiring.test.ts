@@ -8,7 +8,7 @@ import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** The execution log, in memory: appends land here, stamped as `appendRecord` stamps them. */
-const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], delayMs: 0, writable: true }))
+const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], delayMs: 0, writable: true, offsetMs: 0 }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
   appendRecord: async (_repo: string, path: string, record: Record<string, unknown>) => {
@@ -17,7 +17,7 @@ vi.mock('../src/state.js', async (actual) => ({
     if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), id: `row-${log.rows.length}`, ...record })
   },
   writeState: async () => true,
-  clockOffset: async () => 0,
+  clockOffset: async () => log.offsetMs,
   readLog: async (_destination: string, path: string) =>
     path === 'executions.ndjson' ? log.rows.map((r) => JSON.stringify(r)).join('\n') : '',
 }))
@@ -35,7 +35,7 @@ vi.mock('../src/budget.js', async (actual) => ({
 }))
 
 const { wire } = await import('../src/wiring.js')
-const { fingerprintToken } = await import('../src/budget.js')
+const { fingerprintToken, localBudget } = await import('../src/budget.js')
 
 const A = fingerprintToken('token-a')
 const B = fingerprintToken('token-b')
@@ -60,6 +60,7 @@ beforeEach(() => {
   log.rows.length = 0
   log.delayMs = 0
   log.writable = true
+  log.offsetMs = 0
   seats.fingerprint = A
 })
 
@@ -78,6 +79,34 @@ describe("the gate resolves each seat's credential before it declines the seat",
     expect(gate.seat).toBe('fleet')
     expect(gate.probes).toBeUndefined()
     expect(log.rows.filter((r) => r['kind'] === 'probe')).toEqual([])
+  })
+})
+
+describe('a seat refused past its cooldown, whose file cannot be used', () => {
+  // Neither waiting for another item nor setting the clock right frees such a seat.
+  it.each([['item in work when it opened', 0], ["machine whose clock is an hour off", 3_600_000]])('is held by its file, whatever the %s', async (_, offsetMs) => {
+    const warned: string[] = []
+    const w = await wire(config(), role, 'o/state', { say: () => {}, warn: (line) => warned.push(line) }, { root: tempDir('igor-condition-wiring-') })
+    log.rows.push(...[90, 80, 70].map((m) => row(m, { role: 'web', seat: 'fleet', item: 'github:o/r#1', cures: ['seat:fleet:credential'], tokenFingerprint: A })))
+    log.rows.push(row(1, { kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }))
+    log.offsetMs = offsetMs
+    const gate = await w.gate('github:o/r#1')
+    expect(gate.reason).toContain("no item can probe it until Igor can use the seat's file")
+    expect(gate.reason).not.toMatch(/in work when it opened|clock/)
+    expect(gate.notThisItem).toBeUndefined()
+    await w.stopped()
+    expect(warned).toEqual([])
+  })
+})
+
+describe("a refused run token under `igor run`", () => {
+  it('is tested when its cooldown ends, since its seat is never probed', async () => {
+    const budget = localBudget({ IGOR_RUN_TOKEN: 'token-a' })
+    const id = budget.seats[0]!.id
+    log.rows.push(...[3, 2, 1].map((m) => row(m, { role: 'web', seat: id, cures: [`seat:${id}:credential`], tokenFingerprint: A })))
+    const gate = await (await wire({ ...config(), budget }, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })).gate()
+    expect(gate.reason).toContain('ne item is let through at')
+    expect(gate.reason).not.toContain('seat probe')
   })
 })
 

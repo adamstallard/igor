@@ -791,7 +791,7 @@ program
       ),
     )
     if (options.credentials === true) {
-      process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold)}`)
+      process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold, config.budget)}`)
     }
     for (const role of roles) {
       const gate = budgetGate(config.budget, role, readings, spend, bounds, new Date(now).toISOString(), conditions)
