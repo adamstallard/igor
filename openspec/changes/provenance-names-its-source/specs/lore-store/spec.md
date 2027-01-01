@@ -75,10 +75,9 @@ letters, digits and hyphens. The identifier has no whitespace and does not begin
 
 ### Requirement: A source is recorded, never read back from a url
 
-Whatever mines an artifact SHALL record as its `source` the place it fetched the artifact from. A
-renamed GitHub repository has two names, and the miner writes the one in the artifact's `url`, as
-*A GitHub link and its source name one repository* requires. Igor MUST NOT work out a
-`source` from a `url`, since a url whose shape it did not expect would give a wrong source or none.
+Whatever mines an artifact SHALL record as its `source` the place it fetched the artifact from. Igor
+MUST NOT work out a `source` from a `url`, since a url whose shape it did not expect would give a
+wrong source or none.
 
 #### Scenario: A source beside a link on another host is kept as given
 
@@ -133,8 +132,7 @@ is written passes whenever the store is read later.
 For *A GitHub link and its source name one repository*, a `url` counts as in a GitHub repository only
 where its host is `github.com` or `www.github.com`, in any letter case, and its path has at least two
 parts. The first two are the `<owner>/<name>`. A `url` with `http://` or no scheme counts the same.
-Validation SHALL compare no other link with its `source`. For a mismatch,
-the error SHALL say how to correct the `source` or the `url`.
+Validation SHALL compare no other link with its `source`.
 
 #### Scenario: A www.github.com link is compared
 
@@ -164,8 +162,20 @@ the error SHALL say how to correct the `source` or the `url`.
 
 - **WHEN** a provenance item has the source `github:acme/api` and the url
   `https://github.com/orgs/acme/projects/3`, whose first two parts are `orgs/acme`
-- **THEN** validation fails, and the error says to correct the `source` if it is wrong, and otherwise
-  to drop the `url` or give a link into `acme/api`
+- **THEN** validation fails, and the error names both `orgs/acme` and `acme/api`
+
+### Requirement: A mismatch error says how to fix the item
+
+Where validation rejects an item under *A GitHub link and its source name one repository*, the error
+SHALL name the `<owner>/<name>` taken from the `url` and the item's `source`. It SHALL say to correct
+the `source` if that is wrong, and otherwise to drop the `url` or link to the place the `source` names.
+
+#### Scenario: The error says what to correct
+
+- **WHEN** a provenance item has the url `https://github.com/acme/private-api/pull/3` and the source
+  `github:acme/web`
+- **THEN** the error names both, and says to correct the `source` if it is wrong, and otherwise to
+  drop the `url` or link to the place the `source` names
 
 ### Requirement: `create` pairs each source with an author
 
@@ -184,14 +194,12 @@ each author, rather than attach a source to the wrong author.
 - **WHEN** `create` is given two authors, two urls and one source
 - **THEN** it refuses, naming the number of authors and the number of sources, and writes no entry
 
-### Requirement: No visibility is stored on a provenance item
+### Requirement: Validation rejects a provenance item with an unknown field
 
-A provenance item MUST NOT carry a `visibility` field, and validation SHALL reject one that does,
-because a place that was public when the item was written may be private when the entry is proposed.
+Validation SHALL reject a provenance item that carries a field other than `author`, `at`, `url` and
+`source`, naming the field and the accepted ones.
 
-#### Scenario: Stored visibility rejected
+#### Scenario: A mistyped field is named
 
-- **WHEN** a provenance item carries a `visibility` field
-- **THEN** validation fails, as it does for a stored `support`
-- **AND** the reason given is that the source's visibility can change after the item is written, and
-  is checked when the entry is proposed
+- **WHEN** a provenance item carries `sorce: github:acme/private-api` and no `source`
+- **THEN** validation fails, naming `sorce` and the accepted fields

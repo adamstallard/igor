@@ -10,6 +10,9 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
       accepts the new field. With this change, an entry holding an item with a `url` and no `source`
       is invalid, and `loreFor` in `src/wiring.ts` leaves an invalid entry out of a worker's lore
       without reporting it
+- [ ] 1.2 In the same pull request, remove or rename any field of a provenance item in
+      `adamstallard/igor-lore` other than `author`, `at`, `url` and `source`. With this change's code, such an item makes
+      its whole entry invalid
 
 ## 2. The field
 
@@ -18,11 +21,11 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 - [ ] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
       identifier*
 - [ ] 2.3 `validateProvenance` compares a GitHub link with its `source`, as strings. Tests for
-      *A GitHub link and its source name one repository* and *Which links are in a GitHub
-      repository*, including a link without `https://`, run with no GitHub client available, so that
-      a network call would fail them
-- [ ] 2.4 `validateProvenance` rejects an item's `visibility` field, and only that field: other
-      unknown keys stay accepted. Test for *Stored visibility rejected*
+      *A GitHub link and its source name one repository*, *Which links are in a GitHub repository*,
+      including a link without `https://`, and *A mismatch error says how to fix the item*. Run them
+      with no GitHub client available, so that a network call would fail them
+- [ ] 2.4 `validateProvenance` rejects an item that has any field other than `author`, `at`, `url` and
+      `source`. Test for *Validation rejects a provenance item with an unknown field*
 - [ ] 2.5 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for
       *`create` pairs each source with an author* and *A source is recorded, never read back from a
       url*

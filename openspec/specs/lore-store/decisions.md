@@ -1,7 +1,7 @@
 # lore-store: constraints, rejected alternatives and rationale
 
 ## Constraints
-- **Constraint: a GitHub link is compared with its source when an entry is validated, not only when it is proposed. Its requirements are *A GitHub link and its source name one repository* and *Which links are in a GitHub repository*. Spec reviews keep raising two kinds of finding about this comparison: which links count, and items whose link is in another repository than their source.**
+- **Constraint: a GitHub link is compared with its source when an entry is validated, not only when it is proposed. Its requirements are *A GitHub link and its source name one repository*, *Which links are in a GitHub repository* and *A mismatch error says how to fix the item*. It settles two kinds of finding that spec reviews keep raising: which links count, and items whose link is in another repository than their source.**
   Because: a wrong `source` does harm in a private lore repository too, where the check before proposing to a public one never runs.
   Evidence: the lore-search spec reads an entry's `source`s to decide which worker runs may be given the entry, whatever the lore repository's visibility, so a private source mistyped as a public one would give private lore to a run working on an issue in an internal repository, [*No entry reaches a run more visible than its sources* at 902a52c5](https://github.com/adamstallard/igor/blob/902a52c54ca65de56d5faa8e580ab7a3f3e67e5a/openspec/changes/lore-search/specs/lore-firing/spec.md#L96-L104); `checkProvenanceVisibility` runs only in `propose`, and returns at once for a lore repository that is not public, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L97-L122)
   Holds while: no consistency read, spec-check's review of a change against the other specs, finds a new kind of finding in this comparison.
@@ -24,11 +24,13 @@
   Whatever fetched an artifact knows where it fetched it from. Parsing the link later loses that for
   every link of an unexpected shape.
   Evidence: `checkProvenanceVisibility`, which parses each link with a pattern for `github.com/<owner>/<name>`, raised nothing for an item linking a GitLab merge request or a Jira issue, run on 2026-12-31 for a public lore repository, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
-- **Rationale: No visibility is stored on a provenance item.**
-  Storing `public` when an item is written would save a network call at each proposal. But a
-  repository made private after that would still read as public, so its lore would pass the check
-  into a public repository.
-  Evidence: a repository's visibility can be changed after it is created, [GitHub's documentation on repository visibility](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: Validation rejects a provenance item with an unknown field.**
+  An item with neither a `url` nor a `source` counts as a person's own knowledge, and the visibility
+  check lets it through. So if validation ignored a misspelt `source` on an item with no `url`,
+  private lore could be published. Igor also refuses a configuration file with an unknown key, under
+  this spec's *The config file refuses a key nobody reads*, since a misspelling it ignored would
+  mislead whoever wrote the file.
+  Evidence: Igor once ignored a misspelt key, `capacity_stimate`, in a live configuration, and reported that the capacity figure was missing though the file gave one, [the `strict-config-keys` proposal at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/openspec/changes/archive/2026-09-19-strict-config-keys/proposal.md#L3-L7)
 - **Rationale: A GitHub link and its source name one repository.**
   The check before proposing reads only the `source`. So a person who mistyped it beside a link into
   a private repository could name a public one, and the private lore would be published. Rejecting the

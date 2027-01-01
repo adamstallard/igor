@@ -5,7 +5,10 @@
   Opening the pull request is what publishes an entry, and closing it does not take the text back.
   So a source Igor knows nothing about is refused rather than let through. A warning instead would
   arrive with the entry already published.
+  Visibility is looked up when an entry is proposed, and not stored in the entry, because a repository
+  that was public when the entry was written may be private by then.
   Evidence: commits pushed to GitHub may stay readable through the pull requests that reference them, even after they are removed from the repository, [GitHub's documentation on removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+  Evidence: a repository's visibility can be changed after it is created, [GitHub's documentation on repository visibility](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
   Evidence: `checkProvenanceVisibility`, which skips a link it cannot parse, raised nothing for an item linking a GitLab merge request or a Jira issue, run on 2026-12-31 for a public lore repository, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
 - **Rationale: A refusal says why a source's visibility is unknown.**
   A refusal that called an unreadable repository private would send its reader to look for private
