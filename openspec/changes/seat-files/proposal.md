@@ -498,15 +498,15 @@ Further answers:
 
 **Still open.** What remains open is listed below:
 
-- **Findings of a further consistency read on 2026-10-21, new and not fixed here,** for whoever
-  next edits this change. A read-cleared condition that opens only after several failing reads
-  writes no row to the execution log for the reads before the one that opens it, so its count
-  lives only in memory and resets on restart, against the rule that a condition is rebuilt from
-  the log. Until #175's code lands, the operator and lender guides
-  invite lending a seat that serves nothing, though both say that this release leaves it unused. `igor budget` under #82 (`stopped-scope-visible`)
-  shows a malformed-file seat as stopped, though its condition stops nothing. When the last seat
-  file serving a role is removed, the role hands its item back to the tracker, and no spec
-  defines the reason that handoff gives.
+- **Findings of a further consistency read on 2026-10-21, new and not fixed here,** for whoever next
+  edits this change. A read-cleared condition that opens only after several failing reads writes no
+  row to the execution log for the reads before the one that opens it, so the number of failing
+  reads so far lives only in memory and resets on restart, against the rule that a condition is
+  rebuilt from the log. Until #175's code lands, the operator and lender guides invite lending a seat that no Igor will use yet. Both say so, but a lender can still lend one that sits idle. #82 (`stopped-scope-visible`)
+  says that a read-cleared condition stops nothing. Such a condition stops no role, but it keeps its
+  seat out of use for every Igor, so #82's wording has to change. When the last seat file serving a
+  role is removed, the role hands its item back to the tracker, and no spec defines the reason that
+  handoff gives.
 - **Findings of a consistency read after decision 77, still open.** None is fixed here, and none blocks approving the rules above.
   - Rationale and rejected alternatives sit inside `seat-budget` requirement text, such as why
     the variable name is fixed; they belong in `design.md`.

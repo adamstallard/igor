@@ -382,15 +382,28 @@ An Igor whose clock is more than 2.5 minutes off bids for no probe, so it cannot
 item. It keeps the seat out as if the cooldown were still running, and its report says that the
 clock is why. An Igor with a right clock can still take the probe.
 
-**A role at its `budget_share` ceiling is back at the window's reset.** The ceiling is measured in
-the window's own spend, so the reset is the one hour known to end it. The provider sometimes empties
-a window sooner; once a reading shows that, the role works sooner. Where the window is at its
-reserve line too, the reset still gives the hour, because the line lets work start again at the
-reset or before it. Where the reset is not known, the ceiling gives no hour. If the window is at its
-line too, the handoff states the hour that #143 gives for the line, one window length after the
-reading. A seat is back once both its windows let the role work, and a role once its first seat
-does. *Rejected:* giving no hour for a ceiling, which hid an hour that was known; and giving the
-hour of the other window alone, at which the role would still be at its ceiling.
+**A role at its `budget_share` ceiling is back at the window's reset.** The ceiling is measured
+against the window's reading, which falls for certain only at the reset, so the reset is the one
+hour known to end it. The provider sometimes empties a window sooner; once a reading shows that, the
+role works sooner. Where the window is at its reserve line too, the reset still gives the hour,
+because the line lets work start again at the reset or before it. Where the reset is not known, the
+ceiling gives no hour. If the window is at its line too, the handoff states the hour that #143 gives
+for the line, one window length after the reading. A seat is back once both its windows let the role
+work, and a role once its first seat does. *Rejected:* giving no hour for a ceiling, which hid an
+hour that was known; and giving the hour of the other window alone, at which the role would still be
+at its ceiling; and estimating an hour where the reset is not known, since the case is rare, "not
+known" is true, and an estimate needs more code.
+
+**A seat one Igor cannot read is out of use for all of them.** Here, to read a seat is to read its
+file and decrypt its token. Igors on one server share its key file, so what one cannot read, none
+can. The exception is an Igor started before the key file was fixed: it still holds the old key, and
+can keep the seat out for the others until it restarts. Where roles run on different servers and
+share a lent seat, a wrong key file on one server keeps that seat idle for the others, until an Igor
+that can read it makes its next lore read, its reading of the seat files. In the same way, an Igor
+started later from an old checkout, whose seat file still has the fault, can reopen a condition that
+another Igor has cleared, and the seat is idle again until an Igor that can read it makes its next
+lore read. If either happens in practice, change the design so that each Igor goes by its own last
+read.
 
 **One place judges the seats.** `src/evaluate.ts` judges them on their files, their readings, the
 execution log, the capacity log and the time. The gate, `igor budget` and the handoff of a refused
@@ -740,7 +753,8 @@ because it is cheap to reverse.
 
 ## Open Questions
 
-The first two need a scratch repository and a fork of it to measure. The last two need a decision.
+Both questions are about GitHub and wait for a measurement in a scratch repository and a fork of it,
+not for a decision.
 
 - **Can a branch of a fork start at a commit that only the lore repository has?** Task 7.5a measures
   it. Until then `igor seat add` updates a fork that lacks the newest commit. If the branch can, the
@@ -749,13 +763,6 @@ The first two need a scratch repository and a fork of it to measure. The last tw
   a head commit marked `[skip ci]`, a pull request that GitHub itself retargets, and one reopened
   after its base moved. If one fails, *A seat-file notice is posted on each event that changes the
   file* is corrected before the template ships.
-- **May an Igor use a seat that it can decrypt while another Igor's `seat:<id>:decrypt` is open?** As
-  written and built, no: the condition keeps the seat out for every Igor until a lore read that
-  decrypts the file clears it. An `igor serve` makes a lore read only at its start until #208 is
-  built, so one host with a wrong key can keep a working seat from the others until one restarts.
-- **Should a role at its ceiling get an approximate hour where the reset is not known?** As written
-  and built, the handoff says that the hour is not known. #143 states an hour for a window shut by
-  its reserve line in the same case: one window length after the reading, marked approximate.
 
 ## Reasoning the requirements do not carry
 

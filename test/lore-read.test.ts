@@ -321,7 +321,9 @@ describe('the conditions a lore read opens and clears', () => {
 
   // @scenario seat-budget: A malformed seat file takes only its seat out
   // @scenario seat-budget: A fixed seat file clears its condition
-  // @scenario stuck-conditions: The condition stops nothing by itself
+  // @scenario stuck-conditions: The condition stops no role by itself
+  
+  // Each tag's condition is the one on a malformed seat file, `seat:<id>:file`.
   it('opens and clears the condition of a malformed file, whose seat alone is out of use', async () => {
     put('bob.yaml', `${VARIABLE('bob')}reserv: 0.5\n`)
     put('adam.yaml', VARIABLE('adam'))

@@ -2,11 +2,11 @@
 
 ### Requirement: A read-cleared condition opens on a failing read and clears on a passing one
 
-A read-cleared condition SHALL be one on something Igor reads, such as a file. The rule using it may
-set how many failing reads in a row open it; otherwise the first SHALL. It SHALL stop nothing by
-itself. The log row that opens it SHALL start no cooldown, though other conditions' do (*A row that
-starts a cooldown is its occurrence row*). It SHALL clear only when a later read passes, an
-exception to *A condition clears by not recurring, and a probe is what observes that*.
+A read-cleared condition SHALL be one on something Igor reads, such as a file. The first failing
+read SHALL open it, unless the rule using it sets how many reads in a row must fail. It SHALL stop
+no role by itself. The log row that opens it SHALL start no cooldown, though other conditions' rows
+do (*A row that starts a cooldown is its occurrence row*). It SHALL clear only when a later read
+passes, an exception to *A condition clears by not recurring, and a probe is what observes that*.
 
 #### Scenario: A failing read opens the condition at once
 
@@ -26,7 +26,7 @@ exception to *A condition clears by not recurring, and a probe is what observes 
 - **WHEN** a later read of that file passes
 - **THEN** the condition clears, with no cooldown waited and no probe item taken
 
-#### Scenario: The condition stops nothing by itself
+#### Scenario: The condition stops no role by itself
 
 - **WHEN** a read-cleared condition on a seat file is open, and the role that seat serves has
   another eligible seat
@@ -37,8 +37,8 @@ exception to *A condition clears by not recurring, and a probe is what observes 
 
 - **WHEN** a read-cleared condition on a seat file is open, and the role that seat serves has no
   other eligible seat
-- **THEN** the seat's token is still missing, and seat-budget's
-  *A role with no eligible seat stops only on conditions no read clears* says what follows: the role hands off rather than stops
+- **THEN** the role hands off rather than stops, as seat-budget's *A role with no eligible seat stops
+  only on conditions no read clears* says
 - **AND** the condition records the fault, names its cure, and is reported like any other
   condition
 
@@ -60,7 +60,7 @@ pass.
 As an exception to *A condition that recurs stops the affected scope from taking new work*,
 *Conditions are counted, not graded* and *No recurrence count or cooldown is fixed here*, the number
 of failing reads that opens a read-cleared condition SHALL be fixed by the rule that uses it, not
-configured, and the condition SHALL stop no scope however often it recurs.
+configured, and the condition SHALL stop no role however often it recurs.
 
 #### Scenario: A configured threshold does not delay a read-cleared condition
 
@@ -79,9 +79,10 @@ A read SHALL append a condition row only where it opens or clears a read-cleared
 ### Requirement: A seat's condition spares a role with another seat
 
 As an exception to *A condition's scope is its cure's scope*, a condition on a seat SHALL take that
-seat out of use until the condition is due a probe, and SHALL NOT stop a role that another eligible
-seat serves. Whether a role with no eligible seat stops SHALL be as `seat-budget`'s *A role with no
-eligible seat stops only on conditions no read clears* says.
+seat out of use for every Igor until the condition clears or is due a probe (its cooldown has
+passed), and SHALL NOT stop a role that another eligible seat serves. Whether a role with no
+eligible seat stops SHALL be as `seat-budget`'s *A role with no eligible seat stops only on
+conditions no read clears* says.
 
 #### Scenario: A seat-scoped condition passes the seat over for a role with another seat
 

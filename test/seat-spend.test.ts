@@ -255,8 +255,8 @@ describe('every model call is made with the chosen seat\'s token', () => {
     expect(state.rows.get(EXECUTIONS)?.filter((r) => r['item'] !== undefined).map((r) => r['seat'])).toEqual(['bob'])
   })
 
-  // @scenario seat-budget: A deployment that declares no seats spends nothing
-  // @scenario seat-budget: A spend nothing can attribute is refused rather than recorded as a stored login
+  // @scenario seat-budget: No seat files means no role can spend
+  // @scenario seat-budget: A spend no seat pays for is refused, not recorded as paid by a stored login
   // @scenario work-triage: No seat means no credential, not a stored login
   it('makes no call where no seat serves the role, though the host holds logins', async () => {
     const { events } = await cycle(await wired())

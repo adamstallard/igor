@@ -1090,8 +1090,7 @@ its requirements and adds requirements that except four others. Build each again
       on a refused configuration reuses the same code (proposal, decision 38). The code takes, from the rule using
       it, how many failing reads in a row open it, one by default. Tests: the first failed read
       opens it; with a count of three, the third failed read in a row opens it and the first two
-      do not; a good read clears it; no probe item is ever taken for it; it stops no scope by
-      itself; and the scenario of *A read-cleared condition's count is fixed by its rule*
+      do not; a good read clears it; no probe item is ever taken for it; it stops no role by itself; and the scenario of *A read-cleared condition's count is fixed by its rule*
 - [x] 11.5 *A read-cleared condition opens on a failing read and clears on a passing one*: a read-cleared
       condition takes no probe item and waits for no cooldown; it clears only on a passing
       read, or on the reads the rule using it names instead (*A rule may name the reads that clear its

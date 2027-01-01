@@ -787,7 +787,7 @@ names, whether instead of a seat's token or as well as one.
 - **THEN** no model call is made on that role's behalf
 - **AND** no credential is substituted for the seat's
 
-#### Scenario: A spend nothing can attribute is refused rather than recorded as a stored login
+#### Scenario: A spend no seat pays for is refused, not recorded as paid by a stored login
 
 - **WHEN** a call could only be made on a credential no seat names
 - **THEN** it is refused
@@ -797,12 +797,6 @@ names, whether instead of a seat's token or as well as one.
 
 - **WHEN** the host running Igor holds a stored Claude login, under `igor serve` or `igor run`
 - **THEN** Igor passes every model call a seat's token, and never a stored login in its place
-
-#### Scenario: A deployment that declares no seats spends nothing
-
-- **WHEN** `igor serve` runs on a host holding a stored Claude login, and the lore repository has
-  no seat files
-- **THEN** Igor makes no model call on that login
 
 #### Scenario: A call that runs names the seat that paid
 
@@ -1372,11 +1366,11 @@ state the one that *A reading with no resolved reset holds the whole reserve* gi
 
 ### Requirement: A seat shut in both windows is not back before its week is
 
-Where a seat is shut in both windows and its two hours cannot be compared, a handoff SHALL state no
-hour for the seat if the week's is not known, since the week may stay shut for days after the
-session's. Otherwise it SHALL state the week's hour, marked approximate, which is early by no more
-than a session's length, since no session lasts longer. The hours cannot be compared where either is
-not known or cannot be placed on a clock.
+The two hours of a seat shut in both windows cannot be compared where either is unknown or cannot be
+placed on a clock. A handoff SHALL then state the week's hour, marked approximate, which is early by
+at most one session's length. Where the week's hour is the unknown one, it SHALL state no hour for
+the seat, since the session's may come days before the week's. Stating none is an exception to
+#143's scenario *An unstated return still hedges the hour*, which marks an hour approximate.
 
 #### Scenario: No hour is stated where only the session's is known
 
