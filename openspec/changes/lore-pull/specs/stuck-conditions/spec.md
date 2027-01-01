@@ -1,0 +1,29 @@
+## MODIFIED Requirements
+
+### Requirement: A fix the process does not reread takes effect at a start
+
+A fix to a value `igor serve` reads only as it starts SHALL leave the running process unchanged.
+A fix in the process's environment SHALL take effect at the first start whose environment holds
+it. A fix to a file of the lore repository SHALL reach the running process with no restart, as
+`lore-pull`'s *A cycle start applies what passes and refuses what fails* says, except a raised
+`workers`, which waits as `lore-pull`'s *A raised `workers` adds slots only at the next start* says.
+
+#### Scenario: A fix in the lore repository while the service runs
+
+- **WHEN** a person merges a fix to the lore repository while the service runs
+- **THEN** the process fetches it within one poll interval and applies it at its next cycle
+  start, with no restart and with no person updating the server's lore checkout
+
+#### Scenario: A fix in the environment file waits for a restart
+
+- **WHEN** the operator fixes the App's key path in the unit's environment file while the
+  service runs
+- **THEN** the running process keeps the value it read at start
+- **AND** the fix takes effect when the operator restarts the unit
+
+#### Scenario: Recreating the container applies a fix in compose's environment
+
+- **WHEN** the operator fixes the App's key path in the `.env` that the shipped compose file
+  loads into the service's environment with `env_file:`, and then runs `docker compose up -d`
+- **THEN** compose recreates the container, because its configuration changed, and the process
+  that starts in the new container reads the fixed value from its environment
