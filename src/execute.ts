@@ -187,6 +187,14 @@ export function workerSystemPrompt(role: Role, allowed: readonly Action[], lore 
           // Indented like the standing instructions, so an entry carrying a newline stays inside
           // the list rather than reading as a directive of its own.
           ...role.commands.map((c) => `  ${describeCommand(c).replace(/\n/g, '\n  ')}`),
+          '',
+          'Once you have made your change, run those of the commands above that test or lint the code,',
+          'if any do, and wait for each to end. Where the whole test suite is slow and the commands let',
+          'you pick tests, run only those your change affects. Fix what your change broke and run them',
+          'again, but do not fix a failure that was there before your change, or edit a file you were',
+          'told not to touch. Do not keep trying a command that is refused or is stopped before it ends.',
+          'Near the start of your final message, say what you ran, what still fails and whether your',
+          'change caused it, and what you could not run.',
         ]
       : [
           'You may run no commands, so you cannot build, test or type-check your change. Say so',

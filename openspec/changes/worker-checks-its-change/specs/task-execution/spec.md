@@ -27,8 +27,8 @@ still fails. The worker judges which commands those are, because nothing in the 
 #### Scenario: A command that could not be run is reported
 
 - **WHEN** a worker is told to check its change
-- **THEN** it is told not to keep trying a command that the sandbox refuses or a time limit stops,
-  and to say that it could not run it
+- **THEN** it is told not to keep trying a command that is refused or is stopped before it
+  ends, and to say that it could not run it
 
 #### Scenario: A slow suite is narrowed to what the change affects
 

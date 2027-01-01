@@ -381,6 +381,9 @@ worker can widen is not one.
 
 The list is also stated in the worker's system prompt, so it knows what it may run instead of
 discovering it by being refused. Patterns it cannot state plainly are shown as written.
+Where there are commands, the prompt also tells the worker to run those that test or lint the
+code before it finishes, to fix what its change broke, and to say what it ran and what still
+fails. Igor does not run them itself.
 
 A role may drop a command it inherits and not add one, the same rule `allow` follows. Narrowing
 means an entry its parents already list, spelled the same way: whether `npm test` is narrower

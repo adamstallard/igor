@@ -1,6 +1,6 @@
 ## 1. The instruction
 
-- [ ] 1.1 In `src/execute.ts`, have `workerSystemPrompt` put this text after the list of commands,
+- [x] 1.1 In `src/execute.ts`, have `workerSystemPrompt` put this text after the list of commands,
       with a blank line between, only where the role has `commands`. Conflict resolutions get the
       same system prompt, so `conflictPrompt` does not change. Use the text word for word.
 
@@ -20,7 +20,7 @@
 
 ## 2. Tests
 
-- [ ] 2.1 In `test/execute.test.ts`, write one test for each scenario of *The worker is told to
+- [x] 2.1 In `test/execute.test.ts`, write one test for each scenario of *The worker is told to
       check its own change*, tagged with that scenario, and one that the whole text of 1.1 is there.
       The conflict test reads the system prompt that a run resolving a conflict gives its worker.
 - [ ] 2.2 If #140 has merged, test that the prompt its `answerSystemPrompt` returns for a role with
@@ -28,10 +28,10 @@
 
 ## 3. Docs
 
-- [ ] 3.1 In `README.md`, after "Patterns it cannot state plainly are shown as written.", add:
+- [x] 3.1 In `README.md`, after "Patterns it cannot state plainly are shown as written.", add:
 
       ```text
       Where there are commands, the prompt also tells the worker to run those that test or lint the
-      code before it finishes, and to say what it ran and what still fails. Igor does not run them
-      itself.
+      code before it finishes, to fix what its change broke, and to say what it ran and what still
+      fails. Igor does not run them itself.
       ```
