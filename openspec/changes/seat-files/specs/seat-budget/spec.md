@@ -373,10 +373,9 @@ The lore repository SHALL carry a workflow, shipped as `templates/seat-notice.ym
 ### Requirement: What a workflow's `GITHUB_TOKEN` does mentions nobody
 
 GitHub starts no run of the seat-notice workflow for an event that another workflow causes with its
-`GITHUB_TOKEN`, so no owner SHALL be mentioned for such an event. This is an exception to three
-requirements: *A pull request that changes a seat file mentions that seat's owner*, *A seat-file
-notice is posted on each event that changes the file* and *The seat-notice workflow runs on every
-pull request, from `pull_request_target` alone*.
+`GITHUB_TOKEN`, so no owner SHALL be mentioned for such an event. This is an exception to two
+requirements: *A pull request that changes a seat file mentions that seat's owner* and *The
+seat-notice workflow runs on every pull request, from `pull_request_target` alone*.
 
 #### Scenario: A push made with a workflow's token mentions nobody
 
@@ -1211,17 +1210,24 @@ public key.
 
 ### Requirement: A lender's login appears only where the operator reads
 
-Besides the notices that mention a seat's owner on a change to the file, a lender's login SHALL
-appear only in `igor doctor` and `igor budget`, which the operator reads. Where `igor budget` shows
-a seat it cannot decrypt, or one under `seat:<id>:decrypt`, it SHALL name the seat's `owner`,
-showing it only where it has a GitHub login's form, letters, digits and single hyphens, and
-otherwise saying the `owner` is not a GitHub login, with none of its text shown.
+Besides the notices of a change to their seat file, a lender's login SHALL appear only in
+`igor doctor` and `igor budget`, which the operator reads. Where `igor budget` shows a seat it cannot
+decrypt, or whose condition `seat:<id>:decrypt` is open, it SHALL name the `owner` if that has a
+GitHub login's form, as *The seat-notice workflow mentions only an owner in a GitHub login's form*
+defines it. If that seat's `owner` has any other form, it SHALL say it is not a GitHub login, without
+its text.
 
 #### Scenario: `igor budget` shows an owner only in a login's form
 
 - **WHEN** a seat whose file names `owner: "x\n\n@everyone"` cannot be decrypted, and an operator
   runs `igor budget`
 - **THEN** the seat's line says its `owner` is not a GitHub login, and shows none of its text
+
+#### Scenario: `igor budget` shows the login of a managed enterprise account
+
+- **WHEN** a seat whose file names `owner: olivia_acme` cannot be decrypted, and an operator runs
+  `igor budget`
+- **THEN** the seat's line says its owner is `olivia_acme`
 
 ### Requirement: A person's command without key access shows seats not checked
 
@@ -1386,11 +1392,11 @@ the seat, since the session's may come days before the week's. Stating none is a
 
 ### Requirement: A seat-file notice is posted on each event that changes the file
 
-On a pull request that changes a seat file, its owner SHALL be mentioned at every opening, reopening,
-marking ready for review and change of base branch, and at every push that changes the file,
-unless *The seat-notice workflow skips an owner's own events* or *What a workflow's `GITHUB_TOKEN`
-does mentions nobody* excepts the event. An
-edit that leaves the base branch unchanged SHALL mention nobody.
+Where the seat-notice workflow finds, when it runs, that a pull request changes a seat file, it SHALL
+mention the owner that the default branch's copy names at that moment. It SHALL do so at every opening,
+reopening, marking ready for review and change of base branch, and at every push that changes the
+file, unless another requirement says that the workflow SHALL NOT mention that owner. Editing the
+pull request without changing its base branch SHALL mention nobody.
 
 #### Scenario: Reopening mentions the owner again
 
@@ -1458,8 +1464,8 @@ Where they share none, its head SHALL be compared with the base branch itself.
 Of the seat files the pull request changes, a push SHALL count as changing the ones that also differ
 between the head before the push and the head after it, and the ones the pull request did not change
 before the push. Both SHALL be worked out separately for each comparison in *The seat notice compares
-with the base branch twice*, and a file counts where either comparison says so. Where the earlier head cannot be fetched, the push SHALL count as
-changing all of them.
+with the base branch twice*, and a file counts where either comparison says so. Where the earlier
+head cannot be fetched, the push SHALL count as changing every seat file the pull request changes.
 
 #### Scenario: Merging the default branch mentions nobody for others' changes
 
@@ -1616,14 +1622,22 @@ GitHub SHALL NOT fail the run: the default branch has no such file, so it names 
 
 ### Requirement: The seat-notice workflow mentions only an owner in a GitHub login's form
 
-The workflow SHALL NOT mention an `owner` that lacks a GitHub login's form, letters, digits and
-single hyphens. It checks the form only, not that the login exists; `igor doctor` checks that.
+The workflow SHALL NOT mention an `owner` that lacks a GitHub login's form: letters, digits,
+underscores and single hyphens. No underscore or hyphen comes first, last or next to another
+underscore or hyphen. The workflow checks the form only, not that the login exists; `igor doctor`
+checks that.
 
 #### Scenario: An owner that is not a GitHub login is not mentioned
 
 - **WHEN** a pull request changes `seats/ops.yaml`, whose `owner` on the default branch is
   `Operations Team`, which does not have a GitHub login's form
 - **THEN** no one is mentioned for it
+
+#### Scenario: An owner whose login holds an underscore is mentioned
+
+- **WHEN** a pull request changes `seats/olivia.yaml`, whose `owner` on the default branch is
+  `olivia_acme`, the form GitHub gives the logins of managed enterprise accounts
+- **THEN** `@olivia_acme` is mentioned
 
 ### Requirement: No reserve holds back the implicit seat of `igor run`
 

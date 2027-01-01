@@ -110,11 +110,12 @@ workflow has never run, since nothing then shows that it works.
 
 ### Requirement: The check says whether each seat's owner is a GitHub login
 
-For each seat file naming an `owner`, `igor doctor` SHALL first check that the `owner` has a GitHub
-login's form: letters, digits and single hyphens. One that does not SHALL be a finding that names
-the seat file and shows none of the `owner`, which could be any text, and SHALL NOT go to `gh api`.
-One that does SHALL be a finding naming the seat file where `gh api users/<owner>` finds no user, or
-an organization. Where that call cannot reach GitHub, the owner check is unchecked.
+For each seat file with an `owner`, `igor doctor` SHALL first check for a GitHub login's form, as
+`seat-budget`'s *The seat-notice workflow mentions only an owner in a GitHub login's form* defines it.
+An `owner` without it SHALL be a finding that names the file but shows no `owner`, and SHALL NOT go
+to `gh api`. If the `owner` has it, and `gh api users/<owner>` finds no user or finds an
+organization, that SHALL be a finding naming the file. If the call fails otherwise, the owner is
+unchecked.
 
 #### Scenario: An owner that is no GitHub user
 
@@ -137,7 +138,7 @@ an organization. Where that call cannot reach GitHub, the owner check is uncheck
 
 #### Scenario: An owner that is a GitHub user
 
-- **WHEN** every seat file's `owner` is a GitHub login
+- **WHEN** every seat file's `owner` is a GitHub user's login, one of them `olivia_acme`
 - **THEN** no finding about owners is reported
 
 #### Scenario: GitHub cannot be reached

@@ -25,8 +25,11 @@ const SEAT_ID = /^[a-z0-9][a-z0-9-]*$/
 
 export const isSeatId = (id: string): boolean => SEAT_ID.test(id)
 
-/** A GitHub login's form: letters, digits and single hyphens. It does not say the login exists. */
-export const isLogin = (owner: string): boolean => /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/.test(owner)
+/**
+ * A GitHub login's form: letters and digits, with single hyphens or underscores between them. The login
+ * of a managed enterprise account holds an underscore, as in `olivia_acme`. This does not check that the login exists.
+ */
+export const isLogin = (owner: string): boolean => /^[A-Za-z0-9]([-_]?[A-Za-z0-9])*$/.test(owner)
 
 export const isReserve = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 

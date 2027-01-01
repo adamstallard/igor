@@ -828,6 +828,13 @@ describe('a person\'s command checks the seats without a lore read', () => {
     expect(table).not.toContain('everyone')
   })
 
+  // @scenario seat-budget: `igor budget` shows the login of a managed enterprise account
+  it('shows an owner whose login holds an underscore', async () => {
+    put('bob.yaml', `owner: olivia_acme\n${await lent('bob', { to: await recipientOf(stranger) })}`)
+    const table = renderBudget(await readForAPerson(seats(), keyFile(identity), usage))
+    expect(table).toContain('its owner is olivia_acme')
+  })
+
   // @scenario seat-budget: `igor budget` shows a malformed file's refusal
   // @scenario seat-budget: A token pasted into `token_env` is not printed
   it('shows the refusal of a malformed file, and no token pasted into it', async () => {

@@ -57,7 +57,7 @@
   hears nothing. Compared only with the branch as it stands, a pull request already merged with a merge
   commit shows no change, since the branch then contains its commits.
   Evidence: on a reopening and on a push, GitHub gave a base commit from before a merge that the pull request undid, and the workflow, which then compared only with that commit, mentioned nobody, measured on 2026-12-31 in runs 53078442646 and 53078555408 of a private test repository, [the record in the change's design.md](https://github.com/adamstallard/igor/blob/0bf4f1ae41dd9bd97ccfce41ad3c64b1640a123e/openspec/changes/seat-files/design.md)
-  Evidence: a run rerun after its pull request was merged with a merge commit found the change only against the event's commit, and not against the branch as it then stood, measured on 2026-12-31 in attempt 2 of run 53082554862 of the same repository, which [#171](https://github.com/adamstallard/igor/pull/171) records
+  Evidence: a pull request was merged with a merge commit and its workflow run was then started again; comparing with the event's commit showed the change, and comparing with the branch as it then stood did not, measured on 2026-12-31 in attempt 2 of run 53082554862 of the same repository, [the record in the change's design.md](https://github.com/adamstallard/igor/blob/693f01f1639f57a734b2df69fe40abfb8940ce78/openspec/changes/seat-files/design.md)
 - **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never

@@ -735,6 +735,12 @@ reports an `owner` that is not a GitHub user's login, an organization's included
 operator fixes the file. It cannot tell a stranger's login from the lender's. Where the workflow
 cannot reach a lender, the operator guide has the operator tell them directly.
 
+**The form allows underscores**, because [GitHub ends the login of a managed enterprise account with an
+underscore and the enterprise's short code](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication),
+as in `olivia_acme`. A hyphen or underscore must stand between two letters or digits. GitHub's Markdown
+shows an underscore in that position as it is, so the comment needs no escaping. An `owner` such as
+`_bob_`, which Markdown would turn into emphasis, doesn't have the form and is never posted.
+
 ### Other ways to tell the lender, rejected
 
 - **A line in the pull request template** asking the author to mention the owner. The author who would

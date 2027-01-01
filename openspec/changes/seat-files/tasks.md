@@ -997,7 +997,7 @@ leaks.
                     failed=1
                     continue
                   fi
-                  [[ "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] || continue
+                  [[ "$owner" =~ ^[A-Za-z0-9]([-_]?[A-Za-z0-9])*$ ]] || continue
                   me=$(tr A-Z a-z <<<"$owner")
                   # An owner needs no notice of anything they do to their own pull request, but does
                   # of what anyone else does to it.

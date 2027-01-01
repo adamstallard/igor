@@ -442,7 +442,11 @@ describe("a seat's token travels as ciphertext", () => {
   })
 })
 
-it.each([['adam', true], ['a-b', true], ['A1', true], ['', false], ['-a', false], ['a--b', false], ['a b', false], ['@a', false]])(
+it.each([
+  ['adam', true], ['a-b', true], ['A1', true], ['olivia_acme', true], ['a-b_acme', true], ['a', true], ['1a', true],
+  ['', false], ['-a', false], ['a-', false], ['a--b', false], ['_a', false], ['a_', false], ['a__b', false], ['a-_b', false],
+  ['a b', false], ['@a', false], ['a/b', false], ['a_b\n', false], ['a\n@b', false], ['*a*', false], ['<b>a</b>', false], ['[a](b)', false],
+])(
   'says whether %j has the form of a login',
   (login, is) => expect(isLogin(login)).toBe(is),
 )

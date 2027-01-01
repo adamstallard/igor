@@ -208,7 +208,7 @@ for (const doc of require('${yaml}').parseAllDocuments(require('node:fs').readFi
 
 /** Every login a run mentioned, in the order it did. */
 const mentioned = (run: Run): string[] =>
-  run.comments.flatMap((c) => [...c.matchAll(/@([A-Za-z0-9-]+)/g)].map((m) => m[1] as string))
+  run.comments.flatMap((c) => [...c.matchAll(/@([A-Za-z0-9_-]+)/g)].map((m) => m[1] as string))
 
 const lore = (more: Change = {}): Lore =>
   new Lore({
@@ -664,8 +664,24 @@ describe('a seat file the workflow cannot read', () => {
     expect(mentioned(store.notice())).toEqual(['erin'])
   })
 
+  // @scenario seat-budget: An owner whose login holds an underscore is mentioned
+  it('mentions an owner whose login holds an underscore', () => {
+    const store = lore({ 'seats/olivia.yaml': seat('olivia_acme') })
+    store.push({ 'seats/olivia.yaml': seat('olivia_acme', 'x: 1\n') })
+    expect(mentioned(store.notice())).toEqual(['olivia_acme'])
+  })
+
+  it.each(['b', '1bob'])('mentions the owner %s, whose login is one character long or starts with a digit', (owner) => {
+    const store = lore({ 'seats/bob.yaml': seat(owner) })
+    store.push({ 'seats/bob.yaml': seat(owner, 'x: 1\n') })
+    expect(mentioned(store.notice())).toEqual([owner])
+  })
+
   // @scenario seat-budget: An owner that is not a GitHub login is not mentioned
-  it.each(['Operations Team', '"bob @dana"', '"team/ops"', '"-bob"', '"bob--x"', '"bob\\n@dana"', '""'])(
+  it.each([
+    'Operations Team', '"bob @dana"', '"team/ops"', '"@bob"', '"bob\\n@dana"', '"*bob*"', '"<b>bob</b>"', '"[bob](x)"', '""',
+    '"-bob"', '"bob-"', '"bob--x"', '"_bob_"', '"_bob"', '"bob_"', '"bob__x"', '"bob-_x"',
+  ])(
     'mentions nobody for the owner %s',
     (owner) => {
       const store = lore({ 'seats/ops.yaml': seat(owner) })
