@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parse as parseYaml } from 'yaml'
+import { parse as parseYaml, YAMLParseError } from 'yaml'
 import { BudgetError, localBudget, type OrgBudget } from './budget.js'
 import { CONDITION_DEFAULTS, COUNTED_NOT_GRADED, type ConditionSettings } from './conditions.js'
 import { keyCheck } from './keys.js'
+import { withoutPrivateKeys } from './printable.js'
 import { listRoles, ORG_ROLE } from './role.js'
 import { readSeatFiles, unknownRoleLines } from './seat-file.js'
 
@@ -36,7 +37,12 @@ export interface Config {
   conditions: ConditionSettings
 }
 
-export class ConfigError extends Error {}
+/** A refusal of the configuration. Many messages quote the file, where somebody may have pasted a private key, so a message hides every private key in it. */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(withoutPrivateKeys(message))
+  }
+}
 
 const refuseUnknownKeys = keyCheck(ConfigError)
 
@@ -92,6 +98,13 @@ function parseSeatKey(raw: unknown, configDir: string, destination: string): str
   if (raw === undefined) return undefined
   if (typeof raw !== 'string' || raw.trim() === '') {
     throw new ConfigError('seatKey must be a path: the private key that lent seats are encrypted to')
+  }
+  // Checked before the value is used as a path, because a private key taken for a path gets a refusal about the wrong thing, or none.
+  if (withoutPrivateKeys(raw) !== raw) {
+    throw new ConfigError(
+      'seatKey holds a private key, and must be the path of the file that holds one. Treat the pasted key as ' +
+        'leaked: make a new pair, as "If the key leaks" in docs/deployment.md says.',
+    )
   }
   const path = resolve(configDir, raw)
   if (isInside(path, destination) || isInside(realPath(path), realPath(destination))) {
@@ -330,7 +343,7 @@ export function loadConfig(configPath?: string): Config {
     throw new ConfigError(`no config at ${path}`)
   }
 
-  const config = resolveConfig(parseYaml(readFileSync(path, 'utf8')), dirname(path))
+  const config = resolveConfig(yamlIn(path), dirname(path))
 
   // After `resolveConfig`, so the refusals it makes from the path alone — a missing destination,
   // one inside the Igor installation — are answered without shelling out, and the git question is
@@ -347,6 +360,18 @@ export function loadConfig(configPath?: string): Config {
   }
 
   return config
+}
+
+/** The file's YAML. The library's errors and warnings quote the file. So its warnings are turned off, and a refusal gives the line number and only the first line of the error, which comes before the quoted text. */
+function yamlIn(path: string): unknown {
+  const text = readFileSync(path, 'utf8')
+  try {
+    return parseYaml(text, { logLevel: 'error' })
+  } catch (error) {
+    const line = error instanceof YAMLParseError ? error.linePos?.[0].line : undefined
+    const reason = (error as Error).message.split('\n')[0]!.replace(/ at line \d+, column \d+:?$/, '')
+    throw new ConfigError(`${path} is not valid YAML${line === undefined ? '' : ` at line ${line}`}: ${reason}`)
+  }
 }
 
 function canRead(path: string): boolean {

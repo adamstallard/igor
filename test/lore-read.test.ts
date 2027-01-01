@@ -1,12 +1,14 @@
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import nodeProcess from 'node:process'
 import { generateX25519Identity } from 'age-encryption'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   budgetGate, chooseSeat, fingerprintToken, readAllSeats, renderBudget, renderCredentials, resolveToken, seatsServing, usableSeats,
   type Gate, type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
-import { configFindings, localConfig, resolveConfig } from '../src/config.js'
+import { ConfigError, configFindings, loadConfig, localConfig, resolveConfig } from '../src/config.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, describeCondition, type ConditionSettings } from '../src/conditions.js'
 import { composeHandoff, noCapacity } from '../src/handoff.js'
 import { readCleared, readForAPerson, seatReader, type Finding, type SeatReader } from '../src/lore-read.js'
@@ -917,6 +919,96 @@ describe('the configuration beside the seat files', () => {
     expect(() => resolveConfig({ destination: '.', seatKey: 'keys/seat.key' }, dir)).toThrow(
       `seatKey ${join(dir, 'keys/seat.key')} is inside the lore repository. The private key must live outside it`,
     )
+  })
+
+  it('refuses a key path that a link leads into the store, and one that is blank or no text', () => {
+    mkdirSync(join(dir, 'keys'))
+    const link = join(tempDir('igor-key-'), 'keys')
+    symlinkSync(join(dir, 'keys'), link)
+    expect(() => resolveConfig({ destination: '.', seatKey: join(link, 'seat.key') }, dir)).toThrow('is inside the lore repository')
+    for (const seatKey of ['', '  ', 7]) {
+      expect(() => resolveConfig({ destination: '.', seatKey } as never, dir)).toThrow('seatKey must be a path')
+    }
+  })
+
+  // @scenario seat-budget: A key that breaks the configuration's YAML is not printed
+  it('refuses a configuration that a pasted private key leaves broken, without printing the key', () => {
+    const pasted = `AGE-SECRET-KEY-1${'Q'.repeat(58)}`
+    const refusal = (text: string): string => {
+      writeFileSync(join(dir, 'igor.config.yaml'), text)
+      try {
+        loadConfig(join(dir, 'igor.config.yaml'))
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError)
+        return (error as Error).message
+      }
+      throw new Error('loaded')
+    }
+    expect(refusal(`destination: .\nseatKey:\n${pasted}\n`)).toMatch(/igor\.config\.yaml is not valid YAML at line 3: Implicit map keys need to be followed by map values$/)
+    expect(refusal(`destination: .\nseatKey: |${pasted}\n`)).toContain('is not valid YAML at line 2: ')
+    for (const text of [
+      `destination: .\nseatKey:\n${pasted}\n`, `destination: .\nseatKey:${pasted}\n`, `destination: .\nseatKey: "${pasted}\n`,
+      `destination: .\nseatKey: a\nseatKey: ${pasted}\n`, `destination: ${pasted}\n`, `destination: .\n${pasted}: a\n`,
+      `destination: .\nseatKey: [*${pasted}]\n`,
+    ]) {
+      expect(refusal(text)).not.toContain('QQQQ')
+    }
+  })
+
+  it('shows no warning of the YAML library, which would quote a pasted private key', async () => {
+    const warnings: string[] = []
+    const keep = (warning: Error): void => void warnings.push(warning.message)
+    nodeProcess.on('warning', keep)
+    execFileSync('git', ['init', '-q', dir])
+    writeFileSync(join(dir, 'igor.config.yaml'), `destination: .\nexperts: [!secret AGE-SECRET-KEY-1${'Q'.repeat(58)}]\n`)
+    loadConfig(join(dir, 'igor.config.yaml'))
+    await new Promise((done) => setImmediate(done))
+    nodeProcess.off('warning', keep)
+    expect(warnings).toEqual([])
+  })
+
+  // @scenario seat-budget: A key file named like a key is accepted
+  it('takes a key file whose name begins as a key does, and names it in a refusal', () => {
+    const path = join(tempDir('igor-key-'), 'age-secret-key-1.txt')
+    expect(resolveConfig({ destination: '.', seatKey: path }, dir).seatKey).toBe(path)
+    expect(() => resolveConfig({ destination: '.', seatKey: 'age-secret-key-1.txt' }, dir)).toThrow(
+      'age-secret-key-1.txt is inside the lore repository',
+    )
+  })
+
+  // @scenario seat-budget: A key pasted as `seatKey` is not printed
+  it('refuses a private key pasted as seatKey, without printing it', async () => {
+    const pasted = await generateX25519Identity()
+    for (const key of [pasted, pasted.toLowerCase(), ` ${pasted}`]) {
+      const load = () => resolveConfig({ destination: '.', seatKey: key }, dir)
+      expect(load).toThrow(/must be the path of the file.*make a new pair/s)
+      expect(load).not.toThrow(new RegExp(pasted.slice(20, 40), 'i'))
+    }
+  })
+
+  // @scenario seat-budget: A key pasted as a role is not printed
+  it('hides a private key pasted as a role', async () => {
+    const pasted = await generateX25519Identity()
+    put('dana.yaml', `roles: [${pasted.toLowerCase()}]\ntoken_env: IGOR_SEAT_DANA\n`)
+    put('erin.yaml', `roles: [AGE-SECRET-KEY-PQ-1${'Q'.repeat(58)}]\ntoken_env: IGOR_SEAT_ERIN\n`)
+    put('bob.yaml', `roles: [generalist, ${pasted}]\ntoken_env: IGOR_SEAT_BOB\n`)
+    const config = resolveConfig({ destination: '.' }, dir)
+    for (const text of [renderBudget(await readForAPerson(config.budget.seats, undefined)), configFindings(config).join('\n')]) {
+      expect(text).toContain('seats/bob.yaml lists role "[hidden: it begins as an age private key does.')
+      expect(text).toContain('seats/dana.yaml lists role "[hidden: it begins as an age private key does.')
+      expect(text.toUpperCase()).not.toContain(pasted.slice(20, 40))
+      expect(text).not.toContain('QQQQ')
+    }
+  })
+
+  // @scenario seat-budget: A damaged key is reported without being shown
+  it('reports a damaged key without showing it', async () => {
+    const damaged = (await generateX25519Identity()).slice(0, -3)
+    put('bob.yaml', await lent('bob'))
+    const config = resolveConfig({ destination: '.', seatKey: keyFile(damaged) }, dir)
+    const table = renderBudget(await readForAPerson(config.budget.seats, config.seatKey))
+    expect(table).toContain('the age identity in it is damaged')
+    expect(table).not.toContain(damaged.slice(20, 40))
   })
 
   it('describes a read-cleared condition by its report', async () => {

@@ -845,8 +845,7 @@ the token. This covers what Igor writes, not what a worker does with the token.
 ### Requirement: A seat file accepts only `owner`, `reserve`, `roles` and a token key
 
 A seat file SHALL refuse any key but these, naming the file, the key and the accepted ones: `owner`,
-optional, the holder, the person whose subscription it is, as their GitHub login where they have
-one; `reserve`, optional, as *A seat's reserve is a fraction of its remaining window* defines it; `roles`, required; and `encrypted_token` or `token_env`. A *lent seat* is
+optional, defined by *A seat file's `owner` is whoever is told of its changes*; `reserve`, optional, as *A seat's reserve is a fraction of its remaining window* defines it; `roles`, required; and `encrypted_token` or `token_env`. A *lent seat* is
 one whose file names `encrypted_token`: a person's subscription, lent to the team's Igors.
 
 #### Scenario: A key nobody reads is refused
@@ -863,6 +862,18 @@ one whose file names `encrypted_token`: a person's subscription, lent to the tea
 
 - **WHEN** `seats/bob.yaml` names no `reserve`
 - **THEN** the seat `bob` is declared with a reserve of 0
+
+### Requirement: A seat file's `owner` is whoever is told of its changes
+
+A seat file that gives an `owner` SHALL give the GitHub login of the seat's *holder*, the person whose
+subscription the seat is. Where the holder has no GitHub account, it SHALL give the login of the operator,
+who passes on to them what the notice of a changed seat file says. Igor does not check whose login it is.
+
+#### Scenario: A holder without a GitHub account lends through the operator
+
+- **WHEN** a holder with no GitHub account pastes their token into `igor seat add bob`, run by the operator
+  on the operator's machine
+- **THEN** the `owner` of `seats/bob.yaml` is the operator's login, which is the one `gh` is signed in with
 
 ### Requirement: A seat file's `roles` lists role files other than the org base
 
@@ -941,7 +952,8 @@ SHALL say that a token pasted there must be revoked.
 
 Wherever Igor prints a value from a seat file, in the file's refusal or as a listed name with no role
 file, it SHALL hide everything in the value from `sk-ant-`, which begins every `claude setup-token` token,
-to the next quote or backtick, and say to revoke the hidden text if it is a token. It SHALL show control characters as escapes, so that no
+to the next double quote or backtick, or to the end where there is neither, and say to revoke the hidden
+text if it is a token. It SHALL show control characters as escapes, so that no
 value can forge a line of output. This is an exception to every rule that the value is shown.
 
 #### Scenario: A token pasted as a role is not printed
@@ -1043,6 +1055,61 @@ configuration with no `encrypted_token` needs none.
 
 - **WHEN** every seat file names `token_env`, and `igor.config.yaml` declares no `seatKey`
 - **THEN** the configuration loads, and nothing reports a missing key
+
+### Requirement: The private key at `seatKey` is never written out
+
+Igor SHALL NOT write any part of the private key to a file, an argument list, a log, the state
+branch, a condition's report or record, or an error message. It SHALL register the key with
+credential redaction, #217's rule that replaces known secrets in text Igor keeps or posts, before any
+such text can hold it, and keep it registered for the process's life.
+
+#### Scenario: A damaged key is reported without being shown
+
+- **WHEN** the only key in the file that `seatKey` names is damaged
+- **THEN** each lent seat is reported unreadable, naming the key's path, and giving as the reason that the
+  key is damaged
+- **AND** the report shows no part of the key
+
+#### Scenario: A recorded error that quotes the key is redacted
+
+- **WHEN** an error message that Igor records on the state branch quotes the private key
+- **THEN** the record holds `[redacted]` in the key's place
+
+### Requirement: A private key given as `seatKey` is refused
+
+A `seatKey` whose value holds an age private key instead of a path SHALL be refused at load, without
+showing the key, and with the advice to make a new key pair.
+
+#### Scenario: A key pasted as `seatKey` is not printed
+
+- **WHEN** `igor.config.yaml` gives `seatKey` a private key instead of the path of the file that holds it
+- **THEN** the configuration is refused at load, saying that `seatKey` takes a path, and that the
+  pasted key must be replaced by a new pair
+- **AND** the key is not printed
+
+#### Scenario: A key file named like a key is accepted
+
+- **WHEN** `igor.config.yaml` names `seatKey: /etc/igor/age-secret-key-1.txt`
+- **THEN** the configuration loads, and Igor reads the key from that file
+
+### Requirement: A private key pasted into configuration is hidden
+
+Wherever Igor prints a value from a seat file, or refuses `igor.config.yaml`, it SHALL hide any private key
+in the text it prints: everything from the key's first character to the next double quote or backtick, or to
+the end where there is neither. Text counts as an age private key where `AGE-SECRET-KEY-1` or
+`AGE-SECRET-KEY-PQ-1`, in upper or lower case, is followed by at least 20 letters or digits. With fewer, as
+in the file name `age-secret-key-1.txt`, the text is shown.
+
+#### Scenario: A key that breaks the configuration's YAML is not printed
+
+- **WHEN** a private key pasted on the line after `seatKey:` leaves `igor.config.yaml` invalid as YAML
+- **THEN** the file is refused, and the message gives the number of the line at fault but none of its text
+
+#### Scenario: A key pasted as a role is not printed
+
+- **WHEN** `seats/bob.yaml` lists a private key among its `roles`, and the operator runs `igor budget`
+- **THEN** the output says that `seats/bob.yaml` lists a role with no role file, and shows a placeholder
+  where the role's name would be
 
 ### Requirement: A `seatKey` inside the lore checkout is refused
 
@@ -1647,8 +1714,8 @@ GitHub SHALL NOT fail the run: the default branch has no such file, so it names 
 
 The workflow SHALL NOT mention an `owner` unless it has the form Igor accepts for a GitHub login:
 only letters, digits, hyphens and underscores, with a letter or digit first and after each
-underscore. The underscore rule keeps Markdown from turning part of a mention into emphasis. The few
-GitHub logins that start with a hyphen are left out on purpose. The workflow checks the form only,
+underscore. It is the same form as in #292's *The form of a GitHub login* (`surface-adapter`), and the reasons
+for it are given there. The workflow checks the form only,
 not that the login exists; `igor doctor` checks that.
 
 #### Scenario: An owner that is not a GitHub login is not mentioned
@@ -1736,9 +1803,8 @@ whose proxy asks for it a probe without it could not reach the provider.
 
 ### Requirement: Seats are named configuration entities with an owner and a reserve
 
-Seats SHALL be declared by seat files. A seat has an identifier and MAY declare an `owner`, the
-holder, whose Claude account shows its usage, and a `reserve`, which *A seat's reserve is a fraction of its
-remaining window* defines. Its file SHALL list the roles it serves, and which seats a role draws on
+Seats SHALL be declared by seat files. A seat has an identifier and MAY declare an `owner`
+and a `reserve`, as *A seat file accepts only `owner`, `reserve`, `roles` and a token key* says. Its file SHALL list the roles it serves, and which seats a role draws on
 is stated by *A role's seats are the seats whose files list it*.
 
 #### Scenario: Seat declared and referenced

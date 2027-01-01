@@ -145,8 +145,8 @@ contradicts it, and then `design.md` records the measurement.
 
       Credential redaction is a backstop on the state branch. The requirement *A decrypted seat
       token never touches the server's disk* still forbids the token in any record, log or
-      message. A token stays registered for the life of the process, as #217's *Credential redaction
-      replaces every credential the Igor knows* says, even once the process no longer uses the
+      message. A token stays registered for the life of the process, as #217's *Each listed secret is
+      registered before text can hold it* says, even once the process no longer uses the
       seat the token belongs to. Test: a seat token quoted in an error message
       that the state branch records has the literal text `[redacted]` in its place there.
       This task waits for #217, which builds `rememberSecret`.
@@ -155,6 +155,10 @@ contradicts it, and then `design.md` records the measurement.
       quoted in an error message that the state branch records has the literal text `[redacted]`
       in its place there.
       This task waits for #217, which builds `rememberSecret`.
+- [x] 3.3c Refuse a `seatKey` that is itself a private key, in `parseSeatKey` (`src/config.ts`), as *A
+      private key given as `seatKey` is refused* requires. Hide a private key, as *A private key pasted
+      into configuration is hidden* requires, in two places: what Igor prints from a seat file, through `printable` (`src/printable.ts`); and
+      every refusal of `igor.config.yaml`, through `ConfigError`
 - [x] 3.4 Decryption failures report the seat unreadable, worded so, after the existing `seat
       "<id>"` subject:
 
@@ -1239,29 +1243,53 @@ its requirements and adds requirements that except four others. Build each again
 
       Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives needs no action
-- [ ] 13.2 Just before archiving, search `openspec/specs/` for each rule or scenario that rests on a
-      case this change makes impossible: an organization that declares no seats, a seat that names no
-      token, a token command or token file, and a model call on a stored login. For each such rule or scenario still there, add to this
-      change's delta the edit that removes it: a `MODIFIED` block where only a requirement's text changes, or
-      `REMOVED` and a re-added copy under a new title where a scenario goes, because
-      `openspec archive` refuses a `MODIFIED` block that drops a scenario. In the changes that
-      archive before this one, the known cases are:
+- [ ] 13.2 Just before archiving, search for text that this change makes false. Search every `spec.md` and
+      `decisions.md` under `openspec/specs/`, and the changes of every other open pull request, for:
+      - each title under `REMOVED Requirements` in this change's deltas;
+      - `token_command`, `token_file` and "token command", which no seat file can name;
+      - "pool", where it means an ordered list of seats, since a role's seats now come from the seat files;
+      - "declares seats", "declares no seats" and "no seat", since Igor has no seatless deployment;
+      - "names no token", since every seat names one, and "stored login", since no call uses the login
+        stored on the machine;
+      - `SEAT_`, where it begins a seat's variable, such as `SEAT_A`: each is now `IGOR_SEAT_<ID>`.
+
+      Read each hit, and act only on one that is false under this change:
+      - **In a requirement or scenario in force,** add the edit to this change's delta: a `MODIFIED` block
+        where only a requirement's text changes, or `REMOVED` and a re-added copy under a new title
+        where a scenario has to be taken out, because `openspec archive` refuses a `MODIFIED` block that
+        drops a scenario.
+      - **In a `decisions.md`, or in a spec's Purpose,** correct it in the archive commit, as 13.2a to 13.2c
+        do for the ones known now.
+      - **In another open change,** report it on that change's pull request and leave the text alone.
+
+      The known cases, in force or still in an open change, are:
       - #75: *A refusal with no seat behind it records nothing*, *A refusal with no seat stops the
         stage too*, and "whether or not a seat was named for it" in *One refusal is one observation,
         however many calls met it*; and in *A refused triage call leaves one triage refusal
         record*, three things: the scenario *A refusal with no seat is still kept*, the words
         ", whether or not a seat was named for the call", and the words "where one was named";
+      - #99: *A program fails and prints why*, in which the command that fetches a seat's credential fails, since no
+        seat file can name a command;
       - #113: in *A base is not checked as a role*, the words "and a role would have to name one",
         since a seat file lists the roles it serves, so a role need not name its seat; and in *The check invokes Igor's existing checks and validates
         without reading a secret*, the words ", and no token command run", since no seat file can
         name a command;
+      - #141: in its `work-triage` delta, "Where the organization declares seats", in the rule that the
+        Igor asks whether to try an item again after its pull request was closed unmerged;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
-      - #217: *A credential handed to a worker is redacted*, whose seat names no token
+      - #175: *A worker gets a secret only through the Igor, which registers it*, which cites
+        *The worker is given an explicit environment holding no credential but its seat's*, a title this
+        change removes;
+      - #216: its `task-execution` delta and its entries in `task-execution/decisions.md` and
+        `lore-firing/decisions.md`, which cite that title too;
+      - #217: *A credential handed to a worker is redacted*, whose seat names no token; *A seat token
+        is redacted by its value*, whose variable is `SEAT_A`; and the words on a seat's
+        `token_command` in `task-execution/decisions.md`;
+      - #257: "the seat in the pool that has room" in `directed-interaction/decisions.md`.
 
-      Also search `openspec/specs/` for each requirement that cites *The worker is given an explicit
-      environment holding no credential but its seat's*, the title this change removes, and add
-      to this change's delta a `MODIFIED` block that cites the new title, which ends "its seat's token". The known case is
-      #175's *A worker gets a secret only through the Igor, which registers it*
+      Where a citation of the title that #175's bullet says this change removes has to be
+      replaced, whether edited here or reported on another pull request, the title to give is *The worker
+      is given an explicit environment holding no credential but its seat's token*
 - [ ] 13.2a In the archive commit, correct the entry *Rationale: A proxy URL in the Igor's environment
       is registered each time credential redaction runs* in
       `openspec/specs/task-execution/decisions.md`, which #217 adds. Two things in it
@@ -1291,6 +1319,12 @@ its requirements and adds requirements that except four others. Build each again
       ```text
       Each seat is declared by a file in the lore repository, which may name its owner and the reserve.
       ```
+- [ ] 13.2d State the form of a GitHub login once. #292's *The form of a GitHub login* in `surface-adapter`
+      is the copy that stays. Where #292 has archived first, take the form out of this change's *The
+      seat-notice workflow mentions only an owner in a GitHub login's form* and refer to #292's
+      requirement instead. Where this change archives first, ask on #292's pull request for a `MODIFIED`
+      block there that makes the same edit to *The seat-notice workflow mentions only an owner in a
+      GitHub login's form*
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds. Add no line to the baseline,

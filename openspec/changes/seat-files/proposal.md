@@ -419,7 +419,8 @@ Further answers:
     the branch as protected.
 77. **The `age` identity `seatKey` names is registered with credential redaction**, so text quoting the key is redacted (task 3.3b), as text quoting a seat's token
     is (task 3.3a). A seat's token stays registered after its seat is removed;
-    #217's *Credential redaction replaces every credential the Igor knows* states that rule.
+    #217's *Each listed secret is registered before text can hold it* states that rule too,
+    in its last sentence.
 
 78. **A lent seat is decrypted only where the worker has a user of its own, under `igor serve`
     too**. `igor serve` decrypts no `encrypted_token` while its code has no

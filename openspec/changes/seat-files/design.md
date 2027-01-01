@@ -760,9 +760,10 @@ of `bob-_x_` would be posted as `@bob-` followed by an *x* in italics, and a use
 `bob-` could be mentioned instead.
 
 **One function checks a login's form once #292 (`handoff-operator`) is on the same branch.** #292's
-`githubPeople.isHandle` and this change's `isLogin` do the same job, so one of them replaces the
-other there. The one kept uses this change's pattern. #292's pattern accepts `bob-_x_`, which
-Markdown would break up as described above.
+`githubPeople.isHandle` and this change's `isLogin` do the same job with the same pattern, so #292's
+task 2.8 deletes either one of the two functions. The form will be stated once too: #292's copy, in `surface-adapter`, stays. The copy
+in *The seat-notice workflow mentions only an owner in a GitHub login's form* goes, by an edit in whichever
+of the two changes archives second (task 13.2d).
 
 ### Other ways to tell the lender, rejected
 

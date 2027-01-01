@@ -5,8 +5,8 @@
 Triage's model call SHALL be charged to the seat the budget gate chooses for the role, using that
 seat's token. Where the gate names no seat, whether every seat serving the role is at its line or
 none is usable, the model stage SHALL NOT run, and no credential SHALL be substituted. Discovery,
-reading an item's comments, triage's earlier stages (stop and deferral checks, skips, lane tests)
-SHALL run as they otherwise would; the gate is consulted where the model call is made, after them.
+reading an item's comments, and triage's earlier stages, none of which needs a
+model, SHALL run as usual; the gate is consulted after them, just before the model call.
 
 #### Scenario: Held seats stop the model stage
 

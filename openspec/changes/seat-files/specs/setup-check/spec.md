@@ -53,6 +53,12 @@ the finding SHALL say that the seat's holder or the operator has to correct the 
 - **THEN** `igor doctor` reports a finding naming `seats/Bob_1.yaml` and saying that it declares no
   seat, and that the seat's holder or the operator renames it in a pull request
 
+#### Scenario: A listed role with no role file is reported
+
+- **WHEN** `seats/bob.yaml` lists `frontnd`, no role file has that name, and the configuration loads
+- **THEN** `igor doctor` reports a finding naming `seats/bob.yaml` and `frontnd`, and saying that the
+  seat's holder or the operator corrects the file in a pull request
+
 #### Scenario: A seat file with ciphertext and no `seatKey` is reported
 
 - **WHEN** `seats/bob.yaml` carries `encrypted_token`, and `igor.config.yaml` declares no `seatKey`
