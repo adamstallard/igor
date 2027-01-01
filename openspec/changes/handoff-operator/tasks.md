@@ -14,16 +14,17 @@
       `sources` name, and even if the role has none: `igor run --claim` can still work a GitHub issue
       with that role. Show `operator` in `explainRole`, as `(none)` where unset. Verify with a test
       of each scenario of *A role may name its operator* in `test/role.test.ts`.
-- [ ] 1.3 Add this to `templates/org.yaml`, above `instructions`, word for word. Its wording was settled
-      in the review of this change:
+- [ ] 1.3 Add this to `templates/org.yaml`, above the comment that introduces `instructions`. Its
+      wording is settled, so copy it word for word:
 
       ```yaml
-      # Who runs these Igors: one GitHub login, without the @. When an Igor stops because of a
-      # problem of its own, such as a command it may not run or a model credential that is
-      # refused, its handoff mentions this person first. Handoffs are comments on the issue, so
-      # on a public repository anyone can read this login in them. Without an operator, a
-      # handoff mentions only the issue's assignees and its creator. A role may name an operator
-      # of its own.
+      # The person responsible for the Igors whose roles inherit this file: one GitHub login, without
+      # the @. When an Igor stops because of a problem of its own, such as a command it may not run or
+      # a model credential that is refused, it hands the work back in a comment on the issue, and that
+      # comment names this person ahead of anyone else it mentions. Where the issue is public, anyone
+      # can read that comment, and so the login. Without an operator, the comment mentions only the
+      # issue's assignees and its creator. A role that names an operator of its own uses that one
+      # instead of this one.
       # operator: your-login
       ```
 
