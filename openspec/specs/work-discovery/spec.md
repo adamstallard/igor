@@ -1,7 +1,13 @@
 # work-discovery Specification
 
 ## Purpose
-TBD - created by archiving change core-igor-loop. Update Purpose after archive.
+Find candidate work for an Igor by polling, so that nobody needs to push work to it and it needs
+no inbound connection. An Igor runs its role's tracker queries on an interval, passing each to
+the tracker unmodified. This spec covers that polling cycle, the per-source watermarks that keep
+old items from being reconsidered every cycle, the limit on a first run's backlog, and where the
+watermarks are kept. The watermarks are a cache: the tracker stays the source of truth for what
+is claimed, so losing them costs repeated triage, never a duplicate claim. Choosing which
+candidates to take is `work-triage`.
 ## Requirements
 ### Requirement: Nothing may require inbound reachability
 
@@ -41,8 +47,11 @@ it as deliberately loose — narrowing is the job of later stages, not of the qu
 
 ### Requirement: Watermarks reduce reconsideration without governing it
 
-Discovery SHALL record a per-source watermark so previously seen items are not reconsidered
-indefinitely. A watermark is an efficiency measure only.
+Discovery SHALL keep a watermark per source, for efficiency only, so seen items are not reconsidered
+forever. A cycle that decided nothing, such as a preview, SHALL NOT advance it. One that acted moves
+it past skipped items, but SHALL NOT pass an item triage chose to work and the cycle did not take:
+budget ran out, a condition (an Igor configuration fault recurring on every item) stopped it, or its
+claim got no answer. A claim the tracker refused SHALL count as taken; a retry would fail alike.
 
 #### Scenario: Seen items not re-triaged
 
@@ -53,6 +62,31 @@ indefinitely. A watermark is an efficiency measure only.
 
 - **WHEN** an item is created after the last watermark
 - **THEN** it appears in the next discovery run
+
+#### Scenario: A preview leaves the mark where it found it
+
+- **WHEN** a cycle runs to show what it would claim, and claims nothing
+- **THEN** the stored watermark is unchanged
+- **AND** a later cycle that acts still finds every item the preview examined
+
+#### Scenario: An item chosen and never taken is seen again
+
+- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran
+  out or a condition stopped its scope
+- **THEN** the next cycle reconsiders the second
+
+#### Scenario: An item whose claim got no answer is seen again
+
+- **WHEN** a cycle decides to work an item and its claim fails because the tracker gave no answer,
+  such as a server error or a request that never arrived, so nothing is posted on the item
+- **THEN** the next cycle reconsiders that item
+
+#### Scenario: An item whose claim the tracker refused is passed
+
+- **WHEN** a cycle decides to work an item and the tracker answers its claim with a refusal: it
+  rejects the request, or accepts it and the claim is not on the item when read back
+- **THEN** the watermark advances past that item as past one the cycle took, since a retry would be
+  refused the same way until the item or the Igor's permission changed
 
 ### Requirement: The cycle repeats without supervision
 
@@ -85,11 +119,8 @@ single cycle invoked by hand is the unit that process repeats, not a substitute 
 
 A source with no watermark SHALL consider only items updated within a bounded look-back window,
 and SHALL set its watermark from that run. It MUST NOT triage a repository's entire open
-history because it has not run before.
-
-Without the bound, an Igor pointed at an established repository wakes up facing every open
-item at once — a cost spike, and an Igor appearing to lay claim to years of open work in its
-first minute. Handing it the backlog stays something a person does deliberately.
+history because it has not run before. A run that decided nothing, such as a preview, does not
+count as that first run and sets no watermark.
 
 #### Scenario: Established repository does not flood the first cycle
 
@@ -102,6 +133,13 @@ first minute. Handing it the backlog stays something a person does deliberately.
 - **WHEN** an operator reads the record of a first run
 - **THEN** it is identifiable as a cold start
 - **AND** the count of items considered can be read in that context
+
+#### Scenario: A preview of a first run leaves it a first run
+
+- **WHEN** a source with no watermark is previewed rather than worked
+- **THEN** no watermark is set
+- **AND** the next cycle is still a cold start, still bounded by the look-back window, and is
+  still identifiable as a cold start in the record it writes
 
 ### Requirement: Timestamps are compared as instants
 

@@ -1,18 +1,26 @@
 # lore-store Specification
 
 ## Purpose
-TBD - created by archiving change lore-store. Update Purpose after archive.
+Hold a team's lore: the lessons it has learned, kept as markdown files in git, one entry per file,
+at the root of a repository the team owns rather than Igor's own. An entry states a claim, the
+scope it applies to, its review status, the conditions under which it applies, and its
+provenance: the sources it rests on. This spec covers the entry format and its validation, ids
+derived from the claim and then frozen, which repository the store may use, its configuration,
+and the CLI that creates, validates and lists entries and sets up that repository. Reviewing
+entries into force is `lore-review`; delivering them to a worker is `lore-firing`.
 ## Requirements
 ### Requirement: Entry files are markdown with frontmatter, named by id
 
-The store SHALL keep one markdown file per lore entry under a configurable path (default
-`lore/entries/`), and the filename SHALL be the entry's `id` plus `.md`, so an entry is
-locatable directly from a supersession pointer or a provenance reference.
+The configured `destination`, which is required and has no default, SHALL be the root of the
+repository that holds it, so the store's access and visibility are that repository's own. A
+`destination` that resolves below that root SHALL be refused when the configuration is loaded.
+The store SHALL keep one markdown file per lore entry in `<destination>/entries/`, named by the
+entry's `id` plus `.md`.
 
 #### Scenario: Entry written to disk
 
 - **WHEN** an entry with id `use-query-hook-not-useeffect-fetch` is written
-- **THEN** the file is created at `<lore-path>/entries/use-query-hook-not-useeffect-fetch.md`
+- **THEN** the file is created at `<destination>/entries/use-query-hook-not-useeffect-fetch.md`
 - **AND** the file contains YAML frontmatter followed by a markdown body
 
 #### Scenario: Entry located by id
@@ -23,15 +31,11 @@ locatable directly from a supersession pointer or a provenance reference.
 ### Requirement: Frontmatter conforms to a validated schema
 
 Every entry's frontmatter MUST contain `id`, `claim`, `scope`, `status`, `conditions`,
-`provenance`, and `supersedes`. `reviewed` MUST be present when `status` is `active` and MAY
-be absent otherwise, since a provisional entry has not been reviewed by definition.
-`conditions` MUST contain a `prose` string and MAY contain a `paths` array of glob patterns.
-`scope` MUST be `global`, `role:<name>`, or `project:<name>`. `status` MUST be `provisional`,
-`active`, or `deprecated`. Entries failing validation SHALL be rejected rather than written.
-
-Dates MUST be accepted whether or not they are quoted in the source YAML, because a person
-authoring an entry will not quote them and a YAML parser turns an unquoted date into a
-timestamp rather than a string.
+`provenance`, and `supersedes`, and MUST contain `reviewed` when `status` is `active`.
+`conditions` MUST hold a `prose` string and MAY hold `paths`, an array of globs. `scope` MUST be
+`global`, `role:<name>` or `project:<name>`, and `status` `provisional`, `active` or
+`deprecated`. The tool SHALL reject an invalid entry, not write it. A date anywhere in the
+frontmatter MUST be accepted quoted or unquoted.
 
 #### Scenario: Provisional entry needs no review block
 
@@ -168,10 +172,10 @@ environment variable SHALL override the search.
 
 ### Requirement: The lore destination is configured and bounded
 
-The store SHALL read a configured **destination** — the repository and path entries are
-written to — independently of anything else Igor is pointed at, so that knowledge derived
-from one repository can be stored in another. The tool SHALL refuse to start when the
-destination resolves inside Igor's own repository.
+The store SHALL read a configured **destination** — the repository that entries are written
+to, at whose root the store sits — independently of anything else Igor is pointed at, so that
+knowledge derived from one repository can be stored in another. The tool SHALL refuse to start
+when the destination resolves inside Igor's own repository.
 
 #### Scenario: Destination independent of other configuration
 
@@ -191,18 +195,21 @@ destination resolves inside Igor's own repository.
 - **WHEN** no destination is configured
 - **THEN** the run refuses rather than choosing one
 
+#### Scenario: Destination below the repository root refused
+
+- **WHEN** the configured `destination` resolves to a subdirectory of a repository rather than to
+  its root
+- **THEN** the configuration fails to load
+- **AND** the error names the path the destination sits at within that repository
+- **AND** the error states that a store nested in a repository takes that repository's access,
+  visibility and lifecycle, which is why the root is the only place a store may be
+
 ### Requirement: Provenance is the sole source of support and authorship
 
 Each provenance item MUST carry `author` and `at`, and MUST carry `url` when it cites a mined
 artifact. Support count, author weighting, and the date of the newest provenance SHALL be
 computed from provenance at read time. The store MUST NOT persist `support` as a frontmatter
-field.
-
-A time-decayed weight SHALL NOT be derived. Lore is mined from historical review comments and
-is old by construction, so a decay curve reports an entire store as stale while saying nothing
-about whether any lesson still holds — and it ranks lowest the entries that have held longest.
-The date of the newest evidence is a fact a reader can act on; a decayed score is a judgment
-presented as one.
+field. A time-decayed weight SHALL NOT be derived.
 
 #### Scenario: Support derived from provenance
 
@@ -230,15 +237,6 @@ presented as one.
 The config SHALL refuse a key outside the set it reads, naming the offending key and the
 accepted ones, and SHALL do so before reporting a required key missing.
 
-Every key in this file turns something on. Dropped in silence, a misspelt one leaves the
-operator with a file whose text says what they meant and a tool doing something else: no
-reviewers where reviewers were named, provenance unguarded where `publicStore` was declared, a
-destination reported as absent while it is on the page one letter wrong.
-
-Order matters for that last one. "destination is required" over a file whose second line is
-`destinaton: .` sends somebody looking for the key they can already see, so the spelling is
-checked first and the requirement second.
-
 #### Scenario: An unreadable key is named
 
 - **WHEN** the config names a key the tool does not read
@@ -248,4 +246,133 @@ checked first and the requirement second.
 
 - **WHEN** `destination` is misspelt
 - **THEN** the refusal names the misspelling rather than reporting the destination missing
+
+### Requirement: One command writes the files a lore repository needs
+
+An `init` command SHALL write, into an existing repository, every file a lore repository needs that
+Igor can write without what only the operator knows: the configuration, the org-level role, one role
+stub, and the merge-triggered reconciliation workflow. Each SHALL be nameable as a target of the
+force option, so no separate command SHALL write the workflow alone.
+
+The configuration SHALL be written at the **root of the enclosing repository** and SHALL set
+`destination: .`.
+
+#### Scenario: A repository is initialized in one command
+
+- **WHEN** `init` is run inside a repository that holds none of these files
+- **THEN** the configuration, the org role, one role stub and the reconciliation workflow are
+  all written
+- **AND** the configuration sets `destination: .`
+
+#### Scenario: The configuration lands at the repository root
+
+- **WHEN** `init` is run from a subdirectory of the repository
+- **THEN** the configuration is written at the repository's root rather than in the working
+  directory
+- **AND** the `destination: .` it sets therefore resolves to a root the store accepts
+
+#### Scenario: One target replaced, the rest untouched
+
+- **WHEN** a store's reconciliation workflow has been superseded by a newer shipped one, and the
+  workflow is named as the target to overwrite
+- **THEN** the workflow is replaced from what ships with Igor
+- **AND** the configuration, the org role and the role stub are left exactly as they are, whether
+  or not each is present
+
+#### Scenario: Overwriting without naming a target
+
+- **WHEN** an overwrite is asked for with no target named
+- **THEN** the run refuses and says which targets can be named
+- **AND** nothing is written
+
+#### Scenario: Placeholders are blank rather than plausible
+
+- **WHEN** the written configuration and role stub are read
+- **THEN** `reviewers`, `experts` and the stub's `sources` are present and commented, with no
+  value that would load as though it had been chosen
+
+### Requirement: `init` ships a bounded org role
+
+The org role `init` writes SHALL ship a `commands` list granting only what a worker's own read,
+edit, write, grep and glob tools cannot do, carrying `git rm:*`, `git mv:*`, `git log:*`, `git
+show:*` and `git blame:*`. It SHALL NOT carry `rm:*`, `git commit:*`, `git push:*`, `node:*`, bare
+`npx:*` (one scoped to no package), `curl`, `sh`, `bash`, `cat`, `grep` or `find`.
+
+#### Scenario: The worker can remove, rename and read history
+
+- **WHEN** an Igor runs under the org role as shipped
+- **THEN** its worker may remove and rename tracked files through git, and may read the
+  repository's history
+
+#### Scenario: The worker cannot publish for itself
+
+- **WHEN** an Igor runs under the org role as shipped
+- **THEN** its worker may not commit or push
+- **AND** it may not run an unscoped removal, nor an interpreter or fetcher that would execute
+  what it was handed with the seat's token in its environment
+
+### Requirement: `init` names what it leaves undone
+
+On success, `init` SHALL name the values only the operator can supply (`reviewers`, `experts`,
+the seat and its token source, the role's `sources` query) and the steps that are not files
+(branch protection, and GitHub Actions on the ruleset's bypass list).
+
+#### Scenario: What one command cannot finish is said out loud
+
+- **WHEN** `init` succeeds
+- **THEN** it names the values only the operator can supply and the repository settings that
+  are not files
+- **AND** it does not report a runnable Igor
+
+### Requirement: Initialization writes files and touches nothing outside them
+
+The `init` command SHALL confine itself to writing files inside a repository that already
+exists. It SHALL NOT create a repository, and where it is run outside one it SHALL refuse and
+say so rather than making one. It SHALL likewise refuse where the enclosing repository is Igor's
+own installation.
+
+It SHALL NOT change branch protection, a ruleset, or a ruleset's bypass list. It SHALL print what
+remains to be set by hand instead.
+
+#### Scenario: Run where there is no repository
+
+- **WHEN** `init` is run outside any repository
+- **THEN** it refuses, and says that creating the repository is not its job
+
+#### Scenario: Run inside a clone of Igor
+
+- **WHEN** `init` is run inside Igor's own installation
+- **THEN** it refuses and writes nothing
+- **AND** it says that the configuration describes one team while Igor is shared
+
+#### Scenario: Repository settings are left alone
+
+- **WHEN** `init` runs against a repository whose default branch is unprotected and whose
+  ruleset has no Actions bypass
+- **THEN** neither the protection nor the bypass list is changed
+- **AND** both are named in what it prints as remaining
+
+### Requirement: Initialization skips files already there and overwrites only named targets
+
+`init` SHALL NOT overwrite a file that is already there. Each existing target SHALL be skipped
+and named, every other target SHALL still be written, and the run SHALL succeed.
+
+**Overwriting SHALL be possible only for named targets.** A force option SHALL take the targets
+it applies to, overwrite exactly those, and leave every other target untouched whether present or
+absent. It SHALL refuse when given no target. There is no unforced way to name a subset.
+
+#### Scenario: A second run adds only what is missing
+
+- **WHEN** `init` is re-run in a repository that already has the configuration and the org role
+  but no workflow
+- **THEN** the workflow is written
+- **AND** the configuration and the org role are left as they are, and both are named as
+  skipped
+- **AND** the run succeeds rather than refusing at the first file it found
+
+#### Scenario: Overwriting is explicit
+
+- **WHEN** `init` is run with the force option naming some of its targets, in a repository that
+  already holds these files
+- **THEN** the named targets are overwritten, and only those
 
