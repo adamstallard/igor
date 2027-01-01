@@ -101,6 +101,22 @@ eligible seat stops only on conditions no read clears* says.
   file
 - **THEN** the role does not stop, and hands off naming the condition
 
+### Requirement: An Igor whose clock is off does not choose a seat due a probe
+
+The requirement *An Igor whose clock is more than 2.5 minutes off bids for no probe* keeps an Igor
+from bidding. Such an Igor SHALL treat a condition due a probe as one not due, an exception to each
+requirement that lets a seat be chosen once its condition is due a probe, among them `seat-budget`'s
+*A handoff for want of a seat names each open condition*. Its report SHALL say that it cannot test
+the condition now, and that its machine's clock is why.
+
+#### Scenario: A clock that is off keeps out a seat whose cooldown has passed
+
+- **WHEN** an Igor's clock is an hour off GitHub's, and the cooldown of a refused credential's
+  condition on its role's only seat has passed
+- **THEN** the Igor does not choose the seat, and the role stops, as `seat-budget`'s *A role with no
+  eligible seat stops only on conditions no read clears* says
+- **AND** the reason says that this machine's clock is too far off to take the probe
+
 ### Requirement: A seat refused and unreadable at once is reported as both
 
 Where a seat's `seat:<id>:credential` and its `seat:<id>:decrypt` or `seat:<id>:file` are both open,

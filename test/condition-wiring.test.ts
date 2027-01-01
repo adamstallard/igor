@@ -99,6 +99,19 @@ describe('a seat refused past its cooldown, whose file cannot be used', () => {
   })
 })
 
+describe('a seat refused past its cooldown, on a machine whose clock is off', () => {
+  // @scenario stuck-conditions: A clock that is off keeps out a seat whose cooldown has passed
+  it('is kept out, and the reason names the clock', async () => {
+    log.rows.push(...[90, 80, 70].map((m) => row(m, { role: 'web', seat: 'fleet', item: 'github:o/r#1', cures: ['seat:fleet:credential'], tokenFingerprint: A })))
+    expect((await (await wiring()).gate()).seat).toBe('fleet')
+    log.offsetMs = 3_600_000
+    const gate = await (await wiring()).gate()
+    expect(gate.seat).toBeUndefined()
+    expect(gate.condition?.key).toBe('seat:fleet:credential')
+    expect(gate.reason).toContain("this machine's clock is too far off to take its probe")
+  })
+})
+
 describe("a refused run token under `igor run`", () => {
   it('is tested when its cooldown ends, since its seat is never probed', async () => {
     const budget = localBudget({ IGOR_RUN_TOKEN: 'token-a' })

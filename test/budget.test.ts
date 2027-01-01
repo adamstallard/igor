@@ -766,6 +766,7 @@ describe('budget_share is a ceiling, not a reservation', () => {
     const words = (g: Gate) => noCapacity(g, Date.parse(AT))
 
     // @scenario graceful-handoff: Reset time included
+    // @scenario seat-budget: A role at its share of the week is back at the week's reset
     it('is the reset of the window that puts it there', () => {
       const g = ask([live('a', { week: 60 })], all('a'))
       expect(g).toMatchObject({ blocked: 'share', resetAt: WEEK })
@@ -779,6 +780,7 @@ describe('budget_share is a ceiling, not a reservation', () => {
       expect(ask([live('a', { session: 60, week: 60 })], all('a')).resetAt).toBe(WEEK)
     })
 
+    // @scenario seat-budget: A seat is not back while the role is still at its share
     it('is not the hour another window gives the seat back while the ceiling still stands', () => {
       // The session returns at 15:00, and the role is at its ceiling for the week until Friday.
       expect(ask([live('a', { session: 100, week: 60 })], all('a'))).toMatchObject({ blocked: 'spent', resetAt: WEEK })
@@ -803,6 +805,7 @@ describe('budget_share is a ceiling, not a reservation', () => {
       expect(words(ask([b, unread], all('b')))).toContain("d's usage could not be read. One is back at 2026-09-15 00:00 UTC")
     })
 
+    // @scenario seat-budget: A share with no resolved reset gives no hour
     it('is not known where the reset is not', () => {
       const unresolved = { ...weekRead(), resetsPhrase: 'garbage' }
       delete (unresolved as Partial<Observation>).resetsAt
@@ -850,6 +853,15 @@ describe('budget_share is a ceiling, not a reservation', () => {
       expect(ask([noHour, live('b', { week: 100, weekResets: 'Friday 9am' })], all('a')).resetAt).toBe('Friday 9am')
     })
 
+    // @scenario seat-budget: No hour is stated where only the session's is known
+    it('is not the session\'s hour where the week gives the ceiling no reset', () => {
+      const reading = { ...live('a'), usage: { session: { percentUsed: 100, resetsAt: '2026-09-13T15:00:00.000Z' }, week: { percentUsed: 60 }, perModel: [] } }
+      const g = ask([reading], all('a'))
+      expect(g.resetAt).toBeUndefined()
+      expect(words(g)).toContain('not known')
+    })
+
+    // @scenario seat-budget: The week's hour is approximate where the session's is not known
     it('hedges the week\'s reset where the session gives the ceiling no reset', () => {
       const reading = { ...live('a'), usage: { session: { percentUsed: 60 }, week: { percentUsed: 60, resetsAt: WEEK }, perModel: [] } }
       expect(ask([reading], all('a'))).toMatchObject({ resetAt: WEEK, resetApproximate: true })

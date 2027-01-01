@@ -378,6 +378,27 @@ the probe. If that seat still cannot be chosen, its reading is what blocks it, a
 at its line. So the handoff states the hour the seat is back, and names the condition too. The cost
 is that this hour can be too early, if the probe meets the fault again (proposal, decision 87).
 
+An Igor whose clock is more than 2.5 minutes off bids for no probe, so it cannot take that next
+item. It keeps the seat out as if the cooldown were still running, and its report says that the
+clock is why. An Igor with a right clock can still take the probe.
+
+**A role at its `budget_share` ceiling is back at the window's reset.** The ceiling is measured in
+the window's own spend, so the reset is the one hour known to end it. The provider sometimes empties
+a window sooner; once a reading shows that, the role works sooner. Where the window is at its
+reserve line too, the reset still gives the hour, because the line lets work start again at the
+reset or before it. Where the reset is not known, the ceiling gives no hour. If the window is at its
+line too, the handoff states the hour that #143 gives for the line, one window length after the
+reading. A seat is back once both its windows let the role work, and a role once its first seat
+does. *Rejected:* giving no hour for a ceiling, which hid an hour that was known; and giving the
+hour of the other window alone, at which the role would still be at its ceiling.
+
+**One place judges the seats.** `src/evaluate.ts` judges them on their files, their readings, the
+execution log, the capacity log and the time. The gate, `igor budget` and the handoff of a refused
+run all call it. Each condition from `src/conditions.ts` carries one field, `next`. It says what
+will show whether the condition still holds, and when. Where nothing this Igor can do will show
+that, as when its clock is off, it says why. Every report takes its words from that field, so two
+reports cannot disagree about one condition.
+
 Most headroom prefers a seat at reserve 0 over a lent seat with a reserve, without anyone ordering
 them: a lent seat's line sits lower, so it has less headroom at the same reading. It also spreads
 load, where a listed order would drain one seat before touching the next.
@@ -716,11 +737,25 @@ because it is cheap to reverse.
   it holds no credential but the seat's token, while its body allows the proxy URL's user info. A title
   names a requirement and only its body is the rule, so an inexact title does no harm. Renaming it later
   costs no more than renaming it now.
-- **Decision records are left to spec-check's archive pass.** A decision record is a capability's
-  `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such
-  reasoning out of `design.md` into it. The reasoning for *A condition clears by not recurring, and a
-  probe is what observes that* and *A condition's scope is its cure's scope* is not in `design.md`, so
-  whoever archives this change checks that the `stuck-conditions` decision record holds it.
+
+## Open Questions
+
+The first two need a scratch repository and a fork of it to measure. The last two need a decision.
+
+- **Can a branch of a fork start at a commit that only the lore repository has?** Task 7.5a measures
+  it. Until then `igor seat add` updates a fork that lacks the newest commit. If the branch can, the
+  update is removed, with its scenario *The fork cannot be updated*.
+- **Does a seat-notice run start, with the right base, in the three cases task 10.9 lists?** They are
+  a head commit marked `[skip ci]`, a pull request that GitHub itself retargets, and one reopened
+  after its base moved. If one fails, *A seat-file notice is posted on each event that changes the
+  file* is corrected before the template ships.
+- **May an Igor use a seat that it can decrypt while another Igor's `seat:<id>:decrypt` is open?** As
+  written and built, no: the condition keeps the seat out for every Igor until a lore read that
+  decrypts the file clears it. An `igor serve` makes a lore read only at its start until #208 is
+  built, so one host with a wrong key can keep a working seat from the others until one restarts.
+- **Should a role at its ceiling get an approximate hour where the reset is not known?** As written
+  and built, the handoff says that the hour is not known. #143 states an hour for a window shut by
+  its reserve line in the same case: one window length after the reading, marked approximate.
 
 ## Reasoning the requirements do not carry
 

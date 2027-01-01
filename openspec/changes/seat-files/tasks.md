@@ -309,7 +309,7 @@ contradicts it, and then `design.md` records the measurement.
       rank by headroom, the soonest week reset, then id, as *A role draws on the seat with the most
       headroom* states, with headroom as *A seat's headroom covers only the windows it has* defines
       it. Rewrite `chooseSeat`'s doc comment to describe ranking instead of pool order
-- [x] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
+- [x] 5.2 `poolVerdict` takes the seats serving the role, not a pool. Every
       user-facing "pool" in `src/budget.ts`, `src/handoff.ts` and `src/triage.ts` becomes "the
       seats serving role "<role>"", or "the role's seats" where the role is already named
 - [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won.
@@ -337,6 +337,10 @@ contradicts it, and then `design.md` records the measurement.
       `unspendable` in `src/handoff.ts` say it where the usage of every seat could not be read, and
       where seats were passed over for different reasons. Test the scenario *An unreadable seat due a probe gives a budget handoff
       with no hour*
+- [x] 5.6 *A role at its share of a seat is back at the window's reset*: `judge` in `src/budget.ts`
+      works out when each window, and then the seat, lets the role work again, as *A seat shut in
+      both windows is not back before its week is* says, and the gate takes the earliest over the
+      role's seats. Test each scenario of both
 
 ## 6. Moving `adamstallard/igor-lore`'s seat
 
@@ -1029,11 +1033,11 @@ leaks.
       base; and an earlier comment shaped like the notice, from any author, which changes nothing
 - [ ] 10.5 In `adamstallard/igor-lore`, with task 6.1: add `.github/workflows/seat-notice.yml`
       from the template. Open: it goes in task 6.1's pull request, left to Adam
-- [x] 10.7 Measure whether GitHub starts a `pull_request_target` workflow filtered on
-      `seats/**` for a pull request that changes more than 300 files, one of them a seat file.
-      Measured 2026-10-19: it ran at 351 files, and at 3,101 files missed a seat file sorting after
-      the first 3,000. `design.md`, *The lender hears about a change to their seat file*, records
-      it. Adam dropped the filter (decision 46)
+- [x] 10.7 Measure whether GitHub starts a `pull_request_target` workflow filtered on `seats/**` for
+      a pull request that changes more than 300 files, one of them a seat file. Measured 2026-10-19:
+      it ran at 351 files, and at 3,101 files missed a seat file sorting after the first 3,000.
+      `design.md`, *The lender hears about a change to their seat file*, records it. The workflow
+      has no such filter (decision 46)
 - [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
       an ordinary small pull request that changes a seat file, from a fork, then push a second
       commit that changes the file again. Confirm both the opening and the push mention the
@@ -1093,6 +1097,10 @@ its requirements and adds requirements that except four others. Build each again
       read, or on the reads the rule using it names instead (*A rule may name the reads that clear its
       read-cleared condition*; proposal, decision 38). Tests: the scenarios *A passing read clears it,
       with no probe* and *A passing read the rule leaves out does not clear the condition*
+- [x] 11.6 Work out a condition's next test in one place: `conditionsFrom` in `src/conditions.ts`
+      returns each condition with one `next` field, and every report words that field the same way.
+      `src/evaluate.ts` judges the seats for the gate, `igor budget` and the handoff of a refused
+      run. Test the scenario of *An Igor whose clock is off does not choose a seat due a probe*
 
 ## 12. Publishing to npm as `igor-agent`
 
@@ -1175,12 +1183,12 @@ its requirements and adds requirements that except four others. Build each again
         however many calls met it*; and in *A refused triage call leaves one triage refusal
         record*, three things: the scenario *A refusal with no seat is still kept*, the words
         ", whether or not a seat was named for the call", and the words "where one was named";
-      - #113: in *A role with no seat*, the line saying that the finding holds "even where
-        `seat-budget` lets the deployment run with no seats, since such a role spends through a
-        stored login"; and in *A base is not checked as a role*, the words "and a role would have
-        to name one", since a seat file lists the roles it serves, so a role need not name its seat; and in *The check invokes Igor's existing
-        checks and validates without reading a secret*, the words ", and no token command run",
-        since no seat file can name a command;
+      - #113: in *A role with no seat*, the line "that holds even where the configuration declares
+        no seat at all, which `seat-budget` allows"; and in *A base is not checked as a role*, the
+        words "and a role would have to name one", since a seat file lists the roles it serves, so a
+        role need not name its seat; and in *The check invokes Igor's existing checks and validates
+        without reading a secret*, the words ", and no token command run", since no seat file can
+        name a command;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
       - #217: *A credential handed to a worker is redacted*, whose seat names no token
 - [ ] 13.2a In the archive commit, correct the entry *Rationale: A proxy URL in the Igor's environment
@@ -1194,6 +1202,15 @@ its requirements and adds requirements that except four others. Build each again
 
       ```text
       Under the requirement *The worker is given an explicit environment holding no credential but its seat's token*, the Igor forwards the network settings of the machine it runs on to a worker. One of them, a proxy URL, can hold a password. That requirement allows the password in the worker's environment as a credential besides the token, and a worker's output can then hold it too.
+      ```
+- [ ] 13.2b In the archive commit, correct the entry *Rationale: Reporting tells a refused credential from
+      an unreadable one, and clears nothing* in `openspec/specs/stuck-conditions/decisions.md`. It says
+      that whoever runs the Igor fixes every token this machine could not read, which this change
+      makes untrue of a lent seat. After its first sentence, ending "by whoever owns the seat.", add
+      this text, which may be reworded:
+
+      ```text
+      One unreadable token is not fixed on the machine: where a lent seat's ciphertext does not decrypt with the machine's key, its lender lends the seat again.
       ```
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.

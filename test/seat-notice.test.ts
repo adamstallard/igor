@@ -524,6 +524,7 @@ describe('a seat file the workflow cannot read', () => {
     ])
   })
 
+  // @scenario seat-budget: A file gone from the default branch does not fail the run
   it('passes, mentioning nobody, where the default branch loses the file before the read', () => {
     const store = lore()
     store.push({ 'seats/bob.yaml': seat('bob', 'x: 1\n') })

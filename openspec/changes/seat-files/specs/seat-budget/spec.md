@@ -373,11 +373,10 @@ The lore repository SHALL carry a workflow, shipped as `templates/seat-notice.ym
 ### Requirement: What a workflow's `GITHUB_TOKEN` does mentions nobody
 
 GitHub starts no run of the seat-notice workflow for an event that another workflow causes with its
-`GITHUB_TOKEN`, so no owner SHALL be mentioned for such an event. Nothing has to be built for this. This is an
-exception to three requirements: *A pull
-request that changes a seat file mentions that seat's owner*, *A seat-file notice is posted on each
-event that changes the file* and *The seat-notice workflow runs on every pull request, from
-`pull_request_target` alone*.
+`GITHUB_TOKEN`, so no owner SHALL be mentioned for such an event. This is an exception to three
+requirements: *A pull request that changes a seat file mentions that seat's owner*, *A seat-file
+notice is posted on each event that changes the file* and *The seat-notice workflow runs on every
+pull request, from `pull_request_target` alone*.
 
 #### Scenario: A push made with a workflow's token mentions nobody
 
@@ -1219,10 +1218,10 @@ public key.
 ### Requirement: A lender's login appears only where the operator reads
 
 Besides the notices that mention a seat's owner on a change to the file, a lender's login SHALL
-appear only in `igor doctor` and `igor budget`, which the operator reads.
-Where `igor budget` shows a seat it cannot decrypt, or one under `seat:<id>:decrypt`, it SHALL name
-the seat's `owner`, showing it only where it has a GitHub login's form, letters, digits and single
-hyphens, and otherwise saying the `owner` is not a GitHub login, with none of its text shown.
+appear only in `igor doctor` and `igor budget`, which the operator reads. Where `igor budget` shows
+a seat it cannot decrypt, or one under `seat:<id>:decrypt`, it SHALL name the seat's `owner`,
+showing it only where it has a GitHub login's form, letters, digits and single hyphens, and
+otherwise saying the `owner` is not a GitHub login, with none of its text shown.
 
 #### Scenario: `igor budget` shows an owner only in a login's form
 
@@ -1264,7 +1263,7 @@ execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name
 Eligibility is decided by #143's *A role has a seat it can spend when the gate would choose one now*
 and by `stuck-conditions`' *A seat's condition spares a role with another seat*. A role SHALL keep
 working while any of its seats is eligible. Where none is, the role SHALL stop where at least one
-seat serves it and every one is under an open condition that is neither due a probe nor
+seat serves it, every one is under an open condition not due a probe, and none of those is
 read-cleared; otherwise the Igor SHALL hand off any item it holds, and the role SHALL NOT stop.
 
 #### Scenario: A seat without headroom is passed over, not waited on
@@ -1344,6 +1343,52 @@ a reason* makes budget the only reason to defer.
 - **WHEN** a role is served by two seats, one with an open condition because its token cannot be
   decrypted and the other passed over for want of a reading
 - **THEN** the handoff is a condition handoff naming the first seat's condition
+
+### Requirement: A role at its share of a seat is back at the window's reset
+
+A window where the role is at its `budget_share` ceiling SHALL count as shut for *A seat shut in
+both windows returns on the later of the two*. The hour a handoff states for it SHALL be its reset,
+even where its reserve line would let work start sooner. Where the reset cannot be resolved, the
+handoff SHALL state no hour for it, unless the window is also at its reserve line: then it SHALL
+state the one that *A reading with no resolved reset holds the whole reserve* gives.
+
+#### Scenario: A role at its share of the week is back at the week's reset
+
+- **WHEN** a role is at its `budget_share` ceiling for the week on its only seat, and the week's
+  reading states a reset
+- **THEN** the handoff states that reset as the hour the role may work again
+
+#### Scenario: A seat is not back while the role is still at its share
+
+- **WHEN** a seat's session is spent until 15:00, and the role is at its `budget_share` ceiling for
+  the week on that seat until Friday
+- **THEN** the hour stated for the seat is the week's reset on Friday
+
+#### Scenario: A share with no resolved reset gives no hour
+
+- **WHEN** a role is at its `budget_share` ceiling for a window of its only seat, no window of the
+  seat is at its line, and the reading's reset cannot be resolved
+- **THEN** the handoff says that the hour is not known
+
+### Requirement: A seat shut in both windows is not back before its week is
+
+Where a seat is shut in both windows and its two hours cannot be compared, a handoff SHALL state no
+hour for the seat if the week's is not known, since the week may stay shut for days after the
+session's. Otherwise it SHALL state the week's hour, marked approximate, which is early by no more
+than a session's length, since no session lasts longer. The hours cannot be compared where either is
+not known or cannot be placed on a clock.
+
+#### Scenario: No hour is stated where only the session's is known
+
+- **WHEN** a role's only seat has its session spent until 15:00, and the role is at its
+  `budget_share` ceiling for the week, whose reset cannot be resolved
+- **THEN** the handoff says that the hour is not known
+
+#### Scenario: The week's hour is approximate where the session's is not known
+
+- **WHEN** a role's only seat is shut in both windows, its week returns on Friday, and its session's
+  hour is not known
+- **THEN** the handoff states Friday's hour, marked approximate
 
 ### Requirement: A seat-file notice is posted on each event that changes the file
 
@@ -1525,6 +1570,12 @@ GitHub SHALL NOT fail the run: the default branch has no such file, so it names 
 - **WHEN** a pull request changes `seats/bob.yaml`, whose copy on the default branch is not valid
   YAML
 - **THEN** no one is mentioned for it, and the run fails, naming `seats/bob.yaml`
+
+#### Scenario: A file gone from the default branch does not fail the run
+
+- **WHEN** a pull request changes `seats/bob.yaml`, and the default branch loses that file before the
+  workflow reads it, so GitHub answers with a 404
+- **THEN** no one is mentioned for it, and the run passes
 
 ### Requirement: The seat-notice workflow mentions only an owner in a GitHub login's form
 

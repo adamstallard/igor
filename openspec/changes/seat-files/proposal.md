@@ -489,11 +489,12 @@ Further answers:
 87. **A condition due a probe keeps no seat from being chosen, so it makes no condition handoff.** A
     condition stays open until a probe clears it. Once its cooldown has passed, the seat no longer
     waits for the condition: the next item the seat takes is the probe. Where such a seat still
-    cannot be chosen, its reading is what blocks it: the seat is at its reserve line or at 100%, or
-    could not be read. The handoff is then a budget handoff, which states the hour the seat is back
-    where one is known, and names the condition. The cost is that the hour can be too early: if the
-    probe meets the fault again, the seat stops for another cooldown. *Rejected:* a condition
-    handoff, which would hide an hour that is known.
+    cannot be chosen, something other than the condition blocks it: the seat is at its reserve line
+    or at 100%, the role is at its `budget_share` ceiling there, or the seat could not be read. The
+    handoff is then a budget handoff, which states the hour the seat is back where one is known, and
+    names the condition. The cost is that the hour can be too early: if the probe meets the fault
+    again, the seat stops for another cooldown. *Rejected:* a condition handoff, which would hide an
+    hour that is known.
 
 **Still open.** What remains open is listed below:
 
@@ -657,6 +658,8 @@ it archives first.
   token from memory.
 - `src/seat-file.ts` reads the files under `seats/`. `src/lore-read.ts` and `src/seat-token.ts` decrypt the
   tokens in those files on a lore read.
+- `src/evaluate.ts` judges the seats for the gate, `igor budget` and a refused run's handoff.
+  `src/conditions.ts` gives each condition its next test, as `next`.
 - `src/config.ts`: `budget` leaves `CONFIG_KEYS`; `seatKey` joins it.
 - `src/role.ts`: a role's seats come from the seat files; `checkSeat` checks that the named
   seat lists the role.
