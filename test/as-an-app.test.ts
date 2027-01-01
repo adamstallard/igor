@@ -59,6 +59,7 @@ describe('the tree a clone under the App token hands the worker', () => {
     writeFileSync(global, '[filter "fake"]\n\tsmudge = sed s/POINTER/REAL-CONTENT/\n\tclean = cat\n')
     const origin = tempDir('igor-filter-origin-')
     execFileSync('git', ['-C', origin, 'init', '-q', '-b', 'main', '.'])
+    execFileSync('git', ['-C', origin, 'config', 'maintenance.auto', 'false'])
     writeFileSync(join(origin, '.gitattributes'), '*.bin filter=fake\n')
     writeFileSync(join(origin, 'a.bin'), 'POINTER\n')
     execFileSync('git', ['-C', origin, 'add', '.'])
