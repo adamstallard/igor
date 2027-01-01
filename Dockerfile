@@ -142,5 +142,9 @@ RUN ln -s /opt/igor/dist/cli.js /usr/local/bin/igor
 # deploy/docker-compose.yml mounts the lore repository here. A host directory keeps its host
 # owner, and git refuses a repository it does not own without this.
 RUN git config --system --add safe.directory /srv/lore
+# Igor's state directory, which deploy/docker-compose.yml names in STATE_DIRECTORY. Seat probes run
+# from directories under it. As under deploy/igor.service, the user Igor runs as owns it, and
+# its mode keeps other users from listing it: a probe's directories are named there.
+RUN install -d -o node -g node -m 0711 /var/lib/igor
 WORKDIR /srv/lore
 USER node

@@ -22,6 +22,10 @@ services:
     # GITHUB_APP_ID, and GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/maintenance.pem, the key
     # mounted below. One container per role, each with its own App.
     env_file: .env
+    environment:
+      # Igor's state directory, which the image creates for the user Igor runs as. It holds only
+      # the directories of seat probes, which Igor removes, so it needs no volume.
+      STATE_DIRECTORY: /var/lib/igor
     secrets:
       - source: maintenance-key
         target: maintenance.pem

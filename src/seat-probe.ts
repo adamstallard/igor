@@ -227,8 +227,8 @@ const running = (pid: number): boolean => {
 
 /**
  * Removes the probe directories that a process no longer running left in this role's directory,
- * and no other. A directory named for this process's id and another start time is such a one:
- * in a container `igor serve` is always process 1.
+ * and no other. A directory named for this process's id and another start time goes too: an earlier
+ * process with the same id left it. In a restarted container, `igor serve` often gets its old id again.
  */
 export async function sweepProbeDirs(
   state: string,
