@@ -379,7 +379,8 @@ describe('a claim held through a failure that is not the item\'s', () => {
     const r = await runItem(d, candidate(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
 
     expect(r.outcome).toBe('refused')
-    expect(r.surfaceFailed).toBe(true)
+    // A full disk is no outage of the tracker or the code host.
+    expect(r.surfaceFailed).toBeUndefined()
     expect(r.spoke).toBe(true)
     expect(released).toContain('igor-bot')
     expect(posts.join(' ')).toContain('disk on fire')

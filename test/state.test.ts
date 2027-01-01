@@ -8,7 +8,14 @@ const files = new Map<string, string>()
 const puts: { path: string; content: string; sha?: string }[] = []
 const reads: string[] = []
 
-class FakeGhError extends Error {}
+class FakeGhError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
+
+/** Paths GitHub answers with a 502. */
+const refusing = new Set<string>()
 
 function shaOf(path: string): string {
   return `sha-${path}-${files.get(path)?.length ?? 0}`
@@ -16,6 +23,7 @@ function shaOf(path: string): string {
 
 function read(path: string, jq: string | undefined): unknown {
   reads.push(path)
+  if (refusing.has(path)) throw new FakeGhError('502', 502)
   const content = files.get(path)
   if (content !== undefined) {
     const encoded = Buffer.from(content, 'utf8').toString('base64')
@@ -23,7 +31,7 @@ function read(path: string, jq: string | undefined): unknown {
   }
   const prefix = `${path}/`
   const children = [...files.keys()].filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
-  if (children.length === 0) throw new FakeGhError('404')
+  if (children.length === 0) throw new FakeGhError('404', 404)
   // Returned in an order no reader may rely on.
   return children
     .map((p) => ({ name: p.slice(prefix.length), path: p, type: 'file' }))
@@ -61,6 +69,7 @@ beforeEach(() => {
   files.clear()
   puts.length = 0
   reads.length = 0
+  refusing.clear()
   forgetSettledPartitions()
   vi.useFakeTimers()
   return () => vi.useRealTimers()
@@ -122,6 +131,29 @@ describe('appending a record', () => {
 })
 
 describe('reading a log', () => {
+  it('gives a run\'s row once where a second copy of it was written', async () => {
+    const line = (run: string, over = {}) => `${JSON.stringify({ run, item: 'a', ...over })}\n`
+    files.set('executions/2026-09-14.ndjson', line('one') + line('two') + 'not json "run":\n')
+    files.set('executions/2026-09-15.ndjson', line('one') + '{"kind":"probe","item":"a"}\n{"item":"a"}\n{"item":"a"}\n')
+    const log = await readLog('o/r', 'executions.ndjson')
+    expect(parseNdjson<{ run?: string }>(log).map((r) => r.run)).toEqual(['one', 'two', undefined, undefined, undefined])
+  })
+
+  it('names each file it could not read, and not a log that does not exist yet', async () => {
+    const unread: string[] = []
+    const read = () => readLog('o/r', 'executions.ndjson', undefined, Date.now(), (path) => unread.push(path))
+    await read()
+    expect(unread).toEqual([])
+    files.set('executions/2026-09-14.ndjson', '{"n":1}\n')
+    files.set('executions/2026-09-15.ndjson', '')
+    refusing.add('executions/2026-09-14.ndjson')
+    expect(await read()).toBe('')
+    expect(unread).toEqual(['executions/2026-09-14.ndjson', 'executions/2026-09-15.ndjson'])
+    refusing.add('executions')
+    await read()
+    expect(unread.at(-1)).toBe('executions')
+  })
+
   it('spans partitions, oldest first', async () => {
     for (const [day, n] of [
       ['2026-09-14', 1],

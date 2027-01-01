@@ -1,5 +1,12 @@
 # stuck-conditions: constraints, rejected alternatives and rationale
 
+## Constraints
+- **Constraint: A run row that lands after its first append failed is marked late, and is placed by when its run ended (*Failed runs are counted from the execution log*, *An incomplete log hands nothing back*, *A run row written late opens and clears no condition*). Known weakness: for rows of different Igors, neither the log's order nor a row's time is always the order of the runs.**
+  Because: another Igor's rows can land while the first Igor's row waits, so landing one Igor's rows in order does not put the log in the order of the runs, and sorting every row by its stamp trusts Igors' clocks to agree.
+  Evidence: without the mark, one Igor's late row let a second item through during another Igor's probe, and handed an item back at the first failure after a published run. With every row sorted by its stamp, one Igor's clock running 30 minutes ahead kept a failing role from pausing. Each was reproduced by running the code, [the tests of late rows](../../../test/failed-runs.test.ts)
+  Holds while: that weakness is the only kind of fault found in marking rows late.
+  Paths: openspec/specs/stuck-conditions/spec.md, openspec/specs/work-claiming/spec.md, src/wiring.ts, src/conditions.ts, src/failures.ts
+
 ## Rationale
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs

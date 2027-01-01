@@ -1,17 +1,19 @@
+import { randomUUID } from 'node:crypto'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
   checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
-  waitingMarker, waitingNotice,
+  unanswered, waitingMarker, waitingNotice,
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
+import { FAILED_RUNS_LIMIT, type FailedRun } from './failures.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
-import type { ChangedFile, TreeProvider } from './worktree.js'
+import { TreeError, type ChangedFile, type TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
   advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
@@ -84,6 +86,11 @@ export type ItemOutcome =
 
 export interface ItemRun {
   outcome: ItemOutcome
+  /**
+   * The item as the run left it: without the Igor's own label where giving the claim back took it
+   * off. A deferral is recorded from this, so that the missing label does not read as an edit to
+   * the item, which would lift the deferral.
+   */
   candidate: Candidate
   reason: string
   execution?: ExecutionResult
@@ -105,12 +112,21 @@ export interface ItemRun {
    */
   cures: string[]
   /**
-   * Set where a surface may have failed rather than the item: on every throw out of a claimed
-   * run, which cannot tell the two apart. `serve` ends the cycle on the second consecutive one.
-   * Without that, a tracker outage refuses and posts on every remaining item, two comments per
-   * item per poll, indefinitely, which is enough volume to trip the rate limit that caused it.
+   * Set where the run ended because the tracker or the code host gave no answer. `serve` ends the
+   * cycle on the second consecutive one. Without that, in a tracker outage the Igor posts on every
+   * remaining item, two comments per item per poll, indefinitely, which is enough volume to trip
+   * a rate limit and prolong the outage.
    */
   surfaceFailed?: true
+  /** The id of the run, drawn as it started, which its row in the execution log carries. */
+  run?: string
+  /** Set where the run's row is already in the execution log: a failed run's goes in as it ends. */
+  recorded?: true
+  /**
+   * What the deferral record says of the item, where that is not `reason`. That record can be read
+   * by anyone who can read the repository, and a failed run's reason quotes its error.
+   */
+  deferral?: string
   /** Set where the claim was refused because the tracker gave no answer; see `ClaimResult`. */
   unanswered?: true
 }
@@ -134,8 +150,17 @@ export const passesMark = (run: Pick<ItemRun, 'outcome' | 'spoke' | 'unanswered'
 
 export type Step = 'claiming' | 'settling' | 'working' | 'publishing' | 'completing'
 
+/** Whether the run has a row in the execution log, or gets one from its execution. */
+export const leavesRow = (run: Pick<ItemRun, 'execution' | 'recorded'>): boolean =>
+  run.execution !== undefined || run.recorded === true
+
 export interface RunOptions extends ExecuteOptions {
   claim?: ClaimOptions
+  /**
+   * Records a failed run that counts, before its claim is given back, and answers how many runs of
+   * the item have failed in a row. Absent, no failed run is counted, so none hands its item back.
+   */
+  failed?: (candidate: Candidate, run: string, seat?: string) => Promise<FailedRun>
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
   /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
@@ -172,14 +197,54 @@ export async function runItem(
   identity: string,
   options: RunOptions = {},
 ): Promise<ItemRun> {
-  const { tracker } = deps
   const stopped = stoppedBy(candidate, options.budget)
   if (stopped !== undefined) return stopped
 
+  const run = randomUUID()
+  let recorded = false
+  const failed = async (): Promise<number | undefined> => {
+    const counted = await options.failed?.(candidate, run, options.budget?.seat).catch(() => undefined)
+    recorded = counted?.recorded === true
+    return counted?.inARow
+  }
+  let released = false
+  const releasing = Object.assign(Object.create(deps.tracker) as Tracker, {
+    release: async (...args: Parameters<Tracker['release']>): Promise<boolean> =>
+      (released = await deps.tracker.release(...args)),
+  })
+  const ended = await claimAndRun({ ...deps, tracker: releasing }, candidate, role, identity, options, failed)
+  return {
+    ...ended,
+    // A catch-up does not remove a label that a person added.
+    candidate: released && options.catchUp === undefined ? without(candidate, deps.tracker.holder) : candidate,
+    run,
+    ...(recorded ? { recorded: true as const } : {}),
+  }
+}
+
+const without = (candidate: Candidate, label: string): Candidate => ({
+  ...candidate,
+  labels: candidate.labels.filter((l) => l !== label),
+})
+
+/** What the deferral record says of an item handed back after `inARow` failed runs. */
+const failedRuns = (inARow: number): string => `failed ${inARow} runs in a row`
+
+async function claimAndRun(
+  deps: ItemDeps,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  options: RunOptions,
+  /** Records this run as failed and answers how many have failed in a row, where that is known. */
+  failed: () => Promise<number | undefined>,
+): Promise<ItemRun> {
+  const { tracker } = deps
   const step = options.onStep ?? (() => {})
   step('claiming')
   const claim = await takeClaim(tracker, candidate, role, identity, {
     ...(options.claim ?? {}),
+    failed,
     ...(options.catchUp === undefined ? {} : { catchUp: true }),
     onSettle: () => step('settling'),
   })
@@ -204,6 +269,12 @@ export async function runItem(
         await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
       }
       return { outcome: 'stopped', candidate, reason: claim.reason, costUsd: 0, spoke: true, cures: [] }
+    }
+    if (claim.handedBack !== undefined) {
+      return {
+        outcome: 'handed-off', candidate, reason: claim.reason, costUsd: 0, spoke: true,
+        handoff: 'failure', cures: [], deferral: failedRuns(claim.handedBack),
+      }
     }
     return {
       outcome: claim.outcome === 'lost' ? 'lost' : 'refused',
@@ -236,10 +307,21 @@ export async function runItem(
   // runs inside `execute`, so an item's own `422` leaves `reached.result` empty, while the
   // tracker 503 above finds it full. Read as item versus surface, it gets both backwards.
   const reached: Reached = {}
+  // What a call to the tracker or the code host threw. Only such an error can mean that one of them
+  // gave no answer: `unanswered` reads an error with no HTTP status as no answer, and an error
+  // for a full disk has none either.
+  const thrown = new Set<unknown>()
+  const watched: ItemDeps = {
+    ...deps,
+    tracker: noting(deps.tracker, thrown),
+    codeHost: noting(deps.codeHost, thrown),
+  }
   try {
-    return await runClaimedItem(deps, candidate, role, identity, claim, options, reached)
+    return await runClaimedItem(watched, candidate, role, identity, claim, options, reached)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
+    const noAnswer =
+      (thrown.has(error) && unanswered(error)) || (error instanceof TreeError && error.unanswered)
     const ran = reached.result ?? standIn(reached, role, detail)
     // **Every return below spreads this**, so no exit can drop what the run spent: the ledger
     // records a run only where `execution` is present, and an exit that leaves it off loses a
@@ -251,7 +333,7 @@ export async function runItem(
       costUsd: ran === undefined ? 0 : ran.costUsd,
       ...(ran === undefined ? {} : { execution: ran }),
       cures: ran?.cures ?? [],
-      surfaceFailed: true as const,
+      ...(noAnswer ? { surfaceFailed: true as const } : {}),
       reason: `${candidate.id} was claimed and the run could not finish: ${detail}`,
     }
 
@@ -283,9 +365,12 @@ export async function runItem(
     // handed off and waits in the deferral record until someone other than the Igor replies to
     // it or the item is edited.
     //
-    // Otherwise the item is refused and tried again next cycle. A retry is cheap in two cases:
-    // - Before the worker ran, nothing has been spent.
-    // - Once something is published, the in-flight rule keeps the item off the claim path anyway.
+    // A retry is cheap in two cases, and then the item is refused and not deferred, with one
+    // exception in the first:
+    // - Before the worker ran, nothing has been spent, and the next cycle may try the item again.
+    //   That is a failed run, and the third in a row hands the item back to people. A run that ended
+    //   because the tracker or the code host did not answer is left out of that count.
+    // - Once something is published, no cycle claims the item while its pull request is open.
     //   Deferring it then would only stop a later cycle bringing that pull request up to date with
     //   its base (a catch-up).
     //
@@ -298,12 +383,24 @@ export async function runItem(
     const spent = reached.output !== undefined
     const published = reached.published !== undefined
     const retryIsDear = spent && !published && ran?.outcome !== 'refused'
+    // With nothing in `ran`, no worker ran, nothing was published and no cure key was recorded.
+    const inARow = ran === undefined && !noAnswer ? await failed() : undefined
+    const stopsRetrying = inARow !== undefined && inARow >= FAILED_RUNS_LIMIT
     // A directed claim's handoff says how to hand the item over again instead, since the release
     // removes the label a person added; `handOffFrom` reads that off the claim.
-    const next = retryIsDear ? {} : { next: published ? ('published' as const) : ('retry' as const) }
+    const next = retryIsDear
+      ? {}
+      : stopsRetrying
+        ? { inARow }
+        : { next: published ? ('published' as const) : ('retry' as const) }
     const out = await handOffFrom(
       tracker, candidate, role, identity, claim, { kind: 'failure', detail, ...next }, ran,
     ).catch(() => ({ posted: false }))
+    // Where the post did not land nobody was told, so the item is not left waiting for an answer:
+    // it is refused, and its next failed run tries to hand it back again.
+    if (stopsRetrying && out.posted) {
+      return { ...ended, outcome: 'handed-off', spoke: true, handoff: 'failure', deferral: failedRuns(inARow) }
+    }
     return {
       ...ended,
       outcome: retryIsDear ? 'handed-off' : 'refused',
@@ -311,6 +408,27 @@ export async function runItem(
       ...(retryIsDear ? { handoff: 'failure' as const } : {}),
     }
   }
+}
+
+/**
+ * Wraps a tracker or a code host so that each error its calls reject with is also added to `thrown`.
+ * A proxy rather than a wrapper per method, so a method added later is covered.
+ */
+function noting<T extends object>(surface: T, thrown: Set<unknown>): T {
+  return new Proxy(surface, {
+    get(target, name) {
+      const member: unknown = Reflect.get(target, name, target)
+      if (typeof member !== 'function') return member
+      return (...args: unknown[]): unknown => {
+        const answer: unknown = Reflect.apply(member, target, args)
+        if (!(answer instanceof Promise)) return answer
+        return answer.catch((error: unknown) => {
+          thrown.add(error)
+          throw error
+        })
+      }
+    },
+  })
 }
 
 /**

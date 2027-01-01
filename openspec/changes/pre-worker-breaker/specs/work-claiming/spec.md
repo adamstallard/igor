@@ -6,7 +6,7 @@ Where a role's failed run of an item is the third in a row, or a later one, not 
 *Which failed runs do not count* excludes, the Igor SHALL hand the item back *deferred*: nobody
 works it again until something answers (`work-triage`). It does so whether or not the runs failed
 alike. Its post SHALL say that the Igor has stopped retrying, and what brings the item back. An
-earlier failed run SHALL leave the item for a later cycle to try again.
+earlier failed run SHALL NOT defer the item, so a later cycle that finds it may try it again.
 
 #### Scenario: The third failed run hands the item back
 
@@ -116,7 +116,8 @@ A failed run SHALL count unless one of these ended it:
 
 Where a clone or a fetch from the code host fails, the Igor SHALL request the repository's URL from the
 code host itself, and SHALL treat the clone or fetch as a call that got no answer only where that
-request gets none, because git does not report whether the code host answered.
+request gets none, because git does not report whether the code host answered. The request SHALL carry no
+credential, since a refusal is an answer too.
 
 #### Scenario: A clone during an outage of the code host
 
@@ -135,8 +136,8 @@ request gets none, because git does not report whether the code host answered.
 ### Requirement: What starts the count of failed runs again
 
 A role's count for an item SHALL start again after a run of the role that published on the item, or
-that handed it back deferred for a reason other than the count. A run that does not count SHALL leave
-the count as it is, and so SHALL a person's answer to a hand-back.
+that handed it back deferred for a reason other than the count. Any other run that does not
+count SHALL leave the count as it is, and so SHALL a person's answer to a hand-back.
 
 #### Scenario: A run that published
 
@@ -165,8 +166,9 @@ the count as it is, and so SHALL a person's answer to a hand-back.
 ### Requirement: Failed runs are counted from the execution log
 
 Each failed run that counts SHALL leave a run row in the execution log that says it failed and names its
-item, role and run. The Igor SHALL count from the log, each run once. Where such a run started
-no worker, its row SHALL hold no error text, because anyone can read the log of a public repository.
+item, role and run. The Igor SHALL count from the log, each run once, and SHALL order a row that was
+written late by the time at which its run ended. The row of a run that started no worker SHALL hold no
+error text, because anyone can read the log of a public repository.
 
 #### Scenario: The count survives a restart
 
@@ -177,6 +179,13 @@ no worker, its row SHALL hold no error text, because anyone can read the log of 
 
 - **WHEN** the row of an item's first failed run is in the log twice, and its second run fails
 - **THEN** the item is not handed back, and the row counts once toward the role's pause too
+
+#### Scenario: Rows written late
+
+- **WHEN** an Igor cannot write the rows of an item's first two failed runs, another Igor of the role
+  then publishes a pull request for the item, the two rows are written after that, and the item's next
+  run fails
+- **THEN** that failure is the first of a new count
 
 #### Scenario: A row holds no error text
 

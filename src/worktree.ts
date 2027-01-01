@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { unanswered } from './claiming.js'
+import { hostAnswers } from './host-answers.js'
 
 /**
  * How execution gets a working copy. Only execution needs a checkout: discovery, triage,
@@ -16,7 +18,15 @@ import { join } from 'node:path'
  * exists to avoid.
  */
 
-export class TreeError extends Error {}
+export class TreeError extends Error {
+  /** Set on a clone or a fetch that failed while the code host gave no answer. */
+  readonly unanswered: boolean
+
+  constructor(message: string, options: ErrorOptions & { unanswered?: boolean } = {}) {
+    super(message, options)
+    this.unanswered = options.unanswered ?? false
+  }
+}
 
 /** Every tree this module makes is named with it, and only these may ever be swept. */
 export const TREE_PREFIX = 'igor-tree-'
@@ -274,9 +284,42 @@ export function gitEnv(
   }
 }
 
-/** The environment for one networked git command: as the token's holder, or as inherited without one. */
-async function networkEnv(token: GitToken | undefined): Promise<NodeJS.ProcessEnv | undefined> {
-  return token === undefined ? undefined : gitEnv(process.env, await token())
+/** Where a repository is cloned from. */
+const repositoryUrl = (repo: string): string => `https://github.com/${repo}.git`
+
+/** Asks whether the code host answers; see `hostAnswers`. */
+export type HostCheck = (repository: string, env?: NodeJS.ProcessEnv) => Promise<boolean>
+
+/**
+ * A token for one networked git command, or none. Minting one is itself a call to the code host, so
+ * where that fails its own error says whether the host answered.
+ */
+async function minted(token: GitToken | undefined): Promise<string | undefined> {
+  try {
+    return await token?.()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new TreeError(message, { cause: error, unanswered: unanswered(error) })
+  }
+}
+
+/**
+ * Runs one git command that reaches the code host, and where it fails asks the host whether it is
+ * answering, since git's exit code is the same either way.
+ */
+async function overNetwork(
+  args: readonly string[],
+  repo: string,
+  env: NodeJS.ProcessEnv | undefined,
+  answers: HostCheck,
+): Promise<void> {
+  try {
+    await run('git', args, undefined, env)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const answered = await answers(repositoryUrl(repo), env)
+    throw new TreeError(message, { cause: error, unanswered: !answered })
+  }
 }
 
 /**
@@ -480,6 +523,7 @@ export class ClonedTree implements WorkingTree {
     outbox?: string,
     /** Authenticates the fetches `merge` makes; without it they use whatever git is configured with. */
     private readonly token?: GitToken,
+    private readonly answers: HostCheck = hostAnswers,
   ) {
     this.outbox = outbox ?? `${path}${OUTBOX_SUFFIX}`
   }
@@ -608,8 +652,11 @@ export class ClonedTree implements WorkingTree {
    */
   async merge(ref: string): Promise<MergeState> {
     const git = (...args: string[]): Promise<string> => run('git', ['-C', this.path, ...args])
-    const fetch = async (...args: string[]): Promise<string> =>
-      run('git', ['-C', this.path, 'fetch', '--quiet', ...args], undefined, await networkEnv(this.token))
+    const fetch = async (...args: string[]): Promise<void> => {
+      const token = await minted(this.token)
+      const env = token === undefined ? undefined : gitEnv(process.env, token)
+      await overNetwork(['-C', this.path, 'fetch', '--quiet', ...args], this.repo, env, this.answers)
+    }
     if ((await git('rev-parse', '--is-shallow-repository')).trim() === 'true') {
       await fetch('--unshallow', 'origin')
     }
@@ -721,20 +768,21 @@ export class CloneProvider implements TreeProvider {
     private readonly depth = 1,
     /** Authenticates the clone and the tree's later fetches, for one command each. */
     private readonly token?: GitToken,
+    private readonly answers: HostCheck = hostAnswers,
   ) {}
 
   async provision(repo: string, ref?: string): Promise<WorkingTree> {
     const dir = await mkdtemp(join(tmpdir(), TREE_PREFIX))
     const args = ['clone', '--depth', String(this.depth), '--quiet', '--no-checkout']
     if (ref !== undefined) args.push('--branch', ref)
-    args.push(`https://github.com/${repo}.git`, dir)
+    args.push(repositoryUrl(repo), dir)
     // Made before the worker ever sees it and left empty: an outbox that already held something
     // would let whatever put it there speak as this run's worker.
     const outbox = `${dir}${OUTBOX_SUFFIX}`
     try {
       // One token for both commands: the checkout follows the clone at once.
-      const token = this.token === undefined ? undefined : await this.token()
-      await run('git', args, undefined, token === undefined ? undefined : gitEnv(process.env, token))
+      const token = await minted(this.token)
+      await overNetwork(args, repo, token === undefined ? undefined : gitEnv(process.env, token), this.answers)
       // Checked out apart from the clone, so the checkout reads the config files the clone
       // must not; see `gitEnv`. An empty repository has no HEAD and nothing to check out.
       const head = await run('git', ['-C', dir, 'rev-parse', '--quiet', '--verify', 'HEAD^{commit}']).catch(() => '')
@@ -754,7 +802,7 @@ export class CloneProvider implements TreeProvider {
       ])
       throw error
     }
-    return new ClonedTree(dir, repo, outbox, this.token)
+    return new ClonedTree(dir, repo, outbox, this.token, this.answers)
   }
 }
 

@@ -27,7 +27,8 @@ after another.
 
 #### Scenario: An item alone in its cycles
 
-- **WHEN** a role's only item fails to clone in three cycles in a row
+- **WHEN** the clone for a role's only item fails in three cycles in a row, and no recurrence threshold is
+  configured
 - **THEN** the third run hands the item back, and the role pauses
 - **AND** after the cooldown the next item to arrive is the probe, and the role resumes if that item's
   run does its work
@@ -54,3 +55,21 @@ condition's scope is its cure's scope*, because a failed run does not show which
 
 - **WHEN** a full disk pauses one role, and another role runs on the same machine
 - **THEN** the other role is paused only once its own failed runs reach the threshold
+
+### Requirement: A run row written late opens and clears no condition
+
+Where an Igor could not write a run row as its run ended, and writes it later, the row SHALL neither be
+an occurrence of a condition nor clear one, because the rows of later runs may come before it in the
+log. It SHALL end a condition's probe only where its run ended after the probe was taken.
+
+#### Scenario: A success written late
+
+- **WHEN** an Igor's run does its work and its row cannot be written, three runs of another Igor of the
+  role then fail before their workers start, and the first Igor writes its row
+- **THEN** the role stays paused
+
+#### Scenario: A failure written late, during a probe
+
+- **WHEN** one Igor cannot write the row of an item's failed run, another Igor takes that item as the
+  role's probe, and the first Igor writes its row while the probe runs
+- **THEN** no Igor takes another item as the probe until the probe's own run ends

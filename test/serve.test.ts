@@ -15,7 +15,7 @@ import type {
 import type { Gate } from '../src/budget.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
-import type { TreeProvider, WorkingTree } from '../src/worktree.js'
+import { TreeError, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
@@ -113,14 +113,13 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
   const trees: TreeProvider = {
     name: 'fake',
     provision: async (): Promise<WorkingTree> => {
-      if (opts.provisionThrows === true) throw new Error('disk on fire')
-      // Named attempts wedged and the rest healthy — deterministic item faults, not an
-      // outage. Which attempts matters: whether two failures were adjacent is the whole
-      // question the counter answers.
+      // A clone that failed while the code host gave no answer, which is what an outage looks like.
+      const outage = () => new TreeError('git clone: could not resolve host', { unanswered: true })
+      if (opts.provisionThrows === true) throw outage()
+      // Only the attempts listed in `provisionThrowsOn` fail, so that a test can choose whether two
+      // unanswered runs are adjacent. Only adjacent ones end a cycle.
       provisions += 1
-      if (opts.provisionThrowsOn?.includes(provisions) === true) {
-        throw new Error('422 Reference already exists')
-      }
+      if (opts.provisionThrowsOn?.includes(provisions) === true) throw outage()
       return {
         path: tempDir('igor-serve-'),
         outbox: tempDir('igor-serve-outbox-'),
@@ -215,8 +214,8 @@ describe('the loop keeps going', () => {
     const { d } = deps([issue(1), issue(2), issue(3)], { provisionThrows: true })
     const s = await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1, onEvent })
 
-    // Two items attempted, not three: the second consecutive failure is what ends the cycle,
-    // because one on its own does not say whether the surface or the item is at fault.
+    // Two items attempted, not three: the second unanswered run in a row ends the cycle,
+    // because one on its own can be a blip.
     expect(events.filter((e) => e.kind === 'working')).toHaveLength(2)
     expect(events.filter((e) => e.kind === 'cycle-failed')).toHaveLength(1)
     expect(s.failures).toBe(1)
@@ -542,12 +541,7 @@ describe('a published artifact that stopped merging', () => {
     expect(events.filter((e) => e.kind === 'worked')).toHaveLength(2)
   })
 
-  it('does not abandon on one failure, because one does not say whose fault it is', async () => {
-    // The pole the counter creates. A branch an earlier run orphaned makes `produce` fail
-    // `422 Reference already exists` on that item and no other, deterministically. Abandoning
-    // on the first would stop every cycle for the life of that item — and since the claim is
-    // now released rather than held, the item comes back next cycle and the worker spends on
-    // it again.
+  it('does not abandon on one unanswered run, because one can be a blip', async () => {
     const events: ServeEvent[] = []
     const onEvent = (e: ServeEvent) => events.push(e)
     const { d } = deps([issue(1), issue(2), issue(3)], { provisionThrowsOn: [1] })
@@ -562,10 +556,9 @@ describe('a published artifact that stopped merging', () => {
     expect(s.failures).toBe(0)
   })
 
-  it('counts consecutively, so a healthy item between two faults does not add up to an outage', async () => {
-    // What "consecutive" is for, and the only shape that tells it from a per-cycle tally: two
-    // wedged items with a healthy one between them. A tally would end the cycle at the second
-    // fault, which is the behaviour the counter was introduced to stop.
+  it('counts consecutively, so a healthy item between two blips does not add up to an outage', async () => {
+    // Two unanswered runs with a healthy one between them: a count per cycle would end the cycle at
+    // the second, and a count of consecutive runs does not.
     const events: ServeEvent[] = []
     const onEvent = (e: ServeEvent) => events.push(e)
     const { d } = deps([issue(1), issue(2), issue(3)], { provisionThrowsOn: [1, 3] })
