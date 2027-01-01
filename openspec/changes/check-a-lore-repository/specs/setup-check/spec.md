@@ -64,7 +64,6 @@ SHALL also check its sources, its seat and its effective `commands`. A base is n
 
 - **WHEN** a role has no seat to spend from, whether or not the configuration declares any seat
 - **THEN** it is reported as a finding naming that role, once
-- **AND** that holds even where the configuration declares no seat at all, which `seat-budget` allows
 - **AND** the remaining roles are still checked
 
 #### Scenario: A role with no seat that also fails to resolve
@@ -109,7 +108,7 @@ whether from everyone with write access or only from administrators.
 
 #### Scenario: Administrators can push past the pull-request rule
 
-- **WHEN** the default branch requires a pull request before merging, and administrators may bypass
+- **WHEN** the default branch requires a pull request before merging, and administrators may push past
   that rule, as with `enforce_admins` off in classic branch protection or the administrator role in
   a ruleset's bypass list
 - **THEN** it is reported as a finding, which states that an administrator can push straight to the
@@ -122,12 +121,29 @@ whether from everyone with write access or only from administrators.
   repository role other than administrator, a deploy key or an App may bypass that rule
 - **THEN** the report names each of them beside the check, and that is not a finding
 
+#### Scenario: A bypass that covers only pull requests
+
+- **WHEN** an entry of a ruleset's bypass list, whether a person, a team, a role, a deploy key or an
+  App, has the bypass mode `pull_request`, which allows merging a pull request past the rules and not
+  pushing past them
+- **THEN** no check counts that entry as able to push past the ruleset
+
+#### Scenario: GitHub offers the repository no protection
+
+- **WHEN** GitHub refuses the command's read of the default branch's rules because the account's plan
+  offers a private repository no branch protection, and its answer about the branch itself says that
+  the branch is unprotected
+- **THEN** it is reported as a finding that gives GitHub's reason, and not as unchecked, since the
+  answer about the branch shows that direct pushes are possible
+- **AND** its remedy is to make the repository public, or move its account to a plan that offers branch
+  protection, before requiring a pull request
+
 ### Requirement: Required approvals are checked against who could give them
 
 Where the destination requires N approving reviews on a pull request, the command SHALL report a
 finding unless at least N + 1 people have write access: the author and N others who can approve.
-Where it requires a code owners' review, the command SHALL report a finding for each path whose code
-owners include fewer than two people with write access.
+Where it requires a code owners' review, the command SHALL report a finding for each path that has code
+owners but fewer than two with write access, because an owner's own change needs another to approve it.
 
 #### Scenario: Approvals are required
 
@@ -197,7 +213,8 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
 #### Scenario: An administrators' bypass does not let the workflow push
 
 - **WHEN** a rule on the default branch blocks a direct push, and only administrators may bypass it
-- **THEN** whether the workflow's actor may bypass that rule is still checked
+- **THEN** it is reported as a finding where the workflow pushes as GitHub Actions, which is not an
+  administrator
 
 ### Requirement: The state branch is checked
 
@@ -207,7 +224,8 @@ other than the credential or GitHub not answering.
 #### Scenario: An unreachable state branch
 
 - **WHEN** the credential may read the repository, GitHub's list of its branches includes the state
-  branch, and a read of the state branch's files returns an error that is not about the credential
+  branch, and GitHub answers a read of the state branch's files with an error
+- **AND** that error is neither about the credential, nor a server error, nor a rate limit
 - **THEN** it is reported as a finding
 
 #### Scenario: A state branch the credential cannot see
@@ -255,8 +273,8 @@ permission as unchecked.
 For every role, the command SHALL invoke the check that `igor run` and `igor serve` make before they
 look for work, which surface-adapter's *An Igor that cannot act as its App does not start* and *An
 Igor's access is its installation's permissions* define. Where that check refuses because the App
-cannot act, the command SHALL report a finding. Where it refuses only because it could not be made,
-the command SHALL report that role's App check as unchecked.
+cannot act, the command SHALL report a finding. Where it refuses because it could not read what it needs,
+*A check that cannot be made is skipped and said, not failed* applies.
 
 #### Scenario: A role's App lacks an installation
 
@@ -278,20 +296,12 @@ the command SHALL report that role's App check as unchecked.
 - **AND** the report says how to make the check: run the command on the host that serves the role, as
   the user its `igor serve` runs as, with that role's environment file
 
-
-
 #### Scenario: A role's App credentials are set up wrongly
 
 - **WHEN** `GITHUB_APP_IDENTITY` names a role, and the App ID or the key is missing, the key file named
   does not exist, or both a key and a key file are set
 - **THEN** it is reported as a finding naming the role and each variable to correct, since an Igor with
   that environment does not start
-
-#### Scenario: GitHub does not answer the start-up check
-
-- **WHEN** GitHub cannot be reached, or answers the start-up check with a server error or a rate
-  limit
-- **THEN** that role's App check is reported as unchecked, with the reason
 
 #### Scenario: A warning from the start-up check is not a finding
 
@@ -366,8 +376,7 @@ the command SHALL report the permission that governs it rather than performing t
 #### Scenario: Writability is read, not tested
 
 - **WHEN** the state branch's writability is checked
-- **THEN** the permissions of each role's App are read
-- **AND** nothing is pushed, committed or created to find out
+- **THEN** nothing is pushed, committed or created to find out
 
 ### Requirement: Every finding names its remedy and who performs it
 
@@ -393,9 +402,11 @@ file or an environment variable.
 
 ### Requirement: A check that cannot be made is skipped and said, not failed
 
-Where a check cannot read what it checks, the command SHALL skip that check,
-report it as unchecked with the reason, and continue with the rest. It SHALL NOT abort the run, and SHALL NOT report an unchecked condition
-as passing. A requirement that calls a failed read a finding is an exception.
+Where a check cannot find out what it checks, whether because GitHub does not answer, the credential
+lacks a permission or an App's key is not available, the command SHALL skip that check, report it as
+unchecked with the reason, and continue with the rest. It SHALL NOT abort the run, and SHALL NOT report
+an unchecked condition as passing. A failed read of the state branch's files can be a finding instead,
+as *The state branch is checked* says.
 
 #### Scenario: No credential at all
 

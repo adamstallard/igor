@@ -3,8 +3,8 @@ import { ACTIONS_APP } from './workflow.js'
 
 /** What guards a branch on GitHub, read from its rulesets and from classic branch protection. */
 
-/** Something read from GitHub, or why it could not be. */
-export type Read<T> = { value: T } | { unread: string }
+/** Something read from GitHub, or why it could not be, with GitHub's own words where it refused. */
+export type Read<T> = { value: T } | { unread: string; refusal?: string }
 
 /** The result of `read`. Where GitHub refuses it, the reason returned names `needs`, the access it takes. */
 export async function attemptRead<T>(read: () => Promise<T>, needs: string): Promise<Read<T>> {
@@ -13,7 +13,7 @@ export async function attemptRead<T>(read: () => Promise<T>, needs: string): Pro
   } catch (error) {
     if (!(error instanceof GhError)) throw error
     if (isUnanswered(error)) return { unread: `GitHub did not answer: ${error.message}` }
-    return { unread: `this needs ${needs}, which the \`gh\` credential may lack: ${error.message}` }
+    return { unread: `this needs ${needs}, which the \`gh\` credential may lack: ${error.message}`, refusal: error.message }
   }
 }
 
@@ -215,7 +215,7 @@ export async function readProtection(repo: string, branch: string): Promise<Prot
   // an account whose plan gives a private repository no protection, the rules endpoint refuses even
   // an administrator, and the branch is still readable.
   if ('unread' in rules && 'value' in summary && summary.value.protected === false) {
-    return { layers: [], unavailable: rules.unread }
+    return rules.refusal === undefined ? { layers: [] } : { layers: [], unavailable: rules.refusal }
   }
 
   const layers: Layer[] = []

@@ -1,11 +1,9 @@
-import { delimiter } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { foundWrong, type Outcome } from '../src/check.js'
 import { checkRepository } from '../src/repository-checks.js'
 import {
   ACTIONS,
   ADMIN,
-  fakeGh,
   NO_ACCESS,
   ORG_ADMIN,
   people,
@@ -19,7 +17,25 @@ import {
 } from './support/fake-gh.js'
 import { loreRepository } from './support/lore-repository.js'
 
-afterEach(() => vi.unstubAllEnvs())
+/**
+ * This mock answers each `gh` call of the checks without starting a process. A fake `gh` on PATH
+ * starts several for every call, and this file makes hundreds of calls, which is enough load to fail
+ * the timing tests that run beside it. `doctor.test.ts` covers the real `src/gh.js`, with such a fake.
+ */
+const github = vi.hoisted(() => ({ answers: {} as Record<string, unknown>, calls: [] as string[], failure: undefined as string | undefined }))
+vi.mock('../src/gh.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/gh.js')>()
+  const gh = async (args: readonly string[]): Promise<unknown> => {
+    github.calls.push(args.join(' '))
+    if (github.failure !== undefined) throw new actual.GhError(github.failure)
+    const answer = (github.answers[args[1] ?? ''] ?? { status: 404, message: 'Not Found' }) as Answer
+    if ('json' in answer) return JSON.parse(JSON.stringify(answer.json))
+    throw new actual.GhError(`gh ${args.slice(0, 2).join(' ')} failed: gh: ${answer.message} (HTTP ${answer.status})`, answer.status)
+  }
+  return { ...actual, gh, ghPaginated: gh }
+})
+
+const destination = loreRepository()
 
 const rules = (list: unknown[], bypass_actors?: unknown[]): Record<string, Answer> => ({
   [`${REPO}/rules/branches/main?per_page=100`]: { json: list },
@@ -31,12 +47,14 @@ const classic = (protection: Answer): Record<string, Answer> => ({
   [`${REPO}/branches/main/protection`]: protection,
 })
 
+/** With `failure`, every call fails with that text and no status, as where there is no login. */
 async function check(over: Record<string, Answer> = {}, failure?: string): Promise<Outcome[]> {
-  const gh = fakeGh(repository(over), failure)
-  vi.stubEnv('PATH', `${gh.bin}${delimiter}${process.env['PATH']}`)
-  const outcomes = await checkRepository('acme/lore', loreRepository())
-  vi.unstubAllEnvs()
-  for (const call of gh.calls()) expect(call).not.toMatch(/--method|-X|--input|-f |-F |--field|--raw-field|graphql/)
+  github.answers = repository(over)
+  github.calls = []
+  github.failure = failure
+  const outcomes = await checkRepository('acme/lore', destination)
+  expect(github.calls.length).toBeGreaterThan(0)
+  for (const call of github.calls) expect(call).not.toMatch(/--method|-X|--input|-f |-F |--field|--raw-field|graphql/)
   return outcomes
 }
 
@@ -79,12 +97,28 @@ describe('direct pushes', () => {
     expect(about(outcomes, PUSHES).state).toBe('pass')
   })
 
+  // @scenario setup-check: GitHub offers the repository no protection
   it('are a finding where GitHub offers a private repository no protection, with its reason', async () => {
     const outcomes = await check({
       [`${REPO}/rules/branches/main?per_page=100`]: { status: 403, message: 'Upgrade to GitHub Pro' },
       [`${REPO}/branches/main`]: { json: { protected: false, protection: { enabled: false } } },
     })
-    expect(about(outcomes, DIRECT)).toMatchObject({ state: 'finding', says: expect.stringContaining('Upgrade to GitHub Pro') })
+    expect(about(outcomes, DIRECT).says).not.toMatch(/credential/)
+    expect(about(outcomes, DIRECT)).toMatchObject({
+      state: 'finding',
+      says: expect.stringContaining('Upgrade to GitHub Pro'),
+      fix: { what: expect.stringMatching(/^make the repository public, or move its account to a plan/) },
+    })
+  })
+
+  it('are a finding that blames no plan where GitHub only failed to answer for the rules', async () => {
+    const outcomes = await check({
+      [`${REPO}/rules/branches/main?per_page=100`]: { status: 502, message: 'Bad Gateway' },
+      [`${REPO}/branches/main`]: { json: { protected: false, protection: { enabled: false } } },
+    })
+    const direct = about(outcomes, DIRECT)
+    expect(direct).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(/^require a pull request/) } })
+    expect(direct.says).not.toMatch(/Bad Gateway|offer/)
   })
 
   // @scenario setup-check: Administrators can push past the pull-request rule
@@ -97,9 +131,14 @@ describe('direct pushes', () => {
     expect(direct).toMatchObject({ state: 'finding', says: expect.stringContaining('an administrator can push straight to main') })
   })
 
+  // @scenario setup-check: A bypass that covers only pull requests
+  it('are prevented where administrators may bypass the rule only through a pull request', async () => {
+    const over = rules([pullRequest()], [{ ...ADMIN, bypass_mode: 'pull_request' }])
+    expect(about(await check(over), DIRECT)).toMatchObject({ state: 'pass', notes: [] })
+  })
+
   it.each<[string, Record<string, Answer>]>([
     ['`enforce_admins` is on', classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: {} } })],
-    ['administrators may bypass it only through a pull request', rules([pullRequest()], [{ ...ADMIN, bypass_mode: 'pull_request' }])],
     [
       'a second ruleset that administrators may not bypass requires one too',
       {
@@ -275,6 +314,7 @@ describe('the reconciliation workflow', () => {
   // @scenario setup-check: The workflow's actor cannot bypass the protection
   // @scenario setup-check: A remedy only a person can perform
   // @scenario setup-check: An administrators' bypass does not let the workflow push
+  // @scenario setup-check: A bypass that covers only pull requests
   it.each<[string, Record<string, Answer>]>([
     ['nobody may bypass the rule', rules([pullRequest()], [])],
     ['only administrators may', rules([pullRequest()], [ADMIN])],
@@ -299,7 +339,7 @@ describe('the reconciliation workflow', () => {
     ]) {
       expect(about(await check(over), PUSHES).state).toBe('unchecked')
     }
-  }, 20_000)
+  })
 
   it.each<[string, Record<string, Answer>]>([
     ['a ruleset', rules([pullRequest()], [])],

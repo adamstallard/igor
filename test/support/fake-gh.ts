@@ -8,23 +8,18 @@ export type Answer = { status: number; message: string } | { json: unknown }
 
 const fileFor = (endpoint: string): string => endpoint.replace(/[^A-Za-z0-9.-]/g, '_')
 
-/**
- * An endpoint with no answer gets a 404, as GitHub often gives for what a login may not see. With
- * `failure`, every call fails with that text and no status, as where there is no login.
- */
-export function fakeGh(answers: Record<string, Answer>, failure?: string): { bin: string; calls: () => string[] } {
+/** An endpoint with no answer gets a 404, as GitHub often gives for what a login may not see. */
+export function fakeGh(answers: Record<string, Answer>): { bin: string; calls: () => string[] } {
   const bin = tempDir('igor-fake-gh-')
   const log = join(bin, 'calls.log')
   for (const [endpoint, answer] of Object.entries(answers)) {
     if ('json' in answer) writeFileSync(join(bin, fileFor(endpoint)), JSON.stringify(answer.json))
     else writeFileSync(join(bin, `${fileFor(endpoint)}.failure`), `gh: ${answer.message} (HTTP ${answer.status})\n`)
   }
-  if (failure !== undefined) writeFileSync(join(bin, 'failure'), failure)
   writeFileSync(
     join(bin, 'gh'),
     `#!/bin/sh
 echo "$*" >> '${log}'
-if [ -f '${bin}/failure' ]; then cat '${bin}/failure' >&2; exit 4; fi
 file='${bin}'/$(printf %s "$2" | tr -c 'A-Za-z0-9.-' _)
 if [ -f "$file.failure" ]; then cat "$file.failure" >&2; exit 1; fi
 if [ ! -f "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi

@@ -377,6 +377,10 @@ sudo -u igor sh -c 'set -a; . /etc/igor/<role>.env; cd <lore checkout>; igor doc
 | `… lacks Issues write` (or another permission) | grant it in the App's settings, then accept the new permissions on the installation |
 | `the App's installation lacks Workflows write` | reported, not refused; a publish changing `.github/workflows/` fails until it is granted |
 
+`igor doctor` reports two of these causes as not checked, not as wrong: `GITHUB_APP_IDENTITY` missing
+or naming another role, and a key file that the user running it may not read. It cannot tell either
+from being run on the wrong host or as the wrong user.
+
 `igor doctor` does not judge whether an App *should* hold the permissions it was granted, and it does not
 report what the second table lists:
 

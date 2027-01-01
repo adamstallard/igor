@@ -386,7 +386,7 @@ describe("each role's App", () => {
     expect(app(outcomes)).toMatchObject({ state: 'finding', fix: { by: 'edit', what: expect.stringContaining('roles/web.yaml') } })
   })
 
-  // @scenario setup-check: GitHub does not answer the start-up check
+  // @scenario setup-check: The code host does not answer a check
   it.each<[string, Parameters<typeof appApi>[0]]>([
     ['a server error', { '/app': [502, {}] }],
     ['a rate limit', { '/app/installations/7/access_tokens': [429, { message: 'slow down' }] }],
