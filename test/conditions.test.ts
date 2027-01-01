@@ -336,6 +336,24 @@ describe('a seat whose file Igor cannot use is never due a probe', () => {
   })
 })
 
+describe('a seat whose token variable is unset', () => {
+  const missing: SeatUsage = { seat: seat('fleet'), error: 'not set', unmeasured: true, tokenless: true }
+  /** The gate's choice after runs that failed for want of a token, one for each number in `minutes`: how many minutes ago it ran. */
+  const after = (minutes: number[]) =>
+    chooseSeat({ seats: [seat('fleet')], faults: [] }, [missing], [], { name: 'web' }, new Map(),
+      conditionsFrom(minutes.map((m) => run(m, ['seat:fleet:token'])), settings, NOW, () => undefined, {}))
+
+  it('is kept out by three failures in a row, and only until a probe is due', () => {
+    expect(after([20, 10]).seat?.id).toBe('fleet')
+    const held = after([30, 20, 10])
+    expect(held.seat).toBeUndefined()
+    expect(held.considered[0]?.why).toContain('seat:fleet:token')
+    const due = after([90, 80, 70])
+    expect(due.seat?.id).toBe('fleet')
+    expect(due.probes).toEqual(['seat:fleet:token'])
+  })
+})
+
 describe('igor budget --credentials', () => {
   const seats = [90, 80, 70].map((minutes) => refused(minutes))
   const malformed: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }

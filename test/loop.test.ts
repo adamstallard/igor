@@ -392,6 +392,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.handoff).toBe('failure')
     expect(r.cures).toEqual(['seat:team-seat:token'])
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(false)
+    expect(posts.at(-1)).toContain('the chosen seat "team-seat" reads its token from IGOR_SEAT_UNSET_48, which is not set')
     expect(posts.at(-1)).toContain('seat:team-seat:token')
     expect(posts.at(-1)).not.toMatch(/will not retry/i)
   })

@@ -351,6 +351,9 @@ contradicts it, and then `design.md` records the measurement.
       works out when each window, and then the seat, lets the role work again, as *A seat shut in
       both windows is not back before its week is* says, and the gate takes the earliest over the
       role's seats. Test each scenario of both
+- [x] 5.7 Tests: each scenario of *A seat with no token is chosen only after every seat with one* and of
+      *A seat whose token is missing is reported unreadable*, and that three runs in a row that fail for
+      want of a token keep the seat out until a probe is due
 
 ## 6. Moving `adamstallard/igor-lore`'s seat
 
@@ -1141,9 +1144,9 @@ its requirements and adds requirements that except four others. Build each again
       never names a token file path
 - [x] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is
       taken out of every role's choice until the condition is due a probe. An unset `token_env`
-      variable alone takes no seat out:
-      #143's *A seat whose token is missing is reported unreadable* still judges that seat by its
-      recorded usage. A role stops where every seat serving it is kept out by an open condition that
+      variable takes no seat out until three runs in a row have failed for it:
+      *A seat whose token is missing is reported unreadable*, as this change modifies it, judges that
+      seat on its recorded observations. A role stops where every seat serving it is kept out by an open condition that
       is neither read-cleared nor due a probe; a seat whose file Igor could not decrypt, or whose
       file is malformed, stops no role (3.9, 2.2a). A role with no eligible seat where only some
       seats are kept out by conditions, and the rest are at their lines, makes a budget handoff

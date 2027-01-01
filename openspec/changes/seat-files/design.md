@@ -367,11 +367,25 @@ the one with the most headroom:
    week decides because a session refills within hours. A seat with no known week reset sorts after every
    seat with one. Seats still tied are taken in id order, so the choice is the same on every Igor.
 5. **A seat whose `token_env` variable is unset or empty ranks after every seat that has a token**,
-   whatever their headroom. It stays eligible: Igor cannot read it now, but #143's *A seat whose
-   token is missing is reported unreadable* judges it on the readings recorded earlier. But a run on
-   it cannot start, and since it is never spent from, its headroom would stay high. Ranked by
-   headroom alone it could be chosen every time while a seat that works waits. Where no seat with a
-   token is eligible, it is still chosen, and the failed run names the variable to set.
+   whatever their headroom. A run on it cannot start, and since it is never spent from, its headroom
+   would stay high: ranked by headroom alone, it could be chosen while a seat that works waits.
+
+   It stays eligible, which changes #143's rule that a seat whose token is missing is passed over. Where
+   no seat with a token is eligible, an item that needs no triage, such as one a person handed over, gets a
+   run that fails before a worker starts. Its handoff on the item names the seat and the variable, so the
+   people waiting on that item learn why nothing is being done; the cycle report and `igor budget` reach
+   only whoever runs the Igor. The item is not deferred, so once the variable is set it can be handed
+   over again at once. After three runs in a row, on this item or others, have failed so, #101's condition
+   `seat:<id>:token` keeps the seat out until a probe is due.
+
+   An item the role finds by itself needs a triage call first, on the same seat. That call is not made, so
+   the item waits untriaged with nothing posted on it, as it would if the seat were passed over. No run is
+   recorded, so this never opens the condition. *Rejected:* passing the seat over, as #143
+   does, because a handoff on a handed-over item would then not say which variable to set.
+
+   Igor cannot ask the provider how full such a seat is, so it judges the seat on the observations
+   recorded earlier. A window with an unreset reading is held against its line, as any seat's is. A window with none counts as 0% used, and
+   the seat is eligible only where its reserve for the role is 0 (item 3).
 
 **With no eligible seat, a role hands off any item it holds, or stops taking work.** It stops, as
 #101 says, only when conditions keep out every seat serving it and none of them is read-cleared. In

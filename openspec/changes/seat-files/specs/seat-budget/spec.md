@@ -322,9 +322,9 @@ coming after every seat with one, and then to id order.
 ### Requirement: A seat with no token is chosen only after every seat with one
 
 As an exception to *A role draws on the seat with the most headroom*, an eligible seat whose
-`token_env` variable is unset or empty SHALL rank after every eligible seat that has a token,
-whatever their headroom, because a run on it cannot start: it fails with an error naming the
-variable to set.
+`token_env` variable is unset or empty SHALL rank after every eligible seat that has a token, whatever
+their headroom, because a run on it cannot start. Where every eligible seat lacks a token, one is
+still chosen, so that on an item that needs no triage the failed run's handoff names the seat and the variable.
 
 #### Scenario: A seat with a token is chosen over a less used seat with no token
 
@@ -332,6 +332,26 @@ variable to set.
   variable
 - **THEN** the role draws on the other seat, and the reason names the seat passed over as having no
   token
+
+#### Scenario: A seat with no token is held at its line
+
+- **WHEN** a seat with no value in its token variable has a recorded reading at or past its line
+- **THEN** the role does not draw on that seat, the same as for a seat with a token
+
+#### Scenario: A seat with neither token nor reading needs a reserve of 0
+
+- **WHEN** a seat with no value in its token variable has no unreset reading of a window it has
+- **THEN** it is judged as *A seat with no reading is drawn on only where its line is the whole
+  window* says: a role may draw on it only where the seat's reserve and the role's are both 0
+
+#### Scenario: An item handed over is told which variable to set
+
+- **WHEN** a person hands an item to a role, and the only eligible seat serving it has no value in its token
+  variable
+- **THEN** the role draws on that seat, and the run fails before a worker starts
+- **AND** the handoff on the item names the seat and the variable, and the item is not deferred
+- **AND** an item that the role found by itself is left untriaged instead, because no triage call can be
+  made on that seat, as *The reason the call did not happen does not change the handling* says
 
 ### Requirement: A seat's headroom covers only the windows it has
 
@@ -1210,8 +1230,8 @@ failure after that opens the condition as usual.
 Decryption fails where no `seatKey` is declared, the key file cannot be read, the key does not
 match, the ciphertext does not decrypt, or the plaintext fails *A seat's token travels as ciphertext
 in its file*. The seat SHALL then be reported unreadable, with the reason, in its condition and in
-`igor budget`, and no other credential SHALL be used in its place. It SHALL be ineligible, though *A
-seat whose token is missing is reported unreadable* lets recorded usage decide.
+`igor budget`, and no other credential SHALL be used in its place. It SHALL be passed over,
+whatever its recorded observations say.
 
 #### Scenario: Ciphertext with no key is unreadable, not substituted
 
@@ -1328,8 +1348,8 @@ login.
 
 As an exception to *A seat Igor cannot decrypt is unreadable and passed over*, where a command
 that reports seats to a person, such as `igor budget`, cannot read the key file, it SHALL show each
-lent seat as not checked, naming the key's path, and not as unreadable, because the person running
-it may lack access that the server has.
+lent seat as not checked, naming the key's path in place of the seat's figures, and not as
+unreadable, because the person running it may lack access that the server has.
 
 #### Scenario: A person's command that cannot read the key shows the seat not checked
 
@@ -1806,6 +1826,31 @@ whose proxy asks for it a probe without it could not reach the provider.
 - **AND** it holds no other credential
 
 ## MODIFIED Requirements
+
+### Requirement: A seat whose token is missing is reported unreadable
+
+A seat whose token is not available SHALL be reported unreadable, saying why, and no other credential
+SHALL be used in its place. The other seats SHALL still be reported and used. The seat SHALL be passed
+over, whatever its recorded observations say, because a run on it could not start. But where its
+`token_env` variable is unset or empty, it SHALL be judged on those observations instead, for the reason
+*A seat with no token is chosen only after every seat with one* gives.
+
+#### Scenario: A missing token is refused, not substituted
+
+- **WHEN** a seat names an environment variable for its token, and the variable is unset or empty
+- **THEN** the seat is reported unreadable, naming the variable
+- **AND** no other credential is used in its place
+
+#### Scenario: A token source that cannot be read keeps its seat out
+
+- **WHEN** a seat's ciphertext cannot be decrypted, and the seat's recorded observations are below its
+  lines
+- **THEN** the seat is passed over and reported unreadable, with the reason
+
+#### Scenario: One unreadable seat does not blind the rest
+
+- **WHEN** one seat of several cannot be read
+- **THEN** the others are still reported and still usable
 
 ### Requirement: Seats are named configuration entities with an owner and a reserve
 
