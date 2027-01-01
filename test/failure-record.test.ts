@@ -272,6 +272,7 @@ const noVerdicts: NonNullable<CycleOptions['triage']> = async () => ({ results: 
 describe('text a thrower put where a value belongs', () => {
   const entryOf = (fault: unknown): string => JSON.stringify(failureOf('it failed', fault).entry)
 
+  // @scenario work-discovery: A sentence where an error code belongs
   it('is left out of the identity, whichever field holds it', () => {
     const fault = Object.assign(new Error('x'), {
       code: SECRET, status: SECRET, kind: SECRET, exit: SECRET, signal: SECRET, spawnargs: [SECRET], path: SECRET,
@@ -297,6 +298,8 @@ describe('text a thrower put where a value belongs', () => {
     expect(failureOf('it failed', plain).entry.origin.raised).toBe('unknown')
   })
 
+  // @scenario work-discovery: A fault raised outside Igor's directory
+  // @scenario work-discovery: A fault raised in a file of no package
   it('never publishes the path of a file outside Igor', () => {
     const fault = new Error('m')
     fault.stack = 'Error: m\n    at run (/Users/somebody/client-acme/plugin.js:4:2)'
