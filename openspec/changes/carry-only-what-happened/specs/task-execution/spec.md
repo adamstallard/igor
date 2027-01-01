@@ -146,16 +146,16 @@ untouched file that needs an entry and is too large to carry.
 
 #### Scenario: A merge brings in an attribute that normalises line endings
 
-- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as `*
-  text`, neither the worker nor the merge changes a file whose stored blob holds CRLF line
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* text`, neither the worker nor the merge changes a file whose stored blob holds CRLF line
   endings, and git reports that file as modified
 - **THEN** the artifact carries no entry for the file
 - **AND** the blob the artifact's branch holds for the file keeps its CRLF line endings
 
 #### Scenario: A merge turns off a conversion made at checkout
 
-- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as `*
-  -text`, neither the worker nor the merge changes a file that git checked out with CRLF line
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* -text`, neither the worker nor the merge changes a file that git checked out with CRLF line
   endings from a stored blob that holds LF, and git reports that file as modified
 - **THEN** the artifact carries no entry for the file
 
@@ -186,8 +186,8 @@ untouched file that needs an entry and is too large to carry.
 
 #### Scenario: The worker edits a file that git would normalise
 
-- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as `*
-  text`, and the worker edits a file whose stored blob holds CRLF line endings
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* text`, and the worker edits a file whose stored blob holds CRLF line endings
 - **THEN** the artifact's entry for the file holds the blob that staging stores, in which git has
   normalised the line endings, as *An artifact carries a changed path as the tree holds it* states
 

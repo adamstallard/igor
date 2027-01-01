@@ -1708,8 +1708,18 @@ removal of a path `base_tree` does not hold with `422 GitRPC::BadObjectState`, a
 tree request, so one such entry costs the run everything the worker produced. One batched,
 pathspec-limited `git ls-tree HEAD` answers for all of them, run only where there is a removal to
 check: the cost is local and proportional to the removals in hand, not to the size of the repository.
-It runs with `core.precomposeunicode=false`, because darwin otherwise precomposes the pathspec and a
-name HEAD holds in decomposed form is matched by nothing.
+
+**Igor turns off git's conversion of file names.** On macOS git by default converts every name to
+composed Unicode form, and then reports a file whose name HEAD holds decomposed as a new file under
+a second name. So git runs with `core.precomposeunicode=false`, in the clone and in Igor's own git
+directory. In three cases on macOS the artifact still carries something it should not:
+
+- a file that the worker deletes and creates again under the other form of its name, leaving the old
+  name in the index, is added under the new name, and the old name stays too;
+- on an HFS+ volume, which decomposes every name, a file whose name HEAD holds composed is added
+  under the decomposed name, and the composed one stays too;
+- an ignore rule in one form does not cover a directory whose name is in the other, so the files in
+  it are published.
 
 The check is on HEAD rather than on the status flags because no flag answers the question. An index
 column of `A` says the path is the run's own invention, but an intent-to-add path deleted before it
@@ -1724,6 +1734,17 @@ tree, and the handoff names the file by its bytes.
 
 **Status says only which paths changed.** What each one holds comes from git's own staging of it:
 file, symbolic link or submodule (§6.7.3).
+
+**A file nobody edited keeps its blob.** Git can report such a file as modified, for example where a
+merge brings in `* text` and the file is stored with CRLF line endings, and staging it would change
+every line. So after any merge and before the worker starts, `beforeWorker()` records a hash and the
+index entry of each file. A reported file whose bytes still have that hash gets the recorded entry, at
+its current mode. Where HEAD already holds the same blob and mode, the artifact leaves the file out.
+
+A file that the merge left in conflict, and that the worker kept as it was, stays in the artifact
+even so, which shows that the worker resolved the conflict. After `git merge --abort` git's report
+no longer shows the file as part of a merge. Then the artifact leaves it out, and a run with no
+other change counts as having abandoned the conflict.
 
 **A path Igor cannot read, or cannot publish as the worker left it, stops the publish.**
 `changes()` lists it as `unreadable`:

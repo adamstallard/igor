@@ -529,12 +529,14 @@ describe('a directory execution cannot list or enter', () => {
   })
 
   if (process.platform === 'darwin') {
-    closable('knows a directory by any spelling macOS takes for it', async () => {
-      // Composed in git and decomposed on disk, as macOS can keep a name.
+    closable('names a directory as the disk does, and has an ignore rule cover only that form', async () => {
       const [composed, decomposed] = ['caf\u00e9', 'cafe\u0301']
       const ignored = origin({ '.gitignore': `${composed}/\n` })
       mkdirSync(join(ignored, decomposed))
       close(join(ignored, decomposed))
+      expect((await new ClonedTree(ignored, 'o/r').changes()).map((c) => c.path)).toEqual([`${decomposed}/`])
+      writeFileSync(join(ignored, '.gitignore'), `${decomposed}/\n`)
+      git(ignored, 'commit', '-qam', 'the form on disk')
       expect(await new ClonedTree(ignored, 'o/r').changes()).toEqual([])
 
       const holding = origin({ '.gitignore': 'caf*/\n[Cc]ache/\n', [`${decomposed}/f`]: 'x\n', 'cache/f': 'x\n' })
@@ -542,7 +544,7 @@ describe('a directory execution cannot list or enter', () => {
       close(join(holding, decomposed))
       close(join(holding, 'Cache'))
       expect((await new ClonedTree(holding, 'o/r').changes()).map((c) => c.path)).toEqual([
-        'Cache/', `${composed}/`,
+        'Cache/', `${decomposed}/`,
       ])
     })
   }
