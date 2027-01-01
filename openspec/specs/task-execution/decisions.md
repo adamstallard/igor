@@ -12,6 +12,13 @@
   Instead: `Stored`, a union with one member for each kind, in which a file's content is a string only where its bytes are UTF-8 text.
   Paths: src/worktree.ts, src/execute.ts, src/github.ts, src/adapter.ts
 
+## Constraints
+- **Constraint: once a worker has exited, execution runs git over its clone only with a git directory of execution's own.**
+  Because: the worker can write the clone's `.git`, whose configuration can name a program for git to run or another directory for git to read.
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS: a hook that the clone's `.git/config` defined with `hook.x.command` ran during `git update-index` although `core.hooksPath` was set to `/dev/null`, and `core.worktree` there made `git status` report another directory's files, https://github.com/adamstallard/igor/pull/137
+  Holds while: a worker can write its clone's `.git`.
+  Paths: src/worktree.ts, src/execute.ts
+
 ## Rationale
 - **Rationale: A path execution cannot read is never silently omitted.**
   Without this requirement, where a worker renames a file to a path that execution cannot read,
@@ -63,10 +70,20 @@
   keeps them, because git converts nothing where the stored blob already has CRLF. `git
   hash-object --path` does not check the stored blob, so it converts them, and the file would be
   published with every line changed.
-  The worker could make execution's own git commands run a program of its choosing. A filter driver
-  is a program that git configuration names, git runs it on a file as it reads or stages the file,
-  and the worker can write the tree's `.git/config`. So no filter driver runs in execution's `git
-  status` or its staging.
+  The worker can write everything under the clone's `.git`, and so could make execution's own git
+  commands run a program of its choosing. The clone's configuration can name one as a hook, as
+  `core.fsmonitor`, or as a filter driver, which git runs on a file as it reads or stages it. Once
+  the worker has exited, execution therefore runs git with a git directory of its own, outside the
+  clone. Overriding each such setting on the command line was turned down: git runs a hook that
+  configuration defines under any name, and no option turns every one of them off.
+  That directory's configuration is the one git reports in the clone before the worker starts.
+  Copying only the clone's `config` file, and letting git read the machine's configuration for
+  itself, was turned down:
+  a setting can depend on where the git directory is or which branch is checked out, so what
+  applied when the files were checked out would not apply when they are read back.
+  Execution copies the clone's index because only the index holds a submodule the worker added. The
+  worker can write the index too. An index entry can also say that its file is unchanged, and git then
+  takes the entry's content in place of the file's. So execution has git read each such file again.
   A submodule is read from the index because execution checks none out when it makes the clone.
   The submodule's path is then an empty directory, and only its entry in the index, called a gitlink, holds the commit that
   the submodule is at.
@@ -80,7 +97,7 @@
   Edits that a worker makes inside a submodule it checked out, and does not commit, are left out
   of the artifact, and nothing says so. This too is accepted: to see them, git has to run inside
   the submodule, where the worker's own configuration can name a program for it to run. For the
-  same reason a submodule is staged with `git update-index`, which never runs git inside the
+  same reason paths are staged with `git update-index`, which never runs git inside a
   submodule. `git add` does, whenever the index already names the commit the submodule is at, as
   where the worker staged it.
   A symbolic link and a submodule can each be published as what they are, because GitHub's
@@ -93,6 +110,10 @@
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none and staged the working tree's bytes, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0: after an edit that left a file's size unchanged, `git status --porcelain -z -uall --no-renames` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 in a clone whose `.git/config` defined a hook with `hook.x.command` and `hook.x.event = post-index-change`: with git 2.56.0 on macOS, `git -c core.hooksPath=/dev/null update-index` ran the hook's command, and with git 2.39.5 on Linux, which knows no such setting, it did not. With both versions, `git status` in a clone whose configuration set `core.worktree` to another directory reported that directory's files, and git run in a separate git directory, with `GIT_WORK_TREE` set to the clone, ran no hook, no `core.fsmonitor` program and no filter, and reported the clone's files, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: where a global `includeIf "onbranch:main"` turned on `core.autocrlf`, a read in a git directory with a detached HEAD reported untouched files as modified, with CRLF line endings, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: after the worker staged one version of a file, set `skip-worktree` or `assume-unchanged` on it and wrote another, `git status` reported the staged version as a change, `git update-index --add` left the staged version in the index, and a run published that version, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: under `text=auto`, `git update-index --add --replace` of a file stored with CRLF, after a one-line edit, staged a change of one line, as `git add` does, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0: after a commit made inside a checked-out submodule, `git status` reported the submodule as modified and `git add` of its path staged a gitlink to that commit, which the repository the submodule was cloned from did not hold; and after `git add` of a nested repository with a commit, `git status` reported it as `A`, with its gitlink in the index, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0, in a checked-out submodule whose own configuration defined a clean filter: `git status` of the outer repository ran the filter, and so did a second `git add` of the submodule once the index named its commit; a first `git add`, `git update-index` run twice, and `git status --ignore-submodules=dirty` ran nothing. `git add` and `git update-index` alike put the submodule's new commit in the index. With an edit that was not committed, `git status --ignore-submodules=dirty` printed nothing, https://github.com/adamstallard/igor/pull/137
   Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree

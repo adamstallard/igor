@@ -1,7 +1,8 @@
+import { constants as limits } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
-import { access, chmod, lstat, mkdir, mkdtemp, readdir, rm, readFile, stat } from 'node:fs/promises'
+import { constants, type Stats } from 'node:fs'
+import { access, appendFile, chmod, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { everyPath, type PathList } from './post.js'
@@ -19,6 +20,9 @@ import { everyPath, type PathList } from './post.js'
  */
 
 export class TreeError extends Error {}
+
+/** A command that was stopped because it gave no answer in the time it had. */
+class TimedOut extends TreeError {}
 
 /** The mode git gives a symbolic link. */
 const LINK = '120000'
@@ -78,11 +82,11 @@ export type ChangedFile = ChangedName &
     | (Stored & { kind: 'added' | 'modified' })
     | { kind: 'deleted'; content: ''; executable?: undefined }
     /**
-     * A path the working tree holds and Igor cannot read: a file the run added or modified, or
-     * a directory that cannot be listed or entered, whose `path` ends in `/`. Execution
-     * publishes nothing from a run that has one.
+     * A path in the working tree that Igor cannot read, or that git cannot store as the tree
+     * holds it or Igor cannot send. `why` is the reason, in words that fit in brackets after the
+     * name, and is left out where Igor could not read the path. A directory's `path` ends in `/`. Execution publishes nothing from a run that has one.
      */
-    | { kind: 'unreadable'; content: ''; executable?: undefined }
+    | { kind: 'unreadable'; content: ''; executable?: undefined; why?: string }
   )
 
 interface ChangedName {
@@ -209,6 +213,11 @@ export const isObject = (stored: Stored, sha: string): boolean =>
 export interface WorkingTree {
   readonly path: string
   readonly repo: string
+  /**
+   * Saves what `changes` needs from the clone's `.git`, which the worker can then change. Call it
+   * after any merge, just before the worker starts.
+   */
+  beforeWorker?(): Promise<void>
   /** Files the worker touched, read back from the tree rather than from what it claimed. */
   changes(): Promise<ChangedFile[]>
   /**
@@ -268,9 +277,15 @@ function runBytes(
   cwd?: string,
   env?: NodeJS.ProcessEnv,
   input?: Buffer,
+  limitMs?: number,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) })
+    const child = spawn(cmd, args, {
+      cwd,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      ...(env === undefined ? {} : { env }),
+      ...(limitMs === undefined ? {} : { timeout: limitMs, killSignal: 'SIGKILL' }),
+    })
     // A command that exits without reading its input closes the pipe, and the exit code says why.
     child.stdin.on('error', () => undefined)
     child.stdin.end(input)
@@ -282,8 +297,11 @@ function runBytes(
     child.stdout.on('data', (c: Buffer) => out.push(c))
     child.stderr.on('data', (c: Buffer) => err.push(c))
     child.on('error', reject)
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       if (code === 0) return resolve(Buffer.concat(out))
+      if (limitMs !== undefined && signal === 'SIGKILL') {
+        return reject(new TimedOut(`${cmd} ${args[0]}: gave no answer in ${limitMs / 1000} s`))
+      }
       const why = Buffer.concat(err).toString('utf8').trim()
       reject(new TreeError(`${cmd} ${args[0]}: ${why || code}`))
     })
@@ -393,7 +411,7 @@ const PATHSPEC_BUDGET = 100_000
  * One process per `PATHSPEC_BUDGET` of names, and none at all where nothing is being removed:
  * the cost is proportional to the removals in hand, not to the size of the repository.
  */
-async function heldByHead(treePath: string, paths: readonly Buffer[]): Promise<Set<string>> {
+async function heldByHead(git: OwnGit, paths: readonly Buffer[]): Promise<Set<string>> {
   // `:(literal)`, because a pathspec is a glob otherwise: `foo*` would match `foobar` and call a
   // path HEAD does not hold held, while `a[b].txt` would match nothing and call a path it does
   // hold absent. Joined in bytes, like `inside`, so the prefix cannot disturb the name.
@@ -410,9 +428,7 @@ async function heldByHead(treePath: string, paths: readonly Buffer[]): Promise<S
       if (bytes > PATHSPEC_BUDGET && batch.length > 0) break
       batch.push(specs[at]!)
     }
-    const listed = await runBytes('git', [
-      '-C',
-      treePath,
+    const listed = await git.run([
       // **On macOS git normalises pathspecs, so this turns that off.** `core.precomposeunicode`
       // is on by default there, and git precomposes `argv` before parsing it, so a name HEAD
       // holds in decomposed form matches no pathspec: the check would say HEAD lacks a path it
@@ -552,10 +568,23 @@ export function codeSpan(file: Pick<ChangedFile, 'path' | 'rawName'>): string {
   return `${fence}${pad}${name}${pad}${fence}`
 }
 
-/** A clause naming the unreadable paths in `changed`, or undefined where there is none. */
+/**
+ * A clause naming the unreadable paths in `changed`, or undefined where there is none. A path git
+ * cannot store comes with its reason.
+ */
 export function unreadableIn(changed: readonly ChangedFile[], list: PathList = everyPath): string | undefined {
-  const names = changed.filter((c) => c.kind === 'unreadable').map(codeSpan)
-  return names.length === 0 ? undefined : `${list(names)} could not be read by this Igor`
+  const unread: string[] = []
+  const unstorable: string[] = []
+  for (const c of changed) {
+    if (c.kind !== 'unreadable') continue
+    if (c.why === undefined) unread.push(codeSpan(c))
+    else unstorable.push(`${codeSpan(c)} (${c.why})`)
+  }
+  const clauses = [
+    ...(unread.length === 0 ? [] : [`${list(unread)} could not be read by this Igor`]),
+    ...(unstorable.length === 0 ? [] : [`${list(unstorable)} could not be published`]),
+  ]
+  return clauses.length === 0 ? undefined : clauses.join(', and ')
 }
 
 /** macOS takes composed and decomposed spellings, and by default both cases, for one name. */
@@ -573,8 +602,29 @@ const pathKey = (name: Buffer): string =>
 const isGone = (error: unknown): boolean =>
   ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')
 
-/** Whether nothing is at `path`. A path that cannot be looked up is not known to be gone. */
-const gone = (path: Buffer): Promise<boolean> => lstat(path).then(() => false, isGone)
+/**
+ * What is at `name` in `tree`. Where a directory above it is now a link, the answer is `gone`, as
+ * git also treats it: following that link could lead out of the tree.
+ */
+async function lookAt(tree: string, name: Buffer): Promise<Stats | 'gone' | 'unknown'> {
+  try {
+    for (let at = name.indexOf(SLASH); at !== -1; at = name.indexOf(SLASH, at + 1)) {
+      if ((await lstat(inside(tree, name.subarray(0, at)))).isSymbolicLink()) return 'gone'
+    }
+    return await lstat(inside(tree, name))
+  } catch (error) {
+    return isGone(error) ? 'gone' : 'unknown'
+  }
+}
+
+/** Whether `name` is a directory in `tree`, and not a link to one. */
+async function isDirectory(tree: string, name: Buffer): Promise<boolean> {
+  const at = await lookAt(tree, name)
+  return typeof at !== 'string' && at.isDirectory()
+}
+
+/** Whether this process may read the file at `path`. */
+const readable = (path: Buffer): Promise<boolean> => access(path, constants.R_OK).then(() => true, () => false)
 
 /**
  * Walks the directories under `tree`, itself included. A directory whose name `skip` accepts is
@@ -632,12 +682,328 @@ export async function removeTree(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true })
 }
 
+/** One entry of git's index. `stage` is 0, or 1 to 3 for one version of a path in conflict. */
+interface IndexEntry {
+  path: Buffer
+  mode: string
+  object: string
+  stage: number
+}
+
+/** The mode git gives a submodule. */
+const SUBMODULE = '160000'
+
+const SLASH = '/'.charCodeAt(0)
+
+/** Why a repository inside the tree stops the run. */
+const NESTED = 'a nested git repository'
+
+/** The key a name is looked up by. latin1 gives distinct bytes distinct keys. */
+const byBytes = (name: Buffer): string => name.toString('latin1')
+
+/** How long one git command may take over a clone once the worker has exited. */
+const GIT_LIMIT_MS = 600_000
+
+/**
+ * The largest file an artifact can carry. A request to the code host is one string, which must hold
+ * the file in base64. Base64 is a third longer than the bytes, and half the limit leaves room.
+ */
+const LARGEST = Math.floor(limits.MAX_STRING_LENGTH / 2)
+
+/** What decides how git reads a clone, as it was before the worker could write to the clone. */
+interface Received {
+  /** The commit to compare with, or empty in a repository that has none. */
+  head: string
+  /** The configuration in effect in the clone, as the text of a configuration file. */
+  config: string
+  /** `info/attributes` and `info/exclude`, where the clone has them from the machine's template directory. */
+  attributes: Buffer
+  exclude: Buffer
+}
+
+/**
+ * Settings Igor's git must not have:
+ * - a filter, a hook or `core.fsmonitor` is a program, and a relative path to one leads into the
+ *   tree, where the program is the worker's;
+ * - `core.worktree`, `core.bare` and `extensions.*` describe the clone's own git directory;
+ * - the files that an include names are already part of what `configOf` lists;
+ * - `core.safecrlf` can have git refuse a file whose line endings it could not convert back;
+ * - `core.ignoreStat` has git treat files as unchanged without looking at them.
+ */
+const NOT_TAKEN =
+  /^(?:filter\.|extensions\.|include\.|includeif\.|hook\.|core\.(?:fsmonitor|hookspath|worktree|bare|safecrlf|ignorestat)(?:\n|$))/
+
+/**
+ * The configuration git uses in `dir`, as the text of one file. This asks git instead of reading the
+ * files, because a setting can depend on where the repository is or which branch is checked out.
+ */
+async function configOf(dir: string): Promise<string> {
+  const quoted = (text: string) => `"${text.replace(/[\\"]/g, '\\$&').replaceAll('\n', '\\n')}"`
+  // Each entry is `<key>\n<value>`, or only the key where the file gives no value, which means true.
+  // Where `GIT_CONFIG` names a file, `git config` reads that file and no other. No other git
+  // command does.
+  const env = { ...process.env, GIT_CONFIG: undefined }
+  return nulSeparated(await runBytes('git', ['config', '--list', '--includes', '-z'], dir, env))
+    .map((entry) => entry.toString('latin1'))
+    // Git lists a key above the first section too, and uses none.
+    .filter((entry) => /^[^\n]+\./.test(entry) && !NOT_TAKEN.test(entry))
+    .map((entry) => {
+      const [key = '', ...value] = entry.split('\n')
+      // A key is `<section>.<name>` or `<section>.<subsection>.<name>`, and only a subsection can hold a dot.
+      const [first, last] = [key.indexOf('.'), key.lastIndexOf('.')]
+      const section = first === last ? key.slice(0, first) : `${key.slice(0, first)} ${quoted(key.slice(first + 1, last))}`
+      return `[${section}]\n\t${key.slice(last + 1)}${value.length === 0 ? '' : ` = ${quoted(value.join('\n'))}`}\n`
+    })
+    .join('')
+}
+
+/**
+ * Git over a clone that a worker could write to, in which nothing the worker wrote decides which
+ * program runs or which directory is read.
+ *
+ * **After the worker has exited, run git over its clone only through this.** The clone's `.git`
+ * is the worker's to write. Its configuration can name a program for git to run, as a filter, as
+ * `core.fsmonitor` or as a hook of any name, and no option turns all of them off. Its
+ * `core.worktree` can point git at a directory outside the clone, whose files staging would then
+ * publish.
+ *
+ * So each command runs in a git directory of Igor's own, made outside the clone once the worker
+ * has exited, with the settings the clone had before the worker ran, less those in `NOT_TAKEN`. It
+ * takes two things from the clone as it is now: a copy of the index, and the objects, which it only
+ * reads. What Igor stages goes into that copy, and the clone is left as the worker left it.
+ *
+ * The index is the worker's too. It is needed for what only it holds, such as a submodule the
+ * worker added, but nothing in it stands in for a file on disk (`reread`).
+ */
+class OwnGit {
+  private constructor(
+    private readonly tree: string,
+    private readonly dir: string,
+    /** The commit compared with, or empty in a repository that has none. */
+    readonly head: string,
+    private readonly limitMs: number,
+  ) {}
+
+  /** The paths, by `byBytes`, that the index holds and a sparse checkout keeps off the disk. */
+  private readonly offDisk = new Set<string>()
+
+  static async over(tree: string, received: Received, limitMs: number): Promise<OwnGit> {
+    const { head, config, attributes, exclude } = received
+    // Named as a tree is, so the startup sweep removes one that a crash left behind.
+    const dir = await mkdtemp(join(tmpdir(), TREE_PREFIX))
+    const git = new OwnGit(tree, dir, head, limitMs)
+    try {
+      const format = head.length === 64 ? 'sha256' : 'sha1'
+      await git.run(['init', '--quiet', '--bare', '--template=', `--object-format=${format}`], undefined, {
+        GIT_WORK_TREE: undefined,
+        // In the other format, `reftable`, git ignores the HEAD file written below.
+        GIT_DEFAULT_REF_FORMAT: 'files',
+      })
+      // Appended, so that the clone's settings win over what `git init` found of the file system.
+      await appendFile(join(dir, 'config'), config, 'latin1')
+      if (head !== '') await writeFile(join(dir, 'HEAD'), `${head}\n`)
+      await mkdir(join(dir, 'objects', 'info'), { recursive: true })
+      await writeFile(join(dir, 'objects', 'info', 'alternates'), `${join(tree, '.git', 'objects')}\n`)
+      await mkdir(join(dir, 'info'), { recursive: true })
+      await writeFile(join(dir, 'info', 'attributes'), attributes)
+      await writeFile(join(dir, 'info', 'exclude'), exclude)
+      await git.copyIndex()
+      await git.clearFlags()
+      return git
+    } catch (error) {
+      await git.close()
+      throw error
+    }
+  }
+
+  private async copyIndex(): Promise<void> {
+    const from = join(this.tree, '.git')
+    for (const name of await readdir(from)) {
+      // A split index keeps most of its entries in a second file beside it.
+      if (name !== 'index' && !name.startsWith('sharedindex.')) continue
+      const stats = await lstat(join(from, name))
+      // Opening a pipe the worker left there would wait for ever.
+      if (!stats.isFile()) throw new TreeError(`the clone's .git/${name} is not a file`)
+      await copyFile(join(from, name), join(this.dir, name))
+      // **Never let the copy look newer than the original.** Git takes a file to be unchanged,
+      // without reading it, where its size and times match its index entry and the file is older
+      // than the index. An edit made in the second the index was written can leave the size and
+      // times alone. With a newer time on the copy, git would not see that edit.
+      const seconds = Math.floor(stats.mtimeMs / 1000)
+      await utimes(join(this.dir, name), seconds, seconds)
+    }
+  }
+
+  /**
+   * Has git look at the files it was told not to. An index entry can carry a flag,
+   * `skip-worktree` or `assume-unchanged`, that has `status` report no change to the file.
+   *
+   * `skip-worktree` stays where the file is not on disk: `git sparse-checkout` sets it on the files
+   * it takes off the disk, which are not removals.
+   */
+  private async clearFlags(): Promise<void> {
+    const seen: Buffer[] = []
+    // Each record is `<tag> <path>`. The tag is `S` for `skip-worktree`, and in lower case for
+    // `assume-unchanged`.
+    for (const entry of nulSeparated(await this.run(['ls-files', '-v', '-z']))) {
+      const tag = entry.subarray(0, 1).toString('latin1')
+      if (!/[Sa-z]/.test(tag)) continue
+      const path = entry.subarray(2)
+      if (/s/i.test(tag) && (await lookAt(this.tree, path)) === 'gone') this.offDisk.add(byBytes(path))
+      else seen.push(path)
+    }
+    await this.reread(seen)
+  }
+
+  /** Whether the index alone holds `path`, in a sparse checkout, so that staging must leave it. */
+  holdsAlone(path: Buffer): boolean {
+    return this.offDisk.has(byBytes(path))
+  }
+
+  /**
+   * Has git take nothing from the index about these files but the mode and blob. An entry also
+   * holds the size and times of the file it was made from, and may hold `skip-worktree` or
+   * `assume-unchanged`. Where those say that the file is unchanged, staging leaves the entry as it
+   * is without reading the file.
+   */
+  private async reread(paths: readonly Buffer[]): Promise<void> {
+    if (paths.length === 0) return
+    const asked = new Set(paths.map(byBytes))
+    const entries = (await this.index()).filter((e) => e.stage === 0 && asked.has(byBytes(e.path)))
+    const lines = entries.flatMap((e) => [Buffer.from(`${e.mode} ${e.object} 0\t`), e.path, Buffer.from([0])])
+    await this.run(['update-index', '-z', '--index-info'], Buffer.concat(lines))
+  }
+
+  run(args: readonly string[], input?: Buffer, env: NodeJS.ProcessEnv = {}): Promise<Buffer> {
+    const own = {
+      ...process.env,
+      GIT_DIR: this.dir,
+      GIT_WORK_TREE: this.tree,
+      // The machine's settings are in this directory's own file, as the clone had them.
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_COUNT: undefined,
+      GIT_CONFIG_PARAMETERS: undefined,
+      ...env,
+    }
+    return runBytes('git', args, this.tree, own, input, this.limitMs)
+  }
+
+  /** Every entry of the index. A path in conflict has one for each version git holds of it. */
+  async index(): Promise<IndexEntry[]> {
+    // Each record is `<mode> <object> <stage>\t<path>`.
+    return nulSeparated(await this.run(['ls-files', '-s', '-z'])).map((entry) => {
+      const tab = entry.indexOf('\t')
+      const [mode, object, stage] = entry.subarray(0, tab).toString('latin1').split(' ')
+      return { path: entry.subarray(tab + 1), mode: mode!, object: object!, stage: Number(stage) }
+    })
+  }
+
+  /**
+   * Adds each path to the index as the working tree holds it, and returns the ones git refused,
+   * by `byBytes`.
+   *
+   * `update-index` and not `add`: `add` reads names as patterns, and runs git inside a submodule
+   * whose commit the index already names. `update-index` leaves out some paths and still exits 0,
+   * such as a submodule with no checkout, so check what the index holds afterwards.
+   */
+  async stage(paths: readonly Buffer[]): Promise<Set<string>> {
+    await this.reread(paths)
+    return this.add(paths)
+  }
+
+  private async add(paths: readonly Buffer[]): Promise<Set<string>> {
+    if (paths.length === 0) return new Set()
+    const input = Buffer.concat(paths.flatMap((path) => [path, Buffer.from([0])]))
+    try {
+      await this.run(['update-index', '--add', '--replace', '-z', '--stdin'], input)
+      return new Set()
+    } catch (error) {
+      if (error instanceof TimedOut) throw error
+      // One refused path fails the whole command and stages nothing, and the message naming it
+      // has no fixed form. So each half is tried apart, down to the paths that fail alone.
+      if (paths.length === 1) return new Set(paths.map(byBytes))
+      const middle = Math.ceil(paths.length / 2)
+      const first = await this.add(paths.slice(0, middle))
+      return new Set([...first, ...(await this.add(paths.slice(middle)))])
+    }
+  }
+
+  /** The bytes of each blob, leaving out one larger than an artifact can carry. */
+  async blobs(objects: readonly string[]): Promise<Map<string, Buffer>> {
+    const found = new Map<string, Buffer>()
+    if (objects.length === 0) return found
+    const ask = (how: string, of: readonly string[]) => this.run(['cat-file', how], Buffer.from(`${of.join('\n')}\n`))
+    // Each answer is `<object> blob <size>`, or `<object> missing`.
+    const sizes = (await ask('--batch-check', [...new Set(objects)])).toString('latin1').trimEnd().split('\n')
+    // Read in parts, because `indexOf` gives a wrong answer past 2 GB of one buffer.
+    const parts: string[][] = []
+    let room = 0
+    for (const answer of sizes) {
+      const [object, type, size] = answer.split(' ')
+      if (type !== 'blob') throw new TreeError(`git holds no blob ${object}`)
+      if (Number(size) > LARGEST) continue
+      if (parts.length === 0 || Number(size) > room) {
+        parts.push([])
+        room = LARGEST
+      }
+      parts.at(-1)!.push(object!)
+      room -= Number(size)
+    }
+    for (const part of parts) {
+      const out = await ask('--batch', part)
+      // Each answer is `<object> blob <size>\n<bytes>\n`.
+      for (let at = 0; at < out.length; ) {
+        const line = out.indexOf('\n', at)
+        const [object, , size] = out.subarray(at, line).toString('latin1').split(' ')
+        const end = line + 1 + Number(size)
+        found.set(object!, out.subarray(line + 1, end))
+        at = end + 1
+      }
+    }
+    return found
+  }
+
+  /**
+   * Whether a git repository of its own is at `path`, by git's own test. A repository with no
+   * commit counts. An empty directory named `.git`, or a file of that name that leads nowhere, makes none.
+   */
+  async isRepository(path: Buffer): Promise<boolean> {
+    // `spawn` cannot pass a name that is not text. Such a run never publishes, so the answer
+    // only decides how the path is listed.
+    if (named(path).rawName !== undefined || !(await isDirectory(this.tree, path))) return false
+    return this.run(['rev-parse', '--resolve-git-dir', `./${path.toString('utf8')}/.git`]).then(() => true, () => false)
+  }
+
+  /**
+   * Whether a repository with a commit is at `path`, as a checked-out submodule is. Asked by staging the path in an index that holds nothing else.
+   */
+  async holdsCommit(path: Buffer): Promise<boolean> {
+    const index = join(this.dir, 'one-path-index')
+    const input = Buffer.concat([path, Buffer.from([0])])
+    try {
+      await this.run(['update-index', '--add', '-z', '--stdin'], input, { GIT_INDEX_FILE: index })
+      return true
+    } catch {
+      return false
+    } finally {
+      await rm(index, { force: true })
+    }
+  }
+
+  close(): Promise<void> {
+    return rm(this.dir, { recursive: true, force: true })
+  }
+}
+
 /**
  * A `WorkingTree` over a local clone. Exported so `changes()` can be tested against a real
  * repository.
  */
 export class ClonedTree implements WorkingTree {
   private released = false
+  private cutFrom?: Promise<string>
+  private received?: Received
   /** Beside the clone rather than inside it, so no path in the repository can name it. */
   readonly outbox: string
 
@@ -647,18 +1013,50 @@ export class ClonedTree implements WorkingTree {
     outbox?: string,
     /** Authenticates the fetches `merge` makes; without it they use whatever git is configured with. */
     private readonly token?: GitToken,
+    private readonly gitLimitMs = GIT_LIMIT_MS,
   ) {
     this.outbox = outbox ?? `${path}${OUTBOX_SUFFIX}`
   }
 
+  async beforeWorker(): Promise<void> {
+    const info = (name: string) => readFile(join(this.path, '.git', 'info', name)).catch(() => Buffer.alloc(0))
+    this.received = {
+      head: await this.startedFrom(),
+      config: await configOf(this.path),
+      attributes: await info('attributes'),
+      exclude: await info('exclude'),
+    }
+  }
+
+  /** The commit this tree was cut from, or empty in a repository that has none. */
+  private startedFrom(): Promise<string> {
+    return this.head().catch(() => '')
+  }
+
   async changes(): Promise<ChangedFile[]> {
+    // With no `beforeWorker` call, nothing tells the clone's own settings from a worker's, so only
+    // the machine's apply.
+    const received = this.received ?? {
+      head: await this.startedFrom(),
+      config: await configOf(tmpdir()),
+      attributes: Buffer.alloc(0),
+      exclude: Buffer.alloc(0),
+    }
+    const git = await OwnGit.over(this.path, received, this.gitLimitMs)
+    try {
+      return await this.changesIn(git)
+    } finally {
+      await git.close()
+    }
+  }
+
+  private async changesIn(git: OwnGit): Promise<ChangedFile[]> {
     // Read from the tree, never from the worker's own account: a worker that reports a change it
     // did not make, or leaves out one it did, cannot mislead the artifact.
     //
     // `-uall`, so an untracked directory is listed file by file. Without it porcelain reports
-    // `?? openspec/` as one entry, reading that throws EISDIR, the catch below skips it, and
-    // every file the worker created in a new directory is silently lost. Spec deltas are new
-    // files in new directories.
+    // `?? openspec/` as one entry, and every file the worker created in a new directory would be
+    // lost. Spec deltas are new files in new directories.
     //
     // `--no-renames`, because rename detection folds two paths into one record and can lose
     // one: where a merge leaves a path unmerged and the worker deletes a similar one, the pair
@@ -666,14 +1064,17 @@ export class ClonedTree implements WorkingTree {
     // downstream can recover a path that was never read. Without detection the two arrive as a
     // removal and an addition, which is what the tree API takes anyway: it removes or adds a
     // path and has no notion of a move.
-    const status = await runBytes('git', [
-      '-C',
-      this.path,
+    //
+    // `--ignore-submodules=dirty`, because git otherwise runs `git status` inside each submodule,
+    // under whatever configuration the worker gave it. A submodule at another commit is still
+    // reported.
+    const status = await git.run([
       'status',
       '--porcelain',
       '-z',
       '-uall',
       '--no-renames',
+      '--ignore-submodules=dirty',
     ])
     const out: ChangedFile[] = []
 
@@ -699,98 +1100,123 @@ export class ClonedTree implements WorkingTree {
         ? [path]
         : [],
     )
-    const inHead = checkable.length === 0 ? new Set<string>() : await heldByHead(this.path, checkable)
+    const inHead = checkable.length === 0 || git.head === '' ? new Set<string>() : await heldByHead(git, checkable)
     const removable = (name: { rawName?: Buffer }, path: Buffer): boolean =>
       name.rawName !== undefined || inHead.has(path.toString('latin1'))
 
+    const submodules = (await git.index()).flatMap((e) => (e.mode === SUBMODULE ? [e.path] : []))
+    const isSubmodule = new Set(submodules.map(byBytes))
+
+    // Paths that stop the run whatever git reports of them, with the reason.
+    const stopped = new Map<string, { path: Buffer; why: string }>()
+    for (const path of submodules) {
+      if (await this.hasStrayFiles(git, path)) {
+        const why = 'a submodule that is not checked out, with files written into its directory'
+        stopped.set(byBytes(path), { path, why })
+      }
+    }
+
+    // What is at each other path, in the order git reports them: an entry already decided, or the
+    // kind of change, for a path to stage and then read from the index.
+    const found: { path: Buffer; entry: ChangedFile | 'added' | 'modified' }[] = []
     for (const { flags, path } of records) {
       const code = flags.trim()
-      if (path.length === 0) continue
+      if (path.length === 0 || stopped.has(byBytes(path))) continue
       // The name the artifact would publish under, and the bytes beside it where that name is
       // not the one on disk. Nothing is dropped here: the publishing path decides what to do
       // with a name that did not survive, and a run that never reaches it — a kill, a stop —
       // still owes an account of what changed.
       const name = named(path)
-      if (!UNMERGED.test(flags) && GONE.test(flags)) {
-        if (await this.isRepository(path)) {
-          out.push({ ...name, content: '', kind: 'unreadable' })
-          continue
-        }
-        if (!removable(name, path)) continue
-        out.push({ ...name, content: '', kind: 'deleted' })
+      const unreadable = (why?: string) =>
+        found.push({ path, entry: { ...name, content: '', kind: 'unreadable', ...(why === undefined ? {} : { why }) } })
+      const deleted = () => {
+        if (removable(name, path)) found.push({ path, entry: { ...name, content: '', kind: 'deleted' } })
+      }
+      const unmerged = UNMERGED.test(flags)
+      if (!unmerged && GONE.test(flags)) {
+        // Git reports a file it tracks as gone where a repository has taken its place, and says
+        // nothing of the repository.
+        if (await git.isRepository(path)) unreadable(NESTED)
+        else deleted()
         continue
       }
-      let content: string
-      let executable = false
-      try {
-        content = await readFile(inside(this.path, path), 'utf8')
-        executable = ((await stat(inside(this.path, path))).mode & 0o111) !== 0
-      } catch {
-        // A path still on disk, or one that cannot be looked up, is kept as unreadable, except
-        // the unmerged file that became a directory (below). Left out, it would be missing from
-        // the artifact with nobody told, and a rename to it would publish as the removal of the
-        // old path alone. A binary is not this case: `utf8`
-        // substitutes U+FFFD rather than throwing, so a binary is read as mojibake and published
-        // as text (`docs/architecture.md` §6.7.3 says why nothing stops that).
-        const replaced = UNMERGED.test(flags) && (await this.isNowDirectory(path))
-        if (!replaced && !(await gone(inside(this.path, path)))) {
-          out.push({ ...name, content: '', kind: 'unreadable' })
-          continue
-        }
-        // A path still unmerged and gone from disk, or now a directory there, is a deletion the
-        // worker made. A delete/modify conflict has no markers, so deleting the file is the only
-        // way a worker told not to run git can say "keep the deletion". If this left the path out,
-        // the resolution would keep the artifact's copy, and the file the base deleted would come
-        // back when the artifact merges.
-        //
-        // `DU` is why this needs the HEAD check too: the artifact branch deleted the path, so
-        // HEAD does not hold it, and the base's copy in the tree is what `conflictPrompt` invites
-        // the worker to remove.
-        if (UNMERGED.test(flags) && removable(name, path)) {
-          out.push({ ...name, content: '', kind: 'deleted' })
-        }
+      // With `-uall`, git reports a directory as one path only where it is a repository.
+      if (path.at(-1) === SLASH) {
+        unreadable(NESTED)
         continue
       }
-      out.push({
-        ...name,
-        content,
-        kind: code.includes('?') || code === 'A' ? 'added' : 'modified',
-        ...(executable ? { executable } : {}),
-      })
+      const at = await lookAt(this.path, path)
+      // A path still unmerged and gone from disk, or now a directory there, is a deletion the
+      // worker made. The files in such a directory are records of their own. A delete/modify conflict has no markers, so deleting the file is the only
+      // way a worker told not to run git can say "keep the deletion". If this left the path out,
+      // the resolution would keep the artifact's copy, and the file the base deleted would come
+      // back when the artifact merges.
+      //
+      // `deleted` checks HEAD first. Where the artifact branch deleted the path (`DU`), HEAD does
+      // not hold it, and the worker who removes the base's copy, as `conflictPrompt` invites it
+      // to, has changed nothing the artifact holds. The tree API would refuse the removal.
+      if (at === 'gone') {
+        if (unmerged) deleted()
+        else if (git.holdsAlone(path)) found.push({ path, entry: code === 'A' ? 'added' : 'modified' })
+      } else if (at === 'unknown') unreadable()
+      else if (at.isDirectory() && !isSubmodule.has(byBytes(path))) {
+        if (await git.isRepository(path)) unreadable(NESTED)
+        else if (unmerged) deleted()
+        else unreadable()
+      } else if (at.isFile() && !(await readable(inside(this.path, path)))) unreadable()
+      else if (!at.isFile() && !at.isSymbolicLink() && !at.isDirectory()) unreadable()
+      else found.push({ path, entry: code.includes('?') || code === 'A' ? 'added' : 'modified' })
     }
-    for (const directory of await this.closedDirectories()) {
+
+    const refused = await git.stage(
+      found.flatMap(({ path, entry }) => (typeof entry === 'string' && !git.holdsAlone(path) ? [path] : [])),
+    )
+    const staged = new Map((await git.index()).flatMap((e) => (e.stage === 0 ? [[byBytes(e.path), e] as const] : [])))
+    const storedAt = (path: Buffer) => (refused.has(byBytes(path)) ? undefined : staged.get(byBytes(path)))
+    const blobs = await git.blobs(
+      found.flatMap(({ path, entry }) => {
+        const stored = typeof entry === 'string' ? storedAt(path) : undefined
+        return stored === undefined || stored.mode === SUBMODULE ? [] : [stored.object]
+      }),
+    )
+    for (const { path, entry } of found) {
+      if (typeof entry !== 'string') {
+        out.push(entry)
+        continue
+      }
+      const name = named(path)
+      const stored = storedAt(path)
+      const bytes = stored === undefined || stored.mode === SUBMODULE ? Buffer.alloc(0) : blobs.get(stored.object)
+      if (bytes === undefined) out.push({ ...name, content: '', kind: 'unreadable', why: 'too large to send' })
+      else if (stored === undefined) out.push({ ...name, content: '', kind: 'unreadable', why: 'git refused to store it' })
+      else if (stored.mode === SUBMODULE) out.push({ ...name, kind: entry, submodule: stored.object })
+      else if (stored.mode === LINK) out.push({ ...name, kind: entry, link: bytes })
+      else {
+        out.push({
+          ...name,
+          content: contentOf(bytes),
+          kind: entry,
+          ...(stored.mode === '100755' ? { executable: true } : {}),
+        })
+      }
+    }
+    for (const { path, why } of stopped.values()) out.push({ ...named(path), content: '', kind: 'unreadable', why })
+    for (const directory of await this.closedDirectories(git)) {
       const name = named(Buffer.concat([directory, Buffer.from('/')]))
       out.push({ ...name, content: '', kind: 'unreadable' })
     }
     return out
   }
 
-  /** Every path git tracks, once for each side of one in conflict, and whether it is a submodule. */
-  private async index(): Promise<{ path: Buffer; submodule: boolean }[]> {
-    // Each entry is `<mode> <object> <stage>\t<path>`, and mode 160000 is a submodule.
-    const listed = await runBytes('git', ['-C', this.path, 'ls-files', '-s', '-z'])
-    return nulSeparated(listed).map((entry) => ({
-      path: entry.subarray(entry.indexOf('\t') + 1),
-      submodule: entry.subarray(0, 7).equals(Buffer.from('160000 ')),
-    }))
-  }
-
   /**
-   * Whether a separate git repository is at `path`. Where git tracks a file there, git reports
-   * the file as gone and can say nothing of the repository.
+   * Whether files are in a submodule's directory that is not a checkout of it. Git reports
+   * nothing about them, so only listing the directory finds them.
    */
-  private isRepository(path: Buffer): Promise<boolean> {
-    return lstat(inside(this.path, Buffer.concat([path, Buffer.from('/.git')]))).then(() => true, () => false)
-  }
-
-  /**
-   * Whether a directory is where git tracks a file. Git lists what is in it as paths of their
-   * own. A submodule or another repository is a directory too, and is not one of these.
-   */
-  private async isNowDirectory(path: Buffer): Promise<boolean> {
-    const at = await lstat(inside(this.path, path)).catch(() => undefined)
-    if (at?.isDirectory() !== true || (await this.isRepository(path))) return false
-    return !(await this.index()).some((entry) => entry.submodule && entry.path.equals(path))
+  private async hasStrayFiles(git: OwnGit, path: Buffer): Promise<boolean> {
+    if (!(await isDirectory(this.path, path))) return false
+    // One that cannot be listed is for `closedDirectories` to report.
+    const entries = await readdir(inside(this.path, path)).catch(() => [])
+    return entries.length > 0 && !(await git.holdsCommit(path))
   }
 
   /**
@@ -801,7 +1227,7 @@ export class ClonedTree implements WorkingTree {
    * Ignored directories are walked too, since one can hold a tracked file. The walk is cheap:
    * 0.12 s on macOS over 8,831 directories, most of them in `node_modules`.
    */
-  private async closedDirectories(): Promise<Buffer[]> {
+  private async closedDirectories(git: OwnGit): Promise<Buffer[]> {
     const found: Buffer[] = []
     await eachClosedDirectory(
       this.path,
@@ -817,7 +1243,8 @@ export class ClonedTree implements WorkingTree {
     // Every directory that holds a path git tracks, and the directory of every submodule.
     const tracked = new Set<string>()
     const submodules: string[] = []
-    for (const { path, submodule } of await this.index()) {
+    for (const { path, mode } of await git.index()) {
+      const submodule = mode === SUBMODULE
       const key = submodule ? `${pathKey(path)}/` : pathKey(path)
       if (submodule) submodules.push(key)
       for (let at = key.lastIndexOf('/'); at !== -1; at = key.lastIndexOf('/', at - 1)) tracked.add(key.slice(0, at))
@@ -832,24 +1259,23 @@ export class ClonedTree implements WorkingTree {
     // is ignored, and then every directory counts, as it does if the check fails.
     const asked = own.map((name) => inside('.', name))
     const input = Buffer.concat(asked.flatMap((name) => [name, Buffer.from([0])]))
-    const answer = await runBytes(
-      'git',
-      ['-C', this.path, 'check-ignore', '--no-index', '-z', '--stdin'],
-      undefined,
-      undefined,
-      input,
-    ).catch(() => Buffer.alloc(0))
+    const answer = await git
+      .run(['check-ignore', '--no-index', '-z', '--stdin'], input)
+      .catch(() => Buffer.alloc(0))
     const ignored = new Set(nulSeparated(answer).map((name) => name.toString('latin1')))
     return own.filter((name, i) => !ignored.has(asked[i]!.toString('latin1')) || tracked.has(pathKey(name)))
   }
 
   /**
-   * The clone's own commit, which stays the one it was cut from for the whole run: the worker
-   * edits the working tree and Igor publishes, and `merge` brings its side in without
-   * committing.
+   * The commit the clone was cut from. Nothing Igor does moves it: `merge` brings in the base
+   * branch without committing.
+   *
+   * It is read once, before the worker starts (`beforeWorker`), since a worker that can run git
+   * can move HEAD to a commit that only this clone holds.
    */
-  async head(): Promise<string> {
-    return (await run('git', ['-C', this.path, 'rev-parse', 'HEAD'])).trim()
+  head(): Promise<string> {
+    this.cutFrom ??= run('git', ['-C', this.path, 'rev-parse', '--verify', 'HEAD']).then((sha) => sha.trim())
+    return this.cutFrom
   }
 
   /**
@@ -917,6 +1343,8 @@ export class ClonedTree implements WorkingTree {
         '-z',
         '--no-renames',
         '--no-abbrev',
+        // Otherwise a submodule whose `.gitmodules` entry says `ignore = all` is left out.
+        '--ignore-submodules=dirty',
         mergeBase,
         to,
       ])

@@ -1644,6 +1644,7 @@ export async function execute(
     const asksAWorker = merge === undefined || merge.conflicts.length > 0
     let worker: WorkerOutput = {}
     try {
+      await tree.beforeWorker?.()
       if (asksAWorker) {
         const env = await workerEnv(options.seatToken, process.env, options.seat)
         credential = credentialFingerprint(env)
