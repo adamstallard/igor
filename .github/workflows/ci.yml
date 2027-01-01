@@ -7,14 +7,18 @@ on:
   # this to pull_request_target, which would let a run for a fork's pull request read this
   # repository's secrets.
   pull_request:
+  # release.yml runs these tests before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels the run on its previous commit. Each commit on main is a
-# group of its own, so a second merge never cancels the run on the first.
+# A new push to a pull request cancels the run on its previous commit. A run for
+# main or for a release is never cancelled: its group is named by the run's own ID. Naming the group
+# by commit would let a release cancel main's run, or the reverse: a release tags a commit of main,
+# so the two would share a group.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:

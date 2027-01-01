@@ -7,11 +7,13 @@
 # publisher on npm names the new one.
 #
 # Only `publish` may ask for that identity, and it installs nothing and runs none of the
-# repository's code. `package` builds what is published, a tarball with the dependencies inside it,
-# so it runs no dependency's install script: such a script could rewrite them. The tests need those
-# scripts, so they run in `test`. The jobs of a run share its artifacts, so code in `test` could
-# replace the tarball under the same name; `publish` therefore downloads it by the ID that
-# `package`'s upload got.
+# repository's code. `package` builds what is published, a tarball with the dependencies inside it.
+# A dependency's install script could rewrite the tarball, so `package` runs none until it has
+# uploaded the tarball; only then does it install the package, to try it out. The tests need the
+# install scripts, so they run in `test`, which is the workflow CI runs on every pull request, inside
+# a container. The jobs of a run share its artifacts, so code that escaped from that container could
+# replace the tarball under the same name. The replacement would have a new ID, so `publish`
+# downloads the tarball by the ID that `package`'s upload got.
 #
 # Two settings keep a writer from publishing: a ruleset lets only administrators push `v*` tags,
 # and the environment `npm` admits only `v*` tags, so a run from a branch never reaches npm.
@@ -26,25 +28,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26'
-      - run: npm ci
-      - run: npm run typecheck
-      # Tests that commit need a name and an email, and one test expects a new repository's branch to
-      # be `main`. Another expects git to refuse a checkout that another user owns. The runner's
-      # system-wide git config turns that refusal off, so git is told not to read it.
-      - name: Test
-        env:
-          GIT_CONFIG_NOSYSTEM: '1'
-        run: |
-          git config --global user.name igor-tests
-          git config --global user.email igor-tests@example.com
-          git config --global init.defaultBranch main
-          npm test
+    uses: ./.github/workflows/ci.yml
 
   package:
     runs-on: ubuntu-latest
@@ -66,18 +50,21 @@ jobs:
           fi
       - run: npm ci --ignore-scripts
       - run: npm run licences
-      - name: Pack, then run the package where no TypeScript tooling is installed
+      - name: Pack
         run: |
-          mkdir "$RUNNER_TEMP/packed" "$RUNNER_TEMP/installed"
+          mkdir "$RUNNER_TEMP/packed"
           npm pack --pack-destination "$RUNNER_TEMP/packed"
-          npm install --prefix "$RUNNER_TEMP/installed" "$RUNNER_TEMP"/packed/*.tgz
-          "$RUNNER_TEMP/installed/node_modules/.bin/igor" --help
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
           path: ${{ runner.temp }}/packed/*.tgz
           if-no-files-found: error
+      - name: Run the package where no TypeScript tooling is installed
+        run: |
+          mkdir "$RUNNER_TEMP/installed"
+          npm install --prefix "$RUNNER_TEMP/installed" "$RUNNER_TEMP"/packed/*.tgz
+          "$RUNNER_TEMP/installed/node_modules/.bin/igor" --help
 
   publish:
     needs: [test, package]

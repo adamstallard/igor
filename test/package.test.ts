@@ -177,64 +177,88 @@ describe('the licence check', () => {
 
 describe('the release workflow', () => {
   const text = read('.github/workflows/release.yml')
-  const workflow = parse(text) as {
-    on: unknown
-    permissions: unknown
-    jobs: Record<
-      string,
-      {
-        needs?: string[]
-        environment?: string
-        permissions?: unknown
-        'runs-on': string
-        outputs?: Record<string, string>
-        steps: { id?: string; uses?: string; run?: string; with?: Record<string, string> }[]
-      }
-    >
+  interface Job {
+    needs?: string[]
+    if?: string
+    environment?: string
+    permissions?: unknown
+    concurrency?: unknown
+    uses?: string
+    'runs-on'?: string
+    outputs?: Record<string, string>
+    steps?: { id?: string; uses?: string; run?: string; with?: Record<string, string> }[]
   }
-  const { test, package: pack, publish } = workflow.jobs as Required<typeof workflow.jobs>
+  interface Workflow {
+    on: Record<string, unknown>
+    permissions: unknown
+    concurrency?: unknown
+    jobs: Record<string, Job>
+  }
+  const workflow = parse(text) as Workflow
+  const ci = parse(read('.github/workflows/ci.yml')) as Workflow
+  const jobs = [...Object.values(workflow.jobs), ...Object.values(ci.jobs)]
+  const { test, package: pack, publish } = workflow.jobs as Record<string, Job | undefined>
   const runs = (job: typeof pack): string[] =>
     (job?.steps ?? []).flatMap((s) => (s.run === undefined ? [] : [s.run]))
 
   it('runs only for a pushed version tag, on hosted runners', () => {
     expect(workflow.on).toEqual({ push: { tags: ['v*'] } })
-    for (const job of Object.values(workflow.jobs)) expect(job['runs-on']).toBe('ubuntu-latest')
+    for (const job of jobs) {
+      if (job.uses === undefined) expect(['ubuntu-latest', 'ubuntu-24.04']).toContain(job['runs-on'])
+    }
   })
 
   it('gives npm’s identity only to the job that runs no code but npm’s', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' })
-    expect(test?.permissions).toBeUndefined()
-    expect(pack?.permissions).toBeUndefined()
+    expect(ci.permissions).toEqual({ contents: 'read' })
     expect(publish?.permissions).toEqual({ 'id-token': 'write' })
+    for (const job of jobs) if (job !== publish) expect(job.permissions).toBeUndefined()
     expect(publish?.environment).toBe('npm')
     expect(runs(publish)).toEqual(['npm publish ./*.tgz'])
   })
 
   it('publishes only what the tests and the licence check passed', () => {
     expect(publish?.needs).toEqual(['test', 'package'])
-    expect(runs(test).join('\n')).toContain('npm test')
+    expect(publish?.if).toBeUndefined()
+    expect(test?.uses).toBe('./.github/workflows/ci.yml')
+    expect(Object.keys(ci.on)).toContain('workflow_call')
+    expect(Object.values(ci.jobs).flatMap(runs).join('\n')).toContain('npm test')
     expect(runs(pack)).toContain('npm run licences')
   })
 
+  it('tests in a run that no other run cancels, nor is cancelled by', () => {
+    // A release is a tag push, which has no pull request number, so its group is named by its run ID.
+    // Named by commit instead, a release and main's run on the tagged commit would share a group.
+    expect(ci.concurrency).toEqual({
+      group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+      'cancel-in-progress': true,
+    })
+    expect(workflow.concurrency).toBeUndefined()
+    for (const job of jobs) expect(job.concurrency).toBeUndefined()
+  })
+
   it('publishes the artifact `package` uploaded, not one another job put in its place', () => {
-    const upload = pack?.steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'))
-    const download = publish?.steps.find((s) => s.uses?.startsWith('actions/download-artifact@'))
+    const upload = pack?.steps?.find((s) => s.uses?.startsWith('actions/upload-artifact@'))
+    const download = publish?.steps?.find((s) => s.uses?.startsWith('actions/download-artifact@'))
     expect(upload?.id).toBe('upload')
     expect(pack?.outputs).toEqual({ artifact: '${{ steps.upload.outputs.artifact-id }}' })
     expect(download?.with).toEqual({ 'artifact-ids': '${{ needs.package.outputs.artifact }}' })
   })
 
-  it('packs without running any dependency’s install script', () => {
-    // An install script could rewrite the dependencies the package carries.
+  it('packs and uploads before running any dependency’s install script', () => {
+    // An install script could rewrite the dependencies the package carries, or the tarball.
     const commands = runs(pack).join('\n')
     expect(commands).toContain('npm ci --ignore-scripts')
     expect(commands.match(/npm (ci|install|i)\b/g)).toEqual(['npm ci', 'npm install'])
-    expect(commands.indexOf('npm pack')).toBeLessThan(commands.indexOf('npm install'))
+    const step = (what: string): number =>
+      (pack?.steps ?? []).findIndex((s) => `${s.run ?? ''}${s.uses ?? ''}`.includes(what))
+    expect(step('npm pack')).toBeLessThan(step('actions/upload-artifact@'))
+    expect(step('actions/upload-artifact@')).toBeLessThan(step('npm install'))
   })
 
   it('stores no token, and pins every action to a commit', () => {
-    expect(text).not.toMatch(/secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN/)
-    for (const { uses } of Object.values(workflow.jobs).flatMap((j) => j.steps)) {
+    expect(text + JSON.stringify(ci)).not.toMatch(/secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN/)
+    for (const { uses } of jobs.flatMap((j) => j.steps ?? [])) {
       if (uses !== undefined) expect(uses).toMatch(/@[0-9a-f]{40}$/)
     }
   })

@@ -834,12 +834,15 @@ as a repository secret. Any writer can read one (*Options rejected*), so any wri
 `igor-agent`, which lenders run through `npx`.
 
 **Three jobs keep a dependency's code away from what is published.** An install script could
-rewrite the bundled dependencies, so `package`, which builds the tarball, runs none. The tests
-need those scripts, so they run in a job of their own, `test`. Only `publish` holds npm's OIDC
-identity, and it runs no code from the repository or its dependencies. The jobs of a run share its
-artifacts, so code in `test` could upload another tarball in place of the one `package` built.
-`publish` therefore downloads by the ID that `package`'s upload got. A replacement has a different
-ID, so the download fails: the download action's source says so, but no run has shown it.
+rewrite the bundled dependencies, so `package` runs none until it has built the tarball and uploaded
+it. The tests need those scripts, so they run in a job of their own, `test`, which calls CI's
+workflow, `.github/workflows/ci.yml`. A release therefore passes the same tests, in the same
+container, as a pull request. Only `publish` holds npm's OIDC identity, and it runs no code from the
+repository or its dependencies. The jobs of a run share its artifacts, so code that escaped from the
+test container could upload another tarball in place of the one `package` built. `publish` therefore
+downloads by the ID that `package`'s upload got. A replacement deletes the original and has a
+different ID, so nothing is left to download under the original's ID and the download fails: the
+download action's source says so, but no run has shown it.
 
 **The first version is published by hand**, since npm lets a package trust a workflow
 [only once the package exists](https://docs.npmjs.com/cli/v11/commands/npm-trust).
