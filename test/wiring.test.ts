@@ -42,6 +42,13 @@ vi.mock('../src/budget.js', async (actual) => ({
     })),
 }))
 
+// Recording a run first asks GitHub how visible the item's repository is, which would start `gh`. No
+// test here depends on the answer.
+vi.mock('../src/github.js', async (actual) => ({
+  ...(await actual<typeof import('../src/github.js')>()),
+  visibilityOf: async () => 'public' as const,
+}))
+
 const config = { destination: '/nowhere', experts: [], budget: { seats: [], pools: [] } } as unknown as Config
 const role = { name: 'generalist' } as unknown as Role
 const item = { id: 'github:o/r#7', repo: 'o/r', url: 'https://example.test/7' } as unknown as Candidate

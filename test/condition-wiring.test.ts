@@ -33,6 +33,13 @@ vi.mock('../src/budget.js', async (actual) => ({
     })),
 }))
 
+// One test below records a run with `record`, which first asks GitHub how visible the item's
+// repository is and would start `gh`. That test doesn't depend on the answer.
+vi.mock('../src/github.js', async (actual) => ({
+  ...(await actual<typeof import('../src/github.js')>()),
+  visibilityOf: async () => 'public' as const,
+}))
+
 const { wire } = await import('../src/wiring.js')
 const { credentialFingerprint, fingerprintToken } = await import('../src/budget.js')
 
