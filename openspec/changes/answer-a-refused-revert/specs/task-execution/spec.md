@@ -5,8 +5,9 @@
 Where a run refuses to publish a resolution because of a revert that no declaration covers, its
 handoff SHALL ask whether to undo the base's change to each path the resolution would revert,
 declared or not. The next worker on that conflict SHALL be given each path asked about that the
-merge still changes, with what the base holds for it now, and told to undo and declare each change
-that an answer marked in its prompt, as `item-comments` has it, agrees to undo.
+merge still changes, with its current base state, which a declaration has to name, and told to undo
+and declare each change that an answer marked in its prompt, as `item-comments` has it, agrees to
+undo.
 
 #### Scenario: A yes about a path the merge did not conflict on
 
@@ -29,11 +30,20 @@ that an answer marked in its prompt, as `item-comments` has it, agrees to undo.
 - **AND** where its resolution reverts both and declares only the one agreed to, nothing is
   published, and the new handoff asks about both
 
+#### Scenario: A yes about a file the branch renamed
+
+- **WHEN** the pull request's branch renamed a file, the merge brought the base's change into it, a
+  run refused a resolution that put the file back to the branch's version, and a marked answer
+  agrees to putting it back
+- **THEN** the next worker is given the file's new path, a copy of the file as the branch has it, and,
+  as its base state, the content that the merge gave the file, since the base has no file at that path
+
 #### Scenario: The base changed the path after the question
 
-- **WHEN** the base has changed a path since the handoff asked about it
-- **THEN** the next worker is given what the base holds now, and told that no answer covers that
-  path
+- **WHEN** a path's base state has changed since the handoff asked about it: the base changed the
+  file, or the pull request's branch renamed the file and has since changed it, which changes what
+  the merge makes of it
+- **THEN** the next worker is given the current base state, and told that no answer covers that path
 - **AND** where the base has since undone its own change, so that the next run's merge brings in no
   change to the path, the worker isn't given it
 

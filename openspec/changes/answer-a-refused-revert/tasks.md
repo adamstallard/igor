@@ -2,12 +2,16 @@
 
 Build this on the branch of [#292](https://github.com/adamstallard/igor/pull/292), which includes
 [#141](https://github.com/adamstallard/igor/pull/141) and
-[#290](https://github.com/adamstallard/igor/pull/290), and after
-[#120](https://github.com/adamstallard/igor/pull/120), whose code fits a list of paths into a comment.
+[#290](https://github.com/adamstallard/igor/pull/290). Build it after
+[#120](https://github.com/adamstallard/igor/pull/120), whose code fits a list of paths into a comment,
+and after [#125](https://github.com/adamstallard/igor/pull/125), which has the check for undeclared
+reverts also cover a file that the pull request's branch renamed. Here a path's *base state* is what a
+declaration of it has to name: the field `discards` of `Undone`, the type `undone()` returns for each
+revert it finds.
 
 - [ ] 1.1 Have `execute` return every revert the refused resolution would make, each with its path and
-      what the base holds. Include the declared ones: a new handoff unmarks the answers to the last one,
-      so a path agreed to before has to be asked about again.
+      base state. Include the declared ones: a prompt marks only the answers to the newest handoff, so a
+      path agreed to before has to be asked about again.
 - [ ] 1.2 Give `HandoffReason` a kind for a refused revert, which `composeHandoff` words as below. This
       wording replaces today's failure sentence, which lists the refused paths itself. The sentence
       saying how to restart the item follows as its own paragraph. In the sample, `acme/web#12` stands
@@ -32,17 +36,18 @@ Build this on the branch of [#292](https://github.com/adamstallard/igor/pull/292
       ```
 
 - [ ] 1.3 End that handoff with a hidden line, as #141 does for its question about a close. It holds the
-      pull request and, for each path asked about, the path and what the base held, as JSON in which
-      `<`, `>`, `&` and `@` are written `\u003c`, `\u003e`, `\u0026` and `\u0040`, so that
-      `notifyingNobody`, which alters each `@` in a handoff, changes nothing in it. Count the line
-      toward the host's limit.
+      pull request and, for each path asked about, the path and its base state, as JSON. Write `<` and
+      `>` in it as `\u003c` and `\u003e`, so that no path can end the hidden line. Write `&` and `@` as
+      `\u0026` and `\u0040`, because `notifyingNobody` alters each `@` in a handoff, and each HTML
+      entity for one. Count the line toward the host's limit.
 - [ ] 1.4 In `execute`, spread `nobodyToFix` into the result for a refused revert, as the result for
-      conflict markers does. `mentionLine` already handles a run that recorded a cure key. In
-      `graceful-handoff`, #292's scenario *A resolution that undoes a change on the base branch* says
-      that this handoff mentions the operator first. Add "and the run records no cure key" to its WHEN,
-      and make its THEN "the handoff mentions the operator only if they are an assignee or the creator".
-      Change the test in `test/loop.test.ts` that is tagged with it, and the comments that list which
-      causes set `nobodyToFixIgor`, the field that `nobodyToFix` holds.
+      conflict markers does. `mentionLine` already handles a run that recorded a cure key. The scenario
+      *A resolution that undoes a change on the base branch*, which #292 adds to `graceful-handoff`,
+      says that this handoff mentions the operator first. Change it in #292's delta spec or, once that
+      is archived, in the main spec: add "and the run records no cure key" to its WHEN, and make its
+      THEN "the handoff mentions the operator only if they are an assignee or the creator". Change the
+      test in `test/loop.test.ts` that is tagged with it, and the comments that list which causes set
+      `nobodyToFixIgor`, the field that `nobodyToFix` holds.
 
 ## 2. The next worker is told
 
@@ -50,11 +55,11 @@ Build this on the branch of [#292](https://github.com/adamstallard/igor/pull/292
       posted that handoff, the line names the pull request in conflict, and no later comment by that
       account holds such a line. Keep the paths nowhere else.
 - [ ] 2.2 Where that gives paths, have `conflictPrompt` add the text below, after the `<base-versions>`
-      block. For each path, give the blob id that the base holds now, or `deleted`, as `<base-versions>`
-      does. Leave out a path to which this run's merge brings no change from the base. Add
-      `(changed since the question)` where what the base holds now differs from what the hidden line
-      says it held. Write each path as a JSON string, with `<` and `>` as in 1.3. Put the base branch's
-      name for `main`. **Otherwise the wording is fixed:**
+      block. Leave out a path to which this run's merge brings no change from the base. For each other
+      path, give its current base state: `after` of this run's `BaseChange`, or `deleted` where the
+      `BaseChange` has no `after`. Add `(changed since the question)` where it differs from the one in
+      the hidden line. Write each path as a JSON string, with `<` and `>` as in 1.3. Replace `main` with
+      the base branch's name. **Otherwise the wording is fixed:**
 
       ```
       An earlier run on this conflict was refused, because its resolution would have undone what main did
@@ -94,10 +99,10 @@ Build this on the branch of [#292](https://github.com/adamstallard/igor/pull/292
 ## 3. Tests
 
 - [ ] 3.1 Test each scenario of the delta spec. For *A yes about a path the merge did not conflict on*,
-      check that the worker's prompt holds the path and what the base holds for it. For *Someone who
-      can't answer says yes*, check that the prompts with and without the comment differ only in that
-      comment. Also check that a path holding `@` and `&#64;` is read back exactly from a posted
-      handoff, since `notifyingNobody` alters both.
+      check that the worker's prompt holds the path and its base state. For *Someone who can't answer
+      says yes*, check that the prompts with and without the comment differ only in that comment. Also
+      check that a path holding `@` and `&#64;` is read back exactly from a posted handoff, since
+      `notifyingNobody` alters both.
 
 ## 4. Documentation
 
