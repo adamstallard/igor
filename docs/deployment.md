@@ -70,10 +70,13 @@ Three things, in this order. None can be automated, and the first two are the on
    walking up from there. Creating one is
    [Setting up a lore repository](../README.md#setting-up-a-lore-repository) in the README.
 
-And one thing about the repositories a role is pointed at: its work has to be text. A binary
-file a worker changes is published corrupted rather than dropped, and the diff gives no sign of
-it — [`architecture.md`](architecture.md) §6.7.3 has why that is tolerated and what would
-change it.
+A binary file that a worker changes is published byte for byte. Some repositories store files
+through a git filter, such as Git LFS or a filter that encrypts. There, a run whose worker
+creates or changes such a file publishes nothing and hands the item off. If this machine's git
+configuration defines the filter, the clone's checkout runs it, so the worker can read what it
+decrypts. Igor does not notice what a worker copies or moves from such a file into one that no
+filter covers, so keep a role away from a repository whose filter decrypts secrets on checkout.
+[`architecture.md`](architecture.md) §6.7.3 has why Igor runs no filter after the worker.
 
 ### Giving an Igor its GitHub App
 

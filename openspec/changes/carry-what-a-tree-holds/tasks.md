@@ -212,8 +212,10 @@
       the directory
 - [x] 6.7f A worker killed for a limit that left an `index.lock` in the clone: the recorded
       outcome names the paths it changed
-- [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
-      is the evidence the widening broke nothing
+- [x] 6.8 The existing tests over ordinary text files pass with the same assertions: that
+      suite is the evidence that carrying the other kinds broke nothing for text. One line of
+      `test/loop.test.ts` reads `content` with `?.`, because a changed path can now have none.
+      What it asserts is the same
 - [x] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
       change for a path the worker never touched, and the stored bytes, with LF line endings,
       for one it edited. `git status` shows nothing for the untouched paths although their
@@ -234,23 +236,25 @@
       what the filter produced: a file the worker left alone, whose modification time the test
       sets, does not stop the run and is not among the published files. One that a merge
       brought in is published as the base's stored blob
-- [ ] 6.12 Each of 6.1–6.7f and 6.9–6.11b mutation-checked. Each is also observed red before its
-      fix, except one that tests what `main` already does, as 6.5a and 6.6a may
+- [x] 6.12 Each of 6.1–6.7f and 6.9–6.11b mutation-checked. Each is also observed red before its
+      fix. The exception is a test of what `main` already does, as some in 6.5a and 6.6a are
 
 ## 7. Documentation
 
-- [ ] 7.1 `docs/architecture.md` §6.7.3 rewritten rather than deleted: the gap is retired, and what
-      it records about why reading as `utf8` produces a plausible wrong file is the clearest
+- [x] 7.1 `docs/architecture.md` §6.7.3 rewritten rather than deleted. Binaries are no longer
+      published corrupted, but what it records about why reading as `utf8` produces a plausible wrong file is the clearest
       statement of that hazard in the repository
-- [ ] 7.2 §8 item 12 removed from the same file's list of work agreed in principle, as done
-- [ ] 7.3 §6.7.2a, which describes how the tree is read, says what the read now carries
-- [ ] 7.4 Rewrite the other places that say a binary is published corrupted. Remove
+- [x] 7.2 Item 12 of `docs/architecture.md` §8, the list of work agreed in principle, removed,
+      since this change does that work
+- [x] 7.3 `docs/architecture.md` §6.7.2a, which describes how the tree is read, says which kinds of
+      path are read and which stop the publish
+- [x] 7.4 Rewrite the other places that say a binary is published corrupted. Remove
       `docs/architecture.md` §6.7.2b's false negative, where `undone()` misses a binary
       restored to the merge base because the corrupted content read from the binary never
       hashes to the base's blob: it no longer happens. Make README's *Point a role only at work
       that is text* and `docs/deployment.md`'s warning that a role's work has to be text say
       that a binary is carried byte for byte
-- [ ] 7.5 Make README and `docs/deployment.md` say what happens in a repository that stores
+- [x] 7.5 Make README and `docs/deployment.md` say what happens in a repository that stores
       files through a filter, such as Git LFS or a filter that encrypts: the Igor runs no
       filter, so a run whose worker created or changed such a file publishes nothing and hands
       the item off. Say too that the Igor does not notice filtered content that a worker copies
