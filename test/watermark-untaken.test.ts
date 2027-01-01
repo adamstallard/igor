@@ -9,6 +9,7 @@ import { tempDir } from './tmp.js'
 const stored = vi.hoisted(() => new Map<string, unknown>())
 vi.mock('../src/state.js', () => ({
   readState: async (_repo: string, path: string) => stored.get(path),
+  readStateForUpdate: async (_repo: string, path: string) => ({ value: stored.get(path) }),
   writeState: async (_repo: string, path: string, value: unknown) => {
     stored.set(path, value)
     return true
