@@ -128,7 +128,7 @@ user's sudoers line and the host.
   there, and its next cycle starts
 - **THEN** it takes no item, and its own output names `host-a` and the line that
   `igor-worker-dev` needs
-- **AND** it reads no items from the tracker and makes no model call, so the watermark does not move
+- **AND** it reads no items from the tracker and starts no triage, so the watermark does not move
   past an item it never took
 - **AND** it does not exit, and it opens no condition (`stuck-conditions`)
 
@@ -265,6 +265,8 @@ the worker user can read.
 
 - **WHEN** a script that signs a commit for the Igor reads the changed files
 - **THEN** it reads them from the Igor's own repository, never from the worker's tree
+- **AND** in the checkout the script runs in, a symbolic link the worker left is a plain file that
+  holds the link's target, so the script cannot follow it
 
 ### Requirement: serve and run make the same artifact
 
@@ -302,10 +304,10 @@ fail and publish nothing.
 
 ### Requirement: Changes are taken only once the worker's processes are gone
 
-Under `igor serve`, the Igor SHALL take changes from the worker's tree only after every model step
-started so far has exited and the worker user's remaining processes have been killed. The tree's
-commit and files as they were before the worker started SHALL be recorded in the Igor's memory,
-never in a file of the worker user's.
+Under `igor serve`, the Igor SHALL take changes from the worker's tree only after the worker and
+every later model step started so far have exited and the worker user's remaining processes have
+been killed. The tree's commit and files as they were before the worker started SHALL be recorded in
+the Igor's memory, never in a file of the worker user's.
 
 #### Scenario: A worker cannot change what its work is compared with
 
@@ -429,13 +431,28 @@ what failed.
 ### Requirement: A path the isolation check cannot find is a failure
 
 A path that the isolation check is given and that does not exist, as the service user sees it, SHALL
-be a failure, except a container engine's socket. Where the Igor is not told the path of a file to
-check, it SHALL report that file as not checked, never as passed.
+be a failure, because nothing shows who could read a file that is not there. A container engine's
+socket may be missing. Where the Igor is not told the path of a file to check, it SHALL report that
+file as not checked, never as passed.
 
 #### Scenario: A named credential path does not exist
 
 - **WHEN** a path the check is given, such as the one `GITHUB_APP_PRIVATE_KEY_FILE` names, does not exist
 - **THEN** the Igor refuses to start, naming that path
+
+#### Scenario: The seat key's file does not exist
+
+- **WHEN** `igor.config.yaml` names `seatKey: /etc/igor/seat-key.txt`, and no such file exists
+- **THEN** `igor serve` refuses to start, naming that path, even where no seat file holds a token encrypted to
+  that key
+
+#### Scenario: A seat key that the Igor cannot read stops no start
+
+- **WHEN** the file `seatKey` names exists, and neither the service user nor the worker user can read
+  it
+- **THEN** the isolation check passes that path and the start goes on, and the seats whose tokens that key
+  decrypts are out of use, as #171's
+  *A seat Igor cannot decrypt is unreadable and passed over* says
 
 #### Scenario: A host with no container engine
 
@@ -496,10 +513,10 @@ and `gh` the Igor runs, as itself or as the worker user, and of the directory it
 ### Requirement: The isolation check proves root and cloud metadata are out of reach
 
 The isolation check SHALL prove that the worker user is in none of the groups `docker`, `lxd`,
-`incus` and `disk`, may run nothing through `sudo`, can write no container engine's socket, and can
-schedule no `cron` or `at` job, which would run outside the unit's limits. It SHALL prove that the
-worker user gets no HTTP response from a *metadata address*, `169.254.169.254`, `fd00:ec2::254`,
-`fd20:ce::254` or `100.100.100.200`, directly or through the proxy the worker is given.
+`incus` and `disk`, may run nothing through `sudo`, and can write no container engine's socket. It
+SHALL prove that the worker user gets no HTTP response from a *metadata address*, `169.254.169.254`,
+`fd00:ec2::254`, `fd20:ce::254` or `100.100.100.200`, directly or through the proxy the worker is
+given.
 
 #### Scenario: The worker user can reach the cloud metadata endpoint
 
@@ -519,11 +536,28 @@ worker user gets no HTTP response from a *metadata address*, `169.254.169.254`, 
   command for it, or it can write the socket of Docker, Podman or containerd
 - **THEN** the Igor refuses to start, naming the group, the sudo right or the socket
 
+### Requirement: The isolation check proves nothing can start outside the unit
+
+The isolation check SHALL prove that the worker user can schedule no `cron` or `at` job. On a host
+that systemd runs, it SHALL also prove that the worker user's *user manager*, the unit
+`user@<uid>.service`, is masked and not running. Either one would run a worker's programs outside
+the Igor's unit, where the unit's own network block on metadata addresses does not apply.
+
 #### Scenario: The worker user can schedule a job
 
 - **WHEN** `crontab` or `at` is installed and accepts a job from the worker user
 - **THEN** the Igor refuses to start, naming the command
 - **AND** the job the check scheduled is removed
+
+#### Scenario: The worker user can start a user manager
+
+- **WHEN** `user@<uid>.service` of the worker user is not masked, or is running
+- **THEN** the Igor refuses to start, naming that unit
+
+#### Scenario: A host without systemd has no user manager
+
+- **WHEN** systemd does not run the host, as in the container image
+- **THEN** the part about the user manager passes
 
 ### Requirement: The isolation check proves the host can run a separate worker
 

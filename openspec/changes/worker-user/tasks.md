@@ -20,21 +20,25 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       - #82: it writes the unit's restart lines, which keep a start that exits 78 from being retried. This
         change's unit (8.2) has to keep them.
       - #140 and #228: each mentions a condition, or its `check` rows, that this change no longer has.
-      - #143: its unit has to set `StateDirectoryMode=0700` from the start, since no worker passes
-        through that directory. Three of its requirements mention a live `/usage` read "where one is
-        made", and one of them a reading of one model's limit. After 1.10 neither exists, so those
-        words have to go.
-      - #150: its rules for paths beneath a link and for hard links, which this change publishes, and
-        its mentions of *Every file read from the worker is a regular file with one link* and of the
-        worker's index copy.
+      - #143: its task for the state directory gives mode `0711` so that worker users can pass
+        through to their trees. No worker passes through it now, and 8.2 and 8.3 set `0700`. Four of
+        its requirements mention a live `/usage` read, and one of them also a reading of one model's
+        limit. Task 1.10 removes both, so each mention of either has to go.
+      - #150: its consistency read is a model step, so it runs as the worker user, which cannot
+        enter a directory the service user keeps. The throwaway copy it reads has to be on the
+        worker's side.
       - #153: its model steps start through 1.1, its signing scripts read only the Igor's own
         repository (2.4), and a file with several hard links no longer stops a run. It cites two
-        requirements that are gone: *Every file read from the worker is a regular file with one link*
-        and *The Igor stages only after its checks, and #153's trailers bind the last staging*.
+        requirements that are gone: *Every file read from the worker is a regular file with one
+        link* and *The Igor stages only after its checks, and #153's trailers bind the last
+        staging*. It also cites *An observation records how full a window was, and when it resets*,
+        which is now *An observation records a window's fullness and its reset*.
       - #171: it removes *The worker is given an explicit environment holding no credential but its
-        seat's*, which this change modifies, and adds it under another title. Its copy has to allow
-        a user name and password in a proxy URL, and *A worker gets a secret only through the Igor,
-        which registers it* has to cite the new title.
+        seat's*, which this change modifies, and adds it under another title. *A worker gets a
+        secret only through the Igor, which registers it*, a requirement of this change that cites
+        the old title, has to cite the new one. #171's `design.md` and its `docs/deployment.md`
+        treat a `seatKey` file that does not exist like one that Igor cannot read. They have to say
+        that `igor serve` refuses to start where the file does not exist (5.10).
       - #173: a run that fails because an operation as the worker user failed has to count toward
         its three failed runs in a row, like any other. Nothing has to be built to leave it out. A
         break of the sudoers line adds one such run, since its cycle ends and later cycles take no
@@ -127,11 +131,15 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       `changes` returns #137's list of changed paths, with the tree it staged as a pack. The Igor
       stores the pack through `git index-pack --strict`, and reads each path's content from its own
       repository.
-- [ ] 2.4 Each time #153 needs the change staged, the Igor takes the changes as 2.3 says and sets its
-      own index to the tree it got. The signing scripts run there with `GIT_DIR`, `GIT_INDEX_FILE`, and
-      `GIT_WORK_TREE` naming a checkout of that tree in the same `0700` directory. The checkout and the
-      scripts run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, so no filter that the
-      worker's `.gitattributes` names is defined. Test with `filter.lfs` in the global configuration.
+- [ ] 2.4 Each time #153 needs the change staged, the Igor takes the changes as 2.3 says and sets
+      its own index to the tree it got. The signing scripts run with `GIT_DIR` and `GIT_INDEX_FILE`
+      naming the Igor's repository for the run and its index, and `GIT_WORK_TREE` naming a checkout
+      of that tree in the same `0700` directory. Set `core.symlinks=false` in the Igor's repository
+      before the checkout, so that a link the worker left becomes a plain file holding its target.
+      Otherwise a script that opens the path could read the App's key. The checkout and the scripts
+      run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, so no filter that the
+      worker's `.gitattributes` names is defined. Test with `filter.lfs` in the global
+      configuration.
 - [ ] 2.5 Before each `changes`, each release and each reset of the worker's home, run the kill (4.1).
 - [ ] 2.6 The declaration is opened with `O_NOFOLLOW | O_NONBLOCK` and read only where `fstat` shows a
       regular file. Otherwise the run stops with (may be reworded):
@@ -158,16 +166,21 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 
 ## 5. The isolation check
 
-- [ ] 5.1 A new module runs the isolation check before `wire` in `serve`. It tests each path's
-      existence as the service user, and everything else through 1.1. To find a writable path in the
-      installation and `skills_dir`, it searches the whole directory. The metadata request is `GET
-      /` from `node`, with a 2-second limit for each address, directly and through the proxy. The
-      job check installs and removes a `crontab` entry, and an `at` job, where each command exists.
-      For the trace check, the Igor starts 1.1's program twice: once with an operation that waits,
-      and once with an operation that tries to open the first one's `/proc/<pid>/mem` for writing.
-      That open has to fail. Where any part of the isolation check fails, the Igor refuses to start
-      with one of these messages, and exits 78 (may be reworded, but each names what failed and what
-      to change, and none holds a proxy URL):
+- [ ] 5.1 A new module runs the isolation check before `wire` in `serve`. It tests as the service
+      user whether each path exists and whether the user manager is masked, and everything else
+      through 1.1. Only `ENOENT` and `ENOTDIR` mean that a path does not exist. After any other
+      error, the check goes on to test what the worker user can do with that path. To find a
+      writable path in the installation and `skills_dir`, it searches the whole directory. To test
+      that the worker user cannot reach a cloud's metadata endpoint, it sends `GET /` from `node`,
+      with a 2-second limit for each address, directly and through the proxy. The job check installs
+      and removes a `crontab` entry, and an `at` job, where each command exists. Where
+      `/run/systemd/system` exists, the service user runs `systemctl show -p LoadState,ActiveState
+      user@<uid>.service` for the worker user's id. It has to say `masked`, and `inactive` or
+      `failed`. For the trace check, the Igor starts 1.1's program twice: once with an operation
+      that waits, and once with an operation that tries to open the first one's `/proc/<pid>/mem`
+      for writing. That open has to fail. Where any part of the isolation check fails, the Igor
+      refuses to start with one of these messages, and exits 78 (may be reworded, but each names
+      what failed and what to change, and none holds a proxy URL):
 
       ```text
       this Igor's worker user "<worker>" <is not a user on this host | is root | is the user this Igor runs as>. A worker must run as a separate unprivileged user: docs/deployment.md, "A separate user for the worker".
@@ -180,6 +193,7 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       the worker user "<worker>" can reach <address>, the cloud metadata endpoint<, through the proxy in <variable>>, which hands any caller this host's cloud credentials. Block it: the unit's IPAddressDeny= line does on a host; for a container, block it on the host; a proxy must refuse it.
       the worker user "<worker>" <is in the <group> group | can write <path>, a container engine's socket | may run commands through sudo>, so it can act as root. Take that away, then restart.
       the worker user "<worker>" can schedule jobs with <crontab | at>, and a job outlives the run that made it. Add the user to <path of the deny file>, then restart.
+      the worker user "<worker>" can start a systemd user manager, whose programs run outside this Igor's unit and its limits. Run: sudo systemctl mask --now user@<uid>.service
       a process of the worker user "<worker>" can trace another, so a process that a worker left could take over the program with which Igor kills it. <Set kernel.yama.ptrace_scope to 1, as docs/deployment.md, "A separate user for the worker", shows | This host's kernel has no kernel.yama.ptrace_scope: run Igor's container image, or a kernel that has it>.
       the worker user "<worker>" has <path> in its home, and this Igor could not remove it. Remove it: every run starts with that home empty.
       ```
@@ -221,6 +235,15 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       ```text
       seatKey now names <path>, which <the worker user "<worker>" can read | does not exist>, so this Igor keeps the key it loaded at <time> and reads nothing from <path>.
       ```
+
+- [ ] 5.10 #171 reads the `seatKey` file in `wire`, after the isolation check, so `serve` refuses a
+      missing file before #171's code records a condition on any seat. This change edits two things
+      that #171 added: the test in `test/lore-read.test.ts` of *An unreadable key's report names the
+      key*, and the row for `the key at <path> could not be read` in the symptom table of
+      `docs/deployment.md`. Give the test a file that exists and cannot be read, in place of one
+      that does not exist. Make the row say only that the service user cannot read the file. Add a
+      row there for 5.1's `does not exist` line. Test both seat key scenarios of *A path the
+      isolation check cannot find is a failure*.
 
 ## 6. Measurements
 
@@ -293,13 +316,14 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 
 - [ ] 8.3 The container image and compose file, which is how a Mac runs `serve`:
       - `Dockerfile`, `runtime` stage: install `sudo` at a pinned version. For each role the compose
-        file runs, create `igor-worker-<role>` with a `0700` home at `/var/lib/igor-worker-<role>`, and
-        its sudoers line, naming `node`, the user the image runs Igor as. Create `/var/lib/igor`, owned
-        by `node`, mode `0700`.
-      - `deploy/docker-compose.yml`: mount the trees volume at `/var/lib/igor-worker-<role>` in place of
-        `/tmp`. `STATE_DIRECTORY` stays
-        `/var/lib/igor`, as #143 sets it. Say in the header comment that on a cloud host, the host must
-        block the metadata endpoint.
+        file runs, create `igor-worker-<role>` with a `0700` home at `/var/lib/igor-worker-<role>`,
+        and its sudoers line, naming `node`, the user the image runs Igor as. Change the mode of
+        `/var/lib/igor`, which #143 creates for `node`, from `0711` to `0700`, and its comment to
+        match.
+      - `deploy/docker-compose.yml`: mount each role's own trees volume at that role's
+        `/var/lib/igor-worker-<role>`. Today the volume is mounted at `/tmp`. `STATE_DIRECTORY`
+        stays `/var/lib/igor`, as #143 sets it. Say in the header comment that on a cloud host, the
+        host must block the metadata endpoint.
       - `Dockerfile`, `runtime` stage: copy `node` to `/usr/local/lib/igor/node-worker`, in a
         directory that only root can write, owned by root, mode `0711`, and set `IGOR_WORKER_NODE`
         to that path. No other process of the worker user can trace a program whose file that user
@@ -331,6 +355,8 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
         id "$u" >/dev/null 2>&1 || sudo useradd --system --create-home \
           --home-dir "/var/lib/$u" --shell /usr/sbin/nologin "$u"
         sudo chmod 700 "/var/lib/$u"
+        # Without this, a worker could run programs outside the Igor's unit, and its limits.
+        sudo systemctl mask --now "user@$(id -u "$u").service"
         # No cron.deny lets every user schedule jobs on Debian. No at.deny already lets none.
         for deny in /etc/cron.deny /etc/at.deny; do
           [ "$deny" = /etc/cron.deny ] || [ -e "$deny" ] || continue
@@ -397,7 +423,10 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 - [ ] 9.2 `docs/architecture.md` §6.7.2 and §6.7.2b: under `igor serve`, trees and outboxes are in
       the worker user's home, which Igor empties before each run. Under `igor serve` each tree is a
       clone of its own, since the worker may share no object store with the Igor, so the shared bare
-      clone with `git worktree add` is for `igor run` only.
+      clone with `git worktree add` is for `igor run` only. In §6.7.2, *Age is the only safe
+      signal*, which is about telling when a leftover tree can be deleted, holds only for `igor run`
+      and for the Igor's own directories. Under `igor serve`, one process of a role runs on a host,
+      so what an earlier run left goes before the next run, whatever its age.
 - [ ] 9.3 `docs/architecture.md`, in the *Still open* list that names *Per-model weekly windows*:
       take that item out of the list, and say beside the list only that Igor tracks no limit on one
       model, and does not read `usageScopes`, the field of a `rate_limit_event` that lists such

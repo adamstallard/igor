@@ -51,10 +51,14 @@
   Evidence: #143's *The state directory is found from the environment*, https://github.com/adamstallard/igor/blob/bb31ceb6/openspec/changes/read-seat-windows-from-the-stream/specs/seat-budget/spec.md#L700-L717
   Evidence: flock(2), by which a lock belongs to the open file and goes when its last descriptor is closed, https://man7.org/linux/man-pages/man2/flock.2.html
 - **Rationale: The isolation check proves root and cloud metadata are out of reach.**
-  A job scheduled with `cron` runs outside the unit, so the unit's block on the metadata endpoint does not cover it, and it can start after the run that made it has ended.
-  Evidence: systemd.resource-control(5), *IPAddressDeny=*, which covers the sockets of the unit's own processes, while the `cron` daemon runs the jobs, https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html
+  Each address checked is one where a cloud hands credentials to any program on the machine.
   Evidence: Google's page on VM metadata, which gives `fd20:ce::254` for a machine with IPv6 alone, https://docs.cloud.google.com/compute/docs/metadata/querying-metadata
   Evidence: Alibaba Cloud's page on instance metadata, which gives a role's credentials at `100.100.100.200`, https://www.alibabacloud.com/help/en/ecs/user-guide/attach-an-instance-ram-role-to-an-ecs-instance
+- **Rationale: The isolation check proves nothing can start outside the unit.**
+  A job scheduled with `cron` runs outside the unit, so the unit's block on the metadata endpoint does not cover it, and it can start after the run that made it has ended.
+  A user manager is the same kind of way out: where `polkit` is installed, any user can have systemd start one. The check only reads whether that unit is masked. That is enough, because systemd does not start a masked unit for anyone.
+  Evidence: on Debian 12, Debian 13 and Ubuntu 24.04 with `polkit`, a program in the worker user's own user manager reached an address the unit blocks, on 2027-01-01, until root masked the manager, https://github.com/adamstallard/igor/pull/175#issuecomment-8289425883
+  Evidence: systemd.resource-control(5), *IPAddressDeny=*, which covers the sockets of the unit's own processes, while the `cron` daemon runs the jobs, https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html
   Evidence: a user with no other rights could install a `crontab` on Debian 12 and 13 on 2027-01-01, until `/etc/cron.deny` named it, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
 - **Rationale: The isolation check proves Igor's program cannot be traced.**
   The check tries the trace, and does not only read `kernel.yama.ptrace_scope`, because Docker Desktop's kernel lacks that setting and can still be safe. There the container image runs Igor's program from a copy of `node` that the worker user can run but not read, which the kernel lets no other process of that user trace. Using such a copy on every host was turned down, because an operator would have to make it again after each update of `node`.
