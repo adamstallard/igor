@@ -3,10 +3,10 @@
 ### Requirement: A pull request says which commands the sandbox refused
 
 A worker's sandbox lets it run only the shell commands that its role's `commands` allows. Where the
-sandbox refused the worker a command, execution SHALL name it in one line of the pull request's body
-when it opens the pull request, because the worker's summary may leave the refusal out. That line
-SHALL stand before the summary, and after the line that links the pull request to the item the
-worker was given. Where nothing was refused, execution SHALL add no such line.
+sandbox refused the worker any command, the body of a pull request that the worker's run opens SHALL
+give, in one line, the number of different commands refused and list at most 10 of them, because the
+worker's summary may omit them. The line SHALL stand between the line linking the worker's item and
+the summary. If nothing was refused, there SHALL be no such line.
 
 #### Scenario: A refused command is named above the summary
 
@@ -40,9 +40,9 @@ requirement *Text is redacted before it is cut*.
 
 ### Requirement: The line counts different commands
 
-The line SHALL give the number of different commands that were refused. Commands that read the same
-once redacted and cut SHALL count as one and be listed once. The line SHALL list at most the first
-10, then say how many more there are.
+Commands that read the same once redacted and cut SHALL count as one and be listed once. Where more
+than 10 different commands were refused, the line SHALL list the 10 refused first and say how many
+more there are.
 
 #### Scenario: A command refused several times is counted once
 
@@ -52,4 +52,4 @@ once redacted and cut SHALL count as one and be listed once. The line SHALL list
 #### Scenario: A long list is cut
 
 - **WHEN** the sandbox refuses 14 different commands
-- **THEN** the line gives the count as 14, lists 10 of them, and says that there are 4 more
+- **THEN** the line gives the count as 14, lists the first 10, and says that there are 4 more

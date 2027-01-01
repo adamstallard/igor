@@ -9,5 +9,5 @@ refusal in the pull request only if the worker mentions it ([#181](https://githu
 
 ## What Changes
 
-- When Igor opens a pull request with a worker's changes, its body names the commands that the
-  sandbox refused that worker.
+- When Igor opens a pull request with a worker's changes and the sandbox refused that worker any
+  commands, the body says how many, and lists up to 10 of them.
