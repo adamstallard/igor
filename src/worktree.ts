@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, chmod, lstat, mkdir, mkdtemp, readdir, rm, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -458,6 +459,66 @@ export function quoteName(name: Buffer): string {
 export const showName = (file: Pick<ChangedFile, 'path' | 'rawName'>): string =>
   file.rawName === undefined ? file.path.replaceAll('\\', '\\\\') : quoteName(file.rawName)
 
+/** Whether a file system call failed because nothing is at the path any more. */
+const isGone = (error: unknown): boolean =>
+  ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')
+
+/**
+ * Walks the directories under `tree`, itself included. A directory whose name `skip` accepts is
+ * left out, with everything in it. Calls `closed` for each directory the walk reaches that this
+ * process cannot list or cannot enter, with its path on disk and its name relative to `tree`.
+ * Where `closed` answers true, it has opened the directory, and the walk goes into it.
+ *
+ * It never follows a symbolic link, `tree` included: a worker can leave one that leads out of
+ * the tree, and `removeTree` changes the mode of what this finds.
+ */
+async function eachClosedDirectory(
+  tree: string,
+  skip: (name: Buffer) => boolean,
+  closed: (path: Buffer, relative: Buffer) => Promise<boolean>,
+): Promise<void> {
+  const visit = async (relative: Buffer): Promise<Buffer[]> => {
+    const path = relative.length === 0 ? Buffer.from(tree) : inside(tree, relative)
+    const list = async () => {
+      await access(path, constants.R_OK | constants.X_OK)
+      return readdir(path, { withFileTypes: true, encoding: 'buffer' })
+    }
+    const entries = await list().catch(async (error: unknown) =>
+      !isGone(error) && (await closed(path, relative)) ? list().catch(() => []) : [],
+    )
+    return entries
+      .filter((entry) => entry.isDirectory() && !skip(entry.name))
+      .map((entry) => (relative.length === 0 ? entry.name : Buffer.concat([relative, Buffer.from('/'), entry.name])))
+  }
+  if (!(await lstat(tree).catch(() => undefined))?.isDirectory()) return
+  // One level at a time, so the directories of a level are checked side by side.
+  let level: Buffer[] = [Buffer.alloc(0)]
+  while (level.length > 0) level = (await Promise.all(level.map(visit))).flat()
+}
+
+/**
+ * Removes a directory the worker could write to. First gives this process access again to that
+ * directory and each one inside it, where it cannot list or enter them, because `rm` fails with
+ * `EACCES` on a closed directory that holds a file, and everything around it would stay on disk.
+ */
+export async function removeTree(path: string): Promise<void> {
+  await eachClosedDirectory(
+    path,
+    () => false,
+    async (dir) => {
+      try {
+        await chmod(dir, ((await lstat(dir)).mode & 0o7777) | 0o700)
+        return true
+      } catch {
+        // It stays closed, and the walk goes on to the others. If it holds a file, the `rm` below
+        // fails on it.
+        return false
+      }
+    },
+  )
+  await rm(path, { recursive: true, force: true })
+}
+
 /**
  * A `WorkingTree` over a local clone. Exported so `changes()` can be tested against a real
  * repository.
@@ -693,8 +754,8 @@ export class ClonedTree implements WorkingTree {
     // removing the tree first and stopping on its error strands the outbox, the half the
     // startup sweep is least likely to reach and the one holding this run's declaration.
     const outcomes = await Promise.allSettled([
-      rm(this.outbox, { recursive: true, force: true }),
-      rm(this.path, { recursive: true, force: true }),
+      removeTree(this.outbox),
+      removeTree(this.path),
     ])
     const failed = outcomes.find((outcome) => outcome.status === 'rejected')
     if (failed !== undefined) throw failed.reason
@@ -741,8 +802,8 @@ export class CloneProvider implements TreeProvider {
       // the first removal must not skip the second. Keep this in step with `release()`, which
       // removes the same two directories the same way.
       await Promise.allSettled([
-        rm(outbox, { recursive: true, force: true }),
-        rm(dir, { recursive: true, force: true }),
+        removeTree(outbox),
+        removeTree(dir),
       ])
       throw error
     }

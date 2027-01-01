@@ -38,10 +38,12 @@
       be valid UTF-8. Skip any directory named `.git`. Check a submodule's own directory, but
       do not go into it. Then drop those that git ignores, with `git check-ignore -z --stdin`,
       which does not report an ignored directory that holds a tracked file
-- [ ] 2.8 Before the Igor deletes the working tree, it gives itself access again to each
+- [x] 2.8 Before the Igor deletes the working tree, it gives itself access again to each
       directory it could not list or enter, by adding the owner's read, write and enter
       permissions. `fs.rm` with `recursive` and `force` fails with `EACCES` on such a directory
-      when it holds a file, and the working tree would stay on disk
+      when it holds a file, and the working tree would stay on disk. One such directory can
+      hold another, so go into each once it is open. Open ignored directories and `.git` too.
+      Do all this as well before the startup sweep deletes a working tree that a dead process left
 
 ## 3. Tests
 
