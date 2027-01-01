@@ -1232,6 +1232,33 @@ reading was taken.
 - **WHEN** a role's ceiling for the week is measured against a reading whose reset cannot be resolved
 - **THEN** the cost counted is that of the seven days before the reading was taken
 
+### Requirement: A cost that a crash zeroed is taken from an earlier result
+
+Claude Code may end a crashed worker's stream with a result whose cost and token counts are all zero.
+Where those are zero in a worker's last result, Igor SHALL record the run's cost and per-model usage from
+the last earlier result whose cost or token counts are above zero, because each result's figures are
+running totals. This is an exception to *The last result describes how a run ended*, in open
+pull request #189, which takes every field from the last result.
+
+#### Scenario: A zeroed last result keeps the cost an earlier one reported
+
+- **WHEN** a worker emits a result with a cost of $0.42, and then crashes, emitting a result that
+  states an error and has a cost and token counts of zero
+- **THEN** the run is recorded with a cost of $0.42 and the per-model usage of the first result
+- **AND** the run's stated error is the last result's
+
+### Requirement: An answered run is not recorded as free
+
+Where the model answered a worker, and no result of the worker reports a cost or token counts above
+zero, Igor SHALL record the run with no cost rather than a cost of 0, and with the number
+of the model's answers that Igor itself counted.
+
+#### Scenario: A run whose only cost is zeroed is recorded with no cost
+
+- **WHEN** the model has answered a worker, and the worker crashes, its only result having a cost and
+  token counts of zero
+- **THEN** the run's record holds no cost, and holds the number of the model's answers
+
 ### Requirement: A seat passed over as unread gets no call but a read of it
 
 No call SHALL be made on a seat for a role while the seat is passed over for that role for want of

@@ -7,7 +7,7 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, runReading, workerEnv, type ArrivedEvent, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  asStopped, complete, denialsFrom, execute, headlessClaude, mayPublish, runReading, workerEnv, type ArrivedEvent, type ExecuteOptions, type ExecutionResult, type RunSpend, type WorkerOutput,
 } from './execute.js'
 import { handOffFrom, noCapacity, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
@@ -353,7 +353,6 @@ async function claimAndRun(
 function standIn(reached: Reached, role: Role, detail: string): ExecutionResult | undefined {
   const { output, published, changed } = reached
   if (output === undefined && published === undefined) return undefined
-  const cost = output?.total_cost_usd
   const denials = denialsFrom(output?.permission_denials, role.name)
   // Here the worker returned, so it has an envelope, and the run ended in error unless that
   // envelope states success. `execute` applies the same test.
@@ -363,7 +362,8 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     changed: changed ?? [],
     refusals: [],
     transcript: typeof output?.result === 'string' ? output.result : '',
-    costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
+    costUsd: undefined,
+    ...reached.spend,
     ...(reading === undefined ? {} : { reading }),
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
@@ -371,7 +371,6 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     // With no worker output, as after a clean merge, the run ran no command, so it is marked
     // `workerless` exactly as `execute` marks such a run: it observed no condition.
     ...(output === undefined ? { workerless: true as const } : {}),
-    ...(reached.unanswered === true ? { unanswered: true as const } : {}),
     reason: detail,
   }
 }
@@ -387,8 +386,8 @@ interface Reached {
   output?: WorkerOutput
   /** The worker's last `rate_limit_event`, with when it arrived. */
   rateLimit?: ArrivedEvent
-  /** Whether the worker returned with the model never having answered it. */
-  unanswered?: boolean
+  /** What the worker's run spent, set when the worker returned. */
+  spend?: RunSpend
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
@@ -471,8 +470,8 @@ async function runClaimedItem(
     onChanges: (changed) => {
       reached.changed = changed
     },
-    onUnanswered: () => {
-      reached.unanswered = true
+    onSpend: (spend) => {
+      reached.spend = spend
     },
     // The whole verdict is kept, not just its status, because a stop the handler meets after a
     // throw needs a receipt naming who stopped it.
