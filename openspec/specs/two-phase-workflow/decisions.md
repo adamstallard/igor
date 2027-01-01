@@ -17,9 +17,9 @@
   Evidence: in `TwoPhase.tla`, TLC finds a second build with `MarkGivesPhase` off, and none with it on, [NoMarkGivesPhase.cfg](model/negative/NoMarkGivesPhase.cfg)
 - **Rationale: Which marked commits count.**
   A squash can drop a mark from the branch, and GitHub still shows the heads that a force push replaced.
-  Evidence: git's documentation of an interactive rebase says that the folded commit message leaves out the message of each commit marked `fixup`, [git-rebase](https://git-scm.com/docs/git-rebase#_interactive_mode)
+  Evidence: git's documentation of an interactive rebase says that the folded commit message leaves out the message of each commit marked `fixup`, [git-rebase](https://git-scm.com/docs/git-rebase#INTERACTIVE_MODE)
   Evidence: on 2026-12-24, the `HeadRefForcePushedEvent` of a public pull request named the head it replaced, and GitHub still answered for that commit, though no branch held it, [cli/cli#15337](https://github.com/cli/cli/pull/15337)
-- **Rationale: Only a review starts work on an open two-phase pull request.**
+- **Rationale: What starts work on an open two-phase pull request.**
   GitHub takes an approving review on a draft, so a role that may open only drafts can use the workflow.
   Evidence: on 2026-10-04, in a private repository, a person's `APPROVE` on an App's draft pull request returned `state: APPROVED`, and GraphQL then gave `isDraft: true` with `reviewDecision: APPROVED`; the trial was made for [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: An approval covers only the specification it was given on.**

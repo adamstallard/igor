@@ -16,8 +16,8 @@ model session compares the change with every other spec and open change, and rep
 
 A *two-phase run* SHALL be one of four runs, for a role whose effective `workflow` is `two-phase`: an
 item's *first run*, which opens its pull request, and the *catch-up*, *revision* and *phase two* that
-*Only a review starts work on an open two-phase pull request* defines. Every other run SHALL follow the
-rules for a one-phase role.
+*What starts work on an open two-phase pull request* defines. Every other run SHALL follow the rules for
+a one-phase role.
 
 #### Scenario: A clean merge of the base is no two-phase run
 
@@ -45,10 +45,10 @@ run's commits by the run's phase.
 ### Requirement: Phase one publishes a specification and nothing else
 
 An item's first run SHALL ask its worker for an OpenSpec change. Every run at phase one SHALL publish
-only changes on *The specification path*, and drop every other change the worker made. A rename counts
-as two changes, a removal and an addition. The pull request's body SHALL name each dropped path. This is
+only changes on *The specification path*, and drop every other change the worker made. Dropping them is
 an exception to `task-execution`'s *The artifact carries every change the worker made, including
-removals*.
+removals*. A rename counts as two changes, a removal and an addition. The pull request's body SHALL name
+each dropped path.
 
 #### Scenario: A code change at phase one is dropped and named
 
@@ -68,11 +68,21 @@ removals*.
 - **WHEN** the item or a review asks a phase-one worker to implement the change too, and it does
 - **THEN** the implementation is dropped
 
+### Requirement: An unreadable path stops a phase-one run
+
+Where the worker of a phase-one run leaves a path that the Igor cannot read, the run SHALL publish
+nothing, even where the path is off the specification path.
+
+#### Scenario: An unreadable file outside the specification path
+
+- **WHEN** a phase-one worker writes a change, and leaves a file under `src/` that the Igor cannot read
+- **THEN** nothing is pushed
+
 ### Requirement: A phase-one catch-up resolves only the specification
 
-The merge that a catch-up at phase one makes SHALL carry the base's own changes to every path. Where the
-branch and its base conflict on a path outside the specification path, the run SHALL publish nothing and
-hand the item off, naming that path.
+The merge that a catch-up at phase one makes SHALL carry the base's own changes to every path outside
+the specification path. Where the branch and its base conflict on a path outside the specification path,
+the run SHALL publish nothing and hand the item off, naming that path.
 
 #### Scenario: A catch-up's stray edit is dropped
 
@@ -95,6 +105,11 @@ repository's root. No other path SHALL belong to it.
 #### Scenario: A decision record is published at phase one
 
 - **WHEN** a phase-one worker writes a change and edits `openspec/specs/billing/decisions.md`
+- **THEN** the pull request carries both
+
+#### Scenario: A TLA+ model in the change's directory is published at phase one
+
+- **WHEN** a phase-one worker writes `openspec/changes/add-billing/model/Billing.tla` and its `.cfg` file
 - **THEN** the pull request carries both
 
 #### Scenario: A spec in force is not on the path
@@ -141,11 +156,11 @@ take out each closing keyword the code host honours, for any issue, and keep the
 - **WHEN** a phase-one item is titled "Fixes #12 for good"
 - **THEN** neither the pull request's title nor its commit message holds `Fixes #12`
 
-### Requirement: Paths and findings are shown as code
+### Requirement: Quoted text is shown as code
 
-Wherever a two-phase run or the loop names a path in a post, or quotes a consistency read's finding, it
-SHALL show the text as code. Nothing in the text SHALL end that code early, close an issue or notify
-anybody.
+Wherever a two-phase run or the loop puts a path, a consistency read's finding, a task's text or a
+command's output in a post, it SHALL show that text as code. Nothing in the text SHALL end that code
+early, close an issue or notify anybody.
 
 #### Scenario: A path that reads like a mention is shown as a path
 
@@ -179,9 +194,9 @@ one of those lines says `two`, and past phase one from then on. Nothing else SHA
 ### Requirement: Which marked commits count
 
 A commit SHALL count for *A mark in each commit gives the phase* even after a force push took it off the
-branch, and after the pull request merged. A marked commit that a merge of the base brought onto the
-branch SHALL NOT count. The loop SHALL take each `Igor-Phase` and `Igor-Answers` line out of any text by
-others that it puts in a commit message.
+branch, and after the pull request merged. A marked commit that the branch got from its base, when it
+was cut or later, SHALL NOT count. The loop SHALL take each `Igor-Phase` and `Igor-Answers` line out of
+any text by others that it puts in a commit message.
 
 #### Scenario: A squash does not undo the phase
 
@@ -200,6 +215,12 @@ others that it puts in a commit message.
   phase-one branch
 - **THEN** the pull request is still at phase one
 
+#### Scenario: A branch cut after an earlier build is at phase one
+
+- **WHEN** the base holds commits marked `Igor-Phase: two` from a merged pull request, and a first run
+  cuts its branch from that base
+- **THEN** its pull request is at phase one
+
 #### Scenario: A merged pull request keeps its marks
 
 - **WHEN** a two-phase pull request merges, so that its marked commits are on the base branch too
@@ -216,10 +237,10 @@ two-phase pull requests as it treats a one-phase run's.
   approves that pull request
 - **THEN** no phase two starts, and the item is skipped as work in flight
 
-### Requirement: Only a review starts work on an open two-phase pull request
+### Requirement: What starts work on an open two-phase pull request
 
-On an item whose two-phase pull request is open, a run SHALL start only for the first of these that
-holds:
+On an item whose two-phase pull request is open, the Igor SHALL start no work but the first of these that
+is due:
 - the branch conflicts with its base: a *catch-up*, whose worker resolves the conflict;
 - an actionable change request: a *revision*;
 - an actionable approval, at phase one: *phase two*.
@@ -237,7 +258,7 @@ start.
 
 - **WHEN** a person with write access comments "LGTM, go ahead", or mentions the Igor saying so, and
   submits no approving review
-- **THEN** no run starts
+- **THEN** the comment starts no catch-up, revision or phase two
 
 #### Scenario: A change request goes before an approval
 
@@ -314,8 +335,8 @@ of its parents gives the same tree.
 At phase one, where *An approval covers only the specification it was given on* keeps the approval of a
 person with write access from being actionable, the loop SHALL reply once on the pull request. The reply
 SHALL name the review, the commits or paths that are the reason, and the one step that starts the build.
-There SHALL be no reply where a run of the Igor's pushed after the approval, since that run asks for
-review again.
+There SHALL be no reply where a run is due, or where a run of the Igor's pushed after the approval,
+because a run asks for review again.
 
 #### Scenario: A specification with somebody's code on it is handed to a person
 
@@ -335,6 +356,12 @@ review again.
 - **WHEN** such an approval is given to a role whose `allow` lists `pr` alone
 - **THEN** the loop replies all the same
 
+#### Scenario: An approval beside a newer one gets no reply
+
+- **WHEN** one person approves, somebody pushes an edit to the specification, and another person with
+  write access approves the new head before the next cycle
+- **THEN** phase two starts, and the loop posts no reply about the first approval
+
 #### Scenario: An approval that a person's commit ended is answered
 
 - **WHEN** a person with write access approves, and somebody then pushes an edit to the specification
@@ -342,9 +369,16 @@ review again.
 
 ### Requirement: A change request stands until the Igor answers it
 
-A change request SHALL be actionable until a commit by this Igor's App on the pull request names it in a
-line `Igor-Answers: <review id>`. Each commit that a revision or phase two pushes SHALL carry one such
-line for each review the run was given. A catch-up's commit SHALL carry none.
+A change request SHALL be actionable until a commit by this Igor's App names it in a line `Igor-Answers:
+<review id>`. The commit SHALL count even after a force push took it off the branch. Each commit that a
+revision pushes SHALL carry one such line for each change request the run was given. No other commit
+SHALL carry one.
+
+#### Scenario: A squash does not reopen an answered change request
+
+- **WHEN** a revision answers a change request, and a person then squashes the branch into one commit
+  whose message lacks the line
+- **THEN** no second revision starts for it
 
 #### Scenario: A person's push does not lose a change request
 
@@ -440,7 +474,7 @@ item's run passes, except the lane's `age` and the skip for work in flight.
 ### Requirement: A review that the lane or an assignee holds back is answered
 
 Where the role's lane, or a person to whom the item is assigned, keeps an actionable review from
-starting its run, the loop SHALL reply once on the pull request. The reply SHALL name the review and the
+starting a run, the loop SHALL reply once on the pull request. The reply SHALL name the review and the
 cause, and say that handing the item to the Igor starts the run. On an item so handed over, neither
 SHALL hold the run back.
 
@@ -450,6 +484,12 @@ SHALL hold the run back.
   specification is then approved
 - **THEN** phase two does not start, and the loop replies, naming the missing label and saying that
   adding the Igor's own label starts the build
+
+#### Scenario: An approval on an issue assigned to a person
+
+- **WHEN** an issue is assigned to a person, and its specification is approved
+- **THEN** phase two does not start, and the loop replies, naming the assignee and saying that adding the
+  Igor's own label starts the build
 
 #### Scenario: A hand-over after the reply starts the run
 
@@ -550,11 +590,11 @@ request, as a draft where the role's `allow` lacks `pr`.
 
 ### Requirement: A run that cannot finish publishes nothing
 
-Where a step before the push other than the archive fails, gets no seat or is cut off, or the run may
-not push, the run SHALL push nothing and release its claim. The item SHALL NOT be deferred, so that a
-later run starts over: an exception to `work-triage`'s *An item handed back is not re-worked until
-something answers*. `work-claiming`'s *Three failed runs in a row hand the item back* decides when a
-person gets it.
+Where any step before the push, except the archive, fails, is refused by the budget gate or is cut off,
+or *A run pushes once, onto the head it started from* forbids the push, the run SHALL push nothing and
+release its claim. The item SHALL NOT be deferred, so that a later run starts over: an exception to
+`work-triage`'s *An item handed back is not re-worked until something answers*. `work-claiming`'s *Three
+failed runs in a row hand the item back* decides when a person gets it.
 
 #### Scenario: A read that gets no seat ends the run
 
@@ -754,11 +794,11 @@ whatever another capability says of the skills that `igor run` links.
 
 ### Requirement: The loop archives a change whose requirements are met
 
-In a run at phase two or later, the loop SHALL ask the worker, and the fix round's worker, to end by
-saying whether every requirement of the change is met. Where the last one asked says yes and every task
-is ticked, the loop SHALL, after the read, run `openspec archive` on each open change that the pull
-request adds or edits, and commit the result apart from the worker's work. The loop SHALL NOT judge the
-requirements itself.
+In phase two, and in each revision or catch-up past phase one, the loop SHALL ask the worker, and the
+fix round's worker, to end by saying whether every requirement of the change is met. Where the last one
+asked says yes and every task is ticked, the loop SHALL, after the run's last read of the open change,
+run `openspec archive` on each open change that the pull request adds or edits, and commit the result
+apart from the worker's work. The loop SHALL NOT judge the requirements itself.
 
 #### Scenario: A finished change is archived in its pull request
 
@@ -814,10 +854,12 @@ reply to the change requests it answers, request review, and release its claim.
 - **THEN** the title and body are rewritten before anyone is asked to review, and the claim is released
   last
 
-### Requirement: Phase two's title and body describe the implementation
+### Requirement: The title and body say what the pull request holds
 
-Phase two's title SHALL drop `SPEC: `. Its body SHALL describe both the implementation and the
-specification, and carry the adapter's linkage.
+Phase two, and each revision past phase one, SHALL write a title without `SPEC: ` and a body that
+describes both the implementation and the specification and carries the adapter's linkage, the reference
+that closes the item. A revision at phase one SHALL keep to *A phase-one pull request says it is a
+specification*.
 
 #### Scenario: Phase two's pull request describes the code and closes the issue
 
@@ -844,18 +886,17 @@ capability requires a run's body to say.
 ### Requirement: Whom a run asks to review
 
 A two-phase run SHALL ask each of the role's `reviewers`, and everyone else who has approved or
-requested changes on the pull request. It SHALL leave out a person without write access, and a person
-outside `reviewers` whose latest review is the approval that phase two answered.
+requested changes on the pull request. It SHALL leave out a person without write access.
 
 #### Scenario: An approver whose approval a revision ended is asked again
 
 - **WHEN** one person approved and another requested changes, and the revision pushes
 - **THEN** both are asked
 
-#### Scenario: Phase two does not ask the approver it answers
+#### Scenario: Phase two asks the person whose approval started it
 
-- **WHEN** a person who is not among `reviewers` approves, and phase two pushes
-- **THEN** the role's reviewers with write access are asked, and that person is not
+- **WHEN** a person who has write access and is not among `reviewers` approves, and phase two pushes
+- **THEN** that person is asked, and so is each of the role's reviewers who has write access
 
 ### Requirement: Each cycle corrects a title and body left from phase one
 
@@ -904,7 +945,7 @@ SHALL keep no record of it.
 For a reply to a review that starts no run, and for the two corrections each cycle makes, the loop SHALL
 take no claim and call no model. It SHALL read the pull request again just before each write. It SHALL
 make none while the pull request is not open, or while the item is closed, under a stop, held by another
-party or being worked by a run that the same process started.
+Igor or being worked by a run that the same process started.
 
 #### Scenario: A stop holds the corrections back
 

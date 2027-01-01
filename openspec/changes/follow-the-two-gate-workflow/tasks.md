@@ -6,7 +6,9 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 1.2 `igor run` and `igor serve` check at startup for spec-check's script, at
       `<skills_dir>/skills/spec-check/scripts/spec_check.py`, and for `openspec` 1.16.1 or later on the
       `PATH`. Once #174's code is on `main`, `<skills_dir>` is the directory that code
-      resolves. Otherwise it is `IGOR_SKILLS_DIR`, or `/opt/igor/skills` where that is unset. Where `igor run`
+      resolves. Otherwise it is `IGOR_SKILLS_DIR`, or `/opt/igor/skills` where that is unset. Where
+      the directory so chosen has no spec-check, `igor run` uses `~/.claude` instead, and `igor serve`
+      refuses to start the role. Where `igor run`
       assembles that directory from the person's own skills, as #174 has it, link `spec-check` into it for a
       two-phase role
 - [ ] 1.3 Install both in the image, where the `Dockerfile` #192 adds is on `main`, each at a pinned version
@@ -31,11 +33,12 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 3.1 `planCycle` in `src/loop.ts`: beside the catch-ups, and whatever the watermark, queue the run 2.4
       names, past the gates of *Work on an open two-phase pull request needs no triage*
 - [ ] 3.2 `src/deferred.ts`: an actionable review later than the handoff answers it
-- [ ] 3.3 `findDirected`: a hand-over from before the merge starts nothing. `inFlightNotice` in
+- [ ] 3.3 `findDirected`: a hand-over from before the item's two-phase pull request merged starts nothing, and
+      discovery skips the item too. `inFlightNotice` in
       `src/claiming.ts` says this for a two-phase pull request; the wording may change:
 
       ```text
-      **<Igor>** takes no new work on this until <ref> is merged or closed. After a merge, remove its label and add it again to hand this back.
+      **<Igor>** works on this issue in <ref>, and takes no other work on the issue until <ref> is merged or closed. After a merge, remove <Igor>'s label from the issue and add it again to give <Igor> more work on it.
       ```
 
       Where #141's code is on `main`, keep its sentence on what a close without merging does
@@ -49,7 +52,7 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 4.3 Commit messages end with the `Spec-check:`, `Igor-Answers:` and `Igor-Phase:` lines. Take those three
       keys out of any text by others
 - [ ] 4.4 Push all commits with one unforced ref update, after reading again that the pull request is open and
-      its head is unchanged
+      its head is unchanged.
       A first run takes the next free branch name through #141's code where that is on `main`, and otherwise
       adds `-2`, `-3` and so on to the name
 - [ ] 4.5 The opening block of a phase-one body:
@@ -69,8 +72,9 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       ```
 
       Both blocks sit between hidden marker comments, by which the next cycle finds them
-- [ ] 4.7 The reply of *An approval that cannot start the build is answered*. It ends with a hidden marker
-      holding the review's id, which later cycles look for. The wording may change:
+- [ ] 4.7 The reply of *An approval that cannot start the build is answered*. It ends with a hidden marker,
+      which later cycles look for, holding the review's id and the kind of reply. There are two
+      kinds: this one, and the lane's or assignee's below. The wording of both may change:
 
       ```text
       @<reviewer> This approval doesn't start the build, because <these commits landed after it: … | the branch was rewritten after it | the pull request also changes: …>. I build only what an approval covers. To start the build, <approve the pull request as it now stands | remove those paths and approve again>. Or push the implementation here yourself.
@@ -97,15 +101,19 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       End your final message with one line: `Requirements met: yes` if every requirement of the change is met, or `Requirements met: no: <which, and why>`. Tick each task in tasks.md that is done, and only those.
       ```
 
+      The prompt for phase one has no such last line. It says: "Put a TLA+ model in the change's own directory, as
+      `openspec/changes/<change>/model/<Name>.tla`. A model under `openspec/specs/` is not published." The
+      wording may change
 - [ ] 5.2 The read: spec-check's `consistency-read.md` as the brief, in a throwaway copy, with the other open
       pull requests saved as files outside it. `spec_check.py sign --read subagent` gives the trailer's value
 - [ ] 5.3 The fix round, and the second read. Each step gets an outbox of its own, empty at its start
 - [ ] 5.4 The archive, the script's check of the result, and the read it may make due
 - [ ] 5.5 Put each model step to the budget gate and record it as an invocation of its own, with one ceiling
       over them all
-- [ ] 5.6 A run that cannot finish writes a failed run row, which is what *Three failed runs in a row hand the
-      item back* counts. Where the budget ended the run after its worker finished, the row says
-      so, because that end counts too
+- [ ] 5.6 Every run that cannot finish writes a run row. Mark the row `failed: true`, as #173's rows are, unless
+      *Which failed runs do not count* exempts the run. That rule exempts a run that its budget ended. Mark such a run
+      `failed: true` all the same where its worker had finished, as *A budget spent after the worker counts as
+      a failure* says
 
 ## 6. Documentation
 
