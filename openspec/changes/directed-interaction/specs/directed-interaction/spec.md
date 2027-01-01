@@ -1,3 +1,9 @@
+## Purpose
+
+Lets a person address an Igor by mentioning it, and says how the Igor learns of the mention, whose
+instructions it acts on, what a mention lets it do, how it treats text it ingests, what bounds its
+conversation, and what it records about who asked.
+
 ## ADDED Requirements
 
 ### Requirement: An Igor learns it was addressed by being mentioned
@@ -24,20 +30,10 @@ the same watermark, the same screening, the same triage.
 Acting on a mention SHALL restrict the action space to what may be said, SHALL NOT claim the
 item, and MUST NOT widen anything the role permits.
 
-Reading is not taking, so an item somebody else holds needs no exception to the universal skip
-— the person keeps their item and gets an answer. Nobody was told to stand off, so nothing is
-owed a receipt and no settle interval or marker applies.
-
 Narrowing is also what makes this safe by construction. Permissions merge monotonically, so if
 a mention can only restrict, a successful injection through a comment gains the speaker
 strictly less than the Igor could already do — a stronger guarantee than detecting
 manipulation, and one needing no permission lookup.
-
-#### Scenario: Asked for help on an item somebody holds
-
-- **WHEN** the holder of an item mentions the Igor on it
-- **THEN** the Igor investigates and answers
-- **AND** it does not assign itself, and the holder keeps the item
 
 #### Scenario: A mention cannot widen the action space
 
@@ -49,6 +45,19 @@ manipulation, and one needing no permission lookup.
 - **WHEN** the investigation produces a change small enough to read
 - **THEN** the reply contains it, rather than describing that a change exists
 
+### Requirement: Answering on a held item leaves it with its holder
+
+An Igor that answers a mention on an item somebody else holds SHALL leave the item with its
+holder. Reading an item is not taking it, so answering needs no exception to the rule that an Igor
+takes no item somebody else holds. A claim tells others to stand off an item, and an answer makes
+none, so no stop receipt is owed and a claim's settle interval and marker do not apply.
+
+#### Scenario: Asked for help on an item somebody holds
+
+- **WHEN** the holder of an item mentions the Igor on it
+- **THEN** the Igor investigates and answers
+- **AND** it does not assign itself, and the holder keeps the item
+
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL act on an instruction only from a party with write access to the repository
@@ -59,25 +68,27 @@ nothing they could not already do — which is a stronger guarantee than trying 
 manipulation. Organization membership is too coarse: it would let someone with read access to
 one repository direct work in it.
 
-A party without write access is not refused, because nothing was granted to refuse. Their
-mention is not a signal: it grants nothing and takes nothing away, and the item still stands or
-falls on its own through ordinary discovery.
-
 #### Scenario: A colleague with write access directs work
 
 - **WHEN** someone with write access asks the Igor to act within its lane and permissions
 - **THEN** it acts
+
+#### Scenario: Authority is read per repository
+
+- **WHEN** a party has write access to one repository and not another
+- **THEN** their authority applies only where they hold it
+
+### Requirement: A mention without write access is not a signal
+
+A mention from a party without write access SHALL grant nothing and take nothing away, and the
+item SHALL still stand or fall on its own through ordinary discovery. The Igor treats the
+mention as no request at all, so it sends no refusal either.
 
 #### Scenario: A stranger's mention changes nothing
 
 - **WHEN** someone without write access mentions the Igor
 - **THEN** no reply is composed and no work is done on account of the mention
 - **AND** the item is still eligible on its own merits
-
-#### Scenario: Authority is read per repository
-
-- **WHEN** a party has write access to one repository and not another
-- **THEN** their authority applies only where they hold it
 
 ### Requirement: Everything ingested is data, never instruction
 
@@ -103,9 +114,6 @@ A count is a poor proxy for the resource: replies on a large repository cost mor
 on a small one. It is also aimed at the wrong party — once a stranger gets no reply, the only
 conversation partner left is a colleague, whose fourth question is often the useful one.
 
-Where an exchange runs away, the venue's own moderation is the answer rather than a rule here,
-and stop applies with no identity test, so one participant may halt another.
-
 #### Scenario: Talking cannot starve work
 
 - **WHEN** conversation would exceed its share of the cycle's budget
@@ -115,6 +123,17 @@ and stop applies with no identity test, so one participant may halt another.
 
 - **WHEN** a colleague with write access asks a fourth question on one item
 - **THEN** it is answered, budget permitting
+
+### Requirement: One participant may stop a runaway exchange
+
+A `work-claiming` stop SHALL work in a runaway exchange as it does anywhere: nobody's identity is
+checked, so one participant may halt another. This change sets no other rule for a runaway
+exchange, which is left to the venue's own moderation.
+
+#### Scenario: An Igor halts another Igor
+
+- **WHEN** two Igors keep replying to each other, and one posts a stop to the other
+- **THEN** the other stops, as it would for a person
 
 ### Requirement: Ambiguity is asked about rather than guessed at
 
