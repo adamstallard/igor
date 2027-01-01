@@ -902,6 +902,26 @@ SHALL say that a token pasted there must be revoked.
   be revoked
 - **AND** the token is not printed
 
+### Requirement: A refusal prints no Claude token and no control character from a seat file
+
+As an exception to every rule that a seat file's refusal names a value, the refusal SHALL hide any
+text in the value that begins `sk-ant-`, as a `claude setup-token` token does, and say to revoke
+that text if it is a token. It SHALL show control characters as escapes, so that no value can forge
+a line of output.
+
+#### Scenario: A token pasted as a role is not printed
+
+- **WHEN** `seats/bob.yaml` lists a token among its `roles`, and the operator runs `igor budget`
+- **THEN** the refusal names the file and says to revoke the hidden text if it is a token, and the
+  token is not printed
+
+#### Scenario: Control characters in a role's name are shown as escapes
+
+- **WHEN** `seats/bob.yaml` lists a role whose name holds a newline and a terminal escape, and no
+  role file has that name
+- **THEN** the refusal is one line, with both characters written out, the newline as `\u000a` for
+  example
+
 ### Requirement: A malformed seat file's condition quotes nothing from it
 
 The report of `seat:<id>:file` SHALL name the file and say it is malformed, quoting nothing else

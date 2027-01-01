@@ -119,6 +119,7 @@ describe('a seat file is refused, naming what is wrong', () => {
   })
 
   it.each([
+    // @scenario seat-budget: Control characters in a role's name are shown as escapes
     ['a role', 'bob.yaml', String.raw`roles: ["z\e[31m\nadam"]`],
     ['a key', 'bob.yaml', bob(String.raw`"z\e[31m\nadam": 1`)],
     ['a filename', 'z\u001b[31m\nadam.yaml', bob('')],
