@@ -563,8 +563,9 @@ SHALL start work on it.
 The run that *After a merge only a new hand-over starts work* lets start SHALL be a phase two where the
 base holds any of the item's changes, and otherwise a first run. That phase two SHALL take the merge as
 the approval, start from the base, ask its worker to finish all those changes as the base holds them,
-and open its own pull request. A hand-over through the holder field SHALL stand until the run's pull
-request opens, at either phase; one by `igor run --claim` starts one run.
+and open its own pull request. A hand-over through the holder field SHALL stand until a run opens its
+pull request or hands the item back deferred; a hand-over by `igor run --claim` ends with the one run it
+starts.
 
 #### Scenario: A merged specification is built
 
@@ -655,16 +656,24 @@ failed runs in a row hand the item back* decides when a person gets it.
 - **WHEN** the process dies while phase two's worker runs
 - **THEN** nothing is on the pull request, and a later cycle starts phase two again on the same approval
 
-### Requirement: A budget spent after the worker counts as a failure
+### Requirement: When a spent budget or a moved branch counts as a failure
 
-Where the budget ends a two-phase run after its worker finished, the run SHALL count as a failed run,
-because each new try pays for a whole worker again. This is an exception to `work-claiming`'s *Which
-failed runs do not count*.
+Where the budget ends a two-phase run after its worker finished, or the run pushes nothing because the
+pull request's head moved after its worker started, the run SHALL count as a failed run, because each
+new try pays for a whole worker again. This is an exception to `work-claiming`'s *What a failed run is*,
+by which only a refused claim or an error makes one, and to its *Which failed runs do not count*, which
+exempts a spent budget.
 
 #### Scenario: A read that never fits goes to a person
 
 - **WHEN** three of a role's runs of an item in a row each finish their worker and are then refused the
   consistency read by the budget gate
+- **THEN** the third hands the item back deferred
+
+#### Scenario: An item whose branch keeps moving goes to a person
+
+- **WHEN** three times in a row, a role's run of an item pushes nothing because a person pushed onto
+  the branch while the worker ran
 - **THEN** the third hands the item back deferred
 
 #### Scenario: A budget spent before the worker does not count

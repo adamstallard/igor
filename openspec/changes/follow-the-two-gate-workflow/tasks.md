@@ -36,9 +36,10 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 3.3 `findDirected`: a hand-over from before the item's two-phase pull request merged starts
       nothing, and discovery skips the item too. After a later hand-over, compare the changed paths of
       the item's merged pull requests with the base: a change directory still open there makes the run a
-      phase two. The Igor's claim message uses up other hand-overs, but not this later one, which only
-      the Igor's next pull request uses up. For an open two-phase pull request, `inFlightNotice` in
-      `src/claiming.ts` posts this text, whose wording may change:
+      phase two. The Igor's claim message uses up other hand-overs, but not this later one where it was
+      made by label, which only the Igor's next pull request, or its handing the item back deferred,
+      uses up. For an open two-phase pull request, `inFlightNotice` in `src/claiming.ts` posts this
+      text, whose wording may change:
 
       ```text
       **<Igor>** works on this issue in <ref>, and takes no other work on the issue until <ref> is merged or closed. After a merge, remove <Igor>'s label from the issue and add it again to give <Igor> more work on it.
@@ -120,10 +121,14 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 5.4 The archive, the script's check of the result, and the read it may make due
 - [ ] 5.5 Put each model step to the budget gate and record it as an invocation of its own, with one ceiling
       over them all
-- [ ] 5.6 Every run that cannot finish writes a run row. Mark the row `failed: true`, as #173's rows are, unless
-      *Which failed runs do not count* exempts the run. That rule exempts a run that its budget ended. Mark such a run
-      `failed: true` all the same where its worker had finished, as *A budget spent after the worker counts as
-      a failure* says
+- [ ] 5.6 Every run that cannot finish writes a run row. Mark the row `failed: true`, the mark by which
+      pull request #173 counts failed runs, unless *Which failed runs do not count* exempts the run. Two
+      kinds of run get the mark even though that rule or *What a failed run is* leaves them out, as
+      *When a spent budget or a moved branch counts as a failure* says: a run that was refused or cut
+      off by its budget after its worker had finished, and a run that pushed nothing because the pull
+      request's head moved after its worker started. A run's message on the item is normally made from
+      its error, and the second kind has none. Have its message say that the branch changed while it
+      worked, and that it published nothing
 
 ## 6. Documentation
 
