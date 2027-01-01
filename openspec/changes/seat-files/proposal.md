@@ -123,7 +123,7 @@ The specs of the changes named above archive before this one's. The code of #175
     only**. The only notice after a
     change lands comes from Igor, when it pulls the lore change (`lore-pull`, #208). *Rejected:* a push trigger
     as well, which would mention a lender twice for one change, and which GitHub does not start for a push made with a workflow's own `GITHUB_TOKEN`, though such a push is the very commit a push trigger was meant to catch.
-27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change's additions to it**, in section 8 of `tasks.md`. The rest of this change's code does not wait for #113's.
+27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change's additions to it**. Section 8 of `tasks.md` lists those additions. The rest of this change's code can be built without #113's, but #113 merges before this change does, because this change's docs and condition reports tell people to run `igor doctor`.
 28. **`igor seat add` takes `--lore <owner/repo>`, required outside a clone and inferred inside
     one**. It commits through the GitHub API, inside a clone or outside one, and opens the
     pull request with `gh`. Either way `gh` is required (decision 22).
@@ -657,7 +657,7 @@ it archives first.
 - Build order: this change's code is built on `read-seat-windows-from-the-stream` (#143), which contains
   `condition-backoff` (#101) and `probe-claim` (#228). Registering tokens for redaction waits for the
   code of `redact-state-branch` (#217), and the additions to `igor doctor` wait for the code of
-  `check-a-lore-repository` (#113). `worker-user` (#175) and then `pinned-skills` (#174) are built after this change (decision 11, and
+  `check-a-lore-repository` (#113), which also merges before this change (decision 27). The code of `worker-user` (#175), and then that of `pinned-skills` (#174), is built on top of this change's code (decision 11, and
   #174's decision 30). Build order and archive order differ for
   #175: it is built after this change but archives before it (design.md's *Context* says why). #174 archives after this change. Each change archives in its own commit (decision 82). Issue #272 gives the archive order. Between #143's archive and this change's, the specs in force still name `capacity_estimate`, a key #143 removes, in text that only this change replaces; Igor's code does not read the specs, so that affects no running code (decision 82). Once this change archives, no in-force requirement names `capacity_estimate` or the seat-file key `dedicated`, which decision 16 drops. The word
   "dedicated" survives only as plain English in two scenario titles of #143's: *A role reserve with

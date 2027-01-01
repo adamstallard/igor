@@ -22,6 +22,18 @@ Igor shells out rather than reimplementing, so four things must be on the path:
 The floor is 26 rather than something older because Igor resolves provider reset phrases with
 `Temporal`, which 26 is the first release to ship unflagged.
 
+**On a Linux server, first create the service's user and the directory for its credentials.**
+`deploy/igor.service` runs Igor as the user `igor`, and later steps store files in `/etc/igor`. The
+last command puts the example environment file there. Each later step says what to fill in. Run these
+commands from a clone of the [Igor repository](https://github.com/adamstallard/igor), which holds
+`deploy/`:
+
+```bash
+sudo useradd --create-home --user-group igor
+sudo install -d -o igor -g igor -m 0700 /etc/igor
+sudo install -o igor -g igor -m 0600 deploy/env.example /etc/igor/env
+```
+
 **"On the path" means the service's path, not your shell's.** A service inherits no shell
 profile, and systemd's default `PATH` doesn't include `~/.local/bin`, which is where `claude`'s
 native installer puts it for whoever ran the installer. `deploy/igor.service` sets
@@ -40,23 +52,23 @@ docs say apt, dnf and apk installs don't update themselves either.
 
 ## Before it can run
 
-Three things, in this order. None can be automated, and the first two are the ones people miss.
+Three things, in this order. None can be automated, and the last two are the ones people miss.
 
-1. **A GitHub App per role**, installed on the account that holds the repositories the role
-   works and its lore repository. Every `gh` and `git` call an Igor makes acts as that App.
+1. **A lore repository**, holding `igor.config.yaml` and `roles/`, checked out where the
+   service runs, because Igor finds its configuration by walking up from there. On a server run by
+   systemd that is `/srv/igor/lore`, the `WorkingDirectory` in `deploy/igor.service`. Creating one is
+   [Setting up a lore repository](../README.md#setting-up-a-lore-repository) in the README.
+
+2. **A GitHub App per role**, installed on the account that holds both the lore repository and the
+   repositories the role works on. Every `gh` and `git` call an Igor makes acts as that App.
    [Giving an Igor its GitHub App](#giving-an-igor-its-github-app) below has the steps.
 
-2. **A seat for each role.** A seat is a Claude subscription, declared by a file under `seats/` in
-   the lore repository. The file lists the roles the seat serves and says where its token is. Igor
-   never uses a stored Claude login, so a role that no seat file lists cannot run. For your first
-   seat, see [The first seat](#the-first-seat-for-an-organization-with-no-lenders). When somebody
-   lends you theirs, see [The server keypair](#the-server-keypair) and
-   [Taking in a seat](#taking-in-a-seat).
-
-3. **A lore repository**, holding `igor.config.yaml` and `roles/`, checked out where the
-   service runs — `WorkingDirectory` in the unit, because Igor finds its configuration by
-   walking up from there. Creating one is
-   [Setting up a lore repository](../README.md#setting-up-a-lore-repository) in the README.
+3. **At least one seat that serves each role.** One seat can serve several roles. A seat is a Claude
+   subscription, declared by a file under `seats/` in the lore repository. The file lists the roles
+   the seat serves and says where its token is. Igor never uses a stored Claude login, so a role
+   that no seat file lists cannot run. For your first seat, see [The first
+   seat](#the-first-seat-for-an-organization-with-no-lenders). When somebody lends you theirs, see
+   [The server keypair](#the-server-keypair) and [Taking in a seat](#taking-in-a-seat).
 
 And one thing about the repositories a role is pointed at: its work has to be text. A binary
 file a worker changes is published corrupted rather than dropped, and the diff gives no sign of
@@ -94,7 +106,8 @@ no server: minting a token and calling the API are outbound, and the Igor polls.
        GITHUB_APP_ID=<App ID>
        GITHUB_APP_PRIVATE_KEY_FILE=/etc/igor/<role>.pem
 
-   Start the Igor. If anything is missing or wrong, it refuses to start and names it.
+   Once the role also has a seat, start the Igor, as [systemd](#systemd) shows. If anything is
+   missing or wrong, the Igor refuses to start and names the problem.
 
 **The credentials come from that environment and nowhere else.** A person running an Igor from
 a shell exports the same three variables. `GITHUB_APP_PRIVATE_KEY`, holding the key itself,
@@ -125,7 +138,6 @@ Which seat pays for an Igor's model calls is separate from its App: [`seats.md`]
 
 ```bash
 sudo cp deploy/igor.service /etc/systemd/system/igor@.service
-sudo install -m 600 deploy/env.example /etc/igor/env   # then fill it in
 sudo systemctl enable --now igor@maintenance
 journalctl -u igor@maintenance -f
 ```
@@ -143,7 +155,6 @@ Make the pair once, on the server, as the service user. `age-keygen` comes with
 [age](https://github.com/FiloSottile/age):
 
 ```sh
-sudo install -d -o igor -g igor -m 0700 /etc/igor
 sudo -u igor age-keygen -o /etc/igor/seat-key.txt
 sudo chmod 0600 /etc/igor/seat-key.txt
 sudo -u igor age-keygen -y /etc/igor/seat-key.txt     # prints the public key
