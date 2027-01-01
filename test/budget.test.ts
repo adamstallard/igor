@@ -1559,8 +1559,10 @@ describe('a seat nothing can read live is judged on its readings and its line', 
     expect(c.seat?.id).toBe('adam')
   })
 
-  // The seat's usage cannot be read live. It is judged on its logged readings against its line, and is not passed over for being unreadable.
+  // The seat's credential has no subscription, so no live read gives its usage. The seat is neither
+  // taken to be unused nor passed over for that: it is judged on its logged readings against its line.
   // @scenario seat-budget: An unreadable seat is not treated as free
+  // @scenario seat-budget: A seat that answers without a window is judged on its readings
   it('does not pass a seat over on the unreadable ground alone', () => {
     const s = seat({ reserve: 0.25 })
     const c = choose(s, [sessionObs(), weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
@@ -1763,10 +1765,76 @@ describe('a seat nothing can read live is judged on its readings and its line', 
     expect(failed[0]?.error).toMatch(/usage failed/)
     expect(failed[0]?.unmeasured).toBeUndefined()
 
-    // A missing token leaves the seat to be judged on the log too, and marks it as having none.
+    // A missing token leaves the seat to be judged on the log, unlike the failed read above, and marks
+    // the seat as having no token.
     const noToken = await readAllSeats([seat({ id: 'no-token', reserve: 0, tokenEnv: 'NOPE' })], {}, async () => REAL)
     expect(noToken[0]?.error).toMatch(/is not set/)
     expect(noToken[0]).toMatchObject({ unmeasured: true, tokenless: true })
+  })
+
+  describe('a seat whose readings in the log are below its lines, where the live read fails', () => {
+    /** Seat `bad`, whose token comes from `source`, beside seat `good`, which is read live. `run` stands in
+     *  for the `/usage` call on `bad`. */
+    const readBad = async (source: Partial<Seat>, run: () => Promise<string>) => {
+      const { tokenEnv: _, ...bare } = seat({ id: 'bad', reserve: 0 })
+      const bad: Seat = { ...bare, ...source }
+      const good = seat({ id: 'good', reserve: 0, tokenEnv: 'GOOD' })
+      // The ambient login is a trap: were it used in place of a missing token, `bad` would get a reading
+      // and its test would fail.
+      const env = { CLAUDE_CODE_OAUTH_TOKEN: 'ambient', EMPTY: '', SET: 'tok', GOOD: 'good' }
+      const readings = await readAllSeats([bad, good], env, (e) => (e['CLAUDE_CODE_OAUTH_TOKEN'] === 'good' ? Promise.resolve(REAL) : run()))
+      return { readings, bounds: boundsForSeats([sessionObs({ seat: 'bad' }), weekObs('bad')], [], [bad, good], NOW) }
+    }
+    const cases: [string, Partial<Seat>, () => Promise<string>, RegExp, string][] = [
+      // @scenario seat-budget: A token source that cannot be read keeps its seat out
+      ['its ciphertext cannot be decrypted', { encryptedToken: 'C', held: () => { throw new Error('could not be decrypted') } }, async () => REAL, /could not be decrypted/, 'decrypt'],
+      // @scenario seat-budget: A live read that fails keeps its seat out
+      ['`/usage` fails with a token in hand', { tokenEnv: 'SET' }, async () => Promise.reject(new BudgetError('claude exited 1')), /claude exited 1/, 'credential'],
+    ]
+    it.each(cases)('is passed over and reported where %s, and the next seat is used', async (_, source, run, why, verdict) => {
+      const { readings, bounds } = await readBad(source, run)
+      const c = chooseFrom(readings, [], { name: 'triage' }, bounds, [], NOW)
+      expect(c.considered[0]).toMatchObject({ seat: 'bad', verdict })
+      expect(c.considered[0]?.why).toMatch(why)
+      expect(c.seat?.id).toBe('good')
+      expect(renderBudget(readings, bounds, [], [], NOW)).toMatch(/^bad +— +credential unreadable, so the seat is passed over/m)
+    })
+
+    // The live read is refused. The seat itself can still be chosen, on its logged readings.
+    // @scenario seat-budget: A missing token is refused, not substituted
+    it.each([['unset', 'NOPE', /NOPE, which is not set/], ['empty', 'EMPTY', /EMPTY, which is empty/]])(
+      'is reported and read with no other credential where its token variable is %s', async (_, tokenEnv, why) => {
+        const { readings, bounds } = await readBad({ tokenEnv }, async () => REAL)
+        expect(readings[0]?.usage).toBeUndefined()
+        expect(readings[0]?.error).toMatch(why)
+        expect(renderBudget(readings, bounds, [], [], NOW)).toMatch(why)
+        expect(chooseFrom(readings, [], { name: 'triage' }, bounds, [], NOW).seat?.id).toBe('good')
+        // The logged readings of `bad` are below its lines, so `bad` is chosen where no other seat serves the role.
+        expect(chooseFrom(readings.slice(0, 1), [], { name: 'triage' }, bounds, [], NOW).seat?.id).toBe('bad')
+      },
+    )
+  })
+
+  describe('a seat with no token', () => {
+    const chosen = (obs: Observation[], reserve = 0, role: { name: string; reserve?: number } = { name: 'triage' }) => {
+      const s = seat({ reserve })
+      return chooseFrom([{ seat: s, error: 'not set', unmeasured: true, tokenless: true }], [], role, boundsForSeats(obs, [], [s], NOW), [], NOW)
+    }
+
+    // @scenario seat-budget: A seat with no token is held at its line
+    it('is held at its line by a recorded reading', () => {
+      // An hour of the session's five is left, so a reserve of 0.5 puts its line at 1 − 0.5 × 0.2, or 90%.
+      expect(chosen([sessionObs({ percentUsed: 90 }), weekObs()], 0.5).considered[0]?.verdict).toBe('holding')
+      expect(chosen([sessionObs({ percentUsed: 89 }), weekObs()], 0.5).seat?.id).toBe('adam')
+    })
+
+    // Both the seat's reserve and the role's have to be 0.
+    // @scenario seat-budget: A seat with neither token nor reading needs a reserve of 0
+    it('with no reading is drawn on only where neither it nor the role declares a reserve', () => {
+      expect(chosen([]).seat?.id).toBe('adam')
+      expect(chosen([], 0.5).considered[0]?.verdict).toBe('unread')
+      expect(chosen([], 0, { name: 'triage', reserve: 0.3 }).considered[0]?.verdict).toBe('unread')
+    })
   })
 
   it('leaves a seat that could be read judged on its reading alone', () => {
