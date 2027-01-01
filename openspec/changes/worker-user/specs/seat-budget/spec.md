@@ -1,29 +1,27 @@
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: Limits Igor records but the loop does not enforce are still shown
 
-Where a recorded observation holds a limit that the loop does not act on, such as a limit on a seat's
-use of one model beside the limits on all its use, budget reporting SHALL show that figure. This
-covers no limit that an event reports only under `usageScopes`. Igor does not read those: the one
-limit seen there is for a model Igor does not run.
+**Reason**: The live `/usage` read was the only source that named a limit on one model, and this
+change removes it. Rows already in the log from that read
+carry a source that Igor, since #143, does not know, so it skips them. No such limit is left to show.
 
-#### Scenario: Per-model limit surfaced
-
-- **WHEN** a recorded observation holds a limit scoped to one model
-- **THEN** budget reporting includes it
-
-#### Scenario: A limit under usageScopes is not shown
-
-- **WHEN** a run's event lists a limit under `usageScopes` and nowhere else
-- **THEN** budget reporting does not include it
+**Migration**: None. `igor budget` shows each seat's session and week limits.
 
 ### Requirement: An observation records how full a window was, and when it resets
 
+**Reason**: It has a rule and a scenario for an observation of a limit on one model, and nothing makes such an
+observation any more. The rest stands unchanged in *An observation records a window's fullness and its reset*.
+
+**Migration**: None.
+
+## ADDED Requirements
+
+### Requirement: An observation records a window's fullness and its reset
+
 A capacity observation SHALL record the seat, the window, the fraction consumed, the instant it was
 taken, the instant the window resets, and its source: a `rate_limit_event` (`stream`), or a provider
-limit error that no `stream` row records (`limit`). The reset SHALL be
-recorded as an instant comparable with the present. A recorded observation that names a model SHALL
-count only toward that model's limit, never toward the limits on all use.
+limit error that no `stream` row records (`limit`). The reset SHALL be recorded as an absolute time, so that it can be compared with the present.
 
 #### Scenario: One record shape for every source
 
@@ -43,12 +41,6 @@ count only toward that model's limit, never toward the limits on all use.
 - **WHEN** a run's output stream carries a `rate_limit_event` reporting a window's fullness and
   reset
 - **THEN** an observation is recorded with that fullness, that reset, and source `stream`
-
-#### Scenario: A per-model window is recorded as one
-
-- **WHEN** the log holds an observation that names a model
-- **THEN** budget reporting names that model beside its figure
-- **AND** the seat is never passed over because of it
 
 #### Scenario: A reset that cannot be resolved is not invented
 

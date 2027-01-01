@@ -31,8 +31,7 @@
   Evidence: the four requirements, https://github.com/adamstallard/igor/blob/3a91f4cf/openspec/changes/worker-user/specs/stuck-conditions/spec.md
 - **Rationale: Each run starts with nothing an earlier run left.**
   Keeping the home from run to run was turned down, though it would save downloading caches again, because a worker could leave settings or a program there for a later one. Removing only a list of named files at each start was turned down too, because it misses whatever the list does not name.
-  The whole home goes, and not only the run's directory, because Node and Claude Code also load files from directories above the tree. Files in `/tmp` go too, because a worker can write there and the Igor reads some of it: a worker's `/tmp/.claude` makes the Igor refuse every seat probe.
-  Evidence: #143's record of `/tmp/.claude`, https://github.com/adamstallard/igor/blob/bb31ceb6/openspec/specs/seat-budget/decisions.md#L120-L123
+  The whole home goes, and not only the run's directory, because the tree is inside it, and Node and Claude Code also load files from the directories above a tree. Files in `/tmp` go too: a later worker's test that runs a script in a temporary directory would load modules from a `/tmp/node_modules` that an earlier worker left.
   Evidence: Claude Code 2.1.292 ran a worker's task with an empty `HOME` on 2026-10-07, https://github.com/adamstallard/igor/issues/163
   Evidence: Claude Code loaded skills from a directory above the working directory, with an empty `HOME`, https://github.com/adamstallard/igor/blob/5edf5272/openspec/changes/pinned-skills/design.md#L150-L154
   Evidence: Node.js, *Loading from node_modules folders*, which looks in every directory above the file that asks, https://nodejs.org/api/modules.html#loading-from-node_modules-folders
@@ -41,11 +40,16 @@
   Evidence: a tree holding links to a key file and to its directory was read as the worker user on 2027-01-01, and the key's content did not reach the Igor's repository, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
   Evidence: a check on a path can be out of date by the time the path is opened, CWE-367, https://cwe.mitre.org/data/definitions/367.html
 - **Rationale: What the worker's side hands over is checked before use.**
-  A process the worker left could hand over objects of its own making, and checking out a tree with an entry `..` writes outside the directory, while an entry `.git` writes into git's own files, where it can plant a hook.
+  A process of the worker user could hand over objects of its own making, such as a tree with an entry `..` or `.git`. Refusing them as they arrive means that nothing that later reads the Igor's repository has to guard against them.
   Evidence: `git index-pack --strict` refused trees with an entry `..`, `.git` or `a/b`, and a tree naming a missing object, on 2027-01-01, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
 - **Rationale: A kill reaches the worker's whole process tree.**
   A kill of the process group is not enough under `igor serve`, because Claude Code starts each command in a session of its own.
   Evidence: a kill of the group left `npm test` running and holding the tree on 2026-10-18, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L895-L903
+- **Rationale: One igor serve of a role runs on a host.**
+  The lock's path is fixed. A process started by hand does not have the unit's environment, so it looks for its state directory elsewhere. With the lock under `$STATE_DIRECTORY`, it would lock another file and start.
+  The lock is one the kernel holds, and not a file whose presence means *taken*, because a killed Igor would leave such a file behind and block the next start.
+  Evidence: #143's *The state directory is found from the environment*, https://github.com/adamstallard/igor/blob/bb31ceb6/openspec/changes/read-seat-windows-from-the-stream/specs/seat-budget/spec.md#L700-L717
+  Evidence: flock(2), by which a lock belongs to the open file and goes when its last descriptor is closed, https://man7.org/linux/man-pages/man2/flock.2.html
 - **Rationale: The isolation check proves root and cloud metadata are out of reach.**
   A job scheduled with `cron` runs outside the unit, so the unit's block on the metadata endpoint does not cover it, and it can start after the run that made it has ended.
   Evidence: systemd.resource-control(5), *IPAddressDeny=*, which covers the sockets of the unit's own processes, while the `cron` daemon runs the jobs, https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html

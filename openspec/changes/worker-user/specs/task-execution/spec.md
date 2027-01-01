@@ -66,12 +66,13 @@ because `sudo` can log both.
   starts a worker
 - **THEN** `sudo` refuses the command, and neither its log nor its mail to root holds the seat token
 
-### Requirement: A refused sudo fails the run
+### Requirement: A failed operation as the worker user fails the run
 
 Each time `sudo` starts Igor's program, that program SHALL first report to the Igor that it runs as
-the worker user. In a run that has not published, a start that gives no such report SHALL fail the
-run, and the Igor SHALL take nothing further from the worker's tree, even after a kill for a limit
-(an exception to *A limit does not destroy what the worker already produced*).
+the worker user. Where that report does not come, or something the program itself does fails, such
+as the kill, a run that has not published SHALL fail, publish nothing, and take nothing more from
+the worker's tree. That holds after a run's time or cost limit too, an exception to *A limit does
+not destroy what the worker already produced*.
 
 #### Scenario: A refused kill fails the run
 
@@ -79,21 +80,28 @@ run, and the Igor SHALL take nothing further from the worker's tree, even after 
   worker user's processes
 - **THEN** the run fails before the Igor takes anything from the tree
 
-#### Scenario: A worker that exits non-zero is no refusal
+#### Scenario: A refused kill for a limit fails the run
+
+- **WHEN** a worker that has reported its result is to be killed at its run's time limit, and `sudo` refuses the
+  kill
+- **THEN** the run fails and publishes nothing, though the worker's result came
+
+#### Scenario: A worker that exits non-zero is no failed operation
 
 - **WHEN** Igor's program reports, starts `claude`, and `claude` exits 1
 - **THEN** the Igor treats the exit as the worker's own, and the cycle goes on
 
-### Requirement: A refused sudo ends the cycle
+### Requirement: A failed operation as the worker user ends the cycle
 
-After a run that fails because Igor's program gave no report, the cycle SHALL take no other item,
-because each would fail the same way. The discovery watermark SHALL NOT pass an item that the cycle
-chose and did not take.
+After a run that fails as *A failed operation as the worker user fails the run* says, the cycle
+SHALL take no other item, because each would probably fail the same way. The watermark SHALL NOT
+pass an item left untaken for this cause, which adds to those *Watermarks reduce reconsideration
+without governing it* lists.
 
 #### Scenario: A sudoers line that breaks in mid-cycle
 
-- **WHEN** a cycle has three items to work, and the sudoers line is removed just before the run
-  of the first item starts anything as the worker user
+- **WHEN** a cycle has three items to work, and the sudoers line is removed just before the run of the
+  first item starts anything as the worker user
 - **THEN** that run fails, and the Igor gives the claim on its item back, as after any error before a
   worker starts
 - **AND** the cycle takes neither of the other two, and a later cycle reconsiders both
@@ -134,8 +142,8 @@ user's sudoers line and the host.
 The Igor SHALL take an operation that its own program carries out as the worker user, such as the
 kill, as done only when the program exits 0 within a time limit that Igor fixes for it, and never on
 what it prints, because a process the worker left runs as the same user, and can end the program or
-write to its output. With any other status a run that has not published SHALL fail and publish
-nothing. For a run that has published, the Igor SHALL log the failure and go on.
+write to its output. In any other case the operation has failed. Where the run has published, the
+Igor SHALL log the failure and go on.
 
 #### Scenario: A tree that cannot be removed does not undo the run
 
@@ -320,7 +328,9 @@ never in a file of the worker user's.
 
 Under `igor serve`, before each run, the Igor SHALL kill the worker user's processes, and remove
 everything in the worker user's home and that user's files in the shared temporary directories,
-because a file or a process that one worker left could act on the next.
+because a file or a process that one worker left could act on the next. A tree that a crash left
+goes then, whatever its age, an exception to *The abandoned-tree threshold derives from the worker's
+longest possible life*.
 
 #### Scenario: A later worker finds nothing of an earlier one's
 
@@ -330,7 +340,7 @@ because a file or a process that one worker left could act on the next.
 
 #### Scenario: A file in a temporary directory is removed
 
-- **WHEN** a worker leaves a directory `/tmp/.claude`, and the role's next run starts
+- **WHEN** a worker leaves a directory `/tmp/node_modules`, and the role's next run starts
 - **THEN** that directory is gone
 
 #### Scenario: What a crash left is removed
@@ -353,12 +363,13 @@ outbox and its system prompt file.
 #### Scenario: A later model step has the worker's home
 
 - **WHEN** a model step starts in a run's tree after the worker exits
-- **THEN** its `HOME` is the same directory that the run's worker had, with what the worker left there
+- **THEN** its `HOME` is the same directory that the run's worker had, with whatever the worker left there, except what #174 resets before each model step
 
 #### Scenario: A tree with a closed directory is removed
 
 - **WHEN** a worker leaves a directory in its tree with mode `0500`, holding a file
 - **THEN** releasing the tree removes it
+- **AND** the run's `HOME`, outbox and system prompt file are gone too
 
 #### Scenario: A command still running is killed before the release
 
@@ -379,6 +390,31 @@ included, has exited.
   the same `HOME`
 - **AND** the directory and the outbox are gone once the last of those calls has exited
 
+### Requirement: One igor serve of a role runs on a host
+
+Before it first starts a process as the worker user, `igor serve` SHALL take a lock on
+`/var/lib/igor/<role>.lock`, and SHALL hold it until it ends. Where another process holds the lock,
+the second SHALL exit with status 78 and name the role, because both would use one worker user. So
+the several processes that *An Igor holds exactly one role* allows for one role have to run on
+different hosts.
+
+#### Scenario: A second process of the role is refused
+
+- **WHEN** the unit `igor@dev` is running, and a person starts `igor serve dev` by hand on that host
+  as the service user
+- **THEN** the second process exits with status 78, naming `dev`
+- **AND** it has ended no process of `igor-worker-dev` and removed none of its files
+
+#### Scenario: A process that was killed leaves no lock
+
+- **WHEN** an `igor serve dev` is ended with `SIGKILL`, and another starts on that host
+- **THEN** the other takes the lock, and its start goes on
+
+#### Scenario: Another role's process is not refused
+
+- **WHEN** `igor serve dev` and `igor serve docs` start on one host
+- **THEN** each takes its own role's lock, and both run
+
 ### Requirement: Isolation is proved before any work is taken
 
 Before its first cycle, `igor serve` SHALL run the *isolation check*: everything the requirements
@@ -398,8 +434,7 @@ check, it SHALL report that file as not checked, never as passed.
 
 #### Scenario: A named credential path does not exist
 
-- **WHEN** a path the check is given, such as one `GITHUB_APP_PRIVATE_KEY_FILE` or `IGOR_ENV_FILES`
-  names, does not exist
+- **WHEN** a path the check is given, such as the one `GITHUB_APP_PRIVATE_KEY_FILE` names, does not exist
 - **THEN** the Igor refuses to start, naming that path
 
 #### Scenario: A host with no container engine
@@ -420,9 +455,9 @@ check, it SHALL report that file as not checked, never as passed.
 ### Requirement: The isolation check proves what the worker user cannot read
 
 The isolation check SHALL prove that the worker user cannot read the Igor's environment, the App's
-key, the key `seatKey` names, an environment file the unit loads, which `IGOR_ENV_FILES` lists, or a *canary*, a file the check makes
-that only the service user can read. It SHALL prove that the worker user cannot enter the Igor's
-home, its state directory, the lore checkout or a worktree of it.
+key, the key that #171's `seatKey` names, an environment file listed in `IGOR_ENV_FILES`, or a
+*canary*, a file the check makes that only the service user can read. It SHALL prove that the worker
+user cannot enter the Igor's home, its state directory, the lore checkout or a worktree of it.
 
 #### Scenario: The worker user can read a credential file
 
@@ -542,7 +577,7 @@ when that program is about to kill it.
 
 #### Scenario: Igor's container image passes on any kernel
 
-- **WHEN** #192's container image runs Igor's program from a copy of `node` that the worker user can
+- **WHEN** the container image runs Igor's program from a copy of `node` that the worker user can
   run but not read, on a kernel without the setting
 - **THEN** the kernel refuses the trace, and this part of the isolation check passes
 

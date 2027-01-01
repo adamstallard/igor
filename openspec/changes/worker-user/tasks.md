@@ -10,9 +10,9 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       naming each seat's only token source. Without #171, a lore commit could name the App's key as
       a seat's token, and a worker would be handed it. Where the code of any of the four has not
       merged, stop and ask the repository's owner. #171's tasks 8.4 and 8.4a are built with this
-      change. This change's own task 8.3 waits for #192. A scenario about code of an open change
-      that has not merged, such as #153's signing scripts, goes in
-      `openspec/spec-trace-baseline.txt`, and the change that brings the code takes it out.
+      change. A scenario about code of an open change that has not merged, such as #153's signing
+      scripts, goes in `openspec/spec-trace-baseline.txt`, which lists the scenarios that may lack a
+      test, and the change that brings the code takes it out.
 - [ ] 0.2 Search every open change for `#175` and `worker-user`, and check each title and each mechanism
       it takes from this change against these specs. For each that no longer fits and has not merged,
       check that an issue asks whoever builds the later of the two changes to fix it, and file one where
@@ -20,7 +20,10 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       - #82: it writes the unit's restart lines, which keep a start that exits 78 from being retried. This
         change's unit (8.2) has to keep them.
       - #140 and #228: each mentions a condition, or its `check` rows, that this change no longer has.
-      - #143: `StateDirectoryMode=0700` from the start, since no worker passes through that directory.
+      - #143: its unit has to set `StateDirectoryMode=0700` from the start, since no worker passes
+        through that directory. Three of its requirements mention a live `/usage` read "where one is
+        made", and one of them a reading of one model's limit. After 1.10 neither exists, so those
+        words have to go.
       - #150: its rules for paths beneath a link and for hard links, which this change publishes, and
         its mentions of *Every file read from the worker is a regular file with one link* and of the
         worker's index copy.
@@ -28,24 +31,33 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
         repository (2.4), and a file with several hard links no longer stops a run. It cites two
         requirements that are gone: *Every file read from the worker is a regular file with one link*
         and *The Igor stages only after its checks, and #153's trailers bind the last staging*.
-      - #171: its environment requirement names no `GIT_INDEX_FILE`.
-      - #173: a run that fails because `sudo` was refused counts toward its three failed runs in a
-        row, and needs no exclusion from that count. Such a run ends its cycle, and the next cycle
-        takes no item, so each break of the sudoers line adds one failed run.
+      - #171: it removes *The worker is given an explicit environment holding no credential but its
+        seat's*, which this change modifies, and adds it under another title. Its copy has to allow
+        a user name and password in a proxy URL, and *A worker gets a secret only through the Igor,
+        which registers it* has to cite the new title.
+      - #173: a run that fails because an operation as the worker user failed has to count toward
+        its three failed runs in a row, like any other. Nothing has to be built to leave it out. A
+        break of the sudoers line adds one such run, since its cycle ends and later cycles take no
+        item until the line is back.
       - #174: the isolation check covers `skills_dir` and the home template (5.1). Under `igor
         serve`, as under `igor run`, each run has a `HOME` of its own, so nothing in it lasts into a
         later run, and its requirement *A local worker's home is its worker user's, or its run's*
-        and scenario *The rest of the home persists* no longer hold between runs. Nothing here sets
-        `safe.directory`, and the worker's `.git` is its own. #174's reset of the home runs on the
-        worker's side, after the kill. A refused kill fails the run, as *A refused sudo fails the
-        run* says.
+        and scenarios *A worker user's home is its own* and *The rest of the home persists* no
+        longer hold between runs. The exceptions its `task-execution` delta makes for files a worker
+        leaves apply no more either. Where it relies on this change for a `safe.directory` setting
+        or a `.git` that the Igor owns, that has to go: the worker user owns its whole tree. #174's
+        reset of the home runs on the worker's side, after the kill. A refused kill fails the run,
+        as *A failed operation as the worker user fails the run* says.
       - #208: it brings its own token helper and its own rules for git calls in the lore checkout,
         where it cites a scenario of this change that is gone.
       - #216: its socket needs a directory that both users can enter, outside the worker user's home.
       - #242: one worker user per worker slot, in place of one per role. #242 puts the Igor in each
         slot user's group to reach its tree, which the Igor no longer does. Its task 6.12 lists
         requirements of this change to copy, and that list has to be made again from this change's
-        specs. There is no sudoers condition to copy. It also relies on this change to check that a
+        specs. There is no sudoers condition to copy. Its role lock, in a directory of the lore
+        checkout, does the same job on one host as this change's lock. Whoever builds the second
+        keeps #242's, which covers more, if it also stops two processes that run from different lore
+        checkouts of one host. Otherwise keep both. It also relies on this change to check that a
         role's name has at most 20 characters. This change has no such check, only a sentence in the
         docs.
 
@@ -60,14 +72,17 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       2.1's operations. What follows the line is the command's stdin. The program first prints a
       line naming its user. For a command the program reads the line of JSON on its stdin one byte
       at a time, so that what follows stays for the command, sets umask `077`, and replaces itself
-      through `process.execve`. Where the line naming its user does not come, a run that has not
-      published fails, and the cycle ends. An operation is done only when `sudo` exits 0, which
-      means the program did, within 30 seconds for the kill and the report, and 10 minutes for any
-      other. Past that limit the Igor closes the pipes and waits no longer, since it has no right to
-      signal `sudo`, which runs as root. Tests, with an injected runner: no seat token, proxy
-      password or prompt in `sudo`'s arguments or environment; the first line is not in the stream
-      the caller parses; a missing first line fails the run; a first line followed by exit 1 does
-      not; an operation that prints everything and is then killed fails the run.
+      through `process.execve`. Where the line naming its user does not come, or an operation fails,
+      a run that has not published fails, and its cycle ends. After publishing, log the failure and
+      go on. An operation is done only when `sudo` exits 0, which means the program did, within 30
+      seconds for the kill and for that first line, and 10 minutes for any other. Past that limit
+      the Igor closes the pipes and waits no longer, since it has no right to signal `sudo`, which
+      runs as root. Tests, with an injected runner: no seat token, proxy password or prompt in
+      `sudo`'s arguments or environment; the first line is not in the stream the caller parses; a
+      missing first line fails the run; a first line, then a `claude` that exits 1, does not; an
+      operation that prints everything and is then killed fails the run; a refused kill for a limit
+      fails it though the worker's result came; and each such failure ends the cycle, with the other
+      items reconsidered by a later one.
 - [ ] 1.2 Under `serve`, `claudeWorker` and every later model step start through 1.1, with the
       environment `workerEnv` builds and `HOME` replaced by the run's own (2.1). `<role>` is the
       argument `serve` was given. Under `run`, the spawn stays as it is.
@@ -84,11 +99,16 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       <variable> holds a proxy URL whose password is shorter than 8 characters. Igor cannot redact a secret that short, so it will not hand it to a worker. Use a password of at least 8 characters, or a proxy that authenticates by network address.
       ```
 
-- [ ] 1.10 Remove the live `/usage` read: `readUsage`, `runUsage`, `hasSubscription` and `parseUsage`
-      in `src/budget.ts`, their tests, and the paths of `chooseSeat`, `budgetGate` and `renderBudget`
-      that take a live reading. Remove also the check in #143's probe selection (its task 6.1) that
-      skips a seat naming no token, since #171's code refuses such a seat. Test that no `claude -p`
-      runs `/usage`.
+- [ ] 1.10 Remove the live `/usage` read: `readUsage`, `runUsage`, `hasSubscription` and
+      `parseUsage` in `src/budget.ts`, their tests, and the paths of `chooseSeat`, `budgetGate` and
+      `renderBudget` that take a live reading. With it goes every trace of a limit on one model:
+      `perModel` and its lines in `igor budget`, `model` in `Observation`, the code that skips a row
+      naming a model (only `/usage` rows name one, and their source is unknown by then, so they stay
+      skipped), and the comments on them in `src/capacity.ts`, `src/budget.ts` and `src/execute.ts`.
+      Delete the tests tagged with *Per-model limit surfaced* and *A per-model window is recorded as
+      one*, and any line for either in `openspec/spec-trace-baseline.txt`. Remove also the check in
+      #143's probe selection (its task 6.1) that skips a seat naming no token, since #171's code
+      refuses such a seat. Test that no `claude -p` runs `/usage`.
 
 ## 2. The tree on the worker's side
 
@@ -184,6 +204,17 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       this Igor cannot start a process as "<worker>" on <host> (sudo said: <first line of its stderr>), so it takes no work. Put this line back in /etc/sudoers.d/igor: <igor-user> ALL=(<worker>) NOPASSWD: ALL
       ```
 
+- [ ] 5.5 In `serve`, before anything starts through 1.1, open `/var/lib/igor/<role>.lock` and run
+      `flock -n 3` with that file as its descriptor 3. The lock belongs to the open file, which
+      `flock` and the Igor share, so it stays when `flock` exits. Keep the file open, and it lasts
+      until the Igor ends. Check first that the host runs Linux, since macOS has no `flock`. Refuse
+      the start with one of these (may be reworded):
+
+      ```text
+      another igor serve of the role <role> runs on this host, and both would use the worker user "<worker>". Stop that one first.
+      this Igor cannot open /var/lib/igor/<role>.lock (<error>). The shipped unit and container image create that directory; it must belong to <igor-user>.
+      ```
+
 - [ ] 5.9 Under `serve`, where a lore pull (#208) changes the path of `seatKey`, run 5.1's probe of the
       key on the new path before reading it. Where it fails, log (may be reworded):
 
@@ -260,7 +291,7 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       LimitCORE=0
       ```
 
-- [ ] 8.3 #192's container image and compose file, which is how a Mac runs `serve`:
+- [ ] 8.3 The container image and compose file, which is how a Mac runs `serve`:
       - `Dockerfile`, `runtime` stage: install `sudo` at a pinned version. For each role the compose
         file runs, create `igor-worker-<role>` with a `0700` home at `/var/lib/igor-worker-<role>`, and
         its sudoers line, naming `node`, the user the image runs Igor as. Create `/var/lib/igor`, owned
@@ -330,8 +361,8 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       sudo install -m 755 "$(sudo readlink -f /home/igor/.local/bin/claude)" /usr/local/bin/claude
       ```
 
-      Then restart the Igors. Run one `igor serve` of a role on a host: two would share a worker user,
-      and each would end the other's workers.
+      Then restart the Igors. Only one `igor serve` of a role can run on a host, because two would share a
+      worker user. A second one refuses to start.
 
       **Keep nothing in a worker user's home, and add the user to no `docker` group.** Igor deletes
       everything in that home at each start and before each run. Each run gets a `HOME` of its own,
@@ -363,7 +394,12 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       git objects. So the Igor opens no file a worker can write.
       ```
 
-- [ ] 9.2 `docs/architecture.md` §6.7.2 and §6.7.2b: under `igor serve`, trees and outboxes are in the
-      worker user's home, which Igor empties before each run. Under `igor serve` each tree is a clone of
-      its own, since the worker may share no object store with the Igor, so the shared bare clone with
-      `git worktree add` is for `igor run` only.
+- [ ] 9.2 `docs/architecture.md` §6.7.2 and §6.7.2b: under `igor serve`, trees and outboxes are in
+      the worker user's home, which Igor empties before each run. Under `igor serve` each tree is a
+      clone of its own, since the worker may share no object store with the Igor, so the shared bare
+      clone with `git worktree add` is for `igor run` only.
+- [ ] 9.3 `docs/architecture.md`, in the *Still open* list that names *Per-model weekly windows*:
+      take that item out of the list, and say beside the list only that Igor tracks no limit on one
+      model, and does not read `usageScopes`, the field of a `rate_limit_event` that lists such
+      limits. Also take the live `/usage` read out of `README.md`, `docs/architecture.md` §6.3.1 and
+      `docs/deployment.md`, wherever #143's text still describes it.
