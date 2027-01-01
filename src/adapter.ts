@@ -547,8 +547,11 @@ export interface MentionSurface {
    * Posts a reply on the mention's item, rewording `body` so that no `@` in it notifies anybody, and
    * so that none of the accounts in `igors` reads it as a stop or a go-ahead. Throws where the reply
    * was not posted.
+   *
+   * A reply that is a handoff passes its `mentionLine`, which is posted above `body` as it is, so that it
+   * still notifies the people on it. Never pass anything but what `mentionLine` in `handoff.ts` gives.
    */
-  reply(ref: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[]): Promise<void>
+  reply(ref: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[], mentionLine?: string): Promise<void>
 }
 
 /** The item a mention is on, as a candidate, with the mention as its `requester`. */

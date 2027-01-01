@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Role } from '../src/role.js'
 import { catchUpItem } from '../src/loop.js'
 
@@ -35,7 +36,7 @@ function world(labels: Set<string>, verdict: unknown) {
   const said: string[] = []
   const w = { labels, said, reads: 0, deps: undefined as any }
   const tracker = {
-    name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:triage',
+    name: 'github', nativeHolderField: true, people: githubPeople, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:triage',
     holderSetBy: async () => { w.reads++; throw new Error('HTTP 502') },
     directed: async () => [], findLinking: async () => undefined, createIssue: async () => '', identity: async () => 'igor-bot', search: async () => [],
     claim: async () => { labels.add('igor:triage'); return true },

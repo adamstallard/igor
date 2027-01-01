@@ -4,6 +4,7 @@ import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
 import { deferralOf, noteHandoff, shouldDefer } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
+import { githubPeople } from '../src/github-people.js'
 import { type CycleDeps, type CycleReport, type ItemRun, type RunOptions, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { serve } from '../src/serve.js'
@@ -207,7 +208,7 @@ export class GitHub {
   deps(role: Role = BACKEND): CycleDeps {
     const [self, holder]: [Who, string] = [{ login: botOf(role.name), bot: true }, `igor:${role.name}`]
     const tracker = {
-      name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder,
+      name: 'github', nativeHolderField: true, people: githubPeople, holderField: { holds: 'list', distinctFromAssignee: true }, holder,
       identity: async () => self.login!,
       search: async (source: { repo: string }) => {
         this.asked('search')

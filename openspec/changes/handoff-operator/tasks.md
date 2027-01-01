@@ -1,12 +1,13 @@
 ## 1. The operator and the form of a mention
 
-- [ ] 1.1 Give the `Tracker` interface in `src/adapter.ts` the two parts of *An adapter says how a
+- [x] 1.1 Give the `Tracker` interface in `src/adapter.ts` the two parts of *An adapter says how a
       person is mentioned*: whether a handle has the tracker's form, and the text of a mention. The
       GitHub adapter accepts `/^[A-Za-z0-9][A-Za-z0-9_-]*$/` and writes `@<login>`. A bot's login,
       which `loginOf` spells with `[bot]`, fails that form, so a handoff leaves out a bot that
       opened the item. Assignees need no such check: in GitHub's GraphQL schema each is a `User`,
-      never a `Bot`. Verify with a test of each scenario in `test/adapter.test.ts`, using a second,
-      fake adapter for *A tracker that writes mentions another way*.
+      never a `Bot`. Verify with a test of each scenario. The one of *A tracker that writes mentions
+      another way* is in `test/handoff.test.ts`, with a fake adapter, and the others are in
+      `test/adapter.test.ts`.
 - [x] 1.2 Add `operator` to `ROLE_KEYS`, to the `Role` interface and to the merge in `src/role.ts`,
       with a role's value replacing its base's, and refuse a value that the tracker adapter does not
       accept, as 1.1 provides, so that GitHub's pattern stays in its adapter. GitHub's
@@ -35,11 +36,12 @@
 
 ## 2. The mention line
 
-Build this section after pull request #140 has merged. #140 adds `notifyingNobody`, which 2.5 uses, and
-builds on #143 and #171, which change the verdicts that 2.3 uses.
+This section is built on the branch of pull request #140, which adds `notifyingNobody`, the function that
+2.5 uses. That branch doesn't hold pull request #171, which adds five verdicts to those that 2.3 uses.
+Task 2.8 covers those five.
 
-- [ ] 2.1 In `src/handoff.ts`, have `composeHandoff` open every handoff that mentions anyone with
-      the mention line and a blank line. Use the form below, changing only the names. Each person
+- [x] 2.1 In `src/handoff.ts`, have `composeHandoff` put the mention line and a blank line at the
+      top of every handoff that has somebody to mention. Use the form below, changing only the names. Each person
       appears once, letter case ignored as GitHub ignores it, under one label: `runs this Igor`
       where 2.2 puts the operator first, else `assigned`, else `opened this`. A label with nobody to
       name is left out:
@@ -52,31 +54,32 @@ builds on #143 and #171, which change the verdicts that 2.3 uses.
       up.`: it has no `@`, so it notifies nobody. Verify with
       a test of each scenario of *A handoff mentions people in order*, *A handoff mentions no bot*
       and *A handoff assigns nobody* in `test/handoff.test.ts`.
-- [ ] 2.2 Add `nobodyToFixIgor?: true` to `Handoff` in `src/handoff.ts`, and give `composeHandoff` the
-      run's cure keys for every kind of handoff: today `runClaimedItem` in `src/loop.ts` leaves them
-      out for a `nothing-to-do` and for a `budget` one. Where the field is set and the run recorded no
+- [x] 2.2 Add `nobodyToFixIgor?: true` to `Handoff` in `src/handoff.ts`, and give `composeHandoff` the
+      run's cure keys for every kind of handoff, `nothing-to-do` and `budget` ones included. A cure key
+      names what stopped a run and a person can put right, such as a refused command. Where the field is set and the run recorded no
       cure key, the operator is on the line only if they are an assignee or the creator, under that
       label. Otherwise they come first, labelled `runs this Igor`. `composeHandoff` decides this from
       those two values alone. Only the code that knows why a run stopped sets the field, so a stop that
       nobody classified mentions the operator.
 
-      Set it for every `nothing-to-do` handoff. That covers a worker that needs an answer or the item
-      reassigned. It also covers a worker that finished without changing anything and gave no reason, since
+      Set it for every `nothing-to-do` handoff, except where the worker reported an error of its own: that
+      worker failed before it could tell whether there was anything to do. So it is set for a worker that needs an answer or the item
+      reassigned. It is also set for a worker that finished without changing anything and gave no reason, since
       the Igor cannot tell why. 2.3 sets the field for an Igor that is waiting for capacity, and 2.4 for a
       run that left a conflict.
       Verify with a test of each scenario of *When a handoff mentions the operator* and of *Which
       handoffs need nobody to fix the Igor*. Also test a run that recorded a cure key before the provider
       cut it off, where the handoff states when capacity returns: it mentions the operator first.
-- [ ] 2.3 Set the field for a `budget` handoff as *When an Igor is waiting for capacity* says: where the
+- [x] 2.3 Set the field for a `budget` handoff as *When an Igor is waiting for capacity* says: where the
       handoff gives a `resetAt`, approximate or not, and no seat of the role needs a person to act. Have
       the budget gate in `src/budget.ts` say whether any seat does:
       1. Give every `SeatVerdict` an entry in a `Record<SeatVerdict, boolean>` that says whether a
          person has to act, so that a verdict added without one does not compile. These are yes:
          `absent` (named by the role but not declared), `credential` (its token can't be read),
-         `decrypt` (its token can't be decrypted), `file` (its file is malformed) and `rejected` (the
-         provider refused its token). The others are no: `spent`, `share`,
-         `holding` (at its reserve line), `unread` (the Igor reads it itself), `outranked` (another seat
-         had more left) and `chosen`.
+         `rejected` (the provider refused its token) and `no-figure` (it has a reserve but no capacity
+         figure, so it stays shut until a person supplies one). The others are no: `spent`, `share` and
+         `chosen`. But a `spent` seat needs a person too where its reset won't open it, because it
+         would stay shut even with nothing spent.
       2. Judge every seat of the role, those listed after the chosen one included.
       3. For a run that the provider cuts off, use the verdicts from when its seat was chosen, with that
          seat's own verdict changed from `chosen` to `spent`.
@@ -84,14 +87,14 @@ builds on #143 and #171, which change the verdicts that 2.3 uses.
       Verify with a test of each scenario of *When an Igor is waiting for capacity*. Also test a run that
       the provider cuts off while a fault keeps out a seat listed after its own: its handoff mentions the
       operator first.
-- [ ] 2.4 Have `src/execute.ts` say when a run left a conflict, as *When a run left a conflict*
+- [x] 2.4 Have `src/execute.ts` say when a run left a conflict, as *When a run left a conflict*
       says, and set the field for it. There are three such results, each only where a worker was
       sent and finished: the worker threw the merge away; it left markers; and the branch still
       conflicts after the resolution was published. Pull request #137 adds a fourth, under the same
       limit: what it calls a *conflict left alone*. If #137 has merged, set the field for it and
       test it. If not, add to the body of its issue, #134, that #137 must do so. Verify with a test
       of each scenario of that requirement.
-- [ ] 2.5 Pass the handoff's text below the mention line through `notifyingNobody` in
+- [x] 2.5 Pass the handoff's text below the mention line through `notifyingNobody` in
       `src/github-text.ts`, which pull request #140 adds, in one call over the whole text, not one
       call for each quotation. That function leaves an `@` in a code block alone. So a quotation
       that is a code block by itself would keep its `@`, which would notify someone once the
@@ -99,7 +102,7 @@ builds on #143 and #171, which change the verdicts that 2.3 uses.
       `notifyingNobody`; where the reply is a handoff, leave its mention line out of that pass.
       Verify with a test of each scenario of *Quoted text in a handoff notifies nobody* and of *A
       handoff that is a reply still mentions people*.
-- [ ] 2.6 Each pull request below also changes what a handoff holds. If one has merged when you build
+- [x] 2.6 Each pull request below also changes what a handoff holds. If one has merged when you build
       this, do its steps here. If not, add its steps to the body of its issue, for whoever builds it.
       1. #257 (issue #266) and #216 (issue #215) start a handoff that answers a mention with an
          `In reply to` line, and #216 starts every handoff with `<!-- igor:handback -->`. Where a
@@ -123,3 +126,9 @@ builds on #143 and #171, which change the verdicts that 2.3 uses.
          path that holds an `@`.
 - [ ] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.
+- [ ] 2.8 Give the five verdicts that pull request #171 (`seat-files`) adds their entries in `NEEDS_A_PERSON`,
+      in `src/budget.ts`. Do it on the branch of whichever pull request, #171 or this one, merges second,
+      when that branch takes in the other. It doesn't compile without them. These are yes: `decrypt` (the seat's token can't be decrypted) and
+      `file` (the seat's file is malformed). These are no: `holding` (the seat is at its reserve line),
+      `unread` (the Igor hasn't read the seat's use yet, and will by itself) and `outranked` (another seat had more left). Test, for each of the
+      five, whom the handoff mentions first when a seat with that verdict is listed beside a spent one.

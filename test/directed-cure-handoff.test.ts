@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
@@ -28,7 +29,7 @@ describe('a directed item handed back with a cure', () => {
     }) as Candidate
     const tracker = {
       name: 'github', holder: 'igor:frontend', nativeHolderField: true,
-      holderField: { holds: 'list', distinctFromAssignee: true },
+      people: githubPeople, holderField: { holds: 'list', distinctFromAssignee: true },
       claim: async () => true,
       report: async (_c: Candidate, m: string) => { posted.push(m); return 'u' },
       verifyClaim: async () => ({ status: 'held' }),

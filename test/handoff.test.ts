@@ -179,7 +179,7 @@ describe('who could continue', () => {
   it('names nobody rather than saying "anyone", which an unassigned item already says', () => {
     const text = composeHandoff(role({ reviewers: [] }), candidate({ author: '' }), {
       reason: { kind: 'failure', detail: 'x' }, done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).not.toMatch(/could pick this up/)
   })
 })
@@ -191,7 +191,7 @@ describe('a budget handoff says when capacity returns', () => {
   it('states the reset time rather than reporting itself unavailable', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'igor-1', resetAt }, done: [], remaining: [], suggested: ['alice'],
-    }, NOW)
+    }, githubPeople, NOW)
     // A person reads this: wall clock, not a machine timestamp with milliseconds.
     expect(text).toContain('2026-09-13 15:00 UTC')
     expect(text).not.toContain(resetAt)
@@ -206,7 +206,7 @@ describe('a budget handoff says when capacity returns', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'igor-1', resetAt, resetApproximate: true },
       done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).toContain('back around 2026-09-13 15:00 UTC')
     expect(text).not.toContain('back at')
   })
@@ -215,7 +215,7 @@ describe('a budget handoff says when capacity returns', () => {
     // The cap is unpublished; guessing a time would be worse than saying so.
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget' }, done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).toMatch(/not known/)
   })
 
@@ -227,7 +227,7 @@ describe('a budget handoff says when capacity returns', () => {
       reason: { kind: 'budget', blocked: 'credential',
                 passedOver: [{ seat: 'igor-1', verdict: 'credential' }, { seat: 'adam', verdict: 'credential' }] },
       done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).toContain("no seat's usage could be read")
     expect(text).toContain('igor-1, adam')
     expect(text).not.toContain('is used up')
@@ -238,7 +238,7 @@ describe('a budget handoff says when capacity returns', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', blocked: 'no-figure', passedOver: [{ seat: 'adam', verdict: 'no-figure' }] },
       done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).toContain('no seat has a capacity figure to spend against')
     expect(text).toContain('adam')
     expect(text).not.toContain('is used up')
@@ -251,7 +251,7 @@ describe('a budget handoff says when capacity returns', () => {
       reason: { kind: 'budget', seat: 'igor-1', resetAt, blocked: 'spent',
                 passedOver: [{ seat: 'igor-1', verdict: 'spent' }] },
       done: [], remaining: [], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(text).toContain('is used up')
     expect(text).toContain('2026-09-13 15:00 UTC')
   })
@@ -281,7 +281,7 @@ describe('a failure handoff', () => {
     suggested: ['alice'],
     deferred: true,
     artifact: { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' },
-  }, NOW)
+  }, githubPeople, NOW)
 
   it('names the failure without pretending to understand it', () => {
     expect(text).toContain('worker exceeded 900s')
@@ -301,7 +301,7 @@ describe('a failure handoff', () => {
       done: ['claimed this 12 minutes ago'],
       remaining: ['all of it'],
       suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(refused).not.toMatch(/will not retry/i)
     expect(refused).toContain('role:triage:commands')
     expect(refused).toMatch(/comes back to this/)
@@ -319,21 +319,21 @@ describe('a failure handoff', () => {
       done: ['claimed this 12 minutes ago'],
       remaining: ['all of it'],
       suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(both).toContain('`role:triage:commands` and `role:triage:allow` are what would change it')
     expect(both).not.toMatch(/will not retry/i)
 
     const three = composeHandoff(role(), candidate(), {
       reason: { kind: 'failure', detail: 'worker exited 1', cures: ['a:1', 'b:2', 'c:3'] },
       done: [], remaining: ['all of it'], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(three).toContain('`a:1`, `b:2` and `c:3` are what would change it')
 
     // An empty list is a handoff that named nothing, and reads exactly as one.
     const none = composeHandoff(role(), candidate(), {
       reason: { kind: 'failure', detail: 'worker exited 1', cures: [] },
       done: [], remaining: ['all of it'], suggested: [],
-    }, NOW)
+    }, githubPeople, NOW)
     expect(none).toContain('worker exited 1. It will try again next cycle')
   })
 
@@ -350,15 +350,15 @@ describe('a failure handoff', () => {
     expect(text).toMatch(/alice could pick this up/)
   })
 
-  it('collapses to two lines when there is nothing to report but the claim', () => {
+  it('collapses to two lines below the mentions when there is nothing to report but the claim', () => {
     // The common case. Seven headings around two facts is the thing being avoided.
     const brief = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'igor-1' },
       done: ['claimed this 12 minutes ago'],
       remaining: ['everything — the work never started'],
       suggested: ['alice'],
-    }, NOW)
-    expect(brief.split('\n').filter((l) => l.trim() !== '')).toHaveLength(3)
+    }, githubPeople, NOW)
+    expect(brief.split('\n').filter((l) => l.trim() !== '')).toHaveLength(4)
     expect(brief.length).toBeLessThan(240)
   })
 })
@@ -467,7 +467,7 @@ describe('finding nothing is a result, not a breakdown', () => {
     done: ['claimed this 12 minutes ago'],
     remaining: ['all of it — nothing was changed, so this needs a person to look'],
     suggested: ['alice'],
-  }, NOW)
+  }, githubPeople, NOW)
 
   it('does not describe it as something it could not get past', () => {
     expect(text).not.toMatch(/could not get past/)
@@ -513,7 +513,7 @@ describe('a directed handoff says how to hand the item over again', () => {
   const compose = (reason: HandoffReason, directed: boolean, deferred = false) =>
     composeHandoff(role(), candidate(), {
       reason, done: [], remaining: [], suggested: [], deferred, ...(directed ? { directed: true as const } : {}),
-    }, NOW)
+    }, githubPeople, NOW)
 
   it('after the budget clause', () => {
     const text = compose({ kind: 'budget', seat: 'igor-1' }, true)
@@ -581,9 +581,9 @@ describe('how a handoff says the item is restarted', () => {
     composeHandoff(role(), candidate(), {
       reason, done: [], remaining: [], suggested: [], ...next,
       ...(artifact ? { artifact: { kind: 'pull-request' as const, ref: '#9', url: 'https://example.test/9' } } : {}),
-    }, NOW)
-  /** The first line, which ends with the reason. */
-  const ends = (text: string): string => text.split('\n')[0]!
+    }, githubPeople, NOW)
+  /** The handoff's first line below the mention line. */
+  const ends = (text: string): string => text.split('\n')[2]!
 
   // @scenario graceful-handoff: A run that found nothing to do asks for a reply
   // @scenario graceful-handoff: An item that is not deferred asks for no reply
@@ -620,5 +620,126 @@ describe('how a handoff says the item is restarted', () => {
       expect(text).toContain('What it published stands, and is caught up there if it stops merging')
       expect(text).not.toMatch(/can reply here|igor run/)
     }
+  })
+})
+
+describe('whom a handoff mentions', () => {
+  const ITEM = { author: 'li', assignees: ['maya'] }
+  const FAILED: HandoffReason = { kind: 'failure', detail: 'worker exited 1' }
+  const NOTHING: HandoffReason = { kind: 'nothing-to-do', detail: 'This is for the docs role.' }
+  const compose = (reason: HandoffReason, item: Partial<Candidate>, over: { nobodyToFixIgor?: true; operator?: string | undefined } = {}, people = githubPeople) => {
+    const operator = 'operator' in over ? over.operator : 'olivia'
+    return composeHandoff(role(operator === undefined ? {} : { operator }), candidate(item), {
+      reason, done: [], remaining: [], suggested: ['alice'], ...(over.nobodyToFixIgor === true ? { nobodyToFixIgor: true as const } : {}),
+    }, people, NOW)
+  }
+  /** What GitHub reads a mention in: an `@` right before a letter or digit. */
+  const mentions = (text: string): string[] => [...text.matchAll(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g)].map((m) => m[1]!)
+  const FIRST = (text: string): string[] => text.split('\n').slice(0, 2)
+  const fixed = { nobodyToFixIgor: true as const }
+
+  // @scenario graceful-handoff: A question reaches the assignee first
+  // @scenario graceful-handoff: Work for another role
+  it('names the assignee, then the creator, where nobody has to fix the Igor', () => {
+    const text = compose(NOTHING, ITEM, fixed)
+    expect(FIRST(text)).toEqual(['For @maya (assigned), @li (opened this).', ''])
+    expect(mentions(text)).toEqual(['maya', 'li'])
+  })
+
+  // @scenario graceful-handoff: Two assignees
+  it('names every assignee on the one line', () => {
+    expect(FIRST(compose(NOTHING, { author: 'li', assignees: ['maya', 'sam'] }, fixed))[0])
+      .toBe('For @maya (assigned), @sam (assigned), @li (opened this).')
+  })
+
+  // @scenario graceful-handoff: The operator's handle in other letter case
+  it('names once a person whose login is written in two letter cases', () => {
+    expect(FIRST(compose(FAILED, { author: 'OLIVIA', assignees: ['olivia'] }, { operator: 'Olivia' }))[0])
+      .toBe('For @Olivia (runs this Igor).')
+  })
+
+  // @scenario graceful-handoff: The assignee opened the issue
+  it('names once a person who opened the issue and is assigned to it', () => {
+    expect(FIRST(compose(NOTHING, { author: 'maya', assignees: ['maya'] }, fixed))[0]).toBe('For @maya (assigned).')
+  })
+
+  // @scenario graceful-handoff: Quoted words that would hide the mention line
+  it('puts the line above words that open a code block and never close it', () => {
+    for (const detail of ['```\nno end', '<!-- no end', '<details>\n']) {
+      expect(FIRST(compose({ kind: 'failure', detail }, { author: 'maya' }, { operator: undefined })))
+        .toEqual(['For @maya (opened this).', ''])
+    }
+  })
+
+  // @scenario graceful-handoff: Nobody to mention
+  it('has no line where a bot opened the issue and nobody is assigned', () => {
+    for (const author of ['dependabot[bot]', '']) {
+      const text = compose(NOTHING, { author, assignees: [] }, fixed)
+      expect(text).toMatch(/^\*\*triage\*\* released this/)
+      expect(mentions(text)).toEqual([])
+    }
+  })
+
+  // @scenario graceful-handoff: A failure on an assigned issue
+  it('names the operator first after a failure', () => {
+    expect(FIRST(compose(FAILED, ITEM))[0]).toBe('For @olivia (runs this Igor), @maya (assigned), @li (opened this).')
+  })
+
+  // @scenario graceful-handoff: The operator opened an issue that needs no change
+  it('names the operator as the creator where nobody has to fix the Igor', () => {
+    expect(FIRST(compose(NOTHING, { author: 'olivia', assignees: ['maya'] }, fixed))[0])
+      .toBe('For @maya (assigned), @olivia (opened this).')
+  })
+
+  // @scenario graceful-handoff: The operator opened an issue on which a run failed
+  it('names once an operator who opened the issue', () => {
+    expect(FIRST(compose(FAILED, { author: 'olivia', assignees: [] }))[0]).toBe('For @olivia (runs this Igor).')
+  })
+
+  // @scenario graceful-handoff: A failure with no operator set
+  it('starts with the assignee where the role has no operator', () => {
+    expect(FIRST(compose(FAILED, ITEM, { operator: undefined }))[0]).toBe('For @maya (assigned), @li (opened this).')
+  })
+
+  it('names the operator first wherever the run recorded a cure key, whatever the cause', () => {
+    const reasons: HandoffReason[] = [
+      { ...NOTHING, cures: ['role:triage:commands'] },
+      { kind: 'budget', resetAt: '2026-09-13T15:00:00Z', cures: ['seat:s:credential'] },
+      { ...FAILED, cures: ['role:triage:commands'] },
+    ]
+    for (const reason of reasons) expect(mentions(compose(reason, ITEM, fixed))).toEqual(['olivia', 'maya', 'li'])
+  })
+
+  // @scenario surface-adapter: A tracker that writes mentions another way
+  it('writes each mention as the tracker does', () => {
+    const people = { isHandle: (h: string) => h !== 'li', mention: (h: string) => `[${h}](https://example.test/u/${h})` }
+    expect(FIRST(compose(FAILED, ITEM, {}, people))[0])
+      .toBe('For [olivia](https://example.test/u/olivia) (runs this Igor), [maya](https://example.test/u/maya) (assigned).')
+  })
+
+  // @scenario graceful-handoff: The worker's words quote a mention
+  it('notifies nobody that the quoted words name', () => {
+    for (const detail of ['ask @sam', '```\nask @sam', '```\nask @sam\n```', '`ask @sam', 'ask &#64;sam', '\uFEFFask @sam.']) {
+      for (const kind of ['failure', 'nothing-to-do'] as const) {
+        const text = compose({ kind, detail }, { author: '', assignees: ['maya'] }, { operator: undefined })
+        expect(text.split('\n')[0]).toBe('For @maya (assigned).')
+        // GitHub reads no mention in a code block. But the handoff puts words in front of its opening
+        // fence, so it is no code block any more, and this `@` would notify.
+        expect(text).toContain('sam')
+        expect(text).not.toMatch(/@sam|&#64;/)
+      }
+    }
+  })
+
+  // @scenario graceful-handoff: A handoff leaves the assignees as they were
+  it('changes nothing on the item but its comments and the claim', async () => {
+    const { t, log } = tracker()
+    const asked: string[] = []
+    const watched = new Proxy(t, { get: (on, key) => { asked.push(String(key)); return on[key as keyof Tracker] } })
+    const item = candidate(ITEM)
+    await handOffFrom(watched, item, role({ operator: 'olivia' }), 'igor-bot', { claimedAt: CLAIMED }, FAILED, { deferred: false, named: false })
+    expect(log.reported[0]).toMatch(/^For @olivia/)
+    expect(item.assignees).toEqual(['maya'])
+    expect([...new Set(asked)].sort()).toEqual(['people', 'release', 'report'])
   })
 })

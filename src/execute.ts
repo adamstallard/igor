@@ -87,6 +87,12 @@ export interface ExecutionResult {
    */
   conflictResolved?: boolean
   /**
+   * Set where a worker finished and the run stopped for a cause that needs nobody to fix the Igor: the
+   * worker changed nothing, or it was sent to resolve a conflict that the pull request still has. A
+   * worker that reports an error of its own did not finish.
+   */
+  nobodyToFixIgor?: true
+  /**
    * Base changes the published resolution undid on purpose, each with the state it discarded.
    * Only declared undos reach here; an undeclared one fails the run and publishes nothing.
    * Don't drop them from the run record: an undone base change is invisible in the diff, and a
@@ -1790,6 +1796,8 @@ export async function execute(
     // files are among the changes.
     const changed = await tree.changes()
     options.onChanges?.(changed)
+    // Spread into the results for the two causes that `ExecutionResult.nobodyToFixIgor` is for.
+    const nobodyToFix = asksAWorker && worker.is_error !== true ? { nobodyToFixIgor: true as const } : {}
     // The outbox is a directory Igor empties for each run and grants to the worker alone, so a
     // declarations file there was written by this run's worker, not found in the clone, and git
     // need not be asked whether it is new. A missing file means no declarations.
@@ -1843,6 +1851,7 @@ export async function execute(
             transcript,
             ...kept,
             ...cured(),
+            ...nobodyToFix,
             reason: `the conflict on ${artifact.ref} was abandoned rather than resolved, and the tree came back empty`,
           }
         }
@@ -1863,6 +1872,7 @@ export async function execute(
       }
       return {
         outcome: 'nothing-to-do' as const,
+        ...nobodyToFix,
         changed,
         refusals,
         transcript,
@@ -1964,6 +1974,7 @@ export async function execute(
           transcript,
           ...kept,
           ...cured(),
+          ...nobodyToFix,
           reason:
             `${artifact.ref} still conflicts: the worker left conflict markers in ` +
             unresolved.join(', '),
@@ -2051,6 +2062,7 @@ export async function execute(
           ...kept,
           ...cured(),
           ...undoneRecord,
+          ...nobodyToFix,
           reason: `${artifact.ref} still does not merge into ${artifact.base} after the resolution was published`,
         }
       }
