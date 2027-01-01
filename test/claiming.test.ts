@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, ClaimVerdict, Tracker } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Role } from '../src/role.js'
 import { checkpoint, claimMessage, claimStuck, claimWithdrawn, handingBack, stillHeld, stoodDownStuck, eligibleAfterStop, stopReceipt, takeClaim, waitingMarker, waitingNotice } from '../src/claiming.js'
 import { isGoAhead, isStop } from '../src/signals.js'
@@ -61,6 +62,7 @@ function tracker(
   const log: Log = { claimed: [], reported: [], reportAttempts: [], released: [], verifiedSince: [] }
   const t: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: opts.native ?? true,
     holderField: { holds: opts.holds ?? 'list', distinctFromAssignee: true },
     holder: 'igor:triage',

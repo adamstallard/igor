@@ -1,8 +1,9 @@
 import { afterBotSentence, commandSentence, relabelSentence, replySentence, stillHeld } from './claiming.js'
-import type { Artifact, Candidate, Tracker } from './adapter.js'
+import type { Artifact, Candidate, People, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
 import type { SeatVerdict } from './budget.js'
+import { notifyingNobody } from './github-text.js'
 import { carried } from './worktree.js'
 
 /**
@@ -50,6 +51,7 @@ export type HandoffReason =
        *  rather than of whichever one won the summary. Verdict words only, never a seat's error
        *  text: a handoff is posted where anyone can read it. */
       passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+      cures?: readonly string[]
     }
   // Every configuration of the Igor's own the run proved wrong, and often more than one: a
   // run can be refused an action and have been denied a command, and both have to be fixed.
@@ -66,7 +68,7 @@ export type HandoffReason =
       published?: true
     }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
-  | { kind: 'nothing-to-do'; detail: string }
+  | { kind: 'nothing-to-do'; detail: string; cures?: readonly string[] }
 
 export interface Handoff {
   reason: HandoffReason
@@ -92,6 +94,14 @@ export interface Handoff {
   named?: boolean
   /** Whether this handoff defers its item (`shouldDefer`), so that no cycle works it until a writer answers. */
   deferred?: boolean
+  /**
+   * Set where the Igor stopped for a cause that needs nothing about the Igor fixed: the worker found
+   * nothing to do or needs an answer, capacity returns by itself, or the pull request still conflicts.
+   * Not set where the worker did resolve the conflict and the Igor refused the result, because it would
+   * undo a change on the base branch. Where it is unset, the handoff mentions the operator first. Only
+   * the code that knows the cause sets it, so that is what a stop that nobody classified gets.
+   */
+  nobodyToFixIgor?: true
 }
 
 const MINUTE = 60_000
@@ -301,7 +311,48 @@ export function noCapacity(
   )
 }
 
-export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
+/**
+ * The line that notifies people of a handoff, or an empty string where there is nobody to notify.
+ *
+ * The role's operator comes first, then the item's assignees, then its author. The operator is left out
+ * where `nobodyToFixIgor` is set and the run recorded no cure key, the name of something a person can put
+ * right. A person who is more than one of these is named once, as the first of them that is not left out.
+ * Letter case is ignored, as GitHub ignores it.
+ */
+export function mentionLine(role: Role, candidate: Candidate, handoff: Handoff, people: People): string {
+  const nobodyToFix = handoff.nobodyToFixIgor === true && (handoff.reason.cures ?? []).length === 0
+  const inOrder = [
+    { handle: nobodyToFix ? '' : (role.operator ?? ''), label: 'runs this Igor' },
+    ...candidate.assignees.map((handle) => ({ handle, label: 'assigned' })),
+    { handle: candidate.author, label: 'opened this' },
+  ]
+  const seen = new Set<string>()
+  const named = inOrder.flatMap(({ handle, label }) => {
+    const key = handle.toLowerCase()
+    if (seen.has(key) || !people.isHandle(handle)) return []
+    seen.add(key)
+    return [`${people.mention(handle)} (${label})`]
+  })
+  return named.length === 0 ? '' : `For ${named.join(', ')}.`
+}
+
+/**
+ * The whole text of a handoff. The mention line opens it, above any words the handoff quotes, so that
+ * nothing in them can hide it. No `@` below that line notifies anybody.
+ */
+export function composeHandoff(
+  role: Role,
+  candidate: Candidate,
+  handoff: Handoff,
+  people: People,
+  now: number = Date.now(),
+): string {
+  const line = mentionLine(role, candidate, handoff, people)
+  const below = notifyingNobody(belowMentionLine(role, candidate, handoff, now))
+  return line === '' ? below : `${line}\n\n${below}`
+}
+
+function belowMentionLine(role: Role, candidate: Candidate, handoff: Handoff, now: number): string {
   const reason = handoff.reason
   const directed = handoff.directed === true
   // A directed item's hand-over is the label a person added, and the release that follows this
@@ -397,7 +448,7 @@ export async function handOff(
   handoff: Handoff,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {
-  const text = composeHandoff(role, candidate, handoff, now)
+  const text = composeHandoff(role, candidate, handoff, tracker.people, now)
   let posted = false
   let link: string | undefined
   let error: string | undefined
@@ -442,8 +493,8 @@ export async function handOffFrom(
   /** The claim being given up: when it was taken, and whether a person or another bot handed the item over. */
   claim: { claimedAt: string; directed?: true; byBot?: true },
   reason: HandoffReason,
-  /** `Handoff`'s two fields of these names. */
-  next: { deferred: boolean; named: boolean },
+  /** `Handoff`'s fields of these names. */
+  next: { deferred: boolean; named: boolean; nobodyToFixIgor?: true },
   result?: ExecutionResult,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {

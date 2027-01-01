@@ -196,8 +196,17 @@ export interface Comment {
   accounts: Accounts
 }
 
+/** How a tracker writes people's handles and mentions. Trackers differ in both, so only an adapter defines them. */
+export interface People {
+  /** Whether a person's account on this tracker can have this handle. False for a bot's handle. */
+  isHandle(handle: string): boolean
+  /** The text that mentions the person, and so notifies them. */
+  mention(handle: string): string
+}
+
 export interface Tracker {
   readonly name: string
+  readonly people: People
   /**
    * Whether the surface has a field naming who holds an item. Every claiming tracker has one, so
    * a claim is always the holder field plus the claim message.
@@ -538,8 +547,11 @@ export interface MentionSurface {
    * Posts a reply on the mention's item, rewording `body` so that no `@` in it notifies anybody, and
    * so that none of the accounts in `igors` reads it as a stop or a go-ahead. Throws where the reply
    * was not posted.
+   *
+   * A reply that is a handoff passes its `mentionLine`, which is posted above `body` as it is, so that it
+   * still notifies the people on it. Never pass anything but what `mentionLine` in `handoff.ts` gives.
    */
-  reply(ref: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[]): Promise<void>
+  reply(ref: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[], mentionLine?: string): Promise<void>
 }
 
 /** The item a mention is on, as a candidate, with the mention as its `requester`. */

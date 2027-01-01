@@ -591,6 +591,21 @@ export function roleSharePercent(
  */
 export type SeatVerdict = 'chosen' | 'absent' | 'credential' | 'rejected' | 'no-figure' | 'spent' | 'share'
 
+/**
+ * Whether the verdict itself means that a person has to act before the seat can be chosen. A `spent` seat
+ * can need one for another reason, which `seatsNeedAPerson` looks for.
+ */
+const NEEDS_A_PERSON: Readonly<Record<SeatVerdict, boolean>> = {
+  absent: true,
+  credential: true,
+  rejected: true,
+  // A seat with a reserve stays shut until a person supplies the figure.
+  'no-figure': true,
+  chosen: false,
+  spent: false,
+  share: false,
+}
+
 export interface Choice {
   seat?: Seat
   reason: string
@@ -999,6 +1014,35 @@ function earliestReturn(
   return best?.candidate ?? candidates[0]
 }
 
+/**
+ * Whether any seat of the pool needs a person to act before it can be chosen. Every seat is judged by
+ * itself, because `chooseSeat` stops at the first it can use and says nothing of those listed after it.
+ */
+function seatsNeedAPerson(
+  pool: Pool,
+  readings: readonly SeatUsage[],
+  records: readonly SpendRecord[],
+  role: { name: string; budgetShare?: number },
+  bounds: SeatBounds,
+  conditions: readonly Condition[],
+): boolean {
+  return pool.seats.some((id) => {
+    const { considered } = chooseSeat({ id: pool.id, seats: [id] }, readings, records, role, bounds, conditions)
+    if (considered.some((c) => NEEDS_A_PERSON[c.verdict])) return true
+    // A reset doesn't open a seat that would be shut even with nothing spent: one with a reserve and no
+    // capacity figure, or one whose figure is too small to leave any money above the reserve.
+    const reading = readings.find((r) => r.seat.id === id)
+    return (
+      reading !== undefined && reading.usage === undefined &&
+      (['session', 'week'] as Window[]).some((w) => {
+        const capacity = bounds.get(id)?.[w]?.capacity
+        const unspent = capacity === undefined ? undefined : { capacity: { ...capacity, spentUsd: 0 } }
+        return derivedWindow(reading.seat, w, unspent).blocked !== undefined
+      })
+    )
+  })
+}
+
 export interface Gate {
   exhausted: () => boolean
   seat?: string
@@ -1043,6 +1087,11 @@ export interface Gate {
    * neither out of budget nor out of work.
    */
   condition?: Condition
+  /**
+   * Set where no seat of the role needs a person to act before it can be chosen. Where the hour that
+   * capacity returns is also known, the Igor only has to wait.
+   */
+  seatsNeedNobody?: true
   reason: string
 }
 
@@ -1058,7 +1107,7 @@ export function budgetGate(
   // No seats declared means budget is not being enforced, which is a legitimate configuration
   // and must not read as exhausted.
   if (org.seats.length === 0) {
-    return { exhausted: () => false, reason: 'no seats configured, so budget is not enforced' }
+    return { exhausted: () => false, seatsNeedNobody: true, reason: 'no seats configured, so budget is not enforced' }
   }
 
   // A role that names nothing falls to the first pool declared. A role that names something
@@ -1079,6 +1128,9 @@ export function budgetGate(
   }
 
   const choice = chooseSeat(pool, readings, records, role, bounds, conditions)
+  const seatsNeedNobody = seatsNeedAPerson(pool, readings, records, role, bounds, conditions)
+    ? {}
+    : { seatsNeedNobody: true as const }
   if (choice.seat === undefined) {
     // A seat that could be read answers for itself, in the provider's own words. Only where
     // none did does the figure come from `bounds`, which is the whole pool on the #30
@@ -1152,6 +1204,7 @@ export function budgetGate(
               .filter((c) => c.verdict !== 'chosen')
               .map((c) => ({ seat: c.seat, verdict: c.verdict })),
           }),
+      ...seatsNeedNobody,
       reason: choice.reason,
     }
   }
@@ -1164,6 +1217,7 @@ export function budgetGate(
       ...(choice.seat.tokenCommand === undefined ? {} : { tokenCommand: choice.seat.tokenCommand }),
     },
     ...(choice.probes === undefined ? {} : { probes: choice.probes }),
+    ...seatsNeedNobody,
     reason: choice.reason,
   }
 }

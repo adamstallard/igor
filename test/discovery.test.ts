@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import {
   advance,
   COLD_START_DAYS,
@@ -22,6 +23,7 @@ const source: Source = { tracker: 'github', repo: 'o/r', query: 'is:issue is:ope
 function fakeTracker(candidates: Candidate[], onSearch?: () => void): Tracker {
   return {
     name: 'github',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',

@@ -437,6 +437,69 @@ describe('a role file refuses a key nobody reads', () => {
   })
 })
 
+describe('the person who runs the Igor', () => {
+  const GITHUB = 'sources: [{tracker: github, repo: o/r, query: "is:open"}]\n'
+
+  // @scenario role-config: One operator for every role
+  it('takes the operator of the org base', () => {
+    const { role, from } = resolveRole(store({ org: `${ORG}operator: olivia\n`, web: GITHUB }), 'web')
+    expect(role.operator).toBe('olivia')
+    expect(from['operator']).toBe('org')
+  })
+
+  // @scenario role-config: A role with an operator of its own
+  it("lets a role's operator replace its base's", () => {
+    const { role, from } = resolveRole(store({ org: `${ORG}operator: olivia\n`, web: `${GITHUB}operator: sam\n` }), 'web')
+    expect(role.operator).toBe('sam')
+    expect(from['operator']).toBe('web')
+  })
+
+  // @scenario role-config: A value that is not a handle
+  it.each([
+    ['"@olivia"', '"@olivia"'],
+    ['acme/oncall', '"acme/oncall"'],
+    ['[olivia, sam]', '["olivia","sam"]'],
+    ['"olivia sam"', '"olivia sam"'],
+    ['"igor-web[bot]"', '"igor-web[bot]"'],
+    ['"olivia\\n@sam"', '"olivia\\n@sam"'],
+    ['""', '""'],
+    ['', 'null'],
+    ['1234', '1234'],
+  ])('refuses the operator %s, naming it', (written, shown) => {
+    const dir = store({ org: ORG, web: `${GITHUB}operator: ${written}\n` })
+    expect(() => resolveRole(dir, 'web')).toThrow(RoleError)
+    expect(() => resolveRole(dir, 'web')).toThrow(`web.operator is ${shown},`)
+  })
+
+  // @scenario role-config: A bad value in a base
+  it('refuses a bad operator in a base that the role overrides', () => {
+    const dir = store({ org: `${ORG}operator: "@olivia"\n`, web: `${GITHUB}operator: sam\n` })
+    expect(() => resolveRole(dir, 'web')).toThrow('org.operator is "@olivia",')
+  })
+
+  it('checks a role that has no sources yet against GitHub', () => {
+    expect(() => resolveRole(store({ org: `${ORG}operator: "@olivia"\n` }), 'org')).toThrow(/operator is "@olivia"/)
+    expect(resolveRole(store({ org: `${ORG}operator: olivia_acme\n` }), 'org').role.operator).toBe('olivia_acme')
+  })
+
+  it.each(['GitHub', 'linear'])('checks a role whose source names the tracker %s, which has no adapter', (tracker) => {
+    const dir = store({ org: ORG, web: `sources: [{tracker: ${tracker}, repo: o/r, query: "is:open"}]\noperator: acme/oncall\n` })
+    expect(() => resolveRole(dir, 'web')).toThrow(/web\.operator is "acme\/oncall"/)
+  })
+
+  // @scenario role-config: No operator
+  it('loads a role with no operator, and says it has none', () => {
+    const resolved = resolveRole(store({ org: ORG, web: GITHUB }), 'web')
+    expect(resolved.role).not.toHaveProperty('operator')
+    expect(explainRole(resolved, {})).toMatch(/^operator: +\(none\) /m)
+  })
+
+  it('shows the operator and the level that sets it', () => {
+    const resolved = resolveRole(store({ org: `${ORG}operator: olivia\n`, web: GITHUB }), 'web')
+    expect(explainRole(resolved, {})).toMatch(/^operator: +olivia +\[org\]$/m)
+  })
+})
+
 describe('explain', () => {
   const dir = store({ org: ORG, fe: 'poll_minutes: 2\nlane:\n  labels:\n    includes: [ai]\n' })
   const text = explainRole(resolveRole(dir, 'fe'))

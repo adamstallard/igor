@@ -29,6 +29,7 @@ import {
   type WindowReport,
 } from '../src/budget.js'
 import { boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
+import { githubPeople } from '../src/github-people.js'
 import { composeHandoff } from '../src/handoff.js'
 import type { Role } from '../src/role.js'
 
@@ -1880,11 +1881,11 @@ describe('regression: what the hunt on §5 found', () => {
       [{ seat: 'b', costUsd: 1, at: NOW, role: 'triage' }],
     )
     expect(g.exhausted()).toBe(true)
-    const text = composeHandoff({ name: 'triage', reviewers: [] } as unknown as Role, { id: 'x' } as never, {
+    const text = composeHandoff({ name: 'triage', reviewers: [] } as unknown as Role, { id: 'x', author: '', assignees: [] } as never, {
       reason: { kind: 'budget', ...(g.blocked === undefined ? {} : { blocked: g.blocked }),
                 ...(g.passedOver === undefined ? {} : { passedOver: g.passedOver }) },
       done: [], remaining: [], suggested: [],
-    }, Date.parse(NOW))
+    }, githubPeople, Date.parse(NOW))
     // Both clauses of the credential sentence are false of `b`, which was read fine and was
     // stopped by the ceiling on Igor spend. Each seat gets a clause that is true of it.
     expect(text).not.toContain("no seat's usage could be read")

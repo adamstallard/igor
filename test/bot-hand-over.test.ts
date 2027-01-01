@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { takeClaim } from '../src/claiming.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Handoff } from '../src/handoff.js'
 import { composeHandoff } from '../src/handoff.js'
 import { findDirected } from '../src/loop.js'
@@ -109,7 +110,7 @@ describe('a run that a bot’s label started', () => {
     ['an item not deferred, which the released label alone brought here', failing, RELABEL],
     ['one held by a setting', { reason: { kind: 'failure', detail: 'd', cures: ['seat:a:token'] }, deferred: false }, RELABEL],
   ])('says how to restart %s', (_what, over, says) => {
-    const text = composeHandoff(BACKEND, g.candidate(g.issue()), { done: [], remaining: [], suggested: [], byBot: true, ...over } as Handoff)
+    const text = composeHandoff(BACKEND, g.candidate(g.issue()), { done: [], remaining: [], suggested: [], byBot: true, ...over } as Handoff, githubPeople)
     expect(text).toContain(says)
     expect(text).not.toContain('try again next cycle')
     expect(text).not.toContain('comes back to this')

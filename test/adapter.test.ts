@@ -328,6 +328,45 @@ describe('tracker contract', () => {
   })
 })
 
+describe('how a person on GitHub is named and mentioned', () => {
+  const { people } = new GitHubTracker()
+
+  // @scenario surface-adapter: A GitHub login
+  it('takes a login, and mentions it with an @', () => {
+    expect(people.isHandle('olivia')).toBe(true)
+    expect(people.mention('olivia')).toBe('@olivia')
+  })
+
+  // @scenario surface-adapter: A login from a company-managed account
+  it('takes a login that holds an underscore', () => {
+    expect(people.isHandle('olivia_acme')).toBe(true)
+  })
+
+  it.each(['foo-', 'john--doe', '7up'])('takes the login %s', (login) => {
+    expect(people.isHandle(login)).toBe(true)
+  })
+
+  // @scenario surface-adapter: A bot's login
+  it("does not take a bot's login", () => {
+    expect(people.isHandle('acme-backend[bot]')).toBe(false)
+  })
+
+  // @scenario surface-adapter: A handle that could mention someone else
+  it.each(['bob-_x_', 'foo_', 'a__b', 'a_-b'])('does not take %s, which Markdown could break up', (login) => {
+    expect(people.isHandle(login)).toBe(false)
+  })
+
+  // @scenario surface-adapter: A login that starts with a hyphen
+  it('does not take a login that starts with a hyphen', () => {
+    expect(people.isHandle('-olivia')).toBe(false)
+  })
+
+  it.each(['', '_olivia', '@olivia', 'acme/oncall', 'olivia sam', 'olivia\n'])(
+    'does not take %j',
+    (login) => expect(people.isHandle(login)).toBe(false),
+  )
+})
+
 describe('daysSince', () => {
   it('floors to whole days and never goes negative', () => {
     expect(daysSince('2026-09-11T23:00:00Z', NOW)).toBe(1)

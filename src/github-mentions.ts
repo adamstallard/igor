@@ -445,14 +445,14 @@ export class GitHubMentions implements MentionSurface {
     return true
   }
 
-  async reply({ repo, native }: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[]): Promise<void> {
+  async reply({ repo, native }: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[], mentionLine = ''): Promise<void> {
     const worded = withoutCommands(notifyingNobody(body), [this.tracker.claimSelf().login, ...igors])
     // Escaped again: where `withoutCommands` put `to ` into a URL, the space ends the URL, and an `@`
     // after it would notify somebody.
     const quiet = notifyingNobody(worded)
     const posted = await gh<{ html_url?: string }>(
       ['api', `repos/${repo}/issues/${native}/comments`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ body: quiet }),
+      JSON.stringify({ body: mentionLine === '' ? quiet : `${mentionLine}\n\n${quiet}` }),
     )
     if (typeof posted.html_url !== 'string') throw new AdapterError(`GitHub did not confirm the reply on ${repo}#${native}`)
   }

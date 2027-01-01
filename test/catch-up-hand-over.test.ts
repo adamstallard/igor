@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Role } from '../src/role.js'
 import { catchUpItem, findDirected } from '../src/loop.js'
 import { tempDir } from './tmp.js'
@@ -19,7 +20,7 @@ function world(live: string[], setBy: () => any, verdict: any = { status: 'held'
   let setter = setBy()
   const said: string[] = []
   const tracker: Tracker = {
-    name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:triage',
+    name: 'github', nativeHolderField: true, people: githubPeople, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:triage',
     holderSetBy: async () => (labels.has('igor:triage') ? setter : undefined), directed: async () => [], findLinking: async () => undefined,
     createIssue: async () => '', identity: async () => 'igor-bot', search: async () => [],
     claim: async () => {

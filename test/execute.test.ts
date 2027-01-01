@@ -14,6 +14,7 @@ import type {
   ResolutionRequest,
   Tracker,
 } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
@@ -163,6 +164,7 @@ function fakeTracker(opts: { releaseLeavesHolder?: boolean } = {}) {
   const reported: string[] = []
   const t: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',

@@ -695,6 +695,13 @@ describe('a reply', () => {
     return (JSON.parse(github.sent.at(-1)!) as { body: string }).body
   }
 
+  // @scenario graceful-handoff: A handoff that answers a mention
+  it('posts the mention line of a handoff as it is, above words that notify nobody', async () => {
+    const line = 'For @maya (assigned).'
+    await reader().reply({ repo: 'o/r', native: '7' }, '**triage** released this: ask @sam.', [], line)
+    expect((JSON.parse(github.sent.at(-1)!) as { body: string }).body).toBe(`${line}\n\n**triage** released this: ask @\u200Bsam.`)
+  })
+
   it('notifies nobody', async () => {
     expect(await posted('ask @alice about `@types/node`')).toBe('ask @\u200Balice about `@types/node`')
   })

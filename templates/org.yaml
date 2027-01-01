@@ -38,6 +38,15 @@ lane:
   labels:
     excludes: [Human, wontfix]
 
+# The person responsible for the Igors whose roles inherit this file: one GitHub login, without
+# the @. When an Igor stops because of a problem of its own, such as a command it may not run or
+# a model credential that is refused, it hands the work back in a comment on the issue, and that
+# comment names this person ahead of anyone else it mentions. Where the issue is public, anyone
+# can read that comment, and so the login. Without an operator, the comment mentions only the
+# issue's assignees and its creator. A role that names an operator of its own uses that one
+# instead of this one.
+# operator: your-login
+
 # Prepended to every role's own instructions, so a convention is stated once rather than
 # once per role.
 instructions: |

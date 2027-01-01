@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stillHeld } from '../src/claiming.js'
+import { githubPeople } from '../src/github-people.js'
 import type {
   Artifact,
   ArtifactRequest,
@@ -65,6 +66,7 @@ function deps(opts: {
 
   const tracker: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',
@@ -2121,5 +2123,198 @@ describe('iteration 3: a run that threw after its worker met a condition', () =>
     const met = (minutes: number) => ({ at: at(minutes), role: 'triage', cures: ['role:triage:commands'] })
     const rows = [met(60), met(50), met(40), { at: at(1), role: 'triage', ...r.execution }] as never
     expect(conditionOf(rows, 'role:triage:commands', CONDITION_DEFAULTS, now)).toBeDefined()
+  })
+})
+
+describe('whether a handoff starts with the operator', () => {
+  const OWNED = role({ operator: 'olivia' })
+  const ITEM = { author: 'li', assignees: ['maya'] }
+  const OPERATOR_FIRST = 'For @olivia (runs this Igor), @maya (assigned), @li (opened this).'
+  const PEOPLE_ONLY = 'For @maya (assigned), @li (opened this).'
+  const denied = [{ tool_name: 'Bash', tool_input: { command: 'npm test' } }]
+  const RESETS = Math.floor(Date.now() / 1000) + 2 * 3600
+  const handback = (posts: string[]): string => posts.find((p) => p.includes('released this'))!.split('\n')[0]!
+
+  const usage = (session: number, week = session) => ({
+    session: { percentUsed: session, resetsAt: new Date(Date.now() + 3600_000).toISOString() },
+    week: { percentUsed: week, resetsAt: new Date(Date.now() + 5 * 3600_000).toISOString() }, perModel: [],
+  })
+  const A = { id: 'a', reserve: 0 }
+  const B = { id: 'b', reserve: 0 }
+  const gate = (readings: Parameters<typeof budgetGate>[2], more: { conditions?: Parameters<typeof budgetGate>[6]; bounds?: Parameters<typeof budgetGate>[4]; seats?: string[] } = {}) =>
+    budgetGate(
+      { seats: readings.map((r) => r.seat), pools: [{ id: 'p', seats: more.seats ?? readings.map((r) => r.seat.id) }] },
+      { name: 'triage', seat: 'pool:p' }, readings, [], more.bounds, new Date().toISOString(), more.conditions,
+    )
+  const condition = (seat: string, state: 'open' | 'due') => ({
+    key: `seat:${seat}:credential`, state, count: 3, last: new Date().toISOString(), scope: { kind: 'seat', name: seat },
+  }) as unknown as NonNullable<Parameters<typeof budgetGate>[6]>[number]
+
+  const beforeWork = async (budget: ReturnType<typeof gate>): Promise<string> => {
+    const { d, posts } = deps()
+    await runItem(d, candidate(ITEM), OWNED, 'igor-bot', { ...noWait, budget })
+    return handback(posts)
+  }
+  const cutOff = async (budget: ReturnType<typeof gate>, more: object = {}, result = `Claude AI usage limit reached|${RESETS}`): Promise<string> => {
+    const { d, posts } = deps({ changes: [] })
+    await runItem(d, candidate(ITEM), OWNED, 'igor-bot', {
+      ...noWait, budget, worker: async () => { throw new ExecutionError('worker exited 1', { is_error: true, result, ...more }) },
+    })
+    return handback(posts)
+  }
+
+  it('does where a run fails or throws', async () => {
+    const failing = deps()
+    await runItem(failing.d, candidate(ITEM), OWNED, 'igor-bot', { ...noWait, worker: brokenWorker })
+    expect(handback(failing.posts)).toBe(OPERATOR_FIRST)
+    const throwing = deps({ provisionThrows: true })
+    await runItem(throwing.d, candidate(ITEM), OWNED, 'igor-bot', { ...noWait, worker: busyWorker })
+    expect(handback(throwing.posts)).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A refused command leaves the worker with nothing to show
+  it('does not where the worker found nothing to do, unless it was refused a command', async () => {
+    for (const [denials, line] of [[[], PEOPLE_ONLY], [denied, OPERATOR_FIRST]] as const) {
+      const { d, posts } = deps()
+      await runItem(d, candidate(ITEM), OWNED, 'igor-bot', {
+        ...noWait, worker: async () => ({ result: 'This is for the docs role.', permission_denials: [...denials] }),
+      })
+      expect(handback(posts)).toBe(line)
+    }
+  })
+
+  // @scenario graceful-handoff: A worker that gives no reason
+  it('does not where the worker changed nothing and gave no reason', async () => {
+    const { d, posts } = deps()
+    await runItem(d, candidate(ITEM), OWNED, 'igor-bot', { ...noWait, worker: async () => ({ result: '' }) })
+    expect(handback(posts)).toBe(PEOPLE_ONLY)
+  })
+
+  it('does where the worker reported an error and changed nothing', async () => {
+    const { d, posts } = deps()
+    await runItem(d, candidate(ITEM), OWNED, 'igor-bot', {
+      ...noWait, worker: async () => ({ is_error: true, api_error_status: 500, result: 'API Error: 500' }),
+    })
+    expect(handback(posts)).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A spent budget
+  it('does not where the budget is spent and the handoff says when it returns', async () => {
+    const spent = gate([{ seat: A, usage: usage(100) }, { seat: B, usage: usage(100) }])
+    expect(spent.exhausted()).toBe(true)
+    expect(await beforeWork(spent)).toBe(PEOPLE_ONLY)
+    expect(await cutOff(gate([{ seat: A, usage: usage(10) }]))).toBe(PEOPLE_ONLY)
+    expect(await cutOff(budgetGate({ seats: [], pools: [] }, { name: 'triage' }, [], []))).toBe(PEOPLE_ONLY)
+  })
+
+  // @scenario graceful-handoff: Not known when capacity returns
+  it('does where the handoff does not know when capacity returns', async () => {
+    const { resetsAt: _s, ...session } = usage(100).session
+    const { resetsAt: _w, ...week } = usage(100).week
+    expect(await beforeWork(gate([{ seat: A, usage: { session, week, perModel: [] } }]))).toBe(OPERATOR_FIRST)
+    expect(await cutOff(gate([{ seat: A, usage: usage(10) }]), {}, 'Claude AI usage limit reached')).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A refused credential beside a spent seat
+  it('does where another seat needs a person, listed before or after the spent one', async () => {
+    const refused = { conditions: [condition('b', 'open')] }
+    const a = { seat: A, usage: usage(100) }
+    const b = { seat: B, usage: usage(10) }
+    for (const readings of [[a, b], [b, a]]) expect(await beforeWork(gate(readings, refused))).toBe(OPERATOR_FIRST)
+    expect(await beforeWork(gate([a, { seat: B, error: 'not set' }]))).toBe(OPERATOR_FIRST)
+    expect(await beforeWork(gate([a], { seats: ['a', 'gone'] }))).toBe(OPERATOR_FIRST)
+  })
+
+  it('does not where another seat is only at the role’s share of it', async () => {
+    const g = budgetGate(
+      { seats: [A, B], pools: [{ id: 'p', seats: ['a', 'b'] }] }, { name: 'triage', seat: 'pool:p', budgetShare: 0.05 },
+      [{ seat: A, usage: usage(100) }, { seat: B, usage: usage(10) }], [{ seat: 'b', costUsd: 1, at: new Date().toISOString(), role: 'triage' }],
+    )
+    expect(g.passedOver?.map((p) => p.verdict)).toEqual(['spent', 'share'])
+    expect(await beforeWork(g)).toBe(PEOPLE_ONLY)
+  })
+
+  it('does where the provider cuts a run off while a seat listed after its own needs a person', async () => {
+    const g = gate([{ seat: A, usage: usage(10) }, { seat: B, usage: usage(10) }], { conditions: [condition('b', 'open')] })
+    expect(g.seat).toBe('a')
+    expect(await cutOff(g)).toBe(OPERATOR_FIRST)
+  })
+
+  it('does where a run recorded a cure key before the provider cut it off', async () => {
+    expect(await cutOff(gate([{ seat: A, usage: usage(10) }]), { permission_denials: denied })).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A condition due its probe
+  it('does not where the spent seat also has a condition that is due its probe', async () => {
+    expect(await beforeWork(gate([{ seat: A, usage: usage(100) }], { conditions: [condition('a', 'due')] }))).toBe(PEOPLE_ONLY)
+  })
+
+  it('does where a seat has no capacity figure, even one whose session is also spent', async () => {
+    const reserved = { id: 'a', reserve: 0.5 }
+    const at = new Date().toISOString()
+    const resetsAt = new Date(Date.now() + 3600_000).toISOString()
+    const observed = { at, seat: 'a', window: 'session', percentUsed: 100, resetsAt, source: 'limit' }
+    const spentSession = new Map([['a', { session: { spent: { from: observed, resetsAt, estimated: false } } }]]) as unknown as NonNullable<Parameters<typeof budgetGate>[4]>
+    const unread = { seat: reserved, unmeasured: true as const, error: 'no window' }
+    const g = gate([unread], { bounds: spentSession })
+    expect(g.blocked).toBe('spent')
+    expect(await beforeWork(g)).toBe(OPERATOR_FIRST)
+    // Each of these gates knows when capacity returns, from the spent seats beside the one without a figure.
+    const spent = [{ seat: B, usage: usage(100) }, { seat: { id: 'c', reserve: 0 }, usage: usage(100) }]
+    expect(await beforeWork(gate([...spent, unread]))).toBe(OPERATOR_FIRST)
+    expect(await beforeWork(gate([...spent, unread], { bounds: spentSession }))).toBe(OPERATOR_FIRST)
+    // Each window of a seat needs its own figure: one for the week doesn't help a session without one.
+    const figure = { capacity: { capacityUsd: 100, spentUsd: 0, basis: 'declared' } }
+    const session = { spent: { from: observed, resetsAt, estimated: false } }
+    const bounded = (s: object, week: object) => new Map([['a', { session: s, week }]]) as unknown as typeof spentSession
+    expect(await beforeWork(gate([...spent, unread], { bounds: bounded(session, figure) }))).toBe(OPERATOR_FIRST)
+    expect(await beforeWork(gate([...spent, unread], { bounds: bounded({ ...session, ...figure }, {}) }))).toBe(OPERATOR_FIRST)
+    expect(await beforeWork(gate([...spent, unread], { bounds: bounded({ ...session, ...figure }, figure) }))).toBe(PEOPLE_ONLY)
+    // The seat's reserve of 0.5 leaves half of this figure, which rounds to $0.00. So it stays shut.
+    const tiny = { capacity: { capacityUsd: 0.008, spentUsd: 0.008, basis: 'observed' } }
+    expect(await beforeWork(gate([...spent, unread], { bounds: bounded({ ...session, ...tiny }, figure) }))).toBe(OPERATOR_FIRST)
+    // With $90 of $100 spent, the seat is shut now, and opens when a new session starts.
+    const usedUp = { capacity: { capacityUsd: 100, spentUsd: 90, basis: 'observed' }, resetsAt }
+    expect(await beforeWork(gate([...spent, unread], { bounds: bounded(usedUp, figure) }))).toBe(PEOPLE_ONLY)
+    // The Igor reads this seat's use from the provider, so it needs no capacity figure.
+    expect(await beforeWork(gate([{ seat: reserved, usage: usage(100) }]))).toBe(PEOPLE_ONLY)
+    // With no reserve, a window without a figure stops nothing, so nobody has to supply one.
+    expect(await beforeWork(gate([{ ...unread, seat: A }], { bounds: spentSession }))).toBe(PEOPLE_ONLY)
+  })
+
+  const MARKERS = [{ path: 'src/a.ts', content: '<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> x\n', kind: 'modified' as const }]
+  const RESOLVED = [{ path: 'src/a.ts', content: 'resolved\n', kind: 'modified' as const }]
+  const catchUp = async (opts: Parameters<typeof deps>[0], worker: NonNullable<Parameters<typeof catchUpItem>[4]>['worker'] = busyWorker): Promise<string> => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }, { outcome: 'conflict' }], merge: conflicted, ...opts })
+    await catchUpItem(d, { ...stale(), ...ITEM }, OWNED, 'igor-bot', { ...noWait, ...(worker === undefined ? {} : { worker }) })
+    return handback(posts)
+  }
+
+  // @scenario graceful-handoff: Conflict markers left in a file
+  // @scenario graceful-handoff: A merge thrown away
+  // @scenario graceful-handoff: A published resolution that still does not merge
+  it.each([['markers left', MARKERS], ['the merge thrown away', []], ['a resolution that does not merge', RESOLVED]])(
+    'does not where the worker left the conflict: %s', async (_name, changes) => {
+      expect(await catchUp({ changes })).toBe(PEOPLE_ONLY)
+    })
+
+  // @scenario graceful-handoff: A resolution that undoes a change on the base branch
+  it('does where the Igor refused the resolution', async () => {
+    expect(await catchUp({ changes: [{ path: 'src/a.ts', content: 'base\n', kind: 'modified' }] })).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A worker that crashes on a conflict
+  it('does where the worker crashed on the conflict or ended in an error', async () => {
+    expect(await catchUp({ changes: MARKERS }, brokenWorker)).toBe(OPERATOR_FIRST)
+    expect(await catchUp({ changes: MARKERS }, async () => ({ is_error: true, result: 'API Error: 500' }))).toBe(OPERATOR_FIRST)
+  })
+
+  // @scenario graceful-handoff: A refused command during a conflict
+  it('does where the worker was refused a command while it left the conflict', async () => {
+    expect(await catchUp({ changes: MARKERS }, async () => ({ result: 'x', permission_denials: denied }))).toBe(OPERATOR_FIRST)
+  })
+
+  it('does where no worker was sent and the pull request still conflicts', async () => {
+    expect(await catchUp({ merge: { ...conflicted, conflicts: [] }, changes: RESOLVED })).toBe(OPERATOR_FIRST)
   })
 })

@@ -1,5 +1,6 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import { githubPeople } from './github-people.js'
 import { notifyingNobody } from './github-text.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
@@ -507,6 +508,7 @@ export function commentsFrom(raw: readonly RawComment[] | null | undefined, acco
  */
 export class GitHubTracker implements Tracker {
   readonly name = 'github'
+  readonly people = githubPeople
   readonly nativeHolderField = true
   readonly holderField = { holds: 'list', distinctFromAssignee: true } as const
   readonly holder: string
