@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** `igor run` over three items, with its wiring and its cycle faked, to see what it asks of each. */
 
-const fake = vi.hoisted(() => ({ did: [] as string[], opened: [] as string[], catchUps: [] as number[], claims: [1, 2, 3], stopped: false, handoff: '' }))
+const fake = vi.hoisted(() => ({ did: [] as string[], opened: [] as string[], catchUps: [] as number[], claims: [1, 2, 3], stopped: false, handoff: '', askedReturn: [] as unknown[], stale: false }))
+const returnAfterRefusal = async () => undefined
 const item = (n: number) => ({ id: `github:o/r#${n}`, native: `${n}`, repo: 'o/r', title: 't', labels: [], assignees: [], holders: [] })
 
 vi.mock('../src/config.js', async (a) => ({ ...(await a<object>()), loadConfig: () => ({ destination: '.' }) }))
@@ -13,7 +14,7 @@ vi.mock('../src/role.js', async (a) => ({
 vi.mock('../src/github.js', async (a) => ({ ...(await a<object>()), repoFromCheckout: async () => 'o/state' }))
 vi.mock('../src/app.js', async (a) => ({
   ...(await a<object>()),
-  startApp: async () => ({ warnings: [], account: { login: 'igor-web[bot]', id: 7 }, tokens: { token: async () => 't', permissions: {} } }),
+  startApp: async () => ({ warnings: [], app: { credentials: { key: 'k' } }, account: { login: 'igor-web[bot]', id: 7 }, tokens: { token: async () => 't', permissions: {} } }),
   canWriteWorkflows: () => true,
 }))
 vi.mock('../src/wiring.js', async () => ({
@@ -26,6 +27,8 @@ vi.mock('../src/wiring.js', async () => ({
     },
     loreFor: () => '',
     record: async () => {},
+    returnAfterRefusal,
+    appCredential: () => async () => true,
     store: {},
     take: async () => ({ probes: [], release: async () => {} }),
     watchFor: () => ({}),
@@ -44,22 +47,39 @@ vi.mock('../src/loop.js', async (a) => ({
   universalSkip: () => undefined,
   staleOwnArtifact: () => undefined,
   laneVerdict: () => ({ outcome: 'proceed' }),
-  runItem: async (_deps: unknown, { id }: { id: string }) => {
+  runItem: async (_deps: unknown, { id }: { id: string }, _role: unknown, _identity: unknown, options: { returnAfterRefusal?: unknown }) => {
     fake.did.push(id)
+    fake.askedReturn.push(options.returnAfterRefusal)
     return { outcome: fake.handoff === '' ? 'done' : 'handed-off', handoff: fake.handoff, cures: ['k'], reason: '', spoke: true }
   },
-  catchUpItem: async (_deps: unknown, { id }: { id: string }) => (fake.did.push(id), { outcome: 'done', reason: '', spoke: true }),
+  catchUpItem: async (_deps: unknown, { id }: { id: string }, _role: unknown, _identity: unknown, options: { returnAfterRefusal?: unknown }) => {
+    fake.did.push(id)
+    fake.askedReturn.push(options.returnAfterRefusal)
+    return { outcome: 'done', reason: '', spoke: true }
+  },
+}))
+vi.mock('../src/serve.js', async (a) => ({
+  ...(await a<object>()),
+  untilSignalled: () => new Promise(() => {}),
+  serve: async (_deps: unknown, _role: unknown, _identity: unknown, options: { returnAfterRefusal?: unknown }) => {
+    fake.askedReturn.push(options.returnAfterRefusal)
+    fake.did.push('settle')
+    return { cycles: 0, worked: 0, failures: 0, costUsd: 0 }
+  },
 }))
 vi.mock('../src/github-adapter.js', async (a) => {
   const actual = await a<typeof import('../src/github-adapter.js')>()
   class T extends actual.GitHubTracker {
-    override async search() { return [item(1)] as never }
+    override async search() {
+      return [{ ...item(1), ...(fake.stale ? { inFlight: { author: 'igor-web[bot]', mergeable: 'conflicting' } } : {}) }] as never
+    }
   }
   return { ...actual, GitHubTracker: T }
 })
 
-async function run(...flags: string[]): Promise<string[]> {
-  process.argv = ['node', 'igor', 'run', 'web', ...flags]
+const run = (...flags: string[]): Promise<string[]> => igor('run', ...flags)
+async function igor(command: 'run' | 'serve', ...flags: string[]): Promise<string[]> {
+  process.argv = ['node', 'igor', command, 'web', ...flags]
   const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
   vi.resetModules()
   await import('../src/cli.js')
@@ -68,7 +88,22 @@ async function run(...flags: string[]): Promise<string[]> {
   return fake.did
 }
 beforeEach(() => {
-  Object.assign(fake, { did: [], opened: [], catchUps: [], claims: [1, 2, 3], stopped: false, handoff: '' })
+  Object.assign(fake, { did: [], opened: [], catchUps: [], claims: [1, 2, 3], stopped: false, handoff: '', askedReturn: [], stale: false })
+})
+
+// A run not given `returnAfterRefusal` still works, but if it is refused while its seat's week is past
+// its line, its handoff states the session's reset, which is too early.
+it("gives every run the means to ask the gate when a refused run's seat returns", async () => {
+  Object.assign(fake, { claims: [1], catchUps: [2] })
+  await run()
+  fake.did = []
+  await run('--claim', 'github:o/r#1')
+  Object.assign(fake, { did: [], stale: true })
+  await run('--claim', 'github:o/r#1')
+  fake.did = []
+  await igor('serve')
+  expect(fake.askedReturn).toHaveLength(5)
+  for (const given of fake.askedReturn) expect(given).toBe(returnAfterRefusal)
 })
 
 describe('igor run', () => {

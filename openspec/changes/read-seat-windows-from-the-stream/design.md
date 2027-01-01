@@ -21,18 +21,6 @@ fact's entry says it does for now.
   reads that one. If a week's event cannot be read, Igor
   records the refusal from the run's envelope.
 
-### A case where the code does not meet the spec
-
-- **The hour stated when a run is refused on a seat with a reserve.** The reserve line, the most of
-  a window that Igor may use, rises as the window's reset nears. A run can be refused for the seat's
-  session while the seat's week is below 100% but past its line, and the seat then opens only when
-  the session has reset and the week's line has risen past the week's reading. *A seat shut in both
-  windows returns on the later of the two* asks the handoff to state the later of those two hours.
-  It states the session's reset, because the code that handles a refused run does not know the
-  seat's reserve. Either that code gets the hour from the gate, which knows the reserve and can read
-  the refusal from the capacity log, or the requirement makes an exception for a refused run's
-  handoff.
-
 ## What the implementation settled where the spec left a choice
 
 Each line states what the code does. None changes a requirement.
@@ -47,17 +35,35 @@ Each line states what the code does. None changes a requirement.
 - Igor reads an event's `surpassedThreshold` from its top level, where the warning captured on
   2026-09-27 has it. Where the top level has none, Igor reads it from `unifiedWindows`, in the entry
   for the window that the event names. The refusal captured on Claude Code 2.1.358 has it there.
-- Where a run's own event is read as its refusal, the handoff and the run's ledger row state the
-  reset that the event gives for the used-up window. Where the event shows both windows at 100%, they
-  state the later of the two resets, or none if one is missing. If one of the two resets has gone by
-  the time the run ends, that window is open again, and they state the other's. For any other refused
-  run they state the reset in the envelope. A reset already gone, or more than seven days and one
-  minute away, is never stated.
+- Where a run's own event is read as its refusal, the run's ledger row states the
+  reset that the event gives for the used-up window. Where the event shows both windows at 100%, it
+  states the later of the two resets, or none if one is missing. If the run ends after
+  one of the two resets, that window is open again, and the row states the other's. For any other
+  refused run it states the reset in the envelope. A reset already gone is never stated. Nor is one
+  more than seven days and one minute away: no window lasts longer than seven days, and the minute
+  allows for clocks that differ.
 - An event that names a five-hour window with no readable figure, and holds no readable week,
   writes no row in the capacity log.
 
 ### The gate and the handoff
 
+- Igor starts recording a refused run before it posts the handoff, and waits up to 30 seconds for the
+  recording to finish, whether it succeeds or not. It then reads the capacity log, for which it also
+  waits up to 30 seconds, and asks the gate when the run's seat opens. The handoff states the gate's
+  answer.
+- A window's reserve line rises as its reset nears, and the gate opens the window when the line
+  passes the window's reading. So where a run is refused for the session and the seat's week is past
+  its line, the handoff states whichever comes later, the session's reset or the hour the week's line
+  passes the week's reading.
+- To answer for a refused run, the gate judges the seat on the capacity log and on the run's own rows.
+  So where those rows could not be written to the log, the handoff still states the hour it would have
+  stated if they had been. The gate makes no live `/usage` read for it.
+- Where a run is refused for its session on a seat with a reserve, and nothing has read the seat's
+  week since that week last reset, the handoff says that the return is not known.
+- The gate can find a refused run's seat open, where a reading newer than the refusal shows room. The
+  handoff then states the reset in the run's ledger row. It does the same for a run that had no seat.
+- Where the gate's answer for a refused run is more than seven days and one minute away, the handoff
+  says that the return is not known.
 - Where both windows shut a seat, one refused and one at its line, the seat's verdict is `spent`.
 - Where a seat's week is refused and nothing has read its session, the handoff states the week's
   reset and marks it approximate, because the unread session may keep the seat shut for longer.

@@ -150,7 +150,17 @@ export interface RunOptions extends ExecuteOptions {
     /** The condition that stops this role, where one does. Nothing is claimed or requested. */
     condition?: Condition
   }
+  /**
+   * Records a run that the provider refused, and says when the gate would next start work on its
+   * seat. Where it gives undefined, the handoff states the refusal's own reset. That reset alone can
+   * be too early: the seat's other window may be past its reserve line, and only the gate knows the
+   * reserve.
+   */
+  returnAfterRefusal?: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
 }
+
+/** When a seat can take work again, as a budget handoff states it. No `resetAt` means it is not known. */
+export type SeatReturn = Pick<Extract<HandoffReason, { kind: 'budget' }>, 'resetAt' | 'resetApproximate'>
 
 /**
  * Refuses an item outright where a condition stops the role, before any claim or host request.
@@ -610,10 +620,15 @@ async function runClaimedItem(
       // at two moments, so they converge on one handoff — and on one kind, which is what keeps
       // the item out of the deferral record: nothing about it caused this, so it comes back
       // when capacity does.
+      const seat = options.budget?.seat
+      const back =
+        seat === undefined
+          ? undefined
+          : await options.returnAfterRefusal?.(candidate, execution, seat).catch(() => undefined)
       const reason: HandoffReason = {
         kind: 'budget',
-        ...(options.budget?.seat === undefined ? {} : { seat: options.budget.seat }),
-        ...(execution.resetsAt === undefined ? {} : { resetAt: execution.resetsAt }),
+        ...(seat === undefined ? {} : { seat }),
+        ...(back ?? (execution.resetsAt === undefined ? {} : { resetAt: execution.resetsAt })),
       }
       const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
       return {
