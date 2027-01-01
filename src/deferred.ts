@@ -107,8 +107,18 @@ export function defer(
   return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)
 }
 
+/** The deferral record, or an empty one where it cannot be read, so that an unreadable record does not fail the cycle. */
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
-  const stored = await readState<DeferralState>(repo, STATE_PATH).catch(() => undefined)
+  return readDeferrals(repo).catch(() => NO_DEFERRALS)
+}
+
+/**
+ * The deferral record. Throws where the record exists and its content could not be had from GitHub. A
+ * caller that saves the record back uses this and not `loadDeferrals`, whose empty record would replace
+ * the real one. Where the contents request itself fails, this too returns an empty record.
+ */
+async function readDeferrals(repo: string): Promise<DeferralState> {
+  const stored = await readState<DeferralState>(repo, STATE_PATH)
   if (stored?.items === undefined) return NO_DEFERRALS
   // Projected, not spread, so a key this no longer owns does not survive the next write.
   return { items: stored.items }
@@ -143,6 +153,6 @@ export async function noteHandoff(
   reason: string,
   now: number = Date.now(),
 ): Promise<void> {
-  const state = await loadDeferrals(destination)
+  const state = await readDeferrals(destination)
   await saveDeferrals(destination, defer(state, candidate, reason, now))
 }
