@@ -312,11 +312,14 @@ contradicts it, and then `design.md` records the measurement.
 - [x] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
       user-facing "pool" in `src/budget.ts`, `src/handoff.ts` and `src/triage.ts` becomes "the
       seats serving role "<role>"", or "the role's seats" where the role is already named
-- [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won:
+- [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won.
+      The third line below is for a role that could also draw on a seat with no token: `<seat2>` is that
+      seat, and `<m>` is its headroom. `<seat>` is the only one of them that has a token:
 
       ```
       <seat> has <n> points of headroom, the most of the seats serving <role> (next: <seat2>, <m>)
       <seat> has <n> points of headroom, and is the only seat <role> can draw on now
+      <seat> has <n> points of headroom, and is the only seat <role> can draw on now that has a token (without one: <seat2>, <m>)
       <seat> and <seat2> both have <n> points of headroom; <seat>'s week resets sooner
       <seat> and <seat2> both have <n> points of headroom; only <seat>'s week has a known reset
       <seat> and <seat2> both have <n> points of headroom, and neither's week is known to reset sooner; <seat> comes first by id
@@ -615,7 +618,7 @@ leaks.
       # file, and Igor decrypts it with the key igor.config.yaml names as seatKey.
       ```
 
-- [x] 9.3 `docs/deployment.md`, the operator guide. Step 2 of *Before it can run* says that a seat is
+- [x] 9.3 `docs/deployment.md`, the operator guide. The seat step of *Before it can run* says that a seat is
       a file under `seats/`, and points at the new sections for adding one. *When a seat token
       expires* says that the holder of a lent seat rotates it with `igor seat add <id>`, which takes
       effect once the pull request it opens is merged and the operator updates the server's lore checkout and restarts Igor, and that the operator rotates a
@@ -823,29 +826,35 @@ leaks.
 - [x] 10.1 `templates/seat-notice.yml`, worded so. The wording of the comment it posts is part of the deliverable:
 
       ```yaml
-      # Tells a seat's owner about a pull request that changes their seat file, by mentioning
-      # them on it, and again on every push to it that changes that file. The owner is the seat's
-      # lender. Revoking the token is their veto over how the seat is used, and this workflow is how
-      # they hear about a change before it lands. It posts nothing after a change lands.
-      # GitHub does not run it for anything another workflow does with its GITHUB_TOKEN. Before
-      # merging a seat-file change made that way, tell the seat's owner yourself.
+      # Tells a seat's owner about a pull request that changes their seat file, by mentioning them
+      # on it when it is opened, reopened, marked ready or given another base branch, and on every
+      # push to it that changes that file. It doesn't mention an owner for what they do to their own
+      # pull request. The owner is the seat's lender. Revoking the token is their veto over how the
+      # seat is used, and this workflow is how they hear about a change before it lands. It posts
+      # nothing after a change lands.
+      # GitHub does not run this workflow for anything that another workflow does with that other
+      # workflow's GITHUB_TOKEN. Before merging a seat-file change made that way, tell the seat's
+      # owner yourself.
       #
       # It runs on pull_request_target, so it also runs for pull requests from forks, with a token
       # that can comment. That trigger runs with this repository's permissions, so this job takes
-      # nothing from the pull request's head but the names of the paths it changes. It fetches the
-      # head's commits and trees as git data, with no checkout and no file contents, and runs
-      # nothing from them. Each name is matched against the seat-file pattern before use. The owner
-      # comes from the default branch's copy of the file. Keep it that way: don't read or run the
-      # head's files here. Code from a fork that runs here holds a token that can write to this
-      # repository, and a file that is read can end up being run.
+      # nothing from the pull request's head but the names of the paths it changes. To find those
+      # names it fetches the head's commits and trees as git data, with no checkout and no file
+      # contents, and runs nothing from them. Each name is matched against the seat-file pattern
+      # before use. The owner comes from the default branch's copy of the file. Keep it that way:
+      # don't read or run the head's files here. Code from a fork that runs here holds a token that
+      # can write to this repository, and a file that is read can end up being run.
       #
       # The trigger has no paths filter, and must not get one: GitHub's filter misses a seat file
-      # that sorts after a pull request's first 3,000 files, so a padded pull request could hide
-      # a change from its lender. A pull request with no seat file costs one fetch and posts nothing.
+      # that sorts after a pull request's first 3,000 files, so a padded pull request could hide a
+      # change from its lender. The cost is a runner job for every event above. It fetches the pull
+      # request's commits once, twice for a push, and not at all for an edit such as a new title.
+      # Where the pull request changes no seat file, the job then ends and posts nothing.
       #
-      # It reads no earlier comment to decide whom to mention. Every workflow in this repository
-      # posts as github-actions[bot], and a pull request from a branch here can bring its own
-      # workflow, so no comment, whoever it seems to come from, proves an owner was told.
+      # It reads no earlier comment, not even to avoid mentioning an owner twice. Every workflow in
+      # this repository posts as github-actions[bot], and a pull request from a branch here can
+      # bring its own workflow, so no comment, whoever it seems to come from, proves an owner was
+      # told.
       name: Notify seat owners
 
       on:

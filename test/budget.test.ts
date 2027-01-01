@@ -675,6 +675,7 @@ describe('a role draws on the seat with the most headroom', () => {
     expect(c.considered[0]?.why).toBe('token refused')
   })
 
+  // @scenario seat-budget: A seat with a token is chosen over a less used seat with no token
   it('draws on a seat whose token is missing only after every seat that has one', () => {
     const missing: SeatUsage = { ...read('a', 0, 0), tokenless: true }
     const c = choose(missing, read('b', 90, 90))

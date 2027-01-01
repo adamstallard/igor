@@ -358,6 +358,12 @@ the one with the most headroom:
 4. **Ties** go to the seat whose week resets soonest, because capacity left at the reset is lost. The
    week decides because a session refills within hours. A seat with no known week reset sorts after every
    seat with one. Seats still tied are taken in id order, so the choice is the same on every Igor.
+5. **A seat whose `token_env` variable is unset or empty ranks after every seat that has a token**,
+   whatever their headroom. It stays eligible: Igor cannot read it now, but #143's *A seat whose
+   token is missing is reported unreadable* judges it on the readings recorded earlier. But a run on
+   it cannot start, and since it is never spent from, its headroom would stay high. Ranked by
+   headroom alone it could be chosen every time while a seat that works waits. Where no seat with a
+   token is eligible, it is still chosen, and the failed run names the variable to set.
 
 **With no eligible seat, a role hands off any item it holds, or stops taking work.** It stops, as
 #101 says, only when every seat serving it is under a condition and none of those is read-cleared.
