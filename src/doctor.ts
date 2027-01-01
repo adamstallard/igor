@@ -106,8 +106,8 @@ function checkRemovals(role: Role, config: Config): Outcome[] {
       state: 'finding',
       subject,
       says:
-        'no entry of its `commands` permits `git rm`, so its worker cannot delete a file. Without this check, ' +
-        'the worker\'s `git rm` would be refused only after the work is paid for',
+        'no entry of its `commands` permits `git rm`, so its worker cannot delete a file: its `git rm` is ' +
+        'refused, after the work is paid for',
       fix: {
         by: 'edit',
         what: `add "git rm:*" to \`commands\` in ${files.join(' and ')}`,

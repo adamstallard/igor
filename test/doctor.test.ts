@@ -160,6 +160,12 @@ describe('each role', () => {
     expect(about(outcomes, 'role bad, GitHub App')).toMatchObject({ state: 'unchecked', says: expect.stringContaining('"role bad"') })
   })
 
+  // @scenario setup-check: A role that does not resolve
+  it('is a finding naming the base where a base does not resolve', async () => {
+    const outcomes = await examine(loreRepository({ 'roles/org.yaml': 'suorces: []\n' }))
+    expect(about(outcomes, 'base org').state).toBe('finding')
+  })
+
   // @scenario setup-check: A role with no seat
   it('has a seat, even where the configuration declares none at all', async () => {
     const outcomes = await examine(
@@ -193,7 +199,7 @@ describe('each role', () => {
     expect(findings(outcomes).map((o) => o.subject).sort()).toEqual(['role lin', 'role lin, seat', 'role web', 'role web, seat'])
   })
 
-  // @scenario setup-check: A role with no seat that also fails to resolve
+  // @scenario setup-check: A role with no seat
   it('is reported once where seats are declared, since the loader refuses it', async () => {
     const outcomes = await examine(loreRepository({ 'roles/org.yaml': 'allow: [comment]\n' }))
     expect(findings(outcomes).map((o) => o.subject)).toEqual(['role web'])
@@ -224,7 +230,7 @@ describe('each role', () => {
       expect(findings(outcomes)).toHaveLength(1)
       const { says } = about(outcomes, 'role web, removing files')
       expect(says).toMatch(/cannot delete a file/)
-      expect(says).toMatch(/only after the work is paid for/)
+      expect(says).toMatch(/is refused, after the work is paid for/)
     }
   })
 

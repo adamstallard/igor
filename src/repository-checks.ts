@@ -5,7 +5,7 @@ import { CODEOWNERS_PATHS, parseCodeowners, ruleFor, type OwnersRule } from './c
 import { gh, GhError, ghPaginated } from './gh.js'
 import { defaultBranch } from './github.js'
 import { WORKFLOW_FILE } from './init.js'
-import { ADMINISTERS, attemptRead, isUnanswered, readProtection, type Protection, type Read } from './protection.js'
+import { ADMINISTERS, attemptRead, isUnanswered, readProtection, WRITERS, type Layer, type Protection, type Read } from './protection.js'
 import { STATE_BRANCH, stateBranchListed, stateBranchRead } from './state.js'
 import { pushesWithAnotherCredential, pushTrigger } from './workflow.js'
 
@@ -48,6 +48,16 @@ interface Repository {
 
 const settings = (repo: string, page: string): string => `https://github.com/${repo}/settings/${page}`
 
+/** The remedy for one protection that administrators can push past. `openings` is what lets them. */
+function closing(openings: readonly string[], { name, classic, closesTheBranch }: Layer, repo: string): string {
+  if (classic) return `turn on ${openings.join(' and ')} in ${name} at ${settings(repo, 'branches')}`
+  // A name that holds a link leads to the ruleset, which may belong to the organization and not to `repo`.
+  const at = name.includes('https://') ? '' : ` at ${settings(repo, 'rules')}`
+  // Taking administrators off the list of a ruleset that closes the branch would stop their merges too.
+  if (closesTheBranch) return `let ${openings.join(' and ')} bypass ${name} for pull requests only, in its bypass list${at}`
+  return `take ${openings.join(' and ')} off the bypass list of ${name}${at}`
+}
+
 function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
   const { layers, unread, unavailable } = protection
   const requiring = layers.filter((layer) => layer.requiresPullRequest)
@@ -64,32 +74,36 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
             ? ''
             : 'make the repository public, or move its account to a plan that offers branch protection on private ones. Then ') +
           `require a pull request before merging to ${branch}, in a ruleset whose bypass list holds GitHub Actions ` +
-          `and no administrator role: ${settings(repo, 'rules')}`,
+          `and no administrator or write role: ${settings(repo, 'rules')}`,
       },
     )
   }
 
+  // A push has to get past every protection listed here, so a single one that administrators may not
+  // bypass stops their pushes.
+  const holding = layers.filter((layer) => layer.requiresPullRequest || layer.closesTheBranch)
+  const writers = layers.every((layer) => layer.writersBypass || !(layer.requiresPullRequest || layer.stopsAPush))
   const notes = requiring
-    .filter((layer) => layer.othersBypass.length > 0)
-    .map((layer) => `may bypass ${layer.name}: ${layer.othersBypass.join(', ')}`)
-  // A push has to get past every rule, so one rule that administrators may not bypass is enough.
-  if (requiring.some(({ adminsBypass: a }) => 'value' in a && !a.value)) {
+    .map(({ name, othersBypass }) => ({ name, others: othersBypass.filter((who) => !(writers && who === WRITERS)) }))
+    .filter(({ others }) => others.length > 0)
+    .map(({ name, others }) => `may bypass ${name}: ${others.join(', ')}`)
+  if (holding.some(({ adminsBypass: a }) => 'value' in a && a.value.length === 0)) {
     return pass(DIRECT, `${branch} requires a pull request, from administrators too`, notes)
   }
-  const reasons = requiring.flatMap(({ adminsBypass: a }) => ('unread' in a ? [a.unread] : []))
+  const reasons = holding.flatMap(({ adminsBypass: a }) => ('unread' in a ? [a.unread] : []))
   if (unread !== undefined) reasons.push(unread)
   if (reasons.length > 0) {
     return unchecked(DIRECT, `${branch} requires a pull request, but whether administrators may bypass that was not read: ${reasons.join('; ')}`)
   }
   return finding(
     DIRECT,
-    `an administrator can push straight to ${branch}, past ${requiring.map((l) => l.name).join(' and ')}` +
+    `${writers ? 'everyone with write access' : 'an administrator'} can push straight to ${branch}, past ${holding.map((l) => l.name).join(' and ')}` +
       notes.map((note) => `. Also ${note}`).join(''),
     {
       by: 'host',
-      what:
-        `take the administrator role and organization administrators off the ruleset's bypass list at ${settings(repo, 'rules')}, ` +
-        `or turn on "Do not allow bypassing the above settings" in classic branch protection at ${settings(repo, 'branches')}`,
+      // Any one of the remedies joined here is enough, since a push has to get past every protection. A protection
+      // that only closes the branch is left out, since closing it to administrators would stop their merges.
+      what: requiring.map((layer) => ('value' in layer.adminsBypass ? closing(layer.adminsBypass.value, layer, repo) : '')).join(', or '),
     },
   )
 }

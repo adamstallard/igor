@@ -67,18 +67,38 @@
       without administrative access omits its bypass list with no error, since an omitted list must
       read as unchecked and never as empty. Record what the readings said in
       `openspec/specs/setup-check/decisions.md`
-- [ ] 3.1a As an administrator of a repository whose ruleset has a bypass list, read that ruleset with
-      `gh api repos/<owner>/<repo>/rulesets/<id>`. Record in
-      `openspec/specs/setup-check/decisions.md` whether the JSON that GitHub returns has a
-      `bypass_actors` field
+- [ ] 3.1a As an administrator of a repository that has a ruleset of its own, run this, which only reads.
+      Put the repository in place of `OWNER/REPO`, twice:
+
+      ```sh
+      gh api repos/OWNER/REPO/rulesets --jq '[.[] | select(.source_type == "Repository")][0].id' |
+        xargs -I ID gh api repos/OWNER/REPO/rulesets/ID --jq 'has("bypass_actors")'
+      ```
+
+      - `true`: an administrator is shown the bypass list, so `doctor` can judge it. Record the result in
+        `openspec/specs/setup-check/decisions.md`, and delete the first question in `design.md`.
+      - `false`: an administrator is not shown it, so `doctor` reports the two checks that question names
+        as unchecked wherever a ruleset decides them. Record the result and delete the question. The
+        spec needs no change, since *A credential that may not read a setting* covers it.
+      - `HTTP 404` or no output: the repository has no ruleset of its own, or this login may not see
+        the ruleset. Nothing is measured; try another repository.
+- [ ] 3.1b In a throwaway organization repository, with a ruleset that requires a pull request for
+      `main` and has one bypass entry, push a commit straight to `main` and record in
+      `openspec/specs/setup-check/decisions.md` whether GitHub accepts it. Do it with only the
+      maintain role on the list, as an administrator. Then do it with only the write role, as an
+      administrator and from a workflow with `contents: write`. Correct this change's `spec.md`
+      where a result contradicts it, and delete the questions in `design.md` that the results answer
 - [x] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
-      administrators cannot bypass it: of the protections that require the pull request, at least one
-      binds administrators. Classic protection binds them when `enforce_admins` is on. A ruleset binds
-      them when its bypass actors include no administrator, of the repository, organization or enterprise. Where administrators can bypass it, the
-      finding says that an administrator can push straight to the default branch. Name any other actor that may bypass
-      the rule, with no finding. Test: *Direct pushes to the default branch are possible*,
-      *Administrators can push past the pull-request rule* and *Another account can push past the
-      pull-request rule*
+      administrators cannot bypass it: of the protections that require the pull request or refuse
+      every update to the branch, at least one binds administrators. Classic protection binds them
+      when `enforce_admins` is on. A ruleset binds them when its bypass actors include neither the
+      write role nor an administrator of the repository, organization or enterprise. Where
+      administrators can bypass it, the finding says that an administrator can push straight to the
+      default branch. Where the write role can push past every protection of the branch, the finding
+      says that everyone with write access can push there. Name any other actor that may bypass the
+      rule, with no finding. Test: *Direct pushes to the default branch are possible*,
+      *Administrators can push past the pull-request rule*, *Everyone with write access can push
+      past the rule* and *Another account can push past the pull-request rule*
 - [x] 3.3 Where a pull request needs N approvals, at least N + 1 people must have write access: its
       author, who cannot approve it, and N others. An Igor is not counted, since its approval never
       counts; a code owners' rule is graded per path,
@@ -90,13 +110,13 @@
       Actions are on. The template `igor init` copies, `templates/reconcile-on-merge.yml`, names only
       `main`, so it never runs where the default branch has another name. Test: *The reconciliation workflow is absent*
       and *The reconciliation workflow never runs*
-- [x] 3.5 Check that GitHub Actions, the actor the workflow pushes as, may bypass whichever rule on the default branch blocks a direct push,
-      such as one requiring a pull request. A rule that forbids only deleting the branch or force
-      pushing to it does not block a direct push. Checked only where such a rule exists and the workflow is present, and reported
-      unchecked where reading the bypass list needs administrative permission that the credential
-      lacks. Test: *The
-      workflow's actor cannot bypass the protection* and *An administrators' bypass does not let the
-      workflow push*
+- [x] 3.5 Check that GitHub Actions, the actor the workflow pushes as, may bypass whichever rule on
+      the default branch blocks a direct push, such as one requiring a pull request. A rule that
+      forbids only deleting the branch or force pushing to it does not block a direct push. Checked
+      only where a rule blocks a direct push and the workflow is present, and reported unchecked
+      where reading the bypass list needs administrative permission that the credential lacks. Test:
+      *The workflow's actor cannot bypass the protection*, *The workflow may hold a role that may
+      bypass the rule* and *An administrators' bypass does not let the workflow push*
 - [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,

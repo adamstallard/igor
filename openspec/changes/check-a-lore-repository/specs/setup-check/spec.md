@@ -49,8 +49,9 @@ SHALL also check its sources, its seat and its effective `commands`. A base is n
 
 #### Scenario: A role that does not resolve
 
-- **WHEN** a role file fails to resolve, such as by naming a seat nobody declared
-- **THEN** it is reported as a finding naming that role
+- **WHEN** the file of a role or of a base fails to resolve, such as a role file that names a seat
+  nobody declared
+- **THEN** it is reported as a finding naming that role or base
 - **AND** the remaining roles are still checked
 
 #### Scenario: A role's seat is the one `igor serve` would spend
@@ -66,20 +67,14 @@ SHALL also check its sources, its seat and its effective `commands`. A base is n
 - **THEN** it is reported as a finding naming that role, once
 - **AND** the remaining roles are still checked
 
-#### Scenario: A role with no seat that also fails to resolve
-
-- **WHEN** the configuration declares seats and a role has none, which the loader refuses, so
-  resolving that role fails too
-- **THEN** the role is reported once, not once under each check
-
 #### Scenario: Removals are not permitted
 
 - **WHEN** a role's effective `allow` includes `pr` or `draft-pr`, and its effective `commands` list,
   after what it inherits from `roles/org.yaml` and any narrowing of its own, permits no removal of a
   tracked file
 - **THEN** it is reported as a finding naming that role
-- **AND** the finding states that the role's worker cannot delete a file, and that without this
-  check the worker's `git rm` would be refused only after the work is paid for
+- **AND** the finding states that the role's worker cannot delete a file, because its `git rm` is
+  refused, and that the refusal comes only after the worker's run is paid for
 
 #### Scenario: Which entries permit a removal
 
@@ -111,15 +106,27 @@ whether from everyone with write access or only from administrators.
 - **WHEN** the default branch requires a pull request before merging, and administrators may push past
   that rule, as with `enforce_admins` off in classic branch protection or the administrator role in
   a ruleset's bypass list
+- **AND** no other protection refuses administrators' pushes outright. A ruleset that restricts updates
+  to the branch does, if administrators may not bypass it
 - **THEN** it is reported as a finding, which states that an administrator can push straight to the
   default branch
 - **AND** the report does not call the branch protected against direct pushes
 
+#### Scenario: Everyone with write access can push past the rule
+
+- **WHEN** the default branch requires a pull request before merging, the bypass list of each ruleset
+  that requires one lets the write role push past it, and no other protection stops the push
+- **THEN** it is reported as a finding, which states that everyone with write access can push straight
+  to the default branch
+- **AND** its remedy is to take the write role off the bypass list of any one of those rulesets,
+  since a push has to get past them all
+
 #### Scenario: Another account can push past the pull-request rule
 
 - **WHEN** the default branch requires a pull request before merging, and a team, a person, a
-  repository role other than administrator, a deploy key or an App may bypass that rule
+  repository role other than administrator or write, a deploy key or an App may bypass that rule
 - **THEN** the report names each of them beside the check, and that is not a finding
+- **AND** it names the write role the same way where another protection stops a push by that role
 
 #### Scenario: A bypass that covers only pull requests
 
@@ -215,6 +222,13 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
 - **WHEN** a rule on the default branch blocks a direct push, and only administrators may bypass it
 - **THEN** it is reported as a finding where the workflow pushes as GitHub Actions, which is not an
   administrator
+
+#### Scenario: The workflow may hold a role that may bypass the rule
+
+- **WHEN** a ruleset blocks a direct push, and its bypass list does not hold GitHub Actions but does
+  hold a repository role other than administrator
+- **THEN** whether the workflow may push is reported as unchecked, since whether its token holds that
+  role is not known
 
 ### Requirement: The state branch is checked
 

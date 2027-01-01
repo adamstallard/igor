@@ -131,6 +131,105 @@ describe('direct pushes', () => {
     expect(direct).toMatchObject({ state: 'finding', says: expect.stringContaining('an administrator can push straight to main') })
   })
 
+  // @scenario setup-check: Everyone with write access can push past the rule
+  it('are a finding where the write role may bypass the rule on a push, and not where another rule stops it', async () => {
+    const writers = { ...ADMIN, actor_id: 4 }
+    const direct = about(await check(rules([pullRequest()], [ACTIONS, writers])), DIRECT)
+    expect(direct).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/^everyone with write access can push straight to main, past ruleset "main"\. Also may bypass ruleset "main": GitHub Actions$/),
+      fix: {
+        by: 'host',
+        what: 'take the write role off the bypass list of ruleset "main" at https://github.com/acme/lore/settings/rules',
+      },
+    })
+    for (const actors of [[{ ...writers, bypass_mode: 'pull_request' }], [{ ...writers, actor_id: 2 }], [{ ...writers, actor_id: 9 }]]) {
+      expect(about(await check(rules([pullRequest()], actors)), DIRECT).state).toBe('pass')
+    }
+    const second = (...bypass_actors: unknown[]) => ({
+      ...rules([pullRequest(), pullRequest({}, 2)], [writers]),
+      [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors } },
+    })
+    expect(about(await check(second()), DIRECT)).toMatchObject({ state: 'pass', notes: [expect.stringMatching(/: the write role$/)] })
+    // An administrator has write access too, so the write role's bypass of the first ruleset covers them.
+    expect(about(await check(second(ADMIN)), DIRECT)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/^an administrator can push straight to main/),
+      fix: {
+        what:
+          'take the write role off the bypass list of ruleset "main" at https://github.com/acme/lore/settings/rules, or ' +
+          'take the administrator role off the bypass list of ruleset "two" at https://github.com/acme/lore/settings/rules',
+      },
+    })
+  })
+
+  it('are not said to be open to everyone with write access where another protection limits who pushes', async () => {
+    const writers = { ...ADMIN, actor_id: 4 }
+    for (const over of [
+      { ...rules([pullRequest(), { type: 'update', ruleset_id: 2 }], [writers]), [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: [ADMIN] } } },
+      { ...classic({ json: { enforce_admins: { enabled: false }, restrictions: { users: [{ login: 'ann' }] } } }), ...rules([pullRequest()], [writers]) },
+    ]) {
+      expect(about(await check(over), DIRECT)).toMatchObject({ state: 'finding', says: expect.stringMatching(/^an administrator can push/) })
+    }
+  })
+
+  it('are prevented, or unchecked, where another protection refuses every push that may not bypass it', async () => {
+    const writers = { ...ADMIN, actor_id: 4 }
+    const second = (bypass_actors?: unknown[]) => ({
+      ...rules([pullRequest(), { type: 'update', ruleset_id: 2 }], [writers]),
+      [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors } },
+    })
+    expect(about(await check(second([ACTIONS, { ...writers, bypass_mode: 'pull_request' }])), DIRECT).state).toBe('pass')
+    expect(about(await check(second()), DIRECT).state).toBe('unchecked')
+    const locked = { ...classic({ json: { enforce_admins: { enabled: true }, lock_branch: { enabled: true } } }), ...rules([pullRequest()], [writers]) }
+    expect(about(await check(locked), DIRECT).state).toBe('pass')
+    // A rule that requires signatures does not close the branch: a signed commit gets past it.
+    const signed = {
+      ...rules([pullRequest(), { type: 'required_signatures', ruleset_id: 2 }], [writers]),
+      [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: [] } },
+    }
+    expect(about(await check(signed), DIRECT).state).toBe('finding')
+  })
+
+  it('are prevented by a merge queue, which takes only pull requests', async () => {
+    const queued = (own: unknown[]) => ({
+      ...rules([pullRequest(), { type: 'merge_queue', ruleset_id: 2 }], [ADMIN]),
+      [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: own } },
+    })
+    expect(about(await check(queued([ACTIONS])), DIRECT).state).toBe('pass')
+    expect(about(await check(queued([ADMIN])), DIRECT).state).toBe('finding')
+    expect(about(await check(rules([{ type: 'merge_queue', ruleset_id: 1 }], [ACTIONS])), DIRECT).state).toBe('pass')
+  })
+
+  it('have a remedy that leaves somebody able to merge', async () => {
+    const settings = 'https://github.com/acme/lore/settings/rules'
+    const apart = {
+      ...rules([pullRequest(), { type: 'update', ruleset_id: 2 }], [ACTIONS, ADMIN]),
+      [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: [ACTIONS, ADMIN] } },
+    }
+    expect(about(await check(apart), DIRECT)).toMatchObject({
+      fix: { what: `take the administrator role off the bypass list of ruleset "main" at ${settings}` },
+    })
+    expect(about(await check(rules([pullRequest(), { type: 'update', ruleset_id: 1 }], [ACTIONS, ADMIN])), DIRECT)).toMatchObject({
+      fix: { what: `let the administrator role bypass ruleset "main" for pull requests only, in its bypass list at ${settings}` },
+    })
+  })
+
+  it('name the setting of classic protection that lets administrators past', async () => {
+    const over = {
+      ...classic({ json: { enforce_admins: { enabled: false }, required_pull_request_reviews: {} } }),
+      ...rules([pullRequest()], [ORG_ADMIN, { ...ADMIN, actor_id: 4 }]),
+    }
+    expect(about(await check(over), DIRECT)).toMatchObject({
+      state: 'finding',
+      fix: {
+        what: expect.stringMatching(
+          /^take organization administrators and the write role off the bypass list of ruleset "main" at \S+rules, or turn on "Do not allow bypassing the above settings" in classic branch protection at \S+branches$/,
+        ),
+      },
+    })
+  })
+
   // @scenario setup-check: A bypass that covers only pull requests
   it('are prevented where administrators may bypass the rule only through a pull request', async () => {
     const over = rules([pullRequest()], [{ ...ADMIN, bypass_mode: 'pull_request' }])
@@ -329,13 +428,20 @@ describe('the reconciliation workflow', () => {
     })
   })
 
-  it('is unchecked where it pushes as somebody else, or a rule or role is one this cannot judge', async () => {
+  // @scenario setup-check: The workflow may hold a role that may bypass the rule
+  it('is unchecked where a role its token may hold is on the bypass list', async () => {
+    for (const actor_id of [2, 4, 9]) {
+      const over = rules([pullRequest()], [{ ...ADMIN, actor_id }])
+      expect(about(await check(over), PUSHES).state).toBe('unchecked')
+    }
+  })
+
+  it('is unchecked where it pushes as somebody else, or a rule is one this cannot judge', async () => {
     for (const over of [
       { ...rules([pullRequest()], [ADMIN]), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
       { ...classic({ json: { enforce_admins: { enabled: false }, lock_branch: { enabled: true } } }), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
       { ...rules([pullRequest()], [ACTIONS]), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
       rules([{ type: 'commit_message_pattern', ruleset_id: 1 }], []),
-      rules([pullRequest()], [{ actor_id: 4, actor_type: 'RepositoryRole', bypass_mode: 'always' }]),
     ]) {
       expect(about(await check(over), PUSHES).state).toBe('unchecked')
     }

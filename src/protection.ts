@@ -25,13 +25,22 @@ export const isUnanswered = (error: GhError): boolean =>
 export interface Layer {
   /** Its name, with a link where GitHub gives one, so that a person can find it. */
   name: string
+  /** True for classic branch protection. It has no bypass list for administrators: a setting decides whether it binds them. */
+  classic: boolean
   requiresPullRequest: boolean
+  /** Whether it refuses every update to the branch, pushed or merged, by somebody who may not bypass it. */
+  closesTheBranch: boolean
   /** How many approving reviews it asks for. */
   approvals: number
   codeOwners: boolean
-  /** Whether an administrator may push past it. */
-  adminsBypass: Read<boolean>
-  /** Who else may push past its pull-request rule. */
+  /**
+   * What lets an administrator push past it: entries of its bypass list, or the classic setting that is
+   * off. Empty where nothing does.
+   */
+  adminsBypass: Read<string[]>
+  /** True only where its bypass list was read and lets the write role push past it. */
+  writersBypass: boolean
+  /** Who may push past its pull-request rule, leaving out administrators. The write role is listed if it may. */
   othersBypass: string[]
   /** Whether it stops, or may stop, a push by somebody who may not bypass it. An unknown type of rule may stop one. */
   stopsAPush: boolean
@@ -84,20 +93,26 @@ const STOPS_A_PUSH = [
 /** Rules that let an ordinary push through. Whether a type in neither list stops a push is reported as unknown. */
 const LETS_A_PUSH_BY = ['deletion', 'non_fast_forward', 'creation', 'required_linear_history', 'copilot_code_review']
 
-/** GitHub's number for the administrator role. */
+/** GitHub's numbers for two of the roles. */
 const ADMIN_ROLE = 5
-const ROLES: Record<number, string> = { 2: 'the maintain role', 4: 'the write role' }
+const WRITE_ROLE = 4
+export const WRITERS = 'the write role'
+const ROLES: Record<number, string> = { 2: 'the maintain role', [WRITE_ROLE]: WRITERS, [ADMIN_ROLE]: 'the administrator role' }
 
 const isAdmin = (a: Actor): boolean =>
   a.actor_type === 'OrganizationAdmin' ||
   a.actor_type === 'EnterpriseOwner' ||
   (a.actor_type === 'RepositoryRole' && a.actor_id === ADMIN_ROLE)
 
+const isWriters = (a: Actor): boolean => a.actor_type === 'RepositoryRole' && a.actor_id === WRITE_ROLE
+
 const isActions = (a: Actor): boolean => a.actor_type === 'Integration' && a.actor_id === ACTIONS_APP.id
 
 /** A name for an actor. GitHub gives most of them as a number, so a person looks that up on the ruleset's page. */
 function nameOf(a: Actor): string {
   if (isActions(a)) return 'GitHub Actions'
+  if (a.actor_type === 'OrganizationAdmin') return 'organization administrators'
+  if (a.actor_type === 'EnterpriseOwner') return 'enterprise owners'
   if (a.actor_type === 'DeployKey') return 'deploy keys'
   if (a.actor_type === 'RepositoryRole') return ROLES[a.actor_id ?? 0] ?? `custom role ${a.actor_id}`
   const kind = { Integration: 'App', Team: 'team', User: 'person' }[a.actor_type] ?? a.actor_type
@@ -115,8 +130,11 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
   const stopsAPush = stops.length > 0 || unknown.length > 0
   const common = {
     name,
+    classic: false,
     stopsAPush,
-    requiresPullRequest: reviews.length > 0,
+    // A merge queue takes only pull requests.
+    requiresPullRequest: reviews.length > 0 || types.includes('merge_queue'),
+    closesTheBranch: types.includes('update'),
     approvals: Math.max(0, ...reviews.map((p) => p?.required_approving_review_count ?? 0)),
     codeOwners: reviews.some((p) => p?.require_code_owner_review === true),
   }
@@ -125,7 +143,7 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
     // GitHub leaves the list out for a reader who may not see it, so a missing list is not an empty one.
     const unread =
       'unread' in ruleset ? ruleset.unread : `GitHub left the bypass list out of ${name}; reading it needs ${ADMINISTERS}`
-    return { ...common, stopsEveryone: false, adminsBypass: { unread }, othersBypass: [], stopsWorkflow: stopsAPush ? { unread } : { value: [] } }
+    return { ...common, stopsEveryone: false, adminsBypass: { unread }, writersBypass: false, othersBypass: [], stopsWorkflow: stopsAPush ? { unread } : { value: [] } }
   }
 
   // An actor whose bypass mode is `pull_request` may merge a pull request past the rules, and not push past them.
@@ -140,7 +158,9 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
   return {
     ...common,
     stopsEveryone: stops.length > 0 && actors.length === 0,
-    adminsBypass: { value: actors.some(isAdmin) },
+    // Administrators have write access, so a bypass for the write role is taken to cover them.
+    adminsBypass: { value: actors.filter((a) => isAdmin(a) || isWriters(a)).map(nameOf) },
+    writersBypass: actors.some(isWriters),
     othersBypass: actors.filter((a) => !isAdmin(a)).map(nameOf),
     stopsWorkflow,
   }
@@ -184,10 +204,13 @@ function classicLayer(classic: Classic): Layer {
   if (classic.lock_branch?.enabled === true) stops.push('lock_branch')
   return {
     name: 'classic branch protection',
+    classic: true,
     requiresPullRequest: reviews !== undefined,
+    closesTheBranch: classic.lock_branch?.enabled === true,
     approvals: reviews?.required_approving_review_count ?? 0,
     codeOwners: reviews?.require_code_owner_reviews === true,
-    adminsBypass: { value: classic.enforce_admins?.enabled !== true },
+    adminsBypass: { value: classic.enforce_admins?.enabled === true ? [] : ['"Do not allow bypassing the above settings"'] },
+    writersBypass: false,
     othersBypass,
     stopsAPush: stops.length > 0 || reviews !== undefined || classic.restrictions !== undefined,
     // `restrictions` names who may push, so it stops only the others.
