@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { runsOf, type SpendRecord } from '../src/budget.js'
 import {
-  CONDITION_DEFAULTS, conditionOf, conditionsFrom, decides, stops, type ClearsAtOnce, type Condition,
+  CONDITION_DEFAULTS, conditionOf, conditionsFrom, decides, stops, type ClearsAtOnce, type Recorded,
 } from '../src/conditions.js'
 
 /** What the log means, row by row. Every list of rows here is in storage order. */
@@ -36,8 +36,8 @@ const role = (rows: SpendRecord[]) => conditionOf(rows, ROLE, CONDITION_DEFAULTS
 const seat = (rows: SpendRecord[], token = 'A', clears?: ClearsAtOnce) =>
   conditionOf(rows, SEAT, CONDITION_DEFAULTS, NOW, token, clears)
 /** The cooldown in force, in minutes. */
-const cooldown = (c: Condition | undefined) => (Date.parse(c!.probeAt!) - Date.parse(c!.last)) / MINUTE
-const standing = (c: Condition | undefined) => c?.probe?.standing.map((p) => p.id)
+const cooldown = (c: Recorded | undefined) => (Date.parse(c!.probeAt!) - Date.parse(c!.last)) / MINUTE
+const standing = (c: Recorded | undefined) => c?.probe?.standing.map((p) => p.id)
 
 describe('which row starts a cooldown', () => {
   // @scenario stuck-conditions: The row that opens a condition is its first cooldown's occurrence row
@@ -48,7 +48,7 @@ describe('which row starts a cooldown', () => {
   // @scenario stuck-conditions: One cure met by several Igors is one condition
   // To meet a cure is to run into the fault its key names, not to fix it.
   it('counts a cure five Igors met as one condition, with one recurrence', () => {
-    const all = conditionsFrom([1, 2, 3, 4, 5].map((n) => met(`m${n}`, 10 - n)), CONDITION_DEFAULTS, NOW)
+    const all = conditionsFrom([1, 2, 3, 4, 5].map((n) => met(`m${n}`, 10 - n)), CONDITION_DEFAULTS, NOW, () => undefined, {})
     expect(all).toHaveLength(1)
     expect(all[0]).toMatchObject({ count: 3, probe: { occurrence: 'm3' } })
   })
@@ -105,7 +105,7 @@ describe('what ends a probe row', () => {
   it('is nothing yet, so it holds the scope', () => {
     const c = role(taken)
     expect(c?.state).toBe('probing')
-    expect(stops(c!)).toBe(true)
+    expect(conditionsFrom(taken, CONDITION_DEFAULTS, NOW, () => undefined, {}).map(stops)).toEqual([true])
     expect(decides(c, 'p')).toBe(true)
   })
 

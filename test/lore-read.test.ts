@@ -106,7 +106,7 @@ function process(
     gate: async (role = { name: 'generalist' }, usage = 'Current session: 10% used\nCurrent week (all models): 10% used') => {
       const env = { IGOR_SEAT_ADAM: 'tok-adam', IGOR_SEAT_BOB: 'tok-bob' }
       const readings = await readAllSeats(reader.budget().seats, env, async () => usage)
-      const conditions = conditionsFrom(log, settings, NOW, (k) => readings.find((r) => k === `seat:${r.seat.id}:credential`)?.fingerprint)
+      const conditions = conditionsFrom(log, settings, NOW, (k) => readings.find((r) => k === `seat:${r.seat.id}:credential`)?.fingerprint, {})
       return budgetGate(reader.budget(), role, readings, [], new Map(), new Date(NOW).toISOString(), conditions)
     },
   }
@@ -629,7 +629,7 @@ describe('a role with no seat to draw on', () => {
     const igor = process()
     await igor.read()
     expect(open('seat:bob:decrypt')).toBeDefined()
-    const conditions = conditionsFrom(log, CONDITION_DEFAULTS, NOW, () => undefined)
+    const conditions = conditionsFrom(log, CONDITION_DEFAULTS, NOW, () => undefined, {})
     expect(conditions.map((c) => c.key).sort()).toEqual(['seat:bob:credential', 'seat:bob:decrypt'])
     const readings = await readAllSeats(igor.budget().seats, {})
     const { considered } = chooseSeat(seatsServing(igor.budget(), { name: 'generalist' }), readings, [], { name: 'generalist' }, new Map(), conditions)
@@ -758,7 +758,7 @@ describe('a person\'s command checks the seats without a lore read', () => {
     expect(log).toEqual([])
     const undecrypted = conditionsFrom(
       [{ at: new Date(NOW).toISOString(), kind: 'check', key: 'seat:bob:decrypt', met: true, report: 'r' } as unknown as SpendRecord],
-      CONDITION_DEFAULTS, NOW, () => undefined,
+      CONDITION_DEFAULTS, NOW, () => undefined, {},
     )
     const named = renderBudget(readings, new Map(), [], undecrypted)
     expect(lines(named)).toContain('not checked')
@@ -781,7 +781,7 @@ describe('a person\'s command checks the seats without a lore read', () => {
     const [bob] = await readForAPerson(seats(), keyFile(identity), (s) => readAllSeats(s, {}, async () => answer ?? ''))
     const reading: SeatUsage = answer === undefined ? { seat: bob!.seat, unmeasured: true, error: 'no window', fingerprint: 'f' } : bob!
     const row = { at: new Date(NOW).toISOString(), kind: 'check', key: 'seat:bob:decrypt', met: true, report: 'r' } as unknown as SpendRecord
-    const under = renderBudget([reading], new Map(), [], conditionsFrom([row], CONDITION_DEFAULTS, NOW))
+    const under = renderBudget([reading], new Map(), [], conditionsFrom([row], CONDITION_DEFAULTS, NOW, () => undefined, {}))
     expect(under).toContain('its owner is bobsmith')
     expect(renderBudget([reading])).not.toContain('bobsmith')
   })
@@ -797,7 +797,7 @@ describe('a person\'s command checks the seats without a lore read', () => {
     put('bob.yaml', `owner: bobsmith\n${VARIABLE('bob')}`)
     const row = { at: new Date(NOW).toISOString(), kind: 'check', key: 'seat:bob:decrypt', met: true, report: 'r' } as unknown as SpendRecord
     const readings = await readForAPerson(seats(), undefined, usage)
-    expect(renderBudget(readings, new Map(), [], conditionsFrom([row], CONDITION_DEFAULTS, NOW))).toContain('its owner is bobsmith')
+    expect(renderBudget(readings, new Map(), [], conditionsFrom([row], CONDITION_DEFAULTS, NOW, () => undefined, {}))).toContain('its owner is bobsmith')
     expect(renderBudget(readings)).not.toContain('bobsmith')
   })
 
@@ -884,7 +884,7 @@ describe('the configuration beside the seat files', () => {
   it('describes a read-cleared condition by its report', async () => {
     put('bob.yaml', 'reserv: 1\n')
     await process().read()
-    expect(describeCondition(open('seat:bob:file')!)).toContain('seats/bob.yaml is malformed')
+    expect(describeCondition(conditionsFrom(log, CONDITION_DEFAULTS, NOW, () => undefined, {}).find((c) => c.key === 'seat:bob:file')!)).toContain('seats/bob.yaml is malformed')
   })
 })
 

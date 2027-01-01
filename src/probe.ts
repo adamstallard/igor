@@ -139,7 +139,11 @@ export interface ProberOptions {
   role: string
   /** The seats the role draws on now. */
   seats: () => readonly string[]
-  /** When a seat probe could next test a seat's credential, for these rows of the execution log. */
+  /**
+   * When a seat probe could next test a seat's credential, for these rows of the execution log. A run is
+   * not stopped until this answers, so it must answer within a time limit and must not reject. It gives
+   * undefined where that time cannot be read.
+   */
   seatProbeAt: (rows: readonly SpendRecord[]) => Promise<Circumstances['seatProbeAt']>
   /** A hash of the credential a seat resolves now, or undefined where none does. */
   credentialOf: (seat: string) => Promise<string | undefined>
@@ -166,7 +170,7 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
   }
 
   /** The open conditions of this Igor's scopes that a probe clears, as a read of the log shows them. */
-  const openIn = async (rows: readonly SpendRecord[], here: Circumstances = {}): Promise<Condition[]> => {
+  const openIn = async (rows: readonly SpendRecord[], here: Circumstances): Promise<Condition[]> => {
     const found = recordedConditions(rows, settings, clock.now(), here).filter(
       (c) => c.probe !== undefined && (c.scope.kind === 'role' ? c.scope.name === role : seats().includes(c.scope.name)),
     )
@@ -260,7 +264,7 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
     out.say(`asked to probe \`${key}\` with ${item}; the log says in ${PROBE_SETTLE_MS / 60_000} minutes whether this Igor may`)
     await clock.sleep(PROBE_SETTLE_MS)
 
-    const now = await openIn(await log.read())
+    const now = await openIn(await log.read(), {})
     return [...rows].every(([row, of]) => decides(now.find((c) => c.key === of), row))
   }
 
@@ -292,11 +296,14 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
         c.state !== 'counting' &&
         (c.scope.kind === 'role' || c.scope.name === seat) &&
         !(c.probe?.standing ?? []).some((p) => own.includes(p.id))
-      if (!(await openIn(rows)).some(ends)) return undefined
-      // The hour of a seat probe takes another read of a log. Only the report of a condition that ends the
-      // run needs it, so it is read only once there is one.
-      const probe = await seatProbeAt(rows)
-      return (await openIn(rows, probe === undefined ? {} : { seatProbeAt: probe })).find(ends)
+      const found = (await openIn(rows, {})).find(ends)
+      // Finding out when a seat probe is due takes a read of the capacity log. Only a condition on a
+      // credential needs it, and only during the cooldown: after that, an item is the next test.
+      const probe = found?.discriminator === undefined || found.state !== 'open' ? undefined : await seatProbeAt(rows)
+      if (found === undefined || probe === undefined) return found
+      // The seat's credential may have changed since the first call, so this one may not find the condition.
+      // The run is stopped on it all the same.
+      return (await openIn(rows, { seatProbeAt: probe })).find((c) => c.key === found.key) ?? found
     }
     const during = (ended: (condition: Condition) => void): (() => void) => {
       const over = new AbortController()
@@ -339,7 +346,7 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
       if (!(probe?.unjudged ?? []).some((u) => readyAt(key, u) <= clock.now())) continue
       if (!(await clockIsRight('judges no probe'))) return judgements
       const began = clock.now()
-      const fresh = (await openIn(await log.read())).filter((c) => c.key === key)
+      const fresh = (await openIn(await log.read(), {})).filter((c) => c.key === key)
       note(fresh)
       for (const u of fresh.flatMap((c) => c.probe?.unjudged ?? []).filter((x) => readyAt(key, x) <= began)) {
         const { occurrence, verdict, probes } = u
@@ -366,7 +373,7 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
 
   const tend = async (): Promise<void> => {
     try {
-      const conditions = await openIn(await log.read())
+      const conditions = await openIn(await log.read(), {})
       note(conditions)
       await lapse(conditions)
       await judge(conditions)
@@ -378,7 +385,7 @@ export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, 
   const settle = async (): Promise<void> => {
     try {
       for (;;) {
-        const conditions = await openIn(await log.read())
+        const conditions = await openIn(await log.read(), {})
         note(conditions)
         const ready = Math.min(...conditions.flatMap((c) => (c.probe?.unjudged ?? []).map((u) => readyAt(c.key, u))))
         if (!Number.isFinite(ready)) return

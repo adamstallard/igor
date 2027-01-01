@@ -90,7 +90,7 @@ describe('a recurring condition stops its scope', () => {
 
   it('leaves a role that shares nothing with the stopped one alone', () => {
     const rows = [commands(30), commands(20), commands(10), run(5, [], { role: 'docs', seat: 'other' })]
-    const all = conditionsFrom(rows, settings, NOW)
+    const all = conditionsFrom(rows, settings, NOW, () => undefined, {})
     expect(roleConditions(all, 'web')).toHaveLength(1)
     expect(roleConditions(all, 'docs')).toEqual([])
   })
@@ -126,8 +126,8 @@ describe('a condition carrying a discriminator counts per occurrence', () => {
 
 describe('the decline names the key and what would cure it', () => {
   it('says the key, the count and the cure in one sentence', () => {
-    const c = conditionOf([commands(30), commands(20), commands(10)], 'role:web:commands', settings, NOW)!
-    const said = describeCondition(c)
+    const [c] = conditionsFrom([commands(30), commands(20), commands(10)], settings, NOW, () => undefined, {})
+    const said = describeCondition(c!)
     expect(said).toContain('`role:web:commands`')
     expect(said).toContain('3 times')
     expect(said).toContain(cureFor('role:web:commands'))
@@ -145,7 +145,7 @@ const org: OrgBudget = { seats: [seat('fleet'), seat('spare')], faults: [] }
 describe('a seat whose credential the provider refuses is passed over', () => {
   const rows = [refused(60), refused(50), refused(40)]
   const atNow = (fingerprint = A, extra: SpendRecord[] = []): Condition[] =>
-    conditionsFrom([...rows, ...extra], settings, NOW - 30 * MINUTE, () => fingerprint)
+    conditionsFrom([...rows, ...extra], settings, NOW - 30 * MINUTE, () => fingerprint, {})
 
   // @scenario stuck-conditions: A seat's own reading does not overrule the condition
   it('before its headroom is checked, saying the provider refused it', () => {
@@ -218,7 +218,7 @@ describe('a seat whose credential the provider refuses is passed over', () => {
   })
 
   it('is chosen as a probe once the cooldown has passed', () => {
-    const due = conditionsFrom(rows, settings, NOW, () => A)
+    const due = conditionsFrom(rows, settings, NOW, () => A, {})
     const gate = budgetGate(
       { seats: [seat('fleet')], faults: [] },
       { name: 'web' },
@@ -232,7 +232,7 @@ describe('a seat whose credential the provider refuses is passed over', () => {
   })
 
   it('is chosen as a probe on the log\'s readings too, where /usage reports no window to it', () => {
-    const due = conditionsFrom(rows, settings, NOW, () => A)
+    const due = conditionsFrom(rows, settings, NOW, () => A, {})
     const unmeasured: SeatUsage = { seat: { ...seat('fleet'), reserve: 0 }, error: 'no subscription', unmeasured: true, fingerprint: A }
     const gate = budgetGate(
       { seats: [unmeasured.seat], faults: [] },
@@ -250,14 +250,14 @@ describe('a seat whose credential the provider refuses is passed over', () => {
     const others = [1, 2, 3, 4].map((n) => run(n, [], { tokenFingerprint: A }))
     const choice = chooseSeat(
       { seats: [seat('fleet')], faults: [] }, [reading('fleet', A)], [], { name: 'web' }, new Map(),
-      conditionsFrom(others, settings, NOW, () => A),
+      conditionsFrom(others, settings, NOW, () => A, {}),
     )
     expect(choice.seat?.id).toBe('fleet')
   })
 })
 
 describe('the budget report tells a refused credential from an unreadable one', () => {
-  const open = conditionsFrom([refused(30), refused(20), refused(10)], settings, NOW, () => A)
+  const open = conditionsFrom([refused(30), refused(20), refused(10)], settings, NOW, () => A, {})
 
   // @scenario stuck-conditions: A stopped seat reads as stopped on its credential
   it('says so once, for the seat, and never calls it unreadable', () => {
@@ -271,7 +271,7 @@ describe('the budget report tells a refused credential from an unreadable one', 
   it('prints the credential, the refusals and the next probe, and changes nothing by being read', () => {
     const rows = [refused(30), refused(20), refused(10)]
     const copy = JSON.stringify(rows)
-    const text = renderCredentials([reading('fleet', A)], conditionsFrom(rows, settings, NOW, () => A), 3)
+    const text = renderCredentials([reading('fleet', A)], conditionsFrom(rows, settings, NOW, () => A, {}), 3)
     expect(text).toContain(A)
     expect(text).toContain('refused this credential 3 times in a row, the last one counted at')
     expect(text).toContain('refuses one credential 3 times in a row')
@@ -286,7 +286,7 @@ describe('the refusals reported for a credential include a seat probe\'s', () =>
   const refusedProbe = (minutes: number): SpendRecord =>
     ({ at: ago(minutes), kind: 'check', key: 'seat:fleet:credential', met: true, discriminator: A })
   const report = (rows: SpendRecord[]) =>
-    renderCredentials([reading('fleet', A)], conditionsFrom(rows, settings, NOW, () => A), 3)
+    renderCredentials([reading('fleet', A)], conditionsFrom(rows, settings, NOW, () => A, {}), 3)
 
   // @scenario stuck-conditions: Refusals of runs and seat probes are reported as one count
   it('reports two refused runs and a refused seat probe as 3 times in a row, not 3 runs', () => {
@@ -313,7 +313,7 @@ describe('a seat whose file Igor cannot use is never due a probe', () => {
   const credential = (minutes: number) => refused(minutes)
   /** Every sentence an operator or a handoff is given of the seat. */
   const told = (rows: SpendRecord[], resolved: string | undefined): string => {
-    const conditions = conditionsFrom(rows, settings, NOW, () => resolved)
+    const conditions = conditionsFrom(rows, settings, NOW, () => resolved, {})
     const readings = [resolved === undefined ? { seat: seat('fleet'), error: 'not set', unmeasured: true, tokenless: true } : reading('fleet', resolved)]
     const { why } = chooseSeat({ seats: [seat('fleet')], faults: [] }, readings, [], { name: 'web' }, new Map(), conditions).considered[0]!
     return [why, ...conditions.map(describeCondition), renderBudget(readings, new Map(), [], conditions, ago(0)), renderCredentials(readings, conditions, 3)].join('\n')
@@ -342,7 +342,7 @@ describe('igor budget --credentials', () => {
   const fault = { file: 'seats/fleet.yaml', id: 'fleet', refusal: 'no' }
 
   it('shows a malformed file\'s seat with its refusals, and a lent seat this Igor does not use', () => {
-    const conditions = conditionsFrom([...seats, malformed], settings, NOW)
+    const conditions = conditionsFrom([...seats, malformed], settings, NOW, () => undefined, {})
     for (const readings of [[], [reading('other', B)]]) {
       const text = renderCredentials(readings, conditions, 3, { faults: [fault], unused: [{ id: 'bob', reserve: 0, roles: [], encryptedToken: 'x' }] })
       expect(text).toContain('refused this credential 3 times in a row')
@@ -355,12 +355,12 @@ describe('igor budget --credentials', () => {
   it('names the owner of a lent seat this Igor does not use, where its token does not decrypt', () => {
     const undecrypted: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:bob:decrypt', role: 'web', met: true, report: 'r' }
     const unused = [{ id: 'bob', reserve: 0, roles: [], owner: 'bobsmith', encryptedToken: 'x' }]
-    expect(renderBudget([], new Map(), [], conditionsFrom([undecrypted], settings, NOW), ago(0), [], [], { unused })).toContain('its owner is bobsmith')
+    expect(renderBudget([], new Map(), [], conditionsFrom([undecrypted], settings, NOW, () => undefined, {}), ago(0), [], [], { unused })).toContain('its owner is bobsmith')
   })
 
   it('has both reports name the conditions on a lent seat this Igor does not use', () => {
     const closed: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }
-    const conditions = conditionsFrom([...seats, closed], settings, NOW)
+    const conditions = conditionsFrom([...seats, closed], settings, NOW, () => undefined, {})
     const files = { unused: [{ id: 'fleet', reserve: 0, roles: [], encryptedToken: 'x' }] }
     for (const text of [renderCredentials([], conditions, 3, files), renderBudget([], new Map(), [], conditions, ago(0), [], [], files)]) {
       expect(text).toContain('`seat:fleet:credential`')
@@ -369,7 +369,7 @@ describe('igor budget --credentials', () => {
   })
 
   it('says of a condition due a probe what the table says, and names no hour gone by', () => {
-    const conditions = conditionsFrom([90, 80, 70].map((minutes) => run(minutes, ['seat:fleet:token'])), settings, NOW)
+    const conditions = conditionsFrom([90, 80, 70].map((minutes) => run(minutes, ['seat:fleet:token'])), settings, NOW, () => undefined, {})
     const text = renderCredentials([{ seat: seat('fleet'), error: 'not set', unmeasured: true, tokenless: true }], conditions, 3)
     expect(text).toContain('`seat:fleet:token` is due a probe')
     expect(text).not.toMatch(/stopped on|let through/)
@@ -380,8 +380,8 @@ describe('a condition on the App\'s credential', () => {
   it('is dropped where nothing resolves for it, though a malformed seat file has the role\'s name', () => {
     const app: SpendRecord = { at: ago(5), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: A }
     const file: SpendRecord = { at: ago(5), kind: 'check', key: 'seat:web:file', role: 'web', met: true }
-    expect(conditionsFrom([app, file], settings, NOW, () => A).map((c) => c.key).sort()).toEqual(['app:web:credential', 'seat:web:file'])
-    expect(conditionsFrom([app, file], settings, NOW).map((c) => c.key)).toEqual(['seat:web:file'])
+    expect(conditionsFrom([app, file], settings, NOW, () => A, {}).map((c) => c.key).sort()).toEqual(['app:web:credential', 'seat:web:file'])
+    expect(conditionsFrom([app, file], settings, NOW, () => undefined, {}).map((c) => c.key)).toEqual(['seat:web:file'])
   })
 })
 
@@ -560,7 +560,7 @@ describe('the threshold and cooldown are configurable, and nothing grades a cond
 
 describe('iteration 2: the report', () => {
   it('reports a seat whose probe is due as due, not as stopped', () => {
-    const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A)
+    const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A, {})
     const text = renderBudget([reading('fleet', A)], new Map(), [], due)
     expect(text).not.toContain('stopped on')
     expect(text).toContain('`seat:fleet:credential`')

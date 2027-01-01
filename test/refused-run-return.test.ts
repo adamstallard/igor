@@ -19,7 +19,7 @@ import { tempDir } from './tmp.js'
 
 /** The state branch, in memory. `did` holds the appends and the item's comments, in order. */
 const log = vi.hoisted(() => ({
-  rows: {} as Record<string, Record<string, unknown>[]>, did: [] as string[], write: 'works' as 'works' | 'slow' | 'fails' | 'hangs', readable: true, unreadable: '',
+  rows: {} as Record<string, Record<string, unknown>[]>, did: [] as string[], write: 'works' as 'works' | 'slow' | 'fails' | 'hangs', readable: true, unreadable: '', hanging: '',
 }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
@@ -38,6 +38,7 @@ vi.mock('../src/state.js', async (actual) => ({
   clockOffset: async () => 0,
   readLog: async (_repo: string, path: string) => {
     if (!log.readable || log.unreadable === path) throw new Error('no state branch')
+    if (log.hanging === path) return new Promise(() => {})
     return (log.rows[path] ?? []).map((r) => JSON.stringify(r)).join('\n')
   },
 }))
@@ -154,7 +155,7 @@ async function handBack({ week, sessionResetsAt, reserve = 0, role: over = {}, s
 }
 
 beforeEach(() => {
-  Object.assign(log, { rows: {}, did: [], write: 'works', readable: true, unreadable: '' })
+  Object.assign(log, { rows: {}, did: [], write: 'works', readable: true, unreadable: '', hanging: '' })
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T22:57:14.000Z') })
   return () => vi.useRealTimers()
 })
@@ -283,9 +284,42 @@ describe("a refused run's handoff", () => {
       ] }
       const stop = await wiring.watchFor('github:o/r#8', 'fleet').stop()
       expect(describeCondition(stop!)).toContain('a seat probe is due at 2026-12-31T23:00:00.000Z')
-      // The stop holds where the log that gives the hour cannot be read.
+      // The stop holds and names its cooldown's end in three cases: the seat spends extra usage, for which no
+      // seat probe is made, and the capacity log cannot be read, and its read hangs.
+      const named = async () => describeCondition((await wiring.watchFor('github:o/r#8', 'fleet').stop())!)
+      const cooldown = '`seat:fleet:credential` met 3 times in a row, the most recent at 2026-12-31T22:54:00.000Z; one item is let through at 2026-12-31T23:09:00.000Z'
+      log.rows[CAPACITY] = [{
+        at: '2026-12-31T22:40:00.000Z', seat: 'fleet', window: 'session', percentUsed: 50, resetsAt: '2027-01-01T03:00:00.000Z',
+        source: 'stream', isUsingOverage: true, named: true,
+      }]
+      expect(await named()).toContain(cooldown)
+      delete log.rows[CAPACITY]
       log.unreadable = CAPACITY
+      expect(await named()).toContain(cooldown)
+      // `write: 'hangs'` also makes the test's clock pass every deadline at once, so the read of the capacity
+      // log times out without a wait.
+      Object.assign(log, { unreadable: '', hanging: CAPACITY, write: 'hangs' })
+      expect(await named()).toContain(cooldown)
+    })
+
+    it('stops a run on a condition that no seat probe tests without reading the capacity log', async () => {
+      const { wiring, warned } = await handBack({})
+      const met = ['22:50', '22:52', '22:54'].map((time) => ({ ...refusals([time], 'token')[0], cures: ['role:web:commands'], role: 'web' }))
+      Object.assign(log, { rows: { 'executions.ndjson': met }, unreadable: CAPACITY })
+      expect((await wiring.watchFor('github:o/r#8', 'fleet').stop())?.key).toBe('role:web:commands')
+      // The cooldown of the condition on the credential is over. An item tests it next and not a seat probe,
+      // so its stop needs nothing from the capacity log either.
+      log.rows = { 'executions.ndjson': refusals(['22:00', '22:05', '22:10']) }
       expect((await wiring.watchFor('github:o/r#8', 'fleet').stop())?.key).toBe('seat:fleet:credential')
+      expect(warned).toEqual([])
+    })
+
+    it('stops no run on a condition that is still counting, or on another seat', async () => {
+      const { wiring } = await handBack({})
+      log.rows = { 'executions.ndjson': refusals(['22:50', '22:52']) }
+      expect(await wiring.watchFor('github:o/r#8', 'fleet').stop()).toBeUndefined()
+      log.rows = { 'executions.ndjson': refusals(['22:50', '22:52', '22:54']) }
+      expect(await wiring.watchFor('github:o/r#8', 'other').stop()).toBeUndefined()
     })
 
     // The provider answered this run before refusing it for its budget, so the credential is good.

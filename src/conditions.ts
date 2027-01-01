@@ -230,7 +230,11 @@ export type NextTest =
   | { by: 'seat probe'; at: string }
   | { by: 'nothing'; why: string }
 
-/** Facts that a caller gives because the execution log does not hold them. They decide a condition's next test, save `showedGone`. */
+/**
+ * Facts that a caller gives because the execution log does not hold them. All but `showedGone` decide a
+ * condition's next test. They have no default in the functions that take them, so that no caller forgets
+ * them and reports a wrong next test. A caller with none to give passes `{}`.
+ */
 export interface Circumstances {
   /** When a seat probe could next test this seat's credential, in milliseconds. Undefined where none will. */
   seatProbeAt?: (seat: string) => number | undefined
@@ -283,7 +287,7 @@ export const dueAnItem = (c: Condition): boolean => c.next.by === 'item' && c.ne
 export const stops = (c: Condition): boolean => c.next.by !== 'run' && !dueAnItem(c)
 
 /** Whether this probe row has won its bid, so that its Igor may take the item. */
-export const decides = (c: Condition | undefined, id: string): boolean =>
+export const decides = (c: Recorded | undefined, id: string): boolean =>
   c?.probe?.holder?.id === id && c.probe.holder.current && !c.probe.settled
 
 /** Whether a probe item is what shows the condition gone, rather than a check. */
@@ -359,8 +363,8 @@ export const clearsAtOnce: ClearsAtOnce = (row, key) =>
  * item. For a key that carries a discriminator, no condition is returned where the scope yields none:
  * a credential that cannot be named cannot be the one refused.
  *
- * Its next test is worked out from its own rows alone. Only `conditionsFrom` takes into account that the
- * seat's file is unusable, or what a caller gives in `Circumstances`.
+ * The returned condition has no `next` field, because one key's rows don't show everything that decides
+ * the next test. Use `conditionsFrom` for conditions with that field.
  */
 export function conditionOf(
   rows: readonly SpendRecord[],
@@ -369,14 +373,13 @@ export function conditionOf(
   now: number,
   current?: string,
   clears: ClearsAtOnce = clearsAtOnce,
-): Condition | undefined {
+): Recorded | undefined {
   const found = recorded(rows, key, settings, now, clears)
-  if (found === undefined || (carriesDiscriminator(key) && found.discriminator !== current)) return undefined
-  return { ...found, next: nextTest(found, {}, false) }
+  return found !== undefined && carriesDiscriminator(key) && found.discriminator !== current ? undefined : found
 }
 
 /** A condition as the log alone shows it. */
-type Recorded = Omit<Condition, 'next'>
+export type Recorded = Omit<Condition, 'next'>
 
 function recorded(
   rows: readonly SpendRecord[],
@@ -685,8 +688,8 @@ export function conditionsFrom(
   rows: readonly SpendRecord[],
   settings: ConditionSettings,
   now: number,
-  current: (key: string) => string | undefined = () => undefined,
-  here: Circumstances = {},
+  current: (key: string) => string | undefined,
+  here: Circumstances,
 ): Condition[] {
   const all = recordedConditions(rows, settings, now, here)
   return all.filter((c) => {
@@ -700,8 +703,7 @@ export function conditionsFrom(
 
 /**
  * Every condition the log holds, including one on a credential that the seat has since replaced. For a
- * caller that resolves a seat's credential only after it finds a condition open on that seat. `here` is
- * required, so that a caller that reports a condition's next test does not leave out what decides it.
+ * caller that resolves a seat's credential only after it finds a condition open on that seat.
  */
 export function recordedConditions(
   rows: readonly SpendRecord[],

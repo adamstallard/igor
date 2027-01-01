@@ -185,7 +185,7 @@ export async function wire(
     role: role.name,
     seats: serving,
     seatProbeAt: async (rows) => {
-      const observations = await loadObservations(read).catch(warnOnly('could not read when a seat is next probed'))
+      const observations = await inTime(loadObservations(read).catch(warnOnly('could not read when a seat is next probed')))
       return observations === undefined ? undefined : seatProbes(reader.budget(), rows, observations, clock.now())
     },
     credentialOf: async (id) => {
