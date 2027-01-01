@@ -26,10 +26,14 @@ const SEAT_ID = /^[a-z0-9][a-z0-9-]*$/
 export const isSeatId = (id: string): boolean => SEAT_ID.test(id)
 
 /**
- * A GitHub login's form: letters and digits, with single hyphens or underscores between them. The login
- * of a managed enterprise account holds an underscore, as in `olivia_acme`. This does not check that the login exists.
+ * Whether `owner` has the form Igor accepts for a GitHub login. Some older logins end in a hyphen or hold
+ * two in a row, as `foo-` and `john--doe` do. The login of a managed enterprise account has an underscore,
+ * as in `olivia_acme`. A letter or digit must follow each underscore, or Markdown could turn part of a
+ * mention into emphasis, as in `@bob-_x_`. Keep this pattern the same as the one in
+ * `templates/seat-notice.yml`, which mentions the owner in a comment. This does not check that the login
+ * exists.
  */
-export const isLogin = (owner: string): boolean => /^[A-Za-z0-9]([-_]?[A-Za-z0-9])*$/.test(owner)
+export const isLogin = (owner: string): boolean => /^[A-Za-z0-9](_?[A-Za-z0-9]|-)*$/.test(owner)
 
 export const isReserve = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 

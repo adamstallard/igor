@@ -1622,16 +1622,23 @@ GitHub SHALL NOT fail the run: the default branch has no such file, so it names 
 
 ### Requirement: The seat-notice workflow mentions only an owner in a GitHub login's form
 
-The workflow SHALL NOT mention an `owner` that lacks a GitHub login's form: letters, digits,
-underscores and single hyphens. No underscore or hyphen comes first, last or next to another
-underscore or hyphen. The workflow checks the form only, not that the login exists; `igor doctor`
-checks that.
+The workflow SHALL NOT mention an `owner` unless it has the form Igor accepts for a GitHub login:
+only letters, digits, hyphens and underscores, with a letter or digit first and after each
+underscore. The underscore rule keeps Markdown from turning part of a mention into emphasis. The few
+GitHub logins that start with a hyphen are left out on purpose. The workflow checks the form only,
+not that the login exists; `igor doctor` checks that.
 
 #### Scenario: An owner that is not a GitHub login is not mentioned
 
 - **WHEN** a pull request changes `seats/ops.yaml`, whose `owner` on the default branch is
   `Operations Team`, which does not have a GitHub login's form
 - **THEN** no one is mentioned for it
+
+#### Scenario: An owner whose login ends in a hyphen is mentioned
+
+- **WHEN** a pull request changes `seats/foo.yaml`, whose `owner` on the default branch is `foo-`, a
+  form that some older logins have
+- **THEN** `@foo-` is mentioned
 
 #### Scenario: An owner whose login holds an underscore is mentioned
 

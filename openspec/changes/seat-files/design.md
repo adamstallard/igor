@@ -735,11 +735,20 @@ reports an `owner` that is not a GitHub user's login, an organization's included
 operator fixes the file. It cannot tell a stranger's login from the lender's. Where the workflow
 cannot reach a lender, the operator guide has the operator tell them directly.
 
-**The form allows underscores**, because [GitHub ends the login of a managed enterprise account with an
-underscore and the enterprise's short code](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication),
-as in `olivia_acme`. A hyphen or underscore must stand between two letters or digits. GitHub's Markdown
-shows an underscore in that position as it is, so the comment needs no escaping. An `owner` such as
-`_bob_`, which Markdown would turn into emphasis, doesn't have the form and is never posted.
+**Igor accepts as a login only letters, digits, hyphens and underscores, starting with a letter or
+digit.** GitHub's API lists users named `foo-`, `x--` and `john--doe`, read on 2027-01-01, so a
+hyphen may come last or next to another. A few logins from 2009 start with a hyphen, such as
+`-DNA-`. Igor doesn't accept those, and their holders get no notice. That gap is accepted: such
+logins are rare, and accepting them would help only if GitHub links a mention of one, which is not
+known. Underscores are allowed because [GitHub ends the login of a managed enterprise account with
+an underscore and the enterprise's short
+code](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication),
+as in `olivia_acme`.
+
+**A letter or digit must follow each underscore**, so that the comment needs no escaping. Markdown
+ends emphasis only at an underscore with no letter or digit after it. Without this rule, an `owner`
+of `bob-_x_` would be posted as `@bob-` followed by an *x* in italics, and a user whose login is
+`bob-` could be mentioned instead.
 
 ### Other ways to tell the lender, rejected
 

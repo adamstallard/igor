@@ -152,7 +152,10 @@ jobs:
               failed=1
               continue
             fi
-            [[ "$owner" =~ ^[A-Za-z0-9]([-_]?[A-Za-z0-9])*$ ]] || continue
+            # Skip an owner not in a login's form, which `igor doctor` reports. A letter or digit must
+            # follow each underscore, or Markdown could turn part of the comment's mention into
+            # emphasis, as in `@bob-_x_`.
+            [[ "$owner" =~ ^[A-Za-z0-9](_?[A-Za-z0-9]|-)*$ ]] || continue
             me=$(tr A-Z a-z <<<"$owner")
             # An owner needs no notice of anything they do to their own pull request, but does
             # of what anyone else does to it.

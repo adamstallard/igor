@@ -671,7 +671,15 @@ describe('a seat file the workflow cannot read', () => {
     expect(mentioned(store.notice())).toEqual(['olivia_acme'])
   })
 
-  it.each(['b', '1bob'])('mentions the owner %s, whose login is one character long or starts with a digit', (owner) => {
+  // @scenario seat-budget: An owner whose login ends in a hyphen is mentioned
+  // GitHub has a user with the login `foo-`.
+  it('mentions an owner whose login ends in a hyphen', () => {
+    const store = lore({ 'seats/foo.yaml': seat('foo-') })
+    store.push({ 'seats/foo.yaml': seat('foo-', 'x: 1\n') })
+    expect(mentioned(store.notice())).toEqual(['foo-'])
+  })
+
+  it.each(['b', '1bob', 'john--doe'])('mentions the owner %s, whose login has a less common form', (owner) => {
     const store = lore({ 'seats/bob.yaml': seat(owner) })
     store.push({ 'seats/bob.yaml': seat(owner, 'x: 1\n') })
     expect(mentioned(store.notice())).toEqual([owner])
@@ -680,7 +688,7 @@ describe('a seat file the workflow cannot read', () => {
   // @scenario seat-budget: An owner that is not a GitHub login is not mentioned
   it.each([
     'Operations Team', '"bob @dana"', '"team/ops"', '"@bob"', '"bob\\n@dana"', '"*bob*"', '"<b>bob</b>"', '"[bob](x)"', '""',
-    '"-bob"', '"bob-"', '"bob--x"', '"_bob_"', '"_bob"', '"bob_"', '"bob__x"', '"bob-_x"',
+    '"-bob"', '"_bob_"', '"_bob"', '"bob_"', '"bob__x"', '"bob_-x"', '"bob-_x_"', '"bob-_x_-y"',
   ])(
     'mentions nobody for the owner %s',
     (owner) => {
