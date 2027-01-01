@@ -5,8 +5,8 @@ empty queue to anyone who does not read the execution log.
 
 ## What Changes
 
-- No open condition makes `igor serve` exit, which no requirement said before, and each stop is
-  stated where its reader looks: by `igor serve` in its cycle report, and by the commands `igor
-  budget` and `igor conditions`. A start that fails a check on its setup exits with status 78.
-  The shipped systemd unit leaves that exit down and restarts a crash. The shipped compose file
-  restarts every exit, and a start that fails waits 30 seconds before it exits.
+- No open condition makes `igor serve` exit. Each cycle's report names every open condition, a new
+  command, `igor conditions`, lists them, and a seat's line in `igor budget` says what clears each
+  condition on it. A start that fails a check on its setup exits with status 78. After that exit the shipped
+  systemd unit stays down; after a crash it restarts. The shipped compose file restarts every exit,
+  so under it a start that fails waits 30 seconds before it exits.

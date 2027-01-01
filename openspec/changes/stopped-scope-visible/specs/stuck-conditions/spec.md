@@ -2,48 +2,51 @@
 
 ### Requirement: An open condition never ends a running service
 
-`igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
-cycle's report, the summary it logs for the cycle, which scopes are stopped, the cure key of each
-open condition, and what would cure that condition. Staying up SHALL change nothing about how a
-condition clears: each clears as the requirement defining its kind says. Where a process
-has stopped its workers because it cannot rewrite its serving record (#242), each cycle's report
-SHALL be one line.
+`igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
 
-- **WHEN** a condition on the Igor's own GitHub App credential is open, and the process has not
-  stopped its workers over a serving record it cannot rewrite
+- **WHEN** a condition on the Igor's own GitHub App credential is open
 - **THEN** the service goes on polling
-- **AND** each cycle's report names the cure key and what would cure it, even where GitHub also
-  refused the write that would have recorded the condition in the execution log
-
-#### Scenario: A process that cannot rewrite its serving record logs one line
-
-- **WHEN** a process has stopped its workers because it cannot rewrite its serving record, a file
-  on the state branch, where the execution log that conditions are rebuilt from is kept too
-- **THEN** each cycle's report is only the one line that `role-process`'s *A stopped process logs
-  why at each cycle* requires, and does not list the open conditions
 
 #### Scenario: A stopped role leaves the service running
 
 - **WHEN** a condition of a kind that clears by a probe stops the role this process serves
-- **THEN** the service goes on running its cycles and takes no new item for the role, except
-  that each time the condition's probe is due it lets one item through as the probe, as *A
-  condition clears by not recurring, and a probe is what observes that* requires
-- **AND** each cycle's report says that the role is stopped, and names the condition's cure
-  key and what would cure the condition
+- **THEN** the service goes on running its cycles, and the only new items it takes for the role are
+  the condition's probes
 
-#### Scenario: Every seat stopped leaves the service running
+#### Scenario: Every seat under a condition leaves the service running
 
-- **WHEN** a condition has stopped each seat the role this process serves could spend from
-- **THEN** the service goes on polling, and each cycle's report names those cure keys and what
-  would cure each
+- **WHEN** an open condition keeps out of use each seat the role this process serves could spend
+  from
+- **THEN** the service goes on polling
 
-#### Scenario: A cure made while the service runs is picked up without a restart
+### Requirement: Each cycle's report names every open condition
 
-- **WHEN** a condition stops a role because a tool its `commands` need is missing on the server,
-  and a person installs the tool while the service runs
-- **THEN** the service takes work again once its probe finds the fix
+Each cycle's report, the summary `igor serve` logs for the cycle, SHALL name every open condition
+that *The reports of open conditions share one read* gives it, and a condition on the Igor's own App credential
+even where the execution log lacks it. For each it SHALL give, as *The listing shows each condition
+as its kind defines it* does, the cure key, what the condition stops or keeps out of use, or that it
+does neither, and its cure.
+
+#### Scenario: A stop is named at each cycle
+
+- **WHEN** a cycle runs while a condition stops the role this process serves, or conditions keep
+  out of use each seat the role could spend from
+- **THEN** the cycle's report names the cure key of each, says what it stops or keeps out of use,
+  and says what would cure it
+
+#### Scenario: A refused App credential is named even where it could not be recorded
+
+- **WHEN** GitHub refuses the Igor's App credential, and so also refuses the write that would have
+  recorded the condition in the execution log
+- **THEN** each cycle's report names the condition's cure key and what would cure it
+
+#### Scenario: A seat out of use is named while the role works on another
+
+- **WHEN** `seat:bob:decrypt` is open, and the role this process serves works on its other seat
+- **THEN** each cycle's report names `seat:bob:decrypt`, says that it keeps `bob` out of use, and
+  says what would cure it
 
 ### Requirement: A fix the process does not reread takes effect at a start
 
@@ -76,12 +79,11 @@ effect at the first start after a person has updated the server's checkout of th
 
 ### Requirement: A process that refuses to start exits with status 78
 
-A *start check* is a check that a requirement says refuses a start of `igor serve` or of `igor
-run`. It runs before the command's first cycle or, where the requirement making the check
-says so, before the command's first model call. Where one fails, the process SHALL log the
-reason and exit with status 78, which is a *refusal*, unless a requirement gives the failure
-status 1, as *A start failed by an outage or a refused credential exits 1* does. Nothing else
-SHALL exit with status 78.
+A *start check* is a check whose failure ends a start of `igor serve` or `igor run`, validation of
+the configuration and role files included. It runs before the command's first cycle or, where the
+requirement making the check says so, before its first model call. Where one fails, the process SHALL
+log the reason and exit with status 78, a *refusal*, unless a requirement says that the
+failure exits with status 1. Nothing else SHALL exit with status 78.
 
 #### Scenario: A bad setup still refuses to start
 
@@ -91,22 +93,17 @@ SHALL exit with status 78.
 
 #### Scenario: A crash is restarted
 
-- **WHEN** a running `igor serve` ends on an uncaught error
-- **THEN** its exit status is not 78, which the shipped supervisors restart
-
-#### Scenario: A configuration error raised while running is not a refusal
-
-- **WHEN** an error of a kind a startup check also raises, such as a configuration error, ends
-  `igor serve` while it runs, raised by anything but a check that refuses a start
-- **THEN** its exit status is not 78
+- **WHEN** a running `igor serve` ends on an uncaught error, even one of a kind a start check also
+  raises, such as a configuration error
+- **THEN** its exit status is not 78, so the shipped supervisors restart it
 
 ### Requirement: A start failed by an outage or a refused credential exits 1
 
 Where a start check fails because GitHub or the model provider did not answer, or because GitHub
-refused the App's credential, the process SHALL log the reason and exit with status 1. Its
-supervisor then starts it again, and a later start passes once the outage is over or a person
-has replaced the credential. Such an exit is not a *refusal*: in this capability that word
-means only a start's exit with status 78.
+refused the App's credential, the process SHALL log the reason and exit with status 1, so that its
+supervisor starts it again. A server error (a 5xx), a request timeout (a 408) or a rate limit SHALL
+count as no answer. GitHub refuses the credential where it does not accept the App's key or will not
+mint it a token.
 
 #### Scenario: A refused App credential at start exits 1
 
@@ -119,19 +116,17 @@ means only a start's exit with status 78.
   the App can act on the lore repository
 - **THEN** it exits with status 1, not 78
 
-#### Scenario: A start check the model provider did not answer is not a refusal
-
-- **WHEN** a check that refuses a start makes a model call, and the model provider does not
-  answer it
-- **THEN** the process exits with status 1, not 78
-
 #### Scenario: A rate limit or a server error at a start check exits 1
 
-- **WHEN** GitHub or the model provider answers a start check with a server error (a 5xx), a
-  request timeout (a 408) or a rate limit (a 429, or from GitHub also a 403 whose message says
-  "rate limit")
-- **THEN** the process exits with status 1, not 78, because an answer of that kind counts as no
-  answer
+- **WHEN** GitHub answers a start check with a 5xx, a 408, a 429, or a 403 that it marks as a rate
+  limit, by a `retry-after` header, by `x-ratelimit-remaining: 0` or in its message
+- **THEN** the process exits with status 1, not 78
+
+#### Scenario: A fault in the App's setup that GitHub reports is a refusal
+
+- **WHEN** GitHub accepts the App's key as `igor serve` starts, and answers that the App is not
+  installed on a repository its role works, or lacks a permission it needs
+- **THEN** the process exits with status 78
 
 ### Requirement: The shipped systemd unit restarts a crash and leaves a refusal down
 
@@ -161,10 +156,9 @@ the unit inactive.
 ### Requirement: Under the shipped compose file, a failed start waits before it exits
 
 The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
-Igor's service. A *failed start* is a refusal, an exit with status 1 under *A start failed by
-an outage or a refused credential exits 1*, or an exit with status 1 that another requirement
-says counts as a failed start, as #208 does. Having logged its reason, a failed start SHALL wait
-30 seconds before it exits with its status, and SHALL wait only where `IGOR_REFUSAL_WAIT` is `1`.
+Igor's service. A *failed start* is an exit that a start check makes, with status 78 or 1. Where
+`IGOR_REFUSAL_WAIT` is `1`, a failed start SHALL log its reason and then wait 30 seconds before it
+exits. An exit on an uncaught error SHALL NOT wait.
 
 #### Scenario: Compose retries a refusal slowly
 
@@ -187,22 +181,10 @@ says counts as a failed start, as #208 does. Having logged its reason, a failed 
   to start
 - **THEN** the process exits with status 78 as soon as it has logged the reason
 
-#### Scenario: An exit 1 that is not a failed start does not wait
+#### Scenario: A crash does not wait
 
-- **WHEN** a process under the shipped compose file exits with status 1 at start because the
-  serving record it watched disappeared
-- **THEN** it exits without waiting
-
-### Requirement: A crash does not wait before it exits
-
-A process that an uncaught error ends SHALL exit without the wait of a failed start, whether or not
-`IGOR_REFUSAL_WAIT` is set.
-
-#### Scenario: A crash before the last start check does not wait
-
-- **WHEN** a process under the shipped compose file has begun its first cycle, and an uncaught error
-  ends it before the first model call, and so before #174's check that the pinned skills load, the
-  one start check made after a cycle has begun
+- **WHEN** a process under the shipped compose file has begun its first cycle, and an uncaught
+  error ends it
 - **THEN** it exits without waiting
 
 ### Requirement: A stop signal ends a failed start's wait
@@ -220,9 +202,9 @@ status.
 
 ### Requirement: Every open condition is listed, role given or not
 
-`igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever
-scope it stops, whether or not a role is given. The role SHALL change only the identity the
-command reads the execution log under, as `surface-adapter`'s *`igor conditions` acts as a role's
+`igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever scope
+it stops, whether or not a role is given. The role SHALL NOT change which conditions are
+listed. It sets the identity the command reads the execution log under, as `surface-adapter`'s *`igor conditions` acts as a role's
 App only when given the role* says.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
@@ -239,23 +221,37 @@ App only when given the role* says.
   who has no `gh` login
 - **THEN** the command lists both conditions
 
-#### Scenario: A token the command cannot read does not hide its seat's condition
+### Requirement: The listing holds a refused credential this machine lacks
 
-- **WHEN** the execution log holds an open `seat:<id>:credential`, and `igor conditions` runs on
-  a machine that has no access to that seat's token
-- **THEN** the listing holds the condition, and says that the command could not check whether the
-  seat now has a different credential from the one the provider refused
+Where a seat's refused-credential condition is open in the execution log, and the machine running
+`igor conditions` cannot read that seat's token or resolves a different one, the listing SHALL hold
+the condition and say which of the two it is.
 
-### Requirement: The listing shows each condition once and changes nothing
+#### Scenario: A seat's refused credential is listed whatever this machine resolves
 
-The listing of `igor conditions` SHALL show a condition once, however many Igors recorded
-occurrences of it. It SHALL say when no condition is open, distinctly from what it says when it
-cannot read the execution log. Reading the listing SHALL change nothing.
+- **WHEN** the execution log holds an open `seat:<id>:credential`, and `igor conditions` runs on a
+  machine that cannot read that seat's token, or that resolves a different one for it
+- **THEN** the listing holds the condition, and says either that this machine could not check the
+  credential, or that it resolves a credential other than the refused one, and that the condition
+  is closed for an Igor that uses this other credential
 
-#### Scenario: One cure met by several Igors reads as one condition
+### Requirement: The reports of open conditions share one read
 
-- **WHEN** five Igors have each recorded an occurrence of the same cure key
-- **THEN** the listing shows one condition, with one recurrence count
+The cycle report, the listing of `igor conditions` and budget reporting SHALL take the open
+conditions from one shared read of the execution log. Where that read fails, each SHALL say that it
+could not tell which conditions are open, and SHALL NOT say that none is. Making a report SHALL
+change no condition.
+
+#### Scenario: Nothing open reads as nothing open
+
+- **WHEN** the execution log can be read, and no condition is open
+- **THEN** the listing says that none is open
+
+#### Scenario: A log that cannot be read is not reported as nothing open
+
+- **WHEN** GitHub does not answer the read of the execution log
+- **THEN** the cycle report, the listing and `igor budget` each say that they could not tell which
+  conditions are open
 
 #### Scenario: Reading changes nothing
 
@@ -263,66 +259,50 @@ cannot read the execution log. Reading the listing SHALL change nothing.
 - **THEN** every condition is in the state it was in, with the same recurrence count and the
   same cooldown
 
-#### Scenario: Nothing open reads as nothing open
-
-- **WHEN** no condition is open
-- **THEN** the listing says so
-- **AND** what it says is distinct from what it says when it cannot read the execution log
-
 ### Requirement: The listing shows each condition as its kind defines it
 
-For each open condition, the listing of `igor conditions` SHALL show its cure key, the scope it
-stops or that it stops nothing, what a person would fix to cure it, its recurrence count where
-its kind keeps one, and the event that clears it. It SHALL show each as the requirement that
+For each open condition, the listing of `igor conditions` SHALL show its cure key, what it stops or
+keeps out of use, or that it does neither, what a person would fix to cure it, its recurrence count
+where its kind keeps one, and the event that clears it. It SHALL show each as the requirement that
 defines the condition's kind says.
 
-#### Scenario: A condition that stops nothing says so
+#### Scenario: A read-cleared condition says which seat it keeps out of use
 
-- **WHEN** a seat's `seat:<id>:decrypt` is open, a condition of the read-cleared kind; #171
-  defines that kind in *A read-cleared condition opens on a failing read and clears on a passing
-  one*, and no condition of that kind stops a scope
-- **THEN** the listing shows the cure key, which names the seat, says the condition stops
-  nothing, shows no probe time, and says a passing read clears it
+- **WHEN** `seat:bob:decrypt` is open, a read-cleared condition under #171's *A failed decryption
+  opens `seat:<id>:decrypt` on the seat*
+- **THEN** the listing says that the condition keeps `bob` out of use for every Igor and stops no
+  role by itself, and that a lore read that decrypts the seat's file, or finds it removed,
+  clears it
+- **AND** it shows no probe time
 
 #### Scenario: A condition that a probe item clears says so
 
 - **WHEN** the condition `role:dev:commands`, which stops the role `dev`, is open because the
-  role handed 3 items in a row back to a person over the same failing command
+  role's last 3 runs were each refused a command that its `commands` does not allow
 - **THEN** the listing shows a count of 3, and says that an item let through as a probe clears the
-  condition if that command does not fail for the item
+  condition if the model answers its run and the run is refused no command
 
 #### Scenario: A refused App credential says a minted token clears it
 
 - **WHEN** a condition on the Igor's refused GitHub App credential is open
 - **THEN** the listing shows no probe time, and says a token minted again clears it
 
-#### Scenario: A sudoers condition says a passing check clears it
-
-- **WHEN** the condition `instance:dev@host-a:sudoers` is open, for the role `dev` on the host
-  `host-a`, of the kind #175 defines in *A sudoers condition clears only on a passing check at a
-  cycle's start*
-- **THEN** the listing shows its count and no probe time, and says a passing check at the start
-  of a cycle on `host-a` clears it
-
 ### Requirement: The listing shows a probe's time as when its cooldown passes
 
-For a condition that clears by a probe item, the listing of `igor conditions` SHALL show when
-that probe can first run: the instant the condition's cooldown passes. It SHALL show that
-instant unchanged while the probe is delayed past it. For a seat's refused credential it SHALL
-instead show the probe time budget reporting shows, which #143's hourly seat probe can bring
-forward.
+For a seat's refused credential, the listing of `igor conditions` SHALL show the time of its
+next test, as #143's *An open credential condition's next test may be a seat probe* defines it. For any other condition
+that clears by a probe item, it SHALL show the instant the condition's cooldown passes, when that
+probe can first run, unchanged until the condition clears or a new cooldown starts.
 
 #### Scenario: The listing says when the probe's cooldown passes
 
-- **WHEN** an open condition that clears by a probe item is listed
+- **WHEN** an open `role:dev:commands`, which a probe item clears, is listed
 - **THEN** the listing shows the instant the condition's cooldown passes
-- **AND** it shows the same instant after the cooldown has passed while the probe is not yet
-  due, as when a probe row, #228's record of an Igor taking a probe, still holds the condition's
-  scope under #228's *A probe is due once its cooldown has passed and no probe row holds the
-  scope*
+- **AND** it shows the same instant once the cooldown has passed, while the probe is still to run,
+  is running, or has run and is not yet judged
 
 #### Scenario: A seat's refused credential shows what budget reporting shows
 
 - **WHEN** a seat's refused-credential condition is open
-- **THEN** the listing shows the same count of refusals and the same probe time that budget
-  reporting prints for it
+- **THEN** the listing shows the same count of refusals and the same time of its next test that
+  budget reporting prints for it
