@@ -9,9 +9,11 @@
       fake adapter for *A tracker that writes mentions another way*.
 - [ ] 1.2 Add `operator` to `ROLE_KEYS`, to the `Role` interface and to the merge in `src/role.ts`,
       with a role's value replacing its base's, and refuse a value the role's tracker does not
-      accept. Have `src/role.ts` and the GitHub adapter use one copy of 1.1's pattern. Show
-      `operator` in `explainRole`, as `(none)` where unset. Verify with a test of each scenario of
-      *A role may name its operator* in `test/role.test.ts`.
+      accept. Have the loader ask the adapter of the role's tracker, as 1.1 provides, so that
+      GitHub's pattern stays in its adapter. A role's `sources` name its tracker; for a role that
+      sets none, use the GitHub adapter, the only one there is. Show `operator` in `explainRole`, as
+      `(none)` where unset. Verify with a test of each scenario of *A role may name its operator* in
+      `test/role.test.ts`.
 - [ ] 1.3 Add this to `templates/org.yaml`, above `instructions`. The wording may not change:
 
       ```yaml
@@ -31,10 +33,14 @@
 
 ## 2. The mention line
 
+Build this section after pull request #140 has merged. #140 adds `notifyingNobody`, which 2.5 uses, and
+builds on #143 and #171, which change the verdicts that 2.3 uses.
+
 - [ ] 2.1 In `src/handoff.ts`, have `composeHandoff` open every handoff that mentions anyone with
       the mention line and a blank line. Use the form below, changing only the names. Each person
-      appears once, under the first label that fits them, in the order shown, and a label with
-      nobody to name is left out:
+      appears once, letter case ignored as GitHub ignores it, under one label: `runs this Igor`
+      where 2.2 puts the operator first, else `assigned`, else `opened this`. A label with nobody to
+      name is left out:
 
       ```text
       For @olivia (runs this Igor), @maya (assigned), @li (opened this).
@@ -44,54 +50,74 @@
       up.`: it has no `@`, so it notifies nobody. Verify with
       a test of each scenario of *A handoff mentions people in order*, *A handoff mentions no bot*
       and *A handoff assigns nobody* in `test/handoff.test.ts`.
-- [ ] 2.2 Put the operator on the line first, labelled `runs this Igor`, unless the handoff needs
-      nobody to fix the Igor, as *Which handoffs need nobody to fix the Igor* says. Then they are on
-      the line only if they are an assignee or the creator, under that label. Give `composeHandoff`
-      the run's cure keys for every kind of handoff: today `runClaimedItem` in `src/loop.ts` leaves
-      them out for a `nothing-to-do` and for a `budget` one. Verify with a test of each scenario of
-      *Which handoffs need nobody to fix the Igor* and of *When a handoff mentions the operator*.
-      Also test a run that recorded a cure key before the provider cut it off with a stated return:
-      its handoff mentions the operator first.
-- [ ] 2.3 Treat a `budget` handoff as *When an Igor is waiting for capacity* says. The Igor is
-      waiting where the handoff gives a `resetAt`, approximate or not, and every seat in
-      `passedOver` has the verdict `spent` or `share`. The verdict `no-figure` keeps the Igor from
-      counting as waiting, because that seat stays out until a person runs `igor observe` or
-      declares its capacity. Pull request #171 adds three verdicts that no person has to act on, so
-      treat them as `spent`: `holding` (at its reserve line), `unread` (the Igor reads it itself)
-      and `outranked` (another seat had more left). Today `composeHandoff` is given no `passedOver`
-      for a run that the provider cuts off. Give it the seats that the Igor passed over when it
-      chose that run's seat. Verify with a test of each scenario of that requirement. Also test a
-      run that the provider cuts off while a fault keeps another seat out: its handoff mentions the
-      operator first. If #171 has not merged, add its three verdicts to the body of its issue, #148.
-- [ ] 2.4 Mark the `failed` results in `src/execute.ts` that *When a run left a conflict* covers, so
-      that their handoffs need nobody to fix the Igor. There are four: the worker threw the merge
-      away; it left markers; the Igor refused its resolution because it undid a base change that the
-      worker did not declare; and the branch still conflicts after the resolution was published.
-      Pull request #137 adds a fifth, for a conflict that has no markers and that the worker did not
-      touch, such as one in a binary file or a link. If #137 has merged, mark that one and test it.
-      If not, add to the body of its issue, #134, that #137 must mark and test it. Verify with a
-      test of each scenario of that requirement.
+- [ ] 2.2 Add `nobodyToFixIgor?: true` to `Handoff` in `src/handoff.ts`, and give `composeHandoff` the
+      run's cure keys for every kind of handoff: today `runClaimedItem` in `src/loop.ts` leaves them
+      out for a `nothing-to-do` and for a `budget` one. Where the field is set and the run recorded no
+      cure key, the operator is on the line only if they are an assignee or the creator, under that
+      label. Otherwise they come first, labelled `runs this Igor`. `composeHandoff` decides this from
+      those two values alone. Only the code that knows why a run stopped sets the field, so a stop that
+      nobody classified mentions the operator.
+
+      Set it for every `nothing-to-do` handoff. That covers a worker that needs an answer or the item
+      reassigned. It also covers a worker that finished without changing anything and gave no reason, since
+      the Igor cannot tell why. 2.3 sets the field for an Igor that is waiting for capacity, and 2.4 for a
+      run that left a conflict.
+      Verify with a test of each scenario of *When a handoff mentions the operator* and of *Which
+      handoffs need nobody to fix the Igor*. Also test a run that recorded a cure key before the provider
+      cut it off, where the handoff states when capacity returns: it mentions the operator first.
+- [ ] 2.3 Set the field for a `budget` handoff as *When an Igor is waiting for capacity* says: where the
+      handoff gives a `resetAt`, approximate or not, and no seat of the role needs a person to act. Have
+      the budget gate in `src/budget.ts` say whether any seat does:
+      1. Give every `SeatVerdict` an entry in a `Record<SeatVerdict, boolean>` that says whether a
+         person has to act, so that a verdict added without one does not compile. These are yes:
+         `absent` (named by the role but not declared), `credential` (its token can't be read),
+         `decrypt` (its token can't be decrypted), `file` (its file is malformed) and `rejected` (the
+         provider refused its token). The others are no: `spent`, `share`,
+         `holding` (at its reserve line), `unread` (the Igor reads it itself), `outranked` (another seat
+         had more left) and `chosen`.
+      2. Judge every seat of the role, those listed after the chosen one included.
+      3. For a run that the provider cuts off, use the verdicts from when its seat was chosen, with that
+         seat's own verdict changed from `chosen` to `spent`.
+
+      Verify with a test of each scenario of *When an Igor is waiting for capacity*. Also test a run that
+      the provider cuts off while a fault keeps out a seat listed after its own: its handoff mentions the
+      operator first.
+- [ ] 2.4 Have `src/execute.ts` say when a run left a conflict, as *When a run left a conflict*
+      says, and set the field for it. There are three such results, each only where a worker was
+      sent and finished: the worker threw the merge away; it left markers; and the branch still
+      conflicts after the resolution was published. Pull request #137 adds a fourth, under the same
+      limit: what it calls a *conflict left alone*. If #137 has merged, set the field for it and
+      test it. If not, add to the body of its issue, #134, that #137 must do so. Verify with a test
+      of each scenario of that requirement.
 - [ ] 2.5 Pass the handoff's text below the mention line through `notifyingNobody` in
       `src/github-text.ts`, which pull request #140 adds, in one call over the whole text, not one
       call for each quotation. That function leaves an `@` in a code block alone. So a quotation
       that is a code block by itself would keep its `@`, which would notify someone once the
-      handoff's sentence around it ended the code block. Build this after #140 has merged. #140
-      passes the whole of each reply through `notifyingNobody`; where the reply is a handoff, leave
-      its mention line out of that pass. Verify with a test of each scenario of *Quoted text in a
-      handoff notifies nobody* and of *A handoff that is a reply still mentions people*.
-- [ ] 2.6 Pull request #216 also puts mentions in a handoff: under each question, a tag line that
-      mentions one person. Whichever of #216 and this change lands second must do three things:
-      1. Keep the mention line above the first question, so that the people on it are mentioned before
-         anyone on a tag line. #216 starts a handoff with the line `<!-- igor:handback -->` and, in a
-         reply, an `In reply to` line. Put the mention line directly below those.
-      2. Leave the mention line out of the `notifyingNobody` pass that #216's task 4.1 makes over a
-         handoff that answers a mention, as *A handoff that is a reply still mentions people* requires.
-      3. Leave the tag lines out of 2.5's pass where the handoff answers no mention. Where it answers
-         one, #216 itself says what happens to them.
-
-      If #216 has merged, verify with a test of a handoff that holds a question, and one that also
-      answers a mention: in both, the mention line comes before the question and notifies the people
-      on it. If #216 has not merged, this task writes no code: add these three things to the body of
-      #216's issue, #215.
+      handoff's sentence around it ended the code block. #140 passes the whole of each reply through
+      `notifyingNobody`; where the reply is a handoff, leave its mention line out of that pass.
+      Verify with a test of each scenario of *Quoted text in a handoff notifies nobody* and of *A
+      handoff that is a reply still mentions people*.
+- [ ] 2.6 Each pull request below also changes what a handoff holds. If one has merged when you build
+      this, do its steps here. If not, add its steps to the body of its issue, for whoever builds it.
+      1. #257 (issue #266) and #216 (issue #215) start a handoff that answers a mention with an
+         `In reply to` line, and #216 starts every handoff with `<!-- igor:handback -->`. Where a
+         handoff starts with either line or both, put the mention line directly below them, not first as
+         2.1 says. Test where it is.
+      2. Both also pass such a handoff through `notifyingNobody`. Leave the mention line out of that
+         pass, as *A handoff that is a reply still mentions people* requires. Test that the people on
+         it are notified.
+      3. #216 puts a tag line, which mentions one person, under each question. Keep the mention line
+         above the first question, and leave the tag lines out of 2.5's pass, which would silence them.
+         In a handoff that answers a mention, #216 silences the tag lines on purpose: keep that. Test
+         that a tag line notifies its person in the first kind of handoff and nobody in the second.
+      4. #216 keeps some questions out of the handoff. The people on the item can't answer a question
+         they can't see, so this is an exception to 2.2: where a worker stopped for an answer that the
+         handoff doesn't ask for, leave `nobodyToFixIgor` unset. Test that the handoff mentions the
+         operator first.
+      5. #150 (issue #149) words several handoffs itself, on the item and on the pull request, without
+         `composeHandoff`'s opening words. Put the mention line on every one of them, and test each.
+      6. #138 (issue #130) prints a reply for a person to copy, which has to stay exact. Leave it out of
+         2.5's pass, and put it in a code block so that an `@` in it notifies nobody. Test both with a
+         path that holds an `@`.
 - [ ] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.

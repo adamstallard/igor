@@ -32,4 +32,3 @@ handle a person on that tracker can have, naming the value. A role with no opera
 
 - **WHEN** neither a role nor any base it extends sets `operator`
 - **THEN** the role loads
-- **AND** `igor role explain` shows that it has no operator

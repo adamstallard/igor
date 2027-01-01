@@ -11,8 +11,20 @@ words the handoff quotes, so that nothing in them can hide it.
 #### Scenario: A question reaches the assignee first
 
 - **WHEN** an Igor whose role's operator is `olivia` hands back an issue that does not say enough to
-  act on, which `li` opened and which is assigned to `maya`
+  act on, which `li` opened and which is assigned to `maya`, and the run records no cure key
+  (the name of a fault in the Igor's setup)
 - **THEN** the handoff mentions `maya`, then `li`, and does not mention `olivia`
+
+#### Scenario: Two assignees
+
+- **WHEN** an Igor hands back an issue that `li` opened and that is assigned to `maya` and `sam`, and
+  the handoff does not mention the operator
+- **THEN** one line of the handoff mentions `maya` and `sam`, then `li`
+
+#### Scenario: The operator's handle in other letter case
+
+- **WHEN** a run fails on a GitHub issue assigned to `olivia`, and the role's operator is `Olivia`
+- **THEN** the handoff mentions that person once
 
 #### Scenario: The assignee opened the issue
 
@@ -58,14 +70,13 @@ assignee or the creator. The people on the item usually cannot fix the Igor.
   operator is `olivia`
 - **THEN** the handoff mentions `olivia`, then `maya`, then `li`
 
-#### Scenario: The operator is the assignee
+#### Scenario: The operator opened an issue that needs no change
 
-- **WHEN** a worker finds nothing to do on an issue that `li` opened and that is assigned to the
-  role's operator, `olivia`, and the run records no cure key, the name of a
-  fault in the Igor's setup
-- **THEN** the handoff mentions `olivia`, labelled as the assignee, then `li`
+- **WHEN** a worker finds nothing to do on an issue that is assigned to `maya` and that the role's
+  operator, `olivia`, opened, and the run records no cure key
+- **THEN** the handoff mentions `maya`, then `olivia`
 
-#### Scenario: The operator opened the issue
+#### Scenario: The operator opened an issue on which a run failed
 
 - **WHEN** a run fails on an unassigned issue that the role's operator opened
 - **THEN** the handoff mentions the operator once
@@ -78,19 +89,15 @@ assignee or the creator. The people on the item usually cannot fix the Igor.
 ### Requirement: Which handoffs need nobody to fix the Igor
 
 A handoff SHALL count as one that *needs nobody to fix the Igor* only where its run recorded no cure
-key (the name of a fault in the Igor's setup), and the Igor stopped for one of these causes:
+key (see `stuck-conditions`), and the Igor stopped for one of these causes:
 
-- The worker found nothing to do, or needs a person to answer it or give the item to another role.
-- The Igor is *waiting for capacity*, or the run *left a conflict*: see the next two requirements.
+- The worker found nothing to do.
+- The worker needs a person to answer a question the handoff asks, or to reassign the item.
+- The Igor is *waiting for capacity*, or the run *left a conflict*, as defined below.
 
 #### Scenario: Work for another role
 
 - **WHEN** a worker reports that the issue belongs to another role, and the run records no cure key
-- **THEN** the handoff mentions the operator only if they are an assignee or the creator
-
-#### Scenario: A worker that found nothing to do
-
-- **WHEN** a worker reports that the issue needs no change, and the run records no cure key
 - **THEN** the handoff mentions the operator only if they are an assignee or the creator
 
 #### Scenario: A refused command leaves the worker with nothing to show
@@ -111,7 +118,8 @@ both of these hold, because then the capacity returns without anybody acting:
 #### Scenario: A spent budget
 
 - **WHEN** an Igor whose role has an operator hands off because its budget is exhausted, the handoff
-  states when capacity returns, and no fault keeps any of the role's seats from being chosen
+  states when capacity returns, no fault keeps any of the role's seats from being chosen, and the run
+  records no cure key
 - **THEN** the handoff mentions the operator only if they are an assignee or the creator
 
 #### Scenario: Not known when capacity returns
@@ -127,28 +135,18 @@ both of these hold, because then the capacity returns without anybody acting:
   returns
 - **THEN** the handoff mentions the operator first
 
-#### Scenario: A role that has used its share of a seat
-
-- **WHEN** a role with an operator has used up its share of its only seat, and the handoff states
-  when capacity returns
-- **THEN** the handoff mentions the operator only if they are an assignee or the creator
-
 #### Scenario: A condition due its probe
 
-- **WHEN** the only seat of a role with an operator is spent, and the handoff states when its capacity
-  returns. The seat also has an open stuck condition. That condition is due its next probe, so it
-  does not keep the seat from being chosen
+- **WHEN** the only seat of a role with an operator is spent, the handoff states when its capacity
+  returns, and the run records no cure key. The seat also has an open stuck condition, but that is due
+  its next probe, so only the spent capacity keeps the seat from being chosen
 - **THEN** the handoff mentions the operator only if they are an assignee or the creator
 
 ### Requirement: When a run left a conflict
 
 Where a worker sent to resolve a merge conflict in the Igor's own pull request finishes, its run SHALL
-count as having *left a conflict* if it stops only because of either of these, since the people on the
-item can settle the conflict:
-
-- the pull request still conflicts with its base branch, as when the worker left conflict markers;
-- the worker's resolution would undo a change on the base branch, and the worker did not declare
-  that.
+count as having *left a conflict* if it stops only because the pull request still conflicts with its
+base branch. The people on the item can settle that conflict.
 
 #### Scenario: Conflict markers left in a file
 
@@ -165,9 +163,10 @@ item can settle the conflict:
 #### Scenario: A resolution that undoes a change on the base branch
 
 - **WHEN** the Igor refuses to publish the resolution of a worker sent to resolve such a conflict,
-  because it would undo a change on the base branch and the worker did not declare that, and the run
-  records no cure key
-- **THEN** the handoff mentions the operator only if they are an assignee or the creator
+  because it would undo a change on the base branch and the worker did not declare that, and the role
+  has an operator
+- **THEN** the handoff mentions the operator first, because the worker resolved the conflict and the
+  Igor itself refused the result
 
 #### Scenario: A published resolution that still does not merge
 
