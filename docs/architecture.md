@@ -1722,6 +1722,12 @@ A name that is not text is kept unchecked, because `spawn` writes `argv` as UTF-
 cannot make the trip. Nothing is lost by it: execution stops on any such name before it builds a
 tree, and the handoff names the file by its bytes.
 
+**A path Igor cannot read stops the publish.** `changes()` lists it as `unreadable`: a changed file
+whose read fails, or a directory that Igor cannot list or enter, unless git ignores the directory
+and tracks nothing in it. `git status` leaves out changes inside a directory it cannot enter and
+still exits 0, so `changes()` walks the tree to find such directories. Execution then publishes
+nothing and names the path, because any removal in the list could be half of a rename to it.
+
 **The base is the commit the tree was cut from**, not the branch head at publish time. A tree
 offers it through `WorkingTree.head()`, and execution passes it to the host as
 `ArtifactRequest.baseSha`; the resolution path has always had it, since `commitOnBranch` lays its

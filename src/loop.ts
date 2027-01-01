@@ -11,7 +11,7 @@ import {
 } from './execute.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
-import type { ChangedFile, TreeProvider } from './worktree.js'
+import { unreadableIn, type ChangedFile, type TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
   advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
@@ -65,6 +65,24 @@ export function handOverNote(role: Role, by: string | undefined, url: string): s
     `**${role.name}** was working this and has released it.${who} what exists so far is ${url}, ` +
     `left as a draft with no review requested. It is yours to keep, continue, or discard.`
   )
+}
+
+/**
+ * What to tell whoever took the item over: where the work is, or else which paths Igor could not
+ * read. Undefined where there is neither: whoever took the item is visibly on it, and a message
+ * would only tell them what they just did.
+ */
+function lossNote(
+  role: Role,
+  by: string | undefined,
+  artifact: Artifact | undefined,
+  changed: readonly ChangedFile[],
+): string | undefined {
+  if (artifact !== undefined) return handOverNote(role, by, artifact.url)
+  const unreadable = unreadableIn(changed)
+  if (unreadable === undefined) return undefined
+  const who = by === undefined ? '' : ` ${by} has it now.`
+  return `**${role.name}** was working this and has released it.${who} Nothing was published: ${unreadable}.`
 }
 
 export interface ItemDeps {
@@ -256,24 +274,25 @@ export async function runItem(
     }
 
     // **A stop or a loss the run already saw gets no failure handoff.** A stop gets its receipt,
-    // since the graceful-handoff spec exempts a stop from a handoff. A loss gets silence, since
-    // the item is now somebody else's. Both key on the verdict the run read, never on the
-    // wording of a refusal.
+    // since the graceful-handoff spec exempts a stop from a handoff. A loss gets what `lossNote`
+    // says, since the item is now somebody else's. Both key on the verdict the run read, never
+    // on the wording of a refusal.
     const verdict = reached.verdict
     if (verdict?.status === 'stopped' || verdict?.status === 'lost') {
       const clear = await standDown(tracker, candidate, identity, verdict)
-      const artifact = reached.published?.artifact.url
+      const artifact = reached.published?.artifact
+      const note = lossNote(role, verdict.by, artifact, reached.changed ?? [])
       if (verdict.status === 'stopped') {
-        await tracker.report(candidate, stopReceipt(role, verdict, artifact)).catch(() => undefined)
-      } else if (artifact !== undefined) {
-        await tracker.report(candidate, handOverNote(role, verdict.by, artifact)).catch(() => undefined)
+        await tracker.report(candidate, stopReceipt(role, verdict, artifact?.url)).catch(() => undefined)
+      } else if (note !== undefined) {
+        await tracker.report(candidate, note).catch(() => undefined)
       }
       // If the release did not take, say so in either case. A needless comment costs one
       // comment, but silence leaves the item held by this Igor with nobody told.
       if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
       return {
         ...ended, outcome: verdict.status,
-        spoke: verdict.status === 'stopped' || artifact !== undefined || !clear,
+        spoke: verdict.status === 'stopped' || note !== undefined || !clear,
       }
     }
 
@@ -490,24 +509,20 @@ async function runClaimedItem(
         }
       }
       if (verdict.status === 'lost') {
-        // Silent where there is nothing to hand over: whoever took it is visibly on it, and a
-        // message would only tell them what they just did. A draft left behind is different:
-        // unannounced, it is work nobody knows exists.
+        // `lossNote` speaks where there is a draft, or a path Igor could not read that kept the
+        // work from publishing, since otherwise nobody would know of either.
         //
         // Never silent where the release did not take: this Igor's name is still on the item
         // beside whoever took it, and nothing else on the item explains the second name.
-        const artifact = execution.artifact
-        if (artifact !== undefined) {
-          await tracker.report(candidate, handOverNote(role, verdict.by, artifact.url)).catch(() => undefined)
-        }
-        // A correction, never the standalone: a loss does not cut a run short — only a stop
-        // does — so reaching here means the run finished and published, and there is always a
-        // hand-over note above this to correct. `takeClaim` owns the standalone, for a loss
-        // found in the settle window where nothing has been said.
+        const note = lossNote(role, verdict.by, execution.artifact, execution.changed)
+        if (note !== undefined) await tracker.report(candidate, note).catch(() => undefined)
+        // Where a note went out, this corrects it: the note says the item was released.
+        // `takeClaim` has its own message for a loss found in the settle window, where nothing
+        // has been said yet.
         if (!stoodDown) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
         return {
           outcome: 'lost', candidate, reason: execution.reason, execution,
-          costUsd: execution.costUsd, spoke: artifact !== undefined || !stoodDown, cures: execution.cures ?? [],
+          costUsd: execution.costUsd, spoke: note !== undefined || !stoodDown, cures: execution.cures ?? [],
         }
       }
       // Still held, so the refusal was the action space rather than the claim: that is a

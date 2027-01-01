@@ -43,6 +43,11 @@ it.
   git reports only the removal of the file's old path
 - **THEN** nothing is published, and the refusal names the directory
 
+#### Scenario: An ignored directory that holds a tracked file counts
+
+- **WHEN** a directory execution cannot enter is one git ignores, and it holds a file git tracks
+- **THEN** nothing is published, and the refusal names the directory
+
 #### Scenario: An ignored directory is not a path that cannot be read
 
 - **WHEN** the only directories execution cannot enter are ones git ignores, and none of them
@@ -55,15 +60,28 @@ it.
 - **THEN** this requirement refuses nothing for that path
 - **AND** the removal is handled by the requirements on removals
 
+#### Scenario: A removed file's place holds another git repository
+
+- **WHEN** a worker replaces a file git tracks with a directory that is a separate git
+  repository, so that git reports only the file's removal
+- **THEN** nothing is published, and the refusal names the path
+
 #### Scenario: An unmerged path still present is not read as a removal
 
 - **WHEN** a worker resolves a conflicted path and leaves it in the working tree unreadable
 - **THEN** nothing is published, and the refusal names the path
 - **AND** no removal of it is published
 
+#### Scenario: A path only the merge brought in cannot be read
+
+- **WHEN** a run merges the base branch, and execution cannot read a path that only the base
+  branch changed
+- **THEN** nothing is published, and the refusal names the path
+
 #### Scenario: Every changed path readable
 
-- **WHEN** execution can read every path the worker added or modified
+- **WHEN** execution can read every path the worker or a merge of the base branch added or
+  modified, and can list and enter every directory of the working tree
 - **THEN** this requirement refuses nothing
 
 #### Scenario: A stopped run is not handed off for the path

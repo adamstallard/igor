@@ -13,6 +13,7 @@ import {
   carried,
   sameBlob,
   showName,
+  unreadableIn,
   withTree,
   type BaseChange,
   type ChangedFile,
@@ -1749,11 +1750,13 @@ export async function execute(
       }
     }
 
-    if (changed.length === 0) {
+    if (changed.length === 0 || (status === 'held' && changed.every((c) => c.kind === 'unreadable'))) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
-      // and the two owe opposite messages. Asked only of a run that produced nothing: an
-      // envelope can carry a limit the run then retried past, and work that reached the tree
-      // must be published rather than thrown away over it.
+      // and the two owe opposite messages. Look for a limit only where no change could be
+      // published: the worker's result can name a limit that the worker then retried past, and
+      // work that reached the tree must be published rather than thrown away over it. A lost
+      // claim with a path Igor could not read goes on to the refusal below, whose message names
+      // the path.
       const limit = usageLimit(worker)
       if (limit !== undefined) {
         return {
@@ -1769,6 +1772,9 @@ export async function execute(
           reason: outOfCapacity(limit.resetsAt),
         }
       }
+    }
+
+    if (changed.length === 0) {
       if (artifact !== undefined) {
         // A conflicted merge leaves its own files staged, so an empty tree here means they
         // were thrown away — `git merge --abort`, most likely. Calling that already up to
@@ -1810,6 +1816,15 @@ export async function execute(
       }
     }
 
+    // Each refusal below that can come first for another reason names the unreadable paths too,
+    // so that the person who fixes that reason also learns of them.
+    const unreadable = unreadableIn(changed)
+    const andUnreadable = unreadable === undefined ? '' : `. Also, ${unreadable}`
+    // `refused` where there is an unreadable path and the claim was lost, so the caller leaves
+    // a message naming the path for whoever took the item, instead of a handoff.
+    const unpublished =
+      unreadable !== undefined && status === 'lost' ? ('refused' as const) : ('failed' as const)
+
     // A draft pull request is preferred over a ready one wherever the role allows both, an order
     // `allow` does not express: the task-execution spec admits only reversible artifacts by
     // default, and a draft announces nothing as ready and cannot be merged by accident. `allow`
@@ -1831,7 +1846,9 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason: `the work is done but ${role.name} may not open a pull request, so nothing was published`,
+        reason:
+          `the work is done but ${role.name} may not open a pull request, so nothing was published` +
+          andUnreadable,
       }
     }
 
@@ -1843,7 +1860,7 @@ export async function execute(
     const unnameable = changed.flatMap((c) => (c.rawName === undefined ? [] : [`\`${showName(c)}\``]))
     if (unnameable.length > 0) {
       return {
-        outcome: 'failed' as const,
+        outcome: unpublished,
         changed,
         refusals,
         transcript,
@@ -1852,7 +1869,23 @@ export async function execute(
         reason:
           `${unnameable.join(', ')} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
           'that are not text, and an artifact can only publish at a path that is, ' +
-          'so nothing was published',
+          'so nothing was published' +
+          andUnreadable,
+      }
+    }
+
+    // Stop on any path Igor could not read, whoever holds the claim. Git reports a rename as a
+    // removal and an unrelated addition, so publishing the rest could publish a removal whose
+    // other half is the path left out.
+    if (unreadable !== undefined) {
+      return {
+        outcome: unpublished,
+        changed,
+        refusals,
+        transcript,
+        ...kept,
+        ...cured(),
+        reason: `${unreadable}, and an artifact would be incomplete without that, so nothing was published`,
       }
     }
 
