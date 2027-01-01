@@ -159,7 +159,9 @@ describe('the worker gets nothing of the App', () => {
       system: 's',
       prompt: 'p',
       model: 'm',
-      limits: { toolMs: 10_000, modelMs: 10_000, ceilingMs: 10_000 },
+      // Longer than the 120 s vitest gives this test, so the watchdog never kills a worker that
+      // is only slow to start.
+      limits: { toolMs: 600_000, modelMs: 600_000, ceilingMs: 600_000 },
       allowedTools: [],
       env,
     })
