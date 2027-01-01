@@ -142,8 +142,8 @@ record: not the `failures` list but the `decisions` array beside it, and not a f
 ordinary decision.
 
 - [x] 6.1 Add requirements, in `work-triage` and not `work-discovery`, saying that every decision a
-      cycle records carries the candidate's age and its idleness as they stood at the moment of the
-      decision, as numbers readable separately from the reason
+      cycle records carries the candidate's age and its idleness as they stood in the cycle that made
+      the entry, as numbers readable separately from the reason
 - [x] 6.2 Require both on **every** entry, whatever stage decided it and whatever the outcome — a
       number present only where a predicate rejected the item cannot be compared against the items
       it let through, and that comparison is the whole point

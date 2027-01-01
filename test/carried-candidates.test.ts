@@ -377,6 +377,22 @@ describe('when a carried candidate stops being carried', () => {
     expect((await cycle(found)).asked).toContain(1)
   })
 
+  // @scenario work-discovery: Another process starts to carry an item meanwhile
+  it('is kept where another process began to carry it during a cycle whose search did not return it', async () => {
+    await carryOne()
+    // The search returns only #3. #1 was carried when the cycle began, and the other process adds #7.
+    await cycle(one(issue(3, 30)), 'skip', {
+      tracker: {
+        commentsSince: async () => {
+          const now = stored.get('discovery.json') as { carried: Record<string, string[]> }
+          now.carried[sourceKey(ONE)] = [id(1), id(7)]
+          return []
+        },
+      },
+    })
+    expect(carriedOf()).toEqual([id(7)])
+  })
+
   it('clears where another process began to carry it during the cycle that skipped it', async () => {
     await cycle(one(issue(1, 50), issue(2, 40)), 'skip', {
       tracker: {
@@ -450,11 +466,15 @@ describe('when a carried candidate stops being carried', () => {
     expect((await cycle(one(issue(1, 50)))).asked).toEqual([])
   })
 
+  // @scenario work-discovery: The mark has not passed a shed candidate
   it('is not reported lost at the bound where the mark is still below it', async () => {
     await carryOne()
     const found = one(issue(3, 30), issue(4, 29), issue(5, 28), issue(6, 20), issue(7, 10), issue(1, 5))
     const { report } = await cycle(found, { 3: 'fail', 4: 'fail', 5: 'fail', 7: 'unmade', 1: 'fail' })
+    expect(carriedOf()).toEqual([3, 4, 5].map(id))
     expect(report.settled?.shed).toEqual([])
+    expect(settledLines(report.settled)).toEqual([])
+    expect(rows.some((row) => 'stoppedCarrying' in row)).toBe(false)
     expect((await cycle(found)).asked).toEqual([3, 4, 5, 7, 1])
   })
 
@@ -520,6 +540,21 @@ describe('a cycle that saves no state', () => {
     expect(stored.get('discovery.json')).toEqual(before)
     expect(rows.length - recorded).toBe(options.preview === true ? 0 : 1)
     if (failures > 0) expect(rows.at(-1)!['failures']).toHaveLength(2)
+  })
+})
+
+describe('a run that looks back', () => {
+  const DAY = 24 * 60
+  // @scenario work-discovery: A run that looks back leaves out an older carried candidate
+  it('offers a carried candidate only where its days cover the last update', async () => {
+    stored.set('discovery.json', {
+      watermarks: { [sourceKey(ONE)]: { lastSeen: ago(DAY) } }, carried: { [sourceKey(ONE)]: [id(1)] },
+    })
+    const found = one(issue(1, 10 * DAY), issue(3, 2 * DAY))
+    expect((await cycle(found, 'skip', { options: { sinceDays: 3 } })).asked).toEqual([3])
+    expect(carriedOf()).toEqual([id(1)])
+    // An ordinary cycle offers #1, because it reads from the stored state that #1 is carried.
+    expect((await cycle(found)).asked).toEqual([1])
   })
 })
 
