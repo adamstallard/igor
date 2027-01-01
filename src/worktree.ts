@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, chmod, lstat, mkdir, mkdtemp, readdir, rm, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { everyPath, type PathList } from './post.js'
 
 /**
  * How execution gets a working copy. Only execution needs a checkout: discovery, triage,
@@ -27,8 +29,12 @@ export interface ChangedFile {
   /**
    * A deletion carries empty `content`. A binary file is reported like any other, its content
    * read as UTF-8 and so mangled: see the unreadable-file case in `changes()`.
+   *
+   * `unreadable` is a path the working tree holds and Igor cannot read, with empty `content`: a
+   * file the run added or modified, or a directory that cannot be listed or entered, whose
+   * `path` ends in `/`. Execution publishes nothing from a run that has one.
    */
-  kind: 'added' | 'modified' | 'deleted'
+  kind: 'added' | 'modified' | 'deleted' | 'unreadable'
   /**
    * Whether the file has an executable bit on disk. Both publishing paths publish it as the
    * file's mode, so a mode assumed here replaces the one the branch already has.
@@ -54,15 +60,18 @@ export interface ChangedFile {
  * Use this wherever the split is needed, including the handoff that tells a person what the run
  * changed: a count computed separately can disagree with the artifact, and send the reader
  * looking for a deletion that is not in the diff.
+ *
+ * An unreadable path is in neither list, since it has no content to write. A removal of that
+ * same path is left out too, since the working tree still holds it.
  */
 export function carried(changed: readonly ChangedFile[]): {
   written: ChangedFile[]
   removed: string[]
 } {
-  const written = changed.filter((c) => c.kind !== 'deleted')
-  const paths = new Set(written.map((c) => c.path))
+  const present = changed.filter((c) => c.kind !== 'deleted')
+  const paths = new Set(present.map((c) => c.path))
   return {
-    written,
+    written: present.filter((c) => c.kind !== 'unreadable'),
     removed: changed.filter((c) => c.kind === 'deleted' && !paths.has(c.path)).map((c) => c.path),
   }
 }
@@ -193,9 +202,13 @@ function runBytes(
   args: readonly string[],
   cwd?: string,
   env?: NodeJS.ProcessEnv,
+  input?: Buffer,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) })
+    const child = spawn(cmd, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], ...(env === undefined ? {} : { env }) })
+    // A command that exits without reading its input closes the pipe, and the exit code says why.
+    child.stdin.on('error', () => undefined)
+    child.stdin.end(input)
     // Never decode a chunk as it arrives: a multi-byte character the pipe splits in two becomes
     // replacement characters on both sides of the boundary, so a path git listed or the reason
     // it refused comes back wrong and nothing raises. Bytes in, one decode at the end.
@@ -466,6 +479,102 @@ export const showName = (file: Pick<ChangedFile, 'path' | 'rawName'>): string =>
   file.rawName === undefined ? file.path.replaceAll('\\', '\\\\') : quoteName(file.rawName)
 
 /**
+ * A changed file's name as a markdown code span that nothing in the name can end or alter.
+ *
+ * The fence is one backtick longer than any run of them in the name, so a backtick shows as
+ * itself. Control and invisible characters, and a space at either end, are written as their
+ * bytes: two newlines would end the paragraph and the span with it, and markdown strips a space
+ * from each end of a span.
+ */
+export function codeSpan(file: Pick<ChangedFile, 'path' | 'rawName'>): string {
+  const name = showName(file).replace(/[\p{C}\p{Zl}\p{Zp}]|^ | $/gu, (c) => quoteName(Buffer.from(c)))
+  const longest = Math.max(0, ...(name.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = '`'.repeat(longest + 1)
+  const pad = name.startsWith('`') || name.endsWith('`') ? ' ' : ''
+  return `${fence}${pad}${name}${pad}${fence}`
+}
+
+/** A clause naming the unreadable paths in `changed`, or undefined where there is none. */
+export function unreadableIn(changed: readonly ChangedFile[], list: PathList = everyPath): string | undefined {
+  const names = changed.filter((c) => c.kind === 'unreadable').map(codeSpan)
+  return names.length === 0 ? undefined : `${list(names)} could not be read by this Igor`
+}
+
+/** macOS takes composed and decomposed spellings, and by default both cases, for one name. */
+const LOOSE_NAMES = process.platform === 'darwin'
+
+/** Converts a name read from disk to git's spelling of it, which on macOS is composed. */
+const asGitSpells = (name: Buffer): Buffer =>
+  LOOSE_NAMES ? Buffer.from(name.toString('utf8').normalize('NFC')) : name
+
+/** A key that two paths share where the file system takes them for one. */
+const pathKey = (name: Buffer): string =>
+  LOOSE_NAMES ? name.toString('utf8').normalize('NFC').toLowerCase() : name.toString('latin1')
+
+/** Whether a file system call failed because nothing is at the path any more. */
+const isGone = (error: unknown): boolean =>
+  ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')
+
+/** Whether nothing is at `path`. A path that cannot be looked up is not known to be gone. */
+const gone = (path: Buffer): Promise<boolean> => lstat(path).then(() => false, isGone)
+
+/**
+ * Walks the directories under `tree`, itself included. A directory whose name `skip` accepts is
+ * left out, with everything in it. Calls `closed` for each directory the walk reaches that this
+ * process cannot list or cannot enter, with its path on disk and its name relative to `tree`.
+ * Where `closed` answers true, it has opened the directory, and the walk goes into it.
+ *
+ * It never follows a symbolic link, `tree` included: a worker can leave one that leads out of
+ * the tree, and `removeTree` changes the mode of what this finds.
+ */
+async function eachClosedDirectory(
+  tree: string,
+  skip: (name: Buffer) => boolean,
+  closed: (path: Buffer, relative: Buffer) => Promise<boolean>,
+): Promise<void> {
+  const visit = async (relative: Buffer): Promise<Buffer[]> => {
+    const path = relative.length === 0 ? Buffer.from(tree) : inside(tree, relative)
+    const list = async () => {
+      await access(path, constants.R_OK | constants.X_OK)
+      return readdir(path, { withFileTypes: true, encoding: 'buffer' })
+    }
+    const entries = await list().catch(async (error: unknown) =>
+      !isGone(error) && (await closed(path, relative)) ? list().catch(() => []) : [],
+    )
+    return entries
+      .filter((entry) => entry.isDirectory() && !skip(entry.name))
+      .map((entry) => (relative.length === 0 ? entry.name : Buffer.concat([relative, Buffer.from('/'), entry.name])))
+  }
+  if (!(await lstat(tree).catch(() => undefined))?.isDirectory()) return
+  // One level at a time, so the directories of a level are checked side by side.
+  let level: Buffer[] = [Buffer.alloc(0)]
+  while (level.length > 0) level = (await Promise.all(level.map(visit))).flat()
+}
+
+/**
+ * Removes a directory the worker could write to. First gives this process access again to that
+ * directory and each one inside it, where it cannot list or enter them, because `rm` fails with
+ * `EACCES` on a closed directory that holds a file, and everything around it would stay on disk.
+ */
+export async function removeTree(path: string): Promise<void> {
+  await eachClosedDirectory(
+    path,
+    () => false,
+    async (dir) => {
+      try {
+        await chmod(dir, ((await lstat(dir)).mode & 0o7777) | 0o700)
+        return true
+      } catch {
+        // It stays closed, and the walk goes on to the others. If it holds a file, the `rm` below
+        // fails on it.
+        return false
+      }
+    },
+  )
+  await rm(path, { recursive: true, force: true })
+}
+
+/**
  * A `WorkingTree` over a local clone. Exported so `changes()` can be tested against a real
  * repository.
  */
@@ -545,6 +654,10 @@ export class ClonedTree implements WorkingTree {
       // still owes an account of what changed.
       const name = named(path)
       if (!UNMERGED.test(flags) && GONE.test(flags)) {
+        if (await this.isRepository(path)) {
+          out.push({ ...name, content: '', kind: 'unreadable' })
+          continue
+        }
         if (!removable(name, path)) continue
         out.push({ ...name, content: '', kind: 'deleted' })
         continue
@@ -555,24 +668,29 @@ export class ClonedTree implements WorkingTree {
         content = await readFile(inside(this.path, path), 'utf8')
         executable = ((await stat(inside(this.path, path))).mode & 0o111) !== 0
       } catch {
-        // A path still unmerged and gone from disk is a deletion the worker made. A delete/modify
-        // conflict has no markers, so deleting the file is the only way a worker told not to run
-        // git can say "keep the deletion". Skipped as unreadable, it would say nothing: the
-        // resolution would keep the artifact's copy, and the file the base deleted would come
+        // A path still on disk, or one that cannot be looked up, is kept as unreadable, except
+        // the unmerged file that became a directory (below). Left out, it would be missing from
+        // the artifact with nobody told, and a rename to it would publish as the removal of the
+        // old path alone. A binary is not this case: `utf8`
+        // substitutes U+FFFD rather than throwing, so a binary is read as mojibake and published
+        // as text (`docs/architecture.md` §6.7.3 says why nothing stops that).
+        const replaced = UNMERGED.test(flags) && (await this.isNowDirectory(path))
+        if (!replaced && !(await gone(inside(this.path, path)))) {
+          out.push({ ...name, content: '', kind: 'unreadable' })
+          continue
+        }
+        // A path still unmerged and gone from disk, or now a directory there, is a deletion the
+        // worker made. A delete/modify conflict has no markers, so deleting the file is the only
+        // way a worker told not to run git can say "keep the deletion". If this left the path out,
+        // the resolution would keep the artifact's copy, and the file the base deleted would come
         // back when the artifact merges.
         //
         // `DU` is why this needs the HEAD check too: the artifact branch deleted the path, so
-        // HEAD never held it, and the base's copy in the tree is what `conflictPrompt` invites
+        // HEAD does not hold it, and the base's copy in the tree is what `conflictPrompt` invites
         // the worker to remove.
-        if (UNMERGED.test(flags)) {
-          if (!removable(name, path)) continue
+        if (UNMERGED.test(flags) && removable(name, path)) {
           out.push({ ...name, content: '', kind: 'deleted' })
-          continue
         }
-        // An unreadable file is skipped. A binary is not this case and never reaches here:
-        // `utf8` substitutes U+FFFD rather than throwing, so a binary is read as mojibake and
-        // published as text (`docs/architecture.md` §6.7.3 says why nothing stops that). With
-        // `-uall`, a directory never reaches here either.
         continue
       }
       out.push({
@@ -582,7 +700,89 @@ export class ClonedTree implements WorkingTree {
         ...(executable ? { executable } : {}),
       })
     }
+    for (const directory of await this.closedDirectories()) {
+      const name = named(Buffer.concat([directory, Buffer.from('/')]))
+      out.push({ ...name, content: '', kind: 'unreadable' })
+    }
     return out
+  }
+
+  /** Every path git tracks, once for each side of one in conflict, and whether it is a submodule. */
+  private async index(): Promise<{ path: Buffer; submodule: boolean }[]> {
+    // Each entry is `<mode> <object> <stage>\t<path>`, and mode 160000 is a submodule.
+    const listed = await runBytes('git', ['-C', this.path, 'ls-files', '-s', '-z'])
+    return nulSeparated(listed).map((entry) => ({
+      path: entry.subarray(entry.indexOf('\t') + 1),
+      submodule: entry.subarray(0, 7).equals(Buffer.from('160000 ')),
+    }))
+  }
+
+  /**
+   * Whether a separate git repository is at `path`. Where git tracks a file there, git reports
+   * the file as gone and can say nothing of the repository.
+   */
+  private isRepository(path: Buffer): Promise<boolean> {
+    return lstat(inside(this.path, Buffer.concat([path, Buffer.from('/.git')]))).then(() => true, () => false)
+  }
+
+  /**
+   * Whether a directory is where git tracks a file. Git lists what is in it as paths of their
+   * own. A submodule or another repository is a directory too, and is not one of these.
+   */
+  private async isNowDirectory(path: Buffer): Promise<boolean> {
+    const at = await lstat(inside(this.path, path)).catch(() => undefined)
+    if (at?.isDirectory() !== true || (await this.isRepository(path))) return false
+    return !(await this.index()).some((entry) => entry.submodule && entry.path.equals(path))
+  }
+
+  /**
+   * The directories Igor cannot list or cannot enter, except those git ignores and tracks
+   * nothing in. `git status` leaves out changes inside such a directory and still exits 0, and
+   * its warning is translated, so only looking at each directory finds them.
+   *
+   * Ignored directories are walked too, since one can hold a tracked file. The walk is cheap:
+   * 0.12 s on macOS over 8,831 directories, most of them in `node_modules`.
+   */
+  private async closedDirectories(): Promise<Buffer[]> {
+    const found: Buffer[] = []
+    await eachClosedDirectory(
+      this.path,
+      (name) => name.equals(Buffer.from('.git')),
+      async (_path, relative) => {
+        found.push(relative.length === 0 ? Buffer.from('.') : asGitSpells(relative))
+        return false
+      },
+    )
+    if (found.length === 0) return found
+    found.sort(Buffer.compare)
+
+    // Every directory that holds a path git tracks, and the directory of every submodule.
+    const tracked = new Set<string>()
+    const submodules: string[] = []
+    for (const { path, submodule } of await this.index()) {
+      const key = submodule ? `${pathKey(path)}/` : pathKey(path)
+      if (submodule) submodules.push(key)
+      for (let at = key.lastIndexOf('/'); at !== -1; at = key.lastIndexOf('/', at - 1)) tracked.add(key.slice(0, at))
+    }
+    // What is inside a submodule is not part of this repository's tree.
+    const own = found.filter((name) => !submodules.some((inner) => pathKey(name).startsWith(inner)))
+
+    // `--no-index`, because `tracked` does the index's part: git matches each name against the
+    // index as a pattern, so it would take an ignored directory whose name is literally `*` to
+    // hold any tracked file beside it. `./`, because git
+    // reads a name that starts with `:` as a pattern too. `check-ignore` exits 1 where nothing
+    // is ignored, and then every directory counts, as it does if the check fails.
+    const asked = own.map((name) => inside('.', name))
+    const input = Buffer.concat(asked.flatMap((name) => [name, Buffer.from([0])]))
+    const answer = await runBytes(
+      'git',
+      ['-C', this.path, 'check-ignore', '--no-index', '-z', '--stdin'],
+      undefined,
+      undefined,
+      input,
+    ).catch(() => Buffer.alloc(0))
+    const ignored = new Set(nulSeparated(answer).map((name) => name.toString('latin1')))
+    return own.filter((name, i) => !ignored.has(asked[i]!.toString('latin1')) || tracked.has(pathKey(name)))
   }
 
   /**
@@ -701,8 +901,8 @@ export class ClonedTree implements WorkingTree {
     // removing the tree first and stopping on its error strands the outbox, the half the
     // startup sweep is least likely to reach and the one holding this run's declaration.
     const outcomes = await Promise.allSettled([
-      rm(this.outbox, { recursive: true, force: true }),
-      rm(this.path, { recursive: true, force: true }),
+      removeTree(this.outbox),
+      removeTree(this.path),
     ])
     const failed = outcomes.find((outcome) => outcome.status === 'rejected')
     if (failed !== undefined) throw failed.reason
@@ -749,8 +949,8 @@ export class CloneProvider implements TreeProvider {
       // the first removal must not skip the second. Keep this in step with `release()`, which
       // removes the same two directories the same way.
       await Promise.allSettled([
-        rm(outbox, { recursive: true, force: true }),
-        rm(dir, { recursive: true, force: true }),
+        removeTree(outbox),
+        removeTree(dir),
       ])
       throw error
     }

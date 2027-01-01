@@ -3,6 +3,7 @@ import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
 import type { SeatVerdict } from './budget.js'
+import { everyPath, fitPost, type PathList } from './post.js'
 import { carried } from './worktree.js'
 
 /**
@@ -58,6 +59,8 @@ export type HandoffReason =
   | {
       kind: 'failure'
       detail: string
+      /** `detail` with its lists of paths written by `list`, where it names any. */
+      detailWith?: ((list: PathList) => string) | undefined
       cures?: readonly string[]
       /**
        * What happens to the item next, where that is not "nothing until somebody answers". Absent
@@ -289,7 +292,13 @@ export function noCapacity(
   )
 }
 
-export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
+export function composeHandoff(
+  role: Role,
+  candidate: Candidate,
+  handoff: Handoff,
+  now: number = Date.now(),
+  list: PathList = everyPath,
+): string {
   const reason = handoff.reason
   const directed = handoff.directed === true
   // A directed item's hand-over is the label a person added, and the release that follows this
@@ -323,7 +332,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           : reason.detail
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
-          `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
+          `it hit something it could not get past: ${(reason.detailWith?.(list) ?? reason.detail).replace(/\.$/, '')}. ${tail}`
 
   const who =
     handoff.suggested.length > 0 ? `${handoff.suggested.join(' or ')} could pick this up.` : ''
@@ -375,7 +384,7 @@ export async function handOff(
   handoff: Handoff,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {
-  const text = composeHandoff(role, candidate, handoff, now)
+  const text = fitPost((list) => composeHandoff(role, candidate, handoff, now, list))
   let posted = false
   let error: string | undefined
 

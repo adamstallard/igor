@@ -13,6 +13,7 @@ import {
   carried,
   sameBlob,
   showName,
+  unreadableIn,
   withTree,
   type BaseChange,
   type ChangedFile,
@@ -20,6 +21,7 @@ import {
   type TreeProvider,
   type WorkingTree,
 } from './worktree.js'
+import { everyPath, type PathList } from './post.js'
 import { appendRecord, STATE_BRANCH, writeState } from './state.js'
 
 /**
@@ -140,6 +142,11 @@ export interface ExecutionResult {
    */
   limitEnvelope?: WorkerOutput
   reason: string
+  /**
+   * Set only where `reason` names paths: the same text with each list of them written by `list`.
+   * `reason` can name more paths than a comment can hold, so a handoff uses this instead.
+   */
+  reasonWith?: (list: PathList) => string
 }
 
 export function permits(role: Role, action: Action): boolean {
@@ -1749,11 +1756,13 @@ export async function execute(
       }
     }
 
-    if (changed.length === 0) {
+    if (changed.length === 0 || (status === 'held' && changed.every((c) => c.kind === 'unreadable'))) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
-      // and the two owe opposite messages. Asked only of a run that produced nothing: an
-      // envelope can carry a limit the run then retried past, and work that reached the tree
-      // must be published rather than thrown away over it.
+      // and the two owe opposite messages. Look for a limit only where no change could be
+      // published: the worker's result can name a limit that the worker then retried past, and
+      // work that reached the tree must be published rather than thrown away over it. A lost
+      // claim with a path Igor could not read goes on to the refusal below, whose message names
+      // the path.
       const limit = usageLimit(worker)
       if (limit !== undefined) {
         return {
@@ -1769,6 +1778,9 @@ export async function execute(
           reason: outOfCapacity(limit.resetsAt),
         }
       }
+    }
+
+    if (changed.length === 0) {
       if (artifact !== undefined) {
         // A conflicted merge leaves its own files staged, so an empty tree here means they
         // were thrown away — `git merge --abort`, most likely. Calling that already up to
@@ -1810,6 +1822,16 @@ export async function execute(
       }
     }
 
+    // Each refusal below that can come first for another reason names the unreadable paths too,
+    // so that the person who fixes that reason also learns of them.
+    const unreadable = changed.some((c) => c.kind === 'unreadable')
+    const andUnreadable = (list: PathList) => (unreadable ? `. Also, ${unreadableIn(changed, list)}` : '')
+    const because = (write: (list: PathList) => string) => ({ reason: write(everyPath), reasonWith: write })
+    // `refused` where there is an unreadable path and the claim was lost, so the caller leaves
+    // a message naming the path for whoever took the item, instead of a handoff.
+    const unpublished =
+      unreadable && status === 'lost' ? ('refused' as const) : ('failed' as const)
+
     // A draft pull request is preferred over a ready one wherever the role allows both, an order
     // `allow` does not express: the task-execution spec admits only reversible artifacts by
     // default, and a draft announces nothing as ready and cannot be merged by accident. `allow`
@@ -1831,7 +1853,11 @@ export async function execute(
         transcript,
         ...kept,
         ...cured(),
-        reason: `the work is done but ${role.name} may not open a pull request, so nothing was published`,
+        ...because(
+          (list) =>
+            `the work is done but ${role.name} may not open a pull request, so nothing was published` +
+            andUnreadable(list),
+        ),
       }
     }
 
@@ -1843,16 +1869,37 @@ export async function execute(
     const unnameable = changed.flatMap((c) => (c.rawName === undefined ? [] : [`\`${showName(c)}\``]))
     if (unnameable.length > 0) {
       return {
-        outcome: 'failed' as const,
+        outcome: unpublished,
         changed,
         refusals,
         transcript,
         ...kept,
         ...cured(),
-        reason:
-          `${unnameable.join(', ')} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
-          'that are not text, and an artifact can only publish at a path that is, ' +
-          'so nothing was published',
+        ...because(
+          (list) =>
+            `${list(unnameable)} ${unnameable.length === 1 ? 'is' : 'are'} named in bytes ` +
+            'that are not text, and an artifact can only publish at a path that is, ' +
+            'so nothing was published' +
+            andUnreadable(list),
+        ),
+      }
+    }
+
+    // Stop on any path Igor could not read, whoever holds the claim. Git reports a rename as a
+    // removal and an unrelated addition, so publishing the rest could publish a removal whose
+    // other half is the path left out.
+    if (unreadable) {
+      return {
+        outcome: unpublished,
+        changed,
+        refusals,
+        transcript,
+        ...kept,
+        ...cured(),
+        ...because(
+          (list) =>
+            `${unreadableIn(changed, list)}, and an artifact would be incomplete without that, so nothing was published`,
+        ),
       }
     }
 

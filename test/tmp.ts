@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach } from 'vitest'
@@ -20,7 +20,18 @@ export function tempDir(prefix: string): string {
   return dir
 }
 
+const closed: string[] = []
+
+/** Gives `path` a mode that may keep this process out. The cleanup below opens it again. */
+export function close(path: string, mode = 0o000): void {
+  closed.push(path)
+  chmodSync(path, mode)
+}
+
 afterEach(() => {
+  // Last closed first: a test closes an inner directory before the one around it, and the outer
+  // one must open first. All open before the removals, which fail on a closed directory.
+  for (const path of closed.splice(0).reverse()) if (existsSync(path)) chmodSync(path, 0o700)
   while (made.length > 0) {
     const dir = made.pop()
     if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
