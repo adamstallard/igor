@@ -440,8 +440,8 @@ CI (`.github/workflows/ci.yml`) builds the same target on every pull request and
 
 ## macOS
 
-`launchd` works and the shape is the same, with two traps worth knowing because both fail
-quietly:
+`launchd` can run `igor serve` much as systemd does, from a job you write yourself. Three traps are
+easy to miss:
 
 **A launchd job does not follow the code.** `ProgramArguments` and `WorkingDirectory` are
 absolute paths, and moving or renaming the repository leaves them pointing at nothing. The
