@@ -69,18 +69,18 @@ The specs of the changes named above archive before this one's. The code of #175
 13. **A plain token pasted into a pull request is public before Igor can refuse it, and that is
     accepted**. The notice workflow must not read the pull request's head, so
     nothing can catch it there. The lender guide says so (task 9.5).
-14. **The lore repository's default branch requires a pull request before merging**, so the lender
-    is told of a change to their seat file made through a pull request before it lands.
-    `check-a-lore-repository` (#113) reports a default branch that does not require one. Deploy keys
-    may still push past the rule, so that the reconciliation workflow can use its deploy key to push
-    the commit it makes after a merge (#113). The reconciliation workflow changes no seat file, but
-    anything else that pushes with a deploy key could change one, and that is accepted. A seat file
-    changed by such a push reaches the lender only through Igor's notice, the comment Igor posts
-    mentioning the owner once it pulls the change into its lore checkout (decision 26; `lore-pull`,
-    #208). Igor's notice covers a changed or added file (decision 75); the lender is told nothing of
-    one deleted or renamed by such a push, since #208 gives those no notice. Where branch protection
-    does not bind administrators, an administrator can push past the rule too, and #113 reports that
-    (decision 76).
+14. **The operator sets up the lore repository so that people can change its default branch only
+    through a pull request**, so that the lender is told of a change to their seat file before it
+    lands, with the exceptions below. `check-a-lore-repository` (#113) reports a default branch that
+    people can push straight to. Deploy keys may still push past the rule, so that the
+    reconciliation workflow can use its deploy key to push the commit it makes after a merge (#113).
+    The reconciliation workflow changes no seat file, but anything else that pushes with a deploy
+    key could change one, and that is accepted. A seat file changed by such a push reaches the
+    lender only through Igor's notice, the comment Igor posts mentioning the owner once it pulls the
+    change into its lore checkout (decision 26; `lore-pull`, #208). Igor's notice covers a changed
+    or added file (decision 75); the lender is told nothing of one deleted or renamed by such a
+    push, since #208 gives those no notice. Where branch protection does not bind administrators, an
+    administrator can push past the rule too, and #113 reports that (decision 76).
 15. **An undecryptable seat is passed over where the role has another usable seat**. Under #101 it
     would otherwise stop every role its file lists. This decision states the whole rule for a role
     with no eligible seat, as it and decisions 25, 31 and 33 settle it: the role stops, as #101 says
@@ -688,7 +688,6 @@ it archives first.
   `scheduled-observation` and `budget-pacing`, which keep a job on a lender's machine and pool
   order; this change depends on that. The `MODIFIED` blocks here are
   written against #143's text where #143 modifies the same requirement.
-- worker-user (#175) modifies the same worker-environment requirement, to let `GIT_INDEX_FILE`
-  reach the worker. #175 archives first, so this change's block is written over #175's text and
-  keeps that rule. #175's code is built after this change's, so this change's code does not
-  pass `GIT_INDEX_FILE`, and that rule and its scenario are met when #175 is built.
+- worker-user (#175) also modifies the worker-environment requirement. This change removes that
+  requirement and adds it again with a longer title, which ends "its seat's token". Task 13.2
+  corrects each rule that still cites the old title.

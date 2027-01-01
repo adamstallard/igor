@@ -499,13 +499,14 @@ their veto does not depend on watching the file's history.
 `lore-pull` (#208) specifies both the pull and that notice. Igor posts nothing on an open lore pull
 request.
 
-**The lore repository's default branch requires a pull request before merging**, because only a pull
-request's notice reaches the lender before the change lands. `check-a-lore-repository` (#113)
-reports a default branch that accepts direct pushes from people, and a pull-request rule that
-administrators can bypass. `reconcile-on-merge.yml` pushes straight to that branch after a merge, so
-lore setup puts deploy keys on that rule's bypass list on purpose, which lets past any deploy key
-that can write to the repository. The README that #113 changes gives the steps for the workflow's
-key, and #113's `igor doctor` checks that the workflow's push is let past.
+**The operator sets up the lore repository so that people can change its default branch only through
+a pull request**, because only a pull request's notice reaches the lender before the change lands.
+`check-a-lore-repository` (#113) reports a default branch that accepts direct pushes from people,
+and a pull-request rule that administrators can bypass. `reconcile-on-merge.yml` pushes straight to
+that branch after a merge, so lore setup puts deploy keys on that rule's bypass list on purpose,
+which lets past any deploy key that can write to the repository. The README that #113 changes gives
+the steps for the workflow's key, and #113's `igor doctor` checks that the workflow's push is let
+past.
 
 ### The notice workflow
 
@@ -749,6 +750,11 @@ as in `olivia_acme`.
 ends emphasis only at an underscore with no letter or digit after it. Without this rule, an `owner`
 of `bob-_x_` would be posted as `@bob-` followed by an *x* in italics, and a user whose login is
 `bob-` could be mentioned instead.
+
+**One function checks a login's form once #292 (`handoff-operator`) is on the same branch.** #292's
+`githubPeople.isHandle` and this change's `isLogin` do the same job, so one of them replaces the
+other there. The one kept uses this change's pattern. #292's pattern accepts `bob-_x_`, which
+Markdown would break up as described above.
 
 ### Other ways to tell the lender, rejected
 

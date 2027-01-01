@@ -410,7 +410,7 @@ describe('committing', () => {
       `committed seats/bob.yaml on the branch seat/bob of ${LORE}, but could not open its pull request: Validation Failed (HTTP 422). Open one`)
   })
 
-  // @scenario seat-budget: `igor seat add` acts as the holder's own `gh` login
+  // @scenario seat-budget: `igor seat add` makes a GitHub call without handling the credential
   // @scenario surface-adapter: Lending a seat acts as the holder
   it("runs every gh call on the holder's own login, with no token of an App's", async () => {
     for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']) vi.stubEnv(name, undefined)

@@ -2,10 +2,10 @@
 
 ### Requirement: The worker is given an explicit environment holding no credential but its seat's token
 
-Execution SHALL NOT pass the Igor's environment on. It SHALL build the worker's from only the search path, a
-home directory, the host's network settings, the chosen seat's token and, under `igor serve`,
-`GIT_INDEX_FILE`. Only that token and a proxy URL's user info SHALL be credentials in it. Other
-seats' tokens and the Igor's surface credential MUST NOT be in it or the tree.
+Execution SHALL NOT pass the Igor's environment on. It SHALL build the worker's from only the search
+path, a home directory, the host's network settings and the chosen seat's token. Only that token and
+a proxy URL's user info SHALL be credentials in it. Other seats' tokens and the Igor's surface
+credential MUST NOT be in it or in the worker's working tree.
 
 #### Scenario: The surface credential is absent
 
@@ -52,7 +52,7 @@ seats' tokens and the Igor's surface credential MUST NOT be in it or the tree.
 
 - **WHEN** a worker is spawned
 - **THEN** its environment holds, besides its seat's token, only the search path, a home
-  directory and the network settings the host is configured with, and `GIT_INDEX_FILE` where the worker runs as its worker user
+  directory and the network settings the host is configured with
 
 #### Scenario: A proxy URL's user info reaches the worker
 
@@ -61,13 +61,6 @@ seats' tokens and the Igor's surface credential MUST NOT be in it or the tree.
 - **AND** it holds no other credential but the seat's token
 - **AND** #217's *A proxy URL in the Igor's environment is registered each time credential redaction
   runs* registers that URL for redaction
-
-#### Scenario: A worker running as its own user is given its index copy
-
-- **WHEN** `igor serve` spawns a worker as its worker user
-- **THEN** `GIT_INDEX_FILE` in its environment names the copy of git's index kept in its outbox, the directory beside its tree where the worker leaves files for the Igor
-- **AND** it lets `git rm` and `git mv` work without write access to the git directory, and is
-  not a credential
 
 ### Requirement: A seat with no token value spawns no worker
 
@@ -94,10 +87,8 @@ SHALL fail, naming the seat and the variable, saying whether it is unset or empt
 seat file names no token file or command (*A seat file names its token only by ciphertext or its own
 variable*). openspec will not archive a `MODIFIED` block that drops an in-force scenario. The
 requirement is therefore removed and re-added under its full name: the in-force name stops at "its
-seat's", and the new one ends "its seat's token". #175 (`worker-user`) archives before this
-change, so the re-added requirement is written over #175's text, and keeps #175's `GIT_INDEX_FILE`
-rule and scenario. #175's code builds that rule, after this change's code.
-It has a scenario for a lent seat's decrypted token in place of the dropped one.
+seat's", and the new one ends "its seat's token". The re-added requirement has a scenario for a lent
+seat's decrypted token in place of the dropped one.
 
 **Migration**: *The worker is given an explicit environment holding no credential but its seat's
 token* and *A seat with no token value spawns no worker*, which keep every other rule. The scenario

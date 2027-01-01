@@ -23,10 +23,11 @@ the force option can name, `seat-notice`.
 
 On success, `init` SHALL name the values only the operator can supply (`reviewers`, `experts`, the
 seat files, `seats/recipient.txt`, the `seatKey` that decrypts the tokens in the seat files, the
-role's `sources` query) and the steps that are not files (branch protection, and a deploy key for
-the reconciliation workflow, with deploy keys on the ruleset's bypass list). That ruleset is the one
-that protects the default branch, and its bypass list lets the workflow push there without a pull
-request.
+role's `sources` query) and the steps that are not files
+(branch protection, and a deploy key for the reconciliation workflow, kept in an environment that admits
+only the default branch, with deploy keys on the bypass list of the ruleset that protects the branch).
+The environment is a GitHub environment, as *The reconciliation workflow can push past a
+pull-request rule* says.
 
 #### Scenario: What one command cannot finish is said out loud
 

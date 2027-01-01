@@ -589,16 +589,16 @@ branch in has a branch of that name, `seat/<id>-2` or the next number that is fr
   opens the pull request from it
 - **AND** the branch `seat/bob` is unchanged
 
-### Requirement: `igor seat add` acts as the holder's own `gh` login
+### Requirement: `igor seat add` leaves the holder's GitHub credential to `gh`
 
-Every GitHub call `igor seat add` makes SHALL act as the holder's own `gh` login, and not as a role's
-GitHub App. The command SHALL neither read nor store the credential, which `gh` keeps.
+`igor seat add` acts as the holder's own `gh` login, as surface-adapter's *A command that takes no
+role is a person's* says. The command SHALL neither read nor store that login's credential, which
+`gh` keeps.
 
-#### Scenario: `igor seat add` acts as the holder's own `gh` login
+#### Scenario: `igor seat add` makes a GitHub call without handling the credential
 
 - **WHEN** `igor seat add` makes a GitHub call
-- **THEN** the call acts as the holder's own `gh` login, and not as a role's GitHub App
-- **AND** the command neither reads nor stores the holder's GitHub credential, which `gh` keeps
+- **THEN** it makes the call through `gh`, and neither reads nor stores the holder's GitHub credential
 
 ### Requirement: `igor seat add` refuses what it can before reading the token
 
@@ -1583,11 +1583,13 @@ and where Igor posts its own notice of a seat-file change that has landed.
 - **WHEN** a pull request changing `seats/bob.yaml` is open
 - **THEN** no Igor comments on it; the only comment is the workflow's
 
-### Requirement: The lore repository's default branch requires a pull request before merging
+### Requirement: The lore repository lets people change its default branch only through a pull request
 
-The lore repository's default branch SHALL require a pull request before merging, because only a
-pull request's notice reaches the lender before the change lands. `igor doctor` checks this, as
-#113's *The default branch is checked for direct pushes* says.
+The operator SHALL set up the lore repository so that people can change its default branch only
+through a pull request, because only a pull request's notice reaches the lender before the change
+lands. The exception is a person or team the operator has put on a ruleset's bypass list. `igor
+doctor` reports a branch that breaks this rule, and names each one on a bypass list, as #113's *The
+default branch is checked for direct pushes* says.
 
 #### Scenario: A branch that accepts direct pushes is reported
 

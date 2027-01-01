@@ -5,8 +5,6 @@ and `probe-claim` (#228). These tasks wait for the code of other changes:
 - 8.4 and 8.4a for `worker-user` (#175), which is built after this change (proposal, decision 11). Whoever builds #175
   builds and ticks them. Gate two of this change, the review of its implementation, does not wait for them.
 
-`worker-user`'s `GIT_INDEX_FILE` rule, which this change's task-execution spec keeps, is #175's to build too.
-
 Line numbers below are a rough guide: they are `main`'s from before this change and the ones it is
 built on, which move them. The names are what to find. *Gate two* is the review of the implementation, after Adam approves this
 specification. Where a task quotes text in a fenced block, that text is the deliverable: unless the
@@ -591,7 +589,19 @@ Adds to the `igor doctor` command that `check-a-lore-repository` (#113) builds. 
 - [ ] 8.4a Once #175 is built, remove task 3.8b's guard, so `igor serve` decrypts lent seats on
       a lore read: its workers now run as worker users of their own. Built by whoever builds
       #175, and ticked then, like task 8.4. Test: a lent seat is decrypted and drawn on
-      under `igor serve` with #175's worker users
+      under `igor serve` with #175's worker users. In the same commit, remove every passage that says
+      `igor serve` uses no lent seat. Where Igor prints the passage, remove the test of it too:
+  - `docs/deployment.md`: in *Taking in a seat*, the paragraph that starts "This release's `igor serve`
+    then leaves a lent seat unused"; in *The first seat, for an organization with no lenders*, the last
+    sentence, which says that `igor seat add` can lend that subscription too, loses its second half,
+    "but [this release's `igor serve` uses no lent seat](#taking-in-a-seat)"; and the row of the symptom table for
+    `role "x" is served by no seat this igor serve can use …`
+  - `docs/seats.md`: the paragraph that starts "This release's `igor serve` leaves your token encrypted"
+  - `README.md`: the sentence that starts "This release's `igor serve` leaves such a seat unused"
+  - `src/role.ts`: the refusal in task 4.1 that says "is served by no seat this igor serve can use", and the
+    line "not used: it is lent" in what a role draws on
+  - `src/budget.ts`: the "not used: its token is lent" line of `igor budget`, and "this version of igor
+    serve uses no lent seat" in its list of tokens
 - [ ] 8.5 The owner check, per *The check says whether each seat's owner is a GitHub login*, with a
       test for each of its scenarios. The finding, worded so:
 
@@ -1240,6 +1250,11 @@ its requirements and adds requirements that except four others. Build each again
         name a command;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;
       - #217: *A credential handed to a worker is redacted*, whose seat names no token
+
+      Also search `openspec/specs/` for each requirement that cites *The worker is given an explicit
+      environment holding no credential but its seat's*, the title this change removes, and add
+      to this change's delta a `MODIFIED` block that cites the new title, which ends "its seat's token". The known case is
+      #175's *A worker gets a secret only through the Igor, which registers it*
 - [ ] 13.2a In the archive commit, correct the entry *Rationale: A proxy URL in the Igor's environment
       is registered each time credential redaction runs* in
       `openspec/specs/task-execution/decisions.md`, which #217 adds. Two things in it
@@ -1260,6 +1275,14 @@ its requirements and adds requirements that except four others. Build each again
 
       ```text
       One unreadable token is not fixed on the machine: where a lent seat's ciphertext does not decrypt with the machine's key, its lender lends the seat again.
+      ```
+- [ ] 13.2c In the archive commit, in the Purpose of `openspec/specs/seat-budget/spec.md`, correct the
+      sentence "Each seat is named in configuration with that owner and reserve." This change declares
+      seats in files of the lore repository, and makes the owner and the reserve optional. Replace the
+      sentence with this one, which may be reworded:
+
+      ```text
+      Each seat is declared by a file in the lore repository, which may name its owner and the reserve.
       ```
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
