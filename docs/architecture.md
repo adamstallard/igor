@@ -1286,8 +1286,8 @@ and the seat that is drawn down are the same one. Reading usage already worked t
 spending did not, and the two agreed only while one seat was declared.
 
 The worker is given a search path, a home directory, the host's proxy and certificate settings,
-and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
-edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
+a 25-minute default limit for each command it runs, and that one token. Nothing else — no
+`GH_TOKEN`, no other seat's. The worker needs no other credential: it edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
 afterwards in the loop with the loop's own credentials. An inherited environment is a set of
 credentials the worker cannot use and an injected item can ask it to print.
 

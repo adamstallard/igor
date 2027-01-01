@@ -300,15 +300,12 @@ task-execution: A resumed turn clears a call whose result never came
 task-execution: A returned tool restores the shorter window
 task-execution: A rewrite the base made is restored without a declaration
 task-execution: A role that may not publish still may not
-task-execution: A seat whose file or command yields no token fails loudly
-task-execution: A seat whose token variable is unset fails loudly
 task-execution: A sibling still running holds the longer window
 task-execution: A silent worker is killed
 task-execution: A stop still publishes nothing
 task-execution: A stopped run takes its subprocesses with it
 task-execution: A subagent's own events do not clear its parent's tools
 task-execution: A tool that never returned is reported as one
-task-execution: A toolchain still runs
 task-execution: A tree in use by the longest possible worker is not swept
 task-execution: A worker producing events is left alone
 task-execution: A worker that exited on its own
@@ -331,7 +328,6 @@ task-execution: Noise is not progress
 task-execution: Nothing else in the loop would have caught it
 task-execution: Nothing that yields an App token reaches the worker
 task-execution: Only the Igor's own artifact
-task-execution: Only the chosen seat's token is present
 task-execution: Permitted artifact produced
 task-execution: The ceiling is reported as length
 task-execution: The check runs before the commit, not after it
@@ -340,7 +336,6 @@ task-execution: The new holder is told what exists
 task-execution: The provisioning strategy is replaceable
 task-execution: The recovered removal reaches the artifact
 task-execution: The run still says what it changed
-task-execution: The surface credential is absent
 task-execution: The threshold follows the ceiling
 task-execution: The tree is released on failure as well as success
 task-execution: Transcript persisted off the main line

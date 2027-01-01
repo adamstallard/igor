@@ -391,9 +391,10 @@ than an inherited `npm *` is a question only a matcher can answer, and a role th
 its way to one command can argue its way to all of them.
 
 The worker is spawned with an environment written out rather than inherited — a search path, a
-home directory, the host's proxy settings, and the token of the seat it spends. Nothing of the
-Igor's GitHub App and no other seat's token, because the worker has no use for either: it edits files in a
-disposable clone, and claiming, commenting and publishing all happen afterwards in the loop.
+home directory, the host's proxy settings, a 25-minute default limit for each command, and the
+token of the seat it spends. Nothing of the Igor's GitHub App and no other seat's token, because the
+worker has no use for either: it edits files in a disposable clone, and claiming, commenting and
+publishing all happen afterwards, in Igor's own process.
 
 **Point a role only at work that is text.** A file the worker changed is read back out of the
 tree as UTF-8 and published as UTF-8, and a byte that is not valid UTF-8 is substituted rather

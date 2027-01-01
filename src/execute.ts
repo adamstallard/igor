@@ -188,13 +188,14 @@ export function workerSystemPrompt(role: Role, allowed: readonly Action[], lore 
           // the list rather than reading as a directive of its own.
           ...role.commands.map((c) => `  ${describeCommand(c).replace(/\n/g, '\n  ')}`),
           '',
-          'Once you have made your change, run those of the commands above that test or lint the code,',
-          'if any do, and wait for each to end. Where the whole test suite is slow and the commands let',
-          'you pick tests, run only those your change affects. Fix what your change broke and run them',
-          'again, but do not fix a failure that was there before your change, or edit a file you were',
-          'told not to touch. Do not keep trying a command that is refused or is stopped before it ends.',
+          'Once you have made your change and all your other work is done, run those of the commands',
+          'above that test or lint the code, if any do. Run them in the foreground, and set no time limit',
+          'on them shorter than the default. Where the whole test suite is slow and the commands let you',
+          'pick tests, run only those your change affects. Fix what your change broke and run those',
+          'commands again, but do not fix a failure that was there before your change, or edit a file you',
+          'were told not to touch. Do not keep trying a command that is refused or does not finish in time.',
           'Near the start of your final message, say what you ran, what still fails and whether your',
-          'change caused it, and what you could not run.',
+          'change caused it, and what you could not run or finish.',
         ]
       : [
           'You may run no commands, so you cannot build, test or type-check your change. Say so',
@@ -615,13 +616,27 @@ export interface Limits {
 }
 
 /**
- * Silence allowed while a tool runs: three times the longest a shell command may be given (ten
- * minutes), which also leaves room for a subagent or a fetch that nothing here bounds.
+ * How long a worker may emit no event while a tool it called is running, before it is killed. The
+ * tool may be a shell command, a subagent or a fetch.
  *
- * Provisional: no real task on a real item has been timed, so this is reasoned from the tool's
- * own bound rather than from how long work actually takes.
+ * Provisional: no real task on a real item has been timed, so this is a guess at how long work
+ * takes.
  */
 export const TOOL_SILENCE_MS = 30 * 60 * 1000
+
+/**
+ * The default time limit for each of a worker's commands, 25 minutes, which Claude Code reads from
+ * `BASH_DEFAULT_TIMEOUT_MS`. Claude Code's own default is two minutes. Claude Code also caps the
+ * limit a worker can set on a foreground command. The cap is ten minutes, or this default where the
+ * default is longer, so here it is 25 minutes. An `env` entry in the Claude Code settings of the
+ * worked repository or of the home directory overrides this default.
+ *
+ * **Keep it below `TOOL_SILENCE_MS`**, which it is derived from. Otherwise the worker of a silent
+ * command is killed before the command reaches this limit. A command that reaches it moves to the
+ * background and its call returns, so a worker that then stays silent for `MODEL_SILENCE_MS` is
+ * killed.
+ */
+export const COMMAND_TIMEOUT_MS = TOOL_SILENCE_MS - 5 * 60 * 1000
 
 /**
  * Silence waiting on the model. Measured gaps between a tool result and the next turn run under
@@ -834,10 +849,11 @@ const FORWARDED = [
 
 /**
  * The worker's whole environment, built from a list rather than inherited: `PATH`, `HOME`, the
- * network settings in `FORWARDED`, and one login.
+ * network settings in `FORWARDED`, a time limit for its commands, and a login: the chosen seat's
+ * token, or the host's own login where the seat names no token.
  *
- * **Don't inherit `process.env`.** An item's text can steer the worker, and every token in this
- * environment would be one shell command from being read out. The worker needs no credential
+ * **Don't inherit `process.env`.** An item's text can steer the worker, and every token it
+ * inherited from Igor would be one shell command from being read out. The worker needs no credential
  * beyond the seat it spends: it edits files in a disposable tree, and claiming, commenting,
  * branching and publishing all happen afterwards in the loop, with the loop's own tokens.
  *
@@ -851,7 +867,7 @@ export async function workerEnv(
   env: NodeJS.ProcessEnv = process.env,
   seat?: string,
 ): Promise<NodeJS.ProcessEnv> {
-  const out: NodeJS.ProcessEnv = {}
+  const out: NodeJS.ProcessEnv = { BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS) }
   for (const name of ['PATH', 'HOME', ...FORWARDED]) {
     const value = env[name]
     if (value !== undefined && value !== '') out[name] = value

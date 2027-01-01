@@ -17,7 +17,7 @@ import type {
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
-  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
+  ABSOLUTE_CEILING_MS, branchFor, COMMAND_TIMEOUT_MS, DEFAULT_LIMITS, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
   ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
   TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
   describeCommand, refusalPath, declarations, DECLARATION_FILE,
@@ -307,13 +307,14 @@ describe('the action space is enforced at the loop', () => {
 })
 
 describe('what a worker is told about checking its change', () => {
-  const CHECK_YOUR_CHANGE = `Once you have made your change, run those of the commands above that test or lint the code,
-if any do, and wait for each to end. Where the whole test suite is slow and the commands let
-you pick tests, run only those your change affects. Fix what your change broke and run them
-again, but do not fix a failure that was there before your change, or edit a file you were
-told not to touch. Do not keep trying a command that is refused or is stopped before it ends.
+  const CHECK_YOUR_CHANGE = `Once you have made your change and all your other work is done, run those of the commands
+above that test or lint the code, if any do. Run them in the foreground, and set no time limit
+on them shorter than the default. Where the whole test suite is slow and the commands let you
+pick tests, run only those your change affects. Fix what your change broke and run those
+commands again, but do not fix a failure that was there before your change, or edit a file you
+were told not to touch. Do not keep trying a command that is refused or does not finish in time.
 Near the start of your final message, say what you ran, what still fails and whether your
-change caused it, and what you could not run.`
+change caused it, and what you could not run or finish.`
 
   const withCommands = () => role({ commands: ['npm run lint', 'npm test:*'] })
 
@@ -329,8 +330,11 @@ change caused it, and what you could not run.`
   // @scenario task-execution: A worker with commands is told to check its change
   it('tells a worker with commands to run its checks, fix what it broke, and report', () => {
     const s = told(withCommands())
-    expect(s).toContain('Once you have made your change, run those of the commands above that test or lint the code')
-    expect(s).toContain('Fix what your change broke and run them again')
+    expect(s).toContain(
+      'Once you have made your change and all your other work is done, run those of the commands above that test or lint the code',
+    )
+    expect(s).toContain('Run them in the foreground')
+    expect(s).toContain('Fix what your change broke and run those commands again')
     expect(s).toContain('say what you ran, what still fails')
   })
 
@@ -350,13 +354,18 @@ change caused it, and what you could not run.`
     expect(s).toContain('what still fails and whether your change caused it')
   })
 
-  // Covers a command that is refused and one that is stopped before it ends. The prompt tells
-  // the worker to report both.
+  // The prompt names two cases, a command that is refused and one that outlasts its time limit, and
+  // tells the worker to report both.
   // @scenario task-execution: A command that could not be run is reported
-  it('has a refused or stopped command reported rather than retried', () => {
+  it('has a refused or unfinished command reported rather than retried', () => {
     const s = told(withCommands())
-    expect(s).toContain('Do not keep trying a command that is refused or is stopped before it ends')
-    expect(s).toMatch(/say what you ran, .*and what you could not run\./)
+    expect(s).toContain('Do not keep trying a command that is refused or does not finish in time')
+    expect(s).toMatch(/say what you ran, .*and what you could not run or finish\./)
+  })
+
+  // @scenario task-execution: No check is given a shorter time limit than the default
+  it('asks for no time limit shorter than the default on the checks', () => {
+    expect(told(withCommands())).toContain('set no time limit on them shorter than the default')
   })
 
   // The prompt tells the worker to pick the tests. Igor doesn't pick them.
@@ -1555,6 +1564,8 @@ const REPORT_ARGV = `emit({ type: 'result', result: JSON.stringify(process.argv.
 describe('the worker is given an environment rather than inheriting one', () => {
   afterEach(() => vi.unstubAllEnvs())
 
+  // @scenario task-execution: The surface credential is absent
+  // @scenario task-execution: Only the chosen seat's token is present
   it('hands the worker no credential but the seat it spends', async () => {
     vi.stubEnv('GH_TOKEN', 'gh-secret')
     vi.stubEnv('IGOR_SEAT_1', 'seat-one-token')
@@ -1572,6 +1583,8 @@ describe('the worker is given an environment rather than inheriting one', () => 
     expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('seat-one-token')
   })
 
+  // Runs no toolchain: checks that the variables one needs are passed.
+  // @scenario task-execution: A toolchain still runs
   it('passes what a toolchain needs to reach the network', async () => {
     const env = await workerEnv(undefined, {
       PATH: '/usr/bin',
@@ -1579,6 +1592,7 @@ describe('the worker is given an environment rather than inheriting one', () => 
       HTTPS_PROXY: 'http://proxy:3128',
       NO_PROXY: 'localhost',
       NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
+      HTTP_PROXY: '',
       GH_TOKEN: 'gh-secret',
     })
     expect(env).toEqual({
@@ -1587,7 +1601,36 @@ describe('the worker is given an environment rather than inheriting one', () => 
       HTTPS_PROXY: 'http://proxy:3128',
       NO_PROXY: 'localhost',
       NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
+      BASH_DEFAULT_TIMEOUT_MS: '1500000',
     })
+  })
+
+  // @scenario task-execution: A worker starts with a 25-minute limit
+  it('gives commands 25 minutes, whatever the Igor itself is set to', async () => {
+    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', '1000')
+    try {
+      const run = await reportingWorker(REPORT_ENV)
+      expect(JSON.parse(run.transcript)['BASH_DEFAULT_TIMEOUT_MS']).toBe('1500000')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  // @scenario task-execution: A silent command reaches its limit before its worker is killed
+  it('lets a silent command reach its time limit before the watchdog kills the worker', () => {
+    vi.useFakeTimers()
+    try {
+      const killed: string[] = []
+      const watch = watchWorker(DEFAULT_LIMITS, (why) => killed.push(why.message))
+      watch.progress({
+        type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash' }] },
+      } as unknown as WorkerEvent)
+      vi.advanceTimersByTime(COMMAND_TIMEOUT_MS)
+      expect(killed).toEqual([])
+      watch.cancel()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('refuses a seat whose token variable is not set, rather than spawning without one', async () => {
@@ -1605,16 +1648,32 @@ describe('the worker is given an environment rather than inheriting one', () => 
   })
 
   it('leaves the worker on the ambient login where no seat names a token', async () => {
-    const env = await workerEnv(undefined, { PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'ambient' })
+    const env = await workerEnv(undefined, { PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'ambient', ANTHROPIC_API_KEY: '' })
     expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('ambient')
+    expect(env).not.toHaveProperty('ANTHROPIC_API_KEY')
   })
 
+  // @scenario task-execution: A seat whose token variable is unset fails loudly
   it("records the failure on the item when the seat's token is missing", async () => {
-    const run = await reportingWorker(REPORT_ENV, { seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' } })
-    expect(run.outcome).toBe('failed')
-    expect(run.reason).toMatch(/IGOR_SEAT_ABSENT/)
-    // The stub reports whenever it runs, so silence is how "no worker was spawned" is visible.
-    expect(run.transcript).toBe('')
+    const worker = vi.fn<WorkerRunner>(async () => ({}))
+    const { result } = await run({}, { seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' }, worker })
+    expect(result.outcome).toBe('failed')
+    expect(result.reason).toMatch(/IGOR_SEAT_ABSENT/)
+    expect(worker).not.toHaveBeenCalled()
+  })
+
+  // @scenario task-execution: A seat whose file or command yields no token fails loudly
+  it.each([
+    ['an empty file', { tokenFile: '/dev/null' }, /\/dev\/null, which is empty/],
+    ['an unreadable file', { tokenFile: '/nonexistent/igor-token' }, /\/nonexistent\/igor-token, which could not be read/],
+    ['a failing command', { tokenCommand: 'exit 1' }, /running `exit 1`, which failed/],
+    ['a command that prints nothing', { tokenCommand: 'true' }, /running `true`, which printed nothing/],
+  ])('spawns no worker where the token comes from %s', async (_, seatToken, why) => {
+    const worker = vi.fn<WorkerRunner>(async () => ({}))
+    const { result } = await run({}, { seatToken, worker })
+    expect(result.outcome).toBe('failed')
+    expect(result.reason).toMatch(why)
+    expect(worker).not.toHaveBeenCalled()
   })
 })
 
