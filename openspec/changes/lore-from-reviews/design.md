@@ -32,13 +32,15 @@ format is the one thing in this change that is expensive to get wrong.
 
 ## Decisions
 
-**Store format: one markdown file per entry, in git, under a configurable path.**
+**Store format: one markdown file per entry, in git, at the root of the team's lore repository.**
 Git gives diffability — which is how drift is detected later — plus a review workflow that
 already exists, greppability, and survival across model and vendor changes. A database
 would retrieve faster and review worse; retrieval speed is irrelevant at a store size
-deliberately capped in the hundreds. Lore lives at a configured path (default `lore/`) in
-the repo being operated on, not inside Igor itself, because lore is the operating team's
-data while Igor is the tool acting on it.
+deliberately capped in the hundreds. The lore repository is a repository the team owns for its
+lore and its Igor configuration. It is not Igor's codebase, because lore is the team's data and
+Igor is only the tool acting on it. It is not one of the repositories being mined either, for the
+reasons under Settled Questions. Every entry lives there, whether a person wrote it or mining
+drafted it.
 
 The filename is the entry id. Frontmatter:
 
@@ -75,16 +77,17 @@ frontmatter would desync as soon as time passed or a provenance item was added.
 supersession pointers and diffs are worth more than a hash, but rewording a claim later must
 not move the id, since other entries reference it. Collisions take a numeric discriminator.
 
-**No role objects in this change.** An earlier draft defined a minimal role file here, on
-the grounds that review routing and role-versus-lore routing both need one. Neither holds:
+**No role objects in this change.** This change defines no role file and writes nothing into
+role config. Two things might seem to need one, and neither does: routing a candidate to its
+reviewer, and deciding whether a candidate becomes role guidance or a lore entry.
 
 - The reviewer is the author the comments were mined from, which comes from provenance. A
   role is only implicated in the fallback cases — no response, or a departed author — and a
   single configured `reviewers` list for the store covers those without inventing a domain
   concept.
-- Routing guidance into role config is meaningless while nothing consumes role config.
-  Roles do not become runtime objects until `core-igor-loop`, so "propose a role config
-  change" would mean writing to a file nothing reads.
+- Promoting guidance into a role's instructions is a separate step from mining it. Every
+  candidate here is a lore entry with a `scope` label, and one that concerns a role is scoped to
+  that role, so that step can find it later without this change editing any role file.
 
 So everything this change produces is a lore entry, and `scope` is a **label**
 (`global`, `role:frontend`, `project:<name>`) rather than a foreign key. Tagging an entry
@@ -106,8 +109,8 @@ all 2,009 comments measured, outdated ones included.
 
 The measurement is in **Stick detection, measured** below. In short: the free signal is
 exactly GitHub's `outdated`, the 33×-more-expensive route of diffing later commits agrees
-with it only 75% of the time while measuring the same proxy, and what any of them prove is
-weaker than this change originally assumed.
+with it only 75% of the time while measuring the same proxy, and neither shows more than weakly
+that a correction was accepted.
 
 **Stick detection weights, it does not gate, and it is believed most when it says no.**
 Among threads hand-labelled as the author actually rejecting the correction, 32% read as
@@ -146,10 +149,11 @@ effort and reads as flattering rather than extractive.
 
 - **Decline kills the entry outright, with no appeal.** One lost rule costs far less than
   one person feeling their judgment was harvested over their objection.
-- **Non-response past a window routes to the role owner**, who may approve on currency
-  grounds.
+- **When the author does not respond within a configured window, the entry goes to the store-level
+  `reviewers`**, who may approve it because the team still follows the convention, without knowing
+  what the author meant.
 - **Authors who have left are mined, but the rule is attributed to the role, not the
-  person, and the current role owner vouches for it.** The entry reads as the present owner
+  person, and one of the store-level `reviewers` vouches for it.** The entry reads as that reviewer
   asserting "this is our convention," with provenance citing the historical comment as
   evidence. Nobody speaks for a departed person; a public artifact they did write is simply
   cited, which is ordinary. The rejected alternative — excluding departed authors entirely
@@ -333,8 +337,8 @@ a tuning pass.
 
 A spike over one real repository — 277 inline review comments, four years, three human
 reviewers, no bots — produced **six** entries a person would want to keep. That is the
-number to design against, not the "the same correction fourteen times" framing this change
-was originally pitched on.
+number to design against, not the proposal's picture of a reviewer who has written the same
+comment fourteen times.
 
 Composition of that corpus: 46% prose that is mostly feature-specific design discussion
 rather than reusable convention, 18% acknowledgements and bare commit links, 14% questions,
@@ -359,9 +363,34 @@ rather than a prediction of what the implementation will achieve.
 ## Open Questions
 
 - Which embedding model for clustering, and does it run locally or through an API? Affects
-  whether repository content leaves the environment.
-- Should lore eventually live in its own repository rather than a path inside the operating
-  team's repo? Deferred until there is a second consumer.
+  whether repository content leaves the environment. Deferred until mining resumes. Mining
+  means building lore entries from a team's review history. It is paused while Igor's own work
+  loop is built out. Of this change's 33 tasks, 3 are done, and those 3 need no embedding model.
+- Clusters are scored with exponential decay on comment age (*Clusters are scored on support
+  and recency independently*), but lore-store's *Provenance is the sole source of support and
+  authorship* forbids a time-decayed weight. Either decay goes, or this change modifies that
+  requirement.
+- A candidate that refines an existing entry is proposed as an edit to it, but lore-review
+  refuses a candidate whose id is taken and does not treat a pull request that only edits an
+  entry as a proposal. Which path adds provenance to an existing entry?
+- After a candidate is declined, may a later comment expressing the same rule raise it again? Two
+  scenarios disagree, and one has to change. This change's *New evidence may raise a previously
+  rejected rule*, in review-mining, says it may. The lore-review spec's *A minted id whose name the
+  default branch records as rejected* says a claim whose name is recorded as rejected is not
+  proposed again.
+
+## Settled Questions
+
+- **Mined lore goes to the team's own lore repository, not to a path inside the repository being
+  mined.** A store inside a code repository would get the code's access, visibility and lifecycle
+  instead of settings chosen for lore: anyone who may push code could propose an entry, even
+  where the team wants fewer people proposing lore; a public code repository would publish the
+  lore; and archiving the code would archive the lore.
+  Igor enforces part of this. When it loads its configuration, it refuses a lore store in a
+  subdirectory, the usual way lore ends up inside a code repository (`docs/architecture.md`
+  §6.7). It cannot tell a lore repository from a code repository, so a store at the root of a
+  code repository passes that check; keeping the two apart is still required of the team.
+  The team that works on Igor keeps its lore in `igor-lore`, which exists today.
 
 ## Sources, ranked by evidence rather than by volume
 
