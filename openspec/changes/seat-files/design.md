@@ -542,9 +542,10 @@ no notice.
 
 **The workflow finds the seat files itself with git.** It fetches the pull request's commits and
 trees only (`--filter=blob:none`) and compares trees under `seats/`. With no checkout, no file of
-the pull request is written to disk, and git runs no hook or filter from it. Each run costs one
-fetch, and a run started by a push costs a second, for the head before that push. An edit that
-leaves the base branch alone, such as a new title, costs none. Where the pull request changes no
+the pull request is written to disk, and git runs no hook or filter from it. An edit that leaves the
+base branch alone, such as a new title, costs no fetch. Any other run costs two: one for the event's
+base commit, the default branch and the pull request's head, and one for the base branch by its name.
+A run started by a push costs a third, for the head before that push. Where the pull request changes no
 seat file, the job exits after the diff. The 3,000-file limit belongs to the filter and the files
 API, and `git diff` with a pathspec uses neither. So no measurement on a padded pull request is
 needed, and the workflow's own test uses an ordinary small pull request that changes a seat file
@@ -557,6 +558,15 @@ its base branch is compared with that branch's newest commit. *Rejected:* compar
 commit that git picks by date. Where that commit holds an old copy of a seat file, a pull request
 that puts the old copy back shows no change.
 
+**The workflow makes that comparison twice:** with the base commit in GitHub's event, and with the base
+branch as it stands when the workflow runs. A file counts where either shows a change. The event's
+commit can be out of date, and then hides a pull request that undoes a change the branch has since
+taken in (*What the workflow did on GitHub*). *Rejected:* comparing only with the branch as it stands.
+Once a pull request is merged with a merge commit, the branch contains its head, so a run that starts
+after the merge, or is rerun after it, would find no change. Where the branch cannot be fetched by
+name, for example because it was deleted, the workflow compares with the event's commit alone and
+logs a warning.
+
 **A push counts as changing two kinds of those files:** the ones that differ between the pull
 request's old head and its new one, and the ones that the pull request did not change before that
 push. *Rejected:* leaving out the second kind. A push could then change what the pull request does
@@ -567,11 +577,16 @@ to a seat file with no mention and a passing run:
   and is merged. A second pull request's branch starts from the first of those commits, and a push
   merges the default branch but keeps the planted copy.
 
+What the pull request changed before the push is judged for each of the two base commits alone.
+*Rejected:* counting a file as changed before the push where either base commit shows it. The
+out-of-date commit can show that the pull request had already changed the file before the push, while
+the branch as it stands shows that the push changed it. The owner would then not be mentioned.
+
 Both choices err toward an extra mention: comparing with several commits can count a file whose
 copies differ only between those commits. So does a push whose earlier head cannot be fetched, as
 after some force-pushes: it counts as changing every seat file the pull request changes.
 
-**In four situations, a change still passes without a mention:**
+**In five situations, a change still passes without its lender being mentioned:**
 
 - **The base branch takes in a commit that the pull request starts from.** Bob's pull request changes
   `seats/bob.yaml`. A second pull request starts from Bob's commit and puts the old copy back, so it
@@ -591,9 +606,16 @@ after some force-pushes: it counts as changing every seat file the pull request 
   repository can do it on purpose: their pull request adds a workflow that pushes the seat-file
   change to that same pull request. A person still has to merge that pull request, and the operator
   guide has them tell the lender first.
-- **GitHub gives the run an old commit of the base branch, and the change shows only against a newer
-  one.** The next section has two runs that mentioned nobody for this reason, and *Open Questions* has
-  the proposed fix.
+- **The pull request is merged before its run starts, or before a failed run is rerun**, and one of these
+  holds:
+  - It deletes or renames the file. The default branch then no longer has it, so nobody is mentioned.
+  - It changes the file's `owner`. The default branch then names the new owner, who is mentioned in
+    place of the old one.
+  - GitHub's event gives an out-of-date base commit that doesn't show the change. After a merge commit,
+    the base branch contains the pull request's head, so it doesn't show the change either.
+- **GitHub gives an out-of-date base commit that doesn't show the change, and the base branch cannot be
+  fetched by name**, for example because GitHub answered with an error. The run logs a warning and
+  passes.
 
 ### What the workflow did on GitHub
 
@@ -637,17 +659,31 @@ older one each time a pull request was reopened after the base branch had moved 
 53078249596 and 53078442646), and on two pushes made after the base branch had moved that did not merge
 it (53078340921 and 53078555408).
 
-**Two of those runs mentioned nobody where the owner should have been mentioned.** Each pull request
-started from a commit that changed the seat file, and the base branch then merged that commit:
+**Comparing only with an out-of-date `base.sha` hides a change.** Before the workflow compared with the base branch as it
+stands, two runs mentioned nobody where the owner should have been mentioned. Each pull request started
+from a commit that changed the seat file, and the base branch then merged that commit:
 
 - **Reopening** (53078442646): the pull request had put the old copy back before the merge, and was
   closed and reopened after it.
 - **A push** (53078555408): the push put the old copy back 30 seconds after the merge.
 
-Compared with the base branch's newest commit, both pull requests undo the change that the merge brought
-in. Compared with the older commit GitHub gave, which still has the old copy, neither changes the file.
-The shipped workflow misses them too: its runs for the same two events (53078442665 and 53078555424) were
-given the same older commits.
+Both pull requests undo the change that the merge brought in. The commit GitHub gave still has the old
+copy, so compared with it neither changes the file. The temporary workflow's log shows this. The template
+as it then was, installed beside it, missed both changes too: its runs for the same two events
+(53078442665 and 53078555424) were given the same commits.
+
+**With both comparisons, the workflow finds both changes, and also finds a change after a merge** (task
+10.9c). On the same day, in the same
+repository, a temporary workflow ran the new script and wrote its comment to the log. GitHub gave an
+out-of-date `base.sha` in the first three rows:
+
+| Event | Run | Result |
+|---|---|---|
+| reopened after the base branch merged the change that the pull request undoes | 53082761994 | mentions the owner |
+| a push that puts the old copy back after that merge | 53082710015 | mentions the owner |
+| the next push, which leaves the file alone | 53082747713 | mentions nobody |
+| a run rerun after its pull request was merged with a merge commit | 53082554862, attempt 2 | mentions the owner; only the event's commit shows the change |
+| the same run, rerun after the base branch was deleted | 53082554862, attempt 3 | logs the warning, passes, and mentions the owner |
 
 ### Keeping the notice workflow safe
 
@@ -810,7 +846,7 @@ because it is cheap to reverse.
 
 ## Open Questions
 
-The first three wait for a measurement on GitHub, and the last for a decision.
+All three are about GitHub and wait for a measurement, not for a decision.
 
 - **Can a branch of a fork start at a commit that only the lore repository has?** Task 7.5a measures
   it. Until then `igor seat add` updates a fork that lacks the newest commit. If the branch can, the
@@ -823,18 +859,6 @@ The first three wait for a measurement on GitHub, and the last for a decision.
 - **Does a seat-notice run start when GitHub itself retargets a pull request?** Task 10.9b measures it.
   If none starts, *A seat-file notice is posted on each event that changes the file* is corrected before
   the template ships.
-- **Should the workflow compare with the base branch's newest commit as well as with
-  `github.event.pull_request.base.sha`?** The commit in `base.sha` can be out of date. Two measured runs
-  therefore mentioned nobody (*What the workflow did on GitHub*), which breaks two requirements: *A push
-  changes a seat file only where the pull request does* and *A seat-file notice is posted on each event
-  that changes the file*. Proposed: the workflow also fetches the base branch by its name,
-  `github.event.pull_request.base.ref`, and counts a seat file as changed where either commit shows
-  it. Run by hand in git against the base branch's newest commit, the workflow's comparison shows the
-  change in both pull requests. The newest commit alone is not enough. Once the pull request is merged
-  with a merge commit, that commit contains the pull request's head, so a failed run that someone
-  reruns after the merge would find no change and mention nobody. *A push changes a seat file only
-  where the pull request does* would then also have to count a change that only `base.sha` shows.
-  Settle this before the template ships (task 10.9c).
 
 ## Reasoning the requirements do not carry
 

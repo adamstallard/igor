@@ -35,6 +35,8 @@ interface Event {
   baseChanged?: boolean
   /** The branch the pull request targets. */
   into?: string
+  /** The commit GitHub gives as the base branch's, where it isn't the branch's newest. */
+  base?: string
 }
 
 interface Run {
@@ -185,7 +187,8 @@ for (const doc of require('${yaml}').parseAllDocuments(require('node:fs').readFi
         GH_TOKEN: 'not-a-token',
         REPO,
         PR,
-        BASE: this.git('rev-parse', `refs/heads/${event.into ?? 'main'}`),
+        BASE: event.base ?? this.git('rev-parse', `refs/heads/${event.into ?? 'main'}`),
+        BASE_REF: event.into ?? 'main',
         DEFAULT: this.git('symbolic-ref', '--short', 'HEAD'),
         AUTHOR: event.author ?? 'olive',
         SENDER: event.sender ?? event.author ?? 'olive',
@@ -475,6 +478,105 @@ describe('a push that makes the pull request change a seat file without editing 
     store.push({ 'seats/bob.yaml': seat('bob', 'v: 3\n') })
     expect(mentioned(store.notice())).toEqual(['bob'])
   })
+})
+
+describe('the base branch, as GitHub’s event gives it and as it stands', () => {
+  const two = { 'seats/bob.yaml': seat('bob', 'v: 2\n') }
+  const old = { 'seats/bob.yaml': seat('bob') }
+
+  /** A pull request that starts from `one`, whose change to bob's file the base branch then merges. */
+  const startingFromOne = (files: Change): { store: Lore; base: string; head: string } => {
+    const store = lore()
+    const base = store.git('rev-parse', 'refs/heads/main')
+    store.commit('refs/heads/one', two, { from: 'refs/heads/main' })
+    const head = store.push(files, { from: 'refs/heads/one' })
+    store.commit('refs/heads/main', two, { merge: 'refs/heads/one' })
+    return { store, base, head }
+  }
+
+  // @scenario seat-budget: An out-of-date base commit hides no change
+  it('mentions the owner on reopening where only the branch as it stands shows the change', () => {
+    const { store, base } = startingFromOne(old)
+    expect(mentioned(store.notice({ action: 'reopened', base }))).toEqual(['bob'])
+  })
+
+  // @scenario seat-budget: An out-of-date base commit hides no change
+  it('mentions the owner for a push where only the branch as it stands shows the change', () => {
+    const { store, base, head: before } = startingFromOne({ 'roles/a.yaml': 'a' })
+    store.push(old)
+    expect(mentioned(store.notice({ action: 'synchronize', before, base }))).toEqual(['bob'])
+  })
+
+  // @scenario seat-budget: A change the out-of-date commit already showed before a push is still noticed
+  it('mentions the owner for a push though the out-of-date commit shows the file as changed before it', () => {
+    const { store, base, head: before } = startingFromOne({ 'roles/a.yaml': 'a' })
+    store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 3\n') })
+    store.push({}, { merge: 'refs/heads/main' })
+    expect(mentioned(store.notice({ action: 'synchronize', before, base }))).toEqual(['bob'])
+  })
+
+  it('mentions nobody for a push that leaves the file alone, whichever commits the base has gained', () => {
+    const store = lore()
+    const base = store.git('rev-parse', 'refs/heads/main')
+    const before = store.push(two)
+    store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 3\n') })
+    store.push({ 'roles/a.yaml': 'a' })
+    expect(store.notice({ action: 'synchronize', before, base })).toMatchObject({ status: 0, comments: [] })
+  })
+
+  it('mentions nobody for a push that leaves the file alone, where the base has taken in the change itself', () => {
+    const { store, base, head: before } = startingFromOne({ 'roles/a.yaml': 'a' })
+    store.push({ 'roles/a.yaml': 'b' })
+    expect(store.notice({ action: 'synchronize', before, base })).toMatchObject({ status: 0, comments: [] })
+  })
+
+  // @scenario seat-budget: A pull request merged before the workflow runs still mentions the owner
+  it.each(['opened', 'synchronize'])('mentions the owner where the pull request merges before the run for %s', (action) => {
+    const store = lore()
+    const base = store.git('rev-parse', 'refs/heads/main')
+    const before = store.push({ 'roles/a.yaml': 'a' })
+    const head = store.push(two)
+    store.commit('refs/heads/main', { ...two, 'roles/a.yaml': 'a' }, { merge: head })
+    expect(mentioned(store.notice({ action, before, base }))).toEqual(['bob'])
+  })
+
+  // @scenario seat-budget: A base branch that cannot be fetched leaves the event's commit to compare with
+  it('compares with the event’s commit alone where the base branch is gone, and passes', () => {
+    const store = lore()
+    const base = store.git('rev-parse', 'refs/heads/main')
+    store.push(two)
+    const run = store.notice({ base, into: 'gone' })
+    expect(run.status, run.output).toBe(0)
+    expect(mentioned(run)).toEqual(['bob'])
+    expect(run.output).toMatch(/^::warning::.*base branch/)
+  })
+
+  it.each(['-f', '--upload-pack=touch${IFS}ran', '+main', '$(touch${IFS}ran)', 'a;touch${IFS}ran;', '@', "a'b\"c", 'c++&#%20'])(
+    'reads the base branch named %j as that branch and no more',
+    (name) => {
+      const { store, base } = startingFromOne(old)
+      store.git('update-ref', `refs/heads/${name}`, 'refs/heads/main')
+      store.commit('refs/heads/main', {}, { from: base })
+      const run = store.notice({ action: 'reopened', base, into: name })
+      expect(run).toMatchObject({ status: 0, output: '' })
+      expect(mentioned(run)).toEqual(['bob'])
+      expect(existsSync(join(store.work, 'ran'))).toBe(false)
+    },
+  )
+
+  it.each(['main:refs/igor/head', 'main:refs/igor/default', ':refs/igor/head', '*', '', 'main -f', 'main\n::error::forged', '../../refs/heads/main'])(
+    'takes the base branch name %j, which git allows no branch, for a branch that is gone',
+    (name) => {
+      const store = lore()
+      const base = store.git('rev-parse', 'refs/heads/main')
+      store.push(two)
+      const run = store.notice({ base, into: name })
+      expect(run.status, run.output).toBe(0)
+      expect(mentioned(run)).toEqual(['bob'])
+      expect(run.output).toMatch(/^::warning::[^\n]*\n$/)
+      expect(run.output).not.toContain('forged')
+    },
+  )
 })
 
 describe('what a pull request’s path names can do', () => {

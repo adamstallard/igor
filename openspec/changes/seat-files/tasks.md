@@ -858,9 +858,10 @@ leaks.
       #
       # The trigger has no paths filter, and must not get one: GitHub's filter misses a seat file
       # that sorts after a pull request's first 3,000 files, so a padded pull request could hide a
-      # change from its lender. The cost is a runner job for every event above. It fetches the pull
-      # request's commits once, twice for a push, and not at all for an edit such as a new title.
-      # Where the pull request changes no seat file, the job then ends and posts nothing.
+      # change from its lender. The cost is a runner job for every push to a pull request and every
+      # edit of one, as well as for the other events above. The job makes two git fetches, three for a
+      # push, and none for an edit such as a new title. Where the pull request changes no seat file, the
+      # job then ends and posts nothing.
       #
       # It reads no earlier comment, not even to avoid mentioning an owner twice. Every workflow in
       # this repository posts as github-actions[bot], and a pull request from a branch here can
@@ -886,6 +887,7 @@ leaks.
                 REPO: ${{ github.repository }}
                 PR: ${{ github.event.pull_request.number }}
                 BASE: ${{ github.event.pull_request.base.sha }}
+                BASE_REF: ${{ github.event.pull_request.base.ref }}
                 DEFAULT: ${{ github.event.repository.default_branch }}
                 AUTHOR: ${{ github.event.pull_request.user.login }}
                 SENDER: ${{ github.event.sender.login }}
@@ -903,23 +905,36 @@ leaks.
                 git fetch -q --no-tags --filter=blob:none "$url" \
                   "+$BASE:refs/igor/base" "+refs/heads/$DEFAULT:refs/igor/default" \
                   "+refs/pull/$PR/head:refs/igor/head"
-                # The seat files a commit changes: those that differ between it and at least one of the
-                # newest commits it shares with the base. Branches that merged each other can share
-                # several. git would pick one by date, and if that one held the same old copy that the
-                # commit puts back, the change would not show.
+                # The commit GitHub's event gives for the base branch can be an old one, which hides a
+                # change that undoes what the branch has gained since. So the pull request is compared
+                # with the branch as it stands now too. Keep both: after a merge commit the branch holds
+                # the pull request's commits, and only the event's commit still shows what they changed.
+                # `+refs/heads/` before BASE_REF and the colon after it make git read BASE_REF as one
+                # branch's name or refuse it. This fetch fails where the branch is gone, and the event's
+                # commit then has to do.
+                bases=(refs/igor/base)
+                if git fetch -q --no-tags --filter=blob:none "$url" \
+                  "+refs/heads/$BASE_REF:refs/igor/base-now" 2>/dev/null; then
+                  bases+=(refs/igor/base-now)
+                else
+                  echo "::warning::Could not fetch the base branch, so the pull request was compared only with the commit GitHub gave for it."
+                fi
+                # The seat files that a pull request whose head is $2 changes, compared with the base $1:
+                # those that differ between $2 and at least one of the newest commits it shares with $1.
+                # Branches that merged each other can share several. git would pick one by date, and if
+                # that one held the same old copy that $2 puts back, the change would not show.
                 changes() {
                   local shared
                   # git exits with 1 where they share none, and with another status where it failed.
-                  shared=$(git merge-base --all refs/igor/base "$1") || {
+                  shared=$(git merge-base --all "$1" "$2") || {
                     local status=$?
                     [[ "$status" == 1 ]] || exit "$status"
-                    shared=refs/igor/base
+                    shared=$1
                   }
                   for from in $shared; do
-                    git diff --name-only --no-renames -z "$from" "$1" -- seats/
+                    git diff --name-only --no-renames -z "$from" "$2" -- seats/
                   done | sort -zu
                 }
-                changes refs/igor/head > "$RUNNER_TEMP/changed"
                 # Of those, a push counts as changing the ones that differ between the head before it and
                 # the head after it, and the ones the pull request did not change before it. Where the
                 # head before it cannot be fetched, as after some force-pushes, it counts as changing
@@ -930,8 +945,24 @@ leaks.
                   pushed=1
                   git diff --name-only --no-renames -z refs/igor/before refs/igor/head -- seats/ \
                     > "$RUNNER_TEMP/edited"
-                  changes refs/igor/before > "$RUNNER_TEMP/earlier"
                 fi
+                for n in "${!bases[@]}"; do
+                  changes "${bases[n]}" refs/igor/head > "$RUNNER_TEMP/changed.$n"
+                  [[ "$pushed" == 0 ]] || changes "${bases[n]}" refs/igor/before > "$RUNNER_TEMP/earlier.$n"
+                done
+                sort -zu "$RUNNER_TEMP"/changed.* > "$RUNNER_TEMP/changed"
+                # Whether the event changes the seat file $1, compared with either base. Each base is
+                # judged alone. An out-of-date base can show that the pull request already changed the
+                # file before the push, where the branch as it stands shows that the push changed it.
+                counts() {
+                  for n in "${!bases[@]}"; do
+                    grep -qxzF -- "$1" "$RUNNER_TEMP/changed.$n" || continue
+                    if [[ "$pushed" == 1 ]] && ! grep -qxzF -- "$1" "$RUNNER_TEMP/edited" &&
+                      grep -qxzF -- "$1" "$RUNNER_TEMP/earlier.$n"; then continue; fi
+                    return 0
+                  done
+                  return 1
+                }
                 # The owner comes from the default branch, so only files that branch has are read.
                 # Reading every new file as well would let a pull request that adds enough of them
                 # use up the token's hourly API calls, leaving none to read and mention the owner of
@@ -942,8 +973,7 @@ leaks.
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
                   grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
-                  if [[ "$pushed" == 1 ]] && ! grep -qxzF -- "$path" "$RUNNER_TEMP/edited" &&
-                    grep -qxzF -- "$path" "$RUNNER_TEMP/earlier"; then continue; fi
+                  counts "$path" || continue
                   # This call names no branch, so GitHub returns the default branch's copy. The `raw` in the
                   # header asks for the file itself: GitHub's usual answer leaves out the contents of a file
                   # over 1 MB.
@@ -1025,8 +1055,9 @@ leaks.
       `github.event.pull_request.head`
 - [x] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
       for GitHub's: each scenario of these requirements: *A pull request that
-      changes a seat file mentions that seat's owner*; *A push changes a seat file only where the
-      pull request does*; and every one whose title begins *The seat-notice workflow* or *A
+      changes a seat file mentions that seat's owner*; *Seat-file changes are judged from shared
+      commits*; *A push changes a seat file only where the pull request does*; *The seat notice compares
+      with the base branch twice*; and every one whose title begins *The seat-notice workflow* or *A
       seat-file notice*. Test too a path such as `seats/$(touch x).yaml` or one containing a space,
       a newline or `*`, which is neither run nor expanded; a pull request of 3,101 files whose seat file sorts
       after the first 3,000; a push whose earlier head cannot be fetched, which falls back to the
@@ -1057,9 +1088,11 @@ leaks.
       the result in `design.md`, *What the workflow did on GitHub*. Open: deleting the branch with git or
       the REST API closes the pull request instead. What is left to try is the *Delete branch* button on
       the merged pull request's page, or the repository setting that deletes merged branches
-- [ ] 10.9c Before the template ships, make the workflow notice a change that
-      `github.event.pull_request.base.sha` hides because it is an old commit of the base
-      branch. Open: it waits for a decision on the last of `design.md`'s *Open Questions*
+- [x] 10.9c `templates/seat-notice.yml` also compares the pull request with its base branch as it stands
+      when the workflow runs, per *The seat notice compares with the base branch twice*. What a pull
+      request changed before a push is worked out for each of the two comparisons alone. Tests in `test/seat-notice.test.ts`: each scenario of that requirement,
+      and base branch names that look like options, refspecs or shell commands. Checked on GitHub
+      2026-12-31: `design.md`, *What the workflow did on GitHub*
 
 ## 11. Matching condition-backoff (#101)
 
@@ -1190,10 +1223,8 @@ its requirements and adds requirements that except four others. Build each again
         however many calls met it*; and in *A refused triage call leaves one triage refusal
         record*, three things: the scenario *A refusal with no seat is still kept*, the words
         ", whether or not a seat was named for the call", and the words "where one was named";
-      - #113: in *A role with no seat*, the line "that holds even where the configuration declares
-        no seat at all, which `seat-budget` allows"; and in *A base is not checked as a role*, the
-        words "and a role would have to name one", since a seat file lists the roles it serves, so a
-        role need not name its seat; and in *The check invokes Igor's existing checks and validates
+      - #113: in *A base is not checked as a role*, the words "and a role would have to name one",
+        since a seat file lists the roles it serves, so a role need not name its seat; and in *The check invokes Igor's existing checks and validates
         without reading a secret*, the words ", and no token command run", since no seat file can
         name a command;
       - #143: *A seat that cannot be probed reports its cooldown*, in which the seat names no token;

@@ -1427,24 +1427,44 @@ edit that leaves the base branch unchanged SHALL mention nobody.
 - **WHEN** a pull request that changes `seats/bob.yaml` is edited to change only its title
 - **THEN** the workflow mentions no one
 
-### Requirement: A push changes a seat file only where the pull request does
+### Requirement: Seat-file changes are judged from shared commits
 
 The seat files a pull request changes SHALL be those that differ between its head and at least one of
 the newest commits its head shares with its base branch, those no other shared commit descends from.
-Of those files, a push SHALL count as changing the ones that also differ between the head before the
-push and the head after it, and the ones the pull request did not change before the push. Where the
-earlier head cannot be fetched, the push SHALL count as changing all of them.
-
-#### Scenario: Merging the default branch mentions nobody for others' changes
-
-- **WHEN** a pull request changes only `roles/triage.yaml`, and a push to it merges a default branch
-  where `seats/bob.yaml` has since changed
-- **THEN** no one is mentioned
+Where they share none, its head SHALL be compared with the base branch itself.
+*The seat notice compares with the base branch twice* says which commits stand for the base branch.
 
 #### Scenario: A change made only on the base branch mentions nobody
 
 - **WHEN** the default branch changes `seats/bob.yaml` after a pull request branched off it, and the
   pull request, which changes only `roles/triage.yaml`, is marked ready for review
+- **THEN** no one is mentioned
+
+#### Scenario: Putting back the copy that one of several shared commits holds mentions the owner
+
+- **WHEN** a pull request's head and its base branch share two newest commits, neither of them an
+  ancestor of the other, whose copies of `seats/bob.yaml` differ, and the head holds the older of
+  the two copies
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A pull request that shares no commit with its base branch is compared with that branch
+
+- **WHEN** a push replaces a pull request's commits with one that shares no history with the base
+  branch, and its `seats/bob.yaml` differs from the base branch's
+- **THEN** `@bob` is mentioned
+
+### Requirement: A push changes a seat file only where the pull request does
+
+Of the seat files the pull request changes, a push SHALL count as changing the ones that also differ
+between the head before the push and the head after it, and the ones the pull request did not change
+before the push. Both SHALL be worked out separately for each comparison in *The seat notice compares
+with the base branch twice*, and a file counts where either comparison says so. Where the earlier head cannot be fetched, the push SHALL count as
+changing all of them.
+
+#### Scenario: Merging the default branch mentions nobody for others' changes
+
+- **WHEN** a pull request changes only `roles/triage.yaml`, and a push to it merges a default branch
+  where `seats/bob.yaml` has since changed
 - **THEN** no one is mentioned
 
 #### Scenario: A push whose earlier head cannot be fetched compares against the base
@@ -1468,18 +1488,41 @@ earlier head cannot be fetched, the push SHALL count as changing all of them.
   and a push merges the default branch into it but keeps the planted copy
 - **THEN** `@bob` is mentioned for that push
 
-#### Scenario: Putting back the copy that one of several shared commits holds mentions the owner
+### Requirement: The seat notice compares with the base branch twice
 
-- **WHEN** a pull request's head and its base branch share two newest commits, neither of them an
-  ancestor of the other, whose copies of `seats/bob.yaml` differ, and the head holds the older of
-  the two copies
+The seat-notice workflow SHALL compare a pull request with its base branch both as GitHub's event
+gives that branch and as the branch stands when the workflow runs. A seat file SHALL count as changed where
+either comparison shows a change. Where the branch cannot be fetched, the workflow SHALL compare only
+with the commit in the event, and SHALL log a warning rather than fail the run.
+
+#### Scenario: An out-of-date base commit hides no change
+
+- **WHEN** a pull request starts from a commit that changes `seats/bob.yaml`, the base branch merges
+  that commit, a push to the pull request puts the old copy back, and GitHub's event for that push, or
+  for a later reopening, gives the base branch as it was before the merge
 - **THEN** `@bob` is mentioned
 
-#### Scenario: A pull request that shares no commit with its base branch is compared with that branch
+#### Scenario: A change the out-of-date commit already showed before a push is still noticed
 
-- **WHEN** a push replaces a pull request's commits with one that shares no history with the base
-  branch, and its `seats/bob.yaml` differs from the base branch's
+- **WHEN** GitHub's event for a push gives an out-of-date commit of the base branch, compared with which
+  the pull request already changed `seats/bob.yaml` before the push
+- **AND** compared with the branch as it stands, the pull request did not change that file before the
+  push, and does after it
 - **THEN** `@bob` is mentioned
+
+#### Scenario: A pull request merged before the workflow runs still mentions the owner
+
+- **WHEN** a pull request adds a role to `seats/bob.yaml` that the base commit in GitHub's event lacks,
+  and is merged with a merge commit before the workflow's run for it starts, or before a failed run is
+  run again
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A base branch that cannot be fetched leaves the event's commit to compare with
+
+- **WHEN** a pull request changes `seats/bob.yaml`, and the workflow cannot fetch its base branch by
+  name, for example because the branch was deleted
+- **THEN** the workflow compares with the commit GitHub's event gives, `@bob` is mentioned, and the run
+  passes with a warning
 
 ### Requirement: The seat-notice workflow runs on every pull request, from `pull_request_target` alone
 
