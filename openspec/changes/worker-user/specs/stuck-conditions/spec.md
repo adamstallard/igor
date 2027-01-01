@@ -76,20 +76,20 @@ cooldown is its occurrence row*, under which that row starts one.
   conditions wait, and the instance's check at a cycle's start is refused
 - **THEN** the condition stays open, and the instance takes no new item and no probe item
 
-### Requirement: A cycle-isolation check is logged only where it clears the condition
+### Requirement: A cycle-start check is logged only where it clears the condition
 
 Where the check at a cycle's start clears a sudoers condition, the instance SHALL append a condition
-row whose `kind` is `check`, naming the condition's key and recording the condition as not
-met. A refused check there SHALL keep the condition open, SHALL NOT count as an occurrence and SHALL
-append nothing.
+row whose `kind` is `check`, naming the condition's key and recording the condition as not met.
+Where that check is refused, the condition SHALL stay open, and the refusal SHALL NOT count as an
+occurrence or be logged.
 
 #### Scenario: A clearing check appends one row
 
-- **WHEN** a cycle-isolation check clears the condition on role `dev`'s instance on `host-a`
+- **WHEN** a cycle-start check clears the condition on role `dev`'s instance on `host-a`
 - **THEN** the instance appends one condition row, whose `kind` is `check` and which names the key
   `instance:dev@host-a:sudoers`
 
-#### Scenario: A refused cycle-isolation check appends nothing
+#### Scenario: A refused cycle-start check appends nothing
 
 - **WHEN** an instance's sudoers condition is open, and its check at a cycle's start is refused
-- **THEN** no row is appended to the execution log
+- **THEN** the instance appends no row for the refused check
