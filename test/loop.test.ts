@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stillHeld } from '../src/claiming.js'
+import { githubPeople } from '../src/github-people.js'
 import type {
   Artifact,
   ArtifactRequest,
@@ -65,6 +66,7 @@ function deps(opts: {
 
   const tracker: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',

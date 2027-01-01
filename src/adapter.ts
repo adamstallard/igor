@@ -196,8 +196,17 @@ export interface Comment {
   accounts: Accounts
 }
 
+/** How a tracker writes people's handles and mentions. Trackers differ in both, so only an adapter defines them. */
+export interface People {
+  /** Whether a person's account on this tracker can have this handle. False for a bot's handle. */
+  isHandle(handle: string): boolean
+  /** The text that mentions the person, and so notifies them. */
+  mention(handle: string): string
+}
+
 export interface Tracker {
   readonly name: string
+  readonly people: People
   /**
    * Whether the surface has a field naming who holds an item. Every claiming tracker has one, so
    * a claim is always the holder field plus the claim message.

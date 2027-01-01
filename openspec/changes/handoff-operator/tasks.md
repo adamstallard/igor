@@ -7,11 +7,13 @@
       opened the item. Assignees need no such check: in GitHub's GraphQL schema each is a `User`,
       never a `Bot`. Verify with a test of each scenario in `test/adapter.test.ts`, using a second,
       fake adapter for *A tracker that writes mentions another way*.
-- [ ] 1.2 Add `operator` to `ROLE_KEYS`, to the `Role` interface and to the merge in `src/role.ts`,
-      with a role's value replacing its base's, and refuse a value the role's tracker does not
-      accept. Have the loader ask the adapter of the role's tracker, as 1.1 provides, so that
-      GitHub's pattern stays in its adapter. A role's `sources` name its tracker; for a role that
-      sets none, use the GitHub adapter, the only one there is. Show `operator` in `explainRole`, as
+- [x] 1.2 Add `operator` to `ROLE_KEYS`, to the `Role` interface and to the merge in `src/role.ts`,
+      with a role's value replacing its base's, and refuse a value that the tracker adapter does not
+      accept, as 1.1 provides, so that GitHub's pattern stays in its adapter. GitHub's
+      adapter is the only one there is, so it checks every role's value, whatever tracker the role's
+      `sources` name, and even if the role has none: `igor run --claim` can still work a GitHub issue
+      with that role. Show
+      `operator` in `explainRole`, as
       `(none)` where unset. Verify with a test of each scenario of *A role may name its operator* in
       `test/role.test.ts`.
 - [ ] 1.3 Add this to `templates/org.yaml`, above `instructions`. The wording may not change:

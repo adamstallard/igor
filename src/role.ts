@@ -6,6 +6,7 @@ import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
 import { COUNTED_NOT_GRADED } from './conditions.js'
 import type { Config } from './config.js'
+import { githubPeople } from './github-people.js'
 
 export const ROLES_DIR = 'roles'
 export const ORG_ROLE = 'org'
@@ -67,6 +68,8 @@ export interface Role {
   /** The most of `conversationShare` that answering one person's mentions may spend. */
   requesterShare?: number
   reviewers: string[]
+  /** The person who runs the Igor, by their handle on the tracker where it claims items. */
+  operator?: string
   settleSeconds: number
   cooldownMinutes: number
   pollMinutes: number
@@ -102,6 +105,7 @@ const ROLE_KEYS = [
   'conversation_share',
   'requester_share',
   'reviewers',
+  'operator',
   'settle_seconds',
   'cooldown_minutes',
   'poll_minutes',
@@ -420,6 +424,23 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
 }
 
 /**
+ * Refuses an `operator` that is not one handle a person can have on the role's tracker. The value
+ * in every base is checked, even where the role sets its own, so that a base's mistake shows before
+ * another role inherits it.
+ *
+ * GitHub's is the only tracker adapter, so it answers for every role, whatever its sources name.
+ */
+function checkOperators(set: readonly { level: string; value: unknown }[]): void {
+  for (const { level, value } of set) {
+    if (typeof value === 'string' && githubPeople.isHandle(value)) continue
+    throw new RoleError(
+      `${level}.operator is ${JSON.stringify(value)}, which is not one person's handle on the tracker. Give one, ` +
+        'without the "@"' + (typeof value === 'number' ? '. YAML read this one as a number, so put it in quotes' : ''),
+    )
+  }
+}
+
+/**
  * Merges a lineage into one effective role, recording which level each value came from.
  *
  * Three semantics, because "a role may narrow but never loosen" only makes sense for
@@ -442,6 +463,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
   let sources: Source[] = []
   let seat: string | undefined
   let reviewers: string[] = []
+  const operators: { level: string; value: unknown }[] = []
   let settleSeconds: number = DEFAULTS.settleSeconds
   let cooldownMinutes: number = DEFAULTS.cooldownMinutes
   let pollMinutes: number = DEFAULTS.pollMinutes
@@ -478,6 +500,11 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       from['reviewers'] = level
     }
 
+    if (raw['operator'] !== undefined) {
+      operators.push({ level, value: raw['operator'] })
+      from['operator'] = level
+    }
+
     for (const [key, set] of [
       ['settle_seconds', (v: number) => (settleSeconds = v)],
       ['cooldown_minutes', (v: number) => (cooldownMinutes = v)],
@@ -493,6 +520,8 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
     }
   }
 
+  checkOperators(operators)
+  const operator = operators.at(-1)?.value as string | undefined
   const effectiveAllow = allow ?? []
 
   return {
@@ -509,6 +538,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       ...(conversationShare === undefined ? {} : { conversationShare: conversationShare.value }),
       ...(requesterShare === undefined ? {} : { requesterShare: requesterShare.value }),
       reviewers,
+      ...(operator === undefined ? {} : { operator }),
       settleSeconds,
       cooldownMinutes,
       pollMinutes,
@@ -646,6 +676,7 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     `conversation_share:  ${role.conversationShare ?? '(unset)'}${at('conversation_share')}`,
     `requester_share:     ${role.requesterShare ?? '(unset)'}${at('requester_share')}`,
     `reviewers:     ${role.reviewers.join(', ') || '(none)'}${at('reviewers')}`,
+    `operator:      ${role.operator ?? '(none)'}${at('operator')}`,
     `settle:        ${role.settleSeconds}s${at('settle_seconds')}`,
     `cooldown:      ${role.cooldownMinutes}m${at('cooldown_minutes')}`,
     `poll:          ${role.pollMinutes}m${at('poll_minutes')}`,

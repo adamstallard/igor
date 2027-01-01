@@ -12,6 +12,7 @@ import type {
   InFlight,
   Tracker,
 } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Gate } from '../src/budget.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
@@ -71,6 +72,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
   let searches = 0
   const tracker: Tracker = {
     name: 'github',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',

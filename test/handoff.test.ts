@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stillHeld } from '../src/claiming.js'
+import { githubPeople } from '../src/github-people.js'
 import type { Candidate, Tracker } from '../src/adapter.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
@@ -49,6 +50,7 @@ function tracker(
   let reports = 0
   const t: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',
