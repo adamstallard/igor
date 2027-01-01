@@ -6,11 +6,12 @@ import { defineWorkspace } from 'vitest/config'
  * under a timeout far above their healthy duration. The timeout is still there so a process
  * that hangs fails only its own test, rather than leaving the whole run waiting.
  *
- * One file at a time because Vitest 2 sizes its pool for the whole run: `singleFork` is the
- * only limit a project can set for itself. Vitest runs `singleFork` files after the files that
+ * They run one file at a time because a project cannot ask for, say, two at once: Vitest 2 sizes
+ * its pool for the whole run, and `singleFork` is the only limit a project can set. Vitest runs `singleFork` files after the files that
  * run in parallel, so these start once the unit project is done.
  *
- * A new test file that spawns a process belongs here.
+ * A new test file that spawns a process belongs here. Until it is listed it runs in the `unit`
+ * project, where test/support/no-spawning.ts makes any test that starts a process fail.
  */
 const SPAWNING = [
   'test/act-as-app.test.ts',
@@ -34,8 +35,9 @@ const SPAWNING_TIMEOUT_MS = 120_000
 export default defineWorkspace([
   {
     extends: './vitest.config.ts',
-    // Adds to the `exclude` in vitest.config.ts, which keeps worktrees out of every project.
-    test: { name: 'unit', exclude: SPAWNING },
+    // `exclude` and `setupFiles` add to those in vitest.config.ts, which keep worktrees out of
+    // every project and every test away from GitHub.
+    test: { name: 'unit', exclude: SPAWNING, setupFiles: ['test/support/no-spawning.ts'] },
   },
   {
     extends: './vitest.config.ts',

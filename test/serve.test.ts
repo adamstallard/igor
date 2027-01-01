@@ -22,8 +22,8 @@ import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
 
 // The loop keeps its state on a branch of its destination, `o/lore` in `deps` below, and reads
-// and writes it over `gh api`. Unmocked, every call reaches GitHub and waits on the network to
-// learn that the repository does not exist. Each answers here as GitHub would, at once.
+// and writes it over `gh api`. Each call fails here with the 404 GitHub gives for a repository that
+// does not exist. Unmocked, each would start a process, which test/support/no-spawning.ts forbids.
 vi.mock('../src/gh.js', async (actual) => {
   const real = await actual<typeof import('../src/gh.js')>()
   const missing = async (args: readonly string[]): Promise<never> => {
