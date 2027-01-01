@@ -14,6 +14,7 @@ import type {
   ResolutionRequest,
   Tracker,
 } from '../src/adapter.js'
+import { githubPeople } from '../src/github-people.js'
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
@@ -163,6 +164,7 @@ function fakeTracker(opts: { releaseLeavesHolder?: boolean } = {}) {
   const reported: string[] = []
   const t: Tracker = {
     name: 'fake',
+    people: githubPeople,
     nativeHolderField: true,
     holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage',
@@ -628,6 +630,22 @@ describe('the pull request and the ledger point at one transcript', () => {
     expect(typeof recorded).toBe('string')
     expect(seen[0]?.body).toContain(recorded as string)
     expect(ledger.files).toEqual([recorded])
+  })
+
+  // @scenario directed-interaction: An answer-only run's row names its mention
+  it('records an answer to a mention, in a transcript of its own, and only a stopped run as stopped', async () => {
+    const { item, result } = await run({}, { worker: verbose })
+    const mention = { id: 'comment:9', link: 'https://github.com/o/r/issues/1#issuecomment-9', state: 'answered' as const }
+    const stop = { by: 'dana', at: '2026-01-01T00:00:00Z' }
+    await recordExecution('acme/lore', item, role(), result)
+    await recordExecution('acme/lore', item, role(), { ...result, mention, stopped: true, stop })
+    const [worked, answered] = ledger.records
+    expect(worked).not.toHaveProperty('mention')
+    expect(worked).not.toHaveProperty('stopped')
+    expect(worked).not.toHaveProperty('stop')
+    expect(answered).toMatchObject({ mention, stopped: true, stop })
+    expect(answered!['transcript']).not.toBe(worked!['transcript'])
+    expect(answered!['transcript']).toContain('comment-9')
   })
 
   it('leaves the cost out of the ledger rather than writing a zero', async () => {

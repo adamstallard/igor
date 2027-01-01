@@ -316,9 +316,14 @@ rejection is undone the same way it was made, by removing a file in a pull reque
 
 A role is a YAML file under `roles/` in your lore repository, and the filename is its name.
 It declares `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`, `commands`,
-`budget_share` and `reviewers`. Roles compose, and a role may narrow what it
-inherits but never widen it — `igor role explain <name>` prints the effective merge with the
+`budget_share`, `reviewers` and `operator`. Roles compose, and a role may narrow the
+permissions it inherits but never widen them — `igor role explain <name>` prints the effective merge with the
 level each value came from.
+
+`operator` is the GitHub login of the person who runs the Igor. A role's own value replaces the one
+it inherits. An Igor that stops work on an issue posts a comment there. Where it stopped because of a
+problem of its own, such as a refused credential, that comment mentions the operator, then the
+issue's assignees and its author. With no operator set, it mentions only the assignees and the author.
 
 `roles/org.yaml` is the base every other role inherits without saying so, and it is where the
 action space is decided for the whole team. `igor init` writes it with the git entries filled

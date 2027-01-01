@@ -5,6 +5,7 @@ import { CLAIM_MARKER } from '../src/claiming.js'
 import type { Thread } from '../src/comments.js'
 import { type Declined, type DeferralState, type ItemRecord, loadDeferrals, noteHandoff, noteVerdicts, prune } from '../src/deferred.js'
 import type { WorkerInput } from '../src/execute.js'
+import { githubPeople } from '../src/github-people.js'
 import { type CycleDeps, type CycleReport, planCycle, runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { serve } from '../src/serve.js'
@@ -102,7 +103,7 @@ class World {
 
   deps(): CycleDeps {
     const tracker = {
-      name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:backend',
+      name: 'github', nativeHolderField: true, people: githubPeople, holderField: { holds: 'list', distinctFromAssignee: true }, holder: 'igor:backend',
       holderSetBy: async () => this.setBy,
       directed: async () => (this.setBy === undefined ? [] : [{ ...this.item, labels: [...new Set([...this.item.labels, 'igor:backend'])], holders: ['igor:backend'] }]),
       findLinking: async () => undefined, createIssue: async () => '', identity: async () => ME,

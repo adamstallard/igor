@@ -169,6 +169,8 @@ export interface RunOptions extends Omit<ExecuteOptions, 'thread'> {
     passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
     /** The condition that stops this role, where one does. Nothing is claimed or requested. */
     condition?: Condition
+    /** As on `Gate`. */
+    seatsNeedNobody?: true
   }
 }
 
@@ -202,6 +204,14 @@ const nextFor = (
 ): { deferred: boolean; named: boolean } => ({
   deferred: shouldDefer(outcome, kind, cures), named: options.named === true && reached.published === undefined,
 })
+
+/**
+ * Whether an Igor that hands off for want of capacity only has to wait: the handoff states when capacity
+ * returns, and no seat of the role needs a person to act first. For a run that the provider cut off,
+ * `budget` is the gate that chose its seat. That seat is now spent, which needs no person.
+ */
+const waiting = (budget: RunOptions['budget'], resetAt: string | undefined): { nobodyToFixIgor?: true } =>
+  resetAt !== undefined && budget?.seatsNeedNobody === true ? { nobodyToFixIgor: true } : {}
 
 /** How the tracker's holder field shows this Igor. */
 const holdingOf = (tracker: Tracker): Holding => ({
@@ -533,7 +543,9 @@ async function runClaimedItem(
       ...(options.budget.blocked === undefined ? {} : { blocked: options.budget.blocked }),
       ...(options.budget.passedOver === undefined ? {} : { passedOver: options.budget.passedOver }),
     }
-    const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', 'budget'))
+    const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, {
+      ...nextFor(options, reached, 'handed-off', 'budget'), ...waiting(options.budget, options.budget.resetAt),
+    })
     return {
       outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
       costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
@@ -677,17 +689,19 @@ async function runClaimedItem(
       // at two moments, so they converge on one handoff — and on one kind, which is what keeps
       // the item out of the deferral record: nothing about it caused this, so it comes back
       // when capacity does.
+      const cures = execution.cures ?? []
       const reason: HandoffReason = {
         kind: 'budget',
         ...(options.budget?.seat === undefined ? {} : { seat: options.budget.seat }),
         ...(execution.resetsAt === undefined ? {} : { resetAt: execution.resetsAt }),
+        ...(cures.length === 0 ? {} : { cures }),
       }
-      const out = await handOffFrom(
-        tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', 'budget'), execution,
-      )
+      const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, {
+        ...nextFor(options, reached, 'handed-off', 'budget'), ...waiting(options.budget, execution.resetsAt),
+      }, execution)
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
-        costUsd: execution.costUsd, spoke: out.posted, handoff: 'budget', cures: execution.cures ?? [],
+        costUsd: execution.costUsd, spoke: out.posted, handoff: 'budget', cures,
       }
     }
 
@@ -705,11 +719,12 @@ async function runClaimedItem(
       const cures = execution.cures ?? []
       const reason: HandoffReason =
         execution.outcome === 'nothing-to-do'
-          ? { kind: 'nothing-to-do', detail: declineReason(execution.transcript) }
+          ? { kind: 'nothing-to-do', detail: declineReason(execution.transcript), ...(cures.length === 0 ? {} : { cures }) }
           : { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }
-      const out = await handOffFrom(
-        tracker, candidate, role, identity, claim, reason, nextFor(options, reached, 'handed-off', reason.kind, cures), execution,
-      )
+      const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, {
+        ...nextFor(options, reached, 'handed-off', reason.kind, cures),
+        ...(execution.nobodyToFixIgor === true ? { nobodyToFixIgor: true as const } : {}),
+      }, execution)
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,
         costUsd: execution.costUsd, spoke: out.posted, ...linkOf(out), handoff: reason.kind, cures,

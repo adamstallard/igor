@@ -1,5 +1,7 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import { githubPeople } from './github-people.js'
+import { notifyingNobody } from './github-text.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
   AdapterError,
@@ -325,7 +327,7 @@ const MAX_PAGES = Math.ceil(1000 / MIN_PAGE_SIZE)
 
 export interface RawComment {
   body: string | null
-  user: { login: string; type?: string } | null
+  user: { login: string; type?: string; id?: number } | null
   created_at: string
   html_url?: string
 }
@@ -477,7 +479,7 @@ export function labelVerdictFrom(
   return stop?.liftedAt === undefined ? { status: 'held' } : { status: 'held', liftedAt: stop!.liftedAt }
 }
 
-const isSelf = (actor: { id: number; type?: string }, self: Pick<ClaimSelf, 'accountId'>): boolean =>
+export const isSelf = (actor: { id: number; type?: string }, self: Pick<ClaimSelf, 'accountId'>): boolean =>
   actor.type === 'Bot' && actor.id === self.accountId
 
 /**
@@ -506,6 +508,7 @@ export function commentsFrom(raw: readonly RawComment[] | null | undefined, acco
  */
 export class GitHubTracker implements Tracker {
   readonly name = 'github'
+  readonly people = githubPeople
   readonly nativeHolderField = true
   readonly holderField = { holds: 'list', distinctFromAssignee: true } as const
   readonly holder: string
@@ -520,7 +523,8 @@ export class GitHubTracker implements Tracker {
     this.holder = `${HOLDER_PREFIX}${self.role ?? ''}`
   }
 
-  private claimSelf(): ClaimSelf {
+  /** This Igor's label and its App's bot account. Throws where the tracker was built without them. */
+  claimSelf(): ClaimSelf {
     const account = this.self.account
     if (account === undefined || this.self.role === undefined) {
       throw new AdapterError('this tracker was built without the role and App bot account it claims as')
@@ -576,7 +580,7 @@ export class GitHubTracker implements Tracker {
   }
 
   /** The repositories the App's installation covers, in lower case. */
-  private async covered(): Promise<Set<string>> {
+  async covered(): Promise<Set<string>> {
     const pages = await gh<{ repositories: { full_name: string }[] }[] | null>([
       'api', 'installation/repositories?per_page=100', '--paginate', '--slurp',
     ])
@@ -856,7 +860,7 @@ export class GitHubTracker implements Tracker {
   async createIssue(repo: string, title: string, body: string): Promise<string> {
     const created = await gh<{ html_url?: string }>(
       ['api', `repos/${repo}/issues`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ title, body }),
+      JSON.stringify({ title: notifyingNobody(title), body: notifyingNobody(body) }),
     )
     if (typeof created?.html_url !== 'string') throw new AdapterError(`GitHub did not say where the issue in ${repo} is`)
     return created.html_url

@@ -13,10 +13,16 @@ export interface Thread {
   handoff?: string
   /** The entries of `comments` that answer the handoff. */
   answers: readonly Comment[]
+  /** Entries of `comments` that take their part of `COMMENT_ROOM` before every other, the newest of them first. */
+  first?: readonly Comment[]
+  /** What is left of `COMMENT_ROOM`, where the prompt has already spent part of it. */
+  room?: number
   /**
-   * The entries of `comments` after the handoff whose authors can't answer it, or whose access could not
-   * be read, save for an Igor's question about its closed pull request. Where `handoff` is absent,
-   * the entries since the deferral began are held to the same rule.
+   * The comments that triage's prompt leaves out: those after the handoff by an author who can't answer
+   * it, as no bot can, or whose write access could not be read. An Igor is a bot, but its question about
+   * its closed pull request is not listed here, whichever Igor asked, so triage is shown it. A later
+   * reply may be to that question. Where `handoff` is absent, the list runs from the time of the handoff
+   * or of the close, whichever `threadOf` counts answers from.
    */
   cannotAnswer?: readonly Comment[]
 }
@@ -38,7 +44,7 @@ export const isLinkOf = (link: string | undefined, comment: Pick<Comment, 'link'
  * The most characters one prompt spends on comments, their authors, links and delimiters included.
  * Only the note of how many were left out comes on top.
  */
-const ROOM = 8000
+export const COMMENT_ROOM = 8000
 
 /** How many characters are shown of a comment that is not an answer. */
 const PER_COMMENT = 1000
@@ -77,20 +83,24 @@ const attribute = (text: string): string =>
  * the last line of a bot's comment counts: a person may paste a claim message, and a handoff may
  * quote one.
  */
-function announcesClaim(comment: Comment): boolean {
+export function announcesClaim(comment: Comment): boolean {
   if (comment.bot !== true) return false
   const last = comment.body.trimEnd().split('\n').at(-1)
   return last === CLAIM_MARKER || last === CATCH_UP_MARKER
 }
 
-/** One comment as a prompt shows it, cut to its first `shown` characters. */
-function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: number): string {
+/** One comment as a prompt shows it, cut to its first `shown` characters. A cut adds a note, which ends in the text `whole`. */
+function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: number, whole = ''): string {
   const all = lengthOf(comment.body)
   const link = comment.link === undefined ? '' : ` link="${attribute(comment.link)}"`
+  const review = comment.verdict === undefined ? '' : ` review="${attribute(comment.verdict)}"`
+  // Anyone who opens a pull request can put a quote or a tag in a file's name.
+  const file = comment.file === undefined ? '' : ` file="${attribute(comment.file)}"`
+  const line = comment.line === undefined ? '' : ` line="${comment.line}"`
   return [
-    `<comment by="${attribute(comment.author)}" at="${attribute(comment.at)}"${link}${mark}>`,
+    `<comment by="${attribute(comment.author)}" at="${attribute(comment.at)}"${link}${review}${file}${line}${mark}>`,
     defused(firstCharacters(comment.body, shown)),
-    ...(shown < all ? [`[cut: the first ${grouped(shown)} of ${grouped(all)} characters]`] : []),
+    ...(shown < all ? [`[cut: the first ${grouped(shown)} of ${grouped(all)} characters${whole}]`] : []),
     '</comment>',
   ].join('\n')
 }
@@ -98,29 +108,34 @@ function block(comment: Comment, mark: '' | ' handoff' | ' answer', shown: numbe
 const grouped = (n: number): string => n.toLocaleString('en-US')
 
 /**
- * The lines that show an item's comments in a prompt. None where the item has no comment but claim messages.
+ * The lines that show an item's comments in a prompt, oldest first. A claim message, which an Igor posts
+ * as it takes an item, is not shown unless it is the handoff. Where that leaves no comment, there are no lines.
  *
- * The handoff gets room first, then the answers, then the rest, the newest first in each group.
- * Nothing is added after the first comment that does not fit whole, even where an older, shorter one
- * would. An answer that does not fit whole is cut to the room left; any other is left out.
+ * The comments share the room in this order: those in `first`, then the handoff, then the answers, then
+ * the rest. Within each group, a newer comment gets room before an older one. An answer is shown whole,
+ * and any other comment up to `PER_COMMENT` characters. The first comment that does not fit ends this:
+ * an answer is cut to the room left, any other comment is left out, and so is every comment after it in
+ * that order. Going on to a shorter one could show an older comment of the same group without the newer
+ * one that overruled it.
  *
- * The comments in `without` are never shown. They count as left out, apart from claim messages.
+ * The comments in `without` are never shown. Where any comment was left out, the first line says how
+ * many, those in `without` included. Claim messages that are not shown aren't counted.
  */
-export function commentLines({ comments, handoff, answers }: Thread, without: readonly Comment[] = []): string[] {
+export function commentLines(
+  { comments, handoff, answers, first = [], room: given = COMMENT_ROOM }: Thread, without: readonly Comment[] = [],
+): string[] {
   const isHandoff = (c: Comment): boolean => isLinkOf(handoff, c)
   const thread = comments.filter((c) => isHandoff(c) || !announcesClaim(c))
   if (thread.length === 0) return []
 
   const answering = new Set(answers)
-  const newestFirst = thread.filter((c) => !without.includes(c)).reverse()
-  const inTurn = [
-    ...newestFirst.filter(isHandoff),
-    ...newestFirst.filter((c) => !isHandoff(c) && answering.has(c)),
-    ...newestFirst.filter((c) => !isHandoff(c) && !answering.has(c)),
-  ]
+  const ahead = new Set(first)
+  const turn = (c: Comment): number => (ahead.has(c) ? 0 : isHandoff(c) ? 1 : answering.has(c) ? 2 : 3)
+  // The sort is stable, so each group stays newest first.
+  const inTurn = thread.filter((c) => !without.includes(c)).reverse().sort((a, b) => turn(a) - turn(b))
 
   const heading = 'comments, oldest first'
-  let room = ROOM - lengthOf(`${heading}:`)
+  let room = given - lengthOf(`${heading}:`)
   const shown = new Map<Comment, string>()
   for (const comment of inTurn) {
     const all = lengthOf(comment.body)
@@ -155,3 +170,15 @@ function most(limit: number, fits: (n: number) => boolean): number {
   }
   return low
 }
+
+/**
+ * The comment a run answers, shown on its own and cut to its first `COMMENT_ROOM` characters. Where
+ * it is cut, a note after its text says so and gives the comment's link, if it has one.
+ */
+export function answeredComment(comment: Comment): string {
+  const whole = comment.link === undefined ? '' : `; the whole comment is at ${attribute(comment.link)}`
+  return block(comment, '', Math.min(lengthOf(comment.body), COMMENT_ROOM), whole)
+}
+
+/** The characters `lines` take in a prompt, counted as `commentLines` counts its own. */
+export const roomTaken = (lines: readonly string[]): number => lengthOf(lines.join('\n'))
