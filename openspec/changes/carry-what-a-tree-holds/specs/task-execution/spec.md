@@ -5,7 +5,7 @@
 The artifact SHALL represent each changed path as the Igor's own index holds it once git has
 staged the path, with git's built-in conversions and no filter driver: a regular file, text or
 not, by the blob and the mode that staging stores; a symbolic link by its target; and a submodule
-by the commit its staged gitlink names. The Igor's `git status` SHALL run no filter driver, and the
+by the commit that index names for it. The Igor's `git status` SHALL run no filter driver, and the
 Igor SHALL cause no git command to run inside a submodule's directory.
 
 #### Scenario: A symbolic link the tree holds
@@ -17,7 +17,7 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 #### Scenario: A submodule carried through a resolution
 
 - **WHEN** the base changes the commit a submodule names and a resolution is published
-- **THEN** the artifact carries the submodule at the commit its staged gitlink names
+- **THEN** the artifact carries the submodule at the commit the base names
 - **AND** no removal of it is published
 
 #### Scenario: A submodule the worker moved
@@ -31,6 +31,7 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 
 - **WHEN** a worker checks out a submodule, edits a file inside it and commits nothing there
 - **THEN** the submodule does not count as changed, and the run goes on without the edit
+- **AND** the Igor runs no git command inside the submodule's directory
 
 #### Scenario: A file whose bytes are not text
 
@@ -52,7 +53,7 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 
 #### Scenario: A stored blob that holds CRLF is not renormalised
 
-- **WHEN** the blob the Igor's index held for a file before the worker edited it has CRLF line
+- **WHEN** the blob that the index held for a file when the worker started has CRLF line
   endings, and git decides by itself whether the file is text, as under `text=auto`
 - **THEN** the blob the artifact carries for the file keeps CRLF line endings
 - **AND** a one-line edit to the file reaches the artifact as one changed line
@@ -77,11 +78,11 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 Whoever changed it, a path in the working tree SHALL count as one execution cannot read (*A
 path execution cannot read is never silently omitted*), named with the reason, if it is:
 
-- a *nested repository*, an untracked directory holding a repository;
+- a *nested repository*, a directory that holds a repository and that git neither tracks nor
+  ignores;
 - a submodule's directory with files but no checkout;
 - a file git refuses to stage; or
-- a *conflict left alone*, a path left unmerged without markers that either has both sides'
-  versions and is as the merge left it, or has a name git made up.
+- a file too large for the artifact to carry.
 
 #### Scenario: A nested repository stops the run
 
@@ -110,12 +111,38 @@ path execution cannot read is never silently omitted*), named with the reason, i
   file because it has no byte order mark
 - **THEN** nothing is published, and the handoff names the file and says that git refused it
 
+#### Scenario: A file too large to carry
+
+- **WHEN** a changed file's content is larger than the Igor can send to the code host
+- **THEN** nothing is published, and the handoff names the file and says that it is too large
+
+### Requirement: An unresolved conflict without markers is unreadable
+
+A path that a merge left unmerged without markers SHALL count as one execution cannot read (*A
+path execution cannot read is never silently omitted*), named with the reason, while it is as the
+merge left it, unless only one side has a version of it and that whole version is on disk. A file
+under a name git made up for a conflict SHALL count as unreadable too while it is on disk.
+
 #### Scenario: A conflict without markers that the worker left alone
 
 - **WHEN** a merge leaves unmerged a submodule, a symbolic link or a binary file that both
   sides have a version of, and the worker leaves it as it is
 - **THEN** nothing is published, and no removal of the path is recorded
 - **AND** the handoff names the path and says that its conflict was not resolved
+
+#### Scenario: A submodule in conflict that one side removed
+
+- **WHEN** one side of a merge removes a submodule and the other moves it to another commit, and
+  the worker leaves its directory empty, as the merge left it
+- **THEN** nothing is published, and the handoff names the submodule and says that its conflict
+  was not resolved
+
+#### Scenario: A conflict that the worker staged and then hid
+
+- **WHEN** the worker stages a conflict without markers as the merge left it, and sets a sparse
+  checkout that takes the path off the disk
+- **THEN** nothing is published, and the handoff names the path and says that its conflict was
+  not resolved
 
 #### Scenario: A conflict git splits over two names
 
@@ -159,8 +186,6 @@ A regular file whose attributes name a filter driver, in the working tree or in 
 run started from or merged, SHALL count as a path execution cannot read (*A path execution
 cannot read is never silently omitted*), named with the filter, where the worker created it or
 changed its bytes, because execution runs no filter, so it would publish unfiltered content.
-Where the worker did neither, the artifact SHALL take the file's content from the index as the
-worker received it.
 
 #### Scenario: A worker writes a file that a filter covers
 
@@ -175,6 +200,20 @@ worker received it.
   a line that turns it off, and changes the file
 - **THEN** nothing is published, and the handoff names the file and the filter
 
+#### Scenario: A filter that only the merged base names
+
+- **WHEN** a merge of the base brings in the line of `.gitattributes` that names a file's
+  filter, and the worker removes the line and changes the file
+- **THEN** nothing is published, and the handoff names the file and the filter
+
+### Requirement: A filtered file left alone keeps its blob
+
+Where a changed regular file's attributes name a filter driver and the worker left its bytes as
+they were, the artifact SHALL carry the blob that the index held for it when the worker started, an
+exception to *An artifact carries a changed path as the tree holds it*. Where a merge left the
+file in conflict, with a different blob from each side, it SHALL instead count as a path execution
+cannot read (*A path execution cannot read is never silently omitted*).
+
 #### Scenario: A filtered file the worker left alone
 
 - **WHEN** a file's attributes name a filter, the worker did not change its bytes, and git
@@ -182,3 +221,9 @@ worker received it.
   it back
 - **THEN** the file does not stop the run, and the artifact holds the blob the index held for
   it when the worker started, whether or not a merge brought it in
+
+#### Scenario: A filtered file in conflict that the worker left alone
+
+- **WHEN** both sides of a merge change a file whose attributes name a filter, and the worker
+  leaves it as the merge left it
+- **THEN** nothing is published, and the handoff names the file

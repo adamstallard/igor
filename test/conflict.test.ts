@@ -152,6 +152,7 @@ describe('a conflict', () => {
     expect(published.map(sent)).toEqual([{ 'R.rst': 'Overview\n========\n\nboth\n' }])
   })
 
+  // @scenario task-execution: A conflict that the worker staged and then hid
   it('left alone stops the run where the worker stages it and a sparse checkout then hides it', async () => {
     const side = (text: string) => (dir: string) => {
       put(dir, { 'src/a.md': 'a\n', 'x/one.md': '1\n' })
@@ -224,6 +225,7 @@ describe('a conflict', () => {
     expect(last).toContain('left conflict markers in theirs.md')
   })
 
+  // @scenario task-execution: A submodule in conflict that one side removed
   it.each([
     ['the base', (dir: string) => link(dir, 'sub', '2'.repeat(40)), (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub')],
     ['the pull request', (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub'), (dir: string) => link(dir, 'sub', '2'.repeat(40))],

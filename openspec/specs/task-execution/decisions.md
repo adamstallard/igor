@@ -8,14 +8,14 @@
   Paths: src/worktree.ts, src/execute.ts
 - **Rejected: one byte buffer for every kind of changed path, with the path's git mode beside it.**
   Facing: how `ChangedFile` holds a file, a symbolic link and a submodule for the code that publishes them.
-  Lost because: code that forgets the mode still compiles, and would publish a link as a file that holds its target; measured 2026-12-31 with TypeScript 6.0.3, the union in `Stored` made all four pieces of code that read a file's content fail to compile until each handled a link and a submodule, https://github.com/adamstallard/igor/pull/137
+  Lost because: code that forgets the mode still compiles, and would publish a link as a file that holds its target; measured 2026-12-31 with TypeScript 6.0.3, the union in `Stored` made all four pieces of code that read a file's content fail to compile until each handled a link and a submodule, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
   Instead: `Stored`, a union with one member for each kind, in which a file's content is a string only where its bytes are UTF-8 text.
   Paths: src/worktree.ts, src/execute.ts, src/github.ts, src/adapter.ts
 
 ## Constraints
 - **Constraint: once a worker has exited, execution runs git over its clone only with a git directory of execution's own.**
   Because: the worker can write the clone's `.git`, whose configuration can name a program for git to run or another directory for git to read.
-  Evidence: measured 2026-12-31 with git 2.56.0 on macOS: a hook that the clone's `.git/config` defined with `hook.x.command` ran during `git update-index` although `core.hooksPath` was set to `/dev/null`, and `core.worktree` there made `git status` report another directory's files, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS: a hook that the clone's `.git/config` defined with `hook.x.command` ran during `git update-index` although `core.hooksPath` was set to `/dev/null`, and `core.worktree` there made `git status` report another directory's files, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
   Holds while: a worker can write its clone's `.git`.
   Paths: src/worktree.ts, src/execute.ts
 
@@ -110,10 +110,10 @@
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none and staged the working tree's bytes, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0: after an edit that left a file's size unchanged, `git status --porcelain -z -uall --no-renames` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-31 in a clone whose `.git/config` defined a hook with `hook.x.command` and `hook.x.event = post-index-change`: with git 2.56.0 on macOS, `git -c core.hooksPath=/dev/null update-index` ran the hook's command, and with git 2.39.5 on Linux, which knows no such setting, it did not. With both versions, `git status` in a clone whose configuration set `core.worktree` to another directory reported that directory's files, and git run in a separate git directory, with `GIT_WORK_TREE` set to the clone, ran no hook, no `core.fsmonitor` program and no filter, and reported the clone's files, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: where a global `includeIf "onbranch:main"` turned on `core.autocrlf`, a read in a git directory with a detached HEAD reported untouched files as modified, with CRLF line endings, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: after the worker staged one version of a file, set `skip-worktree` or `assume-unchanged` on it and wrote another, `git status` reported the staged version as a change, `git update-index --add` left the staged version in the index, and a run published that version, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: under `text=auto`, `git update-index --add --replace` of a file stored with CRLF, after a one-line edit, staged a change of one line, as `git add` does, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-31 in a clone whose `.git/config` defined a hook with `hook.x.command` and `hook.x.event = post-index-change`: with git 2.56.0 on macOS, `git -c core.hooksPath=/dev/null update-index` ran the hook's command, and with git 2.39.5 on Linux, which knows no such setting, it did not. With both versions, `git status` in a clone whose configuration set `core.worktree` to another directory reported that directory's files, and git run in a separate git directory, with `GIT_WORK_TREE` set to the clone, ran no hook, no `core.fsmonitor` program and no filter, and reported the clone's files, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: where a global `includeIf "onbranch:main"` turned on `core.autocrlf`, the checkout of `main` had CRLF line endings; in a git directory with a detached HEAD the condition did not hold, so a read there left `core.autocrlf` off and reported the untouched files as modified, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: after the worker staged one version of a file, set `skip-worktree` or `assume-unchanged` on it and wrote another, `git status` reported the staged version as a change, `git update-index --add` left the staged version in the index, and a run published that version, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux: under `text=auto`, `git update-index --add --replace` of a file stored with CRLF, after a one-line edit, staged a change of one line, as `git add` does, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
   Evidence: measured 2026-12-24 with git 2.56.0: after a commit made inside a checked-out submodule, `git status` reported the submodule as modified and `git add` of its path staged a gitlink to that commit, which the repository the submodule was cloned from did not hold; and after `git add` of a nested repository with a commit, `git status` reported it as `A`, with its gitlink in the index, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0, in a checked-out submodule whose own configuration defined a clean filter: `git status` of the outer repository ran the filter, and so did a second `git add` of the submodule once the index named its commit; a first `git add`, `git update-index` run twice, and `git status --ignore-submodules=dirty` ran nothing. `git add` and `git update-index` alike put the submodule's new commit in the index. With an edit that was not committed, `git status --ignore-submodules=dirty` printed nothing, https://github.com/adamstallard/igor/pull/137
   Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree
@@ -129,6 +129,20 @@
   silently omitted* stops a run for.
   For a nested repository that has a commit, `git add` stores a gitlink naming a commit that the
   published repository need not hold, and none of the files. For one with no commit it fails.
+  A file can be larger than the Igor can hold as the text of one request to GitHub. Publishing the
+  run's other changes without the file would misstate what the worker did, so such a file stops the
+  run too.
+  A file written into a submodule's empty directory would be lost with nothing saying so, because
+  no git command that execution runs reports it. So execution lists that directory itself, which
+  runs no git there, and stops the run where it finds a file.
+  Evidence: measured 2026-12-22 with git 2.56.0: `git add` of an untracked nested repository that had a commit exited 0, warned `adding embedded git repository`, and staged an entry at mode `160000` naming the nested repository's own HEAD; for one with no commit it exited 128 with `does not have a commit checked out`, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after a file was written into a submodule's empty directory, `git status --porcelain -z -uall --no-renames` printed nothing, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0: `git add` of a file with attribute `working-tree-encoding=UTF-16` and no byte order mark exited 128 with `BOM is required`, and staged nothing, https://github.com/adamstallard/igor/pull/137
+  Evidence: a run that publishes while it holds its claim is recorded as `produced`, and `complete` then releases the claim and leaves the artifact to its reviewers, so nobody would be left to notice a missing path, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L2069-L2083 and https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L454-L457
+
+- **Rationale: An unresolved conflict without markers is unreadable.**
+  "Unreadable" here means that the run treats the path as one it cannot read, and publishes
+  nothing.
   A conflict in a submodule, a symbolic link or a binary file leaves no markers. Git leaves the
   version of the pull request's branch on disk, and nothing in the tree shows whether anyone
   resolved the conflict. Execution publishes a resolution as a commit with both
@@ -142,30 +156,26 @@
   name made of the path, `~` and either `HEAD` or the base branch's commit id, such as `a~HEAD`.
   Neither side's commit holds that name, so publishing
   it is never right, even where the worker edited the file there.
-  Any other path in conflict that only one side has a version of does not stop the run, because its
+  A file in conflict that only one side has a version of does not stop the run, because its
   copy on disk is that side's whole version. Where one side deleted the file,
   the prompt tells the worker that leaving the other side's copy on disk keeps the file. Where
   each side renamed the file, each copy is on disk under the name its side gave it. If leaving a
   copy undoes a change the base made, such as a deletion, *A base change is undone only where the
   resolution says so* decides whether the run publishes.
+  A submodule in conflict stops the run even where only one side still has it. Its directory is
+  empty, so what is on disk is neither side's version, and git cannot stage it.
   A list of kinds, each with its own rule, was turned down: git also leaves no markers in a text
   file with the attribute `-merge`, for example, so a list would have to keep up with git.
   A worker may leave a conflict without markers alone because it means to keep the branch's
   version. It has no way to say so, and the run stops all the same, with a comment on the item that
   asks a person to resolve the conflict. Issue #278 holds the question of letting the worker declare it.
-  A file written into a submodule's empty directory would be lost with nothing saying so, because
-  no git command that execution runs reports it. So execution lists that directory itself, which
-  runs no git there, and stops the run where it finds a file.
   Evidence: a submodule that a merge left unmerged was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
   Evidence: a binary file in conflict that the worker never touched was published as the branch's side, and the run reported the conflict as resolved, https://github.com/adamstallard/igor/issues/278
-  Evidence: measured 2026-12-22 with git 2.56.0: `git add` of an untracked nested repository that had a commit exited 0, warned `adding embedded git repository`, and staged an entry at mode `160000` naming the nested repository's own HEAD; for one with no commit it exited 128 with `does not have a commit checked out`, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0, in one merge: a submodule, a symbolic link, a binary file, a text file with the attribute `-merge`, a file each side renamed to another name, and a file that one side replaced with a link and the other edited were all left unmerged with no conflict markers. An ordinary text file, also left unmerged, had markers; `git add` and `git update-index` of the submodule each exited 128, and `git add` of the link, the binary file and the `-merge` file staged the branch's side, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0, in merges where one side replaced a file with a link or a directory and the other edited the file: for a file `l` replaced with a link, status printed `AU l` and `DU l~origin_main`, and for a file `g` replaced with a directory, `DU g~origin_main`, where `AU` and `DU` mark an unmerged path of which one side has a version; merging the commit by its id, as the Igor does, ended the name in `~` and that id; and neither side's commit held the name, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after a file was written into a submodule's empty directory, `git status --porcelain -z -uall --no-renames` printed nothing, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-24 with git 2.56.0: `git add` of a file with attribute `working-tree-encoding=UTF-16` and no byte order mark exited 128 with `BOM is required`, and staged nothing, https://github.com/adamstallard/igor/pull/137
   Evidence: the Igor publishes a resolution with the parents `[merge.head, merge.broughtIn]`, the artifact branch's head and the base branch's commit that the merge brought in, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/execute.ts#L1872-L1944
   Evidence: the prompt for a conflict tells the worker that the copy left on disk is the side that survived the delete, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L301-L303
-  Evidence: a run that publishes while it holds its claim is recorded as `produced`, and `complete` then releases the claim and leaves the artifact to its reviewers, so nobody would be left to notice a missing path, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L2069-L2083 and https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L454-L457
+  Evidence: measured 2026-12-31 with git 2.56.0 on macOS and git 2.39.5 on Linux, in a merge where one side removed a submodule and the other moved it: status printed `DU sub`, `sub` was an empty directory, and `git update-index --add --replace sub` exited 128, https://github.com/adamstallard/igor/pull/137#issuecomment-8275304940
 
 - **Rationale: A changed file that names a filter is unreadable.**
   A file "names a filter" where git's attributes, such as a line of `.gitattributes`, assign one to
@@ -173,7 +183,7 @@
   nothing.
   A repository can store files through a filter that encrypts them. Execution runs no filter, so
   if the worker changed such a file, execution would publish its content without encrypting it, and
-  content that has been pushed cannot be taken back. Stopping costs less, since a person can finish the work by hand.
+  content that has been pushed cannot be taken back for certain, since others may have cloned it. Stopping costs less, since a person can finish the work by hand.
   The rule covers every way that execution publishes, and does not depend on whether the clone's
   configuration defines the filter.
   Warning about it in the documentation alone was turned down, because a warning does not keep
@@ -181,9 +191,6 @@
   Telling a filter that encrypts from any other was turned down: `.gitattributes` holds only a
   name the repository chose. Git LFS, which stores large files outside the repository, is also a
   filter named there, so a changed Git LFS file stops the run too.
-  A file that the worker did not change stops nothing, and the artifact takes its content from the
-  index as it was when the worker started. Git can report such a file as modified, and staging it
-  would store its decrypted content.
   The attributes are read in the working tree and also in the commit the run started from and any
   base commit it merged, because the worker can edit the `.gitattributes` in the working tree.
   Filtered content that the worker copies or moves to a file no filter covers is not caught.
@@ -191,4 +198,17 @@
   it would find an exact copy only.
   Evidence: measured 2026-12-24 with git 2.56.0, in a clone whose configuration did not define the filter that `.gitattributes` named for a file: `git add` of a new file of that kind exited 0 and stored the working tree's bytes, with `* -filter` in the clone's `info/attributes` and without it, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after `.gitattributes` was emptied in the working tree, `git check-attr --cached`, given a temporary index made with `git read-tree HEAD`, still named the filter; and a line in the clone's `info/attributes` that turned the filter off overrode that answer, https://github.com/adamstallard/igor/pull/137
-  Evidence: measured 2026-12-24 with the same two versions of git, in a clone whose global configuration defined the filter: with `* -filter` in `info/attributes`, once the modification time of a file changed with no edit to it, status reported the file as ` M`, and `git add` stored its decrypted content, https://github.com/adamstallard/igor/pull/137
+  Evidence: GitHub's guide to removing sensitive data from a repository says that the data may still be accessible in any clones or forks of it, read 2026-12-31, https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+
+- **Rationale: A filtered file left alone keeps its blob.**
+  Execution runs no filter once the worker has exited, but the checkout that makes the clone, before
+  the worker starts, runs each one that the machine's configuration defines. The file on disk then
+  holds what the filter made, such as decrypted content. Git can report such a file as
+  modified although nobody edited it, and staging it would store the decrypted content.
+  So execution records each file's index entry and a hash of its bytes before the worker starts.
+  Where the hash still matches afterwards, the worker did not change the file, and the blob in the
+  recorded entry is what is published. Every file is recorded, since the worker can name a filter
+  for any of them.
+  Where both sides of a merge changed the file, the index holds a blob for each and neither is the
+  merged content, so there is nothing to publish.
+  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux, in a clone whose global configuration defined the filter: with `* -filter` in `info/attributes`, once the modification time of a file changed with no edit to it, status reported the file as ` M`, and `git add` stored its decrypted content, https://github.com/adamstallard/igor/pull/137

@@ -573,6 +573,17 @@ it('takes a file too large to send as one it cannot read, whatever it holds', as
   ])
 }, 120_000)
 
+// @scenario task-execution: A file too large to carry
+it('stops the run over a file too large to send, and says so', async () => {
+  const { published, last } = await run(origin({}), {
+    work: (dir) => {
+      execFileSync('dd', ['if=/dev/zero', `of=${join(dir, 'a.bin')}`, 'bs=1048576', 'count=0', 'seek=1100'], { stdio: 'ignore' })
+    },
+  })
+  expect(published).toEqual([])
+  expect(last).toContain('`a.bin` (too large to send)')
+}, 120_000)
+
 describe('with the machine\'s own git configuration', () => {
   const withGlobal = async (text: string, work: () => Promise<void>): Promise<void> => {
     const file = join(tempDir('igor-carry-config-'), 'config')

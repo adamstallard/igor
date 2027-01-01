@@ -45,6 +45,7 @@ describe('a changed file that names a filter, which no configuration defines', (
     expect(last).toContain('name the filter `` `**b**` ``, which')
   })
 
+  // @scenario task-execution: A filter that only the merged base names
   it('stops a run over a file that only the merged base names one for', async () => {
     const from = origin({ 'both.md': 'first\n', 'a.f': 'stored\n' }, (dir) => put(dir, { ...COVERED, 'both.md': 'base\n' }))
     const { published, last } = await run(from, {
@@ -58,6 +59,7 @@ describe('a changed file that names a filter, which no configuration defines', (
   })
 })
 
+// @scenario task-execution: A filtered file in conflict that the worker left alone
 it('stops a run over a filtered file in conflict, whose markers the worker left', async () => {
   const from = origin({ ...COVERED, 'both.f': 'first\n' }, (dir) => put(dir, { 'both.f': 'base\n', 'both.md': 'base\n' }))
   git(from, 'checkout', '-q', 'artifact')

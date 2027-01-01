@@ -1,8 +1,9 @@
 ## 1. The requirements
 
-- [x] 1.1 The delta spec adds three `task-execution` requirements: *An artifact carries a
-      changed path as the tree holds it*, *A path git cannot store as the tree holds it is
-      unreadable* and *A changed file that names a filter is unreadable*
+- [x] 1.1 The delta spec adds five `task-execution` requirements: *An artifact carries a changed
+      path as the tree holds it*, *A path git cannot store as the tree holds it is unreadable*,
+      *An unresolved conflict without markers is unreadable*, *A changed file that names a filter
+      is unreadable* and *A filtered file left alone keeps its blob*
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of them
 
 ## 2. Choose the shape, against the consumers
@@ -86,11 +87,12 @@
       ([#67](https://github.com/adamstallard/igor/issues/67))
 - [x] 3.5 `changes()` gives an entry of kind `unreadable`, which
       [#120](https://github.com/adamstallard/igor/pull/120) added, to each path that the
-      requirement *A path git cannot store as the tree holds it is unreadable* names. The entry
-      says why. The reasons are: a nested
-      repository, which it finds before staging and never stages; files in a submodule that is
-      not checked out (3.5d); a path git refused to stage; and a conflict left alone (3.5a). A
-      changed file whose attributes name a filter gets such an entry too (3.1d). #120's code
+      requirements *A path git cannot store as the tree holds it is unreadable*, *An unresolved
+      conflict without markers is unreadable* and *A changed file that names a filter is
+      unreadable* name. The entry says why. The reasons are: a nested repository, which it finds
+      before staging and never stages; files in a submodule that is not checked out (3.5d); a
+      path git refused to stage; a file too large to send; an unresolved conflict (3.5a); and a
+      filter (3.1d). #120's code
       then stops the run, hands it off naming each path, and lists the paths in the recorded
       outcome. A path that is gone from the working tree, and that git reports as deleted, is a
       removal and not unreadable
