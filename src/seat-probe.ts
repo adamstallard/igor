@@ -7,7 +7,7 @@ import {
   type Window,
 } from './budget.js'
 import { recordObservation, sessionlessSince, standingReading, type Observation } from './capacity.js'
-import { conditionOf, fileUnusable, type Condition, type ConditionSettings } from './conditions.js'
+import { conditionOf, type ConditionSettings } from './conditions.js'
 import {
   limitWindow, recordReading, runReading, streamObservations, usageLimit, workerEnv, type ArrivedEvent, type WorkerEvent, type WorkerOutput,
 } from './execute.js'
@@ -141,25 +141,18 @@ export function nextProbeAt(rows: readonly SpendRecord[], seat: string, now: num
 }
 
 /**
- * Returns the conditions it is given. To a seat's open credential condition it adds the hour of
- * the seat's next seat probe, where that probe tests the condition before its cooldown ends. Two
- * kinds of seat are not probed, so their conditions get no such hour: one whose file Igor cannot
- * use, and one whose reading shows extra usage.
+ * When a seat probe could next test the seat's credential. It is undefined where a reading shows extra
+ * usage, because no probe is made then, and where the log has a probe whose time cannot be read.
  */
-export function nextTests(
-  conditions: readonly Condition[],
-  seats: readonly Seat[],
+export function nextCredentialProbe(
   observations: readonly Observation[],
   rows: readonly SpendRecord[],
+  seat: string,
   now: number,
-): Condition[] {
-  return conditions.map((c) => {
-    const seat = seats.find((s) => credentialCure(s.id) === c.key)
-    if (seat === undefined || c.state !== 'open' || c.probeAt === undefined || fileUnusable(conditions, seat.id)) return c
-    if (spendingExtraUsage(observations, seat.id, now)) return c
-    const at = nextProbeAt(rows, seat.id, now)
-    return at < Date.parse(c.probeAt) ? { ...c, seatProbeAt: new Date(at).toISOString() } : c
-  })
+): number | undefined {
+  if (spendingExtraUsage(observations, seat, now)) return undefined
+  if (rows.some((row) => isProbe(row, seat) && !Number.isFinite(Date.parse(row.at)))) return undefined
+  return nextProbeAt(rows, seat, now)
 }
 
 /**

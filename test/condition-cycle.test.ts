@@ -72,6 +72,7 @@ const commandsRefused: Condition = {
   last: ago(10),
   state: 'open',
   probeAt: ago(-5),
+  next: { by: 'item', at: ago(-5) },
 }
 
 /** A gate that hands over a seat, so the only thing that can stop a cycle is the one under test. */

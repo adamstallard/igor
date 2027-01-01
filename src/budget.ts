@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
-import { decryptKey, describeCondition, fileKey, FILENAME_KEY, isReadCleared, probeable, stops, type Condition } from './conditions.js'
+import {
+  decryptKey, describeCondition, describeStop, dueAnItem, fileKey, FILENAME_KEY, isReadCleared, standing, stops, type Condition,
+} from './conditions.js'
 import { resolveRecentReset } from './reset.js'
 import { printable } from './printable.js'
 import { isLogin, type SeatFault, type SeatFile } from './seat-file.js'
@@ -921,7 +923,7 @@ export function chooseSeat(
       seat,
       ...judged,
       probes: conditions
-        .filter((c) => c.scope.kind === 'seat' && c.scope.name === id && c.state === 'due')
+        .filter((c) => c.scope.kind === 'seat' && c.scope.name === id && dueAnItem(c))
         .map((c) => c.key),
       tokenless: reading.tokenless === true,
     })
@@ -1216,7 +1218,7 @@ export function budgetGate(
   if (choice.seat === undefined) {
     const open = [...choice.considered.flatMap((c) => c.conditions ?? []), ...unread]
     // A condition due a probe does not hold its seat, but is named where something else does.
-    const due = conditions.filter((c) => probeable(c) && c.scope.kind === 'seat' && serving.seats.some((s) => s.id === c.scope.name))
+    const due = conditions.filter((c) => dueAnItem(c) && c.scope.kind === 'seat' && serving.seats.some((s) => s.id === c.scope.name))
     const under = choice.considered.length > 0 && choice.considered.every((c) => (c.conditions ?? []).length > 0)
     if (under && !open.some((c) => isReadCleared(c.key))) {
       return {
@@ -1314,40 +1316,9 @@ export function budgetGate(
   }
 }
 
-/** A seat's stop in a sentence, for the gate's reasons and the budget report. */
-function describeStop(c: Condition): string {
-  if (isReadCleared(c.key)) return c.report ?? `\`${c.key}\` is open`
-  const refused = c.key.endsWith(':credential')
-  const what = refused
-    ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
-    : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
-  const next =
-    c.barred ??
-    (c.state === 'probing'
-      ? 'one item is running to find out whether it still holds'
-      : c.state === 'judging'
-      ? 'one item ran without meeting it, and the log is read again before it is cleared'
-      : c.seatProbeAt !== undefined
-      ? `a seat probe is due at ${c.seatProbeAt} to find out`
-      : `one item is let through at ${c.probeAt ?? 'the end of its cooldown'} to find out`)
-  const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
-  return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
-}
-
 /** A seat's open conditions. One still counting refusals is not open yet, so it is left out. */
 const openOnSeat = (conditions: readonly Condition[], id: string): Condition[] =>
   conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id && c.state !== 'counting')
-
-/**
- * How an open condition stands on its seat, for a report. `readable` is false where the gate passes the seat
- * over because its usage cannot be read, so that no item goes through to be the probe.
- */
-function standing(c: Condition, readable: boolean): string {
-  if (stops(c)) return `stopped on \`${c.key}\`: ${describeStop(c)}`
-  return readable
-    ? `\`${c.key}\` is due a probe: the next item on this seat goes through to find out whether it still holds`
-    : `\`${c.key}\` has served its cooldown, and its probe waits until the seat's usage can be read`
-}
 
 /**
  * The state of one window of a seat whose usage could not be read live, as the report names it.
@@ -1607,14 +1578,11 @@ export function renderBudget(
   const heading = { used: 'used', reserve: 'reserve', headroom: 'headroom', resets: 'resets', state: '' }
   const lines = [row('seat', 'window', heading).trimEnd()]
   /**
-   * A seat's conditions, said once under its rows rather than in each: a condition is true of the
-   * whole seat, and the headroom above it is real and unspendable rather than wrong. A condition
-   * due a probe stops nothing on a readable seat, whose next item is the probe. On a seat whose
-   * reading failed it promises no probe, because the gate passes that seat over for its reading
-   * and no item goes through.
+   * A seat's conditions, said once under its rows, because a condition is true of the whole seat and
+   * not of one window. The headroom in those rows is right, though a stopped seat cannot spend it.
    */
-  const conditionLines = (id: string, readable: boolean): string[] =>
-    openOnSeat(conditions, id).map((c) => `${''.padEnd(WIDTH.seat)} !  ${standing(c, readable)}`)
+  const conditionLines = (id: string): string[] =>
+    openOnSeat(conditions, id).map((c) => `${''.padEnd(WIDTH.seat)} !  ${standing(c)}`)
   const stopped = (id: string): boolean =>
     conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && stops(c))
   /**
@@ -1650,7 +1618,7 @@ export function renderBudget(
         lines.push(
           `${r.seat.id.padEnd(WIDTH.seat)} —  not checked: its token is encrypted, and you cannot read the key at ` +
             `${r.notChecked}, though the server may`,
-          ...conditionLines(r.seat.id, false),
+          ...conditionLines(r.seat.id),
           ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []),
         )
         continue
@@ -1668,7 +1636,7 @@ export function renderBudget(
         // gate passes the seat over for its reading.
         const refusal = [
           ...warningLines(r.seat.id),
-          ...conditionLines(r.seat.id, false),
+          ...conditionLines(r.seat.id),
           ...(r.fingerprint === undefined || underDecrypt(r.seat.id) ? ownerLines(r.seat) : []),
         ]
         if (stopped(r.seat.id) && r.fingerprint !== undefined) {
@@ -1730,7 +1698,7 @@ export function renderBudget(
             'to its token, and no worker run or probe has read a window of it since that window last reset',
         )
       }
-      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
+      lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
       continue
     }
     const usage = r.usage
@@ -1766,11 +1734,11 @@ export function renderBudget(
           `${percent(m.percentUsed).padStart(WIDTH.used)}`,
       )
     }
-    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id, true), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
+    lines.push(...warningLines(r.seat.id), ...conditionLines(r.seat.id), ...(underDecrypt(r.seat.id) ? ownerLines(r.seat) : []))
   }
   for (const f of faults) {
     lines.push(`${(f.id ?? '').padEnd(WIDTH.seat)} —  malformed, so no role draws on it: ${f.refusal}`)
-    if (f.id !== undefined) lines.push(...conditionLines(f.id, false))
+    if (f.id !== undefined) lines.push(...conditionLines(f.id))
   }
   for (const c of conditions) {
     if (c.key === FILENAME_KEY) lines.push(`${''.padEnd(WIDTH.seat)} !  \`${c.key}\`: ${describeStop(c)}`)
@@ -1779,7 +1747,7 @@ export function renderBudget(
     lines.push(
       `${seat.id.padEnd(WIDTH.seat)} —  not used: its token is lent, and this version of igor serve has no worker ` +
         'users, so it decrypts no lent seat',
-      ...conditionLines(seat.id, false),
+      ...conditionLines(seat.id),
       ...(underDecrypt(seat.id) ? ownerLines(seat) : []),
     )
   }
@@ -1823,7 +1791,6 @@ export function renderCredentials(
   for (const r of readings) {
     const c = conditions.find((x) => x.key === credentialCure(r.seat.id))
     const open = openOnSeat(conditions, r.seat.id)
-    const readable = r.usage !== undefined || r.unmeasured === true
     const state =
       r.fingerprint === undefined
         ? 'credential hash not computed, because its token could not be read'
@@ -1831,12 +1798,12 @@ export function renderCredentials(
           ? 'clear: no refusal of this credential on record'
           : c.state === 'counting'
             ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, short of the ${threshold} that stop the seat`
-            : probeable(c)
-              ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row. ${standing(c, readable)}`
+            : dueAnItem(c)
+              ? `refused ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row. ${standing(c)}`
               : describeStop(c)
     lines.push(`${r.seat.id.padEnd(WIDTH.seat)} ${r.seat.tokenEnv ?? 'encrypted_token'}  ${r.fingerprint ?? '—'}`)
     const others = r.fingerprint === undefined ? open : open.filter((x) => x !== c)
-    lines.push(...[state, ...others.map((x) => standing(x, readable))].map((line) => `${''.padEnd(WIDTH.seat)} ${line}`))
+    lines.push(...[state, ...others.map(standing)].map((line) => `${''.padEnd(WIDTH.seat)} ${line}`))
   }
   const unread = [
     ...faults.map((f) => ({ id: f.id, source: f.file, why: 'its file is malformed' })),
@@ -1845,7 +1812,7 @@ export function renderCredentials(
   for (const { id, source, why } of unread) {
     if (id === undefined) continue
     lines.push(`${id.padEnd(WIDTH.seat)} ${source}  —`)
-    const said = [`credential hash not computed, because ${why}`, ...openOnSeat(conditions, id).map((x) => standing(x, false))]
+    const said = [`credential hash not computed, because ${why}`, ...openOnSeat(conditions, id).map(standing)]
     lines.push(...said.map((line) => `${''.padEnd(WIDTH.seat)} ${line}`))
   }
   return `${lines.join('\n')}\n`

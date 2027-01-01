@@ -10,7 +10,8 @@ import {
   type Condition,
 } from '../src/conditions.js'
 import { boundsForSeats, type Observation } from '../src/capacity.js'
-import { nextTests } from '../src/seat-probe.js'
+import { evaluate } from '../src/evaluate.js'
+import { noCapacity } from '../src/handoff.js'
 import { ConfigError, resolveConfig } from '../src/config.js'
 import { resolveRole, RoleError } from '../src/role.js'
 import { tempDir } from './tmp.js'
@@ -389,12 +390,10 @@ describe('an open credential condition\'s next test may be a seat probe', () => 
   const rows = [refused(30), refused(20), refused(10)]
   const probedAt = (minutes: number): SpendRecord => ({ at: ago(minutes), kind: 'seat-probe', seat: 'fleet', costUsd: 0, answer: 'auth' })
   const cooldownEnds = new Date(NOW + 5 * MINUTE).toISOString()
-  const report = (seats: Seat[], log: SpendRecord[], observations: Observation[] = []) =>
-    renderCredentials(
-      [reading('fleet', A)],
-      nextTests(conditionsFrom(log, settings, NOW, () => A), seats, observations, log, NOW),
-      3,
-    )
+  const readings = [reading('fleet', A)]
+  const conditions = (seats: Seat[], rows: SpendRecord[], observations: Observation[] = []) =>
+    evaluate({ budget: { seats, faults: [] }, readings, rows, observations, settings, now: NOW }).conditions()
+  const report = (...given: Parameters<typeof conditions>) => renderCredentials(readings, conditions(...given), 3)
   const named = seat('fleet', { tokenEnv: 'TOKEN_fleet' })
 
   // @scenario stuck-conditions: The next test reported is the sooner of the probe and the cooldown
@@ -404,10 +403,12 @@ describe('an open credential condition\'s next test may be a seat probe', () => 
     expect(text).toContain(`A seat probe is due at ${new Date(NOW + 2 * MINUTE).toISOString()} to find out`)
     expect(text).not.toContain(cooldownEnds)
     // The sentence a stopped run reports names the probe too.
-    const [open] = nextTests(conditionsFrom([...rows, probedAt(58)], settings, NOW, () => A), [named], [], [...rows, probedAt(58)], NOW)
+    const [open] = conditions([named], [...rows, probedAt(58)])
     expect(describeCondition(open!)).toContain(`a seat probe is due at ${new Date(NOW + 2 * MINUTE).toISOString()} to find out whether it still holds`)
     // Probed 20 minutes ago, the probe comes after the cooldown ends, so the cooldown is named.
     expect(report([named], [...rows, probedAt(20)])).toContain(`One item is let through at ${cooldownEnds}`)
+    // No probe is made while the time of an earlier one cannot be read.
+    expect(report([named], [...rows, probedAt(58), { ...probedAt(58), at: 'never' }])).toContain(`One item is let through at ${cooldownEnds}`)
     // Due at the very minute the cooldown ends, the probe is not sooner.
     expect(report([named], [...rows, probedAt(55)])).toContain(`One item is let through at ${cooldownEnds}`)
   })
@@ -428,6 +429,69 @@ describe('an open credential condition\'s next test may be a seat probe', () => 
     }
     expect(report([named], rows, [overage])).toContain(`One item is let through at ${cooldownEnds}`)
     expect(report([named], rows)).toContain('A seat probe is due at')
+  })
+})
+
+describe('a condition carries what will next show whether it holds', () => {
+  const token = [90, 80, 70].map((minutes) => run(minutes, ['seat:fleet:token']))
+  const opened = token.map((row, i) => ({ ...row, id: `t${i}` }))
+  const bid: SpendRecord = { at: ago(4), kind: 'probe', id: 'p', key: 'seat:fleet:token', occurrence: 't2', role: 'web' }
+  const answered = run(2, [], { probes: ['p'] })
+  const malformed: SpendRecord = { at: ago(1), kind: 'check', key: 'seat:fleet:file', role: 'web', met: true }
+  const held = { by: 'nothing', why: "the log holds a probe of it, and no other can be made until Igor can use the seat's file" }
+  const next = (rows: SpendRecord[], key: string, here = {}) => conditionsFrom(rows, settings, NOW, () => A, here).find((c) => c.key === key)?.next
+  const soon = { seatProbeAt: () => NOW }
+
+  it.each([
+    ['a refused App, which a check tests', [{ at: ago(5), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: A }], 'app:web:credential', {}, { by: 'check' }],
+    ['a malformed file, which a read tests', [malformed], 'seat:fleet:file', {}, { by: 'read' }],
+    ['a token that a seat probe does not test', [30, 20, 10].map((minutes) => run(minutes, ['seat:fleet:token'])), 'seat:fleet:token', soon, { by: 'item', at: new Date(NOW + 5 * MINUTE).toISOString() }],
+    ['a clock too far off to probe by', token, 'seat:fleet:token', { clockOff: () => true }, { by: 'nothing', why: "this machine's clock is too far off to take its probe" }],
+    ['a probe under way', [...opened, bid], 'seat:fleet:token', {}, { by: 'probe' }],
+    ['a probe that has run', [...opened, bid, answered], 'seat:fleet:token', {}, { by: 'judgement' }],
+    ['a probe under way on a seat whose file broke', [...opened, bid, malformed], 'seat:fleet:token', {}, held],
+    ['a probe that has run on a seat whose file broke', [...opened, bid, answered, malformed], 'seat:fleet:token', {}, held],
+  ] as [string, SpendRecord[], string, object, object][])('%s', (_, rows, key, here, expected) => {
+    expect(next(rows, key, here)).toEqual(expected)
+  })
+})
+
+describe('a condition due a probe keeps no seat from being chosen', () => {
+  const due = [refused(90), refused(80), refused(70)]
+  const handoff = (readings: SeatUsage[]) => {
+    const seen = evaluate({ budget: { seats: readings.map((r) => r.seat), faults: [] }, readings, rows: due, observations: [], settings, now: NOW })
+    const gate = seen.gate({ name: 'web' }, seen.conditions())
+    return { gate, said: noCapacity(gate, NOW) }
+  }
+
+  // @scenario seat-budget: A seat due a probe and at its limit gives a budget handoff with its hour
+  it('names it in a budget handoff that gives the hour its seat returns, where the seat is at its limit', () => {
+    const resetsAt = new Date(NOW + 60 * MINUTE).toISOString()
+    const spent = { ...reading('fleet', A), usage: { session: { percentUsed: 100, resetsAt }, week: { percentUsed: 1 }, perModel: [] } }
+    const { gate, said } = handoff([spent])
+    expect(gate).toMatchObject({ resetAt: resetsAt, blocked: 'spent' })
+    expect(gate.heldByConditions ?? gate.condition).toBeUndefined()
+    expect(said).toContain(resetsAt.slice(11, 16))
+    expect(said).toContain('the next item taken under it is its probe')
+    expect(said).toContain('`seat:fleet:credential`')
+  })
+
+  // @scenario seat-budget: An unreadable seat due a probe gives a budget handoff with no hour
+  it('names it in a budget handoff with no hour, where no seat of the role can be read', () => {
+    const failed = (id: string): SeatUsage => ({ seat: seat(id), error: 'claude exited 1', fingerprint: A })
+    const { gate, said } = handoff([failed('other'), failed('fleet')])
+    expect(gate.exhausted()).toBe(true)
+    expect(gate.heldByConditions ?? gate.condition ?? gate.resetAt).toBeUndefined()
+    expect(said).toContain('when one returns is not known')
+    expect(said).toContain("`seat:fleet:credential` met 3 times in a row")
+    expect(said).toContain("no item can probe it until the seat's usage can be read")
+  })
+
+  it('says that the return is not known where the seats are passed over for different reasons, none on a clock', () => {
+    const unread: SeatUsage = { seat: seat('other', { reserve: 0.2 }), error: 'no subscription', unmeasured: true, fingerprint: B }
+    const { gate, said } = handoff([unread, { seat: seat('fleet'), error: 'claude exited 1', fingerprint: A }])
+    expect(gate.passedOver?.map((p) => p.verdict)).toEqual(['credential', 'unread'])
+    expect(said).toContain('When one returns is not known')
   })
 })
 
@@ -506,7 +570,7 @@ describe('iteration 2: the report', () => {
 
 describe('iteration 3: the report', () => {
   it('reports a due seat whose reading failed as passed over, not as due a probe', () => {
-    const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A)
+    const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A, { unread: () => true })
     const failed: SeatUsage = { seat: seat('fleet', { tokenEnv: 'T' }), error: 'claude exited 1', fingerprint: A }
     const text = renderBudget([failed], new Map(), [], due)
     expect(text).not.toContain('due a probe')

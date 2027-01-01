@@ -38,15 +38,14 @@ import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
 import {
-  BudgetError, budgetGate, loadLog, readAllSeats, roleReserves, renderBudget, renderCredentials, runsOf,
-  spendOf, usableSeats,
+  BudgetError, loadLog, roleReserves, renderBudget, renderCredentials, usableSeats,
 } from './budget.js'
-import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
-import { boundsForSeats, loadObservations } from './capacity.js'
+import { describeCondition } from './conditions.js'
+import { loadObservations } from './capacity.js'
 import { SeatFileError } from './seat-file.js'
 import { readForAPerson } from './lore-read.js'
 import { RUN_TOKEN } from './seat-token.js'
-import { nextTests } from './seat-probe.js'
+import { evaluate } from './evaluate.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
@@ -769,23 +768,12 @@ program
     // The same figures the loop gets, so the table and the lines on roles below cannot disagree —
     // and so that a seat nothing can read is reported in the state it is actually in rather
     // than as one broken line.
-    const spend = runsOf(rows)
-    const now = Date.now()
-    const bounds = boundsForSeats(observations, spendOf(rows), config.budget.seats, new Date(now).toISOString())
-    const conditions = nextTests(
-      conditionsFrom(rows, config.conditions, now, (key) => {
-        const scope = scopeOf(key)
-        return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
-      }),
-      config.budget.seats,
-      observations,
-      rows,
-      now,
-    )
+    const seen = evaluate({ budget: config.budget, readings, rows, observations, settings: config.conditions, now: Date.now() })
+    const conditions = seen.conditions()
     const roles = runnableRoles(config)
     process.stdout.write(
       renderBudget(
-        readings, bounds, observations, conditions, new Date(now).toISOString(), rows,
+        readings, seen.bounds, observations, conditions, seen.at, rows,
         roleReserves(config.budget, roles),
         config.budget,
       ),
@@ -794,7 +782,7 @@ program
       process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold, config.budget)}`)
     }
     for (const role of roles) {
-      const gate = budgetGate(config.budget, role, readings, spend, bounds, new Date(now).toISOString(), conditions)
+      const gate = seen.gate(role, conditions)
       // A role's name is its filename, which can hold anything, and the reason repeats the name.
       const named = printable(role.name)
       process.stdout.write(`\nrole ${named}: ${gate.reason.replaceAll(role.name, () => named)}\n`)

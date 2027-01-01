@@ -6,7 +6,7 @@ import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Config } from '../src/config.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider } from '../src/worktree.js'
-import { PROBE_SETTLE_MS } from '../src/conditions.js'
+import { describeCondition, PROBE_SETTLE_MS } from '../src/conditions.js'
 import type { WorkerEvent, WorkerOutput } from '../src/execute.js'
 import type { RunOptions } from '../src/loop.js'
 import { fingerprintToken } from '../src/budget.js'
@@ -264,7 +264,7 @@ describe("a refused run's handoff", () => {
           { ...theirs, item: 'github:o/r#9', probes: ['second'] },
         )
       }
-      const { said } = await handBack({ week: 0.13, probe: true, meanwhile, ungated: true })
+      const { said } = await handBack({ week: 0.13, probe: true, meanwhile, ungated: true, envelope: answered })
       expect(said).toContain('`seat:fleet:credential`')
       expect(said).toContain('when it returns is not known')
     })
@@ -275,13 +275,34 @@ describe("a refused run's handoff", () => {
       expect(said).toContain('a seat probe is due at 2026-12-31T23:00:00.000Z')
     })
 
+    it('tells a run that a condition stops of the same next test as the gate', async () => {
+      const { wiring } = await handBack({})
+      log.rows = { 'executions.ndjson': [
+        { at: '2026-12-31T22:00:00.000Z', id: 'probe', kind: 'seat-probe', seat: 'fleet', costUsd: 0, answer: 'event' },
+        ...refusals(['22:50', '22:52', '22:54']),
+      ] }
+      const stop = await wiring.watchFor('github:o/r#8', 'fleet').stop()
+      expect(describeCondition(stop!)).toContain('a seat probe is due at 2026-12-31T23:00:00.000Z')
+      // The stop holds where the log that gives the hour cannot be read.
+      log.unreadable = CAPACITY
+      expect((await wiring.watchFor('github:o/r#8', 'fleet').stop())?.key).toBe('seat:fleet:credential')
+    })
+
     // The provider answered this run before refusing it for its budget, so the credential is good.
+    const answered = { num_turns: 3, total_cost_usd: 0.4, usage: { input_tokens: 10, output_tokens: 500 }, modelUsage: { x: { inputTokens: 10, outputTokens: 500 } } } as never
     it('states the hour for a run that was the probe, and does not name the condition', async () => {
       log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
-      const envelope = { num_turns: 3, total_cost_usd: 0.4, usage: { input_tokens: 10, output_tokens: 500 }, modelUsage: { x: { inputTokens: 10, outputTokens: 500 } } } as never
-      const { said } = await handBack({ week: 0.13, probe: true, envelope })
+      const { said } = await handBack({ week: 0.13, probe: true, envelope: answered })
       expect(said).toContain('back at 2027-01-01 03:00 UTC')
       expect(said).not.toContain('seat:fleet:credential')
+    })
+
+    // The model never answered this run, so it says nothing of the credential.
+    it.each(['works', 'fails'] as const)('names the condition after a probe the model never answered, where every later write %s', async (write) => {
+      log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
+      const { said } = await handBack({ week: 0.13, probe: true, ungated: true, meanwhile: () => { log.write = write } })
+      expect(said).toContain('back at 2027-01-01 03:00 UTC')
+      expect(said).toContain('`seat:fleet:credential`')
     })
   })
 

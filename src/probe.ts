@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { SpendRecord } from './budget.js'
 import {
-  APPEND_DEADLINE_MS, CLOCK_SKEW_MS, decides, KEEPALIVE_MS, PROBE_LAPSE_MS, PROBE_SETTLE_MS, recordedConditions,
-  type Condition, type ConditionSettings, type Unjudged,
+  APPEND_DEADLINE_MS, CLOCK_SKEW_MS, decides, dueAnItem, KEEPALIVE_MS, PROBE_LAPSE_MS, PROBE_SETTLE_MS, recordedConditions,
+  type Circumstances, type Condition, type ConditionSettings, type Unjudged,
 } from './conditions.js'
 
 /**
@@ -139,13 +139,15 @@ export interface ProberOptions {
   role: string
   /** The seats the role draws on now. */
   seats: () => readonly string[]
+  /** When a seat probe could next test a seat's credential, for these rows of the execution log. */
+  seatProbeAt: (rows: readonly SpendRecord[]) => Promise<Circumstances['seatProbeAt']>
   /** A hash of the credential a seat resolves now, or undefined where none does. */
   credentialOf: (seat: string) => Promise<string | undefined>
   out: { say: (line: string) => void; warn: (line: string) => void }
   clock?: Clock
 }
 
-export function prober({ log, settings, role, seats, credentialOf, out, clock = SYSTEM_CLOCK }: ProberOptions): Prober {
+export function prober({ log, settings, role, seats, seatProbeAt, credentialOf, out, clock = SYSTEM_CLOCK }: ProberOptions): Prober {
   /** Probe rows this process still works for, each with the switch that ends its keepalives. */
   const held = new Map<string, AbortController>()
   /** Every probe row this process appended, or tried to. */
@@ -164,8 +166,8 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
   }
 
   /** The open conditions of this Igor's scopes that a probe clears, as a read of the log shows them. */
-  const openIn = async (rows: readonly SpendRecord[]): Promise<Condition[]> => {
-    const found = recordedConditions(rows, settings, clock.now()).filter(
+  const openIn = async (rows: readonly SpendRecord[], here: Circumstances = {}): Promise<Condition[]> => {
+    const found = recordedConditions(rows, settings, clock.now(), here).filter(
       (c) => c.probe !== undefined && (c.scope.kind === 'role' ? c.scope.name === role : seats().includes(c.scope.name)),
     )
     const holds = await Promise.all(
@@ -246,9 +248,9 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
   /** Appends one key's probe row to `rows`, and says whether it won along with those before it. */
   const bidFor = async (key: string, item: string, only: boolean, rows: Map<string, string>): Promise<boolean> => {
     if (!(await clockIsRight('bids for no probe'))) return false
-    const due = (await openIn(await log.read())).find((c) => c.key === key)
+    const due = (await openIn(await log.read(), only ? {} : { item })).find((c) => c.key === key)
     const occurrence = due?.probe?.occurrence
-    if (due?.state !== 'due' || occurrence === undefined || (!only && due.probe?.item === item)) return false
+    if (due === undefined || !dueAnItem(due) || occurrence === undefined) return false
 
     const id = randomUUID()
     rows.set(id, key)
@@ -283,15 +285,18 @@ export function prober({ log, settings, role, seats, credentialOf, out, clock = 
 
   const watch = (probes: () => readonly string[], seat?: string): RunWatch => {
     const stop = async (): Promise<Condition | undefined> => {
-      const open = await openIn(await log.read())
+      const rows = await log.read()
       const own = probes()
       // A condition does not end the run of its own probe item while that run's probe row stands.
-      return open.find(
-        (c) =>
-          c.state !== 'counting' &&
-          (c.scope.kind === 'role' || c.scope.name === seat) &&
-          !(c.probe?.standing ?? []).some((p) => own.includes(p.id)),
-      )
+      const ends = (c: Condition): boolean =>
+        c.state !== 'counting' &&
+        (c.scope.kind === 'role' || c.scope.name === seat) &&
+        !(c.probe?.standing ?? []).some((p) => own.includes(p.id))
+      if (!(await openIn(rows)).some(ends)) return undefined
+      // The hour of a seat probe takes another read of a log. Only the report of a condition that ends the
+      // run needs it, so it is read only once there is one.
+      const probe = await seatProbeAt(rows)
+      return (await openIn(rows, probe === undefined ? {} : { seatProbeAt: probe })).find(ends)
     }
     const during = (ended: (condition: Condition) => void): (() => void) => {
       const over = new AbortController()

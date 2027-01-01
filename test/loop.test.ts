@@ -2217,7 +2217,7 @@ describe('a role a condition stops claims nothing, whichever path the item came 
       exhausted: () => true,
       condition: {
         key: 'role:triage:commands', scope: { kind: 'role', name: 'triage' }, count: 3,
-        first: '2030-01-01T00:00:00.000Z', last: '2030-01-01T00:10:00.000Z', state: 'open',
+        first: '2030-01-01T00:00:00.000Z', last: '2030-01-01T00:10:00.000Z', state: 'open', next: { by: 'check' },
       },
       reason: 'role "triage" is stopped',
     }

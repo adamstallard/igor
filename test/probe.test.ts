@@ -64,6 +64,7 @@ function igor(over: { role?: string; ahead?: number } = {}): Igor {
     settings: CONDITION_DEFAULTS,
     role: over.role ?? 'web',
     seats: () => ['fleet'],
+    seatProbeAt: async () => undefined,
     credentialOf: async () => net.token,
     out: { say: () => {}, warn: (line) => said.push(line) },
     clock: mine,

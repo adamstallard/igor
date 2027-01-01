@@ -332,11 +332,10 @@ contradicts it, and then `design.md` records the measurement.
       stops only on conditions no read clears* and *A handoff caused by a condition and no reading
       is a condition handoff*. The pool-order tests in `test/budget.test.ts` ('pool order is the
       allocation mechanism' and the tests #143's task 7.8 names) are rewritten against ranking
-- [ ] 5.5 Where no seat of a role can be read, its handoff says that the return is not known, as *A
-      budget handoff with no return to state says so* (#143) requires. `unspendable` in
-      `src/handoff.ts` leaves out that the return is not known in two cases: where the usage of
-      every seat could not be read, and where seats are passed over for different reasons and none
-      has a return time. Test the scenario *An unreadable seat due a probe gives a budget handoff
+- [x] 5.5 Where no seat of a role has a return time to give, its handoff says that the return is not
+      known, as *A budget handoff with no return to state says so* (#143) requires. Make
+      `unspendable` in `src/handoff.ts` say it where the usage of every seat could not be read, and
+      where seats were passed over for different reasons. Test the scenario *An unreadable seat due a probe gives a budget handoff
       with no hour*
 
 ## 6. Moving `adamstallard/igor-lore`'s seat
