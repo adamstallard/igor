@@ -23,7 +23,7 @@ revert it finds.
       ```
       Resolving the conflict in acme/web#12 would undo some of what `main` did, so nothing was published.
 
-      Should the Igor undo what `main` did to these paths? If only to some, say which.
+      Should the Igor undo what `main` did to these paths? Each would then be as the pull request's branch has it, or gone if the branch has nothing there. If only to some, say which.
 
       - `src/config.ts`: `main` deleted it
       - `src/retry.ts`: `main` changed it
@@ -58,58 +58,62 @@ revert it finds.
       block. Leave out a path to which this run's merge brings no change from the base. For each other
       path, give its current base state: `after` of this run's `BaseChange`, or `deleted` where the
       `BaseChange` has no `after`. Add `(changed since the question)` where it differs from the one in
-      the hidden line. Write each path as a JSON string, with `<` and `>` as in 1.3. Replace `main` with
-      the base branch's name. **Otherwise the wording is fixed:**
+      the hidden line, and `; the branch has nothing there` where the `BaseChange` has no `head`. Write
+      each path as a JSON string, with `<` and `>` as in 1.3. Replace `main` with the base branch's
+      name. **Otherwise the wording is fixed:**
 
       ```
       An earlier run on this conflict was refused, because its resolution would have undone what main did
       to the paths below. The comment marked "handoff" asked a person whether to undo each.
 
-      Where a comment marked "answer" agrees to undo main's change to one of these paths, undo it: make the
-      file exactly what it is on the pull request's branch, without main's change. The list names a copy
-      of that version, or says that the branch has no such file, and then you delete it. Then add the path
-      to the declaration file named above, with the version listed here. This goes before the rules
-      against reverting a side wholesale and touching files the merge did not conflict on. Where the list
-      says "no copy", leave that path as it is, don't declare it, and say at the end that you couldn't
-      undo it.
+      Where a comment marked "answer" agrees to undo main's change to one of these paths, add the path to
+      the declaration file named above, with the id or the word "deleted" that follows it in the list as
+      "discards". The Igor then publishes that path as the pull request's branch has it, whatever you leave
+      there. So don't edit it. Where it is in conflict, leave it that way, whatever the other instructions
+      say about conflicts. Make the rest of your resolution fit the branch's version of it. That version is
+      not in the working tree, so you can't test with it: say at the end what you couldn't test.
 
       An answer covers only the paths it agrees to. Where answers disagree, follow the newest. No answer
       covers a path listed as changed since the question. For a path that no answer covers, this list
-      changes nothing: follow the instructions above.
+      changes nothing: follow the other instructions.
 
       <asked-reverts>
-      - "src/config.ts": deleted; on the branch: /tmp/igor-outbox/before/1
-      - "src/retry.ts": 9f2c4a1 (changed since the question); on the branch: /tmp/igor-outbox/before/2
-      - "src/new.ts": 41d0b7e; on the branch: no file
-      - "vendor/lib": 77ac019; on the branch: no copy
+      - "src/config.ts": deleted
+      - "src/retry.ts": 9f2c4a1 (changed since the question)
+      - "src/new.ts": 41d0b7e; the branch has nothing there
       </asked-reverts>
       ```
 
-- [ ] 2.3 Before the worker starts, write each copy that the list names into the run's outbox, from the
-      blob on the pull request's branch (`head` in `BaseChange`). The worker needs it because the merged
-      tree no longer holds that content, and the prompt tells it not to run git. The merge base's blob
-      (`before`) would be wrong: it would also drop what the pull request itself changed. Number the
-      copies, so that no path becomes a file name. Say `no copy` where either side holds a submodule or a
-      symbolic link, where the branch's file is not UTF-8 text, and where the base deleted an executable
-      file, which would come back without its executable bit. `BaseChange` holds no modes: add both sides'.
-- [ ] 2.4 Correct the comments that this makes false: in `conflictPrompt`, that only conflicted paths are
-      listed; and on `outbox` and `DECLARATION_FILE`, that the directory is empty when the worker gets it
-      and only the worker writes there.
+- [ ] 2.3 Correct the comment in `conflictPrompt` that says the prompt lists only conflicted paths.
 
-## 3. Tests
+## 3. The Igor makes the revert
 
-- [ ] 3.1 Test each scenario of the delta spec. For *A yes about a path the merge did not conflict on*,
+- [ ] 3.1 In `execute`, once the declarations are read and before anything judges what `changes()`
+      returned, drop the entries for each agreed path, and for the file that git put beside it under a
+      made-up name, which `changes()` reports with the path. `resolve` lays its entries over the branch's
+      own tree, so a path with no entry keeps what the branch has there, mode included, or stays absent.
+- [ ] 3.2 For *An agreed path that rules out another*, look for entries under an agreed path that the
+      branch has, and for an entry that such a path lies under. Drop the ones the base added, so that
+      `undone()` reports their loss. If the worker added one, publish nothing and hand off.
+- [ ] 3.3 Name each agreed path in `reverts`, the result's list of declared reverts, also where `undone()` does not report it, as for a file in
+      conflict that both sides changed.
+
+## 4. Tests
+
+- [ ] 4.1 Test each scenario of the delta spec. For *A yes about a path the merge did not conflict on*,
       check that the worker's prompt holds the path and its base state. For *Someone who can't answer
-      says yes*, check that the prompts with and without the comment differ only in that comment. Also
-      check that a path holding `@` and `&#64;` is read back exactly from a posted handoff, since
+      says yes*, check that the prompts with and without the comment differ only in that comment. For
+      *The branch's version is put back*, use a text file, a binary file, an executable file, a
+      symbolic link, a submodule and a file the branch renamed, each edited by the worker. Also check
+      that a path holding `@` and `&#64;` is read back exactly from a posted handoff, since
       `notifyingNobody` alters both.
 
-## 4. Documentation
+## 5. Documentation
 
-- [ ] 4.1 In `docs/architecture.md` §6.7.2b, add that the handoff asks about the refused paths, and that
-      a marked answer reaches the next worker, which still has to declare the revert. In §6.4, add a
-      refused revert to the kinds of stop after which nobody has to fix the Igor.
-- [ ] 4.2 In the archived `design.md` of `guard-silent-reverts`, add a sentence naming *A person can
+- [ ] 5.1 In `docs/architecture.md` §6.7.2b, add that the handoff asks about the refused paths, and that
+      a marked answer reaches the next worker, which declares the revert for the Igor to make. In §6.4,
+      add a refused revert to the kinds of stop after which nobody has to fix the Igor.
+- [ ] 5.2 In the archived `design.md` of `guard-silent-reverts`, add a sentence naming *A person can
       agree to a revert* in two places: §Open, which asks how a person's answer could reach the next
       run, and the section on `<base-versions>`, which says that a revert of an unconflicted path can
       only be refused.

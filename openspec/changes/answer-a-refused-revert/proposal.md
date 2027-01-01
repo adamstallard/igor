@@ -16,7 +16,9 @@ and be refused again.
 ## What Changes
 
 - In `task-execution`, the handoff asks whether to undo the base's change to each file that the refused
-  resolution would revert. The next worker is given those files and told to make and declare each
-  revert that the person agreed to.
+  resolution would revert. The next worker is given those files and told to declare each revert that
+  the person agreed to.
+- The Igor then makes each revert that the worker declared from that list: it publishes the file as the pull request's branch
+  has it, whatever the worker left there.
 - Also in `task-execution`, that handoff mentions the item's assignees and its creator. It leaves out the
   operator, the person who runs the Igor, unless they are one of those.
