@@ -514,7 +514,7 @@ Further answers:
     head after it. Nobody has measured whether it can fetch the head before the push of a
     pull request from a fork. If it never can, every push to such a pull request counts as changing every seat
     file the pull request changes, and *A push that leaves the seat files alone mentions nobody* fails for
-    forks. Task 10.9 measures it.
+    forks. Task 10.9a measures it.
   - Several SHALLs, not listed here, have no scenario.
 
 Pulling the lore checkout is specified by the open change `lore-pull` (#208, for #176), which

@@ -1038,20 +1038,28 @@ leaks.
       it ran at 351 files, and at 3,101 files missed a seat file sorting after the first 3,000.
       `design.md`, *The lender hears about a change to their seat file*, records it. The workflow
       has no such filter (decision 46)
-- [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
-      an ordinary small pull request that changes a seat file, from a fork, then push a second
-      commit that changes the file again. Confirm both the opening and the push mention the
-      seat's owner. Push a third commit that leaves the file alone, and confirm that it mentions nobody: if the
-      workflow cannot fetch the earlier head of a fork's pull request, it counts that push as changing the file. Then, on a pull request from a branch of the scratch repository, have
-      another workflow push a change to the seat file with its `GITHUB_TOKEN`, and confirm that no run starts (*A push made with a workflow's token mentions
-      nobody*). Check three more things there, each of which would let a change pass unmentioned if
-      GitHub behaves otherwise: that a run starts for a pull request and a push whose head commit's
-      message holds `[skip ci]`; that a run starts, with `github.event.changes.base` set, when
-      GitHub itself retargets a pull request because its base branch was deleted; and that
-      `github.event.pull_request.base.sha` is the base branch's newest commit when a pull request is
-      reopened after that branch moved, since against an older commit a pull request that undoes the
-      base branch's newer change to a seat file shows no change. Record each result in `design.md`, *The lender hears about a
-      change to their seat file*. Open: it needs a scratch repository and a fork of it on GitHub
+- [x] 10.9 Install the shipped `seat-notice.yml` in a scratch repository and see what it does for pull
+      requests from that repository's own branches. Cover these events: opening a pull request that
+      changes a seat file; a push that changes the file again, a push that leaves it alone and a push that
+      puts it back; a push by another workflow with its `GITHUB_TOKEN`; an opening and a push whose head
+      commit's message holds `[skip ci]`; a push that merges the base branch; and reopening a pull
+      request after its base branch moved. Some results come from a copy of the script that writes its
+      comment to the log. Measured 2026-12-31: `design.md`, *What the workflow did on GitHub*, has
+      the results
+- [ ] 10.9a Before the template ships, run `seat-notice.yml` on a pull request from a fork that changes a
+      seat file. Push a second commit that changes the file again, and confirm that both the opening and the
+      push mention the seat's owner. Push a third that leaves the file alone, and confirm that it mentions
+      nobody: if the workflow cannot fetch the earlier head of a fork's pull request, it counts that push as
+      changing the file. Record the results in `design.md`, *What the workflow did on GitHub*. Open: it
+      needs a fork of a scratch repository
+- [ ] 10.9b Before the template ships, confirm that a run starts, with `github.event.changes.base` set,
+      when GitHub itself retargets a pull request because its base branch was merged and deleted. Record
+      the result in `design.md`, *What the workflow did on GitHub*. Open: deleting the branch with git or
+      the REST API closes the pull request instead. What is left to try is the *Delete branch* button on
+      the merged pull request's page, or the repository setting that deletes merged branches
+- [ ] 10.9c Before the template ships, make the workflow notice a change that
+      `github.event.pull_request.base.sha` hides because it is an old commit of the base
+      branch. Open: it waits for a decision on the last of `design.md`'s *Open Questions*
 
 ## 11. Matching condition-backoff (#101)
 

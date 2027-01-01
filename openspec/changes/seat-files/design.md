@@ -571,7 +571,7 @@ Both choices err toward an extra mention: comparing with several commits can cou
 copies differ only between those commits. So does a push whose earlier head cannot be fetched, as
 after some force-pushes: it counts as changing every seat file the pull request changes.
 
-**Three kinds of change still pass without a mention:**
+**In four situations, a change still passes without a mention:**
 
 - **The base branch takes in a commit that the pull request starts from.** Bob's pull request changes
   `seats/bob.yaml`. A second pull request starts from Bob's commit and puts the old copy back, so it
@@ -591,6 +591,63 @@ after some force-pushes: it counts as changing every seat file the pull request 
   repository can do it on purpose: their pull request adds a workflow that pushes the seat-file
   change to that same pull request. A person still has to merge that pull request, and the operator
   guide has them tell the lender first.
+- **GitHub gives the run an old commit of the base branch, and the change shows only against a newer
+  one.** The next section has two runs that mentioned nobody for this reason, and *Open Questions* has
+  the proposed fix.
+
+### What the workflow did on GitHub
+
+Measured 2026-12-31 (task 10.9) in the private repository `adamstallard/igor-throwaway-tests`, with the
+shipped `seat-notice.yml` on its default branch. All pull requests came from branches of that repository,
+none from a fork. The test seat's `owner` was `adamstallard`.
+
+**Posted comments:** the workflow skips an owner only for what they do to a pull request they opened. So
+the App `igor-generalist` opened the pull request in this table, and `adamstallard` pushed to it.
+
+| Event | Run | Comment |
+|---|---|---|
+| opened, changing the seat file | 53077800403 | mentions `@adamstallard` |
+| a push that changes the file again | 53077886714 | a second one, the same |
+| a push that leaves the file alone | 53077924572 | none |
+| a push that puts the file back as the base branch has it | 53077962544 | none, since the pull request no longer changes the file |
+
+**Results read from a log:** `adamstallard` opened every other pull request, so the shipped workflow
+skipped the owner and posted nothing. A temporary workflow beside it ran the same script with the author
+left blank, and wrote the comment to its log instead of posting it. Run ids in the *Run* column and below
+the table are the temporary workflow's. The `[skip ci]` rows check that nobody can use that marker, which
+stops GitHub starting a run for some triggers, to hide a change from the owner.
+
+| Event | Run | Result |
+|---|---|---|
+| opened with `[skip ci]` in the head commit's message | 53077974847 | a run starts, and mentions the owner |
+| a push whose head commit's message holds `[skip ci]` | 53078087092 | a run starts, and mentions the owner |
+| a push by another workflow (run 53078224374) with its `GITHUB_TOKEN` | none | no run starts |
+| a person's push to that pull request afterwards, changing the file | 53078340921 | mentions the owner |
+| a push that merges the base branch, where only the base branch had changed the file | 53078099369 | mentions nobody |
+| a person changes the pull request's base branch | 53078631913 | a run starts, with `github.event.changes.base` set and the new base branch's newest commit in `github.event.pull_request.base.sha`; it mentions nobody, since the pull request doesn't change the file against that branch |
+
+**Deleting a base branch closed the pull request and started no run.** This was tried on two pull
+requests, each time just after the base branch had been merged into the default branch: one base branch
+was deleted with `git push --delete`, the other through the REST API. GitHub retargeted neither pull
+request, so a run for a retarget that GitHub itself makes is not measured (task 10.9b).
+
+**`github.event.pull_request.base.sha` can be older than the base branch's newest commit.** It was the
+newest commit when a pull request was opened and when a push had just merged the base branch. It was an
+older one each time a pull request was reopened after the base branch had moved (runs 53078143642,
+53078249596 and 53078442646), and on two pushes made after the base branch had moved that did not merge
+it (53078340921 and 53078555408).
+
+**Two of those runs mentioned nobody where the owner should have been mentioned.** Each pull request
+started from a commit that changed the seat file, and the base branch then merged that commit:
+
+- **Reopening** (53078442646): the pull request had put the old copy back before the merge, and was
+  closed and reopened after it.
+- **A push** (53078555408): the push put the old copy back 30 seconds after the merge.
+
+Compared with the base branch's newest commit, both pull requests undo the change that the merge brought
+in. Compared with the older commit GitHub gave, which still has the old copy, neither changes the file.
+The shipped workflow misses them too: its runs for the same two events (53078442665 and 53078555424) were
+given the same older commits.
 
 ### Keeping the notice workflow safe
 
@@ -753,16 +810,31 @@ because it is cheap to reverse.
 
 ## Open Questions
 
-Both questions are about GitHub and wait for a measurement in a scratch repository and a fork of it,
-not for a decision.
+The first three wait for a measurement on GitHub, and the last for a decision.
 
 - **Can a branch of a fork start at a commit that only the lore repository has?** Task 7.5a measures
   it. Until then `igor seat add` updates a fork that lacks the newest commit. If the branch can, the
   update is removed, with its scenario *The fork cannot be updated*.
-- **Does a seat-notice run start, with the right base, in the three cases task 10.9 lists?** They are
-  a head commit marked `[skip ci]`, a pull request that GitHub itself retargets, and one reopened
-  after its base moved. If one fails, *A seat-file notice is posted on each event that changes the
-  file* is corrected before the template ships.
+- **Does the seat-notice workflow work on a pull request from a fork?** Task 10.9a measures it. If it
+  cannot fetch the head before a push, that push counts as changing every seat file the pull request
+  changes, which mentions an owner too often but never too seldom. If a fork's pull request starts no
+  run, or its run cannot comment, *A pull request that changes a seat file mentions that seat's owner*
+  is corrected before the template ships.
+- **Does a seat-notice run start when GitHub itself retargets a pull request?** Task 10.9b measures it.
+  If none starts, *A seat-file notice is posted on each event that changes the file* is corrected before
+  the template ships.
+- **Should the workflow compare with the base branch's newest commit as well as with
+  `github.event.pull_request.base.sha`?** The commit in `base.sha` can be out of date. Two measured runs
+  therefore mentioned nobody (*What the workflow did on GitHub*), which breaks two requirements: *A push
+  changes a seat file only where the pull request does* and *A seat-file notice is posted on each event
+  that changes the file*. Proposed: the workflow also fetches the base branch by its name,
+  `github.event.pull_request.base.ref`, and counts a seat file as changed where either commit shows
+  it. Run by hand in git against the base branch's newest commit, the workflow's comparison shows the
+  change in both pull requests. The newest commit alone is not enough. Once the pull request is merged
+  with a merge commit, that commit contains the pull request's head, so a failed run that someone
+  reruns after the merge would find no change and mention nobody. *A push changes a seat file only
+  where the pull request does* would then also have to count a change that only `base.sha` shows.
+  Settle this before the template ships (task 10.9c).
 
 ## Reasoning the requirements do not carry
 
