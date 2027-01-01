@@ -14,6 +14,13 @@ condition. `igor budget` and `igor conditions` SHALL say the same of what clears
 - **THEN** `bob`'s line names `seat:bob:credential`, says that it stops the seat, and says what
   clears it
 
+#### Scenario: A condition whose probe is due is named as not stopping its seat
+
+- **WHEN** `seat:bob:credential` is open, its cooldown has passed and its probe is due, and an
+  operator runs `igor budget`
+- **THEN** `bob`'s line names `seat:bob:credential`, says that it does not stop
+  the seat now, since the seat has to take the probe, and says what clears it
+
 #### Scenario: A seat Igor cannot decrypt says that a read clears its condition
 
 - **WHEN** `seat:bob:decrypt` is open, and an operator runs `igor budget`

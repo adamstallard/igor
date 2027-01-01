@@ -17,9 +17,8 @@ run` uses for the role, as *On GitHub, every call an Igor makes acts as its App*
 
 #### Scenario: With a role the command acts as the role's App
 
-- **WHEN** `igor conditions backend` is run on the host of `backend`'s Igor by the user its
-  service runs as, who has no stored `gh` login, while `GH_TOKEN` is set in the command's
-  environment
+- **WHEN** a user with no stored `gh` login runs `igor conditions backend` on the host of
+  `backend`'s Igor, with that Igor's App credentials and a `GH_TOKEN` in the command's environment
 - **THEN** each request the command makes to GitHub to read either log authenticates as
   the App installation of the role `backend`, with the App credentials `igor run` uses for
   `backend` on that host

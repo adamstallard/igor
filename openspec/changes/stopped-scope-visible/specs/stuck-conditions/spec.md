@@ -136,9 +136,9 @@ mint it a token.
 
 ### Requirement: The shipped systemd unit restarts a crash and leaves a refusal down
 
-The systemd unit this repository ships SHALL set `Restart=on-failure`, `RestartSec=30s`, and
+The systemd unit this repository ships SHALL set `Restart=on-failure`, `RestartSec=60s`, and
 `RestartPreventExitStatus=78` naming no other status, so that systemd restarts a crash or an exit
-1 after 30 seconds, leaves a refusal down with the unit failed, and leaves a clean exit down with
+1 after 60 seconds, leaves a refusal down with the unit failed, and leaves a clean exit down with
 the unit inactive.
 
 #### Scenario: systemd does not restart a refusal
@@ -151,7 +151,7 @@ the unit inactive.
 
 - **WHEN** `igor serve`, run by the shipped unit, exits with status 1 at each start because GitHub
   refuses the App's credential
-- **THEN** systemd starts it again 30 seconds after each exit, and its start-rate limit does not
+- **THEN** systemd starts it again 60 seconds after each exit, and its start-rate limit does not
   stop the unit
 
 #### Scenario: A clean exit is not restarted
@@ -163,14 +163,14 @@ the unit inactive.
 
 The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
 Igor's service. A *failed start* is an exit that a start check makes, with status 78 or 1. Where
-`IGOR_REFUSAL_WAIT` is `1`, a failed start SHALL log its reason and then wait 30 seconds before it
+`IGOR_REFUSAL_WAIT` is `1`, a failed start SHALL log its reason and then wait 60 seconds before it
 exits. An exit on an uncaught error SHALL NOT wait.
 
 #### Scenario: Compose retries a refusal slowly
 
 - **WHEN** `igor serve`, run by the shipped compose file, refuses to start each time compose
   starts it
-- **THEN** each attempt, the first and every later one, logs its reason and waits 30 seconds
+- **THEN** each attempt, the first and every later one, logs its reason and waits 60 seconds
   before it exits with status 78
 - **AND** compose restarts it after each exit, and `docker compose logs` holds every attempt's
   reason
@@ -179,7 +179,7 @@ exits. An exit on an uncaught error SHALL NOT wait.
 
 - **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at each start
   because GitHub refuses the App's credential
-- **THEN** each attempt waits 30 seconds before it exits with status 1
+- **THEN** each attempt waits 60 seconds before it exits with status 1
 
 #### Scenario: Under the shipped unit a refusal exits without waiting
 
@@ -203,7 +203,7 @@ status.
 
 - **WHEN** a container under the shipped compose file is waiting after a refusal, and an operator
   runs `docker compose stop`
-- **THEN** the process exits at once, without waiting out the 30 seconds, and its exit status is
+- **THEN** the process exits at once, without waiting out the 60 seconds, and its exit status is
   the one a running `igor serve` ends with when the same command stops it, not 78
 
 ### Requirement: Every open condition is listed, role given or not
@@ -222,9 +222,9 @@ conditions` acts as a role's App only when given the role* says.
 
 #### Scenario: Given a role, the command still lists every role's conditions
 
-- **WHEN** one condition stops the role `backend` and another stops a second role, and `igor
-  conditions backend` is run on the host of `backend`'s Igor by the user its service runs as,
-  who has no `gh` login
+- **WHEN** one condition stops the role `backend` and another stops a second role, and a user with
+  no `gh` login runs `igor conditions backend` on the host of `backend`'s Igor, with that Igor's App
+  credentials in the command's environment
 - **THEN** the command lists both conditions
 
 ### Requirement: The listing holds a refused credential this machine lacks
@@ -240,6 +240,26 @@ the condition and say which of the two it is.
 - **THEN** the listing holds the condition, and says either that this machine could not check the
   credential, or that it resolves a credential other than the refused one, and that the condition
   is closed for an Igor that uses this other credential
+
+### Requirement: The cycle report and the budget follow the credential this machine resolves
+
+A condition on a seat's refused credential is closed for an Igor that uses another credential for the
+seat. The cycle report and budget reporting SHALL leave it out where the machine resolves a
+different credential. Where the machine cannot read the
+seat's token, they SHALL name the condition and say that this machine could not check the credential.
+
+#### Scenario: A refused credential this machine cannot read is still named
+
+- **WHEN** `seat:bob:credential` is open, and the machine that runs `igor serve` and `igor budget`
+  cannot read `bob`'s token
+- **THEN** the cycle report and `bob`'s line in `igor budget` each name `seat:bob:credential` and
+  say that this machine could not check the credential
+
+#### Scenario: A refused credential this machine has replaced is left out
+
+- **WHEN** `seat:bob:credential` is open, and the machine that runs `igor serve` and `igor budget`
+  resolves for `bob` a credential other than the refused one
+- **THEN** neither the cycle report nor `igor budget` names `seat:bob:credential`
 
 ### Requirement: The reports of open conditions share one read
 
@@ -282,6 +302,13 @@ defines the condition's kind says.
   clears it
 - **AND** it shows no probe time
 
+#### Scenario: A condition that stops nothing says so
+
+- **WHEN** `seats:filename` is open, a read-cleared condition under #171's *A malformed seat file's
+  condition quotes nothing from it*
+- **THEN** the listing says that the condition stops no role and keeps no seat out of use, and that
+  a lore read that finds a seat id in the name of every seat file clears it
+
 #### Scenario: A condition that a probe item clears says so
 
 - **WHEN** the condition `role:dev:commands`, which stops the role `dev`, is open because the
@@ -293,13 +320,6 @@ defines the condition's kind says.
 
 - **WHEN** a condition on the Igor's refused GitHub App credential is open
 - **THEN** the listing shows no probe time, and says a token minted again clears it
-
-#### Scenario: A sudoers condition says a passing check clears it
-
-- **WHEN** the condition `instance:dev@host-a:sudoers` is open, of the kind #175 adds for the role
-  `dev` on the host `host-a`
-- **THEN** the listing shows its count and no probe time, and says a passing check at the start
-  of a cycle on `host-a` clears it
 
 ### Requirement: The listing shows a probe's time as when its cooldown passes
 
@@ -322,3 +342,15 @@ starts.
   machine resolves the credential that was refused
 - **THEN** the listing shows the same count of refusals and the same time of its next test that
   budget reporting prints for it
+
+### Requirement: The listing says when it cannot tell a next test's time
+
+The time of a seat's next test depends on the usage readings in the capacity log. Where `igor conditions` cannot read that
+log, the listing SHALL hold the seat's refused-credential condition, and SHALL say that it could not
+tell the time of its next test.
+
+#### Scenario: A capacity log that cannot be read leaves the time unknown
+
+- **WHEN** a seat's refused-credential condition is open, and `igor conditions` can read the
+  execution log but not the capacity log
+- **THEN** the listing holds the condition, and says that it could not tell the time of its next test

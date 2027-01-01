@@ -10,4 +10,4 @@ empty queue to anyone who does not read the execution log.
   condition, and a seat's line in `igor budget` names each condition on it and says what clears it.
   A start that fails a check on its setup exits with status 78. After that exit the shipped systemd
   unit stays down; after a crash it restarts. The shipped compose file restarts every exit, so under
-  it a start that fails waits 30 seconds before it exits.
+  it a start that fails waits 60 seconds before it exits.
