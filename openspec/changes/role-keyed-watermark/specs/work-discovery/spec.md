@@ -3,11 +3,10 @@
 ### Requirement: Watermarks reduce reconsideration without governing it
 
 Discovery SHALL keep a watermark per role and source, for efficiency only, so seen items are not
-reconsidered forever. A cycle that could not act, such as a preview, SHALL NOT advance it. One that
-acted moves it past skipped items, but SHALL NOT pass an item triage chose and the cycle did not
-take because: budget, worker slots or seats ran out; a condition (a recurring Igor configuration
-fault) stopped the cycle; or the claim got no answer. A claim the tracker
-refused SHALL count as taken.
+reconsidered forever. A cycle that decided nothing, such as a preview, SHALL NOT advance it. One that
+acted moves it past skipped items, but SHALL NOT pass an item triage chose to work and the cycle did
+not take: budget ran out, a condition (an Igor configuration fault recurring on every item) stopped
+it, or its claim got no answer. An item whose claim the tracker refused SHALL count as taken.
 
 #### Scenario: Seen items not re-triaged
 
@@ -27,8 +26,8 @@ refused SHALL count as taken.
 
 #### Scenario: An item chosen and never taken is seen again
 
-- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran out
-  or a condition stopped the cycle
+- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran
+  out or a condition stopped its scope
 - **THEN** the next cycle reconsiders the second
 
 #### Scenario: An item whose claim got no answer is seen again
@@ -41,85 +40,133 @@ refused SHALL count as taken.
 
 - **WHEN** a cycle decides to work an item and the tracker answers its claim with a refusal: it
   rejects the request, or accepts it and the claim is not on the item when read back
-- **THEN** the watermark advances past that item as past one the cycle took, since a retry would
-  be refused the same way until the item or the Igor's permission changed
-
-#### Scenario: An item left for want of a slot or seat is seen again
-
-- **WHEN** a cycle decides to work three items and has two free worker slots
-- **THEN** it claims two, and the next cycle reconsiders the third
+- **THEN** the watermark advances past that item as past one the cycle took, since a retry would be
+  refused the same way until the item or the Igor's permission changed
 
 #### Scenario: An item a role's lane skipped is passed
 
-- **WHEN** a cycle that acted skips an item because the role's lane rejects it
-- **THEN** the watermark advances past that item
+- **WHEN** a cycle that acted skips an item because the role's lane rejects it, and no other item holds
+  back the watermark of the source that item came from
+- **THEN** the watermark advances past the skipped item
+
+### Requirement: Losing the carried record loses its candidates
+
+Losing a role's discovery file, or renaming the role, SHALL cost no more than repeated triage and, for
+an untriaged or untaken item last updated before a first run's look-back window, a wait until the item
+changes. This is an exception to *State is a cache and correctness never depends on it*, *A candidate
+left untriaged is not a candidate triage decided about* and *Watermarks reduce reconsideration without
+governing it*.
+
+#### Scenario: All discovery state is lost
+
+- **WHEN** the marks and the carried candidates are deleted from the state branch, and a carried item
+  was last updated too long ago for *A first run does not face the whole backlog* to consider it
+- **THEN** that candidate is not offered to triage again until its item changes
+
+#### Scenario: A renamed role had left an old item untriaged
+
+- **WHEN** a role's cycle leaves an item untriaged for want of a seat, the role is then renamed, and the
+  item was last updated before the look-back window
+- **THEN** the renamed role's cycles do not offer the item to triage until it changes, except a cycle
+  run with `--since` reaching back to the item's last update
 
 ## ADDED Requirements
 
 ### Requirement: A role's watermark is its own
 
-A watermark SHALL be identified by the role's name and the source, never by a seat that pays for the
-role's model calls, nor by when the process started. A role with no watermark of its own for a
-source SHALL be on its first run there, which *A first run does not face the whole backlog* bounds,
-even where another role has a watermark for that source.
+A watermark SHALL belong to one source and to one role, known by its name. A role with no watermark
+of its own for a source SHALL be on its first run there, which *A first run does not face the whole
+backlog* bounds, even where another role has a watermark for that source.
 
 #### Scenario: One role's lane rejection does not hide the item from another
 
-- **WHEN** two roles poll the same source and differ only by lane, and the narrower role's lane
-  rejects an item
-- **THEN** the other role still finds that item fresh on its next cycle
-- **AND** nothing about the item has to change for it to be found
+- **WHEN** two roles poll the same source and differ only by lane, and the narrower role's lane rejects
+  an item that the other role's watermark has not passed
+- **THEN** the other role's next cycle still considers that item, though nothing about it has changed
 
 #### Scenario: A role added later does not inherit what it never considered
 
-- **WHEN** a second role is configured against a source an existing role has been polling
-- **THEN** the new role's cycle is a first run, bounded by the look-back window, rather than one
-  that considers only items newer than the existing role's mark
+- **WHEN** a second role is configured with a source that an existing role has been polling
+- **THEN** the new role's first cycle considers every item updated within the look-back window, not
+  only those newer than the existing role's watermark
 
 #### Scenario: A renamed role starts again, and only it
 
-- **WHEN** a role is renamed and its sources are unchanged
-- **THEN** it is a first run for that role, bounded by the look-back window
-- **AND** the marks of every other role polling those sources are unaffected
+- **WHEN** a role is given a name that no role has had, and its sources are unchanged
+- **THEN** its next cycle is a first run
+- **AND** the watermarks of every other role polling those sources are unchanged
 
-#### Scenario: A restarted process continues its mark
+### Requirement: Each role's discovery state is in its own file
 
-- **WHEN** a process running a role restarts
-- **THEN** it continues its role's mark for each source, the one saved before the restart
+The Igor SHALL keep a role's watermarks, and the candidates carried beside them, in one file on the
+state branch, `discovery/<role>.json`, where `<role>` is the role's name. A role's cycles SHALL write
+no other role's file.
 
-#### Scenario: A role's mark does not follow its seat
+#### Scenario: Two roles save at once
 
-- **WHEN** the seats a role's model calls are paid from change
-- **THEN** it reads and advances the same mark for each of its sources as before
+- **WHEN** cycles of the `backend` and `frontend` roles have each read their own file, one saves, and
+  the other then saves
+- **THEN** `discovery/backend.json` and `discovery/frontend.json` each hold the watermarks and carried
+  candidates their own role saved
 
-### Requirement: Each role's watermarks are in a file of its own
+### Requirement: A save applies only its own cycle's changes
 
-The Igor SHALL keep a role's watermarks on the state branch in `discovery/<role>.json`, `<role>`
-being the role's name. A role's cycles SHALL write no other role's file, and SHALL leave in place a
-watermark that nothing configured uses. A cycle that fails to read its role's file, which is not the
-same as finding that there is none, SHALL save no watermark.
+A cycle SHALL save by applying its own changes to what its role's file holds at that moment, because
+another process of the role, such as `igor run` beside `igor serve`, may have saved since the cycle
+began. Its changes, for each source it searched, are the candidates it starts or stops carrying and
+the watermark it reached, even where that is below the stored one because the cycle left an item untaken.
 
-#### Scenario: Two roles save their watermarks at once
+#### Scenario: Two processes of one role save in turn
 
-- **WHEN** cycles of the `backend` and `frontend` roles have each read their own watermarks, one
-  saves, and the other then saves
-- **THEN** `discovery/backend.json` and `discovery/frontend.json` each hold the watermarks their own
-  role saved
+- **WHEN** two processes of one role have both read the role's file, each then starts to carry a
+  different candidate, and the bound on carried candidates leaves room for both
+- **THEN** the file carries both candidates after the two saves
 
-#### Scenario: A renamed role's old file is left alone
+#### Scenario: Another process saves while a save is under way
 
-- **WHEN** a role that has saved watermarks is renamed, and cycles then run under the new name
-- **THEN** the file under the old name is still on the state branch, unchanged
+- **WHEN** a cycle has read the file to save, and before its write lands another process of the role saves,
+  starting to carry a candidate that the cycle did not triage
+- **THEN** the file ends with the cycle's changes, and still carries that candidate unless the bound on
+  carried candidates sheds it
 
-#### Scenario: A watermark for a source the role no longer lists is left alone
+#### Scenario: Other saves land first every time
 
-- **WHEN** a source is removed from a role's configuration, and a later cycle of the role saves its
-  watermarks
+- **WHEN** another process writes the role's file each time a cycle tries to save, until the cycle gives
+  up
+- **THEN** the file holds what the other process wrote, and the cycle reports the failure
+
+#### Scenario: The cycle that saves later had left an item untaken
+
+- **WHEN** two processes of one role triage the same new item; one skips it and saves; and the other,
+  which chose it and ran out of budget before claiming it, saves afterwards
+- **THEN** the stored watermark is below the item, and the role's next cycle considers it again
+
+#### Scenario: A source the role no longer lists keeps its watermark
+
+- **WHEN** a source is removed from a role's configuration, and a later cycle of the role saves
 - **THEN** the role's watermark for that source is still stored, unchanged
 
-#### Scenario: A failed read saves nothing
+### Requirement: A cycle that fails to read its file saves nothing
 
-- **WHEN** a cycle has decided on every item it found, and the code host answers with a server error
-  when the cycle reads the role's file just before saving
-- **THEN** the role's file is unchanged
-- **AND** the role's next cycle considers those items again
+A cycle that fails to read its role's file, when it begins or when it saves, SHALL write nothing to the
+file and report the failure, because its save would drop what it could not read, or replace a watermark
+it never saw. A file that does not exist, or whose content is not valid JSON, SHALL count as empty, not as a
+failed read, since it holds nothing that a cycle could use.
+
+#### Scenario: The read at the start of a cycle fails
+
+- **WHEN** the code host answers with a server error when a cycle first reads the role's file
+- **THEN** the cycle reports the failure, and the file's watermarks and carried candidates are unchanged
+  after it
+
+#### Scenario: The read for a save fails
+
+- **WHEN** a cycle has triaged its items, and the code host answers with a server error when the cycle
+  reads the role's file to save
+- **THEN** the cycle reports the failure, and the file's watermarks and carried candidates are unchanged
+- **AND** the role's next cycle considers the items above those watermarks again
+
+#### Scenario: There is no usable file
+
+- **WHEN** a cycle saves, and the role's file does not exist or its content is not valid JSON
+- **THEN** the save writes a file that holds the cycle's own changes

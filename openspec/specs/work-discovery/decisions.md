@@ -46,3 +46,24 @@
   and makes its changes to the ids the file holds then. If it worked only from the ids it read at its start, a candidate it had decided about
   would stay carried where another process began to carry it meanwhile.
   Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
+- **Rationale: Watermarks reduce reconsideration without governing it.**
+  A role's watermark passes an item its lane rejected, as it passes any item the cycle skipped. If it
+  stayed below such an item, a role whose lane rejects much of what its query returns would triage again,
+  every cycle, each item newer than the oldest rejected one.
+  Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
+- **Rationale: A role's watermark is its own.**
+  The lane runs after discovery. With one watermark for all roles, the first role to run moves it past
+  the items its lane rejects, and no other role is offered them. Having each role use a query of its own
+  instead would not do, because a lane can select by path and GitHub's issue search cannot.
+  Evidence: with one watermark per source, an item that one role's lane skips is never offered to a second role polling that source, found by reading the code, [#104](https://github.com/adamstallard/igor/issues/104)
+  Evidence: GitHub's search qualifiers for issues and pull requests include none for the paths a pull request changes, [GitHub's documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests)
+- **Rationale: Each role's discovery state is in its own file.**
+  The alternative is one file for all roles, with the role's name in each key. Every save would then
+  write every other role's watermarks and carried candidates again, so a fault in one role's save, or
+  damaged content in the file, would cost them all.
+  Evidence: a write through GitHub's contents API sends the file's whole new content, [GitHub's documentation](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+- **Rationale: A cycle that fails to read its file saves nothing.**
+  The alternative is to take a file that could not be read for an empty one. The save would then drop
+  the carried candidates and watermarks of every source that the cycle did not search, such as one whose
+  query failed, and an item dropped that way may wait until something updates it.
+  Evidence: in [a model of the file](model/RoleFile.tla) where a save takes an unread file for an empty one, TLC, the TLA+ model checker, found an item lost after one cycle, measured on 2027-01-01

@@ -344,8 +344,8 @@ and the two are refused together, so the claim lines a preview prints are run wi
 
 Everything an Igor did is on the `igor-state` branch of the lore repository:
 `executions/` for what it worked and what that cost, one `.ndjson` file per UTC day,
-`discovery.json` for the watermarks and the few items below them that are waiting for another triage
-call because one failed (delete it and those items may not be triaged again until they change),
+`discovery/` for how far each role has considered each source (its watermarks), one JSON file per
+role, which also lists the few items waiting for another triage call because their last one failed,
 `transcripts/` for why it did what it did, and
 `refusals/` for the whole envelope behind a limit — one JSON file each, which is what a reset
 phrase can be read off later. Most are seats that ran out; the rest are runs that met a limit
@@ -353,6 +353,9 @@ the provider named in a field of its own and did not stop for it. Each file's `o
 which it was, and `matched` which fields named the limit — `result` alone is the worker's own
 prose, which a crash on an item about rate limits trips too. Readable with `git show`, no
 checkout needed.
+
+If you delete a role's file in `discovery/`, the role starts again with the items updated in the last
+7 days. An older item that was still waiting for triage is then not triaged until it changes.
 
 ## When something is wrong
 

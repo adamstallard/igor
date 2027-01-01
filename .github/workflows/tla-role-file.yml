@@ -1,0 +1,59 @@
+# Runs TLC, the TLA+ model checker, on the model of a role's discovery file in
+# openspec/specs/work-discovery/model/. Each .cfg file there must pass. Each one
+# in negative/ turns a rule off, and TLC must find that an item is then lost: a
+# file that passes means the model does not show that the rule is needed.
+#
+# To move to another tla2tools.jar release, change the version and the checksum
+# together, and check that TLC still exits with 12 for a broken invariant.
+name: TLA+ role file
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/specs/work-discovery/model/**'
+      - '.github/workflows/tla-role-file.yml'
+  pull_request:
+    paths:
+      - 'openspec/specs/work-discovery/model/**'
+      - '.github/workflows/tla-role-file.yml'
+
+permissions:
+  contents: read
+
+env:
+  TLA_TOOLS_VERSION: v1.7.4
+  TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  tlc:
+    name: TLC
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC on the rules as specified
+        working-directory: openspec/specs/work-discovery/model
+        run: |
+          for cfg in *.cfg; do
+            java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers auto \
+              -metadir "$RUNNER_TEMP/states" -config "$cfg" RoleFile.tla
+          done
+      - name: Run TLC on each weakened configuration, expecting a broken invariant
+        working-directory: openspec/specs/work-discovery/model
+        run: |
+          for cfg in negative/*.cfg; do
+            code=0
+            java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 1 \
+              -metadir "$RUNNER_TEMP/negative" -config "$cfg" RoleFile.tla || code=$?
+            [ "$code" -eq 12 ] || { echo "::error::$cfg: TLC exited $code, not 12"; exit 1; }
+          done
