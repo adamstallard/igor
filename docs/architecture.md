@@ -926,6 +926,9 @@ The preview was the one to build first. It also recovers the useful half of shad
 what an Igor would do without it doing anything — as a **development affordance** rather than a
 runtime mode, which is where it belonged.
 
+Feedback over documentation applies to setting up a lore repository too. `igor doctor` checks its
+configuration, its roles and its settings on GitHub, and the README describes it under [Setting up a lore repository](../README.md#setting-up-a-lore-repository).
+
 ### 5.0.4 Work already in flight — **built**
 
 A finished run releases its claim, so the item is open work again and is rediscovered next

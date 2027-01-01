@@ -354,9 +354,16 @@ checkout needed.
 
 ## When something is wrong
 
+`igor doctor` finds the causes in this first table without starting an Igor. It checks every role's
+file, but only one App: that of the role whose environment file it is given. To check a role's App, run
+it on the host that serves the role, as the service user:
+
+```sh
+sudo -u igor sh -c 'set -a; . /etc/igor/<role>.env; cd <lore checkout>; igor doctor'
+```
+
 | symptom | cause |
 |---|---|
-| `seat "x" reads its token from Y, which is not set` | the seat has no token; it is skipped rather than substituted |
 | `role "x" names seat "y", which is not declared` | the role spends a seat or `pool:` no `budget` block declares; every command refuses until the name matches one, since a default would charge the wrong seat |
 | `role "x" names no seat` | seats are declared but this role names none; set `seat:` on it or on a level it inherits from. Omitting it used to fall through to the first pool declared, which may be a person's |
 | `the GitHub App "x" is missing GITHUB_APP_ID …` | `/etc/igor/<role>.env` lacks that variable; the Igor reads its App only from its environment |
@@ -369,6 +376,13 @@ checkout needed.
 | `… through more than one installation` | the role's repositories and its lore repository are on different accounts; one Igor uses one installation |
 | `… lacks Issues write` (or another permission) | grant it in the App's settings, then accept the new permissions on the installation |
 | `the App's installation lacks Workflows write` | reported, not refused; a publish changing `.github/workflows/` fails until it is granted |
+
+`igor doctor` does not judge whether an App *should* hold the permissions it was granted, and it does not
+report what the second table lists:
+
+| symptom | cause |
+|---|---|
+| `seat "x" reads its token from Y, which is not set` | the seat has no token; it is skipped rather than substituted |
 | `taking no new work, GitHub would not mint a token for the App "x"` | the key was deleted or the App uninstalled while it ran; it tries once a cycle and resumes by itself |
 | `the tracker did not record <account> as holding <item>` | the claim label did not stick: read back after it was added, the issue does not carry it |
 | nothing is ever claimed | run `igor run <role> --plan`; the funnel prints where every candidate was dropped |

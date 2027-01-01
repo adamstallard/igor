@@ -141,21 +141,22 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 `README.md`, "Setting up a lore repository": a final step running the command and
-      confirming, at the end of the section as [#112](https://github.com/adamstallard/igor/pull/112)'s
+- [x] 5.1 `README.md`, "Setting up a lore repository": a final step that runs `igor doctor` to
+      confirm the setup, at the end of the section as [#112](https://github.com/adamstallard/igor/pull/112)'s
       `init` rewrote it. Say that confirming a whole setup takes two kinds of run. One is by a
       person with their own `gh` login, which checks everything but the Apps. The other is once per
       role on the host that serves it, as the service user and with that role's environment file: it
       checks the role's App, and that user has no `gh` login, so the repository settings are
       unchecked there. Say to put no App key in the lore repository's Actions secrets, since a
       workflow added to that repository could then act as the App
-- [ ] 5.2 `README.md`, the two manual GitHub steps — branch protection and the Actions actor on
+- [x] 5.2 `README.md`, the two manual GitHub steps — branch protection and the Actions actor on
       the bypass list — point at the command instead of relying on being remembered. The
       warnings stay; what changes is that they end with a way to confirm
-- [ ] 5.3 `docs/deployment.md`, "When something is wrong": name the command on the rows it
-      evaluates, and leave the rows that need human judgement as prose — whether an Igor's App
+- [x] 5.3 `docs/deployment.md`, "When something is wrong": the section has a table
+      of symptoms and their causes. Name `igor doctor` on the rows whose cause it finds, and not on
+      the rows that need human judgement — whether an Igor's App
       *should* hold the permissions it was granted is not a question a command answers
-- [ ] 5.4 `docs/architecture.md` §5.0.3: one sentence that the same principle — feedback rather
-      than documentation — produced a setup check, naming where it is documented. The list of
+- [x] 5.4 `docs/architecture.md` §5.0.3: one sentence that the section's principle, feedback rather
+      than documentation, also produced a setup check, naming where it is documented. The list of
       two stays two, because both of those are about a role's effective behaviour and this is
       about a repository's wiring

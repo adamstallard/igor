@@ -211,8 +211,9 @@ export async function readProtection(repo: string, branch: string): Promise<Prot
     ),
   ])
 
-  // `protected` covers rulesets too, so where it is false there is no protection of either kind. On an account whose plan gives a private repository no
-  // protection, the rules endpoint refuses even an administrator, and the branch is still readable.
+  // `protected` covers rulesets too, so where it is false there is no protection of either kind. On
+  // an account whose plan gives a private repository no protection, the rules endpoint refuses even
+  // an administrator, and the branch is still readable.
   if ('unread' in rules && 'value' in summary && summary.value.protected === false) {
     return { layers: [], unavailable: rules.unread }
   }
