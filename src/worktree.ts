@@ -1,10 +1,11 @@
 import { constants as limits } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { constants, type Stats } from 'node:fs'
-import { access, appendFile, chmod, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { constants, createReadStream, type Stats } from 'node:fs'
+import { access, appendFile, chmod, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { everyPath, type PathList } from './post.js'
 
 /**
@@ -682,6 +683,14 @@ export async function removeTree(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true })
 }
 
+/**
+ * The markers that carry a label — the two ends of a hunk, and diff3's base. Each is followed
+ * by a ref name, so it does not occur in ordinary source, and every file is read for it. Git
+ * writes eight characters, not seven, in a file that each side renamed to another name. Eight `>`
+ * are left out, because they can start a line quoted in a mail.
+ */
+export const CONFLICT_MARKER = /^(?:<{7,8} |\|{7,8} |>{7} )/m
+
 /** One entry of git's index. `stage` is 0, or 1 to 3 for one version of a path in conflict. */
 interface IndexEntry {
   path: Buffer
@@ -996,6 +1005,41 @@ class OwnGit {
   }
 }
 
+/** What is at a path, as `contentsAt` found it. */
+interface Contents {
+  /** A string that differs wherever the kind, a file's bytes or a link's target does. */
+  is: string
+  executable: boolean
+}
+
+/** What is at `name` in `tree`. Undefined where nothing is there or it cannot be read. */
+async function contentsAt(tree: string, name: Buffer): Promise<Contents | undefined> {
+  const at = await lookAt(tree, name)
+  if (typeof at === 'string') return undefined
+  const path = inside(tree, name)
+  try {
+    if (at.isSymbolicLink()) {
+      return { is: `link ${byBytes(await readlink(path, { encoding: 'buffer' }))}`, executable: false }
+    }
+    if (at.isDirectory()) return { is: 'directory', executable: false }
+    if (!at.isFile()) return undefined
+    // Read as a stream, since a file kept out of git by a filter can be larger than one buffer.
+    const hash = createHash('sha256')
+    await pipeline(createReadStream(path), hash)
+    return { is: `file ${hash.digest('hex')}`, executable: (at.mode & 0o100) !== 0 }
+  } catch {
+    return undefined
+  }
+}
+
+/** A path that a merge left in conflict without markers, as the merge left it. */
+interface Unmarked {
+  path: Buffer
+  was: Contents
+  /** Set only where git made up the name in `path`: the path that the conflict is over. */
+  original?: Buffer
+}
+
 /**
  * A `WorkingTree` over a local clone. Exported so `changes()` can be tested against a real
  * repository.
@@ -1003,6 +1047,8 @@ class OwnGit {
 export class ClonedTree implements WorkingTree {
   private released = false
   private cutFrom?: Promise<string>
+  /** Recorded by `merge`, because a worker that stages its edits clears what git knows of a conflict. */
+  private unmarked: Unmarked[] = []
   private received?: Received
   /** Beside the clone rather than inside it, so no path in the repository can name it. */
   readonly outbox: string
@@ -1114,6 +1160,26 @@ export class ClonedTree implements WorkingTree {
         const why = 'a submodule that is not checked out, with files written into its directory'
         stopped.set(byBytes(path), { path, why })
       }
+    }
+
+    for (const { path, was, original } of this.unmarked) {
+      const now = await contentsAt(this.path, path)
+      // A name git made up is never right to publish, so anything there stops the run.
+      // So does a path the worker staged and a sparse checkout then hid, since nothing on disk shows
+      // whether the worker resolved it.
+      const unresolved =
+        git.holdsAlone(path) ||
+        (original !== undefined
+          ? now !== undefined
+          : now?.is === was.is &&
+            now.executable === was.executable &&
+            !(now.is === 'directory' && (await git.isRepository(path))))
+      if (!unresolved) continue
+      const why =
+        original === undefined
+          ? 'its conflict was not resolved'
+          : `a name git made up for one side of the conflict in ${codeSpan(named(original))}, which was not resolved`
+      stopped.set(byBytes(path), { path, why })
     }
 
     // What is at each other path, in the order git reports them: an entry already decided, or the
@@ -1309,10 +1375,64 @@ export class ClonedTree implements WorkingTree {
       conflicts = unmerged.split('\0').filter((p) => p !== '')
       if (conflicts.length === 0) throw error
     }
+    if (conflicts.length > 0) this.unmarked = await this.withoutMarkers(head, broughtIn)
     // Computed after the merge, though it needs only the two commits. Where the merge cannot
     // run at all (unrelated histories), the merge's own error is the one to raise, and
     // `merge-base` run first would fail instead, with an exit code and an empty stderr.
     return { conflicts, head, broughtIn, baseChanges: await this.baseChanges(head, broughtIn) }
+  }
+
+  /**
+   * The paths in conflict that stop the run where the worker leaves them as they are. Git wrote no
+   * markers in them, so nothing in the tree shows whether anyone resolved them. They are:
+   * - a path that both sides have a version of;
+   * - a submodule that at least one side has;
+   * - a path under a name git made up because two things were to have one name, such as a link that
+   *   one side made of a file and the file as the other side edited it.
+   */
+  private async withoutMarkers(head: string, broughtIn: string): Promise<Unmarked[]> {
+    const git = (...args: string[]): Promise<Buffer> => runBytes('git', ['-C', this.path, ...args])
+    const sides = new Map<string, { path: Buffer; stages: Set<string>; submodule?: boolean }>()
+    for (const entry of nulSeparated(await git('ls-files', '-u', '-z'))) {
+      const tab = entry.indexOf('\t')
+      const path = entry.subarray(tab + 1)
+      const at = sides.get(byBytes(path)) ?? { path, stages: new Set() }
+      sides.set(byBytes(path), at)
+      const [mode, , stage] = entry.subarray(0, tab).toString('latin1').split(' ')
+      at.stages.add(stage!)
+      // Stage 1 is the version at the merge base. It can be one that neither side still has.
+      if (mode === SUBMODULE && stage !== '1') at.submodule = true
+    }
+    const madeUp = new RegExp(`^(.+)~(?:HEAD|${broughtIn})(?:_\\d+)?$`, 's')
+    const unmarked: Unmarked[] = []
+    const lastPart = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+    let names: Set<string> | undefined
+    for (const [key, { path, stages, submodule }] of sides) {
+      const was = await contentsAt(this.path, path)
+      if (was === undefined) continue
+      const ending = madeUp.exec(key)
+      const original = ending === null ? undefined : Buffer.from(ending[1]!, 'latin1')
+      // A file's real name can end this way too. Then one of the two commits holds a path with the
+      // same last part. The directory can differ, since git moves files along with a renamed
+      // directory. Where neither commit holds one, git made the name up.
+      if (original !== undefined) {
+        names ??= new Set(
+          (await Promise.all([head, broughtIn].map((commit) => git('ls-tree', '-r', '-z', '--name-only', '--full-tree', commit))))
+            .flatMap(nulSeparated)
+            .map((held) => lastPart(byBytes(held))),
+        )
+        if (!names.has(lastPart(key))) {
+          unmarked.push({ path, was, original })
+          continue
+        }
+      }
+      // A file that one side alone has a version of is on disk as that side has it, and can be left
+      // there. A submodule shows neither side's version: its directory is empty.
+      if (submodule !== true && !(stages.has('2') && stages.has('3'))) continue
+      const marked = was.is.startsWith('file ') && CONFLICT_MARKER.test(await readFile(inside(this.path, path), 'latin1').catch(() => ''))
+      if (!marked) unmarked.push({ path, was })
+    }
+    return unmarked
   }
 
   /**

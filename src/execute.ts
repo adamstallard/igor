@@ -10,6 +10,7 @@ import {
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
 import {
+  CONFLICT_MARKER,
   carried,
   isObject,
   showName,
@@ -310,6 +311,14 @@ export function conflictPrompt(
     'Where a conflicted file has no markers because one side deleted what the other edited, the',
     'copy left on disk is the side that survived the delete — keep it to take that side, or delete',
     'it to take the deletion.',
+    'Other conflicted paths can have no markers. A file that each side renamed is on disk under',
+    'both names: delete the one you do not want, and if you delete the name the base gave it,',
+    'declare that deletion as you would any base change you undo. Resolve any markers in the one you',
+    'keep. If one side turned a file into a link or a directory, git puts the other side\'s version',
+    'beside it under a made-up name such as `a~HEAD`: keep what you want at the original name and',
+    'delete the made-up one. Any other path without markers, such as a binary file, a symbolic link',
+    'or a submodule, is as the merge left it. If you leave such a path as it is, or leave a made-up',
+    'name on disk, nothing is published and a person is asked to resolve it.',
   ].join('\n')
 }
 
@@ -1266,17 +1275,11 @@ export interface ExecuteOptions {
 }
 
 /**
- * The markers that carry a label — the two ends of a hunk, and diff3's base. Each is followed
- * by a ref name, so it does not occur in ordinary source, and every file is read for it.
+ * The markers that are also prose: seven equals signs alone on a line are a heading rule, and eight
+ * `>` can start a line quoted in a mail. So Igor looks for them only in files that git reported
+ * unmerged, where a marker is the likelier reading.
  */
-const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
-
-/**
- * The separator, which is the one marker that is also prose: seven equals signs alone on a
- * line is a heading rule. Read only in files git itself reported unmerged, where it cannot
- * plausibly be anything else.
- */
-const SEPARATOR_MARKER = /^={7}$/m
+const PROSE_MARKER = /^(?:={7}$|>{8} )/m
 
 /**
  * The file a worker writes its revert declarations to, in the run's outbox: a directory outside
@@ -1955,7 +1958,7 @@ export async function execute(
         .filter((f) => {
           if (f.content === undefined) return false
           const text = typeof f.content === 'string' ? f.content : f.content.toString('latin1')
-          return CONFLICT_MARKER.test(text) || (conflicted.has(f.path) && SEPARATOR_MARKER.test(text))
+          return CONFLICT_MARKER.test(text) || (conflicted.has(f.path) && PROSE_MARKER.test(text))
         })
         .map((f) => f.path)
       if (unresolved.length > 0) {

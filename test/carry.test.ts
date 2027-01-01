@@ -104,7 +104,6 @@ describe('a submodule', () => {
     expect(published.map(sent)).toEqual([{ 'both.md': 'both sides\n', sub: `submodule at ${second}` }])
   })
 
-  // @scenario task-execution: A resolution that reverts the base is refused
   it('that the resolution puts back where the base moved it from is refused', async () => {
     const { published, last } = await run(moved(), {
       catchUp: true,

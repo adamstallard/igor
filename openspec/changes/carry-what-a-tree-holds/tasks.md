@@ -84,25 +84,34 @@
 - [x] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 with the bytes of the blob
       3.6 describes, never decoded as text
       ([#67](https://github.com/adamstallard/igor/issues/67))
-- [ ] 3.5 `changes()` gives #120's unreadable entry, with the reason, to each path that *A path
-      git cannot store as the tree holds it is unreadable* names. The reasons are: a nested
+- [x] 3.5 `changes()` gives an entry of kind `unreadable`, which
+      [#120](https://github.com/adamstallard/igor/pull/120) added, to each path that the
+      requirement *A path git cannot store as the tree holds it is unreadable* names. The entry
+      says why. The reasons are: a nested
       repository, which it finds before staging and never stages; files in a submodule that is
       not checked out (3.5d); a path git refused to stage; and a conflict left alone (3.5a). A
       changed file whose attributes name a filter gets such an entry too (3.1d). #120's code
-      then does the stop, the handoff, the naming and the record. A path gone from the working
-      tree is a removal, never one of these
-- [ ] 3.5a `merge()` records, for each path git leaves unmerged, whether the index holds a
-      version from both sides (stages 2 and 3), whether the file on disk holds conflict
-      markers, and the bytes or the link target on disk. `changes()` reports a path that had no
-      markers as a conflict left alone in two cases: both sides have a version and the bytes or
-      target are still the same, or git made the name up and the path is still on disk. A name
-      git made up is a path followed by either `~HEAD` or `~<the base commit's id>`, and
-      neither side's commit holds it. The handoff then names the path without the ending too.
-      Record it in `merge()`, because a worker that stages its edits clears the stages. A
-      submodule needs no comparison. If its directory is as the merge left it, which is empty,
-      `git update-index` refuses it, and the handoff gives the unresolved conflict as the
-      reason. If the worker checked it out, the commit it is at is the worker's resolution
-- [ ] 3.5c `conflictPrompt` tells the worker about a conflict without markers (3.5a), after its
+      then stops the run, hands it off naming each path, and lists the paths in the recorded
+      outcome. A path that is gone from the working tree, and that git reports as deleted, is a
+      removal and not unreadable
+- [x] 3.5a `merge()` records each path that it leaves in conflict without markers, with what is on
+      disk there: the kind, the bytes or the link's target, and the executable bit. It records
+      this because a worker that stages its edits clears git's own record of the conflict.
+      `changes()` then reports each of these as a conflict left alone:
+      - a path that both sides have a version of (stages 2 and 3), where what is on disk is still
+        the same;
+      - a submodule that at least one side has a version of, where its directory is still empty.
+        If the worker checked it out, the commit it is at is the worker's resolution;
+      - a path under a name git made up, where anything is still on disk there. The name ends in
+        `~HEAD` or `~<the base commit's id>`, with a number after it where that name was taken.
+        A file's real name can end that way too. So the name counts as made up only where neither
+        side's commit holds a path with the same last part. The directory may differ, since git
+        moves files along with a renamed directory. The handoff gives the name without the
+        ending too
+
+      A path of any of these kinds also counts as left alone where the worker staged it and a
+      sparse checkout then took it off the disk
+- [x] 3.5c `conflictPrompt` tells the worker about a conflict without markers (3.5a), after its
       sentence on a file one side deleted. The text may be reworded so long as it says which
       paths stop the run if left alone, and how to resolve a file under a name git made up:
 
@@ -159,16 +168,16 @@
       and one the worker checked out and moved, carried at the commit the worker moved it to,
       on a first staging and a second, with a filter defined in the submodule's own
       configuration that does not run
-- [ ] 6.4 Four runs, each with a real merge that leaves one path in conflict and a worker that
+- [x] 6.4 Four runs, each with a real merge that leaves one path in conflict and a worker that
       leaves that path alone. The path is a submodule, a symbolic link, a binary file, or a
       text file with the attribute `-merge`. Each run publishes nothing, its handoff names the
       path and says that the conflict was not resolved, and its recorded outcome holds no
       removal of the path
-- [ ] 6.4a A submodule that a merge left unmerged and whose directory the worker deleted: its
+- [x] 6.4a A submodule that a merge left unmerged and whose directory the worker deleted: its
       removal is published
-- [ ] 6.4b A symbolic link and a binary file that a merge left in conflict and the worker
+- [x] 6.4b A symbolic link and a binary file that a merge left in conflict and the worker
       replaced: what the worker wrote is published. A submodule in conflict that the worker
-      checked out: it is carried at that commit. A file that the artifact's branch deleted and
+      checked out: it is carried at the commit the worker checked out. A file that the artifact's branch deleted and
       the base changed, which the worker leaves on disk: that copy is published. A file each
       side renamed to another name, where the worker deletes the copy under the name the branch
       gave it: the copy under the base's name is published
@@ -195,11 +204,12 @@
 - [x] 6.7d A worker writes a new file into the empty directory of a submodule, or moves a tracked
       file there, whose removal is all that git reports: the run publishes nothing, and its
       handoff names the submodule
-- [ ] 6.7e Two real merges, one where a side replaced a file with a link and one where it
+- [x] 6.7e Two real merges, one where a side replaced a file with a link and one where it
       replaced the file with a directory, while the other side edited the file. The worker
       leaves the file under the name git made up, and in a second case edits it there: nothing
-      is published, and the handoff names both paths. The worker deletes that file: the
-      artifact carries the link or the directory
+      is published, and the handoff names the made-up name and the original one. In a third case
+      the worker deletes the file under the made-up name, and the artifact carries the link or
+      the directory
 - [x] 6.7f A worker killed for a limit that left an `index.lock` in the clone: the recorded
       outcome names the paths it changed
 - [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite

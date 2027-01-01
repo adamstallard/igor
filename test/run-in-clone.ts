@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   ArtifactRequest, Candidate, ClaimVerdict, CodeHost, ResolutionRequest, Tracker,
@@ -54,6 +54,33 @@ export function origin(files: Record<string, string>, base?: (dir: string) => vo
     base(dir)
     commit('the base moved')
   }
+  return dir
+}
+
+/**
+ * A repository with a first commit, then one commit on the branch `artifact`, which is the pull
+ * request, and one on `main`. `first`, `ours` and `theirs` change the files for each. This function
+ * stages and commits what they change.
+ */
+export function forked(first: (dir: string) => void, ours: (dir: string) => void, theirs: (dir: string) => void): string {
+  const dir = origin({ 'kept.md': 'kept\n' })
+  const commit = (message: string) => {
+    git(dir, 'commit', '-q', '--allow-empty', '-m', message)
+  }
+  const stage = (side: (dir: string) => void) => {
+    side(dir)
+    for (const path of readdirSync(dir)) if (path !== '.git' && path !== 'sub') git(dir, 'add', '-A', path)
+    git(dir, 'add', '-u', ':!sub')
+  }
+  stage(first)
+  commit('first')
+  git(dir, 'checkout', '-qb', 'artifact')
+  stage(ours)
+  commit('the artifact')
+  git(dir, 'checkout', '-q', '-f', 'main')
+  git(dir, 'clean', '-qfd')
+  stage(theirs)
+  commit('the base')
   return dir
 }
 
