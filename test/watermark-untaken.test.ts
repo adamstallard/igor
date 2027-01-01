@@ -14,6 +14,10 @@ vi.mock('../src/state.js', () => ({
     stored.set(path, value)
     return true
   },
+  writeStateOver: async (_repo: string, path: string, value: unknown) => {
+    stored.set(path, value)
+    return true
+  },
   appendRecord: async () => {},
   readLog: async () => '',
 }))
