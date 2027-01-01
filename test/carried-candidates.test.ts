@@ -505,6 +505,7 @@ describe('a cycle that saves no state', () => {
   // @scenario work-discovery: A triage call fails in a preview
   // @scenario work-discovery: A preview skips a carried candidate
   // @scenario work-discovery: A triage call fails in a run that looks back
+  // @scenario work-discovery: A run that looks back skips a carried candidate
   it.each<[string, Answer, Partial<CycleOptions>, number]>([
     ['a preview whose call fails', 'fail', { preview: true }, 0],
     ['a preview that skips the carried candidate', 'skip', { preview: true }, 0],
@@ -648,6 +649,7 @@ describe('the share of triage calls carried candidates take', () => {
     expect((await cycle(found)).asked).toEqual([...left, 13])
   })
 
+  // @scenario work-discovery: The oldest carried candidates fail every time
   it('reaches each of them in time, though the oldest fail every time', async () => {
     carrying(1, 2, 3)
     const found = one(...[1, 2, 3].map((n) => issue(n, 100 - n)))
