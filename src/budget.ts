@@ -255,12 +255,15 @@ export interface SpendRecord {
   /** Cure keys the run minted. */
   cures?: readonly string[]
   /**
-   * Commands the sandbox refused the run's worker, each with the key that would cure it. The run
-   * met each key named here, even where `cures` is absent: a run whose publish threw records no
-   * `cures`, so that its item is deferred, but keeps its denials.
+   * The cure keys met by a run that threw, as when its pull request could not be opened. They are
+   * not in `cures`, because an item whose run has `cures` is never deferred, and the item of a run
+   * that threw after its worker ran should be.
    */
-  denials?: readonly { cure?: string }[]
-  /** On a run whose `cures` include `seat:<id>:credential`: a full hash of the refused credential. */
+  conditions?: readonly string[]
+  /**
+   * On a run whose `cures` or `conditions` include `seat:<id>:credential`: a full hash of the
+   * refused credential.
+   */
   tokenFingerprint?: string
   /** On a run that started no worker: it observes only the conditions it meets. */
   workerless?: boolean
