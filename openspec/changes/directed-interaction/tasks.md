@@ -379,6 +379,14 @@
       ```
 - [ ] 3.3k Have a run on a condition's probe item that fails on that condition's fault post nothing
       and leave its mention waiting (3.3a). Waits for #228
+- [ ] 3.3l Keep the instruction to run tests out of the answer-only prompt. Pull request #189
+      (`worker-checks-its-change`) adds to `workerSystemPrompt`, right after the list of commands, a
+      text that tells the worker to run those that test or lint the code. This change moves that list
+      into `commandLines`, which `answerSystemPrompt` also uses, so the two conflict there. Whichever
+      merges second resolves it with the text in `workerSystemPrompt` and not in `commandLines`,
+      since a worker that only answers a mention changes nothing
+- [ ] 3.3m In the same pull request as 3.3l, test that the prompt `answerSystemPrompt` returns for a
+      role with `commands` lacks that text
 - [ ] 3.3f (Waits for #228.) Hold an answer-only run to `stuck-conditions`' rules for a run under way, as
       *A claimless run is governed by what it uses* says: reread the log as *A run under
       way rereads the log once per keepalive interval* says, read the log
