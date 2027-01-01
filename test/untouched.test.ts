@@ -214,7 +214,7 @@ describe('a file in conflict that the worker kept', () => {
   const deletedByBase = (attributes: Record<string, string>, text: string) =>
     history(writes({ ...attributes, 'a.txt': text }), writes({ 'a.txt': `mine${text}` }), (dir) => rmSync(join(dir, 'a.txt')))
 
-  // @scenario task-execution: A conflict left as the artifact's branch had it
+  // @scenario task-execution: A file in conflict left as the artifact's branch had it
   it('is published as its branch has it where the worker declares that it undoes the deletion', async () => {
     const from = history(
       writes({ 'a.txt': CRLF }),
@@ -237,7 +237,6 @@ describe('a file in conflict that the worker kept', () => {
     expect(published.map(sent)).toEqual([{ ...TEXT, 'a.txt': { executable: `mine${CRLF}` } }])
   })
 
-  // @scenario task-execution: A conflict left as the artifact's branch had it
   it.each(how)('is a change where git would normalise it, after %s', async (_how, work) => {
     const { changed, last } = await run(deletedByBase(TEXT, CRLF), { catchUp: true, work })
     expect(changed).toEqual(['modified a.txt'])
@@ -254,11 +253,20 @@ describe('a file in conflict that the worker kept', () => {
     for (const [at, text] of changed) all[at - 1] = `${text}\n`
     return all.join('')
   }
+  // @scenario task-execution: A file in conflict left as the artifact's branch had it
   it("shows that the worker kept the pull request's name for a file each side renamed", async () => {
     const renames = (to: string): Side => (dir) => void git(dir, 'mv', 'x.txt', to)
     const from = history(writes({ 'x.txt': lines() }), renames('y.txt'), renames('z.txt'))
-    const { changed } = await run(from, { catchUp: true, work: (dir) => rmSync(join(dir, 'z.txt')) })
+    const { published, changed } = await run(from, {
+      catchUp: true,
+      work: (dir, outbox) => {
+        const discards = git(dir, 'hash-object', 'z.txt').trim()
+        rmSync(join(dir, 'z.txt'))
+        put(outbox, { 'reverts.json': JSON.stringify({ reverts: [{ path: 'z.txt', discards }] }) })
+      },
+    })
     expect(changed).toEqual(['modified y.txt'])
+    expect(published.map(sent)).toEqual([{ 'y.txt': lines() }])
   })
 
   it.each([

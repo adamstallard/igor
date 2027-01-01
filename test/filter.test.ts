@@ -83,7 +83,6 @@ it('stops a run over a filtered file that the worker changed and a sparse checko
 })
 
 describe('a filtered file the worker kept as it was', () => {
-  // @scenario task-execution: A conflict left as the artifact's branch had it
   it('is a change to publish where the base deleted it', async () => {
     const at = (text: string) => (dir: string) => put(dir, { ...COVERED, 'a.f': text })
     const from = forked(at('first\n'), at('ours\n'), (dir) => rmSync(join(dir, 'a.f')))

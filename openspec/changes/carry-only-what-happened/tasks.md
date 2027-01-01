@@ -121,7 +121,7 @@
       order mark, and whose worker leaves the file alone. The test sets the file's modification
       time, which makes git read the file again and so refuse it. The artifact's entry for the
       file holds the base branch's blob. Run it twice, with the claim on the item held and with
-      the claim lost, since a run that lost its claim still publishes its changes as a draft
+      the claim lost, since a run that lost its claim still publishes its resolution
 - [x] 5.10 A test of a run whose worker only makes a file executable, where the file's stored blob
       has CRLF line endings and HEAD holds `* text`: the artifact carries the file as executable,
       with its stored blob. Another whose worker replaces a file with a symbolic link to a file of
@@ -145,8 +145,8 @@
       base branch's copy alone: the artifact's entry holds the base branch's blob
 - [x] 5.15 Tag tests that `carry-what-a-tree-holds` adds, in `test/filter.test.ts`, and add one:
       - *An untouched file that names a filter* on the test of a filtered file left alone
-      - *A conflict left as the artifact's branch had it* on the test of a filtered file that the
-        base deleted
+      - *A file in conflict left as the artifact's branch had it* on the two tests whose worker
+        declares what it undoes: of a file the base deleted, and of a file each side renamed
       - a new test of a worker that takes a filtered file out of the index and adds it to
         `.gitignore`: the path is removed
 - [x] 5.15a A test of a merge in which both sides add a file with the same blob and different

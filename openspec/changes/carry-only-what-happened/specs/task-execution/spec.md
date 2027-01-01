@@ -37,12 +37,13 @@ the run starts in the working tree.
   reading the link as a file fails, and neither the worker nor the merge removed the link
 - **THEN** the artifact does not remove the link's path
 
-#### Scenario: A conflict left as the artifact's branch had it
+#### Scenario: A file in conflict left as the artifact's branch had it
 
-- **WHEN** the base branch deleted a file that the artifact's branch changed, so that the merge
-  leaves the path in conflict, and the worker leaves the file alone and declares, as *A base
-  change is undone only where the resolution says so* asks, that the resolution undoes the
-  deletion
+- **WHEN** a merge leaves a file in conflict, because the base branch deleted a file that the
+  artifact's branch changed, or because each side renamed the file differently; and the worker
+  leaves alone the copy that the artifact's branch has, and declares, as *A base change is undone
+  only where the resolution says so* asks, each base change the resolution undoes: the deletion,
+  or, if the worker removes the copy under the base's new name, the base's addition of that name
 - **THEN** the artifact holds an entry for the file with the blob and mode that its branch already
   has. The entry changes nothing in the published tree. It is an exception to this requirement,
   and shows that the worker kept the file and did not abandon the conflict
