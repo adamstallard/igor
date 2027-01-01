@@ -1991,16 +1991,27 @@ Agreed in principle, not scoped, roughly in dependency order:
 
 ## 9. Testing
 
-### 9.1 `src/cli.ts` is wiring, and its wiring is untested — **decided**
+### 9.1 What tests `src/cli.ts`, and what its reviewer checks — **decided**
 
-Nothing in the test suite drives `src/cli.ts`, and that is accepted (#95). The module calls
-`program.parseAsync()` at its top level, so importing it runs whatever command the process's own
-arguments name, and a configuration error there calls `process.exit(1)`. A module is loaded once
-per process, so a test that imports it runs at most one command, and can exit the test process.
-A subprocess harness would catch wiring and nothing else, at the cost of slow tests and a kind of
-fixture the repository has none of.
+**Each action in `cli.ts` is a few lines that parse, call and print. Anything with a branch in it
+goes in a module and is tested there**, as `src/flags.ts` and `src/staleness.ts` are. **A test
+runs `cli.ts` itself only where a mistake in an action's few lines would be easy to miss or
+costly.** Where it would be neither, no test covers those lines, and the reviewer checks that each
+argument is passed in the right place.
 
-**The rule that keeps the untested part small:** each action in `cli.ts` is a few lines that
-parse, call and print. Anything with a branch in it is extracted into a module and tested there,
-as `src/staleness.ts` and `src/flags.ts` are. What no test catches is an argument passed in the
-wrong place, so a reviewer reads each action's few lines for exactly that.
+For example, when a person hands an Igor an item that another Igor holds, `igor run` posts a
+notice on the item, through a call in `cli.ts`. Without that call the command's output would be
+the same, so `test/run-waiting-notice.test.ts` runs the command and checks for the notice.
+
+Some actions break the rule about branches, `igor run`'s most of all: much of its cycle is written
+in `cli.ts`.
+
+A test can run the file in two ways:
+
+- **Import it with `process.argv` set.** The command runs in the test's own process, so `vi.mock`
+  can replace the modules it calls. A module runs only on its first import, so a test that runs a
+  second command calls `vi.resetModules()` before importing the file again. When an error stops
+  the command, the import throws, and the test has to catch that.
+- **Start it as a process.** The test sees the real output and exit code, but `vi.mock` does not
+  reach the process. Whatever the command contacts has to be replaced from outside, as by a fake
+  `gh` placed first on `PATH`.
