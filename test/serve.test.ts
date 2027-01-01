@@ -94,7 +94,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     claim: async () => true,
     commentsSince: async () => [],
     verifyClaim: async () => opts.verdict ?? { status: 'held' },
-    report: async () => {},
+    report: async () => 'comment-id',
     release: async () => true,
     linkage: () => 'Closes #1',
   }
@@ -648,6 +648,7 @@ describe('items a person hands to this Igor by label', () => {
       },
       report: async (_c: Candidate, m: string) => {
         reported.push(m)
+        return 'comment-id'
       },
     })
     const s = await serve(d, role({ settleSeconds: 3600 }), 'igor-bot', {
@@ -674,6 +675,7 @@ describe('items a person hands to this Igor by label', () => {
       holderSetBy: async () => ({ self: false, by: 'adam', at: ago(120) }),
       report: async (_c: Candidate, m: string) => {
         reported.push(m)
+        return 'comment-id'
       },
     })
     const s = await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1 })
@@ -696,6 +698,7 @@ describe('an item handed over while a pull request is open for it', () => {
       holderSetBy: async () => ({ self: false, by: 'adam', at: ago(120) }),
       report: async (_c: Candidate, m: string) => {
         reported.push(m)
+        return 'comment-id'
       },
     })
     const s = await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1 })
@@ -715,6 +718,7 @@ describe('an item handed over whose own artifact the cycle is catching up', () =
       holderSetBy: async () => ({ self: false, by: 'adam', at: ago(120) }),
       report: async (_c: Candidate, m: string) => {
         reported.push(m)
+        return 'comment-id'
       },
     })
     await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1 })
@@ -735,7 +739,7 @@ describe('a handed-over item whose own pull request the cycle catches up', () =>
       directed: async () => [item],
       holderSetBy: async () => ({ self: false, by: 'adam', at: iso(5) }),
       commentsSince: async (_c: Candidate, since: string) => comments.filter((c) => Date.parse(c.at) >= Date.parse(since)),
-      report: async (_c: Candidate, m: string) => { reported.push(m) },
+      report: async (_c: Candidate, m: string) => { reported.push(m); return 'comment-id' },
     })
     const { events, onEvent } = collect()
     await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1, onEvent })
@@ -756,7 +760,7 @@ describe('a handed-over item whose own pull request the cycle catches up', () =>
       directed: async () => [cur()],
       holderSetBy: async () => ({ self: false, by: 'adam', at: ago(120) }),
       commentsSince: async () => said,
-      report: async (_c: Candidate, m: string) => { reported.push(`cycle${cycle}: ${m.slice(0, 120)}`); said.push({ author: 'igor-bot', at: new Date().toISOString(), body: m }) },
+      report: async (_c: Candidate, m: string) => { reported.push(`cycle${cycle}: ${m.slice(0, 120)}`); said.push({ author: 'igor-bot', at: new Date().toISOString(), body: m }); return 'comment-id' },
       release: async () => { released.push(`cycle${cycle}`); return true },
     })
     await serve(d, role(), 'igor-bot', { ...base, maxCycles: 2 })
@@ -777,7 +781,7 @@ describe('a handed-over item stopped while nothing ran', () => {
       holderSetBy: async () => ({ self: false, by: 'adam', at: ago(120) }),
       commentsSince: async () => [{ author: 'bob', at: ago(60), body: 'stop' }],
       release: async (_c: Candidate, _as: string, how?: { stop?: boolean }) => { released.push(how?.stop === true); return true },
-      report: async (_c: Candidate, m: string) => { reported.push(m) },
+      report: async (_c: Candidate, m: string) => { reported.push(m); return 'comment-id' },
     })
     const s = await serve(d, role(), 'igor-bot', { ...base, maxCycles: 1 })
     expect(s.worked).toBe(0)
@@ -802,7 +806,7 @@ describe('a stop said while the cycle works another item', () => {
       verifyClaim: async (c: Candidate, as: string, since: string) =>
         labelVerdictFrom({ login: as, accountId: 1, holder: 'igor:triage' }, ['igor:triage'], undefined,
           (comments[c.id] ?? []).filter((m) => Date.parse(m.updated_at) >= Date.parse(since)), since, IGORS),
-      report: async (c: Candidate, m: string) => { say(c.id, 'igor-bot', m) },
+      report: async (c: Candidate, m: string) => { say(c.id, 'igor-bot', m); return 'comment-id' },
     })
     const { events, onEvent } = collect()
     // Only the clock is faked, so the loop's own awaits run as they do in production while the
@@ -813,14 +817,14 @@ describe('a stop said while the cycle works another item', () => {
         ...base,
         maxCycles: 1,
         onEvent,
-        // While item 1 is worked, bob stops item 2. The claim on item 2 comes after that, and only
-        // the comments the claim reads can show it the stop.
+        // While item 1 is worked, bob stops item 2. Igor claims item 2 after that, so it must notice
+        // the stop in the comments it reads while claiming.
         worker: async () => {
           if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
             say('github:o/r#2', 'bob', 'stop')
-            // A stop re-read after the claim looks back one second before the claim was made.
-            // Moving the clock 1.5s puts bob's stop out of that reach, so only the claim's own
-            // read of the comments can see it.
+            // After a claim, Igor also rereads comments, but only those posted from one second
+            // before the claim onwards. Moving the clock 1.5s makes bob's stop too old for that
+            // reread, so only the read made while claiming can find it.
             vi.setSystemTime(Date.now() + 1500)
           }
           return { result: 'no change needed', total_cost_usd: 0 }

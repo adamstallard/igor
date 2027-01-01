@@ -21,8 +21,8 @@ const { serve } = await import('../src/serve.js')
 const { planCycle } = await import('../src/loop.js')
 
 /**
- * Counted back from when the suite runs. Discovery looks back a bounded window from now on its
- * first run, so a fixed date would fall outside it and the items would never be read.
+ * When the suite runs. `ago` dates every item back from it, because discovery's first run reads
+ * only items updated within a bounded time before now, and a fixed date would fall outside that.
  */
 const STARTED = Date.now()
 const ago = (minutes: number): string => new Date(STARTED - minutes * 60_000).toISOString()
@@ -46,7 +46,7 @@ function deps(found: Candidate[], claim: (c: Candidate) => Promise<boolean> = as
     holder: 'igor:triage', holderSetBy: async () => undefined, directed: async () => [],
     findLinking: async () => undefined, identity: async () => 'igor-bot', search: async () => found,
     claim, commentsSince: async () => [], verifyClaim: async () => ({ status: 'held' }),
-    report: async () => {}, release: async () => true, linkage: () => 'Closes #1',
+    report: async () => 'comment-id', release: async () => true, linkage: () => 'Closes #1',
   } as unknown as Tracker
   const codeHost: CodeHost = {
     name: 'github',
@@ -69,7 +69,8 @@ describe('an item triaged to proceed and never taken', () => {
     const found = [issue(1, 30), issue(2, 20)]
     const open: Gate = { exhausted: () => false, seat: 'igor-1', reason: 'room' }
     const spent: Gate = { exhausted: () => true, reason: 'the budget ran out mid-cycle' }
-    // Open for triage and for the first item; the budget is gone by the second.
+    // The gate is asked before triage and before each item: open for triage and the first item,
+    // spent by the second item.
     let asked = 0
     const asks: string[][] = []
     const triage = async (cs: readonly Candidate[]) => {
@@ -141,6 +142,35 @@ describe('the mark a long cycle settles', () => {
     await planCycle(deps(found), role, { identity: 'igor-bot', triage, budget: open })
     expect(asks[1]).toEqual(['1'])
   })
+
+  it('passes an item whose claim landed, though the tracker then went down and the withdrawal failed', async () => {
+    // On a real tracker the claim moves the item's `updatedAt`, so a later cycle finds the item
+    // even with the mark past it. These fake items never move, so triage here is asked only once.
+    // A mark held below #1 would make the next cycle triage #1 again.
+    stored.clear()
+    const asks: string[][] = []
+    const triage = async (cs: readonly Candidate[]) => {
+      asks.push(cs.map((c) => c.native))
+      return proceed(cs)
+    }
+    const down = deps([issue(1, 30), issue(2, 20)])
+    const verify = down.tracker.verifyClaim
+    down.tracker.verifyClaim = async (c, ...rest) => {
+      if (c.native === '1') throw new Error('503 from the tracker')
+      return verify(c, ...rest)
+    }
+    down.tracker.report = async (c, m) => {
+      if (c.native === '1' && !m.includes('<!-- igor:claim -->')) throw new Error('503 from the tracker')
+      return 'comment-id'
+    }
+    await serve(down, role, 'igor-bot', {
+      maxCycles: 1, sleep: async () => {}, loreFor: () => '', triage, triageModel: 'unused',
+      gate: async () => open,
+      worker: async () => ({ result: 'no change needed', total_cost_usd: 0 }),
+    })
+    await planCycle(deps([issue(1, 30), issue(2, 20)]), role, { identity: 'igor-bot', triage, budget: open })
+    expect(asks).toEqual([['1', '2']])
+  })
 })
 
 describe('a claim the tracker refuses outright', () => {
@@ -175,8 +205,8 @@ describe('a claim the tracker refuses outright', () => {
   }
 
   it('lets the mark pass an item whose claim the tracker answered and did not record', async () => {
-    // The mark moved past #1, which a retry would only see refused again, so the second cycle
-    // finds nothing fresh and makes no triage call.
+    // A retry of the claim on #1 would only be refused again, so the mark moved past #1. The
+    // second cycle finds nothing fresh and makes no triage call.
     const asks = await afterRefusal(async (c) => c.native !== '1')
     expect(asks).toEqual([['1', '2']])
   })
