@@ -1,8 +1,8 @@
-import { lstat, readdir, rm } from 'node:fs/promises'
+import { lstat, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ABSOLUTE_CEILING_MS } from './execute.js'
-import { OUTBOX_SUFFIX, TREE_PREFIX } from './worktree.js'
+import { OUTBOX_SUFFIX, removeTree, TREE_PREFIX } from './worktree.js'
 import type { Reporter } from './wiring.js'
 
 /**
@@ -95,7 +95,7 @@ export async function sweepAbandonedTrees(out: Reporter, options: SweepOptions =
       // The newest of the three, so a tree whose age is ambiguous looks young and survives.
       const newest = Math.max(stats.birthtimeMs, stats.mtimeMs, stats.ctimeMs)
       if (!sweepable(entry.name, newest, now, olderThanMs)) continue
-      await rm(path, { recursive: true, force: true })
+      await removeTree(path)
       result.removed++
       result.oldestHours = Math.max(result.oldestHours, (now - newest) / 3_600_000)
     } catch (error) {
