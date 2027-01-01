@@ -1375,18 +1375,25 @@ export function undone(
     // The base's change is undone in a different way for each kind of change:
     // - the base deleted the path: undone if anything publishes there, whatever it holds;
     // - the base added it: undone if nothing publishes there;
-    // - the base rewrote it: undone if what publishes is exactly the merge base's content.
-    // Don't compare a deletion against the merge base's content as well. A worker that resolves
-    // a delete/modify conflict by keeping its own edited file, which the conflict prompt
-    // invites, publishes content that matches nothing, and the deletion would be undone silently.
+    // - the base rewrote it: undone if what publishes is exactly the merge base's content;
+    // - the merge, without a conflict, changed head's copy: undone if what publishes is what
+    //   head has.
+    // Where the base deleted the path, don't ask whether what publishes is the merge base's content.
+    // A worker that resolves a delete/modify conflict by keeping its own edited file, which the
+    // conflict prompt invites, publishes content that matches nothing, and the deletion would be
+    // undone silently.
+    const isCopyOf = (side: 'before' | 'head'): boolean => {
+      const blob = change[side]
+      if (own === undefined) return kept === blob && isLink('head') === isLink(side)
+      return blob !== undefined && isObject(own, blob) && (own.link !== undefined) === isLink(side)
+    }
     const restored =
-      change.after === undefined
+      (change.merged === true && isCopyOf('head')) ||
+      (change.after === undefined
         ? own !== undefined || kept !== undefined
         : change.before === undefined
           ? own === undefined && kept === undefined
-          : own !== undefined
-            ? isObject(own, change.before) && (own.link !== undefined) === isLink('before')
-            : kept === change.before && isLink('head') === isLink('before')
+          : isCopyOf('before'))
     if (!restored) continue
     const discards = change.after === undefined ? 'deleted' : change.after
     out.push({
@@ -1764,12 +1771,19 @@ export async function execute(
     }
 
     if (changed.length === 0 || (status === 'held' && changed.every((c) => c.kind === 'unreadable'))) {
-      // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
-      // and the two owe opposite messages. Look for a limit only where no change could be
-      // published: the worker's result can name a limit that the worker then retried past, and
-      // work that reached the tree must be published rather than thrown away over it. A lost
-      // claim with a path Igor could not read goes on to the refusal below, whose message names
-      // the path.
+      // A worker whose account (its seat) hit a usage limit leaves no changes, like one that looked
+      // and found nothing to do. The handoff must say which it was: the first is tried again once the
+      // limit resets. Look for a limit only here, where no change could be published. A worker's
+      // result can name a limit that the worker then retried past, and its work must not be thrown
+      // away over that.
+      //
+      // Where `status` is `lost` and a path could not be read, this is skipped: a refusal below
+      // names the path for whoever took the item.
+      //
+      // Don't skip this check where the run is resolving a conflict. A worker that keeps the
+      // artifact's own files leaves no changes, but so can one that the limit stopped at once: where
+      // one side renamed a file and the other deleted it, git leaves the file on disk as the
+      // artifact has it, with no conflict markers.
       const limit = usageLimit(worker)
       if (limit !== undefined) {
         return {
@@ -1787,22 +1801,11 @@ export async function execute(
       }
     }
 
-    if (changed.length === 0) {
+    // A worker can resolve every conflict by keeping the artifact's own version. Then nothing has
+    // changed, and the merge commit is still owed.
+    const resolvesConflict = merge !== undefined && merge.conflicts.length > 0
+    if (changed.length === 0 && !resolvesConflict) {
       if (artifact !== undefined) {
-        // A conflicted merge leaves its own files staged, so an empty tree here means they
-        // were thrown away — `git merge --abort`, most likely. Calling that already up to
-        // date would report an abandoned conflict as a success.
-        if (merge !== undefined && merge.conflicts.length > 0) {
-          return {
-            outcome: 'failed' as const,
-            changed,
-            refusals,
-            transcript,
-            ...kept,
-            ...cured(),
-            reason: `the conflict on ${artifact.ref} was abandoned rather than resolved, and the tree came back empty`,
-          }
-        }
         // Nothing to bring in: the base landed on the branch between the host's answer and
         // the clone. Routed through "the worker made no changes" this becomes a handoff and a
         // deferral on an artifact that merges perfectly well.
@@ -1912,8 +1915,8 @@ export async function execute(
 
     // Both publishing paths, the new pull request and the resolution, take `files` and `deletions`
     // from this one split, and each deletion goes over the base tree as an entry with no blob.
-    // Both lists cannot come out empty: `carried` drops a deletion only where a file is written
-    // at the same path, and an empty `changed` has already returned above.
+    // Both lists come out empty only for a resolution that changes no file: `carried` drops a
+    // deletion only where a file is written at the same path.
     const { written, removed: deletions } = carried(changed)
     const files = written.map((c): { path: string } & Stored => ({
       path: c.path,
@@ -1934,6 +1937,19 @@ export async function execute(
     // commit carrying the same content leaves the merge base where it was, so the host
     // recomputes the conflict and the artifact goes on reporting that it cannot merge.
     if (artifact !== undefined && merge !== undefined) {
+      if (resolvesConflict && (await tree.mergeAbandoned?.()) === true) {
+        return {
+          outcome: 'failed' as const,
+          changed,
+          refusals,
+          transcript,
+          ...kept,
+          ...cured(),
+          reason:
+            `the worker ran a git command that cancelled the merge of ${artifact.base} into ` +
+            `${artifact.ref} or dropped the commits of ${artifact.ref}, so nothing was published`,
+        }
+      }
       // Refuse to publish any file still holding conflict markers. Read from the content, not from
       // git, because the worker may have staged its edits. A worker that declined the conflict
       // leaves the merge's own staged files in the tree, and without this check the markers

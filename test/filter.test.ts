@@ -83,11 +83,11 @@ it('stops a run over a filtered file that the worker changed and a sparse checko
 })
 
 describe('a filtered file the worker kept as it was', () => {
-  it('is a change to publish where the base deleted it', async () => {
+  it('undoes the deletion where the base deleted it', async () => {
     const at = (text: string) => (dir: string) => put(dir, { ...COVERED, 'a.f': text })
     const from = forked(at('first\n'), at('ours\n'), (dir) => rmSync(join(dir, 'a.f')))
     const { changed, last } = await run(from, { catchUp: true, work: () => {} })
-    expect(changed).toEqual(['modified a.f'])
+    expect(changed).toEqual([])
     expect(last).toContain('would undo what main did to a.f')
   })
 
@@ -112,18 +112,6 @@ describe('a filtered file the worker kept as it was', () => {
       },
     })
     expect(published.map(sent)).toEqual([{ 'both.md': 'both sides\n', 'd/a.f': 'moved\n' }])
-  })
-
-  it('is carried as the base stores it where the worker reset the index', async () => {
-    const from = origin({ ...COVERED, 'both.md': 'first\n', 'a.f': 'a\n' }, (dir) => put(dir, { 'both.md': 'base\n', 'a.f': 'moved\n' }))
-    const { published } = await run(from, {
-      catchUp: true,
-      work: (dir) => {
-        git(dir, 'reset', '-q')
-        put(dir, { 'both.md': 'both sides\n' })
-      },
-    })
-    expect(published.map(sent)).toEqual([{ 'both.md': 'both sides\n', 'a.f': 'moved\n' }])
   })
 
   it('is published with the mode the worker chose where the sides differ in the mode alone', async () => {
@@ -165,6 +153,7 @@ describe('a filtered file the worker left alone', () => {
   const touch = (dir: string, path: string) => utimesSync(join(dir, path), 1, 1)
 
   // @scenario task-execution: A filtered file the worker left alone
+  // @scenario task-execution: An untouched file that names a filter
   it('is no change, though git reports it as one', async () => {
     defined()
     const { published, changed } = await run(origin({ ...COVERED, 'a.f': 'text\n' }), {

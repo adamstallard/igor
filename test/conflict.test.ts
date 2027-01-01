@@ -173,15 +173,15 @@ describe('a conflict', () => {
   // One side removed the submodule, and the other put a file there, which is the file in question.
   // @scenario task-execution: Only one side has a version of the file
   it.each([
-    ['the base', (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub'), (dir: string) => unsub(dir)],
-    ['the pull request', (dir: string) => unsub(dir), (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub')],
-  ])('over a submodule that %s made a file carries that file', async (_who, ours, theirs) => {
+    ['the base', (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub'), (dir: string) => unsub(dir), ['modified sub']],
+    ['the pull request', (dir: string) => unsub(dir), (dir: string) => git(dir, 'rm', '-q', '--cached', 'sub'), []],
+  ])('over a submodule that %s made a file carries that file where the branch lacks it', async (_who, ours, theirs, carried) => {
     const from = forked((dir) => link(dir, 'sub', '1'.repeat(40)), ours, theirs)
     const { changed } = await run(from, {
       catchUp: true,
       work: (dir) => expect(readFileSync(join(dir, 'sub'), 'utf8')).toBe('a file\n'),
     })
-    expect(changed).toEqual([expect.stringMatching(/^(added|modified) sub$/)])
+    expect(changed).toEqual(carried)
   })
 
   it('over a file each side renamed and edited stops the run where only the closing marker is left', async () => {

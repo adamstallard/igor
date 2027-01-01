@@ -1709,27 +1709,44 @@ removal of a path `base_tree` does not hold with `422 GitRPC::BadObjectState`, a
 tree request, so one such entry costs the run everything the worker produced. One batched,
 pathspec-limited `git ls-tree HEAD` answers for all of them, run only where there is a removal to
 check: the cost is local and proportional to the removals in hand, not to the size of the repository.
-It runs with `core.precomposeunicode=false`, because darwin otherwise precomposes the pathspec and a
-name HEAD holds in decomposed form is matched by nothing.
 
 The check is on HEAD rather than on the status flags because no flag answers the question. An index
 column of `A` says the path is the run's own invention, but an intent-to-add path deleted before it
 was committed prints a column of *space*, indistinguishable from a tracked file's unstaged deletion;
-and the unmerged codes whose "ours" side HEAD never held — `DD`, `DU`, `AA`, `AU`, `UA` — are told
-apart from `UD` and `UU`, which it did, only by the tree. Both places a removal is emitted are
-covered: the gone-check and the unmerged branch of the content read's catch.
+and HEAD holds a path in conflict under some of git's codes for one and not under others. So both a
+path that git reports as removed and a path in conflict that is gone from the disk are checked.
 
-A name that is not text is kept unchecked, because `spawn` writes `argv` as UTF-8 and those bytes
-cannot make the trip. Nothing is lost by it: execution stops on any such name before it builds a
-tree, and the handoff names the file by its bytes.
+A removal whose name is not valid UTF-8 stays in the change list unchecked, because `spawn` writes
+`argv` as UTF-8 and those bytes cannot make the trip. Nothing is lost by it: execution stops on any
+such name before it builds a tree, and the handoff names the file by its bytes.
 
-**Status says only which paths changed.** What each one holds comes from git's own staging of it:
-file, symbolic link or submodule (§6.7.3).
+**Igor turns off git's conversion of file names.** On macOS git by default converts every name to
+composed Unicode form, and then reports a file whose name HEAD holds decomposed as a new file under
+a second name. So git runs with `core.precomposeunicode=false`, in the clone and in Igor's own git
+directory. In three cases on macOS the artifact still carries something it should not:
+
+- a file that the worker deletes and creates again under the other form of its name, leaving the old
+  name in the index, is added under the new name, and the old name stays too;
+- on an HFS+ volume, which decomposes every name, a file whose name HEAD holds composed is added
+  under the decomposed name, and the composed one stays too;
+- an ignore rule in one form does not cover a directory whose name is in the other, so the files in
+  it are published.
+
+**Status says only which paths changed.** What each one holds, whether it is a file, a
+symbolic link or a submodule, comes from git's own staging of it (§6.7.3). The exception is a file
+nobody edited.
+
+**A file nobody edited keeps its blob.** Git can report such a file as modified, for example where a
+merge brings in `* text` and the file is stored with CRLF line endings, and staging it would change
+every line. So after any merge and before the worker starts, `beforeWorker()` records a hash and the
+index entry of each file. A reported file whose bytes still have that hash gets the recorded entry, at
+its current mode. Where HEAD already holds the same blob and mode, the artifact leaves the file out.
 
 **A path Igor cannot read, or cannot publish as the worker left it, stops the publish.**
 `changes()` lists it as `unreadable`:
 
-- a changed file whose read fails, or that git refuses to store;
+- a changed file whose read fails;
+- a file the worker edited that git refuses to store;
 - a changed file whose attributes name a filter, which Igor does not run (§6.7.3);
 - a git repository that the worker left in the tree and that is not a submodule;
 - a submodule that is not checked out and whose directory holds files;
@@ -1778,12 +1795,28 @@ change is undone in a different way for each kind of change:
 
 - the base deleted the path: undone if anything publishes there, whatever it holds;
 - the base added it: undone if nothing publishes there;
-- the base rewrote it: undone if what publishes is exactly the merge base's content.
+- the base rewrote it: undone if what publishes is exactly the merge base's content;
+- the merge, without a conflict, changed the artifact's copy: undone if what publishes is the copy
+  that the artifact's branch had before the merge. Where that branch renamed the file, this is
+  checked under the new name.
 
 Taking the base's side, combining both sides, honouring a deletion the base made and meeting a
 change the artifact already had all pass. The blobs are read in `merge()`, as two `--raw` diffs
-off the merge base, because only the clone holds the merge base and both trees: the code host
-that publishes has neither.
+off the merge base and one of the merged index against the artifact's head, because only the clone
+holds the merge base, both trees and the merge's result: the code host that publishes has none of
+them.
+
+**A merge the worker abandoned is not published.** After `git merge --abort` or `git reset`, the tree
+may lack some of the base's changes. After a rebase or a reset onto the base, it may lack some of the
+artifact's changes.
+So execution publishes only where the clone's `MERGE_HEAD` still names the base's commit, or its
+`HEAD` contains both the base's commit and the artifact's. Otherwise the item is handed off. `mergeAbandoned()` reads this from the clone's `.git`, because the
+files cannot show it: a file the worker kept as the artifact's branch has it looks the same after an
+abort.
+
+**A resolution that changes no file is published too.** A worker may settle every conflict by keeping
+the artifact's own version. The commit is still owed, because its second parent is what clears the conflict.
+The tree API refuses a request with no entries, so the commit reuses the tree of the artifact's head.
 
 **One check of the published tree, not one per way of getting there.** The two instances behind
 this guard, a dropped deletion and a status code that threw on read, are the same outcome reached
@@ -1829,8 +1862,19 @@ itself and the change it discarded, so the attack is attributable rather than si
 alternative, refusing every revert, leaves a legitimate one no way through an Igor at all. The
 case for that alternative is in `guard-silent-reverts`'s `design.md`.
 
-One false negative is known and accepted. **Partial erosion**, content matching neither side,
-is treated as a resolution, because nothing distinguishes it from a legitimate combination.
+`undone()` and `mergeAbandoned()` let four known cases through, which are accepted:
+
+- **Partial erosion.** A resolution keeps part of the base's change to a file and loses the rest. The
+  content matches neither side, as that of a correct combination does, so the two can't be told apart.
+- **A file in conflict resolved to the artifact's own version.** This drops the base's change to the
+  file, which can be right. Unlike an undone change elsewhere, it shows in the pull request's Files
+  changed tab, because the artifact's own change to the file is there too.
+- **A change to the executable bit alone.** It is not compared.
+- **A merge restarted on an older commit.** The worker cancels the merge, resets the clone to an
+  earlier commit of the artifact, starts the same merge again and leaves it uncommitted. `MERGE_HEAD`
+  names the base's commit again, so the merge passes as the one execution started. The files published
+  then lack what the artifact's later commits changed. Only a worker whose role allows `git reset` and
+  `git merge` can do this.
 
 ### 6.7.3 An artifact carries a path as git stores it
 
@@ -1843,9 +1887,10 @@ ones that are not valid UTF-8: each becomes `U+FFFD`. A binary read that way loo
 text change and is published wrong. Nothing further along can notice, because the worker never sees
 the bytes and the diff looks ordinary.
 
-Git decides what is stored, and Igor does not. After the worker exits, `changes()` stages each changed path and
-reads back the entry git made. So line endings are converted as in any commit, and a path git
-refuses to store is unreadable (§6.7.2a).
+Git decides what is stored, and Igor does not. After the worker exits, `changes()` stages each path the
+worker changed and reads back the entry git made. So line endings are converted as in any commit, and
+a path git refuses to store is unreadable. A file nobody edited is not staged, and keeps the blob
+git already has for it (§6.7.2a).
 
 **That staging runs in a git directory of Igor's own**, outside the clone, holding a copy of the
 clone's index and reading the clone's objects. The worker can write the clone's `.git`, where a

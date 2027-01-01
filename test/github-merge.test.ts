@@ -75,6 +75,26 @@ describe('asking the host to merge, rather than merging locally', () => {
 })
 
 describe('putting a resolution on a branch that already exists', () => {
+  it('reuses the branch\'s tree where the resolution changes no file', async () => {
+    reset()
+    answer = (endpoint) => {
+      if (endpoint.endsWith('/git/trees')) throw new FakeGhError('gh: Invalid tree info (HTTP 422)', 422)
+      if (endpoint.endsWith('/git/commits/headsha')) return { sha: 'headsha', tree: { sha: 'headtree' } }
+      if (endpoint.endsWith('/git/commits')) return { sha: 'commitsha' }
+      return null
+    }
+    const sha = await new GitHubCodeHost().resolve({
+      repo: 'o/r',
+      branch: 'igor/fix-7',
+      parents: ['headsha', 'basesha'],
+      files: [],
+      deletions: [],
+      message: 'Merge main',
+    })
+    expect(sha).toBe('commitsha')
+    expect(calls.at(-2)?.body).toMatchObject({ parents: ['headsha', 'basesha'], tree: 'headtree' })
+  })
+
   it('commits with both parents and moves the ref rather than creating one', async () => {
     // Both parents are load-bearing. A one-parent commit carrying the same content leaves the
     // merge base where it was, so the host recomputes the conflict and the artifact goes on

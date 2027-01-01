@@ -34,6 +34,8 @@ const role = (over: Partial<Role> = {}): Role =>
 function deps(opts: {
   caughtUp?: CatchUp[]
   merge?: MergeState
+  /** What the tree answers when asked whether the worker abandoned the merge. */
+  abandoned?: boolean
   verdicts?: ClaimVerdict[]
   claimSticks?: boolean
   changes?: ChangedFile[]
@@ -135,6 +137,7 @@ function deps(opts: {
                 return opts.merge!
               },
             }),
+        ...(opts.abandoned === undefined ? {} : { mergeAbandoned: async () => opts.abandoned! }),
         release: async () => {},
       }
     },
@@ -1402,20 +1405,35 @@ describe('what a resolution is allowed to publish', () => {
     expect(posts.join(' ')).not.toContain('resolved a merge conflict')
   })
 
-  it('hands off when a conflicted merge comes back with an empty tree', async () => {
-    // Not the same thing at all: the merge conflicted, so the tree held files, and something
-    // threw them away. Reporting that as already up to date would call an abandoned conflict
-    // a success.
+  // @scenario task-execution: The worker abandons the merge
+  it('hands off where the worker abandoned a conflicted merge, whatever it changed', async () => {
+    for (const changes of [[], [{ path: 'src/b.ts', content: 'unrelated\n', kind: 'added' as const }]]) {
+      const { d, resolved, posts } = deps({
+        caughtUp: [{ outcome: 'conflict' }],
+        merge: conflicted,
+        abandoned: true,
+        changes,
+      })
+      const run = await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
+
+      expect(resolved).toEqual([])
+      expect(run.outcome).toBe('handed-off')
+      expect(posts.join(' ')).toContain('the worker ran a git command that cancelled the merge of main into #21')
+    }
+  })
+
+  // @scenario task-execution: A resolution that keeps the branch's files as they are
+  it('publishes a resolution that changes none of the branch\'s files', async () => {
     const { d, resolved } = deps({
-      caughtUp: [{ outcome: 'conflict' }],
+      caughtUp: [{ outcome: 'conflict' }, { outcome: 'already-current' }],
       merge: conflicted,
+      abandoned: false,
       changes: [],
     })
     const run = await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
 
-    expect(resolved).toEqual([])
-    expect(run.outcome).toBe('handed-off')
-    expect(run.reason).toContain('#21')
+    expect(run.outcome).toBe('produced')
+    expect(resolved).toMatchObject([{ parents: ['headsha', 'basesha'], files: [], deletions: [] }])
   })
 })
 

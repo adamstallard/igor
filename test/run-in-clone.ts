@@ -7,7 +7,7 @@ import type {
 import type { ExecuteOptions } from '../src/execute.js'
 import { runItem } from '../src/loop.js'
 import type { Role } from '../src/role.js'
-import { ClonedTree, type ChangedFile, type TreeProvider } from '../src/worktree.js'
+import { ClonedTree, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
 
 export const candidate = {
@@ -85,8 +85,11 @@ export function forked(first: (dir: string) => void, ours: (dir: string) => void
 }
 
 export interface Run {
-  /** What the worker does to its clone. */
-  work: (dir: string) => void
+  /**
+   * What the worker does to its clone. `outbox` is the directory where the worker may declare
+   * which changes of the base its resolution undoes.
+   */
+  work: (dir: string, outbox: string) => void
   /** What the claim is found to be once the worker has run. */
   found?: ClaimVerdict
   /** Bring the pull request `artifact` up to date instead of opening a new one. */
@@ -99,6 +102,8 @@ export interface Run {
   says?: Awaited<ReturnType<NonNullable<ExecuteOptions['worker']>>>
   /** Replaces what the tree reports as changed, to test a name this file system may refuse. */
   changes?: ChangedFile[]
+  /** Makes the clone, in place of a plain `git clone` of `from`. */
+  trees?: TreeProvider
 }
 
 /** One item run through the loop over a real clone, with a fake tracker and code host. */
@@ -107,7 +112,7 @@ export async function run(from: string, opts: Run) {
   const published: (ArtifactRequest | ResolutionRequest)[] = []
   let worked = false
   let reads = 0
-  let tree: ClonedTree | undefined
+  let tree: WorkingTree | undefined
   const tracker = {
     name: 'fake', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:triage', identity: async () => 'igor-bot', search: async () => [], claim: async () => true,
@@ -137,19 +142,20 @@ export async function run(from: string, opts: Run) {
   }
   const trees: TreeProvider = {
     name: 'local',
-    provision: async (_repo, ref) => {
+    provision: async (repo, ref) => {
+      if (opts.trees !== undefined) return (tree = await opts.trees.provision(repo, ref))
       const dir = tempDir('igor-unreadable-clone-')
       git(dir, 'clone', '-q', ...(ref === undefined ? [] : ['--branch', ref]), `file://${from}`, '.')
-      tree = new ClonedTree(dir, 'o/r', tempDir('igor-unreadable-outbox-'))
+      const cloned = new ClonedTree(dir, 'o/r', tempDir('igor-unreadable-outbox-'))
       const { changes } = opts
-      if (changes !== undefined) tree.changes = async () => changes
-      return tree
+      if (changes !== undefined) cloned.changes = async () => changes
+      return (tree = cloned)
     },
   }
   const r = await runItem({ tracker, codeHost, trees }, candidate, { ...role, ...opts.role }, 'igor-bot', {
     claim: { wait: async () => {} },
     worker: async (input) => {
-      opts.work(input.cwd)
+      opts.work(input.cwd, input.outbox ?? '')
       worked = true
       return opts.says ?? { result: 'Done.', total_cost_usd: 0.01 }
     },
