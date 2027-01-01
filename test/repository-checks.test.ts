@@ -131,6 +131,22 @@ describe('direct pushes', () => {
     expect(direct).toMatchObject({ state: 'finding', says: expect.stringContaining('an administrator can push straight to main') })
   })
 
+  it('have a remedy that leaves every repository role off the new ruleset', async () => {
+    expect(about(await check(rules([])), DIRECT)).toMatchObject({
+      fix: { what: expect.stringContaining('holds GitHub Actions and no administrator or other repository role') },
+    })
+  })
+
+  // @scenario setup-check: Administrators can push past the pull-request rule
+  it('are a finding where the maintain role may bypass the rule, since that lets administrators past too', async () => {
+    const over = rules([pullRequest()], [{ ...ADMIN, actor_id: 2 }])
+    expect(about(await check(over), DIRECT)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/^an administrator can push straight to main, .*Also may bypass ruleset "main": the maintain role$/),
+      fix: { what: expect.stringMatching(/^take the maintain role off the bypass list of ruleset "main"/) },
+    })
+  })
+
   // @scenario setup-check: Everyone with write access can push past the rule
   it('are a finding where the write role may bypass the rule on a push, and not where another rule stops it', async () => {
     const writers = { ...ADMIN, actor_id: 4 }
@@ -143,7 +159,7 @@ describe('direct pushes', () => {
         what: 'take the write role off the bypass list of ruleset "main" at https://github.com/acme/lore/settings/rules',
       },
     })
-    for (const actors of [[{ ...writers, bypass_mode: 'pull_request' }], [{ ...writers, actor_id: 2 }], [{ ...writers, actor_id: 9 }]]) {
+    for (const actors of [[{ ...writers, bypass_mode: 'pull_request' }], [{ ...writers, actor_id: 9 }]]) {
       expect(about(await check(rules([pullRequest()], actors)), DIRECT).state).toBe('pass')
     }
     const second = (...bypass_actors: unknown[]) => ({
@@ -258,7 +274,7 @@ describe('direct pushes', () => {
           ACTIONS,
           { actor_id: 71, actor_type: 'Team', bypass_mode: 'always' },
           { actor_id: 72, actor_type: 'User', bypass_mode: 'always' },
-          { actor_id: 2, actor_type: 'RepositoryRole', bypass_mode: 'always' },
+          { actor_id: 9, actor_type: 'RepositoryRole', bypass_mode: 'always' },
           { actor_id: null, actor_type: 'DeployKey', bypass_mode: 'always' },
           { actor_id: 73, actor_type: 'Integration', bypass_mode: 'always' },
         ],
@@ -266,7 +282,7 @@ describe('direct pushes', () => {
     )
     expect(about(outcomes, DIRECT)).toMatchObject({
       state: 'pass',
-      notes: [expect.stringMatching(/GitHub Actions, team 71, person 72, the maintain role, deploy keys, App 73/)],
+      notes: [expect.stringMatching(/GitHub Actions, team 71, person 72, custom role 9, deploy keys, App 73/)],
     })
     const allowances = { users: [{ login: 'ann' }], teams: [{ slug: 'leads' }], apps: [{ slug: 'github-actions' }] }
     const named = await check(
@@ -412,11 +428,13 @@ describe('the reconciliation workflow', () => {
 
   // @scenario setup-check: The workflow's actor cannot bypass the protection
   // @scenario setup-check: A remedy only a person can perform
-  // @scenario setup-check: An administrators' bypass does not let the workflow push
+  // @scenario setup-check: A repository role's bypass does not let the workflow push
   // @scenario setup-check: A bypass that covers only pull requests
   it.each<[string, Record<string, Answer>]>([
     ['nobody may bypass the rule', rules([pullRequest()], [])],
     ['only administrators may', rules([pullRequest()], [ADMIN])],
+    ['only the maintain role may', rules([pullRequest()], [{ ...ADMIN, actor_id: 2 }])],
+    ['only the write role may', rules([pullRequest()], [{ ...ADMIN, actor_id: 4 }])],
     ['Actions may only through a pull request', rules([pullRequest()], [{ ...ACTIONS, bypass_mode: 'pull_request' }])],
     ['the rule asks for status checks', rules([{ type: 'required_status_checks', ruleset_id: 1 }], [])],
     ['classic protection limits who pushes', classic({ json: { enforce_admins: { enabled: true }, restrictions: { apps: [] } } })],
@@ -426,14 +444,6 @@ describe('the reconciliation workflow', () => {
       says: expect.stringContaining('blocked by the rule it exists to work around'),
       fix: { by: 'host', what: expect.stringContaining('bypass list') },
     })
-  })
-
-  // @scenario setup-check: The workflow may hold a role that may bypass the rule
-  it('is unchecked where a role its token may hold is on the bypass list', async () => {
-    for (const actor_id of [2, 4, 9]) {
-      const over = rules([pullRequest()], [{ ...ADMIN, actor_id }])
-      expect(about(await check(over), PUSHES).state).toBe('unchecked')
-    }
   })
 
   it('is unchecked where it pushes as somebody else, or a rule is one this cannot judge', async () => {

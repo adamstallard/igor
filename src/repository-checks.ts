@@ -74,7 +74,7 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
             ? ''
             : 'make the repository public, or move its account to a plan that offers branch protection on private ones. Then ') +
           `require a pull request before merging to ${branch}, in a ruleset whose bypass list holds GitHub Actions ` +
-          `and no administrator or write role: ${settings(repo, 'rules')}`,
+          `and no administrator or other repository role: ${settings(repo, 'rules')}`,
       },
     )
   }

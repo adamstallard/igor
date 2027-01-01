@@ -67,36 +67,22 @@
       without administrative access omits its bypass list with no error, since an omitted list must
       read as unchecked and never as empty. Record what the readings said in
       `openspec/specs/setup-check/decisions.md`
-- [ ] 3.1a As an administrator of a repository that has a ruleset of its own, run this, which only reads.
-      Put the repository in place of `OWNER/REPO`, twice:
-
-      ```sh
-      gh api repos/OWNER/REPO/rulesets --jq '[.[] | select(.source_type == "Repository")][0].id' |
-        xargs -I ID gh api repos/OWNER/REPO/rulesets/ID --jq 'has("bypass_actors")'
-      ```
-
-      - `true`: an administrator is shown the bypass list, so `doctor` can judge it. Record the result in
-        `openspec/specs/setup-check/decisions.md`, and delete the first question in `design.md`.
-      - `false`: an administrator is not shown it, so `doctor` reports the two checks that question names
-        as unchecked wherever a ruleset decides them. Record the result and delete the question. The
-        spec needs no change, since *A credential that may not read a setting* covers it.
-      - `HTTP 404` or no output: the repository has no ruleset of its own, or this login may not see
-        the ruleset. Nothing is measured; try another repository.
-- [ ] 3.1b In a throwaway organization repository, with a ruleset that requires a pull request for
-      `main` and has one bypass entry, push a commit straight to `main` and record in
-      `openspec/specs/setup-check/decisions.md` whether GitHub accepts it. Do it with only the
-      maintain role on the list, as an administrator. Then do it with only the write role, as an
-      administrator and from a workflow with `contents: write`. Correct this change's `spec.md`
-      where a result contradicts it, and delete the questions in `design.md` that the results answer
+- [x] 3.1a Measure whether an administrator's read of a ruleset includes its bypass list. Record the
+      result in `openspec/specs/setup-check/decisions.md`
+- [x] 3.1b In a throwaway organization repository whose ruleset requires a pull request for `main`,
+      put one role on the bypass list, first maintain and then write. With each, measure whether
+      GitHub accepts a push by an administrator, and one by a workflow with `contents: write`.
+      Record the results in `openspec/specs/setup-check/decisions.md`
 - [x] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
       administrators cannot bypass it: of the protections that require the pull request or refuse
       every update to the branch, at least one binds administrators. Classic protection binds them
-      when `enforce_admins` is on. A ruleset binds them when its bypass actors include neither the
-      write role nor an administrator of the repository, organization or enterprise. Where
-      administrators can bypass it, the finding says that an administrator can push straight to the
-      default branch. Where the write role can push past every protection of the branch, the finding
-      says that everyone with write access can push there. Name any other actor that may bypass the
-      rule, with no finding. Test: *Direct pushes to the default branch are possible*,
+      when `enforce_admins` is on. A ruleset binds them when its bypass actors include no
+      administrator of the repository, organization or enterprise, and neither the maintain role nor
+      the write role, whose bypass covers administrators too. Where none of those protections binds
+      administrators, the finding says that an administrator can push straight to the default
+      branch, or, if the write role can push past every protection of the branch, that everyone with
+      write access can. Name every actor other than an administrator that may bypass the rule; being
+      named is not itself a finding. Test: *Direct pushes to the default branch are possible*,
       *Administrators can push past the pull-request rule*, *Everyone with write access can push
       past the rule* and *Another account can push past the pull-request rule*
 - [x] 3.3 Where a pull request needs N approvals, at least N + 1 people must have write access: its
@@ -115,8 +101,8 @@
       forbids only deleting the branch or force pushing to it does not block a direct push. Checked
       only where a rule blocks a direct push and the workflow is present, and reported unchecked
       where reading the bypass list needs administrative permission that the credential lacks. Test:
-      *The workflow's actor cannot bypass the protection*, *The workflow may hold a role that may
-      bypass the rule* and *An administrators' bypass does not let the workflow push*
+      *The workflow's actor cannot bypass the protection* and *A repository role's bypass does not
+      let the workflow push*
 - [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,

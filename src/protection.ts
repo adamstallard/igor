@@ -93,16 +93,20 @@ const STOPS_A_PUSH = [
 /** Rules that let an ordinary push through. Whether a type in neither list stops a push is reported as unknown. */
 const LETS_A_PUSH_BY = ['deletion', 'non_fast_forward', 'creation', 'required_linear_history', 'copilot_code_review']
 
-/** GitHub's numbers for two of the roles. */
+/** GitHub's numbers for its own roles that can push. */
+const MAINTAIN_ROLE = 2
 const ADMIN_ROLE = 5
 const WRITE_ROLE = 4
 export const WRITERS = 'the write role'
-const ROLES: Record<number, string> = { 2: 'the maintain role', [WRITE_ROLE]: WRITERS, [ADMIN_ROLE]: 'the administrator role' }
+const ROLES: Record<number, string> = { [MAINTAIN_ROLE]: 'the maintain role', [WRITE_ROLE]: WRITERS, [ADMIN_ROLE]: 'the administrator role' }
 
 const isAdmin = (a: Actor): boolean =>
   a.actor_type === 'OrganizationAdmin' ||
   a.actor_type === 'EnterpriseOwner' ||
   (a.actor_type === 'RepositoryRole' && a.actor_id === ADMIN_ROLE)
+
+/** Whether an entry lets administrators past. One for the maintain or write role does, since a role's bypass covers the roles above it. */
+const coversAdmins = (a: Actor): boolean => isAdmin(a) || (a.actor_type === 'RepositoryRole' && a.actor_id !== null && a.actor_id in ROLES)
 
 const isWriters = (a: Actor): boolean => a.actor_type === 'RepositoryRole' && a.actor_id === WRITE_ROLE
 
@@ -148,18 +152,16 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
 
   // An actor whose bypass mode is `pull_request` may merge a pull request past the rules, and not push past them.
   const actors = definition.bypass_actors.filter((a) => a.bypass_mode !== 'pull_request')
+  // The workflow's token holds no repository role, so a bypass for one does not let its push through.
   let stopsWorkflow: Read<string[]>
   if (!stopsAPush || actors.some(isActions)) stopsWorkflow = { value: [] }
-  else if (actors.some((a) => a.actor_type === 'RepositoryRole' && !isAdmin(a))) {
-    stopsWorkflow = { unread: `${name} lets a repository role bypass it, and whether the workflow's token holds that role is not known` }
-  } else if (stops.length === 0) {
+  else if (stops.length === 0) {
     stopsWorkflow = { unread: `${name} has a rule this command cannot judge: ${unknown.join(', ')}` }
   } else stopsWorkflow = { value: stops }
   return {
     ...common,
     stopsEveryone: stops.length > 0 && actors.length === 0,
-    // Administrators have write access, so a bypass for the write role is taken to cover them.
-    adminsBypass: { value: actors.filter((a) => isAdmin(a) || isWriters(a)).map(nameOf) },
+    adminsBypass: { value: actors.filter(coversAdmins).map(nameOf) },
     writersBypass: actors.some(isWriters),
     othersBypass: actors.filter((a) => !isAdmin(a)).map(nameOf),
     stopsWorkflow,

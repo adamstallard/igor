@@ -104,8 +104,9 @@ whether from everyone with write access or only from administrators.
 #### Scenario: Administrators can push past the pull-request rule
 
 - **WHEN** the default branch requires a pull request before merging, and administrators may push past
-  that rule, as with `enforce_admins` off in classic branch protection or the administrator role in
-  a ruleset's bypass list
+  that rule, as with `enforce_admins` off in classic branch protection, or with the
+  administrator, maintain or write role in a ruleset's bypass list, since a bypass for the maintain or
+  write role also covers administrators
 - **AND** no other protection refuses administrators' pushes outright. A ruleset that restricts updates
   to the branch does, if administrators may not bypass it
 - **THEN** it is reported as a finding, which states that an administrator can push straight to the
@@ -119,14 +120,17 @@ whether from everyone with write access or only from administrators.
 - **THEN** it is reported as a finding, which states that everyone with write access can push straight
   to the default branch
 - **AND** its remedy is to take the write role off the bypass list of any one of those rulesets,
-  since a push has to get past them all
+  since a push has to get past them all. A ruleset that also restricts
+  updates to the branch refuses merges by anyone who may not bypass it, so there the remedy is to let
+  the role bypass it for pull requests only
 
 #### Scenario: Another account can push past the pull-request rule
 
 - **WHEN** the default branch requires a pull request before merging, and a team, a person, a
-  repository role other than administrator or write, a deploy key or an App may bypass that rule
+  deploy key, an App or a repository role that an organization defined itself may bypass that rule
 - **THEN** the report names each of them beside the check, and that is not a finding
-- **AND** it names the write role the same way where another protection stops a push by that role
+- **AND** where the maintain role or the write role may bypass that rule, and another protection stops
+  administrators' pushes, the report names that role too, and that is not a finding
 
 #### Scenario: A bypass that covers only pull requests
 
@@ -217,18 +221,11 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
 - **AND** the finding states that the workflow's own push is blocked by the rule it exists to
   work around
 
-#### Scenario: An administrators' bypass does not let the workflow push
+#### Scenario: A repository role's bypass does not let the workflow push
 
-- **WHEN** a rule on the default branch blocks a direct push, and only administrators may bypass it
-- **THEN** it is reported as a finding where the workflow pushes as GitHub Actions, which is not an
-  administrator
-
-#### Scenario: The workflow may hold a role that may bypass the rule
-
-- **WHEN** a ruleset blocks a direct push, and its bypass list does not hold GitHub Actions but does
-  hold a repository role other than administrator
-- **THEN** whether the workflow may push is reported as unchecked, since whether its token holds that
-  role is not known
+- **WHEN** a rule on the default branch blocks a direct push, only administrators or other repository
+  roles may bypass it, and the workflow pushes as GitHub Actions
+- **THEN** it is reported as a finding, since the token of GitHub Actions holds no repository role
 
 ### Requirement: The state branch is checked
 
