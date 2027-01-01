@@ -26,6 +26,18 @@ The image in [Docker](#docker) below carries all four at exact versions, which a
 tests against. On a host you install them yourself; matching those versions gets you what CI
 tested.
 
+**To run Igor under systemd, first create its user and the directory for its credentials.**
+`deploy/igor.service` runs Igor as the user `igor`, and its credentials go in `/etc/igor`. The commands
+below create both, and copy `deploy/env.example` to `/etc/igor/env`, the environment file. Later steps
+say which values to set in that file, and which other files to add to the directory. Run the commands
+from a clone of the [Igor repository](https://github.com/adamstallard/igor), which holds `deploy/`:
+
+```bash
+sudo useradd --create-home --user-group igor
+sudo install -d -o igor -g igor -m 0700 /etc/igor
+sudo install -o igor -g igor -m 0600 deploy/env.example /etc/igor/env
+```
+
 **"On the path" means the service's path, not your shell's.** A service inherits no shell
 profile, and systemd's default `PATH` doesn't include `~/.local/bin`, which is where `claude`'s
 native installer puts it for whoever ran the installer. `deploy/igor.service` sets
