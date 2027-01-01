@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join, normalize } from 'node:path'
+import { basename, join, normalize, sep } from 'node:path'
 import { parse as parseYaml, parseDocument, isMap, isScalar, isSeq } from 'yaml'
 import { poolFor, type OrgBudget } from './budget.js'
 import { credentialProblem } from './app.js'
@@ -126,12 +126,39 @@ function strArray(v: unknown, field: string): string[] {
   return v as string[]
 }
 
+/**
+ * A file's name in Unicode's composed form, so that two names can be compared. macOS opens a file whether
+ * an accent in its name is composed or decomposed, so that difference alone does not make a name wrong.
+ */
+const composed = (name: string): string => name.normalize('NFC')
+
+/**
+ * Whether `path`, which starts from `dir`, spells each folder and the file in the case that the disk
+ * lists them in. A disk that ignores case, as macOS's does by default, opens web.yaml for `Web.yaml`. Without
+ * this check a role could load on a Mac and be missing on a Linux server.
+ */
+function spelledAsOnDisk(dir: string, path: string): boolean {
+  let at = dir
+  for (const part of normalize(path).split(sep)) {
+    let names: string[] | undefined
+    try {
+      names = readdirSync(at)
+    } catch {
+      // A folder that may be opened but not listed. Skip it, since a role in it can still be read.
+    }
+    if (part !== '..' && names !== undefined && !names.some((name) => composed(name) === composed(part))) return false
+    at = join(at, part)
+  }
+  return true
+}
+
 export function readRoleFile(dir: string, name: string): Record<string, unknown> {
   const file = join(dir, ROLES_DIR, `${name}.yaml`)
-  if (!existsSync(file)) {
+  if (!existsSync(file) || !spelledAsOnDisk(dir, join(ROLES_DIR, `${name}.yaml`))) {
     const available = listRoles(dir)
     throw new RoleError(
       `no role "${name}" at ${file}` +
+        (existsSync(file) ? ', since the file or its folder is spelled in another case' : '') +
         (available.length > 0 ? `\nRoles here: ${available.join(', ')}` : ''),
     )
   }
@@ -163,22 +190,19 @@ export function listRoles(dir: string): string[] {
 
 /**
  * The files under `roles/` that are bases rather than roles: `org`, and each file another one
- * extends. A file that is refused, or is not valid YAML, still counts as extending its base, so
- * one broken role does not turn its base into a role.
+ * extends. A file that `resolveRole` refuses still counts as extending its base wherever its `extends` can
+ * be read, so that one broken role does not turn its base into a role. That covers a file that is not
+ * valid YAML, and one that spells its base's name in another case.
  */
 export function basesIn(dir: string): Set<string> {
   const names = listRoles(dir)
   const bases = new Set<string>()
-  const add = (base: string, extendedBy?: string) => {
-    // On a disk that ignores case, `extends: Shared` opens shared.yaml, which is then a base.
-    const file = names.includes(base)
-      ? base
-      : existsSync(join(dir, ROLES_DIR, `${base}.yaml`))
-        ? names.find((name) => name.toLowerCase() === base.toLowerCase())
-        : undefined
+  const anyCase = (name: string) => composed(name).toLowerCase()
+  const add = (base: string, extendedBy: string) => {
+    const file = names.includes(base) ? base : names.find((name) => anyCase(name) === anyCase(base))
     if (file !== undefined && file !== extendedBy) bases.add(file)
   }
-  add(ORG_ROLE)
+  if (names.includes(ORG_ROLE)) bases.add(ORG_ROLE)
   for (const name of names) {
     // `parseDocument` keeps what it could read of a file with a syntax error. Only this one key is
     // taken from it, since converting the whole document throws on some errors elsewhere in it.

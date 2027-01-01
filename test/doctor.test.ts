@@ -130,11 +130,13 @@ describe('each role', () => {
     expect(about(outcomes, 'role web, sources, seat and commands').state).toBe('unchecked')
   })
 
-  it('leaves a base a base where `extends` spells its name in another case', async () => {
+  it('reports `extends` in another case than the file once, at the role that holds it', async () => {
     const outcomes = await examine(
       loreRepository({ 'roles/shared.yaml': '{}\n', 'roles/web.yaml': 'extends: Shared\nsources: [{tracker: github, repo: acme/web, query: q}]\n' }),
     )
-    expect(outcomes.filter((o) => o.subject.startsWith('role shared'))).toEqual([])
+    expect(findings(outcomes).map((o) => o.subject)).toEqual(['role web'])
+    expect(about(outcomes, 'role web').says).toMatch(/no role "Shared" .*\nRoles here: org, shared, web/)
+    expect(about(outcomes, 'base shared').state).toBe('pass')
   })
 
   // @scenario setup-check: A role names no source
