@@ -17,8 +17,9 @@ export async function repoFromCheckout(dir: string): Promise<string> {
       `${dir} has no origin remote — the lore destination must be a checkout of the repository pull requests are opened against`,
     )
   }
-  const match = url.match(/github\.com[:/](?<owner>[^/]+)\/(?<name>[^/.]+)(\.git)?$/)
-  if (!match?.groups) throw new GitHubError(`cannot read a GitHub repository from ${url}`)
+  const match = url.match(/github\.com[:/](?<owner>[^/]+)\/(?<name>[^/]+?)(\.git)?$/)
+  // A remote's URL can hold a password or a token before its host, and this message is printed.
+  if (!match?.groups) throw new GitHubError(`cannot read a GitHub repository from ${url.replace(/\/\/[^/]*@/, '//')}`)
   return `${match.groups['owner']}/${match.groups['name']}`
 }
 

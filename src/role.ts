@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { parse as parseYaml } from 'yaml'
+import { basename, join, normalize } from 'node:path'
+import { parse as parseYaml, parseDocument, isMap, isScalar, isSeq } from 'yaml'
 import { poolFor, type OrgBudget } from './budget.js'
 import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
@@ -159,6 +159,36 @@ export function listRoles(dir: string): string[] {
     .filter((f) => f.endsWith('.yaml'))
     .map((f) => basename(f, '.yaml'))
     .sort()
+}
+
+/**
+ * The files under `roles/` that are bases rather than roles: `org`, and each file another one
+ * extends. A file that is refused, or is not valid YAML, still counts as extending its base, so
+ * one broken role does not turn its base into a role.
+ */
+export function basesIn(dir: string): Set<string> {
+  const names = listRoles(dir)
+  const bases = new Set<string>()
+  const add = (base: string, extendedBy?: string) => {
+    // On a disk that ignores case, `extends: Shared` opens shared.yaml, which is then a base.
+    const file = names.includes(base)
+      ? base
+      : existsSync(join(dir, ROLES_DIR, `${base}.yaml`))
+        ? names.find((name) => name.toLowerCase() === base.toLowerCase())
+        : undefined
+    if (file !== undefined && file !== extendedBy) bases.add(file)
+  }
+  add(ORG_ROLE)
+  for (const name of names) {
+    // `parseDocument` keeps what it could read of a file with a syntax error. Only this one key is
+    // taken from it, since converting the whole document throws on some errors elsewhere in it.
+    const { contents } = parseDocument(readFileSync(join(dir, ROLES_DIR, `${name}.yaml`), 'utf8'))
+    const declared = isMap(contents) ? contents.get('extends') : undefined
+    for (const base of isSeq(declared) ? declared.items.map((item) => (isScalar(item) ? item.value : item)) : [declared]) {
+      if (typeof base === 'string') add(normalize(base), name)
+    }
+  }
+  return bases
 }
 
 /**
@@ -509,6 +539,27 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
     },
     from,
   }
+}
+
+/** Paths with no character common to them all, so an entry covering each is not narrowed to some files. */
+const ANY_FILE = ['entries/a.md', 'LICENSE', 'Zq/9.x']
+/** What may stand between `git rm` and a path and still remove the file itself. */
+const REMOVING = ['', '-f ', '--force ', '-r ', '-rf ', '-fr ', '-q ', '--quiet ', '-- ']
+
+/**
+ * Whether a `commands` list lets the worker run `git rm` on every tracked file. An entry ending in
+ * `:*` covers that command and anything after it, and a `*` in any other entry stands for any text.
+ * A `*` before a trailing `:*` has no settled meaning (see `describeCommand`), so it covers nothing.
+ */
+export function permitsRemoval(commands: readonly string[]): boolean {
+  const literal = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  return commands.some((entry) => {
+    const prefix = entry.endsWith(':*') ? entry.slice(0, -2) : undefined
+    if (prefix?.includes('*')) return false
+    const pattern = (prefix ?? entry).split('*').map(literal).join('.*')
+    const whole = new RegExp(prefix === undefined ? `^${pattern}$` : `^${pattern}(?: .*)?$`, 's')
+    return REMOVING.some((options) => ANY_FILE.every((path) => whole.test(`git rm ${options}${path}`)))
+  })
 }
 
 /**

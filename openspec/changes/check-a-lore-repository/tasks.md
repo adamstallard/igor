@@ -17,21 +17,22 @@
 
 ## 2. The local half — no credential needed
 
-- [ ] 2.1 The destination has an `origin` remote naming a GitHub repository. Do not check
-      that it exists or is in a git repository: the loader refuses it otherwise, and task 2.7 reports
+- [x] 2.1 The destination has an `origin` remote naming a GitHub repository. Do not check
+      that the destination directory exists or is in a git repository: the loader refuses it otherwise, and task 2.7 reports
       what the loader refuses. Reuse the failures `repoFromCheckout` already words rather
       than wording them twice
-- [ ] 2.2 Every role under the destination resolves: call the same resolution `loadRole` makes,
-      catch per role, report the role that failed and keep going. This covers the deployment
-      table's undeclared-seat row for roles nobody ran, and a role with no seat where seats are
+- [x] 2.2 Every role under the destination resolves: call the same resolution `loadRole` makes,
+      catch per role, report the role that failed and keep going. This covers the
+      undeclared-seat row of `docs/deployment.md`'s "When something is wrong" table, before anyone runs
+      the role, and a role with no seat where seats are
       declared, since resolving it fails. Resolve a base with `resolveRole`, which leaves out the
       seat check `loadRole` adds, so a base with no seat is no finding
-- [ ] 2.3 Every role names at least one source, since nothing else refuses a role with none;
+- [x] 2.3 Every role names at least one source, since nothing else refuses a role with none;
       each role naming none is a finding. A base (`org`, or a file another file's `extends` names)
       gets the resolution check of task 2.2 and no other: skip it here and in tasks 2.4 (removals),
       2.6 (seats) and 3.7 (the App check), and name it as a base in the report. `listRoles` returns
       bases among the roles, so filter them out. Test: *A base is not checked as a role*
-- [ ] 2.4 For every role whose effective `allow` includes `pr` or `draft-pr`, the effective
+- [x] 2.4 For every role whose effective `allow` includes `pr` or `draft-pr`, the effective
       `commands` list, after what it inherits from `roles/org.yaml` and any narrowing of its own,
       permits removing a tracked file; a role whose list does not is a finding naming it. `git rm:*` and
       any broader entry such as `git:*` permit it. A role with
@@ -39,19 +40,18 @@
       entries permit a removal* and *A role that opens no pull request needs no removal*. Igor publishes a change
       made only of removals ([#88](https://github.com/adamstallard/igor/pull/88)), so an Igor that
       cannot run `git rm` fails work it would otherwise publish
-- [ ] 2.5 The report renders with no credential present: every credentialled check unchecked
+- [x] 2.5 The report renders with no credential present: every credentialled check unchecked
       with its reason, every check that needs no credential made, exit zero where
       those pass, and a line saying that nothing on the code host
       was checked
-- [ ] 2.6 Every role has a seat to spend from, whether or not any seat is declared. A role with none is a finding naming the role, once: where seats are declared
+- [x] 2.6 Check that every role has a seat to spend from, also where the configuration declares none. A role with none is a finding naming the role, once: where seats are declared
       2.2 reports it as a role that does not resolve and 2.6 does not report it again; where none
       are, 2.6 reports it. Test: the
       scenario *A role with no seat*, with seats declared and with none
-- [ ] 2.7 Invoke the configuration loader's validation in a mode that reads no secret, no private
+- [x] 2.7 Invoke the configuration loader's validation in a mode that reads no secret, no private
       key file and no token, and report the failure it stops at, naming the
-      configuration file and setting. Where the validation has no such mode, add one rather than re-implementing a
-      check. A configuration that fails to load is a finding, and every other check is then unchecked. Test: *A configuration that fails to load*
-- [ ] 2.8 Print text taken from repository files or the code host so that no report line begins
+      configuration file and setting. `loadConfig` reads none of them, so it is that mode. A configuration that fails to load is a finding, and every other check is then unchecked. Test: *A configuration that fails to load*
+- [x] 2.8 Print text taken from repository files or the code host so that no report line begins
       with `::`, with or without leading whitespace, or contains `##[` anywhere, the two forms the
       GitHub Actions runner reads as a workflow command. Test: *A file name cannot inject a workflow command* and *The older command
       form cannot be injected either*
@@ -104,11 +104,11 @@
       to the state branch*, *An App check that stops before reading permissions*, *A credential
       that cannot push is not a finding*, *An unreachable state
       branch*, *A state branch the credential cannot see* and *A state branch not yet created*
-- [ ] 3.7 Invoke, for every role, the check `igor run` and `igor serve` make before discovery
+- [x] 3.7 Invoke, for every role, the check `igor run` and `igor serve` make before discovery
       (surface-adapter's *An Igor that cannot act as its App does not start* and *An Igor's access is
       its installation's permissions*), `startApp` in `src/app.ts`. `startApp`
       needs no claimed item, so `doctor` can call it before any Igor has run. The environment holds at
-      most one role's App key, so one run can check only that role's App. It reports every other role's as
+      most one role's App key, so one run can check only that role's App. `doctor` reports every other role's as
       unchecked and says how to check it. `startApp`
       stops at its first failure, so where it stops before reading permissions, report the role's
       permission to push to the state branch as unchecked. A role that claims only on Linear is checked the same way.
@@ -125,13 +125,13 @@
 
 ## 4. The report and the exit status
 
-- [ ] 4.1 Three states per check — pass, finding, unchecked — visually distinct, with unchecked
+- [x] 4.1 Three states per check — pass, finding, unchecked — visually distinct, with unchecked
       never rendering as a pass
-- [ ] 4.2 Every finding carries its remedy and who performs it: a command to run, a setting
+- [x] 4.2 Every finding carries its remedy and who performs it: a command to run, a setting
       on the code host that is the operator's to change, or a file or environment variable to edit
-- [ ] 4.3 `igor budget` reports whether a seat's token can be read. Say that `doctor` did not check
-      it, and name that command
-- [ ] 4.4 Non-zero with any finding, zero otherwise; a run that skipped every check of
+- [x] 4.3 `igor budget` reports whether a seat's token can be read. The report says that `doctor` did not check
+      it, and names `igor budget`
+- [x] 4.4 Non-zero with any finding, zero otherwise; a run that skipped every check of
       the code host says that nothing there was checked rather than reporting a clean setup
 - [ ] 4.5 Tests: a clean setup, each finding in isolation, a run with no credential, a run whose
       credential reads some endpoints and not others, and the exit status of each

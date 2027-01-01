@@ -2,7 +2,9 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Command } from 'commander'
+import { foundWrong, renderAside, renderOutcomes } from './check.js'
 import { loadConfig, ConfigError } from './config.js'
+import { diagnose } from './doctor.js'
 import { initialize, renderInit, InitError, INIT_TARGETS } from './init.js'
 import { uniqueId } from './id.js'
 import { scoreEntry } from './scoring.js'
@@ -19,7 +21,7 @@ import {
 import { eligibleToPropose, idsOnDefaultBranch, propose, upstreamHoldsTheName, ProposeError } from './propose.js'
 import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
 import { actAs, GhError } from './gh.js'
-import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
+import { AppError, appRepositories, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
@@ -268,6 +270,21 @@ program
   })
 
 program
+  .command('doctor')
+  .description('Report whether this lore repository is set up to work, and change nothing')
+  // Commander ignores extra words by default, so `igor doctor fix` would run as if it had been understood.
+  .allowExcessArguments(false)
+  .action(async () => {
+    // The YAML parser warns through the process, quoting the file, and Node would print that as it is.
+    process.removeAllListeners('warning')
+    process.on('warning', (warning) => process.stderr.write(renderAside(`${warning.name}: ${warning.message}`)))
+    const config = program.opts()['config'] as string | undefined
+    const outcomes = await diagnose(config === undefined ? {} : { config })
+    process.stdout.write(renderOutcomes(outcomes))
+    if (foundWrong(outcomes)) process.exitCode = 1
+  })
+
+program
   .command('promote')
   .description(
     'Set provisional entries active in place — a manual repair for an entry already on the ' +
@@ -315,7 +332,7 @@ role
 async function actAsApp(role: Role, destination: string, warn: (line: string) => void) {
   const session: AppSession = await startApp(
     role.name,
-    [...role.sources.map((s) => s.repo), destination],
+    appRepositories(role, destination),
     process.env,
   )
   for (const warning of session.warnings) warn(warning)
