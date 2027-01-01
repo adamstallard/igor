@@ -562,10 +562,8 @@ SHALL start work on it.
 
 The run that *After a merge only a new hand-over starts work* lets start SHALL be a phase two where the
 base holds any of the item's changes, and otherwise a first run. That phase two SHALL take the merge as
-the approval, start from the base, ask its worker to finish all those changes as the base holds them,
-and open its own pull request. A hand-over through the holder field SHALL stand until a run opens its
-pull request or hands the item back deferred; a hand-over by `igor run --claim` ends with the one run it
-starts.
+the approval, start from the base, have its worker finish all those OpenSpec changes, as they are now
+worded on the base, and open its own pull request.
 
 #### Scenario: A merged specification is built
 
@@ -573,12 +571,6 @@ starts.
   person adds the Igor's label after that
 - **THEN** a phase two implements the corrected specification on a new branch, and opens a pull request
   with no `SPEC: ` in its title and `Closes #31` in its body
-
-#### Scenario: A build that dies is started again
-
-- **WHEN** a person adds the Igor's label after the merge, and the process dies while phase two's worker
-  runs
-- **THEN** a later cycle starts that phase two again, on the same hand-over
 
 #### Scenario: An unfinished change goes on
 
@@ -590,6 +582,25 @@ starts.
 
 - **WHEN** a person removes or archives the merged change, and then hands the item over again
 - **THEN** the next run is a first run, which asks for an OpenSpec change
+
+### Requirement: How long a hand-over after a merge lasts
+
+A hand-over after a merge, made through the holder field, SHALL let the Igor start runs until one of
+them opens its pull request or hands the item back *deferred* (`work-triage`). After that, the hand-over
+starts nothing more. A hand-over by `igor run --claim` SHALL start one run only, even where that run
+dies.
+
+#### Scenario: A build that dies is started again
+
+- **WHEN** a person adds the Igor's label after the merge, and the process dies while phase two's worker
+  runs
+- **THEN** a later cycle starts that phase two again, on the same hand-over
+
+#### Scenario: A build handed back waits for a new hand-over
+
+- **WHEN** one hand-over after a merge has started three runs, all three were refused their consistency
+  read, and the third hands the item back deferred, as `work-claiming` has a third failed run do
+- **THEN** no later cycle starts a run on the item until a person hands it over again
 
 ### Requirement: The waiting comment asks for a new hand-over after a merge
 
