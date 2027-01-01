@@ -239,6 +239,8 @@ describe("a refused run's handoff", () => {
       expect(said).toContain('`seat:fleet:token`')
     })
 
+    // The refusal that `handBack` replays puts the seat's session window at 100%.
+    // @scenario seat-budget: A seat due a probe and at its limit gives a budget handoff with its hour
     it('names a condition that is due beside the hour, as the gate does', async () => {
       log.rows['executions.ndjson'] = refusals(['22:00', '22:05', '22:10'])
       const { said, wiring } = await handBack({ week: 0.13 })

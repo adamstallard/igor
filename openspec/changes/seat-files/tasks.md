@@ -328,11 +328,16 @@ contradicts it, and then `design.md` records the measurement.
       <seat> and <seat2> both have <n> points of headroom, and neither's week is known to reset sooner; <seat> comes first by id
       ```
 
-- [x] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat stops
-      only on conditions no read clears* and *A handoff with every seat under a condition is a
-      condition handoff*. The pool-order tests in `test/budget.test.ts`
-      ('pool order is the allocation mechanism' and the tests #143's task 7.8 names) are rewritten
-      against ranking
+- [x] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat
+      stops only on conditions no read clears* and *A handoff caused by a condition and no reading
+      is a condition handoff*. The pool-order tests in `test/budget.test.ts` ('pool order is the
+      allocation mechanism' and the tests #143's task 7.8 names) are rewritten against ranking
+- [ ] 5.5 Where no seat of a role can be read, its handoff says that the return is not known, as *A
+      budget handoff with no return to state says so* (#143) requires. `unspendable` in
+      `src/handoff.ts` leaves out that the return is not known in two cases: where the usage of
+      every seat could not be read, and where seats are passed over for different reasons and none
+      has a return time. Test the scenario *An unreadable seat due a probe gives a budget handoff
+      with no hour*
 
 ## 6. Moving `adamstallard/igor-lore`'s seat
 
@@ -1059,17 +1064,18 @@ its requirements and adds requirements that except four others. Build each again
       private key file that `seatKey` names, or says to have the lender lend the seat again; *A
       decryption condition's report names the cure, not the lender* says which fault gets which. It
       never names a token file path
-- [x] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is taken
-      out of every role's choice. An unset `token_env` variable alone takes no seat out: #143's *A
-      seat whose token is missing is reported unreadable* still judges that seat by its recorded
-      usage. A role stops where every seat
-      serving it is under an open condition that is not read-cleared; a seat
-      whose file Igor could not decrypt, or whose file is malformed, stops no role (3.9, 2.2a). A role with no eligible seat
-      where only some seats are under conditions, and the rest are at their lines, hands off
-      rather than stops, naming each condition in the handoff. Test each
-      scenario of *A seat's condition spares a role with another seat* and of `seat-budget`'s *A
-      handoff for want of a seat names each open condition*, and the scenario *A refused seat whose
-      file no longer decrypts names both* of *A seat refused
+- [x] 11.3 *A seat's condition spares a role with another seat*: a seat under an open condition is
+      taken out of every role's choice until the condition is due a probe. An unset `token_env`
+      variable alone takes no seat out:
+      #143's *A seat whose token is missing is reported unreadable* still judges that seat by its
+      recorded usage. A role stops where every seat serving it is kept out by an open condition that
+      is neither read-cleared nor due a probe; a seat whose file Igor could not decrypt, or whose
+      file is malformed, stops no role (3.9, 2.2a). A role with no eligible seat where only some
+      seats are kept out by conditions, and the rest are at their lines, makes a budget handoff
+      rather than stopping, and names each condition in it. So does a role whose seat is due a probe
+      but is blocked by its reading. Test each scenario of *A seat's condition spares a role with
+      another seat* and of `seat-budget`'s *A handoff for want of a seat names each open condition*,
+      and the scenario *A refused seat whose file no longer decrypts names both* of *A seat refused
       and unreadable at once is reported as both*
 
 - [x] 11.4 *A condition that recurs stops the affected scope from taking new work*, in the

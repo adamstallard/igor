@@ -79,9 +79,9 @@ A read SHALL append a condition row only where it opens or clears a read-cleared
 ### Requirement: A seat's condition spares a role with another seat
 
 As an exception to *A condition's scope is its cure's scope*, a condition on a seat SHALL take that
-seat out of use and SHALL NOT stop a role that another eligible seat serves. Whether a role with no
-eligible seat stops SHALL be as `seat-budget`'s *A role with no eligible seat stops only on
-conditions no read clears* says.
+seat out of use until the condition is due a probe, and SHALL NOT stop a role that another eligible
+seat serves. Whether a role with no eligible seat stops SHALL be as `seat-budget`'s *A role with no
+eligible seat stops only on conditions no read clears* says.
 
 #### Scenario: A seat-scoped condition passes the seat over for a role with another seat
 
@@ -91,8 +91,8 @@ conditions no read clears* says.
 
 #### Scenario: A role left with no eligible seat follows seat-budget
 
-- **WHEN** the only seat serving a role is under an open condition that is not read-cleared, such
-  as one for a refused credential
+- **WHEN** the only seat serving a role is under an open condition that is neither read-cleared nor
+  due a probe, such as one for a refused credential that is still in its cooldown
 - **THEN** the role stops
 
 #### Scenario: An undecryptable seat's condition stops no role
@@ -161,9 +161,9 @@ follows its own rules.
 A run the provider refuses for authentication SHALL mint `seat:<id>:credential` for the seat it ran
 on, recorded with a full SHA-256 hash of that seat's own token.
 
-A seat whose credential condition is open SHALL be passed over before its headroom is checked, and
-the reason given SHALL be that the provider refused its credential, not unreadable usage or no
-headroom.
+A seat whose credential condition is open and not due a probe SHALL be passed over before its
+headroom is checked, and the reason given SHALL be that the provider refused its credential, not
+unreadable usage or no headroom.
 
 #### Scenario: A refused credential is named where it is refused
 
@@ -173,7 +173,8 @@ headroom.
 
 #### Scenario: A seat's own reading does not overrule the condition
 
-- **WHEN** a seat with an open credential condition reports headroom, or reports nothing at all
+- **WHEN** a seat with an open credential condition that is not due a probe reports headroom, or
+  reports nothing at all
 - **THEN** it is passed over, and the reason is the refused credential
 
 #### Scenario: The published record discloses no credential

@@ -366,9 +366,17 @@ the one with the most headroom:
    token is eligible, it is still chosen, and the failed run names the variable to set.
 
 **With no eligible seat, a role hands off any item it holds, or stops taking work.** It stops, as
-#101 says, only when every seat serving it is under a condition and none of those is read-cleared.
-In every other case, such as every seat at its line, or some seats under a condition and the rest at
-their lines, it hands off, and the handoff names each condition.
+#101 says, only when conditions keep out every seat serving it and none of them is read-cleared. In
+every other case, such as every seat at its line, or some seats under a condition and the rest at
+their lines, it hands off, and the handoff names each condition. There are two kinds. A *budget
+handoff* states the hour when a seat's capacity returns, where that is known. A *condition handoff*
+gives the conditions as its reason, and no hour.
+
+**A seat whose condition is due a probe makes a budget handoff.** Once a condition's cooldown has
+passed, it is due a probe and keeps its seat out no longer, because the next item the seat takes is
+the probe. If that seat still cannot be chosen, its reading is what blocks it, as where the seat is
+at its line. So the handoff states the hour the seat is back, and names the condition too. The cost
+is that this hour can be too early, if the probe meets the fault again (proposal, decision 87).
 
 Most headroom prefers a seat at reserve 0 over a lent seat with a reserve, without anyone ordering
 them: a lent seat's line sits lower, so it has less headroom at the same reading. It also spreads

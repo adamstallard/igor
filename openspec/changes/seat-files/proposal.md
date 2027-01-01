@@ -79,12 +79,13 @@ The specs of the changes named above archive before this one's. The code of #175
     added file (decision 75); one deleted or renamed that way reaches the lender through nothing,
     since #208 gives those no notice. Where branch protection does not bind administrators, an
     administrator can push past the rule too, and #113 reports that (decision 76).
-15. **An undecryptable seat is passed over where the role has another usable seat**. Under #101 it would otherwise stop every role its file lists. This decision states
-    the whole rule for a role with no eligible seat, as it and decisions 25, 31 and 33 settle it: the
-    role stops, as #101 says (task 11.3), only when every seat serving it is under an open
-    condition and none of those is a read-cleared condition, such as a seat whose file Igor could
-    not decrypt. In every other case it hands off any item it holds, naming each condition. A stopped
-    role's process keeps running (decision 33).
+15. **An undecryptable seat is passed over where the role has another usable seat**. Under #101 it
+    would otherwise stop every role its file lists. This decision states the whole rule for a role
+    with no eligible seat, as it and decisions 25, 31 and 33 settle it: the role stops, as #101 says
+    (task 11.3), only when every seat serving it is kept out by an open condition of its own, and
+    none of these conditions is due a probe (decision 87) or read-cleared. The condition on a seat
+    whose file Igor could not decrypt is a read-cleared one. In every other case it hands off any
+    item it holds, naming each condition. A stopped role's process keeps running (decision 33).
 16. **The `dedicated` seat key is dropped**. After #143 any seat may keep a
     reserve, and a reserve lowers a seat's headroom,
     so of two equally used seats choice by most headroom spends the one with no reserve first.
@@ -160,13 +161,14 @@ The specs of the changes named above archive before this one's. The code of #175
     earlier change's text would undo that change. Where this change only
     makes an exception to another change's rule, it states the exception in a new requirement that names the rule,
     which leaves that rule's own text untouched.
-33. **`igor serve` never exits at runtime because of a condition**, whether it
-    is on a seat, on the role (such as a command the role's `commands` refused, under #101), or
-    on the Igor's GitHub App credential. #82 (`stopped-scope-visible`) specifies this. A role
-    whose seats are all under open conditions, none of them read-cleared, takes no work;
-    decisions 15 and 25 and #101 call this stopping. Where any of those conditions is read-cleared, the role hands off instead (decision 73). Its process keeps polling, probes on #101's cooldown and reports what is
-    stopped. A role whose only seats are undecryptable keeps polling and hands off each item it holds
-    (decisions 31 and 63).
+33. **`igor serve` never exits at runtime because of a condition**, whether it is on a seat, on the
+    role (such as a command the role's `commands` refused, under #101), or on the Igor's GitHub App
+    credential. #82 (`stopped-scope-visible`) specifies this. A role whose seats are all under open
+    conditions, none of them read-cleared or due a probe, takes no work; decisions 15 and 25 and
+    #101 call this stopping. Where every seat is under an open condition and at least one of the
+    conditions is read-cleared or due a probe, the role hands off instead (decisions 73 and 87). Its
+    process keeps polling, probes on #101's cooldown and reports what is stopped. A role whose only
+    seats are undecryptable keeps polling and hands off each item it holds (decisions 31 and 63).
 
 34. **A removed seat file always takes effect**. When a lore pull removes a
     seat file, the removal applies even if the rest of the pull is refused for failing the
@@ -333,10 +335,11 @@ Answers to the questions this change left open:
     itself and never pages through the pull request's other files; the 3,000-file limit task 10.7
     found belongs only to GitHub's `paths:` filter and its files API. The test made when the
     workflow is built uses an ordinary small pull request that changes a seat file (task 10.9).
-63. **A role whose only seats are undecryptable makes a condition handoff:** it names the
-    condition and its cure, re-lending the seat or fixing the key, with no return time. It hands
-    off rather than stops. A condition handoff is not a budget handoff, so graceful-handoff's *A
-    budget handoff states when capacity returns* needs no `MODIFIED` block. *A handoff with every seat under a condition is a condition
+63. **A role whose only seats are undecryptable makes a condition handoff:** it names the condition
+    and its cure, re-lending the seat or fixing the key, with no return time. It hands off rather
+    than stops. A condition handoff is not a budget handoff, so the rule that a budget handoff
+    states when capacity returns does not reach it, and this change leaves that requirement's text
+    in `graceful-handoff` as it is. *A handoff caused by a condition and no reading is a condition
     handoff*.
 64. **#143's live `/usage` read is removed in the first change built after this one's code**. That change is #175, whose
     task 1.10 removes the read. Specs archive in a different order from the code:
@@ -385,10 +388,10 @@ More smaller choices:
     be read, Igor cannot tell which roles it serves, so while one is present a role that no other
     seat file lists hands off rather than being refused at load. A role whose `seat:` names a
     malformed file's seat is not refused either, whatever its `roles` holds, and draws on it alone.
-73. **Every role whose seats are all under conditions, and that does not stop, makes a
-    condition handoff** (decision 63). Adam's answer named a role whose only seats are
-    undecryptable. The same handoff serves any mix in which every seat is under a condition and
-    at least one is read-cleared, since no reset brings any of them back.
+73. **Where conditions keep out all of a role's seats and at least one of them is read-cleared, the
+    role makes a condition handoff** (decisions 63 and 87). Adam's answer named a role whose only
+    seats are undecryptable. The same handoff serves any mix in which every seat is under a
+    condition and at least one is read-cleared, since no reset brings any of them back.
 
 Further answers:
 
@@ -482,6 +485,15 @@ Further answers:
     removal is merged into the lore repository, Igor stops using the seat when someone updates the
     server's lore checkout and restarts Igor or, with `lore-pull` (#208) built, by itself. A lender can also
     revoke their token. When task 1.3 revoked a throwaway token, a call made with it right after was refused.
+
+87. **A condition due a probe keeps no seat from being chosen, so it makes no condition handoff.** A
+    condition stays open until a probe clears it. Once its cooldown has passed, the seat no longer
+    waits for the condition: the next item the seat takes is the probe. Where such a seat still
+    cannot be chosen, its reading is what blocks it: the seat is at its reserve line or at 100%, or
+    could not be read. The handoff is then a budget handoff, which states the hour the seat is back
+    where one is known, and names the condition. The cost is that the hour can be too early: if the
+    probe meets the fault again, the seat stops for another cooldown. *Rejected:* a condition
+    handoff, which would hide an hour that is known.
 
 **Still open.** What remains open is listed below:
 

@@ -1262,10 +1262,10 @@ execution log holds an open `seat:<id>:decrypt`, the seat's line SHALL also name
 ### Requirement: A role with no eligible seat stops only on conditions no read clears
 
 Eligibility is decided by #143's *A role has a seat it can spend when the gate would choose one now*
-and by `stuck-conditions`' seat-scoped conditions. A seat under an open condition SHALL be passed
-over, and the role SHALL keep working on its other eligible seats. Where none is eligible, the role
-SHALL stop where at least one seat serves it, every one is under an open condition, and none of
-those is read-cleared; otherwise the Igor SHALL hand off any item it holds, and the role SHALL NOT stop.
+and by `stuck-conditions`' *A seat's condition spares a role with another seat*. A role SHALL keep
+working while any of its seats is eligible. Where none is, the role SHALL stop where at least one
+seat serves it and every one is under an open condition that is neither due a probe nor
+read-cleared; otherwise the Igor SHALL hand off any item it holds, and the role SHALL NOT stop.
 
 #### Scenario: A seat without headroom is passed over, not waited on
 
@@ -1282,21 +1282,24 @@ those is read-cleared; otherwise the Igor SHALL hand off any item it holds, and 
 
 #### Scenario: Exhausting every seat that serves a role is a handoff
 
-- **WHEN** no seat that serves a role is eligible, and not every one is under an open condition
+- **WHEN** no seat that serves a role is eligible, and at least one of them is kept out by something
+  other than an open condition, such as its reading
 - **THEN** the Igor hands off rather than stopping silently
 
 #### Scenario: A role whose every seat is refused its credential stops
 
-- **WHEN** every seat serving a role is under an open condition for a refused credential
+- **WHEN** every seat serving a role is under an open condition for a refused credential, and none
+  of those conditions is due a probe
 - **THEN** the role stops, as `stuck-conditions`' *A condition that recurs stops the affected
   scope from taking new work* says
 
 ### Requirement: A handoff for want of a seat names each open condition
 
-A handoff for want of an eligible seat SHALL name each open condition on the role's seats, and SHALL give
-no return time for a seat under a read-cleared condition. Where a reading holds back a seat of the
-role that is under no open condition, for example because that seat is at its line, the handoff
-SHALL be a budget handoff, which states when capacity returns.
+A handoff for want of an eligible seat SHALL name each open condition on the role's seats, and SHALL
+give no return time for a seat under a read-cleared condition. A condition due a probe keeps no seat
+from being chosen. The handoff SHALL be a budget handoff, which states when capacity returns where
+that is known, in two cases: where a reading alone holds back a seat, for example one at its line;
+and where no open condition keeps any of the role's seats from being chosen.
 
 #### Scenario: A handoff beside a seat at its line is a budget handoff
 
@@ -1305,13 +1308,27 @@ SHALL be a budget handoff, which states when capacity returns.
 - **THEN** the handoff states when the second seat's capacity returns, and names the first seat's
   condition, giving no return time for that seat
 
-### Requirement: A handoff with every seat under a condition is a condition handoff
+#### Scenario: A seat due a probe and at its limit gives a budget handoff with its hour
 
-Where a seat serving the role is under an open condition, a handoff for want of an eligible seat
-that is not a budget handoff SHALL be a *condition handoff*: it gives the open conditions as its
-reason, names each and its cure, and states no return time. This is an exception to
-`graceful-handoff`'s *A budget handoff states when capacity returns*, which makes budget the only
-reason to defer.
+- **WHEN** the only seat serving a role has an open condition that is due a probe, and the seat's
+  reading is at 100%
+- **THEN** the handoff is a budget handoff that states when that seat's capacity returns
+- **AND** it names the condition
+
+#### Scenario: An unreadable seat due a probe gives a budget handoff with no hour
+
+- **WHEN** no seat serving a role can be read, and the only open condition on those seats is due a
+  probe
+- **THEN** the handoff is a budget handoff that names the condition and says that the return is not
+  known
+
+### Requirement: A handoff caused by a condition and no reading is a condition handoff
+
+Where an open condition keeps a seat serving the role from being chosen, a handoff for want of an
+eligible seat that is not a budget handoff SHALL be a *condition handoff*: it gives the open
+conditions as its reason, names each and its cure, and states no return time. This is an exception
+to `graceful-handoff`'s *A budget handoff states when capacity returns*, whose scenario *Busy is not
+a reason* makes budget the only reason to defer.
 
 #### Scenario: A role whose only seat is undecryptable hands off rather than stops
 
