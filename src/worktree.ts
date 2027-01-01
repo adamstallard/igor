@@ -878,9 +878,7 @@ class OwnGit {
   private async reread(paths: readonly Buffer[]): Promise<void> {
     if (paths.length === 0) return
     const asked = new Set(paths.map(byBytes))
-    const entries = (await this.index()).filter((e) => e.stage === 0 && asked.has(byBytes(e.path)))
-    const lines = entries.flatMap((e) => [Buffer.from(`${e.mode} ${e.object} 0\t`), e.path, Buffer.from([0])])
-    await this.run(['update-index', '-z', '--index-info'], Buffer.concat(lines))
+    await this.put((await this.index()).filter((e) => e.stage === 0 && asked.has(byBytes(e.path))))
   }
 
   run(args: readonly string[], input?: Buffer, env: NodeJS.ProcessEnv = {}): Promise<Buffer> {
@@ -936,6 +934,46 @@ class OwnGit {
       const first = await this.add(paths.slice(0, middle))
       return new Set([...first, ...(await this.add(paths.slice(middle)))])
     }
+  }
+
+  /**
+   * The filter drivers that git's attributes name for each path, without running one. The keys are
+   * the paths as `byBytes` gives them. A path with no driver has no key.
+   *
+   * Each path is asked about in the working tree and in each of `commits`, since a worker can take
+   * a filter off a file by editing `.gitattributes`.
+   */
+  async filters(paths: readonly Buffer[], commits: readonly string[]): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>()
+    if (paths.length === 0) return found
+    const input = Buffer.concat(paths.flatMap((path) => [path, Buffer.from([0])]))
+    const ask = ['check-attr', '-z', '--stdin', 'filter']
+    const answers = [await this.run(ask, input)]
+    for (const commit of commits) {
+      // An index that holds the commit's tree and nothing else.
+      const index = { GIT_INDEX_FILE: join(this.dir, 'commit-index') }
+      await this.run(['read-tree', commit], undefined, index)
+      answers.push(await this.run(['check-attr', '--cached', ...ask.slice(1)], input, index))
+    }
+    for (const answer of answers) {
+      // Each answer is `<path>\0filter\0<value>\0`, and a value can be empty.
+      const fields = answer.toString('latin1').split('\0')
+      for (let i = 0; i + 2 < fields.length; i += 3) {
+        const [path, value] = [fields[i]!, fields[i + 2]!]
+        // What git prints where `filter` has no value, and so names no driver.
+        if (['', 'set', 'unset', 'unspecified'].includes(value)) continue
+        const names = found.get(path) ?? []
+        if (!names.includes(value)) found.set(path, [...names, value])
+      }
+    }
+    return found
+  }
+
+  /** Puts these entries in the index, in place of every version it holds of their paths. */
+  async put(entries: readonly IndexEntry[]): Promise<void> {
+    if (entries.length === 0) return
+    const lines = entries.flatMap((e) => [Buffer.from(`${e.mode} ${e.object} 0\t`), e.path, Buffer.from([0])])
+    await this.run(['update-index', '-z', '--index-info'], Buffer.concat(lines))
   }
 
   /** The bytes of each blob, leaving out one larger than an artifact can carry. */
@@ -1050,6 +1088,10 @@ export class ClonedTree implements WorkingTree {
   /** Recorded by `merge`, because a worker that stages its edits clears what git knows of a conflict. */
   private unmarked: Unmarked[] = []
   private received?: Received
+  /** The commit `merge` brought in. */
+  private broughtIn?: string
+  /** What `recordGiven` recorded of each file. The keys are the paths as `byBytes` gives them. */
+  private asGiven = new Map<string, { entry: IndexEntry; was: string }>()
   /** Beside the clone rather than inside it, so no path in the repository can name it. */
   readonly outbox: string
 
@@ -1072,6 +1114,45 @@ export class ClonedTree implements WorkingTree {
       attributes: await info('attributes'),
       exclude: await info('exclude'),
     }
+    const git = await OwnGit.over(this.path, this.received, this.gitLimitMs)
+    try {
+      await this.recordGiven(git)
+    } finally {
+      await git.close()
+    }
+  }
+
+  /**
+   * Records the index entry and the bytes on disk of each file. A checkout can hold what a filter
+   * made of the blob, and Igor runs no filter to turn it back. So a file whose attributes name a
+   * filter, and that nobody edited, is published from the entry recorded here. Every file is
+   * recorded, because the worker can name a filter for any of them.
+   */
+  private async recordGiven(git: OwnGit): Promise<void> {
+    // A path in conflict has a version for each side that holds it. Where only one side holds it, or
+    // both hold the same blob with different modes, the file on disk was checked out from that blob.
+    // Where the blobs differ, the file on disk is neither, and is not recorded. Stage 1 is the
+    // version at the merge base, and is not a side's.
+    const versions = new Map<string, IndexEntry[]>()
+    for (const entry of await git.index()) {
+      if (entry.stage === 1 || entry.mode === SUBMODULE || entry.mode === LINK) continue
+      const key = byBytes(entry.path)
+      versions.set(key, [...(versions.get(key) ?? []), { ...entry, stage: 0 }])
+    }
+    const waiting = [...versions].filter(([, entries]) => entries.every((e) => e.object === entries[0]!.object))
+    const record = async () => {
+      for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+        const [key, [entry]] = next
+        const was = await contentsAt(this.path, entry!.path)
+        if (was !== undefined) this.asGiven.set(key, { entry: entry!, was: was.is })
+      }
+    }
+    await Promise.all(Array.from({ length: 16 }, record))
+  }
+
+  /** The commits whose attributes can name a filter for a file: the run's start and the base it merged. */
+  private commits(git: OwnGit): string[] {
+    return [git.head, this.broughtIn ?? ''].filter((commit) => commit !== '')
   }
 
   /** The commit this tree was cut from, or empty in a repository that has none. */
@@ -1150,7 +1231,8 @@ export class ClonedTree implements WorkingTree {
     const removable = (name: { rawName?: Buffer }, path: Buffer): boolean =>
       name.rawName !== undefined || inHead.has(path.toString('latin1'))
 
-    const submodules = (await git.index()).flatMap((e) => (e.mode === SUBMODULE ? [e.path] : []))
+    const index = await git.index()
+    const submodules = index.flatMap((e) => (e.mode === SUBMODULE ? [e.path] : []))
     const isSubmodule = new Set(submodules.map(byBytes))
 
     // Paths that stop the run whatever git reports of them, with the reason.
@@ -1182,9 +1264,11 @@ export class ClonedTree implements WorkingTree {
       stopped.set(byBytes(path), { path, why })
     }
 
-    // What is at each other path, in the order git reports them: an entry already decided, or the
-    // kind of change, for a path to stage and then read from the index.
-    const found: { path: Buffer; entry: ChangedFile | 'added' | 'modified' }[] = []
+    // What is at each path that does not stop the run above, in the order git reports them. `entry`
+    // is either what to report of it, or the kind of change, where the path is still to be staged
+    // and then read from the index. `flags` is the status git gave a regular file, on disk or
+    // hidden by a sparse checkout.
+    const found: { path: Buffer; entry: ChangedFile | 'added' | 'modified'; flags?: string }[] = []
     for (const { flags, path } of records) {
       const code = flags.trim()
       if (path.length === 0 || stopped.has(byBytes(path))) continue
@@ -1223,7 +1307,7 @@ export class ClonedTree implements WorkingTree {
       // to, has changed nothing the artifact holds. The tree API would refuse the removal.
       if (at === 'gone') {
         if (unmerged) deleted()
-        else if (git.holdsAlone(path)) found.push({ path, entry: code === 'A' ? 'added' : 'modified' })
+        else if (git.holdsAlone(path)) found.push({ path, entry: code === 'A' ? 'added' : 'modified', flags })
       } else if (at === 'unknown') unreadable()
       else if (at.isDirectory() && !isSubmodule.has(byBytes(path))) {
         if (await git.isRepository(path)) unreadable(NESTED)
@@ -1231,11 +1315,45 @@ export class ClonedTree implements WorkingTree {
         else unreadable()
       } else if (at.isFile() && !(await readable(inside(this.path, path)))) unreadable()
       else if (!at.isFile() && !at.isSymbolicLink() && !at.isDirectory()) unreadable()
-      else found.push({ path, entry: code.includes('?') || code === 'A' ? 'added' : 'modified' })
+      else found.push({ path, entry: code.includes('?') || code === 'A' ? 'added' : 'modified', ...(at.isFile() ? { flags } : {}) })
     }
 
+    // A changed file whose attributes name a filter is published from its recorded entry, or makes
+    // the run stop.
+    const given = new Map<string, IndexEntry>()
+    // Files that git reported as changed and that are not.
+    const unchanged = new Set<string>()
+    const files = found.flatMap((f) => (f.flags === undefined ? [] : [f.path]))
+    const filters = await git.filters(files, this.commits(git))
+    const indexed = new Map(index.map((e) => [byBytes(e.path), e]))
+    for (const f of found) {
+      const key = byBytes(f.path)
+      const names = filters.get(key)
+      if (f.flags === undefined || names === undefined) continue
+      const before = this.asGiven.get(key)
+      const held = indexed.get(key)
+      const now = await contentsAt(this.path, f.path)
+      if (before !== undefined && now?.is === before.was) {
+        const entry = { ...before.entry, mode: now.executable ? '100755' : '100644' }
+        given.set(key, entry)
+        // ` M` says that the clone's index has HEAD's entry for the file. Where that entry is also
+        // the one to publish, git reported the file only because the filter's output differs from
+        // the blob.
+        if (f.flags === ' M' && entry.object === held?.object && entry.mode === held.mode) unchanged.add(key)
+      } else if (before !== undefined && git.holdsAlone(f.path) && held?.object === before.entry.object) {
+        given.set(key, held)
+      } else {
+        const drivers = names.map((name) => codeSpan(named(Buffer.from(name, 'latin1')))).join(', ')
+        const why = `its git attributes name the filter ${drivers}, which Igor does not run`
+        f.entry = { ...named(f.path), content: '', kind: 'unreadable', why }
+      }
+    }
+    await git.put([...given.values()])
+
     const refused = await git.stage(
-      found.flatMap(({ path, entry }) => (typeof entry === 'string' && !git.holdsAlone(path) ? [path] : [])),
+      found.flatMap(({ path, entry }) =>
+        typeof entry === 'string' && !git.holdsAlone(path) && !given.has(byBytes(path)) ? [path] : [],
+      ),
     )
     const staged = new Map((await git.index()).flatMap((e) => (e.stage === 0 ? [[byBytes(e.path), e] as const] : [])))
     const storedAt = (path: Buffer) => (refused.has(byBytes(path)) ? undefined : staged.get(byBytes(path)))
@@ -1246,6 +1364,7 @@ export class ClonedTree implements WorkingTree {
       }),
     )
     for (const { path, entry } of found) {
+      if (unchanged.has(byBytes(path))) continue
       if (typeof entry !== 'string') {
         out.push(entry)
         continue
@@ -1375,6 +1494,7 @@ export class ClonedTree implements WorkingTree {
       conflicts = unmerged.split('\0').filter((p) => p !== '')
       if (conflicts.length === 0) throw error
     }
+    this.broughtIn = broughtIn
     if (conflicts.length > 0) this.unmarked = await this.withoutMarkers(head, broughtIn)
     // Computed after the merge, though it needs only the two commits. Where the merge cannot
     // run at all (unrelated histories), the merge's own error is the one to raise, and

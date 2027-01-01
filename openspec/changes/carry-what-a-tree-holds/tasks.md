@@ -56,24 +56,24 @@
       down to the paths that fail alone. A path git refuses is unreadable (3.5)
 - [x] 3.1c After staging, the Igor reads each entry's mode and object from that index with `git
       ls-files -s -z`, and the blobs with one `git cat-file --batch`
-- [ ] 3.1d Find the files whose attributes name a filter driver, twice: before the worker
-      starts, once any merge is made, and after the worker exits. For each one the index holds
-      before the worker starts, save its index entry and the object id `git hash-object
-      --no-filters` gives its bytes. After the worker exits, a changed regular file whose
-      attributes name a driver is unreadable, with the filter as the reason, unless its bytes
-      still match its saved id. Where they do, never stage it: put its saved entry back in the
-      index, with the mode the file now has. The handoff and the message name the filter in the
-      form #120 uses for a path, which markup in the name cannot alter
-- [ ] 3.1e Ask for the attributes three ways, and count a driver that any of them names: from
-      the working tree, with `git check-attr -z --stdin filter`; and from the commit the run
-      started from and the base commit it merged, each read into a temporary index with
-      `GIT_INDEX_FILE=<temporary> git read-tree <commit>` and asked with `git check-attr
-      --cached`. A value of `unset`, `unspecified` or `set` names no driver. After the worker
-      exits, first remove the clone's `info/attributes`, because it overrides `.gitattributes`
-      and the worker may have written one. Then ask, then write 3.1's line, and only then read
-      the status or stage. Pass `-c attr.tree=` too, because the worker can set `attr.tree` in
-      the clone's `.git/config`, and git then reads the attributes from the tree it names. `git
-      check-attr` runs no driver
+- [x] 3.1d Before the worker starts, once any merge is made, record each file's index entry and a
+      hash of its bytes on disk. Every file is recorded, because the worker can name a filter for
+      any of them. After the worker exits, a changed regular file whose attributes name a filter
+      driver is unreadable, with the filter as the reason, unless its bytes still match the
+      record. Where they do, never stage it: put its recorded entry in the Igor's index, with the
+      mode the file now has. Where the clone's index still has HEAD's entry for it, with the same
+      blob and mode, leave it out of the changes: git reported it only because the filter's output
+      differs from the blob. The handoff and the message name the filter in a code span that no
+      backtick in the name can end
+- [x] 3.1e Ask for the attributes of the changed files three ways, and count a driver that any of
+      them names: from the working tree, with `git check-attr -z --stdin filter`; and from the
+      commit the run started from and, where the run merged a base, that base's commit. Each
+      commit is read into a temporary index
+      with `GIT_INDEX_FILE=<temporary> git read-tree <commit>` and asked with `git check-attr
+      --cached`. A value of `unset`, `unspecified` or `set` names no driver. Each runs in the
+      Igor's own git directory, with the configuration and `info/attributes` recorded before the
+      worker started. So nothing the worker writes in the clone's `.git` can turn a filter off.
+      `git check-attr` runs no driver
 - [x] 3.2 `changes()` reports a symbolic link by its target, taken as bytes from the blob that
       staging stores, since a target need not be valid UTF-8. It never follows the link, so a
       link to a missing path is carried, not skipped
@@ -225,15 +225,15 @@
 - [x] 6.11 A file whose attributes name a filter driver that the `.git/config` of the Igor's
       clone defines, edited so that its size does not change: the driver's program does not
       run, in the status read or in staging
-- [ ] 6.11a With the driver defined in no configuration, each of these stops the run, and the
+- [x] 6.11a With the driver defined in no configuration, each of these stops the run, and the
       handoff names the file and the filter: a new file whose attributes name a filter; a
       changed one; a changed one whose line in `.gitattributes` the worker removed; and a
       changed one whose filter is turned off by a `.git/info/attributes` that the worker wrote.
       Where the filter's name holds a backtick, nothing in it renders as markup
-- [ ] 6.11b With the driver defined in the global configuration, so that the checkout holds
+- [x] 6.11b With the driver defined in the global configuration, so that the checkout holds
       what the filter produced: a file the worker left alone, whose modification time the test
-      sets, does not stop the run, and the artifact holds its stored blob. The same for one
-      that a merge brought in
+      sets, does not stop the run and is not among the published files. One that a merge
+      brought in is published as the base's stored blob
 - [ ] 6.12 Each of 6.1–6.7f and 6.9–6.11b mutation-checked. Each is also observed red before its
       fix, except one that tests what `main` already does, as 6.5a and 6.6a may
 
