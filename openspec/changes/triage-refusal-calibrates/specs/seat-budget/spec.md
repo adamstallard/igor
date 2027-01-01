@@ -45,8 +45,8 @@ this spec's requirement *A refusal from an envelope is assigned a window by its 
 #### Scenario: A date in the refusal's text does not keep Igor off the seat
 
 - **WHEN** a triage call is refused with a 429 status and no `rate_limit_info`, and its result text
-  quotes from the item the words "until" and a date months ahead, which Igor would read as the reset
-  if a run had been refused
+  quotes from the item the words "until" and a date six days ahead, in wording that Igor would read
+  a reset from in a refused worker run's result text
 - **THEN** the observation is recorded without a reset, for the session
 - **AND** it does not keep Igor off the seat until that date: it expires five hours after it was
   taken, as any observation of a session without a reset does
@@ -54,7 +54,7 @@ this spec's requirement *A refusal from an envelope is assigned a window by its 
 #### Scenario: A reset in `rate_limit_info` is used, not a date in the text
 
 - **WHEN** a refused triage call's `rate_limit_info` names a reset two hours ahead, and its result
-  text names a date months ahead
+  text names a date six days ahead
 - **THEN** the reset recorded is the one two hours ahead, and the window is the session
 
 #### Scenario: A reset already past is not recorded
@@ -213,18 +213,18 @@ SHALL go on, and its report SHALL say that the record was not written.
 ### Requirement: A triage refusal record keeps only listed fields
 
 A triage refusal record SHALL copy nothing from what the refused call returned except the exit code,
-six fields of the envelope (`is_error`, `subtype`, `api_error_status`, `api_error_type`,
-`terminal_reason` and `stop_reason`) and the part of `rate_limit_info` that *A triage refusal record
-keeps part of the limit's state* lists. The record SHALL NOT mention a field on either list that
-the envelope does not have.
+seven fields of the envelope (`is_error`, `subtype`, `api_error`, `api_error_status`,
+`api_error_type`, `terminal_reason` and `stop_reason`) and the part of `rate_limit_info` that *A
+triage refusal record keeps part of the limit's state* lists. The record SHALL NOT mention any of
+these fields that the envelope does not have.
 
 #### Scenario: The evidence is kept and nothing else is
 
-- **WHEN** a triage call is refused, and its envelope holds `is_error: true`, an
-  `api_error_status` of 429, an `api_error_type` of `rate_limit_error`, a `terminal_reason` of
-  `api_error`, a `result` and a `session_id`
+- **WHEN** a triage call is refused, and its envelope holds `is_error: true`,
+  `api_error_status: 429`, `api_error_type: "rate_limit_error"`,
+  `api_error: "usage_limit_reached"`, `terminal_reason: "api_error"`, a `result` and a `session_id`
 - **THEN** its triage refusal record holds the exit code, `is_error`, the `api_error_status`, the
-  `api_error_type` and the `terminal_reason`
+  `api_error_type`, the `api_error` and the `terminal_reason`
 - **AND** it holds neither the `result` nor the `session_id`
 
 ### Requirement: A triage refusal record keeps part of the limit's state

@@ -39,8 +39,11 @@
       too
 - [x] 2.5 One test for each scenario of *A triage refusal's reset comes only from
       `rate_limit_info`*. In *A date in the refusal's text does not keep Igor off the seat*, the
-      `result` holds `until` and an ISO instant three months after the test's clock. Given the whole
+      `result` holds `until` and an ISO instant six days after the test's clock. Given the whole
       envelope, `usageLimit` reads that instant as the reset, so the test fails if `result` is
+      passed on. Keep the date less than seven days ahead. On the branch of
+      [#143](https://github.com/adamstallard/igor/pull/143), `usageLimit` ignores a reset further
+      away than that, so with that code and a later date, the test would pass even if `result` were
       passed on
 
 ## 3. The stage stops, and the batch reports one refusal
