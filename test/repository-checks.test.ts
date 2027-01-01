@@ -1,0 +1,389 @@
+import { delimiter } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { foundWrong, type Outcome } from '../src/check.js'
+import { checkRepository } from '../src/repository-checks.js'
+import {
+  ACTIONS,
+  ADMIN,
+  fakeGh,
+  NO_ACCESS,
+  ORG_ADMIN,
+  people,
+  pullRequest,
+  REPO,
+  repository,
+  text,
+  tree,
+  WORKFLOW,
+  type Answer,
+} from './support/fake-gh.js'
+import { loreRepository } from './support/lore-repository.js'
+
+afterEach(() => vi.unstubAllEnvs())
+
+const rules = (list: unknown[], bypass_actors?: unknown[]): Record<string, Answer> => ({
+  [`${REPO}/rules/branches/main?per_page=100`]: { json: list },
+  [`${REPO}/rulesets/1`]: { json: { name: 'main', bypass_actors } },
+})
+const classic = (protection: Answer): Record<string, Answer> => ({
+  [`${REPO}/rules/branches/main?per_page=100`]: { json: [] },
+  [`${REPO}/branches/main`]: { json: { protected: true, protection: { enabled: true } } },
+  [`${REPO}/branches/main/protection`]: protection,
+})
+
+async function check(over: Record<string, Answer> = {}, failure?: string): Promise<Outcome[]> {
+  const gh = fakeGh(repository(over), failure)
+  vi.stubEnv('PATH', `${gh.bin}${delimiter}${process.env['PATH']}`)
+  const outcomes = await checkRepository('acme/lore', loreRepository())
+  vi.unstubAllEnvs()
+  for (const call of gh.calls()) expect(call).not.toMatch(/--method|-X|--input|-f |-F |--field|--raw-field|graphql/)
+  return outcomes
+}
+
+const findings = (outcomes: readonly Outcome[]) => outcomes.filter((o) => o.state === 'finding')
+function about(outcomes: readonly Outcome[], subject: string): Outcome {
+  const found = outcomes.filter((o) => o.subject === subject)
+  expect(found, subject).toHaveLength(1)
+  return found[0]!
+}
+const DIRECT = 'direct pushes to the default branch'
+const APPROVALS = 'required approvals'
+const OWNERS = "code owners' review"
+const RECONCILES = 'reconciliation workflow'
+const PUSHES = 'reconciliation workflow, pushing'
+
+describe('a repository set up to work', () => {
+  it('passes every check', async () => {
+    const outcomes = await check()
+    expect(outcomes.filter((o) => o.state !== 'pass')).toEqual([])
+    expect(outcomes).toHaveLength(8)
+    expect(outcomes.flatMap((o) => (o.state === 'pass' ? (o.notes ?? []) : []))).toEqual([
+      'may bypass ruleset "main" (https://github.com/acme/lore/rules/1): GitHub Actions',
+    ])
+  })
+})
+
+describe('direct pushes', () => {
+  // @scenario setup-check: Direct pushes to the default branch are possible
+  // @scenario setup-check: A finding is not corrected
+  it('are a finding where nothing requires a pull request, and the setting is left alone', async () => {
+    const outcomes = await check({
+      ...rules([{ type: 'deletion', ruleset_id: 1 }]),
+      [`${REPO}/branches/main`]: { json: { protected: true, protection: { enabled: false } } },
+    })
+    expect(about(outcomes, DIRECT)).toMatchObject({
+      state: 'finding',
+      says: expect.stringContaining('An entry committed directly stays provisional and never fires'),
+      fix: { by: 'host' },
+    })
+    expect(about(outcomes, PUSHES).state).toBe('pass')
+  })
+
+  it('are a finding where GitHub offers a private repository no protection, with its reason', async () => {
+    const outcomes = await check({
+      [`${REPO}/rules/branches/main?per_page=100`]: { status: 403, message: 'Upgrade to GitHub Pro' },
+      [`${REPO}/branches/main`]: { json: { protected: false, protection: { enabled: false } } },
+    })
+    expect(about(outcomes, DIRECT)).toMatchObject({ state: 'finding', says: expect.stringContaining('Upgrade to GitHub Pro') })
+  })
+
+  // @scenario setup-check: Administrators can push past the pull-request rule
+  it.each<[string, Record<string, Answer>]>([
+    ['the administrator role is on the bypass list', rules([pullRequest()], [ACTIONS, ADMIN])],
+    ['organization administrators are on it', rules([pullRequest()], [ACTIONS, ORG_ADMIN])],
+    ['`enforce_admins` is off', classic({ json: { enforce_admins: { enabled: false }, required_pull_request_reviews: {} } })],
+  ])('are a finding where %s', async (_, over) => {
+    const direct = about(await check(over), DIRECT)
+    expect(direct).toMatchObject({ state: 'finding', says: expect.stringContaining('an administrator can push straight to main') })
+  })
+
+  it.each<[string, Record<string, Answer>]>([
+    ['`enforce_admins` is on', classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: {} } })],
+    ['administrators may bypass it only through a pull request', rules([pullRequest()], [{ ...ADMIN, bypass_mode: 'pull_request' }])],
+    [
+      'a second ruleset that administrators may not bypass requires one too',
+      {
+        ...rules([pullRequest(), pullRequest({}, 2)], [ADMIN]),
+        [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: [] } },
+      },
+    ],
+  ])('are prevented where %s', async (_, over) => {
+    expect(about(await check(over), DIRECT)).toMatchObject({ state: 'pass', notes: [] })
+  })
+
+  // @scenario setup-check: Another account can push past the pull-request rule
+  it('name each other account that may bypass the rule, with no finding', async () => {
+    const outcomes = await check(
+      rules(
+        [pullRequest()],
+        [
+          ACTIONS,
+          { actor_id: 71, actor_type: 'Team', bypass_mode: 'always' },
+          { actor_id: 72, actor_type: 'User', bypass_mode: 'always' },
+          { actor_id: 2, actor_type: 'RepositoryRole', bypass_mode: 'always' },
+          { actor_id: null, actor_type: 'DeployKey', bypass_mode: 'always' },
+          { actor_id: 73, actor_type: 'Integration', bypass_mode: 'always' },
+        ],
+      ),
+    )
+    expect(about(outcomes, DIRECT)).toMatchObject({
+      state: 'pass',
+      notes: [expect.stringMatching(/GitHub Actions, team 71, person 72, the maintain role, deploy keys, App 73/)],
+    })
+    const allowances = { users: [{ login: 'ann' }], teams: [{ slug: 'leads' }], apps: [{ slug: 'github-actions' }] }
+    const named = await check(
+      classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: { bypass_pull_request_allowances: allowances } } }),
+    )
+    expect(about(named, DIRECT)).toMatchObject({ state: 'pass', notes: [expect.stringMatching(/person ann, team leads, App github-actions/)] })
+    expect(about(named, PUSHES).state).toBe('pass')
+  })
+
+  // @scenario setup-check: A credential that may not read a setting
+  it.each<[string, Record<string, Answer>]>([
+    ['the ruleset comes without its bypass list', rules([pullRequest()])],
+    ['the ruleset may not be read', { [`${REPO}/rulesets/1`]: NO_ACCESS }],
+    ['classic protection may not be read', classic(NO_ACCESS)],
+    ['classic protection answers as if it were not there', classic({ status: 404, message: 'Not Found' })],
+  ])('are unchecked where %s, naming the permission, and the other checks still run', async (_, over) => {
+    const outcomes = await check(over)
+    for (const subject of [DIRECT, PUSHES]) {
+      expect(about(outcomes, subject)).toMatchObject({ state: 'unchecked', says: expect.stringContaining('administrative access') })
+    }
+    expect(about(outcomes, RECONCILES).state).toBe('pass')
+    expect(about(outcomes, 'state branch').state).toBe('pass')
+    expect(foundWrong(outcomes)).toBe(false)
+  })
+})
+
+describe('required approvals', () => {
+  const requiring = (n: number, codeOwners = false) =>
+    rules([pullRequest({ required_approving_review_count: n, require_code_owner_review: codeOwners })], [ACTIONS])
+  const ACCESS = (team: string) => `orgs/acme/teams/${team}/repos/acme/lore`
+  const WRITERS = `${REPO}/collaborators?permission=push&per_page=100`
+
+  // @scenario setup-check: Approvals are required
+  it('are a finding where too few people could give them, an App not among them', async () => {
+    for (const over of [
+      { ...requiring(1), [WRITERS]: people('ann') },
+      requiring(2),
+      classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: { required_approving_review_count: 2 } } }),
+    ]) {
+      expect(about(await check(over), APPROVALS)).toMatchObject({
+        state: 'finding',
+        says: expect.stringContaining('No account may approve its own pull request'),
+      })
+    }
+  })
+
+  it('pass where none is required, whoever has write access', async () => {
+    expect(about(await check({ [WRITERS]: people() }), APPROVALS).state).toBe('pass')
+  })
+
+  // @scenario setup-check: Approvals are required where somebody else can give one
+  it('pass where enough people could, saying what that blocks', async () => {
+    expect(about(await check(requiring(1)), APPROVALS)).toMatchObject({ state: 'pass', says: expect.stringContaining('blocks self-merge') })
+  })
+
+  // @scenario setup-check: Approvals that cannot be graded
+  it('are unchecked where the people who could give them cannot be read', async () => {
+    const outcomes = await check({ ...requiring(1, true), [WRITERS]: { status: 403, message: 'Must have push access' } })
+    for (const subject of [APPROVALS, OWNERS]) {
+      expect(about(outcomes, subject)).toMatchObject({ state: 'unchecked', says: expect.stringContaining('Must have push access') })
+    }
+  })
+
+  const owned = (codeowners: string, ...paths: string[]): Record<string, Answer> => ({
+    ...requiring(0, true),
+    [`${REPO}/git/trees/main?recursive=1`]: tree(WORKFLOW, '.github/CODEOWNERS', ...paths),
+    [`${REPO}/contents/.github/CODEOWNERS?ref=main`]: text(codeowners),
+  })
+
+  // @scenario setup-check: A path with only one code owner who can approve
+  it('from code owners are a finding for a path only one of them could approve', async () => {
+    const outcomes = await check(owned('* @ann @bob\n/entries/ @ann @gone\n', 'entries/a.md', 'README.md'))
+    expect(about(outcomes, OWNERS)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/line 2, which governs entries\/a\.md: ann is the only owner.*can never merge/),
+      fix: { by: 'edit' },
+    })
+  })
+
+  // @scenario setup-check: A path with no code owner who can approve
+  it('from code owners are a finding for a path none of them could approve, and not for one nobody owns', async () => {
+    const outcomes = await check(owned('/entries/ @gone\n/roles/\n', 'entries/a.md', 'roles/b.yaml', 'README.md'))
+    const { says } = about(outcomes, OWNERS)
+    expect(findings(outcomes)).toHaveLength(1)
+    expect(says).toMatch(/entries\/a\.md: no person or team it names has write access/)
+    expect(says).not.toMatch(/roles|README/)
+  })
+
+  it('from a team count its members with write access, and are unchecked where they cannot be read', async () => {
+    const over = { ...owned('* @acme/leads\n'), [ACCESS('leads')]: { json: { permissions: { push: true } } } }
+    const team = 'orgs/acme/teams/leads/members?per_page=100'
+    expect(about(await check({ ...over, [team]: { json: [{ login: 'Ann' }, { login: 'bob' }] } }), OWNERS).state).toBe('pass')
+    expect(about(await check({ ...over, [team]: { json: [{ login: 'Ann' }, { login: 'eve' }] } }), OWNERS).state).toBe('finding')
+    expect(about(await check(over), OWNERS)).toMatchObject({ state: 'unchecked', says: expect.stringContaining('@acme/leads') })
+    expect(about(await check(owned('* ann@example.com @bob\n')), OWNERS).state).toBe('unchecked')
+  })
+
+  it('from a team count nobody where the team itself has no write access, as GitHub then asks none of them', async () => {
+    const over = {
+      ...owned('* @acme/readers\n'),
+      'orgs/acme/teams/readers/members?per_page=100': { json: [{ login: 'ann' }, { login: 'bob' }] },
+    }
+    // The fake answers 404 for the team's access, which is unset here, as GitHub does for a team that has none.
+    expect(about(await check(over), OWNERS).state).toBe('finding')
+    const reads = { json: { permissions: { push: false } } }
+    expect(about(await check({ ...over, [ACCESS('readers')]: reads }), OWNERS).state).toBe('finding')
+    expect(about(await check({ ...over, [ACCESS('readers')]: NO_ACCESS }), OWNERS).state).toBe('unchecked')
+  })
+
+  it('from code owners pass where no CODEOWNERS file exists, and are unchecked where the files are not all listed', async () => {
+    expect(about(await check(requiring(0, true)), OWNERS).state).toBe('pass')
+    const truncated = { json: { truncated: true, tree: [] } }
+    expect(about(await check({ ...requiring(0, true), [`${REPO}/git/trees/main?recursive=1`]: truncated }), OWNERS).state).toBe('unchecked')
+  })
+})
+
+describe('the reconciliation workflow', () => {
+  const own = 'on: push\njobs: {a: {steps: [{uses: actions/checkout@v4, with: {token: "${{ secrets.PAT }}"}}]}}'
+
+  // @scenario setup-check: The reconciliation workflow is absent
+  // @scenario setup-check: A remedy a command performs
+  it('is a finding where the default branch carries none, naming the command that writes it', async () => {
+    const outcomes = await check({ [`${REPO}/git/trees/main?recursive=1`]: tree('README.md') })
+    expect(about(outcomes, RECONCILES)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/reconcile-on-merge\.yml, so promotion depends on someone running `igor reconcile` by hand/),
+      fix: { by: 'command', what: expect.stringContaining('igor init --force workflow') },
+    })
+    for (const subject of [PUSHES, 'reconciliation workflow, enabled']) expect(about(outcomes, subject).state).toBe('unchecked')
+    expect(findings(outcomes)).toHaveLength(1)
+  })
+
+  // @scenario setup-check: The reconciliation workflow never runs
+  it.each<[string, string, Record<string, Answer>]>([
+    ['it names another branch', RECONCILES, { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: {push: {branches: [trunk]}}') }],
+    ['it is disabled', 'reconciliation workflow, enabled', { [`${REPO}/actions/workflows/reconcile-on-merge.yml`]: { json: { state: 'disabled_manually' } } }],
+    ['Actions are off', 'GitHub Actions', { [`${REPO}/actions/permissions`]: { json: { enabled: false } } }],
+  ])('is a finding where %s', async (_, subject, over) => {
+    const outcomes = await check(over)
+    expect(findings(outcomes).map((o) => o.subject)).toEqual([subject])
+    expect(about(outcomes, subject).says).toContain('No merge is reconciled until that is changed')
+  })
+
+  // @scenario setup-check: The workflow's actor cannot bypass the protection
+  // @scenario setup-check: A remedy only a person can perform
+  // @scenario setup-check: An administrators' bypass does not let the workflow push
+  it.each<[string, Record<string, Answer>]>([
+    ['nobody may bypass the rule', rules([pullRequest()], [])],
+    ['only administrators may', rules([pullRequest()], [ADMIN])],
+    ['Actions may only through a pull request', rules([pullRequest()], [{ ...ACTIONS, bypass_mode: 'pull_request' }])],
+    ['the rule asks for status checks', rules([{ type: 'required_status_checks', ruleset_id: 1 }], [])],
+    ['classic protection limits who pushes', classic({ json: { enforce_admins: { enabled: true }, restrictions: { apps: [] } } })],
+  ])('is a finding where its push is blocked and %s', async (_, over) => {
+    expect(about(await check(over), PUSHES)).toMatchObject({
+      state: 'finding',
+      says: expect.stringContaining('blocked by the rule it exists to work around'),
+      fix: { by: 'host', what: expect.stringContaining('bypass list') },
+    })
+  })
+
+  it('is unchecked where it pushes as somebody else, or a rule or role is one this cannot judge', async () => {
+    for (const over of [
+      { ...rules([pullRequest()], [ADMIN]), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
+      { ...classic({ json: { enforce_admins: { enabled: false }, lock_branch: { enabled: true } } }), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
+      { ...rules([pullRequest()], [ACTIONS]), [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) },
+      rules([{ type: 'commit_message_pattern', ruleset_id: 1 }], []),
+      rules([pullRequest()], [{ actor_id: 4, actor_type: 'RepositoryRole', bypass_mode: 'always' }]),
+    ]) {
+      expect(about(await check(over), PUSHES).state).toBe('unchecked')
+    }
+  }, 20_000)
+
+  it.each<[string, Record<string, Answer>]>([
+    ['a ruleset', rules([pullRequest()], [])],
+    ['classic protection', classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: {} } })],
+  ])('is a finding where nobody may bypass %s, whatever it pushes as', async (_, over) => {
+    const outcome = about(await check({ ...over, [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) }), PUSHES)
+    expect(outcome).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(/GitHub Actions.*remove the `token`/s) } })
+  })
+
+  it.each([
+    ['ignores the branch', '{push: {branches-ignore: [main]}}', /no `branches-ignore`/],
+    ['gives both kinds of filter', '{push: {branches: [main], branches-ignore: [main]}}', /no `branches-ignore`/],
+    ['is not valid YAML', '{push: {branches: [main]}', /correct the YAML/],
+  ])('is given a remedy that fits where it %s', async (_, on, what) => {
+    const outcomes = await check({ [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(`on: ${on}`) })
+    expect(about(outcomes, RECONCILES)).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(what) } })
+  })
+
+  it('passes with a note where only some pushes start it', async () => {
+    const outcomes = await check({ [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: {push: {paths: ["entries/**"]}}') })
+    expect(about(outcomes, RECONCILES)).toMatchObject({ state: 'pass', notes: [expect.stringContaining('some merges are not reconciled')] })
+  })
+
+  it('passes where no rule stops a push, whoever it pushes as', async () => {
+    const unnamed = { enforce_admins: { enabled: true }, required_status_checks: { strict: false, contexts: [], checks: [] } }
+    for (const over of [rules([{ type: 'deletion', ruleset_id: 1 }], []), classic({ json: unnamed })]) {
+      expect(about(await check({ ...over, [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) }), PUSHES).state).toBe('pass')
+    }
+  })
+
+  it('is told to name the default branch where that is not the one the template names', async () => {
+    const outcomes = await check({
+      [REPO]: { json: { default_branch: 'trunk' } },
+      [`${REPO}/git/trees/trunk?recursive=1`]: tree('README.md'),
+    })
+    expect(about(outcomes, RECONCILES)).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(/name trunk/) } })
+  })
+})
+
+describe('the state branch', () => {
+  const REFS = `${REPO}/git/matching-refs/heads/igor-state`
+  const FILES = `${REPO}/contents/?ref=igor-state`
+
+  // @scenario setup-check: An unreachable state branch
+  it('is a finding where GitHub lists it and will not read it', async () => {
+    const outcomes = await check({ [FILES]: { status: 404, message: 'Not Found' } })
+    expect(about(outcomes, 'state branch').state).toBe('finding')
+  })
+
+  // @scenario setup-check: A state branch the credential cannot see
+  it.each<[string, Record<string, Answer>]>([
+    ['the repository is not found', { [REPO]: { status: 404, message: 'Not Found' } }],
+    ['the branches may not be listed', { [REFS]: NO_ACCESS }],
+    ['its files may not be read', { [FILES]: NO_ACCESS }],
+    ['GitHub answers with a server error', { [FILES]: { status: 500, message: 'Internal Server Error' } }],
+    ['GitHub answers with a rate limit', { [REFS]: { status: 403, message: 'API rate limit exceeded' } }],
+  ])('is unchecked where %s', async (_, over) => {
+    const state = about(await check(over), 'state branch')
+    expect(state.state).toBe('unchecked')
+    expect(state.says).not.toMatch(/does not exist yet/)
+  })
+
+  // @scenario setup-check: A state branch not yet created
+  it('passes where it does not exist yet, another of a longer name aside', async () => {
+    for (const json of [[], [{ ref: 'refs/heads/igor-state-old' }]]) {
+      expect(about(await check({ [REFS]: { json } }), 'state branch')).toMatchObject({
+        state: 'pass',
+        says: expect.stringContaining('created when first needed'),
+      })
+    }
+  })
+})
+
+describe('what cannot be read', () => {
+  // @scenario setup-check: The code host does not answer a check
+  it('leaves that check unchecked with the reason, and the others made', async () => {
+    const outcomes = await check({ [`${REPO}/actions/permissions`]: { status: 503, message: 'Service Unavailable' } })
+    expect(about(outcomes, 'GitHub Actions')).toMatchObject({ state: 'unchecked', says: expect.stringMatching(/did not answer.*Service Unavailable/) })
+    expect(outcomes.filter((o) => o.state === 'pass')).toHaveLength(7)
+  })
+
+  it('leaves every check unchecked where there is no login, with that reason', async () => {
+    const outcomes = await check({}, 'To get started with GitHub CLI, please run:  gh auth login')
+    expect(outcomes).toHaveLength(8)
+    for (const o of outcomes) expect(o).toMatchObject({ state: 'unchecked', says: expect.stringContaining('gh auth login') })
+  })
+})

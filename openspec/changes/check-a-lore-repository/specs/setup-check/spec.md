@@ -144,7 +144,7 @@ owners include fewer than two people with write access.
   required that only the pull request's author could give
 - **THEN** the check passes, and the report states that requiring approvals blocks self-merge
 
-#### Scenario: A code owners' review only the author could give
+#### Scenario: A path with only one code owner who can approve
 
 - **WHEN** the destination requires review from code owners
 - **AND** for some path under the destination the only code owner with write access is one person

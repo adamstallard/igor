@@ -71,36 +71,39 @@
       `gh api repos/<owner>/<repo>/rulesets/<id>`. Record in
       `openspec/specs/setup-check/decisions.md` whether the JSON that GitHub returns has a
       `bypass_actors` field
-- [ ] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
-      administrators cannot bypass it: classic protection has `enforce_admins` on, and no ruleset
-      lists the administrator role among its bypass actors. Where they can, the finding says that
-      an administrator can push straight to the default branch. Name any other actor that may bypass
+- [x] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
+      administrators cannot bypass it: of the protections that require the pull request, at least one
+      binds administrators. Classic protection binds them when `enforce_admins` is on. A ruleset binds
+      them when its bypass actors include no administrator, of the repository, organization or enterprise. Where administrators can bypass it, the
+      finding says that an administrator can push straight to the default branch. Name any other actor that may bypass
       the rule, with no finding. Test: *Direct pushes to the default branch are possible*,
       *Administrators can push past the pull-request rule* and *Another account can push past the
       pull-request rule*
-- [ ] 3.3 Approvals are graded on whether N + 1 people with write access could approve a rule
-      requiring N, since an Igor's approval never counts; a code owners' rule is graded per path,
+- [x] 3.3 Where a pull request needs N approvals, at least N + 1 people must have write access: its
+      author, who cannot approve it, and N others. An Igor is not counted, since its approval never
+      counts; a code owners' rule is graded per path,
       where a path with fewer than two owners who have write access is a finding and a path that no code-owners rule names is left out;
       unchecked where the account list cannot be read
-- [ ] 3.4 The reconciliation workflow, `.github/workflows/reconcile-on-merge.yml`, is present **on the default branch**, not merely in the
+- [x] 3.4 The reconciliation workflow, `.github/workflows/reconcile-on-merge.yml`, is present **on the default branch**, not merely in the
       working tree, since an uncommitted workflow never runs. Its `on: push` matches the default
       branch, whether by name, by pattern or by having no branch filter; it is not disabled; and
       Actions are on. The template `igor init` copies, `templates/reconcile-on-merge.yml`, names only
       `main`, so it never runs where the default branch has another name. Test: *The reconciliation workflow is absent*
       and *The reconciliation workflow never runs*
-- [ ] 3.5 The workflow's actor may bypass whichever rule on the default branch blocks a direct push,
+- [x] 3.5 Check that GitHub Actions, the actor the workflow pushes as, may bypass whichever rule on the default branch blocks a direct push,
       such as one requiring a pull request. A rule that forbids only deleting the branch or force
       pushing to it does not block a direct push. Checked only where such a rule exists and the workflow is present, and reported
       unchecked where reading the bypass list needs administrative permission that the credential
       lacks. Test: *The
       workflow's actor cannot bypass the protection* and *An administrators' bypass does not let the
       workflow push*
-- [ ] 3.6 The state branch is read, or reported as not yet created where the credential may read the
+- [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,
-      and report the check as unchecked where the repository cannot be read. Do not judge pushing by the credential's
-      permission: a role's App check already requires Contents write on the lore repository, and a
-      finding that it is missing also says that the role cannot write the state branch. Test: *A role's App cannot push
+      and report the check as unchecked where the repository cannot be read. Do not judge whether an Igor can push by the permission of the login
+      `doctor` runs with. An Igor pushes as its App, and the role's App check already requires Contents
+      write on the lore repository. Where the App lacks Contents write, that check's finding also says
+      that the role cannot write the state branch. Test: *A role's App cannot push
       to the state branch*, *An App check that stops before reading permissions*, *A credential
       that cannot push is not a finding*, *An unreachable state
       branch*, *A state branch the credential cannot see* and *A state branch not yet created*
@@ -119,8 +122,8 @@
       being set are findings. A warning is printed, and is not a finding. `AppError` does not tell these
       apart by type, so give it a reason `doctor` can read rather than matching its message. Test:
       each scenario of *Each role's App is checked by the start-up check*
-- [ ] 3.8 Every credentialled check degrades individually: one unreadable endpoint skips one
-      check, not the run. Test: *The code host does not answer a check* and *A check that depends on a failed
+- [x] 3.8 Every credentialled check degrades individually: an unreadable endpoint skips only the
+      checks that need it, not the run. Test: *The code host does not answer a check* and *A check that depends on a failed
       one*
 
 ## 4. The report and the exit status
@@ -133,7 +136,7 @@
       it, and names `igor budget`
 - [x] 4.4 Non-zero with any finding, zero otherwise; a run that skipped every check of
       the code host says that nothing there was checked rather than reporting a clean setup
-- [ ] 4.5 Tests: a clean setup, each finding in isolation, a run with no credential, a run whose
+- [x] 4.5 Tests: a clean setup, each finding in isolation, a run with no credential, a run whose
       credential reads some endpoints and not others, and the exit status of each
 
 ## 5. Documentation

@@ -74,4 +74,17 @@ export function renderOutcomes(outcomes: readonly Outcome[]): string {
 /** Text that is not part of the report, such as a parser's warning, which can quote a repository file. */
 export const renderAside = (text: string): string => `${text.split(/[\r\n]+/).map(inert).join('\n')}\n`
 
+/** Runs a check and catches what it throws, reporting that check as not made, so that the rest still run. */
+export async function attempt(
+  subject: string,
+  readsHost: boolean,
+  check: () => Outcome | Outcome[] | Promise<Outcome | Outcome[]>,
+): Promise<Outcome[]> {
+  try {
+    return [await check()].flat()
+  } catch (error) {
+    return [{ state: 'unchecked', subject, says: error instanceof Error ? error.message : String(error), readsHost }]
+  }
+}
+
 export const foundWrong = (outcomes: readonly Outcome[]): boolean => outcomes.some((o) => o.state === 'finding')

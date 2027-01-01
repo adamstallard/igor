@@ -2,9 +2,10 @@ import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { AppError, appRepositories, ID_VARIABLE, KEY_FILE_VARIABLE, KEY_VARIABLE, startApp, type AppFailure, type Fetch, type Permissions } from './app.js'
 import { poolFor } from './budget.js'
-import type { Fix, Outcome } from './check.js'
+import { attempt, type Fix, type Outcome } from './check.js'
 import { configFile, DEFAULT_CONFIG_FILENAME, loadConfig, type Config } from './config.js'
 import { repoFromCheckout } from './github.js'
+import { checkRepository, REPOSITORY_SUBJECTS } from './repository-checks.js'
 import { basesIn, listRoles, loadRole, permitsRemoval, readRoleFile, resolveRole, ROLES_DIR, type Role } from './role.js'
 
 /**
@@ -15,19 +16,6 @@ import { basesIn, listRoles, loadRole, permitsRemoval, readRoleFile, resolveRole
  */
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-/** Runs a check, so one that throws is reported as not made and the rest still run. */
-async function attempt(
-  subject: string,
-  readsHost: boolean,
-  check: () => Outcome[] | Promise<Outcome[]>,
-): Promise<Outcome[]> {
-  try {
-    return await check()
-  } catch (error) {
-    return [{ state: 'unchecked', subject, says: messageOf(error), readsHost }]
-  }
-}
 
 interface Loaded {
   /** A name as the file under `roles/` spells it. */
@@ -217,6 +205,8 @@ function statePush(name: string, permissions: Permissions | undefined): Outcome[
   return [{ state: 'pass', subject, says: 'its App has Contents write, read from the installation and not tested by a push', readsHost: true }]
 }
 
+const NO_REPOSITORY = 'the destination names no GitHub repository; see "destination"'
+
 /** The startup check of `igor run` and `igor serve`, on every repository the role's App must reach. */
 async function checkApp(
   { name, role, refused }: Loaded,
@@ -226,7 +216,7 @@ async function checkApp(
 ): Promise<Outcome[]> {
   const subject = `role ${name}, GitHub App`
   if (role === undefined || refused === true || destination === undefined) {
-    const why = role === undefined || refused === true ? `the role does not resolve; see "role ${name}"` : 'the destination names no GitHub repository; see "destination"'
+    const why = role === undefined || refused === true ? `the role does not resolve; see "role ${name}"` : NO_REPOSITORY
     return [{ state: 'unchecked', subject, says: why, readsHost: true }, ...statePush(name, undefined)]
   }
   try {
@@ -265,7 +255,7 @@ async function checkApp(
 }
 
 /** What a run that stops at the configuration leaves unchecked. */
-const AFTER_CONFIG: readonly string[] = ['destination', 'roles', 'seat tokens', 'GitHub Apps, and writing the state branch']
+const AFTER_CONFIG: readonly string[] = ['destination', 'roles', 'seat tokens', 'GitHub Apps, and writing the state branch', ...REPOSITORY_SUBJECTS]
 
 function loadOrFinding(path: string | undefined): { config: Config } | { finding: Outcome } {
   const subject = 'configuration'
@@ -317,8 +307,11 @@ export async function diagnose(options: DoctorOptions = {}): Promise<Outcome[]> 
     roles = checked.roles
     return checked.outcomes
   })
-  const apps = await Promise.all(
-    roles.map((each) => attempt(`role ${each.name}, GitHub App`, true, () => checkApp(each, repo, env, options.fetch))),
-  )
-  return [destination, ...local, ...tokensNotRead(config), ...apps.flat()]
+  const onGitHub = await Promise.all([
+    repo === undefined
+      ? REPOSITORY_SUBJECTS.map((subject): Outcome => ({ state: 'unchecked', subject, says: NO_REPOSITORY, readsHost: true }))
+      : attempt('the repository on GitHub', true, () => checkRepository(repo, config.destination)),
+    ...roles.map((each) => attempt(`role ${each.name}, GitHub App`, true, () => checkApp(each, repo, env, options.fetch))),
+  ])
+  return [destination, ...local, ...tokensNotRead(config), ...onGitHub.flat()]
 }

@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process'
-import { chmodSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, symlinkSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { foundWrong, renderOutcomes, type Outcome } from '../src/check.js'
 import { diagnose } from '../src/doctor.js'
 import { permitsRemoval } from '../src/role.js'
 import { tempDir } from './tmp.js'
+import { fakeGh, REPO, repository, type Answer } from './support/fake-gh.js'
 import { appApi, appEnv, loreRepository, snapshot, WRITES } from './support/lore-repository.js'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -262,6 +263,14 @@ describe('each role', () => {
     expect(outcomes.filter((o) => o.subject.includes('removing'))).toEqual([])
   })
 
+  it('is still checked beside a file that cannot be read', async () => {
+    const dir = loreRepository()
+    symlinkSync(join(dir, 'absent'), join(dir, 'roles', '.#web.yaml'))
+    const outcomes = await examine(dir)
+    expect(findings(outcomes).map((o) => o.subject)).toEqual(['role .#web'])
+    expect(about(outcomes, 'role web, sources').state).toBe('pass')
+  })
+
   it('is said to be missing where the repository defines none', async () => {
     const outcomes = await examine(loreRepository({ 'roles/web.yaml': undefined }))
     expect(about(outcomes, 'roles').state).toBe('unchecked')
@@ -307,7 +316,7 @@ describe("each role's App", () => {
   it('says once that a missing Contents write also keeps the role off the state branch', async () => {
     const outcomes = await examine(loreRepository(), appEnv('web'), appApi({}, { ...WRITES, contents: 'read' }).fetch)
     expect(app(outcomes)).toMatchObject({ state: 'finding', says: expect.stringMatching(/Contents write.*cannot write the state branch/) })
-    expect(outcomes.filter((o) => /state branch/.test(o.subject))).toEqual([])
+    expect(outcomes.filter((o) => o.subject.includes('writing the state branch'))).toEqual([])
   })
 
   // @scenario setup-check: A role whose App key is not available
@@ -470,6 +479,37 @@ describe('the report', () => {
   })
 })
 
+describe('a run with a login and an App key', () => {
+  const ROLE = ['role web, GitHub App', 'role web, writing the state branch']
+
+  // @scenario setup-check: The credential and the App keys
+  it('reads the settings through `gh` and the App with its own key, and writes nothing', async () => {
+    const dir = loreRepository()
+    const gh = fakeGh(repository())
+    vi.stubEnv('PATH', `${gh.bin}${delimiter}${process.env['PATH']}`)
+    const before = snapshot(dir)
+    const { fetch, calls } = appApi()
+    const outcomes = await examine(dir, appEnv('web'), fetch)
+
+    expect(outcomes.filter((o) => o.state !== 'pass').map((o) => o.subject)).toEqual(['seat tokens'])
+    expect(snapshot(dir)).toEqual(before)
+    expect(gh.calls().length).toBeGreaterThan(8)
+    for (const call of gh.calls()) {
+      expect(call).toMatch(/^api (repos\/acme\/lore\b|orgs\/)\S*( --jq \S+)?( --paginate --slurp)?$/)
+      expect(call).not.toMatch(/installation/)
+    }
+    expect(calls.filter((c) => !c.startsWith('GET '))).toEqual(['POST /app/installations/7/access_tokens'])
+    expect(calls.every((c) => /\/(app|users|installation)\b/.test(c))).toBe(true)
+  })
+
+  it('leaves the repository unchecked and the App checked where only the key is there', async () => {
+    const outcomes = await examine(loreRepository(), appEnv('web'))
+    for (const subject of ROLE) expect(about(outcomes, subject).state).toBe('pass')
+    expect(about(outcomes, 'state branch').state).toBe('unchecked')
+    expect(renderOutcomes(outcomes)).not.toContain('Nothing on GitHub was checked')
+  })
+})
+
 describe('the command', () => {
   const run = async (args: string[], env: Record<string, string> = {}) => {
     const cli = join(import.meta.dirname, '..', 'src', 'cli.ts')
@@ -511,6 +551,18 @@ describe('the command', () => {
   it('exits non-zero on a finding', async () => {
     const dir = loreRepository({ 'roles/web.yaml': '{}\n' })
     expect((await run(['-c', join(dir, 'igor.config.yaml'), 'doctor'])).code).toBe(1)
+  })
+
+  it.each<[string, Record<string, Answer>, number, RegExp]>([
+    ['zero where the repository is set up', {}, 0, /^ok +direct pushes to the default branch/m],
+    ['zero where one setting cannot be read', { [`${REPO}/actions/permissions`]: { status: 403, message: 'no' } }, 0, /^unchecked +GitHub Actions/m],
+    ['non-zero where a setting is wrong', { [`${REPO}/actions/permissions`]: { json: { enabled: false } } }, 1, /^FINDING +GitHub Actions/m],
+  ])('exits %s on GitHub', async (_, over, code, line) => {
+    const { bin } = fakeGh(repository(over))
+    const result = await run(['-c', join(loreRepository(), 'igor.config.yaml'), 'doctor'], { PATH: `${bin}${delimiter}${process.env['PATH']}` })
+    expect(result.stdout).toMatch(line)
+    expect(result.code).toBe(code)
+    expect(result.stdout).not.toContain('Nothing on GitHub was checked')
   })
 
   // @scenario setup-check: No repair option exists

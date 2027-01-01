@@ -182,8 +182,14 @@ export function basesIn(dir: string): Set<string> {
   for (const name of names) {
     // `parseDocument` keeps what it could read of a file with a syntax error. Only this one key is
     // taken from it, since converting the whole document throws on some errors elsewhere in it.
-    const { contents } = parseDocument(readFileSync(join(dir, ROLES_DIR, `${name}.yaml`), 'utf8'))
-    const declared = isMap(contents) ? contents.get('extends') : undefined
+    let declared: unknown
+    try {
+      const { contents } = parseDocument(readFileSync(join(dir, ROLES_DIR, `${name}.yaml`), 'utf8'))
+      declared = isMap(contents) ? contents.get('extends') : undefined
+    } catch {
+      // Resolving the role this file describes fails too, and that failure is the one reported.
+      continue
+    }
     for (const base of isSeq(declared) ? declared.items.map((item) => (isScalar(item) ? item.value : item)) : [declared]) {
       if (typeof base === 'string') add(normalize(base), name)
     }
