@@ -1,85 +1,110 @@
-## 1. Before building
+## 1. The handoff asks
 
-Build this once these pull requests have merged. Each is listed with a requirement that it adds and
-this change uses.
+Build this on the branch of [#292](https://github.com/adamstallard/igor/pull/292), which includes
+[#141](https://github.com/adamstallard/igor/pull/141) and
+[#290](https://github.com/adamstallard/igor/pull/290), and after
+[#120](https://github.com/adamstallard/igor/pull/120), whose code fits a list of paths into a comment.
 
-- [ ] 1.1 [#290](https://github.com/adamstallard/igor/pull/290): *An item's comments go to triage and
-      to its run*. It gives the worker a person's reply in words.
-- [ ] 1.2 [#141](https://github.com/adamstallard/igor/pull/141): *Only a writer answers a deferral*.
-      Use its `mayWrite`, and its test of whether a comment's author may answer.
-- [ ] 1.3 [#137](https://github.com/adamstallard/igor/pull/137): *An artifact carries a changed path as
-      the tree holds it*. Use its `undone()`, which also handles symbolic links and submodules.
-- [ ] 1.4 [#120](https://github.com/adamstallard/igor/pull/120): *A message naming paths keeps within
-      the host's limit*. Use its code to fit the refused paths and their replies into a handoff.
-- [ ] 1.5 [#217](https://github.com/adamstallard/igor/pull/217): *Every write to the state branch, and
-      every text the Igor posts to a tracker or code host, is redacted*. Use its redaction to tell
-      whether a path would be changed.
-
-## 2. The handoff and the words it uses
-
-- [ ] 2.1 Print one authorising reply for each refused path, in a fenced code block whose fence is
-      longer than any run of backticks in the path. **Use this form exactly. Changing it needs the
-      agreement of whoever reviews this change:**
+- [ ] 1.1 Have `execute` return every revert the refused resolution would make, each with its path and
+      what the base holds. Include the declared ones: a new handoff unmarks the answers to the last one,
+      so a path agreed to before has to be asked about again.
+- [ ] 1.2 Give `HandoffReason` a kind for a refused revert, which `composeHandoff` words as below. This
+      wording replaces today's failure sentence, which lists the refused paths itself. The sentence
+      saying how to restart the item follows as its own paragraph. In the sample, `acme/web#12` stands
+      for the pull request and `main` for the base branch. Write each path in a code span that no
+      character in the path can end. What the base did is `deleted it`, `added it` or `changed it`. Leave out
+      a paragraph that has no paths to list, and the sample's last line where every path fits. **Otherwise the
+      wording is fixed:**
 
       ```
-      igor: declare
-      - path: src/config.ts
-        discards: 9f2c4a1
+      Resolving the conflict in acme/web#12 would undo some of what `main` did, so nothing was published.
+
+      Should the Igor undo what `main` did to these paths? If only to some, say which.
+
+      - `src/config.ts`: `main` deleted it
+      - `src/retry.ts`: `main` changed it
+
+      The Igor can't undo what `main` did to these paths, because their names are not text. A person has to do it.
+
+      - `docs/caf\xe9.md`: `main` changed it
+
+      3 more paths did not fit in this comment.
       ```
 
-- [ ] 2.2 `discards` takes the same values as in the worker's declaration: the whole id git holds for
-      the path in the base, which the example in 2.1 shortens, or the word `deleted` where the base
-      deleted the path.
-- [ ] 2.3 Put this above each reply, with the base branch's name in place of `main`. The wording may
-      change:
+- [ ] 1.3 End that handoff with a hidden line, as #141 does for its question about a close. It holds the
+      pull request and, for each path asked about, the path and what the base held, as JSON in which
+      `<`, `>`, `&` and `@` are written `\u003c`, `\u003e`, `\u0026` and `\u0040`, so that
+      `notifyingNobody`, which alters each `@` in a handoff, changes nothing in it. Count the line
+      toward the host's limit.
+- [ ] 1.4 In `execute`, spread `nobodyToFix` into the result for a refused revert, as the result for
+      conflict markers does. `mentionLine` already handles a run that recorded a cure key. In
+      `graceful-handoff`, #292's scenario *A resolution that undoes a change on the base branch* says
+      that this handoff mentions the operator first. Add "and the run records no cure key" to its WHEN,
+      and make its THEN "the handoff mentions the operator only if they are an assignee or the creator".
+      Change the test in `test/loop.test.ts` that is tagged with it, and the comments that list which
+      causes set `nobodyToFixIgor`, the field that `nobodyToFix` holds.
+
+## 2. The next worker is told
+
+- [ ] 2.1 Read the hidden line from the handoff that the prompt marks, where the Igor's own account
+      posted that handoff, the line names the pull request in conflict, and no later comment by that
+      account holds such a line. Keep the paths nowhere else.
+- [ ] 2.2 Where that gives paths, have `conflictPrompt` add the text below, after the `<base-versions>`
+      block. For each path, give the blob id that the base holds now, or `deleted`, as `<base-versions>`
+      does. Leave out a path to which this run's merge brings no change from the base. Add
+      `(changed since the question)` where what the base holds now differs from what the hidden line
+      says it held. Write each path as a JSON string, with `<` and `>` as in 1.3. Put the base branch's
+      name for `main`. **Otherwise the wording is fixed:**
 
       ```
-      To let a later run undo what main did to this path, someone with write access can post this as
-      a new comment here, with nothing else in it. If you edit the comment later, it does not count.
+      An earlier run on this conflict was refused, because its resolution would have undone what main did
+      to the paths below. The comment marked "handoff" asked a person whether to undo each.
+
+      Where a comment marked "answer" agrees to undo main's change to one of these paths, undo it: make the
+      file exactly what it is on the pull request's branch, without main's change. The list names a copy
+      of that version, or says that the branch has no such file, and then you delete it. Then add the path
+      to the declaration file named above, with the version listed here. This goes before the rules
+      against reverting a side wholesale and touching files the merge did not conflict on. Where the list
+      says "no copy", leave that path as it is, don't declare it, and say at the end that you couldn't
+      undo it.
+
+      An answer covers only the paths it agrees to. Where answers disagree, follow the newest. No answer
+      covers a path listed as changed since the question. For a path that no answer covers, this list
+      changes nothing: follow the instructions above.
+
+      <asked-reverts>
+      - "src/config.ts": deleted; on the branch: /tmp/igor-outbox/before/1
+      - "src/retry.ts": 9f2c4a1 (changed since the question); on the branch: /tmp/igor-outbox/before/2
+      - "src/new.ts": 41d0b7e; on the branch: no file
+      - "vendor/lib": 77ac019; on the branch: no copy
+      </asked-reverts>
       ```
 
-- [ ] 2.4 Where the same path was authorised for a base state the base no longer holds, put this above
-      the text in 2.3. The wording may change:
+- [ ] 2.3 Before the worker starts, write each copy that the list names into the run's outbox, from the
+      blob on the pull request's branch (`head` in `BaseChange`). The worker needs it because the merged
+      tree no longer holds that content, and the prompt tells it not to run git. The merge base's blob
+      (`before`) would be wrong: it would also drop what the pull request itself changed. Number the
+      copies, so that no path becomes a file name. Say `no copy` where either side holds a submodule or a
+      symbolic link, where the branch's file is not UTF-8 text, and where the base deleted an executable
+      file, which would come back without its executable bit. `BaseChange` holds no modes: add both sides'.
+- [ ] 2.4 Correct the comments that this makes false: in `conflictPrompt`, that only conflicted paths are
+      listed; and on `outbox` and `DECLARATION_FILE`, that the directory is empty when the worker gets it
+      and only the worker writes there.
 
-      ```
-      This was authorised before, but the base has changed this path since. That answer was about the
-      version the base held then, so it does not cover this one.
-      ```
+## 3. Tests
 
-- [ ] 2.5 Where the spec has a handoff print no authorising reply, say that the revert has to be made
-      by hand.
-- [ ] 2.6 [#292](https://github.com/adamstallard/igor/pull/292) passes a handoff's text through a
-      function that stops each `@` from notifying anyone. If #292 has merged, leave the authorising
-      replies out of that pass, since it can change a path that holds an `@`.
+- [ ] 3.1 Test each scenario of the delta spec. For *A yes about a path the merge did not conflict on*,
+      check that the worker's prompt holds the path and what the base holds for it. For *Someone who
+      can't answer says yes*, check that the prompts with and without the comment differ only in that
+      comment. Also check that a path holding `@` and `&#64;` is read back exactly from a posted
+      handoff, since `notifyingNobody` alters both.
 
-## 3. Reading an authorisation
+## 4. Documentation
 
-- [ ] 3.1 After the worker ends, compute the reverts to refuse, each with its artifact, path and base
-      state. Only where there is one, read the item's comments again.
-- [ ] 3.2 Read the whole body of each comment. Take CRLF as a line break, since GitHub's web page sends
-      it. A comment that is not one or more whole authorising replies, with only blank space around
-      them, holds none.
-- [ ] 3.3 Count a comment only where a handoff older than it, by the Igor's own account on the same
-      item, holds the same authorising reply and names the pull request that the Igor has open for the
-      item now.
-- [ ] 3.4 Have the tracker adapter say whether a comment was edited. On GitHub, read the comment's
-      `lastEditedAt` from GraphQL: it is null for a comment nobody edited.
-- [ ] 3.5 The matching function takes the computed refusals and the parsed authorisations, and no
-      comment text, so nothing else a comment says can reach the decision.
-- [ ] 3.6 Read the edit state and the author's write access only for a comment that matches a computed
-      refusal, or that 2.4 would report as expired.
-- [ ] 3.7 Name the authoriser's login in the commit message, in the note on the item and in the run
-      record. Write it without an `@`.
-
-## 4. Tests
-
-- [ ] 4.1 A test of each scenario of the delta spec, each seen to fail before the code it checks is
-      written
-
-## 5. Documentation
-
-- [ ] 5.1 `docs/architecture.md`'s section on an undone base change (§6.7.2b) says that a person's
-      reply can also let an undone base change be published, and that the reply is matched, not read
-      for its meaning
-- [ ] 5.2 In `guard-silent-reverts`' `design.md`, §Open asks how a person's answer could reach the next
-      run. Add a sentence there saying that `answer-a-refused-revert` answers it
+- [ ] 4.1 In `docs/architecture.md` §6.7.2b, add that the handoff asks about the refused paths, and that
+      a marked answer reaches the next worker, which still has to declare the revert. In §6.4, add a
+      refused revert to the kinds of stop after which nobody has to fix the Igor.
+- [ ] 4.2 In the archived `design.md` of `guard-silent-reverts`, add a sentence naming *A person can
+      agree to a revert* in two places: §Open, which asks how a person's answer could reach the next
+      run, and the section on `<base-versions>`, which says that a revert of an unconflicted path can
+      only be refused.

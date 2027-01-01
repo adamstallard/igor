@@ -1,16 +1,21 @@
-# A person's answer to a refused revert outlives the run that asked
+# A person can agree to a revert that a run refused
+
+Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
+Builds on: handoff-operator (adamstallard/igor#292)
 
 ## Why
 
-Where a worker's conflict resolution undoes what the base branch did to a path, and the worker does
-not declare it, the Igor, the agent that runs the worker, publishes nothing and hands the item to a
-person. A person who agrees to the revert can say so only in words. The next worker reads those
-words, but nothing makes it declare the revert, so the Igor can refuse again what the person already
-agreed to.
+When a worker resolving a merge conflict undoes what the base branch did to a file, it can say that it
+meant to, by writing a declaration for the Igor. Without one, the Igor publishes nothing and hands the
+item to a person, naming the change that would be undone. If the person replies "yes, undo it", the next worker reads that reply. But it isn't
+told which files the refusal was about, and it is told to leave alone any file the merge did not
+conflict on. It may leave the file alone despite the answer, or undo the change without declaring it
+and be refused again.
 
 ## What Changes
 
-- In `task-execution`, a handoff for a refused revert prints, for each path, a short text that a
-  person can post on the item to authorise that revert. Once someone with write access has posted it,
-  a later run publishes a resolution that holds that revert, even where its worker does not declare
-  it.
+- In `task-execution`, the handoff asks whether to undo the base's change to each file that the refused
+  resolution would revert. The next worker is given those files and told to make and declare each
+  revert that the person agreed to.
+- Also in `task-execution`, that handoff mentions the item's assignees and its creator. It leaves out the
+  operator, the person who runs the Igor, unless they are one of those.

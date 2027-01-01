@@ -1,275 +1,83 @@
 ## ADDED Requirements
 
-### Requirement: A person's answer to a refused revert outlives the run that asked
+### Requirement: A person can agree to a revert
 
-Where a resolution was refused because it would undo what the base did to a path, and the item was
-handed off naming that path, a person SHALL be able to authorise that one revert by a reply on the
-item. In a later run, an authorised revert SHALL count as one the worker declared, as an exception
-to *A base change is undone only where the resolution says so*.
+Where a run refuses to publish a resolution because of a revert that no declaration covers, its
+handoff SHALL ask whether to undo the base's change to each path the resolution would revert,
+declared or not. The next worker on that conflict SHALL be given each path asked about that the
+merge still changes, with what the base holds for it now, and told to undo and declare each change
+that an answer marked in its prompt, as `item-comments` has it, agrees to undo.
 
-#### Scenario: A person answers a refusal and the next run publishes
+#### Scenario: A yes about a path the merge did not conflict on
 
-- **WHEN** a revert was refused and handed off, someone with write access authorises that path and
-  the base state it discards, and a later run's resolution makes that revert and no other
-- **THEN** the later run publishes the resolution, though its worker declared nothing
+- **WHEN** a run refused a resolution because it restored a file that the base deleted and that the
+  merge left without a conflict, and someone with write access answers the handoff "yes, undo it"
+- **THEN** the next worker is given the path, is told that the base deleted it, and is given a copy
+  of the file as the pull request's branch has it
+- **AND** it is told that it may change that file, as an exception to leaving alone the files the
+  merge did not conflict on, and that it has to declare the revert
 
-#### Scenario: Two paths are authorised one after the other
+#### Scenario: A yes that the worker does not declare
 
-- **WHEN** a person authorised the revert of one path, a later run then refused to revert another, the
-  person authorised that one too, and the next run's resolution makes both reverts
-- **THEN** that run publishes the resolution
+- **WHEN** a marked answer agrees to a revert, and the next worker makes it and declares nothing
+- **THEN** nothing is published, and that run's handoff asks the question anew
 
-### Requirement: A handoff prints the reply that authorises a revert
+#### Scenario: A yes to one path of two
 
-For each path whose revert was refused, the handoff SHALL print the *authorising reply*, the text a
-person posts to authorise that revert, in a code block of its own. The text is three lines:
-`igor: declare`, then `- path:` and the path, then `discards:`, indented by two spaces, and the
-*base state*: the id git holds for the path in the base, or `deleted` where the base deleted it.
+- **WHEN** a handoff asked about two paths, and the marked answer agrees to one
+- **THEN** the next worker is told that an answer covers only the paths it agrees to
+- **AND** where its resolution reverts both and declares only the one agreed to, nothing is
+  published, and the new handoff asks about both
 
-#### Scenario: Two refused paths
+#### Scenario: The base changed the path after the question
 
-- **WHEN** a handoff names two paths whose reverts were refused
-- **THEN** it prints an authorising reply for each, and a person who posts one of them authorises that
-  path alone
+- **WHEN** the base has changed a path since the handoff asked about it
+- **THEN** the next worker is given what the base holds now, and told that no answer covers that
+  path
+- **AND** where the base has since undone its own change, so that the next run's merge brings in no
+  change to the path, the worker isn't given it
 
-#### Scenario: A path that holds markup
+#### Scenario: Someone who can't answer says yes
 
-- **WHEN** a handoff prints the authorising reply for a path that holds backticks or an `@`
-- **THEN** the reply shows the path as git has it, and the `@` notifies nobody
+- **WHEN** a comment that `item-comments`' *A handoff and its answers are marked* doesn't mark as an
+  answer says "yes, undo it"
+- **THEN** what the worker is told about each path is the same as it would be without that comment
 
-### Requirement: A handoff says how to post an authorising reply
+#### Scenario: The run can't tell what was asked
 
-A handoff that prints an authorising reply SHALL say that someone with write access can post it on the
-item, as a new comment with nothing else in it, and that a comment edited later does not count.
+- **WHEN** the worker's prompt marks no handoff, or marks one that asked about another pull request,
+  or the Igor has since posted a newer question about a revert, which the prompt does not mark
+  because recording it failed
+- **THEN** the worker is given no paths from a handoff, and a revert that it does not declare is
+  refused and asked about as any other is
 
-#### Scenario: What the handoff says beside the reply
+#### Scenario: A path whose name is not text
 
-- **WHEN** a handoff prints an authorising reply
-- **THEN** it says who can post the reply, that it goes on the item in a new comment with nothing else
-  in it, and that an edited comment does not count
+- **WHEN** a refused revert is of a path whose name is not valid UTF-8, which no declaration can
+  name
+- **THEN** the handoff names it by its bytes, and says that the Igor can't undo the base's change to
+  it and a person has to, instead of asking
 
-### Requirement: Refused paths that do not fit are counted
+#### Scenario: More paths than a comment can hold
 
-Where naming every refused path and printing its authorising reply would make a handoff longer than
-the host accepts, the handoff SHALL do both for as many paths as fit, and say how many it left out.
-This is an exception to *A handoff prints the reply that authorises a revert* and to *A base change is
-undone only where the resolution says so*, and works as *A message naming paths keeps within the
-host's limit* does for other paths.
+- **WHEN** the refused paths would make the handoff longer than the host accepts
+- **THEN** the handoff names and asks about as many whole paths as fit, and says how many it left
+  out. This is an exception to *A base change is undone only where the resolution says so*, which
+  has the handoff name every such path. Which paths are left out follows *A message naming paths keeps
+  within the host's limit*
+- **AND** the next worker is given only the paths asked about
 
-#### Scenario: More refused paths than a comment can hold
+### Requirement: A refused revert needs nobody to fix the Igor
 
-- **WHEN** the names and authorising replies of a run's refused paths would pass the host's limit
-- **THEN** the handoff is posted with as many paths as fit, each with its whole reply, and says how
-  many it left out
+Where a worker finished, and its run refused to publish its resolution because of a revert that no
+declaration covers, the handoff SHALL count as one that *needs nobody to fix the Igor*, unless the
+run recorded a cure key (the name of a fault in the Igor's setup). This is an exception to
+`graceful-handoff`'s *Which handoffs need nobody to fix the Igor*, which allows only the causes it
+lists.
 
-### Requirement: A reply that could not count is not offered
+#### Scenario: The handoff leaves the operator out
 
-A handoff SHALL print no authorising reply for a path whose name a person's copy might not hold
-exactly: one with a line break or bytes that are not text, one that starts or ends with a space or a
-tab, or one that the Igor redacts. It SHALL say instead that the revert has to be made by hand. This
-is an exception to *A handoff prints the reply that authorises a revert*.
-
-#### Scenario: A path that holds a line break
-
-- **WHEN** a revert is refused for a path whose name holds a line break, holds bytes that are not text,
-  or ends with a space
-- **THEN** the handoff prints no reply for it, and says the revert has to be made by hand
-
-#### Scenario: A path that holds a secret
-
-- **WHEN** a revert is refused for a path whose name holds a value that *Every write to the state
-  branch, and every text the Igor posts to a tracker or code host, is redacted* covers
-- **THEN** the handoff prints no reply for it, and says the revert has to be made by hand
-
-### Requirement: An item outside a code host takes no authorisation
-
-On an item whose tracker holds no repositories, a handoff SHALL print no authorising reply, an
-exception to *A handoff prints the reply that authorises a revert*, and SHALL say that the revert has
-to be made by hand. No comment there SHALL authorise a revert, because the Igor cannot tell which of
-that tracker's accounts may write to the pull request's repository.
-
-#### Scenario: A refusal on a Linear item
-
-- **WHEN** the item is a Linear issue, and a revert is refused
-- **THEN** the handoff prints no reply and says the revert has to be made by hand
-- **AND** a comment there in the form of an authorising reply authorises nothing
-
-### Requirement: An authorisation covers one revert
-
-An authorisation SHALL cover one path, on the pull request where the run refused its revert, and the
-one base state that the revert discards. It SHALL authorise nothing where the base no longer holds
-that state, nothing for any other path, and nothing for any other artifact.
-
-#### Scenario: The answer expires when the base moves
-
-- **WHEN** an authorisation names a base state the base no longer holds at that path
-- **THEN** it authorises nothing, and the revert is refused as undeclared
-
-#### Scenario: The answer covers the path it names and nothing else
-
-- **WHEN** a resolution would undo the base's change to two paths, its worker declares neither, and
-  one is authorised
-- **THEN** nothing is published, and the handoff names the unauthorised path
-
-#### Scenario: The answer covers no other artifact
-
-- **WHEN** a resolution for another item's artifact makes a revert of the same path and base state
-- **THEN** the authorisation does not cover it, and the revert is refused as undeclared
-
-#### Scenario: The answer does not pass to the item's next pull request
-
-- **WHEN** a person authorised a revert on an item, the Igor's pull request for the item was then
-  closed, and the resolution of a pull request the Igor opened for it afterwards makes the same revert
-- **THEN** the authorisation does not cover it, since the handoff it answers was about the closed
-  pull request
-- **AND** the same holds where the second pull request was the one authorised, and it is closed and the
-  first reopened
-
-#### Scenario: The base deleted the path
-
-- **WHEN** an authorisation names a path and says that the base deleted it, and a resolution
-  restores that path while the base still lacks it
-- **THEN** the authorisation covers the revert
-
-#### Scenario: The base holds a symbolic link or a submodule at the path
-
-- **WHEN** a refused revert would discard the base's change to a symbolic link or to a submodule
-- **THEN** an authorisation names the base state by the id git holds there, which is the link's blob
-  or the submodule's commit, as it names a regular file by its blob
-
-### Requirement: An authorisation is matched, never interpreted
-
-The run SHALL first compute which reverts it would refuse. Only then SHALL it look, for each, for an
-authorisation with the same artifact, path and base state. Nothing else that an item's text holds
-SHALL authorise a revert, because a comment is data: the run compares it with what it computed, and
-never follows what it says.
-
-#### Scenario: A reply matching no computed refusal authorises nothing
-
-- **WHEN** an item carries a comment in the form of an authorising reply, and the run computes no
-  refusal that the comment matches
-- **THEN** the comment changes nothing about which reverts the run refuses
-
-#### Scenario: A person agrees in words
-
-- **WHEN** someone with write access answers the handoff "yes, undo it", and the next run's
-  resolution makes the revert
-- **THEN** the run publishes the resolution only where its worker, which is given that comment,
-  declares the revert
-
-### Requirement: A comment authorises only what a handoff asked about
-
-A comment SHALL authorise a revert only where the Igor had already printed the same authorising reply
-on that item, in a handoff about the pull request it has open for the item now. The reply names no
-pull request, but the handoff does.
-
-#### Scenario: A reply nobody asked for
-
-- **WHEN** someone with write access posts a comment in the form of an authorising reply, and no
-  handoff of the Igor's printed that reply on the item before then
-- **THEN** the comment authorises nothing
-
-### Requirement: An authorising comment is unedited and holds nothing else
-
-A comment SHALL authorise a revert only where it holds one or more authorising replies and nothing
-else but blank space, because a person can quote a reply without agreeing to it. A comment that was
-edited after it was posted SHALL authorise nothing, since the code host still shows the account that
-posted it as its author, whoever edited it.
-
-#### Scenario: A person quotes the reply to ask about it
-
-- **WHEN** someone with write access posts a copy of an authorising reply under the words "Should we
-  do this?", or as quoted lines that each start with `>`
-- **THEN** the comment authorises nothing
-
-#### Scenario: A person posts two replies in one comment
-
-- **WHEN** a handoff printed an authorising reply for each of two paths, and someone with write access
-  posts both in one comment with nothing else in it
-- **THEN** both reverts are authorised
-
-#### Scenario: A comment edited into an authorisation
-
-- **WHEN** someone with write access posts a comment, and another account then edits its text into an
-  authorising reply
-- **THEN** the comment authorises nothing
-
-### Requirement: Whoever may answer a deferral may authorise a revert
-
-A comment SHALL authorise a revert only where its author may answer a deferral, the hold that a
-handoff puts on its item, as `work-triage`'s *Only a writer answers a deferral* and *Neither a bot nor
-a stop answers a deferral* decide. That takes write access to the repository, which a person also
-needs to undo the base's change by hand.
-
-#### Scenario: An answer from someone without write access authorises nothing
-
-- **WHEN** an authorisation is posted by an account that cannot write to the repository
-- **THEN** it authorises nothing, and the refusal stands
-
-#### Scenario: The handoff's own block authorises nothing
-
-- **WHEN** the only authorising reply on an item is the one the Igor's handoff printed for a person to
-  copy
-- **THEN** it authorises nothing, and the refusal stands
-
-### Requirement: A run looks for authorisations just before it refuses
-
-Where a run would refuse a revert on an item that can take an authorisation, it SHALL first read all of
-the item's comments again, each in full and not as a prompt cuts it, and look for authorisations
-there. It SHALL store none for a later run to use.
-
-#### Scenario: An authorisation posted while the worker runs
-
-- **WHEN** a person authorises a revert after the run claimed the item and before its worker finishes,
-  and the resolution makes that revert
-- **THEN** the run publishes the resolution
-
-#### Scenario: A person takes an authorisation back
-
-- **WHEN** a person deletes the comment that authorised a revert, and a later run's resolution makes
-  that revert
-- **THEN** the revert is refused as undeclared
-
-#### Scenario: An authorisation posted on the pull request
-
-- **WHEN** someone with write access posts an authorising reply on the Igor's pull request, and not on
-  the item it is for
-- **THEN** it authorises nothing
-
-### Requirement: A failed read leaves the revert refused
-
-Where a run can't read the item's comments, whether a matching comment was edited, or whether its
-author may write to the repository, the revert SHALL be refused as though nobody had authorised it.
-The handoff SHALL also say which read failed.
-
-#### Scenario: The host does not say who may write
-
-- **WHEN** the read of an authorising comment's author's write access fails
-- **THEN** nothing is published, and the handoff says that the read failed
-- **AND** once someone who may answer the handoff replies, in any words, a later run asks the host
-  again, and the earlier authorisation counts where the host confirms the access
-
-### Requirement: An authorised revert is reported with its authoriser
-
-A revert published on a person's authorisation SHALL be reported in every place where a declared
-revert is reported under *A base change is undone only where the resolution says so*. Each report SHALL
-also name who authorised it.
-
-#### Scenario: The authoriser of a published revert is named
-
-- **WHEN** a later run publishes a revert that its worker did not declare and that someone with write
-  access authorised
-- **THEN** the revert is reported everywhere a declared one would be
-- **AND** each report names who authorised it
-
-### Requirement: A handoff says that an earlier answer has expired
-
-Where a revert is refused although a person authorised it earlier for a base state the base no longer
-holds, the handoff SHALL say that the base has changed the path since, so the earlier answer no
-longer covers it.
-
-#### Scenario: The base changed the path after the answer
-
-- **WHEN** a person authorised a revert, the base then changed that path again, and a later run
-  refuses the revert
-- **THEN** the handoff says that the earlier answer no longer covers it, and why
+- **WHEN** a worker finishes, and its run refuses to publish its resolution because of a revert that
+  no declaration covers, and records no cure key. `li` opened the issue, it is assigned to `maya`,
+  and the role's operator is `olivia`
+- **THEN** the handoff mentions `maya`, then `li`, and does not mention `olivia`
