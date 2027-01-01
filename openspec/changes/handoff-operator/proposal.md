@@ -2,9 +2,9 @@
 
 ## Why
 
-When an Igor hands back an issue assigned to a person, that person is the one expected to act, even
-when only whoever runs the Igor can fix the problem that stopped the Igor. The Igor cannot mention its operator, because nothing tells it who
-that is.
+When an Igor hands back an issue assigned to a person, the assignee is expected to act, even when the
+problem that stopped the Igor can be fixed only by its operator, the person who runs it. The Igor
+cannot mention its operator, because nothing tells it who that is.
 
 ## What Changes
 
