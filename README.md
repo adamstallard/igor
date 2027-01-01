@@ -159,20 +159,82 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    This is not a courtesy between collaborators, and a single-writer store needs it too.
    Promotion works by reconciling pull requests, so **an entry committed straight to `main`
    has nothing to promote it**: it stays `provisional`, and only `active` entries fire.
-   Nothing reports it. You find out when lore you wrote never shows up in a prompt. For one
+   Nothing reports such an entry. You find out when lore you wrote never shows up in a prompt. For one
    already on `main` that way, `igor promote --by <you>` sets it active in place and records
-   you as having approved it — a repair, run by hand.
+   you as having approved it — a repair, run by hand. Step 5 tells you whether the rule is in
+   place. It also tells you whether administrators can bypass it, since an administrator who can
+   may still commit an entry straight to `main`.
 
-4. **Add the GitHub Actions actor to the ruleset's bypass list**, if the default branch is
-   protected — or the reconciliation workflow's own push is blocked by the same rule it exists
-   to work around.
+4. **Give the reconciliation workflow a deploy key.** The workflow pushes what it promotes straight to
+   `main`, which step 3's rule refuses. GitHub does not accept GitHub Actions on a ruleset's bypass
+   list, in an organization's repository or a personal one. It does accept deploy keys, so the
+   workflow pushes with one.
+
+   Run this in a clone of the lore repository, as somebody who administers it. `gh` fills in
+   `{owner}` and `{repo}` itself. If your default branch is
+   not `main`, put its name in place of `main` in `name=main`, and in the workflow file step 2 wrote.
+
+   ```sh
+   key=$(mktemp -d)/igor-reconcile
+   ssh-keygen -q -t ed25519 -N '' -C igor-reconcile -f "$key"
+   gh repo deploy-key add "$key.pub" --title igor-reconcile --allow-write
+   gh api -X PUT repos/{owner}/{repo}/environments/igor-reconcile \
+     -F 'deployment_branch_policy[protected_branches]=false' \
+     -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/{owner}/{repo}/environments/igor-reconcile/deployment-branch-policies \
+     -f name=main -f type=branch
+   gh secret set IGOR_RECONCILE_KEY --env igor-reconcile < "$key"
+   rm "$key" "$key.pub"
+   ```
+
+   Then add **Deploy keys**, and nobody else, to the bypass list of the ruleset that requires the
+   pull request. If step 3 left you with a classic branch protection rule, replace it with a
+   ruleset: whether a classic rule lets a deploy key past has not been tested.
+
+   **Don't skip the environment.** It gives the key only to workflows that run on `main`. With the key
+   in an ordinary repository secret, anyone who can push a branch could add a workflow to that branch
+   that uses the key to push to `main` with no pull request. The bypass covers every deploy key that
+   can write to the repository, since GitHub cannot limit it to one, so give no other deploy key write
+   access.
+
+   **Igor's code never gets the key.** The workflow runs Igor, and the npm packages Igor needs, in
+   one job, with a GitHub token that can only read. A second job, which runs none of that code, holds
+   the key. It pushes the changes that the first job made under `entries/` and `rejected/`, and saves
+   which pull requests Igor has read. Two risks remain:
+
+   - If Igor or one of those packages is compromised, it can still write what it likes into your
+     lore, and mark pull requests as read that it never handled, so that the lore in them never fires.
+   - Whoever can merge a change to a workflow file into `main` can use the key, so review those changes
+     with care.
+
+   A push with the key starts the workflow once more, unlike a push with GitHub's token. That
+   second run finds no lore to change, so it pushes nothing more to `main`.
+
+5. **Run `igor doctor`**, which checks the setup these steps made and changes nothing.
+
+   ```sh
+   igor doctor
+   ```
+
+   It prints what is wrong, each with its fix and who makes it, then what it could not check, then
+   what passed. It exits 1 if it found something wrong. Run it with the `gh` login of somebody who
+   administers the repository, since GitHub shows a rule's bypass list only to administrators.
+
+   That run cannot check the GitHub Apps your Igors act as, which [Running an
+   Igor](#running-an-igor) adds. To check a role's App, run `igor doctor` once more on the host that
+   serves the role, as the user its service runs as and with [that role's environment
+   file](docs/deployment.md#when-something-is-wrong). That user has no `gh` login, so that run leaves
+   the repository's settings unchecked. Neither run reads a seat's token: `igor budget` does.
+
+   Never put an App's key in the lore repository's Actions secrets to run this in CI: a workflow
+   that someone adds to the repository could then act as the App.
 
 `entries/` and the state branch are created when first needed; neither wants making by hand.
 `igor init` does not touch repository settings, which is why steps 3 and 4 are yours: a
 command whose job is writing files must not decide who may push to `main`.
 
-None of this needs a credential — authoring lore, proposing it and reviewing it work on a clone
-and a `git` push. Credentials are what [Running an Igor](#running-an-igor) adds.
+Your own GitHub login is enough for all of this. The credentials an Igor needs are what
+[Running an Igor](#running-an-igor) adds.
 
 ## Running an Igor
 

@@ -249,9 +249,18 @@ export function findConfig(startDir: string = process.cwd()): string | undefined
   }
 }
 
-export function loadConfig(configPath?: string): Config {
+/** The file `loadConfig` reads: the one named, by argument or `IGOR_CONFIG`, or else the nearest one up. */
+export function configFile(configPath?: string): string | undefined {
   const explicit = configPath ?? process.env['IGOR_CONFIG']
-  const path = explicit === undefined ? findConfig() : resolve(explicit)
+  return explicit === undefined ? findConfig() : resolve(explicit)
+}
+
+/**
+ * The validated configuration. It reads the configuration file and asks git where the destination
+ * sits. It reads no seat's token and no key, so `igor doctor` can call it anywhere.
+ */
+export function loadConfig(configPath?: string): Config {
+  const path = configFile(configPath)
 
   if (path === undefined) {
     throw new ConfigError(

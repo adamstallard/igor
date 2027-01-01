@@ -21,6 +21,21 @@ async function branchExists(repo: string, branch: string): Promise<boolean> {
 }
 
 /**
+ * Whether GitHub lists the state branch. It throws where GitHub does not answer, unlike
+ * `branchExists`, which answers no.
+ */
+export async function stateBranchListed(repo: string, branch = STATE_BRANCH): Promise<boolean> {
+  // The endpoint matches by prefix, so another branch whose name starts the same way can come back.
+  const refs = await ghJson<{ ref: string }[]>(['api', `repos/${repo}/git/matching-refs/heads/${branch}`])
+  return refs.some((each) => each.ref === `refs/heads/${branch}`)
+}
+
+/** Reads the list of files at the state branch's root, and throws where that fails. */
+export async function stateBranchRead(repo: string, branch = STATE_BRANCH): Promise<void> {
+  await ghJson(['api', `repos/${repo}/contents/?ref=${branch}`])
+}
+
+/**
  * Creates the state branch with no parent, so it shares no history with `main` and cannot be
  * merged into it by accident.
  */

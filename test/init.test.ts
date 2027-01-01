@@ -19,6 +19,7 @@ import {
   WORKFLOW_FILE,
 } from '../src/init.js'
 import { loadRole, ORG_ROLE, ROLES_DIR } from '../src/role.js'
+import { fakeGh } from './support/fake-gh.js'
 import { tempDir, templated } from './tmp.js'
 
 /**
@@ -176,6 +177,7 @@ describe('the values init leaves for the operator', () => {
 })
 
 describe('what init says it has not done', () => {
+  // @scenario lore-store: What one command cannot finish is said out loud
   it('names the operator’s values, the settings that are not files, and no runnable Igor', () => {
     const root = repo()
 
@@ -187,8 +189,20 @@ describe('what init says it has not done', () => {
     expect(said).toContain('sources')
     expect(said).toContain('seat')
     expect(said).toContain('Branch protection')
-    expect(said).toContain('bypass list')
+    expect(said).toContain('deploy key')
+    expect(said).toContain('only your default branch')
+    expect(said).not.toContain('GitHub Actions actor')
     expect(said).toContain('not a runnable Igor')
+  })
+
+  // @scenario lore-store: Repository settings are left alone
+  it('asks GitHub nothing and changes nothing there, and names each setting that is left', () => {
+    const { bin, calls } = fakeGh({})
+    vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`)
+    const said = renderInit(initialize(repo()))
+    vi.unstubAllEnvs()
+    expect(calls()).toEqual([])
+    for (const setting of [/Branch protection/, /deploy key/, /bypass list/]) expect(said).toMatch(setting)
   })
 
   it('names every file it skipped', () => {
@@ -292,6 +306,7 @@ describe('overwriting', () => {
 describe('where init refuses to write at all', () => {
   afterEach(() => vi.unstubAllEnvs())
 
+  // @scenario lore-store: Run where there is no repository
   it('refuses outside a repository, and says creating one is not its job', () => {
     const outside = realpathSync(tempDir('igor-init-bare-'))
 
@@ -302,6 +317,7 @@ describe('where init refuses to write at all', () => {
     expect(existsSync(join(outside, DEFAULT_CONFIG_FILENAME))).toBe(false)
   })
 
+  // @scenario lore-store: Run inside a clone of Igor
   it('refuses inside Igor’s own installation, where the config would be one the loader rejects', () => {
     expect(() => initialize(igorRoot())).toThrow(/Igor's own installation/)
     expect(() => initialize(join(igorRoot(), 'src'))).toThrow(InitError)

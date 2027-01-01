@@ -1,4 +1,5 @@
-import { basename } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 import type { Config } from './config.js'
 import type { Entry } from './entry.js'
 import {
@@ -225,7 +226,12 @@ function retentionOrder(
  */
 export async function reconcile(
   config: Config,
-  options: { now?: Date; staleAfterDays?: number } = {},
+  options: {
+    now?: Date
+    staleAfterDays?: number
+    /** Write how far it read to this file, for something else to save, and leave the state branch alone. */
+    positionFile?: string
+  } = {},
 ): Promise<Reconciliation> {
   const now = options.now ?? new Date()
   const staleAfterDays = options.staleAfterDays ?? 7
@@ -396,12 +402,11 @@ export async function reconcile(
     const pending = ordered.slice(0, MAX_PENDING)
     // Swallowed: a destination that refuses the write reconciles unbounded, which is slow
     // rather than wrong, and nothing in this run reads it back.
-    const wrote = await writeState(
-      repo,
-      STATE_PATH,
-      { closedSeen, ...(pending.length === 0 ? {} : { pending }) } satisfies ReconcileState,
-      'Update reconciliation watermark',
-    ).catch(() => undefined)
+    const position: ReconcileState = { closedSeen, ...(pending.length === 0 ? {} : { pending }) }
+    const wrote =
+      options.positionFile === undefined
+        ? await writeState(repo, STATE_PATH, position, 'Update reconciliation watermark').catch(() => undefined)
+        : writePosition(options.positionFile, position, stored)
     // Only a write that landed cut anything. A refused one leaves the previous document whole,
     // so the carry is still its old length and the next run re-derives this same list.
     if (wrote !== undefined) {
@@ -420,6 +425,14 @@ export async function reconcile(
     }
   }
   return result
+}
+
+/** Writes `position` to `path` where it differs from the `stored` one, and returns whether it did. */
+function writePosition(path: string, position: ReconcileState, stored: ReconcileState | undefined): boolean {
+  if (JSON.stringify(position) === JSON.stringify(stored)) return false
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, `${JSON.stringify(position, null, 2)}\n`)
+  return true
 }
 
 /**

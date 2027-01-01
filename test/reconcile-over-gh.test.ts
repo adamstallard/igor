@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Config } from '../src/config.js'
 import type { Entry } from '../src/entry.js'
 import { ENTRIES_DIR, REJECTED_DIR, loadEntry, serialize, writeEntry } from '../src/store.js'
-import { templated } from './tmp.js'
+import { tempDir, templated } from './tmp.js'
 
 /**
  * `reconcile` over the real `github.ts`, with only the `gh` process faked.
@@ -557,6 +557,27 @@ describe('what a sweep costs a destination with a long history', () => {
     const result = await reconcile(config(dir), { now: new Date('2026-06-10T00:00:00Z') })
 
     expect(result.stale.map((s) => s.pr)).toEqual([5])
+  })
+})
+
+describe('how far it read, kept in a file for something else to save', () => {
+  // @scenario lore-store: Reconciliation is asked to write its reading position to a file
+  it('is written there, and not to the state branch', async () => {
+    const dir = store()
+    mergedOn(7, '2026-04-01')
+    const positionFile = join(tempDir('igor-position-'), 'new', 'position.json')
+    await reconcile(config(dir), { positionFile })
+    expect(JSON.parse(readFileSync(positionFile, 'utf8'))).toEqual({ closedSeen: '2026-04-01T10:00:00Z' })
+    expect(mark).toBeUndefined()
+  })
+
+  it('is not written where it has not moved', async () => {
+    const dir = store()
+    mergedOn(7, '2026-04-01')
+    await reconcile(config(dir))
+    const positionFile = join(tempDir('igor-position-'), 'position.json')
+    await reconcile(config(dir), { positionFile })
+    expect(existsSync(positionFile)).toBe(false)
   })
 })
 

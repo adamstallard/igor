@@ -84,10 +84,7 @@ lore-store: Overwriting is explicit
 lore-store: Overwriting without naming a target
 lore-store: Placeholders are blank rather than plausible
 lore-store: Provisional entry needs no review block
-lore-store: Repository settings are left alone
 lore-store: Role-scoped entry with no roles defined
-lore-store: Run inside a clone of Igor
-lore-store: Run where there is no repository
 lore-store: Slug collision
 lore-store: Slug generated from claim
 lore-store: Stored score rejected
@@ -99,7 +96,6 @@ lore-store: Unquoted date accepted
 lore-store: Unrecognized scope rejected
 lore-store: Valid entry accepted
 lore-store: Validation reports every failure
-lore-store: What one command cannot finish is said out loud
 role-config: A claim names the role
 role-config: A lane constraint nobody reads is refused
 role-config: A role spanning two areas through one base

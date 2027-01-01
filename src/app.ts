@@ -16,12 +16,30 @@ import { readFileSync } from 'node:fs'
  * config.
  */
 
+/**
+ * What an `AppError` says about the App, for a caller that reports rather than refuses.
+ *
+ * - `elsewhere`: the environment holds another App's credentials, or none.
+ * - `unreadable-key`: the key file is there, and this user has no permission to read it.
+ * - `unanswered`: GitHub could not be reached, or answered with a rate limit or a server error.
+ * - `credentials`: the environment names this App, and its ID or key is missing or wrong.
+ * - `two-accounts`: the role's repositories are on more than one installation.
+ * - `refused`: GitHub answered, and the App cannot act as configured there.
+ *
+ * The first three leave open whether the App works. The others show that it does not.
+ */
+export type AppFailure = 'elsewhere' | 'unreadable-key' | 'unanswered' | 'credentials' | 'two-accounts' | 'refused'
+
 /** A reason the Igor cannot act as its App. Its message is written to be read by an operator. */
 export class AppError extends Error {
+  /** The installation's permissions, where the startup check read them before it failed. */
+  permissions?: Permissions
+
   constructor(
     message: string,
     /** GitHub's HTTP status, where the refusal came from GitHub. */
     readonly status?: number,
+    readonly failure: AppFailure = 'refused',
   ) {
     super(message)
   }
@@ -88,7 +106,10 @@ export interface AppCredentials {
 /** `identity`'s App ID and key, read from the environment, or a refusal naming what is wrong. */
 export function readCredentials(identity: string, env: NodeJS.ProcessEnv): AppCredentials {
   const problem = credentialProblem(identity, env)
-  if (problem !== undefined) throw new AppError(problem)
+  if (problem !== undefined) {
+    const named = set(env, IDENTITY_VARIABLE) && owner(env) === identity
+    throw new AppError(problem, undefined, named ? 'credentials' : 'elsewhere')
+  }
   const appId = env[ID_VARIABLE]!.trim()
   if (set(env, KEY_VARIABLE)) {
     const raw = env[KEY_VARIABLE]!.trim()
@@ -100,7 +121,21 @@ export function readCredentials(identity: string, env: NodeJS.ProcessEnv): AppCr
   try {
     return { identity, appId, key: readFileSync(file, 'utf8') }
   } catch (error) {
-    throw new AppError(`the private key for "${identity}" at ${file} cannot be read: ${(error as Error).message}`)
+    // A key set as the file's path by mistake would be quoted in the error thrown below.
+    // No path is this long, and a key in base64 on one line is longer.
+    if (/[\r\n]|-----BEGIN/.test(file) || file.length > 1000) {
+      throw new AppError(
+        `${KEY_FILE_VARIABLE} holds a private key for "${identity}" rather than the path of a file; put a key itself in ${KEY_VARIABLE}`,
+        undefined,
+        'credentials',
+      )
+    }
+    const { code, message } = error as NodeJS.ErrnoException
+    throw new AppError(
+      `the private key for "${identity}" at ${file} cannot be read: ${message}. ${KEY_FILE_VARIABLE} names that file`,
+      undefined,
+      code === 'EACCES' || code === 'EPERM' ? 'unreadable-key' : 'credentials',
+    )
   }
 }
 
@@ -117,6 +152,8 @@ export function appJwt(credentials: AppCredentials, now: number = Date.now()): s
   } catch (error) {
     throw new AppError(
       `the private key for "${credentials.identity}" cannot sign: ${(error as Error).message}`,
+      undefined,
+      'credentials',
     )
   }
   const seconds = Math.floor(now / 1000)
@@ -129,6 +166,8 @@ export function appJwt(credentials: AppCredentials, now: number = Date.now()): s
   } catch (error) {
     throw new AppError(
       `the private key for "${credentials.identity}" cannot sign: ${(error as Error).message}`,
+      undefined,
+      'credentials',
     )
   }
 }
@@ -158,6 +197,24 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 const API = 'https://api.github.com'
 
+interface Answer {
+  status: number
+  body: Record<string, unknown>
+  /** False only for a refusal. A caller reads it once it has found the answer is not the one it needs. */
+  unanswered: boolean
+}
+
+/** GitHub sends 403 both for a rate limit and for a refusal, and only the headers or the words differ. */
+function rateLimited(response: Response, body: Record<string, unknown>): boolean {
+  if (response.status === 429) return true
+  return (
+    response.status === 403 &&
+    (response.headers.get('x-ratelimit-remaining') === '0' ||
+      response.headers.has('retry-after') ||
+      /rate limit/i.test(String(body['message'] ?? '')))
+  )
+}
+
 /** The App's side of GitHub's REST API: everything a JWT or an installation token is needed for. */
 export class GitHubApp {
   private readonly fetch: Fetch
@@ -175,8 +232,9 @@ export class GitHubApp {
     method: string,
     path: string,
     auth: string,
-  ): Promise<{ status: number; body: Record<string, unknown> }> {
+  ): Promise<Answer> {
     let response: Response
+    let text: string
     try {
       response = await this.fetch(`${API}${path}`, {
         method,
@@ -187,10 +245,14 @@ export class GitHubApp {
           'User-Agent': 'igor',
         },
       })
+      text = await response.text()
     } catch (error) {
-      throw new AppError(`GitHub could not be reached for ${method} ${path}: ${(error as Error).message}`)
+      throw new AppError(
+        `GitHub could not be reached for ${method} ${path}: ${(error as Error).message}`,
+        undefined,
+        'unanswered',
+      )
     }
-    const text = await response.text()
     let body: Record<string, unknown> = {}
     try {
       const parsed: unknown = text === '' ? {} : JSON.parse(text)
@@ -198,25 +260,30 @@ export class GitHubApp {
     } catch {
       // A body that is not JSON carries no field anything below reads; the status still does.
     }
-    return { status: response.status, body }
+    const unanswered = response.status < 400 || response.status >= 500 || rateLimited(response, body)
+    return { status: response.status, body, unanswered }
+  }
+
+  /** A failed call, in `what`'s words and then GitHub's. */
+  private failed(what: string, { status, body, unanswered }: Answer, refusal: AppFailure = 'refused'): AppError {
+    const said = typeof body['message'] === 'string' ? body['message'] : 'no message'
+    return new AppError(`${what}: ${status} ${said}`, status, unanswered ? 'unanswered' : refusal)
   }
 
   private jwt(): string {
     return appJwt(this.credentials, this.now())
   }
 
-  private said(body: Record<string, unknown>): string {
-    return typeof body['message'] === 'string' ? body['message'] : 'no message'
-  }
-
   /** The App's slug, which names its bot account. Only a JWT is accepted here, never a token. */
   async slug(): Promise<string> {
-    const { status, body } = await this.call('GET', '/app', this.jwt())
+    const answer = await this.call('GET', '/app', this.jwt())
+    const { status, body } = answer
     if (status !== 200 || typeof body['slug'] !== 'string') {
-      throw new AppError(
+      throw this.failed(
         `GitHub refused the credentials of the App "${this.credentials.identity}" ` +
-          `(App ID ${this.credentials.appId}): ${status} ${this.said(body)}`,
-        status,
+          `(App ID ${this.credentials.appId})`,
+        answer,
+        'credentials',
       )
     }
     return body['slug']
@@ -228,16 +295,16 @@ export class GitHubApp {
    * to this repository: the operator fixes the two in different places.
    */
   async installationFor(repo: string): Promise<Installation> {
-    const { status, body } = await this.call('GET', `/repos/${repo}/installation`, this.jwt())
+    const answer = await this.call('GET', `/repos/${repo}/installation`, this.jwt())
+    const { status, body } = answer
     const account = body['account'] as { login?: unknown } | undefined
     if (status === 200 && typeof body['id'] === 'number' && typeof account?.login === 'string') {
       return { id: body['id'], account: account.login }
     }
     if (status !== 404) {
-      throw new AppError(
-        `GitHub would not say which installation of "${this.credentials.identity}" covers ${repo}: ` +
-          `${status} ${this.said(body)}`,
-        status,
+      throw this.failed(
+        `GitHub would not say which installation of "${this.credentials.identity}" covers ${repo}`,
+        answer,
       )
     }
     const owner = repo.split('/')[0] ?? repo
@@ -248,21 +315,19 @@ export class GitHubApp {
           `add ${repo} to the installation's repositories`,
       )
     }
+    // Only a 404 says the App is not installed. An outage must not be reported as that.
+    if (onAccount.status !== 404) {
+      throw this.failed(`GitHub would not say whether "${this.credentials.identity}" is installed on ${owner}`, onAccount)
+    }
     throw new AppError(`the App "${this.credentials.identity}" is not installed on ${owner}, which holds ${repo}`)
   }
 
   async mint(installation: number): Promise<MintedToken> {
-    const { status, body } = await this.call(
-      'POST',
-      `/app/installations/${installation}/access_tokens`,
-      this.jwt(),
-    )
+    const answer = await this.call('POST', `/app/installations/${installation}/access_tokens`, this.jwt())
+    const { status, body } = answer
     const expiresAt = typeof body['expires_at'] === 'string' ? Date.parse(body['expires_at']) : NaN
     if (status !== 201 || typeof body['token'] !== 'string' || Number.isNaN(expiresAt)) {
-      throw new AppError(
-        `GitHub would not mint a token for the App "${this.credentials.identity}": ${status} ${this.said(body)}`,
-        status,
-      )
+      throw this.failed(`GitHub would not mint a token for the App "${this.credentials.identity}"`, answer)
     }
     const permissions = (typeof body['permissions'] === 'object' && body['permissions'] !== null
       ? body['permissions']
@@ -273,9 +338,10 @@ export class GitHubApp {
   /** The App's bot account, which every event and comment it makes names. */
   async account(slug: string, token: string): Promise<BotAccount> {
     const login = `${slug}[bot]`
-    const { status, body } = await this.call('GET', `/users/${encodeURIComponent(login)}`, token)
+    const answer = await this.call('GET', `/users/${encodeURIComponent(login)}`, token)
+    const { status, body } = answer
     if (status !== 200 || typeof body['id'] !== 'number') {
-      throw new AppError(`GitHub did not resolve the App's bot account ${login}: ${status} ${this.said(body)}`, status)
+      throw this.failed(`GitHub did not resolve the App's bot account ${login}`, answer)
     }
     return { login, id: body['id'] }
   }
@@ -358,6 +424,11 @@ export interface AppSession {
   warnings: string[]
 }
 
+/** Every repository a role's App must act on: those the role works, and its lore repository. */
+export function appRepositories(role: { sources: readonly { repo: string }[] }, destination: string): string[] {
+  return [...role.sources.map((s) => s.repo), destination]
+}
+
 /**
  * Refuses to start an Igor that cannot act as its App on every repository it touches, naming the
  * first failure, in the order an operator would fix them: credentials, key, App, installation,
@@ -393,6 +464,8 @@ export async function startApp(
       `the App "${identity}" reaches these repositories through more than one installation, and an ` +
         `Igor uses one: ${accounts.join('; ')}. Keep a role's repositories and its lore repository ` +
         `on one account`,
+      undefined,
+      'two-accounts',
     )
   }
   const only = [...found.values()][0]
@@ -400,17 +473,25 @@ export async function startApp(
 
   const tokens = new InstallationTokens(app, only.installation.id, options.now)
   const token = await tokens.token()
+  const withPermissions = (error: unknown): unknown => {
+    if (error instanceof AppError) error.permissions = tokens.permissions
+    return error
+  }
   const missing = Object.entries(REQUIRED)
     .filter(([name]) => tokens.permissions[name] !== 'write')
     .map(([, label]) => `${label} write`)
   if (missing.length > 0) {
-    throw new AppError(
-      `the App "${identity}"'s installation on ${only.installation.account} lacks ${listed(missing)}; ` +
-        `grant ${missing.length === 1 ? 'it' : 'them'} in the App's settings and accept the new ` +
-        `permissions on the installation`,
+    throw withPermissions(
+      new AppError(
+        `the App "${identity}"'s installation on ${only.installation.account} lacks ${listed(missing)}; ` +
+          `grant ${missing.length === 1 ? 'it' : 'them'} in the App's settings and accept the new ` +
+          `permissions on the installation`,
+      ),
     )
   }
-  const account = await app.account(slug, token)
+  const account = await app.account(slug, token).catch((error: unknown) => {
+    throw withPermissions(error)
+  })
   return {
     identity,
     app,

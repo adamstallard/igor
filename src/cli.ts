@@ -2,7 +2,9 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Command } from 'commander'
+import { foundWrong, renderAside, renderOutcomes } from './check.js'
 import { loadConfig, ConfigError } from './config.js'
+import { diagnose } from './doctor.js'
 import { initialize, renderInit, InitError, INIT_TARGETS } from './init.js'
 import { uniqueId } from './id.js'
 import { scoreEntry } from './scoring.js'
@@ -19,7 +21,7 @@ import {
 import { eligibleToPropose, idsOnDefaultBranch, propose, upstreamHoldsTheName, ProposeError } from './propose.js'
 import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
 import { actAs, GhError } from './gh.js'
-import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
+import { AppError, appRepositories, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
@@ -244,9 +246,13 @@ program
   .command('reconcile')
   .description('Promote merged entries, report declines, and flag stale pull requests')
   .option('--stale-after <days>', 'days without activity before a pull request is stale', '7')
+  .option('--position-file <path>', 'write how far it read to this file, and not to the state branch')
   .action(async (opts) => {
     const config = loadConfig(program.opts()['config'])
-    const r = await reconcile(config, { staleAfterDays: Number(opts.staleAfter) })
+    const r = await reconcile(config, {
+      staleAfterDays: Number(opts.staleAfter),
+      ...(opts.positionFile === undefined ? {} : { positionFile: opts.positionFile }),
+    })
 
     process.stdout.write(renderReconciliation(r, config.reviewers))
   })
@@ -265,6 +271,21 @@ program
     process.stdout.write(
       renderInit(initialize(process.cwd(), { force: opts.force, ...(config === undefined ? {} : { config }) })),
     )
+  })
+
+program
+  .command('doctor')
+  .description('Report whether this lore repository is set up to work, and change nothing')
+  // Commander ignores extra words by default, so `igor doctor fix` would run as if it had been understood.
+  .allowExcessArguments(false)
+  .action(async () => {
+    // The YAML parser warns through the process, quoting the file, and Node would print that as it is.
+    process.removeAllListeners('warning')
+    process.on('warning', (warning) => process.stderr.write(renderAside(`${warning.name}: ${warning.message}`)))
+    const config = program.opts()['config'] as string | undefined
+    const outcomes = await diagnose(config === undefined ? {} : { config })
+    process.stdout.write(renderOutcomes(outcomes))
+    if (foundWrong(outcomes)) process.exitCode = 1
   })
 
 program
@@ -315,7 +336,7 @@ role
 async function actAsApp(role: Role, destination: string, warn: (line: string) => void) {
   const session: AppSession = await startApp(
     role.name,
-    [...role.sources.map((s) => s.repo), destination],
+    appRepositories(role, destination),
     process.env,
   )
   for (const warning of session.warnings) warn(warning)

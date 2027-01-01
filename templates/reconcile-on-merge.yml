@@ -2,25 +2,30 @@
 # reports proposals that have gone quiet.
 #
 # Without this, reconciliation depends on someone having igor installed and remembering to run
-# `igor-lore reconcile` — so a teammate could merge lore that then silently never fires,
+# `igor reconcile` — so a teammate could merge lore that then silently never fires,
 # because only active entries fire.
 #
-# It runs on every push to the default branch, with no file-diff gate: a merge whose only
-# content is a reviewer's deletion adds no entry file, and a gate on changed files skips
+# It runs on every push to `main`, with no file-diff gate: a merge whose only
+# content is a reviewer's deletion adds no entry file, and a gate on added files skips
 # exactly the merge that has a rejection to record.
 #
-# If the default branch is protected, add the GitHub Actions actor to the ruleset's bypass
-# list, or this workflow's own push is blocked by the same rule it exists to work around.
+# One job runs Igor, with a token that can only read the repository. A second one, which runs none of
+# Igor's code, commits and pushes the changes that the first made to lore. Then it saves, on the
+# branch `igor-state`, how far Igor read, so that the next run doesn't read it all again.
+#
+# If the default branch requires a pull request, the push of lore needs a deploy key, since GitHub
+# accepts no bypass for the token it gives each run. Step 4 of Igor's README has the commands:
+# https://github.com/adamstallard/igor#setting-up-a-lore-repository
 name: Reconcile merged lore
 
 on:
   push:
     branches: [main]
 
-# Scopes the automatic token. Reading pull requests is what reconciliation does that promotion
-# never did; `gh` picks the token up from GH_TOKEN in the run step's environment.
+# Limits the token that GitHub gives each job, unless the job sets its own permissions. Igor uses it to
+# read pull requests, and how far the last run read. `gh` picks it up from GH_TOKEN in the step that runs Igor.
 permissions:
-  contents: write
+  contents: read
   pull-requests: read
 
 concurrency:
@@ -30,9 +35,14 @@ concurrency:
 jobs:
   reconcile:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
+      moved: ${{ steps.changes.outputs.moved }}
     steps:
       - name: Check out the lore store
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check out igor
         uses: actions/checkout@v4
@@ -41,6 +51,7 @@ jobs:
           repository: adamstallard/igor
           ref: main
           path: .igor
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -53,25 +64,116 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm --prefix .igor ci --silent
-          .igor/node_modules/.bin/tsx .igor/src/cli.ts reconcile
+          .igor/node_modules/.bin/tsx .igor/src/cli.ts reconcile --position-file "$RUNNER_TEMP/reconciled/position.json"
 
-      - name: Commit what reconciliation wrote
+      - name: Collect what reconciliation wrote
+        id: changes
         run: |
-          rm -rf .igor
           # A rejection record is a new file, which `git diff` cannot see. Stage first, then
           # ask the index whether anything changed.
           for dir in entries rejected; do
             if [ -d "$dir" ]; then git add -A -- "$dir"; fi
           done
-          if git diff --cached --quiet; then
-            echo "nothing to reconcile"
-            exit 0
+          mkdir -p "$RUNNER_TEMP/reconciled"
+          if ! git diff --cached --quiet; then
+            git diff --cached --binary --no-renames > "$RUNNER_TEMP/reconciled/reconciled.patch"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Igor writes this file only where its reading position differs from the saved one.
+          if [ -f "$RUNNER_TEMP/reconciled/position.json" ]; then echo "moved=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Hand it to the job that pushes
+        if: steps.changes.outputs.changed == 'true' || steps.changes.outputs.moved == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconciled
+          path: ${{ runner.temp }}/reconciled
+          if-no-files-found: error
+          retention-days: 1
+
+  # Whatever runs in this job can read the deploy key, so run nothing here but git and GitHub's own
+  # actions.
+  push:
+    needs: reconcile
+    if: needs.reconcile.outputs.changed == 'true' || needs.reconcile.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    # For where no deploy key is set: this job then pushes lore and the branch `igor-state` with GitHub's
+    # token. Those pushes need no other permission.
+    permissions:
+      contents: write
+    # The environment that holds the deploy key. Its settings on GitHub must admit only the default
+    # branch. Otherwise anyone who can push a branch could add a workflow to that branch that uses
+    # the key, and so push to the default branch with no pull request.
+    environment: igor-reconcile
+    env:
+      GIT_AUTHOR_NAME: github-actions[bot]
+      GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    steps:
+      - name: Check out the lore store
+        uses: actions/checkout@v4
+        with:
+          # Where this secret is not set, the push uses the token that GitHub gives each run.
+          ssh-key: ${{ secrets.IGOR_RECONCILE_KEY }}
+
+      - name: Fetch what reconciliation wrote
+        uses: actions/download-artifact@v4
+        with:
+          name: reconciled
+          path: ${{ runner.temp }}/reconciled
+
+      - name: Commit and push it
+        if: needs.reconcile.outputs.changed == 'true'
+        run: |
+          # The patch comes from a job that ran Igor's code, so it may hold anything. `--cached` applies
+          # it to git's index and not to the disk, so it cannot copy from the files that hold this
+          # job's credentials. The reset then drops what it changed outside `entries` and `rejected`,
+          # such as a workflow that could read the key.
+          git apply --cached --whitespace=nowarn "$RUNNER_TEMP/reconciled/reconciled.patch"
+          git reset -q -- . ':(exclude)entries' ':(exclude)rejected'
           git commit -m 'Reconcile merged lore
 
           Promotions are approved by merging; rejections are the reviewer deleting a file.
           Reconciled automatically so that lore takes effect without anyone needing igor
           installed.'
           git push
+
+      # Runs only after the push above succeeded or had nothing to push. After a failed push, the next run
+      # reads the same pull requests again.
+      - name: Save how far Igor read
+        if: needs.reconcile.outputs.moved == 'true'
+        run: |
+          # The position file comes from a job that ran Igor's code, so it may hold anything. It is saved
+          # only if it is what Igor keeps: a time that is not in the future, and at most 100 pull request
+          # numbers, the same limit as `MAX_PENDING` in Igor's src/reconcile.ts.
+          position=$(jq -es '
+            select(length == 1) | .[0] | select(type == "object")
+            | {closedSeen} + (if .pending then {pending} else {} end)
+            | select(.closedSeen | type == "string"
+                and test("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\z")
+                and fromdateiso8601 <= now)
+            | select((.pending // []) | type == "array" and length <= 100
+                and all(.[]; type == "number" and . == floor and . > 0 and . < 1e9))
+          ' "$RUNNER_TEMP/reconciled/position.json")
+          blob=$(git hash-object -w --stdin <<< "$position")
+          export GIT_INDEX_FILE="$RUNNER_TEMP/state-index"
+          # An Igor may write the state branch at the same moment, and then the push is refused.
+          for attempt in 1 2 3; do
+            rm -f "$GIT_INDEX_FILE"
+            parent=
+            if git ls-remote --exit-code origin refs/heads/igor-state > /dev/null; then
+              git fetch -q --depth=1 origin refs/heads/igor-state
+              parent=$(git rev-parse FETCH_HEAD)
+              git read-tree "$parent"
+            else
+              # `git ls-remote` exits with 2 where there is no such branch yet. Anything else is a failure.
+              [ $? = 2 ]
+            fi
+            git update-index --add --cacheinfo "100644,$blob,reconcile.json"
+            tree=$(git write-tree)
+            commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m 'Update reconciliation watermark')
+            if git push -q origin "$commit:refs/heads/igor-state"; then exit 0; fi
+          done
+          echo "could not save how far Igor read on the branch igor-state" >&2
+          exit 1

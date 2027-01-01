@@ -1,8 +1,8 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveRole, loadRole, explainRole, listRoles, RoleError, DEFAULTS } from '../src/role.js'
+import { basesIn, resolveRole, loadRole, explainRole, listRoles, RoleError, DEFAULTS } from '../src/role.js'
 import type { OrgBudget } from '../src/budget.js'
 import type { Config } from '../src/config.js'
 import { tempDir } from './tmp.js'
@@ -46,6 +46,53 @@ describe('lineage', () => {
   it('rejects a role that names itself, since the filename is the name', () => {
     const dir = store({ org: ORG, frontend: 'name: frontend\n' })
     expect(() => resolveRole(dir, 'frontend')).toThrow(/names "name", which is not a role key/)
+  })
+})
+
+// A disk that ignores case, as macOS's does by default, opens web.yaml for `Web.yaml` too.
+describe('a role file is found only by the exact spelling of its name', () => {
+  it('refuses a role asked for in another case', () => {
+    expect(() => resolveRole(store({ web: '{}\n' }), 'Web')).toThrow(/no role "Web" .*\nRoles here: web/)
+  })
+
+  it('refuses a base named in another case', () => {
+    const dir = store({ shared: '{}\n', web: 'extends: Shared\n' })
+    expect(() => resolveRole(dir, 'web')).toThrow(/no role "Shared" .*\nRoles here: shared, web/)
+  })
+
+  it('does not take Org.yaml for the base that every role inherits', () => {
+    expect(basesIn(store({ Org: '{}\n', web: '{}\n' }))).toEqual(new Set())
+  })
+
+  it.each(['Common/shared', '../ROLES/shared'])('refuses a base whose folder is named in another case, %s', (base) => {
+    const dir = store({ shared: '{}\n', web: `extends: ${base}\n` })
+    mkdirSync(join(dir, 'roles', 'common'))
+    writeFileSync(join(dir, 'roles', 'common', 'shared.yaml'), '{}\n')
+    expect(() => resolveRole(dir, 'web')).toThrow(`no role "${base}"`)
+  })
+
+  it('finds a role in a folder that may be opened and not listed', () => {
+    const dir = store({ web: '{}\n' })
+    chmodSync(join(dir, 'roles'), 0o311)
+    try {
+      expect(resolveRole(dir, 'web').role.name).toBe('web')
+    } finally {
+      chmodSync(join(dir, 'roles'), 0o755)
+    }
+  })
+
+  // macOS opens a file whether the accents in its name are composed or decomposed. Linux does not.
+  it.runIf(process.platform === 'darwin')('finds a base whose accents the disk encodes in another way', () => {
+    const dir = store({ ['équipe'.normalize('NFD')]: '{}\n', web: `extends: ${'équipe'.normalize('NFC')}\n` })
+    expect(resolveRole(dir, 'web').role.extends).toEqual(['équipe'.normalize('NFC')])
+    expect([...basesIn(dir)].map((name) => name.normalize('NFC'))).toEqual(['équipe'.normalize('NFC')])
+  })
+
+  it.each(['./shared', 'common/shared', '../roles/shared'])('finds a base by its path, %s', (base) => {
+    const dir = store({ shared: '{}\n', web: `extends: ${base}\n` })
+    mkdirSync(join(dir, 'roles', 'common'))
+    writeFileSync(join(dir, 'roles', 'common', 'shared.yaml'), '{}\n')
+    expect(resolveRole(dir, 'web').role.extends).toEqual([base])
   })
 })
 
