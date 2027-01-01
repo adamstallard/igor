@@ -1664,8 +1664,9 @@ crossing.
 
 #### Scenario: An unstated return still hedges the hour
 
-- **WHEN** a seat is blocked in both windows and one of them names no return
-- **THEN** the hour stated is marked approximate
+- **WHEN** a seat is blocked in both windows, its week names a return and its session names none
+- **THEN** the hour stated is the week's return, marked approximate, because the session may keep
+  the seat shut for longer
 
 #### Scenario: A crossing in either window hedges the hour
 
