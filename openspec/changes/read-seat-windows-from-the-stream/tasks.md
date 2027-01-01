@@ -428,11 +428,9 @@
       second, systemd gives the directory mode `0755`. Where the container image exists (#192,
       `deploy-image`), have its `Dockerfile` create `/var/lib/igor` with mode `0711`, owned by the
       user Igor runs as, and have `deploy/docker-compose.yml` set `STATE_DIRECTORY=/var/lib/igor`.
-      #175's task 8.3 keeps that `STATE_DIRECTORY` value and owns the compose setting from then on. Mode `0711` lets every
-      other user pass through the directory but not list it. #175 needs the directory
-      open to passing and closed to listing: its worker users
-      reach their own trees below the directory, and its `igor serve` refuses to start where a
-      worker user can list the directory.
+      #175's task 8.3 keeps that `STATE_DIRECTORY` value and owns the compose setting from then on. Mode `0711` stops
+      other users from listing the directory. It still lets them pass through it, which none needs, because
+      #175 keeps its worker users' trees elsewhere. So #175's task 8.2 tightens the unit's mode to `0700`.
       Tests: both directories are in `<state dir>/probes/<role>` and neither is under the system's temporary directory; a start leaves the probe directories of a live process alone, of its own role or another; both are gone after the probe exits, and a start removes ones a crash
       left; an ancestor that is group-writable, one that is world-writable with the sticky bit as
       `/tmp` is, one owned by another user, and one holding a `CLAUDE.md` each refuse the probe;
