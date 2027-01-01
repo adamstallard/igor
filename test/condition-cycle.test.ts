@@ -43,7 +43,7 @@ function deps(items: Candidate[]) {
     name: 'github',
     holder: 'igor:x',
     holderField: { holds: 'list', distinctFromAssignee: true },
-    directed: async () => [],
+    directed: async () => [], commented: async () => [],
     search: async () => items,
     commentsSince: async () => [],
   } as unknown as Tracker

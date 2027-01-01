@@ -22,14 +22,14 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
-import { waitingNotice } from './claiming.js'
+import { askAboutClose, catchUpItem, claimOf, honourIdleStop, isHandedOver, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { type ClaimOptions, waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
-import { noteHandoff, shouldDefer } from './deferred.js'
+import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
 import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
@@ -382,10 +382,12 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
       out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
     }
   }
-  const directed = report.toClaim.filter((c) => c.directed === true)
-  if (directed.length > 0) {
-    out.push('', `handed to this Igor by a person (${directed.length}), claimed without triage:`)
-    for (const c of directed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  const byPerson = report.toClaim.filter((c) => c.directed === true)
+  const byBot = report.toClaim.filter((c) => c.botHandedAt !== undefined)
+  for (const [who, handed] of [['a person', byPerson], ['a bot', byBot]] as const) {
+    if (handed.length === 0) continue
+    out.push('', `handed to this Igor by ${who} (${handed.length}), claimed without triage:`)
+    for (const c of handed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
   if (report.stopped.length > 0) {
     out.push('', `handed to this Igor and stopped while nothing ran (${report.stopped.length}), label to take off:`)
@@ -394,6 +396,10 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
   if (report.waiting.length > 0) {
     out.push('', `handed to this Igor but held or in flight (${report.waiting.length}), owed a notice:`)
     for (const c of report.waiting) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  }
+  if (report.toAsk.length > 0) {
+    out.push('', `closed without being merged (${report.toAsk.length}), to ask about:`)
+    for (const c of report.toAsk) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
   out.push(...conditionLines(report), ...untriagedLines(report))
   if (verbose && report.skipped.length > 0) {
@@ -423,7 +429,10 @@ program
   .option('--since <days>', 'look back this far instead of using the stored watermark')
   .option('--claim <id>', 'work only this item, which a previous run reported it would claim')
   .action(async (name: string, opts) => {
-    // First, so a contradiction costs no network call and no model call.
+    // For `--claim`: the moment at which a person gave the Igor the item. To the second, as GitHub
+    // writes times.
+    const startedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+    // Checked first, so a contradiction costs no network call and no model call.
     const contradiction = contradictoryRunFlags(opts)
     if (contradiction !== undefined) throw new RoleError(contradiction)
     const config = loadConfig(program.opts()['config'])
@@ -437,7 +446,10 @@ program
     const { tracker } = deps
     const { gate: gateFor, loreFor, record, store, stopped, probe } = await wire(config, role, destination, out)
 
-    const work = async (item: Candidate, directed = false, since?: string) => {
+    const work = async (
+      item: Candidate,
+      { claim, handedOverAt, named }: { claim?: ClaimOptions; handedOverAt?: string; named?: boolean },
+    ) => {
       const gate = await gateFor()
       // A condition stops the role before any claim: claimed and then handed back, the item
       // would carry a notification about something only an operator can fix.
@@ -457,7 +469,10 @@ program
       const live = process.stdout.isTTY === true
       let drawn = false
       const run = await runItem(deps, item, role, identity, {
-        claim: { ...(directed ? { directed: true } : {}), ...(since === undefined ? {} : { since }) },
+        ...(handedOverAt === undefined ? {} : { handedOverAt }),
+        ...(named === true ? { named } : {}),
+        deferral: () => deferralOf(destination, item),
+        ...(claim === undefined ? {} : { claim }),
         budget: gate,
         lore,
         store,
@@ -479,7 +494,7 @@ program
       if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
       process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, item, run.reason).catch(() => undefined)
+        await noteHandoff(destination, item, run.reason, run.handoffLink).catch(() => undefined)
       }
       if (run.execution) {
         await record(item, run.execution, gate.seat)
@@ -510,9 +525,8 @@ program
       })
       if (universal) throw new RoleError(`refusing ${item.id}: ${universal.reason}`)
 
-      // An item whose own artifact stopped merging passes the universal skips and is not new
-      // work: opening a second pull request for it is the duplication that rule exists to
-      // prevent, and the branch is there already, so producing one would simply fail.
+      // An item whose own open pull request conflicts with its base passes the universal skips, but
+      // it is no new work: starting on it afresh would open a second pull request.
       if (staleOwnArtifact(item, identity) !== undefined) {
         const gate = await gateFor()
         if (gate.condition !== undefined) {
@@ -521,9 +535,14 @@ program
         }
         const probes = gate.probes ?? []
         if (probes.length > 0) await probe(probes, 'taken', item.id)
-        const run = await catchUpItem(deps, item, role, identity, { budget: gate, store })
+        const run = await catchUpItem(deps, item, role, identity, {
+          budget: gate, store, handedOverAt: startedAt, named: true, deferral: () => deferralOf(destination, item),
+        })
         if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
+        if (shouldDefer(run.outcome, run.handoff, run.cures)) {
+          await noteHandoff(destination, item, run.reason, run.handoffLink).catch(() => undefined)
+        }
         if (run.execution) await record(item, run.execution, gate.seat)
         return
       }
@@ -532,7 +551,7 @@ program
       if (lane.outcome === 'skip') {
         process.stdout.write(`note: outside this role's lane (${lane.reason}) — working it anyway\n`)
       }
-      await work(item)
+      await work(item, { handedOverAt: startedAt, named: true })
       return
     }
 
@@ -574,11 +593,14 @@ program
       }
       const probes = gate.probes ?? []
       if (probes.length > 0) await probe(probes, 'taken', c.candidate.id)
-      const run = await catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, claim: { since: report.readAt } })
+      const run = await catchUpItem(deps, c.candidate, role, identity, {
+        budget: gate, store, claim: { since: report.readAt },
+        deferral: () => deferralOf(destination, c.candidate),
+      })
       if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', c.candidate.id)
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, c.candidate, run.reason).catch(() => undefined)
+        await noteHandoff(destination, c.candidate, run.reason, run.handoffLink).catch(() => undefined)
       }
       if (run.execution) await record(c.candidate, run.execution, gate.seat)
     }
@@ -590,13 +612,14 @@ program
     for (const c of report.waiting) {
       await tracker.report(c.candidate, c.notice ?? waitingNotice(role, c.holders ?? [])).catch(() => undefined)
     }
+    for (const c of report.toAsk) await askAboutClose(tracker, c.candidate, role, identity).catch(() => undefined)
     const taken = new Set<string>()
     const settle = () =>
       report.settle?.(
         report.toClaim
-          // A directed item is found by its label each cycle, whatever the watermark says, so it
-          // never needs the mark held back for it.
-          .filter((c) => c.directed !== true && !taken.has(c.candidate.id))
+          // A handed-over item is found by its label each cycle, whatever the watermark says, so it
+          // never needs the watermark held back for it.
+          .filter((c) => !isHandedOver(c) && !taken.has(c.candidate.id))
           .map((c) => c.candidate.id),
       )
     if (report.toClaim.length === 0) {
@@ -606,7 +629,10 @@ program
     }
     const cap = opts.maxItems === undefined ? report.toClaim.length : Number(opts.maxItems)
     for (const c of report.toClaim.slice(0, cap)) {
-      const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt)
+      const run = await work(c.candidate, {
+        claim: claimOf(c, report.readAt),
+        ...(c.handedOverAt === undefined ? {} : { handedOverAt: c.handedOverAt }),
+      })
       if (run === undefined) break
       if (passesMark(run)) taken.add(c.candidate.id)
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the

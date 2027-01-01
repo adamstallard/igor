@@ -54,6 +54,7 @@ function tracker(
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
+    mayWrite: async () => true, commented: async () => [], read: async (c) => c, editsSince: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
     identity: async () => 'igor-bot',
@@ -276,6 +277,7 @@ describe('a failure handoff', () => {
     done: ['claimed this 12 minutes ago'],
     remaining: ['all of it'],
     suggested: ['alice'],
+    deferred: true,
     artifact: { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' },
   }, NOW)
 
@@ -283,8 +285,10 @@ describe('a failure handoff', () => {
     expect(text).toContain('worker exceeded 900s')
   })
 
-  it('says plainly that it will not retry', () => {
-    expect(text).toMatch(/will not retry/i)
+  // @scenario graceful-handoff: A failure the Igor will not retry asks for a reply
+  it('asks for a reply where only a reply restarts the item', () => {
+    expect(text).toContain('was killed. Someone with write access can reply here to have **triage** try again.')
+    expect(text).not.toMatch(/will not retry/i)
   })
 
   it('promises no retry only where the item is what it is waiting on', () => {
@@ -328,7 +332,7 @@ describe('a failure handoff', () => {
       reason: { kind: 'failure', detail: 'worker exited 1', cures: [] },
       done: [], remaining: ['all of it'], suggested: [],
     }, NOW)
-    expect(none).toMatch(/will not retry/i)
+    expect(none).toContain('worker exited 1. It will try again next cycle')
   })
 
   // @scenario graceful-handoff: Artifact referenced in the handoff
@@ -358,6 +362,8 @@ describe('a failure handoff', () => {
 })
 
 describe('posting it', () => {
+  const NOT_DEFERRED = { deferred: false, named: false }
+
   // @scenario graceful-handoff: Handoff posted on exhaustion
   it('posts before releasing, so the item is never unclaimed and unexplained', async () => {
     const order: string[] = []
@@ -367,14 +373,14 @@ describe('posting it', () => {
       report: async () => { order.push('report') },
       release: async () => { order.push('release'); return true },
     }
-    await handOffFrom(spy, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    await handOffFrom(spy, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
     expect(order).toEqual(['report', 'release'])
   })
 
   it('releases even when posting fails', async () => {
     // Holding a claim it has abandoned is worse than releasing without explanation.
     const { t, log } = tracker({ reportThrows: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
     expect(out.posted).toBe(false)
     expect(out.error).toContain('surface unreachable')
     expect(log.released).toEqual(['igor-bot'])
@@ -382,7 +388,7 @@ describe('posting it', () => {
 
   it('reports honestly when it could not release either', async () => {
     const { t } = tracker({ releaseThrows: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
     expect(out.posted).toBe(true)
     expect(out.released).toBe(false)
   })
@@ -392,7 +398,7 @@ describe('posting it', () => {
     // attempted — by design. Where the release then does not take, the flags told the caller
     // and the item was left carrying the false sentence.
     const { t, log } = tracker({ releaseThrows: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
 
     expect(out.released).toBe(false)
     expect(log.reported.at(-1)).toBe(stillHeld(role()))
@@ -400,7 +406,7 @@ describe('posting it', () => {
 
   it('reads a surface that answers "still assigned" the same as one that does not answer', async () => {
     const { t, log } = tracker({ releaseLeavesHolder: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
 
     expect(out.released).toBe(false)
     expect(log.reported.at(-1)).toBe(stillHeld(role()))
@@ -412,7 +418,7 @@ describe('posting it', () => {
     // with `announced`. A surface can accept the write and throw on the way home, and that
     // leaves the false sentence where somebody reads it with nothing to answer it.
     const { t, log } = tracker({ reportPostsThenThrows: true, releaseLeavesHolder: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
 
     expect(out.posted).toBe(false)
     expect(out.released).toBe(false)
@@ -424,7 +430,7 @@ describe('posting it', () => {
     // call, and the item is genuinely still assigned. The sentence stands alone the same way
     // `complete()`'s does: a claim message is above it, and what it says is true.
     const { t, log } = tracker({ reportFailsOnce: true, releaseLeavesHolder: true })
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
 
     expect(out.posted).toBe(false)
     expect(log.reported).toEqual([stillHeld(role())])
@@ -433,7 +439,7 @@ describe('posting it', () => {
   it('says nothing extra where the release did take', async () => {
     // The pole: every handoff would otherwise gain a second comment.
     const { t, log } = tracker()
-    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, result(), NOW)
+    const out = await handOffFrom(t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED }, { kind: 'budget' }, NOT_DEFERRED, result(), NOW)
 
     expect(out.released).toBe(true)
     expect(log.reported).toHaveLength(1)
@@ -445,7 +451,7 @@ describe('posting it', () => {
     const { t, log } = tracker()
     const out = await handOffFrom(
       t, candidate(), role(), 'igor-bot', { claimedAt: CLAIMED },
-      { kind: 'failure', detail: 'claude: command not found' }, undefined, NOW,
+      { kind: 'failure', detail: 'claude: command not found' }, NOT_DEFERRED, undefined, NOW,
     )
     expect(out.posted).toBe(true)
     expect(log.reported[0]).toContain('command not found')
@@ -502,9 +508,9 @@ describe('a directed handoff says how to hand the item over again', () => {
   // The release after a handoff removes the label a person added, which was all that brought a
   // directed item to the Igor, so no tail may promise that it comes back by itself.
   const RELABEL = 'To have it try again, add the `igor:triage` label again.'
-  const compose = (reason: HandoffReason, directed: boolean) =>
+  const compose = (reason: HandoffReason, directed: boolean, deferred = false) =>
     composeHandoff(role(), candidate(), {
-      reason, done: [], remaining: [], suggested: [], ...(directed ? { directed: true as const } : {}),
+      reason, done: [], remaining: [], suggested: [], deferred, ...(directed ? { directed: true as const } : {}),
     }, NOW)
 
   it('after the budget clause', () => {
@@ -525,15 +531,18 @@ describe('a directed handoff says how to hand the item over again', () => {
     expect(text).not.toMatch(/comes back to this/)
   })
 
-  it('in place of a retry and of "will not retry"', () => {
-    expect(compose({ kind: 'failure', detail: 'clone failed', next: 'retry' }, true)).toContain(RELABEL)
-    const dear = compose({ kind: 'failure', detail: 'worker exited 1' }, true)
-    expect(dear).toContain(RELABEL)
-    expect(dear).not.toMatch(/will not retry/i)
+  // @scenario graceful-handoff: An item handed over by label keeps its label instruction
+  it('in place of a retry and of a reply', () => {
+    for (const deferred of [true, false]) {
+      const text = compose({ kind: 'failure', detail: 'worker exited 1' }, true, deferred)
+      expect(text).toContain(RELABEL)
+      expect(text).not.toMatch(/can reply here|next cycle/)
+    }
+    expect(compose({ kind: 'nothing-to-do', detail: 'Already fixed.' }, true, true)).not.toContain('can reply here')
   })
 
   it('after what it published, only once that pull request closes, since a hand-over waits for it', () => {
-    const text = compose({ kind: 'failure', detail: 'release failed', next: 'published' }, true)
+    const text = compose({ kind: 'failure', detail: 'release failed', published: true }, true)
     expect(text).toContain(
       'What it published stands. Once that pull request closes, add the `igor:triage` label again to have it try again.',
     )
@@ -546,10 +555,68 @@ describe('a directed handoff says how to hand the item over again', () => {
       { kind: 'budget', seat: 'igor-1' },
       { kind: 'nothing-to-do', detail: 'Already fixed.' },
       { kind: 'failure', detail: 'x', cures: ['seat:s:token'] },
-      { kind: 'failure', detail: 'x', next: 'retry' },
-      { kind: 'failure', detail: 'x', next: 'published' },
+      { kind: 'failure', detail: 'x', published: true },
       { kind: 'failure', detail: 'x' },
     ]
     for (const reason of reasons) expect(compose(reason, false)).not.toContain('label again')
+  })
+})
+
+describe('how a handoff says the item is restarted', () => {
+  const REPLY = 'Someone with write access can reply here to have **triage** try again.'
+  const COMMAND = 'To have **triage** try again, run `igor run triage --claim github:o/r#7` again.'
+  const CURES = ['seat:s:token']
+  /** Each kind of reason, with the cure keys its run recorded. Some of the messages name no key though the run recorded one. */
+  const RUNS: { name: string; reason: HandoffReason; cures: string[] }[] = [
+    { name: 'a failure', reason: { kind: 'failure', detail: 'worker exited 1' }, cures: [] },
+    { name: 'a failure naming a cure', reason: { kind: 'failure', detail: 'no token', cures: CURES }, cures: CURES },
+    { name: 'a failure on something else in a run with a cure', reason: { kind: 'failure', detail: 'release failed' }, cures: CURES },
+    { name: 'nothing to do', reason: { kind: 'nothing-to-do', detail: 'Already fixed.' }, cures: [] },
+    { name: 'nothing to do in a run with a cure', reason: { kind: 'nothing-to-do', detail: 'Already fixed.' }, cures: CURES },
+    { name: 'a spent budget', reason: { kind: 'budget', seat: 'igor-1' }, cures: [] },
+  ]
+  const compose = (reason: HandoffReason, next: { deferred: boolean; named?: boolean; directed?: true }, artifact = false) =>
+    composeHandoff(role(), candidate(), {
+      reason, done: [], remaining: [], suggested: [], ...next,
+      ...(artifact ? { artifact: { kind: 'pull-request' as const, ref: '#9', url: 'https://example.test/9' } } : {}),
+    }, NOW)
+  /** The first line, which ends with the reason. */
+  const ends = (text: string): string => text.split('\n')[0]!
+
+  // @scenario graceful-handoff: A run that found nothing to do asks for a reply
+  // @scenario graceful-handoff: An item that is not deferred asks for no reply
+  it.each(RUNS)('asks for a reply exactly where the item is deferred: $name', ({ reason, cures }) => {
+    const deferred = shouldDefer('handed-off', reason.kind, cures)
+    const text = compose(reason, { deferred })
+    if (deferred) expect(ends(text).endsWith(REPLY)).toBe(true)
+    else expect(text).not.toContain('can reply here')
+    expect(text).not.toContain('igor run')
+  })
+
+  it('says a failure that defers nothing is tried again, unless its message names a cure', () => {
+    expect(ends(compose({ kind: 'failure', detail: 'clone failed' }, { deferred: false })))
+      .toMatch(/clone failed\. It will try again next cycle\.$/)
+    expect(compose({ kind: 'failure', detail: 'no token', cures: CURES }, { deferred: false })).toContain('so it comes back to this')
+  })
+
+  // The run of an early failure, one from before its worker starts, defers nothing.
+  // @scenario graceful-handoff: A named item's handoff asks for the command, not a reply
+  // @scenario graceful-handoff: A named item's early failure promises no next cycle
+  it.each(RUNS)('names the command after `igor run --claim`: $name', ({ reason, cures }) => {
+    for (const deferred of [shouldDefer('handed-off', reason.kind, cures), false]) {
+      const text = compose(reason, { deferred, named: true })
+      expect(ends(text).endsWith(COMMAND)).toBe(true)
+      expect(text).not.toMatch(/can reply here|next cycle|comes back to this/)
+    }
+  })
+
+  // The handoff of a run that published points to the pull request.
+  // @scenario graceful-handoff: A published pull request asks for no reply
+  it('keeps to the pull request where one was published, however the run was started', () => {
+    for (const named of [true, false]) {
+      const text = compose({ kind: 'failure', detail: 'release failed', published: true }, { deferred: false, named }, true)
+      expect(text).toContain('What it published stands, and is caught up there if it stops merging')
+      expect(text).not.toMatch(/can reply here|igor run/)
+    }
   })
 })

@@ -62,6 +62,10 @@ export interface Role {
   /** Commands the worker may run, as `--allowed-tools` patterns without the `Bash(…)`. */
   commands: string[]
   budgetShare?: number
+  /** The most of the role's budget that answering mentions may spend. 0 turns answering off. */
+  conversationShare?: number
+  /** The most of `conversationShare` that answering one person's mentions may spend. */
+  requesterShare?: number
   reviewers: string[]
   settleSeconds: number
   cooldownMinutes: number
@@ -95,6 +99,8 @@ const ROLE_KEYS = [
   'allow',
   'commands',
   'budget_share',
+  'conversation_share',
+  'requester_share',
   'reviewers',
   'settle_seconds',
   'cooldown_minutes',
@@ -283,22 +289,26 @@ function parseAllow(v: unknown, where: string): Action[] | undefined {
   return list as Action[]
 }
 
+/** The keys that hold a fraction, none of which a role may raise above what it inherits, and whether each may be 0. */
+const SHARE_KEYS = { budget_share: 'above 0', conversation_share: 'from 0', requester_share: 'above 0' } as const
+type ShareKey = keyof typeof SHARE_KEYS
+
 interface Capabilities {
   allow?: Action[]
   commands?: string[]
   lane: Lane
-  budgetShare?: number
+  /** Each share that some level sets, and the level nearest the role that sets it. */
+  shares: Partial<Record<ShareKey, { value: number; from: string }>>
   allowFrom: string[]
   commandsFrom: string[]
   laneFrom: string[]
-  shareFrom: string[]
 }
 
 /**
  * Resolves permissions and lane down the role's chain of bases. Each level may only narrow:
  * `allow` and `commands`, where a level sets them, replace what it inherits with a subset of it,
  * and are inherited unchanged where it does not; each level's lane is conjoined with the lane
- * above it; `budget_share` may only fall.
+ * above it; each of `SHARE_KEYS` may stay or go down, and is inherited where a level does not set it.
  */
 function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabilities {
   if (seen.includes(name)) {
@@ -311,11 +321,10 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
   let allow: Action[] | undefined
   let commands: string[] | undefined
   let lane: Lane | undefined
-  let budgetShare: number | undefined
+  const shares: Capabilities['shares'] = {}
   const allowFrom: string[] = []
   const commandsFrom: string[] = []
   const laneFrom: string[] = []
-  const shareFrom: string[] = []
 
   for (const parent of inherited) {
     if (parent.allow !== undefined) {
@@ -328,10 +337,7 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     }
     lane = parent.lane
     laneFrom.push(...parent.laneFrom)
-    if (parent.budgetShare !== undefined) {
-      budgetShare = parent.budgetShare
-      shareFrom.push(...parent.shareFrom)
-    }
+    Object.assign(shares, parent.shares)
   }
 
   const own = parseAllow(raw['allow'], name)
@@ -388,30 +394,28 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     laneFrom.push(name)
   }
 
-  const share = raw['budget_share']
-  if (share !== undefined) {
-    if (typeof share !== 'number' || share <= 0 || share > 1) {
-      throw new RoleError(`${name}.budget_share must be a number between 0 and 1`)
+  for (const key of Object.keys(SHARE_KEYS) as ShareKey[]) {
+    const value = raw[key]
+    if (value === undefined) continue
+    const least = SHARE_KEYS[key]
+    if (typeof value !== 'number' || !(value <= 1 && (value > 0 || (value === 0 && least === 'from 0')))) {
+      throw new RoleError(`${name}.${key} must be a number ${least} up to 1, not ${typeof value === 'number' ? value : JSON.stringify(value)}`)
     }
-    if (budgetShare !== undefined && share > budgetShare) {
-      throw new RoleError(
-        `role "${name}" raises budget_share to ${share} above the inherited ${budgetShare}`,
-      )
+    const inherited = shares[key]
+    if (inherited !== undefined && value > inherited.value) {
+      throw new RoleError(`role "${name}" raises ${key} to ${value} above the inherited ${inherited.value}`)
     }
-    budgetShare = share
-    shareFrom.length = 0
-    shareFrom.push(name)
+    shares[key] = { value, from: name }
   }
 
   return {
     ...(allow === undefined ? {} : { allow }),
     ...(commands === undefined ? {} : { commands }),
     lane: lane ?? {},
-    ...(budgetShare === undefined ? {} : { budgetShare }),
+    shares,
     allowFrom: [...new Set(allowFrom)],
     commandsFrom: [...new Set(commandsFrom)],
     laneFrom: [...new Set(laneFrom)],
-    shareFrom: [...new Set(shareFrom)],
   }
 }
 
@@ -427,12 +431,12 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
 
   const caps = capabilitiesOf(dir, name)
   const allow = caps.allow
-  const budgetShare = caps.budgetShare
+  const { budget_share: budgetShare, conversation_share: conversationShare, requester_share: requesterShare } = caps.shares
   const lane = caps.lane
   if (caps.allowFrom.length) from['allow'] = caps.allowFrom.join(', ')
   if (caps.commandsFrom.length) from['commands'] = caps.commandsFrom.join(', ')
   if (caps.laneFrom.length) from['lane'] = caps.laneFrom.join(', ')
-  if (caps.shareFrom.length) from['budget_share'] = caps.shareFrom.join(', ')
+  for (const [key, share] of Object.entries(caps.shares)) from[key] = share.from
 
   const instructions: string[] = []
   let sources: Source[] = []
@@ -501,7 +505,9 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       instructions,
       allow: effectiveAllow,
       commands: caps.commands ?? [],
-      ...(budgetShare === undefined ? {} : { budgetShare }),
+      ...(budgetShare === undefined ? {} : { budgetShare: budgetShare.value }),
+      ...(conversationShare === undefined ? {} : { conversationShare: conversationShare.value }),
+      ...(requesterShare === undefined ? {} : { requesterShare: requesterShare.value }),
       reviewers,
       settleSeconds,
       cooldownMinutes,
@@ -611,6 +617,13 @@ export function loadRole(config: Config, name: string): ResolvedRole {
   return resolved
 }
 
+/** What the caller logs when it loads a role that answers no mention. Undefined for any other role. */
+export function answeringOff(role: Role): string | undefined {
+  return role.conversationShare === 0
+    ? `role "${role.name}" answers no mention: its conversation_share is 0`
+    : undefined
+}
+
 /**
  * Renders the effective role with the level each value came from — the point of `explain`.
  *
@@ -630,6 +643,8 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     `allow:         ${role.allow.join(', ') || '(none)'}${at('allow')}`,
     `commands:      ${role.commands.join(', ') || '(none)'}${at('commands')}`,
     `budget_share:  ${role.budgetShare ?? '(unset)'}${at('budget_share')}`,
+    `conversation_share:  ${role.conversationShare ?? '(unset)'}${at('conversation_share')}`,
+    `requester_share:     ${role.requesterShare ?? '(unset)'}${at('requester_share')}`,
     `reviewers:     ${role.reviewers.join(', ') || '(none)'}${at('reviewers')}`,
     `settle:        ${role.settleSeconds}s${at('settle_seconds')}`,
     `cooldown:      ${role.cooldownMinutes}m${at('cooldown_minutes')}`,

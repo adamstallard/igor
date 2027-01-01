@@ -48,8 +48,10 @@ into its own artifacts that no longer merge. That is one request, and where the 
 the Igor says nothing: the merge commit on the branch is the record, and a catch-up nobody had
 to think about is not news. Where it conflicts, a worker resolves the files on the branch that
 exists, so the pull request keeps its history and whatever review has accumulated on it. A
-conflict it cannot resolve is handed back once, naming the artifact, and then left quiet until
-somebody answers. It never touches a conflicting pull request somebody else opened.
+conflict it cannot resolve is handed back once, naming the artifact, on the issue the pull request is
+for. The Igor then leaves it alone until someone with write access replies on that issue or edits it, or
+a person adds the Igor's label, `igor:<role>`, to it. The Igor never touches a conflicting pull request
+somebody else opened.
 
 [`docs/architecture.md`](docs/architecture.md) is the long form: why team memory rather than
 per-agent memory, how recognition is meant to work, and what was considered and rejected.

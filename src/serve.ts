@@ -1,9 +1,9 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { askAboutClose, catchUpItem, claimOf, honourIdleStop, isHandedOver, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
-import { noteHandoff, shouldDefer } from './deferred.js'
+import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -179,12 +179,13 @@ export async function serve(
           ...options,
           budget: gate,
           claim: { ...options.claim, since: report.readAt },
+          deferral: () => deferralOf(deps.destination, candidate),
         })
         if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
@@ -203,7 +204,13 @@ export async function serve(
         await deps.tracker.report(candidate, notice ?? waitingNotice(role, holders ?? [])).catch(() => undefined)
       }
 
-      for (const { candidate, directed, handedOverAt } of report.toClaim) {
+      for (const { candidate } of report.toAsk) {
+        if (abandoned || winding) break
+        await askAboutClose(deps.tracker, candidate, role, identity).catch(() => undefined)
+      }
+
+      for (const item of report.toClaim) {
+        const { candidate, handedOverAt } = item
         // The outage the catch-up loop met answers every claim here the same way, and claiming
         // is the louder of the two — a claim comment and a handoff on each.
         if (abandoned) break
@@ -233,10 +240,9 @@ export async function serve(
           lore,
           // A claim scans for stops from when the cycle read the item, or for a handed-over item
           // from the hand-over, so a stop said while the cycle worked other items stops it.
-          claim:
-            directed === true
-              ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
-              : { ...options.claim, since: report.readAt },
+          claim: { ...options.claim, ...claimOf(item, report.readAt) },
+          ...(handedOverAt === undefined ? {} : { handedOverAt }),
+          deferral: () => deferralOf(deps.destination, candidate),
         })
         summary.worked += 1
         if (passesMark(run)) taken.add(candidate.id)
@@ -247,14 +253,14 @@ export async function serve(
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
       }
-      // A directed item is found by its label each cycle, whatever the watermark says, so it never
-      // needs the mark held back for it.
-      const untaken = report.toClaim.filter((c) => c.directed !== true && !taken.has(c.candidate.id))
+      // A handed-over item is found by its label each cycle, whatever the watermark says, so it never
+      // needs the watermark held back for it.
+      const untaken = report.toClaim.filter((c) => !isHandedOver(c) && !taken.has(c.candidate.id))
       await report.settle?.(untaken.map((c) => c.candidate.id))
     } catch (error) {
       // A cycle is allowed to fail, and the next one retries.

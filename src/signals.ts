@@ -23,6 +23,11 @@ const STOP = verb('stop')
 const GO_AHEAD = verb('go ahead|go on|resume|carry on|continue|proceed|unblocked|all yours')
 
 function addressed(text: string, identity: string, verb: RegExp): boolean {
+  return !verbsAddressed(text, identity, verb).next().done
+}
+
+/** Where in `text` each `verb` addressed to `identity` starts. */
+function* verbsAddressed(text: string, identity: string, verb: RegExp): Generator<number, void> {
   // A GitHub App's bot is `<slug>[bot]` to REST and `<slug>` to GraphQL and to a person
   // typing a mention, so the name matches with or without the suffix. The lookbehind refuses a
   // name that ends another one (`@code-reviewer`, `bob@reviewer`, `@org/reviewer`); the
@@ -31,7 +36,7 @@ function addressed(text: string, identity: string, verb: RegExp): boolean {
     .replace(/^@/, '')
     .replace(/\[bot\]$/i, '')
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  if (named === '') return false
+  if (named === '') return
   // Further mentions may sit between the name and the verb, joined by spaces, commas, `and`, `or`,
   // `and/or`, `&`, `/` or `+`, so `@a @b stop`, `@a and @b stop`, `@a or @b stop` and `@a/@b stop`
   // are addressed to each. Any mention may sit in markup or brackets (`` `@a` ``, `**@a**`,
@@ -64,9 +69,9 @@ function addressed(text: string, identity: string, verb: RegExp): boolean {
       quoteMark = quoteMarkAt(text, lineStart)
     }
     if (quoteMark !== -1 && quoteMark < found.index) continue
-    if (verb.test(text.slice(found.index + found[0].length).trim())) return true
+    const at = found.index + found[0].length
+    if (verb.test(text.slice(at).trim())) yield at
   }
-  return false
 }
 
 /**
@@ -253,4 +258,47 @@ export function bareName(name: string): string {
 /** Whether a mentioned name is this identity, spelled with or without the `[bot]` a bot carries. */
 function sameAccountName(name: string, identity: string): boolean {
   return bareName(name) === bareName(identity) && bareName(identity) !== ''
+}
+
+/** Where a verb of a stop or a go-ahead may start after what separates it from a name. */
+const VERB_AFTER_SEPARATOR = /(?<=[\s,:–—-])(?=[*_`]{0,3}(?:stop|go ahead|go on|resume|carry on|continue|proceed|unblocked|all yours))/gi
+
+/**
+ * Where each verb starts that comes right after a word with an `@` anywhere in it, such as the `stop`
+ * of `(@name): stop`. Only separators may stand between the two. Every verb addressed to a name
+ * written with an `@` is among these, whatever the name is.
+ */
+function* verbsAfterAt(text: string): Generator<number, void> {
+  for (const { index } of text.matchAll(VERB_AFTER_SEPARATOR)) {
+    const said = text.slice(index)
+    if (!STOP.test(said) && !GO_AHEAD.test(said)) continue
+    let end = index
+    while (end > 0 && /[\s,:–—-]/.test(text[end - 1]!)) end -= 1
+    for (let at = end - 1; at >= 0 && !/\s/.test(text[at]!); at -= 1) {
+      if (text[at] !== '@') continue
+      yield index
+      break
+    }
+  }
+}
+
+/**
+ * `text` worded so that no Igor it names with an `@`, and none of `identities`, reads it as a stop or a
+ * go-ahead: `to` goes before a verb that follows a name, and `Answer:` before an opening one. Throws
+ * where that is not enough, as for an identity called `to`.
+ */
+export function withoutCommands(text: string, identities: readonly string[]): string {
+  let said = text
+  for (let round = 0; round < 10; round += 1) {
+    const found = new Set<number>(verbsAfterAt(said))
+    if (STOP.test(said.trim()) || GO_AHEAD.test(said.trim())) found.add(-1)
+    for (const identity of identities) {
+      for (const verb of [STOP, GO_AHEAD]) for (const at of verbsAddressed(said, identity, verb)) found.add(at)
+    }
+    if (found.size === 0) return said
+    for (const at of [...found].sort((a, b) => b - a)) {
+      said = at === -1 ? `Answer: ${said.trimStart()}` : `${said.slice(0, at)}to ${said.slice(at)}`
+    }
+  }
+  throw new Error('the text could not be worded so that no Igor reads it as a stop or a go-ahead')
 }

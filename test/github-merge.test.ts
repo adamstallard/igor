@@ -140,7 +140,7 @@ describe('creating the branch an artifact lives on', () => {
       return null
     }
 
-    const sha = await createBranchWithFiles(
+    const created = await createBranchWithFiles(
       'o/r',
       'igor/fix-7',
       'basesha',
@@ -149,7 +149,7 @@ describe('creating the branch an artifact lives on', () => {
       'Rename the module',
     )
 
-    expect(sha).toBe('commitsha')
+    expect(created).toEqual({ sha: 'commitsha', branch: 'igor/fix-7' })
     expect(calls[1]?.body).toMatchObject({
       base_tree: 'basesha',
       tree: [
@@ -240,6 +240,96 @@ describe('creating the branch an artifact lives on', () => {
       }),
     ).rejects.toThrow()
     expect(calls).toEqual([])
+  })
+})
+
+describe('a branch name that is taken', () => {
+  const NAME = 'igor/triage/7-fix'
+  const refs = new Map<string, string>()
+  const opened: unknown[] = []
+
+  /** A repository that holds the branches in `taken`. It refuses to create one of those with the error GitHub gives. */
+  function holding(taken: string[], pulls: () => unknown = () => ({ number: 42, html_url: 'https://example.test/42' })): void {
+    reset()
+    refs.clear()
+    opened.length = 0
+    for (const name of taken) refs.set(name, 'oldsha')
+    answer = (endpoint, body) => {
+      if (endpoint.endsWith('/git/blobs')) return { sha: 'blobsha' }
+      if (endpoint.endsWith('/git/trees')) return { sha: 'treesha' }
+      if (endpoint.endsWith('/git/commits')) return { sha: 'commitsha' }
+      if (endpoint === 'repos/o/r') return { default_branch: 'main' }
+      if (endpoint.endsWith('/git/ref/heads/main')) return { sha: 'basesha' }
+      if (endpoint.endsWith('/git/refs')) {
+        const { ref, sha } = body as { ref: string; sha: string }
+        const name = ref.replace('refs/heads/', '')
+        if (refs.has(name)) throw new FakeGhError('gh: Reference already exists (HTTP 422)', 422)
+        refs.set(name, sha)
+        return null
+      }
+      if (endpoint.endsWith('/pulls')) { opened.push(body); return pulls() }
+      throw new Error(`unexpected request ${endpoint}`)
+    }
+  }
+  const publish = (onBranch?: (name: string) => void) =>
+    new GitHubCodeHost().produce({
+      repo: 'o/r', branch: NAME, title: 'Fix it', body: 'Closes #7',
+      files: [{ path: 'a.ts', content: 'x' }], deletions: [], draft: true,
+      ...(onBranch === undefined ? {} : { onBranch }),
+    })
+
+  // The older branch can be that of a closed pull request, or one a failed run left.
+  // @scenario work-triage: A restarted item does not publish onto the closed branch
+  // @scenario work-triage: A branch left by a failed run does not fail the next run
+  it('gets a number, and the older branch still points at its commit', async () => {
+    holding([NAME])
+    const named: string[] = []
+    await publish((name) => named.push(name))
+    expect(named).toEqual([`${NAME}-2`])
+    expect(opened).toMatchObject([{ head: `${NAME}-2` }])
+    expect(Object.fromEntries(refs)).toEqual({ [NAME]: 'oldsha', [`${NAME}-2`]: 'commitsha' })
+    // One commit however many names are tried, and no request that moves or deletes a ref.
+    expect(calls.filter((c) => c.args[1]?.endsWith('/git/commits'))).toHaveLength(1)
+    expect(calls.map((_, i) => method(i)).filter((m) => m === 'PATCH' || m === 'DELETE')).toEqual([])
+  })
+
+  // @scenario work-triage: A numbered name that is taken is passed over
+  it('passes over a numbered name that is taken too', async () => {
+    holding([NAME, `${NAME}-2`])
+    await publish()
+    expect(opened).toMatchObject([{ head: `${NAME}-3` }])
+  })
+
+  // @scenario work-triage: A name taken just before the branch is created does not fail the run
+  it('is found out from the refusal to create it, with no read of the name beforehand', async () => {
+    holding([NAME])
+    await publish()
+    expect(calls.filter((c) => c.args[1]?.includes(NAME))).toEqual([])
+  })
+
+  it('is the only refusal that moves to another name', async () => {
+    holding([])
+    const answers = answer
+    answer = (endpoint, body) => {
+      if (endpoint.endsWith('/git/refs')) throw new FakeGhError('gh: Object does not exist (HTTP 422)', 422)
+      return answers(endpoint, body)
+    }
+    await expect(publish()).rejects.toThrow('Object does not exist')
+    expect(calls.filter((c) => c.args[1]?.endsWith('/git/refs'))).toHaveLength(1)
+  })
+
+  it('is reported although opening the pull request then fails', async () => {
+    holding([NAME], () => { throw new FakeGhError('gh: HTTP 502', 502) })
+    const named: string[] = []
+    await expect(publish((name) => named.push(name))).rejects.toThrow('502')
+    expect(named).toEqual([`${NAME}-2`])
+  })
+
+  it('still fails a caller that asked for no numbering', async () => {
+    holding([NAME])
+    await expect(createBranchWithFiles('o/r', NAME, 'basesha', [{ path: 'a', content: 'x' }], [], 'm'))
+      .rejects.toThrow('Reference already exists')
+    expect([...refs.keys()]).toEqual([NAME])
   })
 })
 
