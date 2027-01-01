@@ -1,0 +1,88 @@
+# The sequencer's workflow. It recomputes the order of the repository's
+# open work. It publishes the whole order in the issue whose number is
+# SEQUENCER_ORDER_ISSUE. In each ordered item's body, it writes what that
+# item comes after and why.
+#
+# `sequencer.py setup-ci` writes this file. To update the file, run
+# `setup-ci --force`, which keeps the Apps in SEQUENCER_TRUSTED_APPS. The
+# order follows a link such as `Depends on #12` only in an issue or pull
+# request opened by someone with write access or by one of those Apps. To
+# stop trusting an App, delete it from the list by hand.
+#
+# Add no pull request event to the triggers. A `pull_request` run uses the
+# pull request's own version of this file, so the pull request would
+# decide what the run does. A `pull_request_target` run never starts in a
+# public repository unless the repository's settings allow that event. A
+# merge starts a run through its push to the default branch, and a comment
+# on a pull request starts one too. Any other change to a pull request
+# reaches the order at the next run.
+#
+# The workflow runs no code from a pull request. The sequencer script reads
+# pull requests as data. It is fetched from the shared-skills commit in
+# SEQUENCER_SKILLS_COMMIT, and the OpenSpec CLI is installed from that
+# commit's lockfile. Event fields and dispatch inputs reach the
+# script only through environment variables. Written into a `run:` script,
+# text such as a pull request's title would run as shell.
+name: sequencer
+run-name: sequencer ${{ inputs.request || github.event_name }}
+on:
+  issues:
+    types: [opened, edited, labeled, closed, reopened]
+  issue_comment:
+    types: [created]
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      edges:
+        description: The model step's edges file
+        required: false
+        default: ""
+      request:
+        description: An id the dispatching caller finds its run by
+        required: false
+        default: ""
+concurrency:
+  group: sequencer
+  cancel-in-progress: false
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+env:
+  SEQUENCER_ORDER_ISSUE: 272
+  SEQUENCER_TRUSTED_APPS: "adam-personal-agent igor-generalist"
+  SEQUENCER_SKILLS_COMMIT: 81dd5980b20824c4eeff396b5d46f1753659f813
+  SEQUENCER_MODEL: none
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the sequencer from the pinned shared-skills commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/sequencer"
+          curl -fsSL "https://codeload.github.com/adamstallard/shared-skills/tar.gz/$SEQUENCER_SKILLS_COMMIT" \
+            | tar -xz -C "$RUNNER_TEMP/sequencer" --strip-components=4 \
+                "shared-skills-$SEQUENCER_SKILLS_COMMIT/.agents/skills/sequencer"
+      - name: Install the OpenSpec CLI from the skill's lockfile
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/sequencer/ci"
+          echo "$RUNNER_TEMP/sequencer/ci/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Publish the order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SEQUENCER_WORKFLOW_RUN: "1"
+          SEQUENCER_EDGES: ${{ inputs.edges }}
+        run: |
+          args=(publish --model "$SEQUENCER_MODEL")
+          if [ -n "$SEQUENCER_EDGES" ]; then
+            printf '%s' "$SEQUENCER_EDGES" > "$RUNNER_TEMP/edges.json"
+            args+=(--code-edges "$RUNNER_TEMP/edges.json")
+          fi
+          python3 -I "$RUNNER_TEMP/sequencer/scripts/sequencer.py" "${args[@]}"

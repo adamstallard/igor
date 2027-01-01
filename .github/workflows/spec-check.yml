@@ -144,7 +144,7 @@ jobs:
           # The pin, which setup-ci writes here: a full commit SHA of
           # adamstallard/shared-skills, never a branch, so the script the
           # workflow runs cannot change under it.
-          SPEC_CHECK_SHA: 57619780868e23b047052db5b0a717d8779ac70d
+          SPEC_CHECK_SHA: fea78c617295dab09220c2b49751c14902d31973
           GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL "https://raw.githubusercontent.com/adamstallard/shared-skills/$SPEC_CHECK_SHA/.agents/skills/spec-check/scripts/spec_check.py" -o "$RUNNER_TEMP/spec_check.py"
@@ -161,7 +161,7 @@ jobs:
           fetch-depth: 0
       - name: The evidence behind the decision records still holds
         env:
-          SPEC_CHECK_SHA: 57619780868e23b047052db5b0a717d8779ac70d
+          SPEC_CHECK_SHA: fea78c617295dab09220c2b49751c14902d31973
           GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL "https://raw.githubusercontent.com/adamstallard/shared-skills/$SPEC_CHECK_SHA/.agents/skills/spec-check/scripts/spec_check.py" -o "$RUNNER_TEMP/spec_check.py"
