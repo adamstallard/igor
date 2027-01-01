@@ -154,6 +154,11 @@ export interface BaseChange {
    * target has the same blob as the link, so comparing blobs alone takes one for the other.
    */
   links?: readonly Side[]
+  /**
+   * Set where head's copy lacks a change the merge made to it without a conflict, so that
+   * publishing head's copy would undo that change.
+   */
+  merged?: true
 }
 
 /** One side of a base change, named as the field of `BaseChange` that holds its blob. */
@@ -240,6 +245,12 @@ export interface WorkingTree {
    * off rather than guessing at a resolution it has no way to compute.
    */
   merge?(ref: string): Promise<MergeState>
+  /**
+   * Whether the worker abandoned the merge that `merge` started, as `git merge --abort` does. The
+   * tree may then lack changes of the base or of head's branch, and a commit with both as parents
+   * would undo them.
+   */
+  mergeAbandoned?(): Promise<boolean>
   /**
    * A directory the worker may write to that is not part of the repository: empty when the
    * worker is given it, and removed with the tree. A worker writes its revert declarations here,
@@ -1098,8 +1109,6 @@ interface Given {
   entry: IndexEntry
   /** What `Contents.is` gave for the file on disk, which differs wherever the bytes do. */
   was: string
-  /** Whether the merge left the file in conflict. */
-  inConflict: boolean
 }
 
 /**
@@ -1158,17 +1167,15 @@ export class ClonedTree implements WorkingTree {
     // Where the blobs differ, the file on disk is neither, and is not recorded. Stage 1 is the
     // version at the merge base, and is not a side's.
     const versions = new Map<string, IndexEntry[]>()
-    const inConflict = new Set<string>()
     for (const entry of await git.index()) {
       if (entry.stage === 1 || entry.mode === SUBMODULE || entry.mode === LINK) continue
       const key = byBytes(entry.path)
-      if (entry.stage !== 0) inConflict.add(key)
       versions.set(key, [...(versions.get(key) ?? []), { ...entry, stage: 0 }])
     }
     const single = [...versions].filter(([, entries]) => entries.every((e) => e.object === entries[0]!.object))
     await eachOf(single, async ([key, [entry]]) => {
       const was = await contentsAt(this.path, entry!.path)
-      if (was !== undefined) this.asGiven.set(key, { entry: entry!, was: was.is, inConflict: inConflict.has(key) })
+      if (was !== undefined) this.asGiven.set(key, { entry: entry!, was: was.is })
     })
   }
 
@@ -1286,11 +1293,11 @@ export class ClonedTree implements WorkingTree {
       stopped.set(byBytes(path), { path, why })
     }
 
-    // What is at each path that does not stop the run above, in the order git reports them. `entry`
+    // What is at each path that was not added to `stopped` above, in the order git reports them. `entry`
     // is either what to report of it, or the kind of change, where the path is still to be staged
-    // and then read from the index. `flags` is the status git gave a regular file, on disk or
-    // hidden by a sparse checkout.
-    const found: { path: Buffer; entry: ChangedFile | 'added' | 'modified'; flags?: string }[] = []
+    // and then read from the index. `isFile` is set for a regular file, on disk or hidden by a sparse
+    // checkout.
+    const found: { path: Buffer; entry: ChangedFile | 'added' | 'modified'; isFile?: true }[] = []
     // A file the worker took out of the index, and that no rule ignores, has two records: one says
     // that it is gone and one that it is untracked. The file is still there, so it is no removal,
     // and HEAD holds it, so it is not new.
@@ -1336,7 +1343,7 @@ export class ClonedTree implements WorkingTree {
       // to, has changed nothing the artifact holds. The tree API would refuse the removal.
       if (at === 'gone') {
         if (unmerged) deleted()
-        else if (git.holdsAlone(path)) found.push({ path, entry: code === 'A' ? 'added' : 'modified', flags })
+        else if (git.holdsAlone(path)) found.push({ path, entry: code === 'A' ? 'added' : 'modified', isFile: true })
       } else if (at === 'unknown') unreadable()
       else if (at.isDirectory() && !isSubmodule.has(byBytes(path))) {
         if (await git.isRepository(path)) unreadable(NESTED)
@@ -1346,7 +1353,7 @@ export class ClonedTree implements WorkingTree {
       else if (!at.isFile() && !at.isSymbolicLink() && !at.isDirectory()) unreadable()
       else {
         const isNew = code === 'A' || (code.includes('?') && !outOfIndex.has(byBytes(path)))
-        found.push({ path, entry: isNew ? 'added' : 'modified', ...(at.isFile() ? { flags } : {}) })
+        found.push({ path, entry: isNew ? 'added' : 'modified', ...(at.isFile() ? { isFile: true as const } : {}) })
       }
     }
 
@@ -1357,7 +1364,7 @@ export class ClonedTree implements WorkingTree {
     const given = new Map<string, IndexEntry>()
     const indexed = new Map(index.map((e) => [byBytes(e.path), e]))
     const touched: typeof found = []
-    const files = found.filter((f) => f.flags !== undefined)
+    const files = found.filter((f) => f.isFile === true)
     await eachOf(files, async (f) => {
       const key = byBytes(f.path)
       const before = this.asGiven.get(key)
@@ -1382,21 +1389,9 @@ export class ClonedTree implements WorkingTree {
     }
     await git.put([...given.values()])
     // `unchanged` is the files HEAD already holds as they would be published. The artifact leaves
-    // them out. A file that the merge left in conflict is not one of them: its entry shows that the
-    // worker resolved the conflict by leaving the file alone, and a resolution with no entry counts
-    // as abandoned.
-    //
-    // **Only git's report shows that a file was kept.** After `git merge --abort` the file on disk is
-    // the same, and an entry for it would have the abandoned merge published as resolved, without the
-    // base's changes. Then git reports nothing of the file, or ` M`: its index entry is HEAD's again.
+    // them out.
     const differs = given.size === 0 ? undefined : await git.unlikeHead()
-    const unchanged = new Set(
-      files.flatMap(({ path, flags }) => {
-        const key = byBytes(path)
-        const kept = this.asGiven.get(key)?.inConflict === true && flags !== ' M'
-        return given.has(key) && differs?.has(key) === false && !kept ? [key] : []
-      }),
-    )
+    const unchanged = new Set([...given.keys()].filter((key) => differs?.has(key) === false))
 
     const refused = await git.stage(
       found.flatMap(({ path, entry }) =>
@@ -1551,6 +1546,36 @@ export class ClonedTree implements WorkingTree {
   }
 
   /**
+   * Read from the clone's `.git`, since nothing in the working tree shows it: a file looks the same
+   * where the worker kept head's copy and where `git merge --abort` put it back.
+   */
+  async mergeAbandoned(): Promise<boolean> {
+    const { broughtIn, received } = this
+    if (broughtIn === undefined) return false
+    const held = async (name: string): Promise<string> => {
+      const path = join(this.path, '.git', name)
+      // Opening a pipe the worker left there would wait for ever.
+      const isFile = await lstat(path).then((stats) => stats.isFile(), () => false)
+      return isFile ? (await readFile(path, 'latin1').catch(() => '')).trim() : ''
+    }
+    if ((await held('MERGE_HEAD')) === broughtIn) return false
+    // `git commit` ends the merge too. Its commit contains both sides: one that contains the base's
+    // alone, as after `git reset --hard MERGE_HEAD`, would undo what the artifact's branch did.
+    //
+    // **Don't ask git for the clone's HEAD.** It would open files in `.git`, and hang on a pipe that
+    // the worker left there. The last line of HEAD's log is `<old> <new> <who and when>`.
+    const commit = (await held('logs/HEAD')).split('\n').at(-1)!.split(' ')[1]
+    if (received === undefined || commit === undefined || !/^[0-9a-f]+$/.test(commit)) return true
+    const git = await OwnGit.over(this.path, received, this.gitLimitMs)
+    try {
+      const lacking = await git.run(['rev-list', '--max-count=1', received.head, broughtIn, `^${commit}`])
+      return lacking.length > 0
+    } finally {
+      await git.close()
+    }
+  }
+
+  /**
    * The paths in conflict that stop the run where the worker leaves them as they are. Git wrote no
    * markers in them, so nothing in the tree shows whether anyone resolved them. They are:
    * - a path that both sides have a version of;
@@ -1618,7 +1643,7 @@ export class ClonedTree implements WorkingTree {
     const mergeBase = (await run('git', ['-C', this.path, 'merge-base', head, broughtIn])).trim()
     type Held = { blob: string | undefined; link: boolean }
     type Sides = { before: Held; after: Held; name: Buffer }
-    const diff = async (to: string): Promise<Map<string, Sides>> => {
+    const diff = async (...between: string[]): Promise<Map<string, Sides>> => {
       // `--no-abbrev`, because `--raw` shortens blob names by default and a prefix is not the
       // name. `--abbrev=40` will not do: it cuts a sha256 repository's names to forty
       // characters, which `sameBlob` reads as sha1. `--no-renames` for the reason `changes()`
@@ -1633,8 +1658,7 @@ export class ClonedTree implements WorkingTree {
         '--no-abbrev',
         // Otherwise a submodule whose `.gitmodules` entry says `ignore = all` is left out.
         '--ignore-submodules=dirty',
-        mergeBase,
-        to,
+        ...between,
       ])
       // `:<srcmode> <dstmode> <srcsha> <dstsha> <status>\0<path>\0`, so the entries come in
       // pairs. An all-zero name is the side that does not hold the path.
@@ -1643,6 +1667,8 @@ export class ClonedTree implements WorkingTree {
       for (let i = 0; i + 1 < entries.length; i += 2) {
         const fields = entries[i]!.toString('latin1').split(' ')
         const name = entries[i + 1]!
+        // A path in conflict: the index holds no one version of it.
+        if (fields[4]?.startsWith('U') === true) continue
         const held = (mode: string | undefined, sha: string | undefined): Held => ({
           blob: sha === undefined || /^0+$/.test(sha) ? undefined : sha,
           link: mode === LINK,
@@ -1655,11 +1681,18 @@ export class ClonedTree implements WorkingTree {
       }
       return changed
     }
-    const base = await diff(broughtIn)
-    const ours = await diff(head)
+    const base = await diff(mergeBase, broughtIn)
+    const ours = await diff(mergeBase, head)
+    const merge = await diff('--cached', head)
+    const rewrites = ({ before, after }: Sides): boolean =>
+      before.blob !== undefined && after.blob !== undefined && (before.blob !== after.blob || before.link !== after.link)
+    // Where head's branch renamed a file that the base changed, the merge puts the base's change in
+    // the file under its new name, which the base never had.
+    for (const [key, change] of merge) if (!base.has(key) && rewrites(change)) base.set(key, change)
     return [...base].map(([key, change]) => {
       // A path head's own diff does not mention stands where the merge base left it.
       const sides = { before: change.before, after: change.after, head: ours.get(key)?.after ?? change.before }
+      const merged = merge.get(key)
       const links = (['before', 'after', 'head'] as const).filter((side) => sides[side].link)
       return {
         ...named(change.name),
@@ -1667,6 +1700,7 @@ export class ClonedTree implements WorkingTree {
         ...(sides.after.blob === undefined ? {} : { after: sides.after.blob }),
         ...(sides.head.blob === undefined ? {} : { head: sides.head.blob }),
         ...(links.length === 0 ? {} : { links }),
+        ...(merged !== undefined && rewrites(merged) ? { merged: true as const } : {}),
       }
     })
   }
@@ -1708,7 +1742,10 @@ export class CloneProvider implements TreeProvider {
   async provision(repo: string, ref?: string): Promise<WorkingTree> {
     const dir = await mkdtemp(join(tmpdir(), TREE_PREFIX))
     const names = `${NAMES_AS_GIVEN.section}.${NAMES_AS_GIVEN.setting}`
-    const args = ['clone', '-c', names, '--depth', String(this.depth), '--quiet', '--no-checkout']
+    // `mergeAbandoned` reads the file that holds HEAD's log. The machine's settings could turn the log
+    // off, which this prevents, or keep it in a `reftable`, which the environment below prevents.
+    const logs = 'core.logAllRefUpdates=true'
+    const args = ['clone', '-c', names, '-c', logs, '--depth', String(this.depth), '--quiet', '--no-checkout']
     if (ref !== undefined) args.push('--branch', ref)
     args.push(`https://github.com/${repo}.git`, dir)
     // Made before the worker ever sees it and left empty: an outbox that already held something
@@ -1717,7 +1754,8 @@ export class CloneProvider implements TreeProvider {
     try {
       // One token for both commands: the checkout follows the clone at once.
       const token = this.token === undefined ? undefined : await this.token()
-      await run('git', args, undefined, token === undefined ? undefined : gitEnv(process.env, token))
+      const env = token === undefined ? process.env : gitEnv(process.env, token)
+      await run('git', args, undefined, { ...env, GIT_DEFAULT_REF_FORMAT: 'files' })
       // Checked out apart from the clone, so the checkout reads the config files the clone
       // must not; see `gitEnv`. An empty repository has no HEAD and nothing to check out.
       const head = await run('git', ['-C', dir, 'rev-parse', '--quiet', '--verify', 'HEAD^{commit}']).catch(() => '')

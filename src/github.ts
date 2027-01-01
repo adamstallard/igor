@@ -81,6 +81,12 @@ async function treeOver(
   }
   // A null sha is how the tree API says "not in this tree".
   for (const path of deletions) entries.push({ path, mode: '100644', type: 'blob', sha: null })
+  // A merge can keep the branch's tree as it is, and the tree API refuses a request with no
+  // entries: `422 Invalid tree info`.
+  if (entries.length === 0) {
+    const commit = (await gh(['api', `repos/${repo}/git/commits/${base}`])) as { tree: { sha: string } }
+    return commit.tree.sha
+  }
   const tree = (await gh(
     ['api', `repos/${repo}/git/trees`, '--method', 'POST', '--input', '-'],
     JSON.stringify({ base_tree: base, tree: entries }),

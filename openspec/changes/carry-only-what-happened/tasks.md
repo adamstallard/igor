@@ -69,13 +69,7 @@
       filter is named
 - [x] 4.2 Leave such a file out of the changes where HEAD holds the same blob at the same mode, by
       comparing with HEAD. #137's code checks instead that the status is ` M`, which misses a file
-      the worker staged, and one it took out of the index. Keep the entry where two things hold:
-      the merge left the path in conflict, which `recordGiven()` now also saves, and git reports
-      the path with a status other than ` M`. A worker can resolve such a conflict by leaving the
-      file alone, and execution reports a resolution with no entry at all as a conflict the worker
-      abandoned. The second condition is for a worker that runs `git merge --abort`. The file is
-      then the same on disk, but git reports ` M` for it or nothing. Such a run must get no entry,
-      so that it counts as abandoned
+      the worker staged, and one it took out of the index
 - [x] 4.3 `changesIn()` already decides from the status record that a path was removed. Keep that,
       and do not ask `lstat`, which can still find the file under the old name: a link may lead to
       it, or the volume may ignore case. The new part is this: where status reports one path both
@@ -145,19 +139,11 @@
       base branch's copy alone: the artifact's entry holds the base branch's blob
 - [x] 5.15 Tag tests that `carry-what-a-tree-holds` adds, in `test/filter.test.ts`, and add one:
       - *An untouched file that names a filter* on the test of a filtered file left alone
-      - *A file in conflict left as the artifact's branch had it* on the two tests whose worker
-        declares what it undoes: of a file the base deleted, and of a file each side renamed
       - a new test of a worker that takes a filtered file out of the index and adds it to
         `.gitignore`: the path is removed
 - [x] 5.15a A test of a merge in which both sides add a file with the same blob and different
       modes, and whose worker leaves it alone: the run stops and names the file
-- [x] 5.15b Tests of a file with CRLF line endings that the base branch deleted, the artifact's
-      branch changed and the worker keeps, where `* text` applies: after `git add`, after a commit
-      and after `git rm --cached`, the artifact has an entry for it. After `git merge --abort`,
-      nothing is published, and the run is reported as having abandoned the conflict. Where the worker
-      leaves the file alone and declares that the resolution undoes the base branch's deletion, the
-      artifact's entry holds the blob and mode that the artifact's branch has
-- [x] 5.15c A test of a file larger than execution can send, which the worker only makes
+- [x] 5.15b A test of a file larger than execution can send, which the worker only makes
       executable. Execution sends the whole content of each file it publishes, a file whose mode
       alone changed included, so the run stops and says that the file is too large
 - [x] 5.16 Four mutation checks. Limit 4.1 to files that name a filter, as in #137's code, and confirm that 5.2
@@ -172,3 +158,31 @@
       Igor's own git directory runs with `core.precomposeunicode=false`. Name the three cases that
       still go wrong on macOS, from the decision record. Replace what §6.7.2a says of the setting,
       which is that the `ls-tree` of HEAD runs with it
+- [x] 6.2 In `docs/architecture.md` §6.7.2b, describe what section 7 builds, and record the known
+      limit: a file in conflict resolved to the version the artifact's branch has drops the base's
+      change to it
+
+## 7. A merge the worker cancelled, and a file it put back
+
+- [x] 7.1 Add `mergeAbandoned()` to the clone. The merge is not abandoned where `.git/MERGE_HEAD`
+      names the base's commit, or where the clone's `HEAD` commit contains both the base's commit and
+      the artifact's head. Read the `HEAD` commit from `.git/logs/HEAD`, which git keeps in one place
+      whatever the branch is called, and have the clone made so that git keeps that log. Ask git
+      what the commit contains from the Igor's own git directory, never in the worker's clone
+- [x] 7.2 In `execute`, where the merge had conflicts and is abandoned, publish nothing and hand off.
+      The reason may be reworded: "the worker ran a git command that cancelled the merge of `<base>`
+      into `<artifact>` or dropped the commits of `<artifact>`, so nothing was published"
+- [x] 7.3 Where the merge had conflicts and is not abandoned, publish even if no file changed, and
+      have `GitHubCodeHost.resolve` accept a request with no changed path. GitHub's tree API
+      answers `422 Invalid tree info` to a request with no entries (measured on 2027-01-01, with an
+      empty `tree` beside a `base_tree`), so give the commit the tree of the artifact's head
+- [x] 7.4 Have `merge()` mark each file that both sides changed and that the merge, without a
+      conflict, left different from the artifact's head. `undone()` counts such a file as undone
+      where the resolution publishes head's version. Where the artifact's branch renamed a file the
+      base changed, check the file under its new name
+- [x] 7.5 Test each scenario that this change adds to the two modified requirements, and that a declared
+      file both sides changed is published as the branch has it
+- [x] 7.6 Four mutation checks. Have `mergeAbandoned()` always answer no, and confirm that 7.5's tests
+      of a cancelled merge go red. Skip its question about the commit, and confirm that the tests of a
+      committed merge go red. Drop the mark of 7.4, and confirm that the tests of a file both sides
+      changed go red. Send the empty tree request, and confirm that the test of the commit goes red

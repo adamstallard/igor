@@ -1741,11 +1741,6 @@ every line. So after any merge and before the worker starts, `beforeWorker()` re
 index entry of each file. A reported file whose bytes still have that hash gets the recorded entry, at
 its current mode. Where HEAD already holds the same blob and mode, the artifact leaves the file out.
 
-A file that the merge left in conflict, and that the worker kept as it was, stays in the artifact
-even so, which shows that the worker resolved the conflict. After `git merge --abort` git's report
-no longer shows the file as part of a merge. Then the artifact leaves it out, and a run with no
-other change counts as having abandoned the conflict.
-
 **A path Igor cannot read, or cannot publish as the worker left it, stops the publish.**
 `changes()` lists it as `unreadable`:
 
@@ -1799,12 +1794,28 @@ change is undone in a different way for each kind of change:
 
 - the base deleted the path: undone if anything publishes there, whatever it holds;
 - the base added it: undone if nothing publishes there;
-- the base rewrote it: undone if what publishes is exactly the merge base's content.
+- the base rewrote it: undone if what publishes is exactly the merge base's content;
+- the merge, without a conflict, changed the artifact's copy: undone if what publishes is the copy
+  that the artifact's branch had before the merge. Where that branch renamed the file, this is
+  checked under the new name.
 
 Taking the base's side, combining both sides, honouring a deletion the base made and meeting a
 change the artifact already had all pass. The blobs are read in `merge()`, as two `--raw` diffs
-off the merge base, because only the clone holds the merge base and both trees: the code host
-that publishes has neither.
+off the merge base and one of the merged index against the artifact's head, because only the clone
+holds the merge base, both trees and the merge's result: the code host that publishes has none of
+them.
+
+**A merge the worker abandoned is not published.** After `git merge --abort` or `git reset`, the tree
+may lack some of the base's changes. After a rebase or a reset onto the base, it may lack some of the
+artifact's changes.
+So execution publishes only where the clone's `MERGE_HEAD` still names the base's commit, or its
+`HEAD` contains both the base's commit and the artifact's. Otherwise the item is handed off. `mergeAbandoned()` reads this from the clone's `.git`, because the
+files cannot show it: a file the worker kept as the artifact's branch has it looks the same after an
+abort.
+
+**A resolution that changes no file is published too.** A worker may settle every conflict by keeping
+the artifact's own version. The commit is still owed, because its second parent is what clears the conflict.
+The tree API refuses a request with no entries, so the commit reuses the tree of the artifact's head.
 
 **One check of the published tree, not one per way of getting there.** The two instances behind
 this guard, a dropped deletion and a status code that threw on read, are the same outcome reached
@@ -1850,8 +1861,11 @@ itself and the change it discarded, so the attack is attributable rather than si
 alternative, refusing every revert, leaves a legitimate one no way through an Igor at all. The
 case for that alternative is in `guard-silent-reverts`'s `design.md`.
 
-One false negative is known and accepted. **Partial erosion**, content matching neither side,
-is treated as a resolution, because nothing distinguishes it from a legitimate combination.
+Three false negatives are known and accepted. **Partial erosion**, content matching neither side,
+is treated as a resolution, because nothing distinguishes it from a legitimate combination. **A file
+in conflict resolved to the artifact's own version** drops the base's change to it. That can be
+right, and since both sides changed the same lines, the pull request's Files changed tab shows the
+base's text being replaced. **A change to the executable bit alone** is not compared.
 
 ### 6.7.3 An artifact carries a path as git stores it
 

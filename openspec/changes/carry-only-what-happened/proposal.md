@@ -23,5 +23,11 @@ Nothing refuses such an artifact.
   in `carry-what-a-tree-holds`, states this same rule for the files whose attributes name a
   filter. *What counts as an untouched file*, a requirement added here, says which files the
   worker left alone.
+- A resolution is published only where the worker kept the merge. Where it cancelled the merge, or
+  dropped the branch's own commits, as a rebase does, nothing is published and the item is handed
+  off. A resolution that changes no file is published.
+- Where the merge changed a file without a conflict, and the resolution would publish the version
+  that the artifact's branch has, the base's change to the file counts as undone. So nothing is
+  published unless the worker declared it.
 - On macOS, git in the Igor's clone no longer converts the names it reads from disk
   (`core.precomposeunicode`).
