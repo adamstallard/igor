@@ -154,7 +154,7 @@ sudo -u igor age-keygen -y /etc/igor/seat-key.txt     # prints the public key
 2. **Name the private key's path** in `igor.config.yaml`. Igor refuses a path inside the lore
    repository, where the key could be committed:
 
-   ```yaml igor:none
+   ```yaml igor:config
    seatKey: /etc/igor/seat-key.txt
    ```
 

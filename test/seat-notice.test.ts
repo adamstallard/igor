@@ -350,6 +350,14 @@ describe('the events that mention an owner', () => {
     expect(mentioned(store.notice({ action: 'edited', baseChanged: true }))).toEqual(['bob'])
   })
 
+  it('mentions the owner of a change that another base branch lacks, though the default branch has it', () => {
+    const store = lore()
+    store.git('update-ref', 'refs/heads/side', 'refs/heads/main')
+    store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 2\n') })
+    store.push({ 'roles/triage.yaml': 'allow: []\n' })
+    expect(mentioned(store.notice({ into: 'side' }))).toEqual(['bob'])
+  })
+
   // @scenario seat-budget: Each push that changes a seat file mentions its owner again
   it('mentions every owner whose file a push changes', () => {
     const store = lore()
@@ -404,6 +412,68 @@ describe('a push counts only where the pull request changes the file', () => {
     const run = store.notice({ action: 'synchronize', before: 'd'.repeat(40) })
     expect(run.status, run.output).toBe(0)
     expect(mentioned(run)).toEqual(['bob'])
+  })
+})
+
+describe('a push that makes the pull request change a seat file without editing it', () => {
+  const evil = { 'seats/bob.yaml': seat('bob', 'v: evil\n') }
+
+  // @scenario seat-budget: A push that keeps an old copy mentions the owner
+  it('mentions the owner where a push merges the default branch but keeps the old copy', () => {
+    const store = lore()
+    const before = store.push({ 'roles/triage.yaml': 'allow: []\n' })
+    store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 2\n') })
+    store.push({}, { merge: 'refs/heads/main' })
+    expect(mentioned(store.notice({ action: 'synchronize', before }))).toEqual(['bob'])
+  })
+
+  // @scenario seat-budget: A push that keeps a copy planted in the default branch's history mentions the owner
+  it('mentions the owner where the content came from an earlier pull request’s history', () => {
+    const store = lore()
+    const x = store.commit('refs/heads/one', evil, { from: 'refs/heads/main' })
+    store.commit('refs/heads/one', { 'seats/bob.yaml': seat('bob') })
+    store.commit('refs/heads/main', {}, { merge: 'refs/heads/one' })
+    const before = store.push({ 'roles/a.yaml': 'a' }, { from: x })
+    expect(store.notice().comments).toEqual([])
+    store.push(evil, { merge: 'refs/heads/main' })
+    expect(mentioned(store.notice({ action: 'synchronize', before }))).toEqual(['bob'])
+  })
+
+  it('fails the run where git cannot tell which commits are shared', () => {
+    const store = lore()
+    const before = store.push({ 'roles/triage.yaml': 'allow: []\n' })
+    store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 2\n') })
+    store.push({}, { merge: 'refs/heads/main' })
+    const failing = '#!/bin/bash\n[[ "$1" == merge-base && "${@: -1}" == refs/igor/before ]] && exit 128\nPATH="${PATH#*:}" exec git "$@"\n'
+    writeFileSync(join(store.dir, 'bin', 'git'), failing, { mode: 0o755 })
+    expect(store.notice({ action: 'synchronize', before })).toMatchObject({ status: 128, comments: [] })
+  })
+
+  // @scenario seat-budget: A pull request that shares no commit with its base branch is compared with that branch
+  it('mentions the owner where a push replaces the pull request with an unrelated history', () => {
+    const store = lore()
+    store.push({ 'roles/a.yaml': 'a' })
+    execFileSync('git', ['-C', store.origin, 'update-ref', '-d', 'refs/pull/7/head'])
+    const tree = store.git('rev-parse', store.commit('refs/heads/tmp', evil, { from: 'refs/heads/main' }) + '^{tree}')
+    const orphan = store.git('-c', 'user.name=t', '-c', 'user.email=t@e', 'commit-tree', '-m', 'o', tree)
+    store.git('update-ref', 'refs/pull/7/head', orphan)
+    expect(mentioned(store.notice({ action: 'synchronize', before: 'd'.repeat(40) }))).toEqual(['bob'])
+  })
+
+  // @scenario seat-budget: Putting back the copy that one of several shared commits holds mentions the owner
+  it('mentions the owner of a file reverted to what one of several shared commits holds', () => {
+    const store = lore()
+    const root = store.git('rev-parse', 'refs/heads/main')
+    const m1 = store.commit('refs/heads/main', { 'seats/bob.yaml': seat('bob', 'v: 2\n') })
+    const old = store.git('-c', 'user.name=t', '-c', 'user.email=t@e', 'commit-tree', '-m', 'late', '-p', root, `${root}^{tree}`)
+    store.git('update-ref', 'refs/heads/topic', old)
+    store.commit('refs/heads/main', {}, { merge: 'refs/heads/topic' })
+    store.push({ 'seats/bob.yaml': seat('bob') }, { from: 'refs/heads/topic', merge: m1 })
+    expect(mentioned(store.notice())).toEqual(['bob'])
+
+    // Once, too, where the file differs from both of them.
+    store.push({ 'seats/bob.yaml': seat('bob', 'v: 3\n') })
+    expect(mentioned(store.notice())).toEqual(['bob'])
   })
 })
 

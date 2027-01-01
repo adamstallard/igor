@@ -1339,10 +1339,11 @@ edit that leaves the base branch unchanged SHALL mention nobody.
 
 ### Requirement: A push changes a seat file only where the pull request does
 
-The seat files a pull request changes SHALL be those that differ between its head and the newest
-commit its head shares with its base branch. Of those files, a push SHALL count as changing the ones
-that also differ between the head before the push and the head after it, or all of them where the
-earlier head cannot be fetched.
+The seat files a pull request changes SHALL be those that differ between its head and at least one of
+the newest commits its head shares with its base branch, those no other shared commit descends from.
+Of those files, a push SHALL count as changing the ones that also differ between the head before the
+push and the head after it, and the ones the pull request did not change before the push. Where the
+earlier head cannot be fetched, the push SHALL count as changing all of them.
 
 #### Scenario: Merging the default branch mentions nobody for others' changes
 
@@ -1362,6 +1363,33 @@ earlier head cannot be fetched.
   unfetchable, and the push itself changes only `roles/triage.yaml`
 - **THEN** `@bob` is mentioned, since without the earlier head the push counts as changing every
   seat file the pull request changes
+
+#### Scenario: A push that keeps an old copy mentions the owner
+
+- **WHEN** a pull request changes only `roles/triage.yaml`, the default branch then changes
+  `seats/bob.yaml`, and a push merges the default branch into the pull request but keeps the old
+  copy of `seats/bob.yaml`
+- **THEN** `@bob` is mentioned, although the file is the same before the push and after it
+
+#### Scenario: A push that keeps a copy planted in the default branch's history mentions the owner
+
+- **WHEN** a merged pull request planted a copy of `seats/bob.yaml` with other content in one commit
+  and undid that in the next, a second pull request's branch starts from the first of those commits,
+  and a push merges the default branch into it but keeps the planted copy
+- **THEN** `@bob` is mentioned for that push
+
+#### Scenario: Putting back the copy that one of several shared commits holds mentions the owner
+
+- **WHEN** a pull request's head and its base branch share two newest commits, neither of them an
+  ancestor of the other, whose copies of `seats/bob.yaml` differ, and the head holds the older of
+  the two copies
+- **THEN** `@bob` is mentioned
+
+#### Scenario: A pull request that shares no commit with its base branch is compared with that branch
+
+- **WHEN** a push replaces a pull request's commits with one that shares no history with the base
+  branch, and its `seats/bob.yaml` differs from the base branch's
+- **THEN** `@bob` is mentioned
 
 ### Requirement: The seat-notice workflow runs on every pull request, from `pull_request_target` alone
 
@@ -1389,10 +1417,10 @@ misses seat files on large pull requests.
 ### Requirement: The seat-notice workflow takes only path names from a pull request's head
 
 The workflow SHALL find the seat files a pull request changes by fetching its commits as git data,
-with no checkout and no file contents, and comparing under `seats/` the trees of the two commits the
-event calls for. It SHALL take nothing from the head but those paths' names, SHALL match each
-against `^seats/[a-z0-9][a-z0-9-]*\.yaml$` before use, and SHALL run nothing from the head. Its
-token SHALL be limited to reading contents and writing pull requests.
+with no checkout and no file contents, and comparing their trees under `seats/`. It SHALL take
+nothing from the head but those paths' names, SHALL match each against
+`^seats/[a-z0-9][a-z0-9-]*\.yaml$` before use, and SHALL run nothing from the head. Its token SHALL
+be limited to reading contents and writing pull requests.
 
 #### Scenario: The workflow holds no more than it needs
 

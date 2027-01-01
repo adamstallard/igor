@@ -1773,6 +1773,14 @@ export function renderBudget(
         'users, so it decrypts no lent seat',
     )
   }
+  // A file whose name is not valid as a seat id gets no row here. The report has already printed
+  // its refusal.
+  const listing = [...readings.map((r) => r.seat), ...faults, ...unused].flatMap(({ id, roles: listed }) => {
+    if (id === undefined) return []
+    const said = listed === undefined ? 'not known: see its line above' : listed.join(', ') || 'none'
+    return [`${id.padEnd(WIDTH.seat)} ${said}`]
+  })
+  if (listing.length > 0) lines.push(`${'seat'.padEnd(WIDTH.seat)} roles its file lists`, ...listing)
   return `${lines.join('\n')}\n`
 }
 

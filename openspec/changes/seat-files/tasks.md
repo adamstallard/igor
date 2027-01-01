@@ -811,7 +811,7 @@ leaks.
 - [x] 9.12 `test/documented-config.test.ts`: the `budget` and `seats` levels become one `seat`
       level, read by the seat-file reader, and every `igor:budget` and `igor:seats` fence in the
       docs is retagged `igor:seat`
-- [ ] 9.13 `igor budget` names, for each seat, the roles its file lists
+- [x] 9.13 `igor budget` names, for each seat, the roles its file lists
 
 ## 10. Telling a lender about a change to their seat file
 
@@ -878,18 +878,35 @@ leaks.
                 git fetch -q --no-tags --filter=blob:none "$url" \
                   "+$BASE:refs/igor/base" "+refs/heads/$DEFAULT:refs/igor/default" \
                   "+refs/pull/$PR/head:refs/igor/head"
-                # On a push, the comment names only the files that push changed. Where the head before
-                # it cannot be fetched, as after some force-pushes, compare with the base instead.
-                range=(refs/igor/base...refs/igor/head)
+                # The seat files a commit changes: those that differ between it and at least one of the
+                # newest commits it shares with the base. Branches that merged each other can share
+                # several. git would pick one by date, and if that one held the same old copy that the
+                # commit puts back, the change would not show.
+                changes() {
+                  local shared
+                  # git exits with 1 where they share none, and with another status where it failed.
+                  shared=$(git merge-base --all refs/igor/base "$1") || {
+                    local status=$?
+                    [[ "$status" == 1 ]] || exit "$status"
+                    shared=refs/igor/base
+                  }
+                  for from in $shared; do
+                    git diff --name-only --no-renames -z "$from" "$1" -- seats/
+                  done | sort -zu
+                }
+                changes refs/igor/head > "$RUNNER_TEMP/changed"
+                # Of those, a push counts as changing the ones that differ between the head before it and
+                # the head after it, and the ones the pull request did not change before it. Where the
+                # head before it cannot be fetched, as after some force-pushes, it counts as changing
+                # them all.
+                pushed=0
                 if [[ "$ACTION" == synchronize ]] &&
                   git fetch -q --no-tags --filter=blob:none "$url" "+$BEFORE:refs/igor/before" 2>/dev/null; then
-                  range=(refs/igor/before refs/igor/head)
+                  pushed=1
+                  git diff --name-only --no-renames -z refs/igor/before refs/igor/head -- seats/ \
+                    > "$RUNNER_TEMP/edited"
+                  changes refs/igor/before > "$RUNNER_TEMP/earlier"
                 fi
-                git diff --name-only --no-renames -z "${range[@]}" -- seats/ > "$RUNNER_TEMP/paths"
-                # A push that merges the default branch brings in other people's seat-file
-                # changes, so a path counts only where the pull request changes it too.
-                git diff --name-only --no-renames -z refs/igor/base...refs/igor/head -- seats/ \
-                  > "$RUNNER_TEMP/changed"
                 # The owner comes from the default branch, so only files that branch has are read.
                 # Reading every new file as well would let a pull request that adds enough of them
                 # use up the token's hourly API calls, leaving none to read and mention the owner of
@@ -900,7 +917,8 @@ leaks.
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
                   grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
-                  grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
+                  if [[ "$pushed" == 1 ]] && ! grep -qxzF -- "$path" "$RUNNER_TEMP/edited" &&
+                    grep -qxzF -- "$path" "$RUNNER_TEMP/earlier"; then continue; fi
                   # This call names no branch, so GitHub returns the default branch's copy. The `raw` in the
                   # header asks for the file itself: GitHub's usual answer leaves out the contents of a file
                   # over 1 MB.
@@ -924,7 +942,7 @@ leaks.
                   # of what anyone else does to it.
                   [[ "$me" == "$(tr A-Z a-z <<<"$AUTHOR")" && "$me" == "$(tr A-Z a-z <<<"$SENDER")" ]] && continue
                   lines+=("- @$owner: this pull request changes your seat file, \`$path\`.")
-                done < "$RUNNER_TEMP/paths"
+                done < "$RUNNER_TEMP/changed"
                 [[ ${#lines[@]} -eq 0 ]] && exit "$failed"
                 body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
                 body+="Your seat serves the roles its file on the default branch states, and Igors try to leave you the reserve stated there, though runs already under way can go past it. "

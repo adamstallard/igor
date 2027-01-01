@@ -360,11 +360,14 @@ Answers to the questions this change left open:
 
 More smaller choices:
 
-70. **What counts as a push changing a seat file** (decision 66). On a push, the workflow compares
-    the pull request's head before and after it. Where the earlier head cannot be fetched, as
-    after some force-pushes, it compares the base and the new head, which may mention an owner
-    whose file that push left alone. On every other event it compares base and head. An edit that
-    leaves the base branch unchanged, such as a new title, mentions nobody.
+70. **What counts as a push changing a seat file** (decision 66). Only a seat file that the pull
+    request itself changes can count. Of those, a push counts as changing the ones that differ
+    between the head before it and the head after it, and the ones the pull request did not change
+    before it. Where the earlier head cannot be fetched, as after some force-pushes, it counts as
+    changing them all, which may mention an owner whose file that push left alone. Every other
+    event counts all the seat files the pull request changes, except an edit that leaves the base
+    branch unchanged, such as a new title, which mentions nobody. *A push changes a seat file only
+    where the pull request does*; task 10.1.
 71. **A re-read under decision 60 that fails opens nothing**, unlike any other failing read: the
     process passes the seat over for itself only, and re-reads at most once a cycle. Another
     process's passing read has just shown the file decrypts, so reopening the shared condition
