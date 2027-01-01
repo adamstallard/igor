@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, Comment, InFlight } from '../src/adapter.js'
 import { CLAIM_MARKER } from '../src/claiming.js'
-import { fingerprint, type DeferralState } from '../src/deferred.js'
+import { type DeferralState } from '../src/deferred.js'
 
 /** What the stubs below serve and record. Each test runs the whole `igor run backend` command, with or without `--claim`. */
 const w = vi.hoisted(() => ({
   item: {} as Candidate, comments: [] as Comment[], readFails: false, recordReadFails: false, claims: 0, posted: [] as string[], prompts: [] as string[],
-  deferred: undefined as unknown, whileWorking: undefined as unknown, handedOver: undefined as string | undefined, scannedFrom: [] as string[],
+  deferred: undefined as unknown, whileWorking: undefined as unknown, handedOver: undefined as string | undefined, scannedFrom: [] as string[], byBot: false,
 }))
 const ME = 'igor-backend[bot]'
 
@@ -72,9 +72,12 @@ vi.mock('../src/github-adapter.js', async (a) => {
     override async claim() { w.claims += 1; return true }
     override async verifyClaim(_c: unknown, _as: string, since: string) { w.scannedFrom.push(since); return { status: 'held' as const } }
     override async directed() { return w.handedOver === undefined ? [] : [{ ...w.item, holders: ['igor:backend'], labels: ['igor:backend'] }] }
-    override async holderSetBy() { return w.handedOver === undefined ? undefined : { self: false, by: 'adam', at: w.handedOver } }
+    override async holderSetBy() { return w.handedOver === undefined ? undefined : { self: false, at: w.handedOver, ...(w.byBot ? { by: 'renovate[bot]', bot: true as const } : { by: 'adam' }) } }
     override async release() { return true }
     override async report(_c: unknown, body: string) { w.posted.push(body); return 'u' }
+    override async mayWrite() { return true }
+    override async commented() { return [] }
+    override async editsSince() { return [] }
     override async commentsSince() {
       if (w.readFails) throw new Error('HTTP 502')
       return w.comments
@@ -111,13 +114,13 @@ beforeEach(() => {
     id: 'github:o/r#7', tracker: 'github', repo: 'o/r', native: '7', url: '', title: 'A bug', body: 'It breaks.', author: 'maya', state: 'open',
     labels: [], assignees: [], holders: [], paths: [], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z', ageDays: 1, idleDays: 1,
   } as unknown as Candidate
-  Object.assign(w, { readFails: false, recordReadFails: false, claims: 0, posted: [], prompts: [], handedOver: undefined, scannedFrom: [] })
+  Object.assign(w, { readFails: false, recordReadFails: false, claims: 0, posted: [], prompts: [], handedOver: undefined, scannedFrom: [], byBot: false })
   w.comments = [
     { author: ME, bot: true, at: '2026-12-20T10:00:00Z', body: 'Which side?', link: 'handoff-link', accounts: {} },
     { author: 'maya', at: '2026-12-20T11:00:00Z', body: 'no', link: 'answer-link', accounts: {} },
   ]
   w.deferred = {
-    items: { [w.item.id]: { fingerprint: fingerprint(w.item), at: '2026-12-20T10:00:01Z', reason: 'r', handoff: 'handoff-link' } },
+    items: { [w.item.id]: { at: '2026-12-20T10:00:01Z', reason: 'r', handoff: 'handoff-link' } },
   }
 })
 
@@ -182,6 +185,25 @@ describe('igor run, over a cycle', () => {
     expect(w.prompts[0]).toContain('\nA person gave you this item at 2026-12-22T08:30:00Z. This outranks')
     expect(w.scannedFrom[0]).toBe(w.handedOver)
     expect(recorded()).toBe('u')
+  })
+
+  it('gives the worker of a bot’s hand-over no go-ahead, and looks for a stop since the label', async () => {
+    Object.assign(w, { handedOver: '2026-12-22T08:30:00Z', byBot: true, deferred: { items: {} } })
+    w.comments = [{ author: 'maya', at: '2026-12-20T11:00:00Z', body: "don't do this yet", link: 'l', accounts: {} }]
+    await igorRun()
+    expect(w.prompts).toHaveLength(1)
+    expect(w.prompts[0]).toContain("don't do this yet")
+    expect(w.prompts[0]).not.toContain('A person gave you this item')
+    expect(w.scannedFrom[0]).toBe(w.handedOver)
+    expect(w.claims).toBe(0)
+  })
+
+  it.each([[true, 'a bot', 'renovate[bot]'], [false, 'a person', 'adam']])('says in its plan who added the label (bot: %s)', async (byBot, who, name) => {
+    Object.assign(w, { handedOver: '2026-12-22T08:30:00Z', byBot, deferred: { items: {} } })
+    const printed = await igorRun('--plan')
+    expect(printed).toContain(`handed to this Igor by ${who} (1), claimed without triage:`)
+    expect(printed).toContain(`${name} handed it to igor:backend`)
+    expect(printed.match(/handed to this Igor by/g)).toHaveLength(1)
   })
 
   it('gives a catch-up’s worker the marks and no go-ahead, and records its handoff’s link', async () => {

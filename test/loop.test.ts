@@ -45,6 +45,8 @@ function deps(opts: {
   provisionThrows?: boolean
   /** A publish that fails after the worker ran — a branch left by a closed pull request. */
   produceThrows?: boolean
+  /** The branch the host creates before it fails to open the pull request. */
+  branchThenThrows?: string
   /**
    * A tracker that will not give the claim up. A finished run ends by releasing its claim, so
    * this is what a 503 on the last call of a run that already published looks like.
@@ -68,6 +70,7 @@ function deps(opts: {
     holder: 'igor:triage',
     holderSetBy: async () => undefined,
     directed: async () => [],
+    mayWrite: async () => true, commented: async () => [], read: async (c) => c, editsSince: async () => [],
     findLinking: async () => undefined,
     createIssue: async () => 'https://github.com/o/r/issues/100',
     identity: async () => 'igor-bot',
@@ -90,7 +93,11 @@ function deps(opts: {
   const codeHost: CodeHost = {
     name: 'fake',
     produce: async (r): Promise<Artifact> => {
-      if (opts.produceThrows === true) throw new Error('422 Reference already exists')
+      if (opts.branchThenThrows !== undefined) {
+        r.onBranch?.(opts.branchThenThrows)
+        throw new Error('502 opening the pull request')
+      }
+      if (opts.produceThrows === true) throw new Error('422 Validation failed')
       produced.push(r)
       return { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' }
     },
@@ -240,7 +247,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.outcome).toBe('handed-off')
     expect(r.spoke).toBe(true)
     expect(r.handoff).toBe('failure')
-    expect(posts.at(-1)).toMatch(/will not retry/i)
+    expect(posts.at(-1)).toContain('Someone with write access can reply here to have **triage** try again.')
   })
 
   it('explains itself even when it found nothing to change', async () => {
@@ -345,7 +352,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.handoff).toBe('failure')
     expect(r.cures).toEqual([])
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
-    expect(posts.at(-1)).toMatch(/will not retry/i)
+    expect(posts.at(-1)).toContain('Someone with write access can reply here to have **triage** try again.')
   })
 
   it('defers what the worker decided about the item itself', async () => {
@@ -407,9 +414,8 @@ describe('a claim held through a failure that is not the item\'s', () => {
   })
 
   it('hands off rather than retrying when the worker had already run', async () => {
-    // A branch left by a closed pull request makes the publish fail after the worker has spent.
-    // Retried, the next cycle spends the whole worker again to reach the same 422 — so the item
-    // is handed off, which defers it until someone with write access answers.
+    // Were the item retried, the next cycle would pay for the whole worker again, and publishing
+    // would most likely fail again. The handoff defers the item until someone with write access answers.
     const { d } = deps({
       changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
       produceThrows: true,
@@ -422,6 +428,20 @@ describe('a claim held through a failure that is not the item\'s', () => {
     // and its cost reaches the seat ledger.
     expect(r.execution?.costUsd).toBe(0.02)
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+
+  // The host can open a pull request though its answer is lost. So the handoff says that opening one
+  // failed, and not that none exists.
+  it('names the branch the host created where opening the pull request then failed', async () => {
+    const { d, posts } = deps({
+      changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      branchThenThrows: 'igor/triage/7-fix-2',
+    })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
+    expect(r.execution?.branch).toBe('igor/triage/7-fix-2')
+    const handoff = posts.find((m) => m.includes('502 opening the pull request'))
+    expect(handoff).toContain('the changes are on the branch `igor/triage/7-fix-2`, and opening a pull request from it failed')
+    expect(handoff).not.toContain('gone with the working copy')
   })
 
   it('refuses and retries when nothing had been spent', async () => {
@@ -715,6 +735,7 @@ describe('what triage decided is written down, skips included', () => {
     toClaim: [{ candidate: candidate({ id: 'd' }), reason: 'concrete' }],
     untriaged: [],
     toCatchUp: [],
+    toAsk: [],
     triageCostUsd: 0.048,
     failures: [],
   }
@@ -766,72 +787,30 @@ describe('what triage decided is written down, skips included', () => {
   })
 })
 
-describe('items handed back earlier', () => {
-  const NOW = Date.parse('2026-09-14T12:00:00Z')
-  const item = (n: number, over: Partial<Candidate> = {}) =>
-    candidate({ id: `github:o/r#${n}`, native: String(n), ...over })
-
-  function tracker(spoken: Record<string, { author: string; at: string; body: string }[]> = {}, throws = false) {
-    let asked = 0
-    const t = {
-      commentsSince: async (c: Candidate) => {
-        asked += 1
-        if (throws) throw new Error('tracker unreachable')
-        return spoken[c.id] ?? []
-      },
-      holder: 'igor:triage',
-      holderField: { holds: 'list', distinctFromAssignee: true },
-      directed: async () => [],
-    } as unknown as Tracker
-    return { t, asked: () => asked }
-  }
-
-  const record = (c: Candidate, reason = 'could not reproduce') => defer(NO_DEFERRALS, c, reason, NOW)
+describe('items that wait for an answer', () => {
+  const item = (n: number): Candidate => candidate({ id: `github:o/r#${n}`, native: String(n) })
   const blank = () => ({ skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 })
 
-  it('drops an item nothing has answered', async () => {
-    const c = item(7)
+  it('drops one nothing has answered, and says what it waits for', async () => {
     const report = blank()
-    const kept = await dropDeferred(tracker().t, [c], record(c), 'igor-bot', report)
-    expect(kept).toEqual([])
-    expect(report.skippedDeferred).toBe(1)
-    expect(report.skipped[0]?.reason).toContain('could not reproduce')
-    expect(report.skipped[0]?.stage).toBe('deferred')
+    expect(await dropDeferred([item(7)], report, async () => ({ deferral: 'unanswered', waits: 'handed back' }))).toEqual([])
+    expect(report).toMatchObject({ skippedDeferred: 1, skippedUnreadable: 0, skipped: [{ stage: 'deferred', reason: 'handed back' }] })
+    expect(report.skipped[0]!.held).toBeUndefined()
   })
 
-  it('keeps it once somebody replies', async () => {
+  it('keeps one that was answered, and one that nothing defers', async () => {
     const c = item(7)
-    const spoke = tracker({ 'github:o/r#7': [{ author: 'alice', at: '', body: 'here is the repro' }] })
-    expect(await dropDeferred(spoke.t, [c], record(c), 'igor-bot', blank())).toEqual([c])
+    for (const deferral of ['answered', 'none'] as const) {
+      expect(await dropDeferred([c], blank(), async () => ({ deferral }))).toEqual([c])
+    }
   })
 
-  it('keeps it once it has been edited, without asking who spoke', async () => {
-    // The fingerprint already settled it, so the request is not worth making.
-    const before = item(7)
-    const asker = tracker()
-    expect(await dropDeferred(asker.t, [item(7, { title: 'Rewritten' })], record(before), 'igor-bot', blank()))
-      .toHaveLength(1)
-    expect(asker.asked()).toBe(0)
-  })
-
-  it('asks only about items that have a record', async () => {
-    const c = item(7)
-    const asker = tracker()
-    await dropDeferred(asker.t, [c, item(8), item(9)], record(c), 'igor-bot', blank())
-    expect(asker.asked()).toBe(1)
-  })
-
-  it('holds only the items whose comments cannot be read', async () => {
+  it('holds only the items whose answers cannot be read', async () => {
     const [c, d] = [item(7), item(8)]
     const report = blank()
-    expect(await dropDeferred(tracker({}, true).t, [c, d], record(c), 'igor-bot', report)).toEqual([d])
+    expect(await dropDeferred([c, d], report, async (i) => ({ deferral: i === c ? 'unreadable' : 'none' }))).toEqual([d])
     expect(report.skipped).toEqual([expect.objectContaining({ candidate: c, stage: 'unreadable', held: true })])
     expect(report).toMatchObject({ skippedUnreadable: 1, skippedDeferred: 0 })
-  })
-
-  it('passes everything through when nothing was ever handed back', async () => {
-    const all = [item(7), item(8)]
-    expect(await dropDeferred(tracker().t, all, NO_DEFERRALS, 'igor-bot', blank())).toEqual(all)
   })
 })
 
@@ -1014,49 +993,6 @@ describe('standing down after the settle window', () => {
     expect(produced).toEqual([])
     expect(r.spoke).toBe(false)
     expect(posts).toHaveLength(1)
-  })
-})
-
-describe('the cost of checking deferrals', () => {
-  const NOW2 = Date.parse('2026-09-14T12:00:00Z')
-
-  it('stops looking once the cycle has as many items as it can triage', async () => {
-    // Everything past the limit is dropped by the caller, so asking about it buys nothing.
-    const items = Array.from({ length: 50 }, (_, n) => candidate({ id: `github:o/r#${n}`, native: String(n) }))
-    let asked = 0
-    const t = {
-      commentsSince: async () => {
-        asked += 1
-        return []
-      },
-      holder: 'igor:triage',
-      holderField: { holds: 'list', distinctFromAssignee: true },
-      directed: async () => [],
-    } as unknown as Tracker
-    let state = NO_DEFERRALS
-    for (const c of items) state = defer(state, c, 'nothing to do', NOW2)
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
-    // Every item is deferred, so nothing is kept and the scan runs to the end — the bound is
-    // the survivor count, which the watermark is what limits.
-    await dropDeferred(t, items, state, 'igor-bot', report, 10)
-    expect(asked).toBe(50)
-
-    asked = 0
-    await dropDeferred(t, items, NO_DEFERRALS, 'igor-bot', report, 10)
-    expect(asked).toBe(0)
-  })
-
-  it('asks about nothing once it has collected the items it wanted', async () => {
-    const fresh = Array.from({ length: 5 }, (_, n) => candidate({ id: `github:o/r#f${n}`, native: `f${n}` }))
-    const stale = candidate({ id: 'github:o/r#s', native: 's' })
-    let asked = 0
-    const t = { commentsSince: async () => { asked += 1; return [] } } as unknown as Tracker
-    const report = { skipped: [] as CycleReport['skipped'], skippedDeferred: 0, skippedUnreadable: 0 }
-    const kept = await dropDeferred(
-      t, [...fresh, stale], defer(NO_DEFERRALS, stale, 'x', NOW2), 'igor-bot', report, 3,
-    )
-    expect(kept).toHaveLength(3)
-    expect(asked).toBe(0)
   })
 })
 
@@ -1268,6 +1204,36 @@ describe('catching an artifact of its own back up', () => {
     expect(run.outcome).toBe('handed-off')
     expect(run.handoff).toBe('failure')
     expect(shouldDefer(run.outcome, run.handoff, run.cures)).toBe(true)
+  })
+
+  // @scenario graceful-handoff: An unresolved conflict asks for a reply, even on a labelled item
+  it.each([[['igor:triage']], [[]]])('asks for a reply where it could not resolve the conflict, with labels %j', async (labels) => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted })
+    const item = stale()
+    const run = await catchUpItem(d, { ...item, labels }, role(), 'igor-bot', { ...noWait, worker: brokenWorker })
+    expect(shouldDefer(run.outcome, run.handoff, run.cures)).toBe(true)
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('Someone with write access can reply here to have **triage** try again.')
+    expect(handoff).not.toContain('label again')
+  })
+
+  it('names the command where `igor run --claim` started the catch-up', async () => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted })
+    await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: brokenWorker, named: true })
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('To have **triage** try again, run `igor run triage --claim github:o/r#7` again.')
+    expect(handoff).not.toContain('can reply here')
+  })
+
+  it('names the command after a catch-up that found nothing to publish and then failed', async () => {
+    // Somebody merged the base into the branch after the host reported the conflict and before the
+    // clone, so the clone has no conflict.
+    const { d, posts, resolved } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: { ...conflicted, conflicts: [] }, changes: [], releaseThrows: true })
+    await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: busyWorker, named: true })
+    expect(resolved).toHaveLength(0)
+    const handoff = posts.find((m) => m.includes('could not get past'))
+    expect(handoff).toContain('To have **triage** try again, run `igor run triage --claim github:o/r#7` again.')
+    expect(handoff).not.toContain('next cycle')
   })
 
   it('does not defer a resolution that was published before the confirming check threw', async () => {

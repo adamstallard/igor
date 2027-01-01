@@ -73,7 +73,7 @@ describe('normalized shape', () => {
 
 describe('work in flight', () => {
   it('reports an open pull request', () => {
-    const c = normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ source: pr() }] } }), NOW)
+    const c = normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ isCrossRepository: false, source: pr() }] } }), NOW)
     expect(c.inFlight).toEqual({
       kind: 'pull-request',
       ref: '#99',
@@ -92,7 +92,7 @@ describe('work in flight', () => {
     // asynchronously, so every freshly opened artifact answers nothing on the first ask —
     // and reading that as a conflict would send a worker at each one on the cycle it was born.
     const of = (over: Record<string, unknown>) =>
-      normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ source: pr(over) }] } }), NOW).inFlight
+      normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ isCrossRepository: false, source: pr(over) }] } }), NOW).inFlight
         ?.mergeable
     expect(of({ mergeable: 'CONFLICTING' })).toBe('conflicting')
     expect(of({ mergeable: 'UNKNOWN' })).toBe('unknown')
@@ -103,9 +103,17 @@ describe('work in flight', () => {
   it('reports an artifact with no branch or base as unknown, whatever it said about merging', () => {
     // Acting on one means asking the host to merge into a branch named by nothing.
     const of = (over: Record<string, unknown>) =>
-      normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ source: pr(over) }] } }), NOW).inFlight
+      normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ isCrossRepository: false, source: pr(over) }] } }), NOW).inFlight
     expect(of({ mergeable: 'CONFLICTING', headRefName: undefined })?.mergeable).toBe('unknown')
     expect(of({ mergeable: 'CONFLICTING', baseRefName: undefined })?.mergeable).toBe('unknown')
+  })
+
+  it("reports an artifact in another repository as in flight, but its conflict as unknown", () => {
+    const of = (link: { isCrossRepository?: boolean }) =>
+      normalizeIssue('o/r', issue({ timelineItems: { nodes: [{ ...link, source: pr({ mergeable: 'CONFLICTING' }) }] } }), NOW).inFlight
+    expect(of({ isCrossRepository: true })).toMatchObject({ ref: '#99', mergeable: 'unknown' })
+    expect(of({})).toMatchObject({ ref: '#99', mergeable: 'unknown' })
+    expect(of({ isCrossRepository: false })?.mergeable).toBe('conflicting')
   })
 
   it('carries who opened the artifact, and survives a deleted author', () => {

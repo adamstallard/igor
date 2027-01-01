@@ -27,6 +27,50 @@ export async function isPublic(repo: string): Promise<boolean> {
   return !data.private
 }
 
+/**
+ * Whether `login` may push to `repo`, by GitHub's own permission record.
+ *
+ * Read from `user.permissions.push`, never from the `permission` string at the top of the same
+ * answer: that says `admin` for an admin, so comparing it with `write` would leave out whoever has the
+ * most access.
+ *
+ * Throws where the request fails, or where the answer does not hold the permission. One 404 is not a
+ * failure: where no account has the login, GitHub says that it "is not a user", which means no
+ * access. Any other 404, such as the one for a repository the token cannot see, throws.
+ */
+export async function mayWrite(repo: string, login: string): Promise<boolean> {
+  try {
+    const answer = await gh<{ user?: { permissions?: { push?: boolean } } | null } | null>([
+      'api', `repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`,
+    ])
+    const push = answer?.user?.permissions?.push
+    if (typeof push !== 'boolean') throw new GitHubError(`GitHub did not say whether ${login} may write to ${repo}`)
+    return push
+  } catch (error) {
+    if (error instanceof GhError && error.status === 404 && /is not a user/i.test(error.message)) return false
+    throw error
+  }
+}
+
+/** Reads whether an account may write to a repository. Throws where that could not be read. */
+export type WriteAccess = (repo: string, login: string) => Promise<boolean>
+
+/**
+ * Wraps `read` so that it is called at most once for each account and repository, for as long as the
+ * caller keeps the function this returns. A failure is kept as an answer is, so every caller of that
+ * function sees the same result.
+ */
+export function readOnce(read: WriteAccess): WriteAccess {
+  const held = new Map<string, Promise<boolean>>()
+  return (repo, login) => {
+    // Without case, since GitHub ignores it in the names of accounts and of repositories.
+    const key = `${repo} ${login}`.toLowerCase()
+    const answer = held.get(key) ?? read(repo, login)
+    held.set(key, answer)
+    return answer
+  }
+}
+
 export async function defaultBranch(repo: string): Promise<string> {
   const data = (await gh(['api', `repos/${repo}`, '--jq', '{default_branch}'])) as {
     default_branch: string
@@ -61,7 +105,12 @@ function modeOf(file: FileToCommit): '100755' | '100644' {
  *
  * The tree is `baseSha`'s with `files` laid over it and `deletions` dropped out of it, built
  * by the same call `commitOnBranch` makes. The sibling of that function, and separate because
- * the last step differs: this one creates a ref, and fails if the branch is already there.
+ * the last step differs: this one creates a ref, and never moves or deletes one that is there.
+ *
+ * Where the branch is there already, this fails, unless `numbered` is set. With `numbered`, a name
+ * that is taken is tried again with `-2` added, then `-3`, and so on, and the answer holds the name
+ * created. The names are not looked up first, because another process could take one between that
+ * read and the creation.
  */
 export async function createBranchWithFiles(
   repo: string,
@@ -70,7 +119,8 @@ export async function createBranchWithFiles(
   files: readonly FileToCommit[],
   deletions: readonly string[],
   message: string,
-): Promise<string> {
+  options: { numbered?: boolean } = {},
+): Promise<{ sha: string; branch: string }> {
   const blobs: { path: string; mode: string; sha: string }[] = []
   for (const file of files) {
     const blob = (await gh(
@@ -97,12 +147,23 @@ export async function createBranchWithFiles(
     JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
   )) as { sha: string }
 
-  await gh(
-    ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }),
-  )
-  return commit.sha
+  for (let n = 1; ; n += 1) {
+    const name = n === 1 ? branch : `${branch}-${n}`
+    try {
+      await gh(
+        ['api', `repos/${repo}/git/refs`, '--method', 'POST', '--input', '-'],
+        JSON.stringify({ ref: `refs/heads/${name}`, sha: commit.sha }),
+      )
+      return { sha: commit.sha, branch: name }
+    } catch (error) {
+      if (options.numbered !== true || !isTaken(error)) throw error
+    }
+  }
 }
+
+/** Whether GitHub refused to create a ref because one of that name exists. A 422 with another message is a fault. */
+const isTaken = (error: unknown): boolean =>
+  error instanceof GhError && error.status === 422 && /Reference already exists/i.test(error.message)
 
 /**
  * Merges `head` into `branch`, server-side.

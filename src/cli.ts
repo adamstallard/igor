@@ -22,8 +22,8 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
-import { waitingNotice } from './claiming.js'
+import { askAboutClose, catchUpItem, claimOf, honourIdleStop, isHandedOver, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { type ClaimOptions, waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
@@ -382,10 +382,12 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
       out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
     }
   }
-  const directed = report.toClaim.filter((c) => c.directed === true)
-  if (directed.length > 0) {
-    out.push('', `handed to this Igor by a person (${directed.length}), claimed without triage:`)
-    for (const c of directed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  const byPerson = report.toClaim.filter((c) => c.directed === true)
+  const byBot = report.toClaim.filter((c) => c.botHandedAt !== undefined)
+  for (const [who, handed] of [['a person', byPerson], ['a bot', byBot]] as const) {
+    if (handed.length === 0) continue
+    out.push('', `handed to this Igor by ${who} (${handed.length}), claimed without triage:`)
+    for (const c of handed) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
   if (report.stopped.length > 0) {
     out.push('', `handed to this Igor and stopped while nothing ran (${report.stopped.length}), label to take off:`)
@@ -394,6 +396,10 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
   if (report.waiting.length > 0) {
     out.push('', `handed to this Igor but held or in flight (${report.waiting.length}), owed a notice:`)
     for (const c of report.waiting) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  }
+  if (report.toAsk.length > 0) {
+    out.push('', `closed without being merged (${report.toAsk.length}), to ask about:`)
+    for (const c of report.toAsk) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
   }
   out.push(...conditionLines(report), ...untriagedLines(report))
   if (verbose && report.skipped.length > 0) {
@@ -442,7 +448,7 @@ program
 
     const work = async (
       item: Candidate,
-      { directed, since, handedOverAt }: { directed?: boolean; since?: string; handedOverAt?: string },
+      { claim, handedOverAt, named }: { claim?: ClaimOptions; handedOverAt?: string; named?: boolean },
     ) => {
       const gate = await gateFor()
       // A condition stops the role before any claim: claimed and then handed back, the item
@@ -464,8 +470,9 @@ program
       let drawn = false
       const run = await runItem(deps, item, role, identity, {
         ...(handedOverAt === undefined ? {} : { handedOverAt }),
+        ...(named === true ? { named } : {}),
         deferral: () => deferralOf(destination, item),
-        claim: { ...(directed === true ? { directed } : {}), ...(since === undefined ? {} : { since }) },
+        ...(claim === undefined ? {} : { claim }),
         budget: gate,
         lore,
         store,
@@ -518,9 +525,8 @@ program
       })
       if (universal) throw new RoleError(`refusing ${item.id}: ${universal.reason}`)
 
-      // An item whose own artifact stopped merging passes the universal skips and is not new
-      // work: opening a second pull request for it is the duplication that rule exists to
-      // prevent, and the branch is there already, so producing one would simply fail.
+      // An item whose own open pull request conflicts with its base passes the universal skips, but
+      // it is no new work: starting on it afresh would open a second pull request.
       if (staleOwnArtifact(item, identity) !== undefined) {
         const gate = await gateFor()
         if (gate.condition !== undefined) {
@@ -530,7 +536,7 @@ program
         const probes = gate.probes ?? []
         if (probes.length > 0) await probe(probes, 'taken', item.id)
         const run = await catchUpItem(deps, item, role, identity, {
-          budget: gate, store, handedOverAt: startedAt, deferral: () => deferralOf(destination, item),
+          budget: gate, store, handedOverAt: startedAt, named: true, deferral: () => deferralOf(destination, item),
         })
         if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
@@ -545,7 +551,7 @@ program
       if (lane.outcome === 'skip') {
         process.stdout.write(`note: outside this role's lane (${lane.reason}) — working it anyway\n`)
       }
-      await work(item, { handedOverAt: startedAt })
+      await work(item, { handedOverAt: startedAt, named: true })
       return
     }
 
@@ -606,13 +612,14 @@ program
     for (const c of report.waiting) {
       await tracker.report(c.candidate, c.notice ?? waitingNotice(role, c.holders ?? [])).catch(() => undefined)
     }
+    for (const c of report.toAsk) await askAboutClose(tracker, c.candidate, role, identity).catch(() => undefined)
     const taken = new Set<string>()
     const settle = () =>
       report.settle?.(
         report.toClaim
-          // A directed item is found by its label each cycle, whatever the watermark says, so it
-          // never needs the mark held back for it.
-          .filter((c) => c.directed !== true && !taken.has(c.candidate.id))
+          // A handed-over item is found by its label each cycle, whatever the watermark says, so it
+          // never needs the watermark held back for it.
+          .filter((c) => !isHandedOver(c) && !taken.has(c.candidate.id))
           .map((c) => c.candidate.id),
       )
     if (report.toClaim.length === 0) {
@@ -623,8 +630,7 @@ program
     const cap = opts.maxItems === undefined ? report.toClaim.length : Number(opts.maxItems)
     for (const c of report.toClaim.slice(0, cap)) {
       const run = await work(c.candidate, {
-        directed: c.directed === true,
-        since: c.handedOverAt ?? report.readAt,
+        claim: claimOf(c, report.readAt),
         ...(c.handedOverAt === undefined ? {} : { handedOverAt: c.handedOverAt }),
       })
       if (run === undefined) break

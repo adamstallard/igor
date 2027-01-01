@@ -35,6 +35,31 @@ export interface InFlight {
   base: string
 }
 
+/** A pull request in the item's own repository that refers to the item, whatever became of it. */
+export interface Attempt {
+  ref: string
+  number: number
+  url: string
+  /** Who opened it. */
+  author: string
+  branch: string
+  state: 'open' | 'closed' | 'merged'
+  /** When it was closed, or merged, by the tracker's clock. Absent while it is open. */
+  closedAt?: string
+}
+
+/** One change to an item's body, title, labels or assignees. A comment is no edit. */
+export interface Edit {
+  at: string
+  /** Who made it, spelled as a comment's author is. Absent where the surface names nobody. */
+  login?: string
+  /** Set where a bot account made it. */
+  bot?: true
+  /** For a change of one label: the label, and whether it was added. */
+  label?: string
+  added?: boolean
+}
+
 /**
  * The normalized shape every tracker must produce. Normative rather than per-adapter: lane
  * predicates are only as portable as this is consistent.
@@ -68,6 +93,8 @@ export interface Candidate {
   ageDays: number
   idleDays: number
   inFlight?: InFlight
+  /** Empty where no pull request refers to the item. Absent where the tracker's adapter never reads them. */
+  attempts?: Attempt[]
 }
 
 export type ClaimStatus = 'held' | 'lost' | 'stopped'
@@ -121,6 +148,8 @@ export interface HolderSetting {
   /** Whether it was this Igor itself, rather than a person or another account. */
   self: boolean
   by: string
+  /** Set where a bot account made it. */
+  bot?: true
   at: string
 }
 
@@ -177,6 +206,16 @@ export interface Tracker {
   /** Open items in `repo` whose holder field names this Igor, wherever the role's query looks. */
   directed(repo: string): Promise<Candidate[]>
 
+  /**
+   * Open items this Igor has commented on, in every repository where it can act. `repos` are the
+   * repositories the role's sources name. An item in one of those gets its repository's name spelled
+   * as in `repos`, so that it has the same id as in a source's search.
+   */
+  commented(repos: readonly string[]): Promise<Candidate[]>
+
+  /** The item as it stands now, read by its number and not from a search, which can lag. */
+  read(candidate: Candidate): Promise<Candidate>
+
   /** Who this Igor is on this surface, for claiming and for reading its own claim back. */
   identity(): Promise<string>
 
@@ -213,6 +252,12 @@ export interface Tracker {
   commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]>
 
   /**
+   * Every edit made to an item at `since` or later, oldest first. A change that no record names an
+   * editor for has no `login`.
+   */
+  editsSince(candidate: Candidate, since: string): Promise<Edit[]>
+
+  /**
    * Says something on the item, and answers what the surface recorded — the posted comment's
    * identity, or `undefined` where the surface will not say.
    *
@@ -229,6 +274,13 @@ export interface Tracker {
    * is clear of it afterwards, read back.
    */
   release(candidate: Candidate, as: string, how?: ReleaseHow): Promise<boolean>
+
+  /**
+   * Whether an account may write to a repository, as the tracker's own permissions have it. Answers
+   * false for an account that the tracker says does not exist. Throws where the tracker gave no
+   * answer: the caller then knows neither that the account may write nor that it may not.
+   */
+  mayWrite(repo: string, login: string): Promise<boolean>
 
   /** An open item in `repo` whose description links `url`, as its link, or `undefined`. */
   findLinking(repo: string, url: string): Promise<string | undefined>
@@ -248,6 +300,7 @@ export interface ReleaseHow {
 
 export interface ArtifactRequest {
   repo: string
+  /** The branch to create. Where the repository holds one of that name, the host adds a number. */
   branch: string
   base?: string
   /**
@@ -266,6 +319,11 @@ export interface ArtifactRequest {
   deletions: readonly string[]
   reviewers?: string[]
   draft: boolean
+  /**
+   * Told the branch's name once the host has created it, which can be `branch` with a number added.
+   * Called before the pull request is opened, so a caller knows where the work is if that fails.
+   */
+  onBranch?: (name: string) => void
 }
 
 export interface Artifact {

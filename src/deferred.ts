@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import type { Candidate, Comment } from './adapter.js'
-import type { Thread } from './comments.js'
+import type { Candidate } from './adapter.js'
 import { readState, StateError, UnreadError, updateState } from './state.js'
 
 /**
@@ -10,20 +8,18 @@ import { readState, StateError, UnreadError, updateState } from './state.js'
  * A handoff releases the claim and leaves no pull request behind, so nothing downstream stops
  * the item returning — and the handoff comment itself lifts the item above the watermark,
  * which is what makes it return. The lane still admits it and the model gives the same verdict
- * on the same text, so the Igor re-claims and re-works it every poll interval, at full worker
- * cost, forever.
+ * on the same text, so without this record the Igor would claim and work it again every poll
+ * interval, at full worker cost, forever.
  *
  * A stop is not kept here. It is somebody else's message, sitting on the item and recognised
  * by `isStop`, so `dropStopped` reads it straight off the tracker before any claim. A handoff
  * is the Igor's own prose, which nothing could recognise without parsing it back — which is
- * why one of the two is a record and the other is not.
+ * why one of the two is a record and the other is not. A pull request of the Igor's that was closed
+ * without being merged defers its item too, and shows on the item, so it is not kept here either.
+ * `standingOf` says whether something answered.
  */
 
 export interface Deferral {
-  /** The item's own fields as they stood, so an edit to any of them lifts the deferral. */
-  fingerprint: string
-  /** The holders that the fingerprint counts, where there were any. On GitHub, the item's `igor:` labels. */
-  holders?: string[]
   /** When it was handed back, which bounds the scan for a reply. */
   at: string
   reason: string
@@ -39,6 +35,8 @@ export interface Deferral {
 export interface Declined {
   /** The last comment the cycle read. Absent where there was none. */
   last?: { link?: string; at: string }
+  /** When the Igor's pull request for the item was last closed without being merged, by the tracker's clock, as the cycle read it. Absent where the cycle read no such close. */
+  closedAt?: string
   /** When triage judged. */
   at: string
 }
@@ -56,6 +54,11 @@ export interface DeferralState {
   items: Record<string, ItemRecord>
 }
 
+/** The item's id in lower case, since a person may type a repository's name with other capitals to `igor run --claim`. */
+const keyOf = (candidate: Candidate): string => candidate.id.toLowerCase()
+
+export const recordOf = (state: DeferralState, candidate: Candidate): ItemRecord | undefined => state.items[keyOf(candidate)]
+
 /** The handoff an item's record holds, if it holds one. */
 export function handoffIn(record: ItemRecord | undefined): Deferral | undefined {
   return record === undefined || record.at === undefined ? undefined : record
@@ -72,93 +75,6 @@ export const STATE_PATH = 'deferred.json'
 export const NO_DEFERRALS: DeferralState = { items: {} }
 
 const MAX_ENTRIES = 500
-
-/**
- * Over the item's own fields and deliberately not its timestamp. The Igor's own handoff moves
- * `updatedAt`, which is the whole reason the item came back; a fingerprint including it would
- * match nothing and defer nothing.
- */
-export function fingerprint(candidate: Candidate): string {
-  const parts = [
-    candidate.state,
-    candidate.title,
-    candidate.body,
-    [...candidate.labels].sort().join(','),
-    [...candidate.assignees].sort().join(','),
-  ]
-  // The separator is written as an escape rather than a raw control character: a literal
-  // NUL makes git treat this whole file as binary and hide it from every diff. It is part
-  // of every fingerprint already stored, so changing it invalidates all of them.
-  return createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16)
-}
-
-/**
- * Pure. A deferral holds only while the item is unchanged *and* nobody but the Igor has
- * commented since the handoff.
- *
- * Both, because a handoff asks for a reply. If only a changed field ended it, the Igor would stay
- * silent on exactly the items where a person supplied the missing context in a comment: it asked,
- * got an answer, and never came back.
- */
-export function stillDeferred(
-  entry: Deferral | undefined,
-  candidate: Candidate,
-  spoken: readonly Comment[],
-  as: string,
-): boolean {
-  if (entry === undefined) return false
-  if (entry.fingerprint !== fingerprint(candidate)) return false
-  return answersTo(entry, spoken, as).length === 0
-}
-
-/** Whether a comment can answer: its author is anyone but this Igor. */
-const mayAnswer = (comment: Comment, as: string): boolean => comment.author !== as
-
-/**
- * Whether a comment that answers came after the comments that a role's triage was given when it turned
- * the item down. `spoken` reaches back at least to the last comment triage was given.
- *
- * By place in the thread, since two comments can share a second. Only where that last comment is
- * gone, or has no link, are times compared.
- */
-export function answeredSince(verdict: Declined, spoken: readonly Comment[], as: string): boolean {
-  const { last } = verdict
-  const place = last?.link === undefined ? -1 : spoken.findIndex((c) => c.link === last.link)
-  const after = last === undefined || place >= 0
-    ? spoken.slice(place + 1)
-    : spoken.filter((c) => Date.parse(c.at) > Date.parse(last.at))
-  return after.some((c) => mayAnswer(c, as))
-}
-
-/**
- * Which of `spoken` answer a deferral: every comment since it by anyone but this Igor, save the
- * handoff itself. Both the deferral gate and the marks in the prompts ask here, so they agree on
- * what an answer is.
- *
- * By time and not by place after the handoff comment. The Igor that handed the item back may post
- * once more before the deferral is recorded, to say that its label is still there. Another Igor
- * reading the thread must not take that note for an answer.
- */
-export function answersTo(entry: Deferral, spoken: readonly Comment[], as: string): Comment[] {
-  const since = Date.parse(entry.at)
-  return spoken.filter(
-    (c) =>
-      mayAnswer(c, as) &&
-      (entry.handoff === undefined || c.link !== entry.handoff) &&
-      // A comment whose time cannot be read counts.
-      !(Date.parse(c.at) < since),
-  )
-}
-
-/** An item's comments for a prompt. They are marked by `entry`: which one is its handoff, and which answer that. */
-export function threadFor(entry: Deferral | undefined, comments: readonly Comment[], as: string): Thread {
-  if (entry === undefined) return { comments, answers: [] }
-  return {
-    comments,
-    answers: answersTo(entry, comments, as),
-    ...(entry.handoff === undefined ? {} : { handoff: entry.handoff }),
-  }
-}
 
 /** When a record last changed: its handoff or its newest verdict, whichever is later. */
 function lastChange(record: ItemRecord): number {
@@ -186,11 +102,10 @@ export function defer(
   handoff?: string,
 ): DeferralState {
   const entry: Deferral = {
-    fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason,
-    ...(candidate.holders.length === 0 ? {} : { holders: candidate.holders }),
+    at: new Date(now).toISOString(), reason,
     ...(handoff === undefined ? {} : { handoff }),
   }
-  return prune({ ...state, items: { ...state.items, [candidate.id]: entry } })
+  return prune({ ...state, items: { ...state.items, [keyOf(candidate)]: entry } })
 }
 
 /**
@@ -211,13 +126,13 @@ const recordIn = (stored: DeferralState | undefined): DeferralState =>
   stored?.items === undefined ? NO_DEFERRALS : { items: stored.items }
 
 /**
- * An item's own deferral, as recorded now, by which its run's prompt marks the handoff and the answers.
- * Where the record cannot be read there is none, and the prompt has no marks. The run goes ahead,
- * because a cycle that did read the record, or a person, has already chosen the item.
+ * One item's deferral, by which the prompt of the item's run marks the handoff comment and the replies
+ * that answer it. Reads the record at the call. Returns nothing where the record holds no handoff for the
+ * item, and also where it cannot be read, though the item may be deferred: the prompt then has no marks,
+ * and the run goes ahead, because a cycle that did read the record, or a person, has already chosen the item.
  */
 export async function deferralOf(repo: string, candidate: Candidate): Promise<Deferral | undefined> {
-  const { items } = await loadDeferrals(repo).catch(() => NO_DEFERRALS)
-  return handoffIn(items[candidate.id])
+  return handoffIn(recordOf(await loadDeferrals(repo).catch(() => NO_DEFERRALS), candidate))
 }
 
 /**
@@ -281,9 +196,10 @@ export async function noteVerdicts(
   await updateDeferrals(destination, (state) => {
     const items = { ...state.items }
     for (const { candidate, record, declined } of judged) {
-      const stored = items[candidate.id]
+      const key = keyOf(candidate)
+      const stored = items[key]
       if (stored?.at !== undefined && stored.at !== record?.at) continue
-      items[candidate.id] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
+      items[key] = { ...stored, declined: { ...stored?.declined, [role]: declined } }
     }
     return prune({ items })
   })
