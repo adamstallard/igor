@@ -1861,11 +1861,19 @@ itself and the change it discarded, so the attack is attributable rather than si
 alternative, refusing every revert, leaves a legitimate one no way through an Igor at all. The
 case for that alternative is in `guard-silent-reverts`'s `design.md`.
 
-Three false negatives are known and accepted. **Partial erosion**, content matching neither side,
-is treated as a resolution, because nothing distinguishes it from a legitimate combination. **A file
-in conflict resolved to the artifact's own version** drops the base's change to it. That can be
-right, and since both sides changed the same lines, the pull request's Files changed tab shows the
-base's text being replaced. **A change to the executable bit alone** is not compared.
+`undone()` and `mergeAbandoned()` let four known cases through, which are accepted:
+
+- **Partial erosion.** A resolution keeps part of the base's change to a file and loses the rest. The
+  content matches neither side, as that of a correct combination does, so the two can't be told apart.
+- **A file in conflict resolved to the artifact's own version.** This drops the base's change to the
+  file, which can be right. Unlike an undone change elsewhere, it shows in the pull request's Files
+  changed tab, because the artifact's own change to the file is there too.
+- **A change to the executable bit alone.** It is not compared.
+- **A merge restarted on an older commit.** The worker cancels the merge, resets the clone to an
+  earlier commit of the artifact, starts the same merge again and leaves it uncommitted. `MERGE_HEAD`
+  names the base's commit again, so the merge passes as the one execution started. The files published
+  then lack what the artifact's later commits changed. Only a worker whose role allows `git reset` and
+  `git merge` can do this.
 
 ### 6.7.3 An artifact carries a path as git stores it
 
