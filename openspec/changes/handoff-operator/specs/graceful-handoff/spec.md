@@ -51,7 +51,8 @@ reach a person.
 ### Requirement: A handoff assigns nobody
 
 A handoff SHALL NOT assign its item to anyone. Assigning cannot show who is asked first, and it
-would keep Igors from claiming the item, since an Igor does not claim an item assigned to a person.
+would keep other Igors from claiming the item, since an Igor does not claim an item assigned to a
+person unless the item also shows that this Igor holds it (`work-claiming`'s holder field).
 
 #### Scenario: A handoff leaves the assignees as they were
 
@@ -91,7 +92,8 @@ assignee or the creator. The people on the item usually cannot fix the Igor.
 A handoff SHALL count as one that *needs nobody to fix the Igor* only where its run recorded no cure
 key (see `stuck-conditions`), and the Igor stopped for one of these causes:
 
-- The worker found nothing to do.
+- The worker found nothing to do. A worker that finished, changed nothing and gave no reason is taken to
+  have found nothing to do.
 - The worker needs a person to answer a question the handoff asks, or to reassign the item.
 - The Igor is *waiting for capacity*, or the run *left a conflict*, as defined below.
 

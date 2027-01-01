@@ -37,8 +37,8 @@
 ## 2. The mention line
 
 This section is built on the branch of pull request #140, which adds `notifyingNobody`, the function that
-2.5 uses. That branch doesn't hold pull request #171, which adds five verdicts to those that 2.3 uses.
-Task 2.8 covers those five.
+2.5 uses. That branch doesn't hold pull requests #143 and #171, which change the set of `SeatVerdict` values,
+the budget gate's reasons for choosing a seat or not, that 2.3 uses. Task 2.8 covers their changes.
 
 - [x] 2.1 In `src/handoff.ts`, have `composeHandoff` put the mention line and a blank line at the
       top of every handoff that has somebody to mention. Use the form below, changing only the names. Each person
@@ -126,14 +126,18 @@ Task 2.8 covers those five.
          path that holds an `@`.
 - [x] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.
-- [ ] 2.8 Give the five verdicts that pull request #171 (`seat-files`) adds their entries in `NEEDS_A_PERSON`,
-      in `src/budget.ts`. Do it on the branch of whichever pull request, #171 or this one, merges second,
-      when that branch takes in the other: the merged code doesn't compile without these entries. These are yes: `decrypt` (the
-      seat's token can't be decrypted) and `file` (the seat's file is malformed). These are no: `holding`
-      (the seat is at its reserve line), `unread` (the Igor hasn't read the seat's use yet, and will by
-      itself) and `outranked` (another seat had more left). Test, for each of the five, whom the handoff
-      mentions first when a seat with that verdict is listed beside a spent one.
+- [ ] 2.8 Two pull requests change the verdicts: #143 (`seat-from-stream`), and #171 (`seat-files`), which is
+      stacked on it. Each has a step below, which adds its verdicts to `NEEDS_A_PERSON`, 2.3's record of whether
+      a person has to act, in `src/budget.ts`. If the pull request merges before this one, do its step on
+      this branch. If it merges after, do the step on its own branch. Either way, do it while merging the
+      two branches' code, which doesn't compile without it.
+      1. #143: answer no for `holding` (the seat is at its reserve line) and `unread` (the Igor hasn't
+         read the seat's use yet, and will by itself). Remove the entry of `no-figure`, a verdict that #143 drops. Also remove the part of `seatsNeedAPerson` that judges a
+         seat as if nothing were spent, and its tests: only a missing or very small capacity figure makes
+         that part matter, and #143 no longer judges a seat by such a figure.
+      2. #171: answer yes for `decrypt` (the seat's token can't be decrypted) and `file` (the seat's file is
+         malformed), and no for `outranked` (another seat had more left).
 
-      #171 also does away with capacity figures, and only a missing or very small figure can keep a seat
-      shut with nothing spent. So remove the entry of `no-figure`, a verdict that #171 drops, the part of
-      `seatsNeedAPerson` that judges a seat as if nothing were spent, and the tests of both.
+      Test each of these five verdicts with a seat that has it, listed beside a spent seat whose return is
+      known. Where the answer is yes, the handoff mentions the operator first. Where it is no, it mentions
+      the operator only if they are an assignee or the author.
