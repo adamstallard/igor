@@ -376,6 +376,13 @@ async function networkEnv(token: GitToken | undefined): Promise<NodeJS.ProcessEn
   return token === undefined ? undefined : gitEnv(process.env, await token())
 }
 
+/**
+ * The committer identity `ClonedTree.merge` gives git. Git refuses to merge without one, even
+ * with `--no-commit`, and a host may have none configured. `ClonedTree.merge` makes no commit, so
+ * this name and email are never published.
+ */
+const MERGE_IDENTITY = { GIT_COMMITTER_NAME: 'igor', GIT_COMMITTER_EMAIL: 'igor@localhost.invalid' }
+
 /** One `git status -z` record: the two status columns, and the name as the bytes git wrote. */
 export interface StatusRecord {
   flags: string
@@ -1487,7 +1494,8 @@ export class ClonedTree implements WorkingTree {
     const broughtIn = (await git('rev-parse', 'FETCH_HEAD')).trim()
     let conflicts: string[]
     try {
-      await git('merge', '--no-commit', '--no-ff', broughtIn)
+      const env = { ...process.env, ...MERGE_IDENTITY }
+      await run('git', ['-C', this.path, 'merge', '--no-commit', '--no-ff', broughtIn], undefined, env)
       conflicts = []
     } catch (error) {
       const unmerged = await git('diff', '--name-only', '--diff-filter=U', '-z').catch(() => '')
