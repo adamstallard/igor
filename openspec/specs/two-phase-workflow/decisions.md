@@ -43,3 +43,7 @@
 - **Rationale: An edit to a spec in force is reported as unread.**
   The script names an open change or a decision record as due a read, and never a spec in force.
   Evidence: `SKILL.md` names two things that can be due a read: a change, and "a decision record the branch edits, for a capability no open change touches", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#2-the-consistency-read-by-a-fresh-subagent)
+- **Rationale: After a merge only a new hand-over starts work.**
+  A hand-over from before the merge would otherwise start a build, though nobody had asked for one
+  since the merge.
+  Evidence: on 2027-01-01, with the line `!.stands = FALSE` in the model's `Merge` changed to `!.stands = @`, so that an earlier hand-over outlives a merge, TLC broke `OneBuildPerOrder`; unchanged, the model passes, [TwoPhase.tla](model/TwoPhase.tla)

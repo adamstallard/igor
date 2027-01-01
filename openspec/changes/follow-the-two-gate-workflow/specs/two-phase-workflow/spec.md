@@ -1,8 +1,9 @@
 ## Purpose
 
-Let a role work in two phases on one pull request. An Igor first publishes an OpenSpec change for a
-person to review, and implements it on the same pull request only after a person with write access
-approves it. A person merges.
+Let a role work in two phases. An Igor first publishes an OpenSpec change for a person to review, and
+implements it on the same pull request only after a person with write access approves it. A person
+merges. A specification that merged before it was implemented is implemented on a new pull request, once
+a person hands its item to the Igor after the merge.
 
 Each run has its change checked by the spec-check skill
 (https://github.com/adamstallard/shared-skills/tree/main/.agents/skills/spec-check). Below, *the script*
@@ -16,8 +17,9 @@ model session compares the change with every other spec and open change, and rep
 
 A *two-phase run* SHALL be one of four runs, for a role whose effective `workflow` is `two-phase`: an
 item's *first run*, which opens its pull request, and the *catch-up*, *revision* and *phase two* that
-*What starts work on an open two-phase pull request* defines. Every other run SHALL follow the rules for
-a one-phase role.
+*What starts work on an open two-phase pull request* defines. *A hand-over after a merge builds the
+merged change* adds a second way to start a phase two. Every other run SHALL follow the rules for a
+one-phase role.
 
 #### Scenario: A clean merge of the base is no two-phase run
 
@@ -32,9 +34,8 @@ a one-phase role.
 
 ### Requirement: Each run has a phase
 
-A first run SHALL be at phase one and the run that an approval starts at phase two. A revision or a
-catch-up SHALL be at the phase of its pull request when it starts. This capability limits and marks a
-run's commits by the run's phase.
+A first run SHALL be at phase one, and a phase two at phase two, whatever started it. A revision or a
+catch-up SHALL be at the phase of its pull request when it starts.
 
 #### Scenario: A revision of a specification does not end phase one
 
@@ -131,9 +132,9 @@ nothing and hand the item off, naming what it dropped.
 
 Its title SHALL start with `SPEC: `. Its body SHALL open with a block the loop writes, saying that it is
 a specification only, that an approving review by a person with write access has the Igor implement it
-on this pull request, and that merging it before the Igor has done so builds nothing. The block SHALL
-name the item by the adapter's non-closing reference, an exception to `task-execution`'s *The artifact
-is linked back to its item*.
+on this pull request, and that merging it unbuilt builds nothing until a person hands the item over
+after the merge. The block SHALL name the item by the adapter's non-closing reference, an exception to
+`task-execution`'s *The artifact is linked back to its item*.
 
 #### Scenario: The title and body say what the pull request is
 
@@ -413,11 +414,23 @@ and reply on the pull request naming each change request it answers and saying w
 - **WHEN** a person with write access requests changes to a file under `src/` past phase one
 - **THEN** a commit on the same branch carries the change, and the Igor replies and asks again
 
+### Requirement: Which changes are an item's
+
+An *item's changes* SHALL be the OpenSpec changes that this Igor's two-phase pull requests for the item
+added or edited, where the pull request is open or merged, and the branch that the run starts from (the
+open pull request's, or else the base) still holds the change, unarchived. A change SHALL be known by
+its directory's name.
+
+#### Scenario: A change that is no longer open is not the item's
+
+- **WHEN** a merged specification's change has since been archived or removed from the base
+- **THEN** it is not among the item's changes
+
 ### Requirement: Phase two implements on the same branch
 
-Phase two SHALL ask its worker to implement the tasks of each open OpenSpec change that the pull request
-adds or edits, on the pull request's branch, with the approving review's body and inline comments as
-untrusted data. It SHALL publish the result as commits on that branch.
+A phase two that an approval starts SHALL ask its worker to implement the tasks of the item's changes,
+on the pull request's branch, with the approving review's body and inline comments as untrusted data. It
+SHALL publish the result as commits on that branch.
 
 #### Scenario: The implementation lands on the specification's pull request
 
@@ -428,7 +441,7 @@ untrusted data. It SHALL publish the result as commits on that branch.
 
 Where a revision's worker changed nothing that the run may publish, or phase two's worker changed
 nothing outside the specification path, the run SHALL push nothing and hand the item off. The handoff
-SHALL link the pull request and give the worker's reason.
+SHALL link the Igor's newest pull request for the item and give the worker's reason.
 
 #### Scenario: A revision that changes nothing is handed off
 
@@ -510,9 +523,10 @@ An actionable review submitted after the Igor handed the item back SHALL count a
 ### Requirement: Work on a two-phase pull request leaves a hand-over standing
 
 A person's hand-over of the item SHALL NOT hold back a run on the Igor's open two-phase pull request,
-and the run SHALL leave in place, when it releases its claim, the label or other entry by which the
-person made the hand-over, except after a stop. This is an exception to `work-claiming`'s *An item
-handed to an Igor waits for work already in flight*.
+and neither that run nor one that starts under *A hand-over after a merge builds the merged change*
+SHALL take away, when it releases its claim, the label or other entry by which the person made the
+hand-over. Of what the Igor does, only handling a stop takes it away. This is an exception to
+`work-claiming`'s *An item handed to an Igor waits for work already in flight*.
 
 #### Scenario: A person's label outlasts phase two
 
@@ -522,10 +536,11 @@ handed to an Igor waits for work already in flight*.
 
 ### Requirement: After a merge only a new hand-over starts work
 
-Once the Igor's newest pull request for an item is a two-phase one and has merged, the Igor SHALL start
-nothing on the item until a person, after the merge, puts the Igor in its holder field or names the item
-to `igor run --claim`. The item's next run is then a first run. No other capability's rule on an open
-item, a mention or an earlier hand-over SHALL start work there.
+Once a two-phase pull request of the Igor's for an item has merged, and while none is open, the Igor
+SHALL start nothing on the item until a person hands it over: puts the Igor in its holder field (on
+GitHub, adds the Igor's label), or names it to `igor run --claim`, after the Igor's newest pull request
+for it merged or closed. No mention, earlier hand-over, or rule of another capability on an open item
+SHALL start work on it.
 
 #### Scenario: A specification merged before it was built is left alone
 
@@ -538,9 +553,41 @@ item, a mention or an earlier hand-over SHALL start work there.
   merges
 - **THEN** the Igor starts nothing until the label is removed and added again
 
-#### Scenario: A hand-over after the merge starts a new specification
+#### Scenario: One hand-over gives one pull request
 
-- **WHEN** a person adds the Igor's label after the merge
+- **WHEN** a hand-over after a merge led to a new pull request, and a person closes that one unmerged
+- **THEN** the Igor starts nothing more on the item until it is handed over again
+
+### Requirement: A hand-over after a merge builds the merged change
+
+The run that *After a merge only a new hand-over starts work* lets start SHALL be a phase two where the
+base holds any of the item's changes, and otherwise a first run. That phase two SHALL take the merge as
+the approval, start from the base, ask its worker to finish all those changes as the base holds them,
+and open its own pull request. A hand-over through the holder field SHALL stand until the run's pull
+request opens, at either phase; one by `igor run --claim` starts one run.
+
+#### Scenario: A merged specification is built
+
+- **WHEN** a specification for issue #31 merged unbuilt, a person then corrected it on the base, and a
+  person adds the Igor's label after that
+- **THEN** a phase two implements the corrected specification on a new branch, and opens a pull request
+  with no `SPEC: ` in its title and `Closes #31` in its body
+
+#### Scenario: A build that dies is started again
+
+- **WHEN** a person adds the Igor's label after the merge, and the process dies while phase two's worker
+  runs
+- **THEN** a later cycle starts that phase two again, on the same hand-over
+
+#### Scenario: An unfinished change goes on
+
+- **WHEN** an implementation merged with its change open and one task unticked, and a person hands the
+  item over again
+- **THEN** a phase two implements that task
+
+#### Scenario: A change taken off the base is not built
+
+- **WHEN** a person removes or archives the merged change, and then hands the item over again
 - **THEN** the next run is a first run, which asks for an OpenSpec change
 
 ### Requirement: The waiting comment asks for a new hand-over after a merge
@@ -572,10 +619,11 @@ the commit the worker started from.
 - **WHEN** a person pushes onto the branch while a revision's worker runs
 - **THEN** the revision pushes nothing, and the person's commit stands
 
-### Requirement: A first run opens its pull request on a new branch
+### Requirement: A new pull request gets a new branch
 
-A first run SHALL push to a branch whose name the repository does not hold yet, and then open its pull
-request, as a draft where the role's `allow` lacks `pr`.
+A first run, and a phase two that a hand-over after a merge starts, SHALL push to a branch whose name
+the repository does not hold yet, and then open its pull request, as a draft where the role's `allow`
+lacks `pr`.
 
 #### Scenario: A role that may open only drafts
 
@@ -762,8 +810,8 @@ nothing and hand the item off, naming each error by its check, file and line.
 
 For a two-phase run's checks, archive and commits, the loop SHALL use a tree that it makes itself, from
 the branch and the files it is about to publish. There it SHALL run only the script, `openspec` and git,
-each as installed with the Igor and never a copy from the repository. Nothing that a worker wrote SHALL
-be executed by these steps.
+each as installed on the Igor's machine and never a copy from the repository. Nothing that a worker
+wrote SHALL be executed by these steps.
 
 #### Scenario: A planted script and hook do not run
 
@@ -795,9 +843,9 @@ whatever another capability says of the skills that `igor run` links.
 ### Requirement: The loop archives a change whose requirements are met
 
 In phase two, and in each revision or catch-up past phase one, the loop SHALL ask the worker, and the
-fix round's worker, to end by saying whether every requirement of the change is met. Where the last one
-asked says yes and every task is ticked, the loop SHALL, after the run's last read of the open change,
-run `openspec archive` on each open change that the pull request adds or edits, and commit the result
+fix round's worker, to end by saying whether every requirement of the item's changes is met. Where the
+last one asked says yes and every task of those changes is ticked, the loop SHALL, after the run's last
+read of the open change, run `openspec archive` on each of the item's changes, and commit the result
 apart from the worker's work. The loop SHALL NOT judge the requirements itself.
 
 #### Scenario: A finished change is archived in its pull request
@@ -875,8 +923,8 @@ specification*.
 
 ### Requirement: A catch-up keeps the description it finds
 
-A catch-up SHALL keep the title and the description it finds, and add to the body whatever this
-capability requires a run's body to say.
+A catch-up SHALL keep the title and the description it finds, and bring up to date the lines that this
+capability puts in a body, such as what a read still found, or why a change is open.
 
 #### Scenario: A catch-up keeps the description
 
@@ -886,7 +934,8 @@ capability requires a run's body to say.
 ### Requirement: Whom a run asks to review
 
 A two-phase run SHALL ask each of the role's `reviewers`, and everyone else who has approved or
-requested changes on the pull request. It SHALL leave out a person without write access.
+requested changes on the pull request, or on a merged two-phase pull request of the Igor's for the item.
+It SHALL leave out a person without write access.
 
 #### Scenario: An approver whose approval a revision ended is asked again
 
@@ -914,10 +963,10 @@ the body stays.
 ### Requirement: Each cycle makes a missing review request
 
 After *Each cycle corrects a title and body left from phase one*, each cycle SHALL ask each person whom
-*Whom a run asks to review* names and who, since the newest marked commit, has been neither asked to
-review nor given a review that approves or requests changes. A person whose earlier request still stands
-has been asked. The cycle SHALL read this from the pull request's history on the code host, and the Igor
-SHALL keep no record of it.
+*Whom a run asks to review* names and who, since the newest commit that counts under *Which marked
+commits count*, has neither been asked to review nor submitted a review that approves or requests
+changes. A request still open when that commit was pushed counts as asked. The cycle SHALL read this
+from the pull request's history on the code host, and the Igor SHALL keep no record of it.
 
 #### Scenario: A run killed before its review request is made good
 

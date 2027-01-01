@@ -11,12 +11,12 @@ an item from an artifact without closing the item when the artifact merges. On G
 - **WHEN** a pull request whose body refers to its GitHub issue only by the non-closing reference merges
 - **THEN** the issue stays open
 
-### Requirement: An Igor finds its own pull request by author and branch
+### Requirement: An Igor finds its own pull requests by author and branch
 
-For an item, the adapter SHALL report this Igor's own newest pull request, open, merged or closed: one
-that its App opened, in the item's repository, on a branch named as the Igor names its branches for that item. On
-GitHub that is `igor/<role>/<number>-` followed by anything. An open one SHALL count as work in flight,
-whatever else refers to the item.
+For an item, the adapter SHALL report this Igor's own pull requests, open, merged or closed, newest
+first: each one that its App opened, in the item's repository, on a branch named as the Igor names its
+branches for that item. On GitHub that is `igor/<role>/<number>-` followed by anything. An open one
+SHALL count as work in flight, whatever else refers to the item.
 
 #### Scenario: A retitled item's pull request still counts
 

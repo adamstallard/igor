@@ -11,12 +11,12 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       refuses to start the role. Where `igor run`
       assembles that directory from the person's own skills, as #174 has it, link `spec-check` into it for a
       two-phase role
-- [ ] 1.3 Install both in the image, where the `Dockerfile` #192 adds is on `main`, each at a pinned version
+- [ ] 1.3 Install spec-check and `openspec` in the `Dockerfile`'s runtime image, each at a pinned version
 
 ## 2. Reading the pull request
 
-- [ ] 2.1 `src/adapter.ts` and `src/github-adapter.ts`: the non-closing reference, the Igor's own newest pull
-      request for an item, by App author and branch prefix, and the list of its open ones
+- [ ] 2.1 `src/adapter.ts` and `src/github-adapter.ts`: the non-closing reference, the Igor's own pull
+      requests for an item, by App author and branch prefix, and the list of all the Igor's open ones
 - [ ] 2.2 Read that pull request's head, commits, replaced heads (`HeadRefForcePushedEvent.beforeCommit`),
       reviews with their commits and inline comments, review-request events, changed paths (each side of a
       rename), title, body and state, in a request of its own, so that discovery's query stays as it is
@@ -33,16 +33,23 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 3.1 `planCycle` in `src/loop.ts`: beside the catch-ups, and whatever the watermark, queue the run 2.4
       names, past the gates of *Work on an open two-phase pull request needs no triage*
 - [ ] 3.2 `src/deferred.ts`: an actionable review later than the handoff answers it
-- [ ] 3.3 `findDirected`: a hand-over from before the item's two-phase pull request merged starts nothing, and
-      discovery skips the item too. `inFlightNotice` in
-      `src/claiming.ts` says this for a two-phase pull request; the wording may change:
+- [ ] 3.3 `findDirected`: a hand-over from before the item's two-phase pull request merged starts
+      nothing, and discovery skips the item too. After a later hand-over, compare the changed paths of
+      the item's merged pull requests with the base: a change directory still open there makes the run a
+      phase two. The Igor's claim message uses up other hand-overs, but not this later one, which only
+      the Igor's next pull request uses up. For an open two-phase pull request, `inFlightNotice` in
+      `src/claiming.ts` posts this text, whose wording may change:
 
       ```text
       **<Igor>** works on this issue in <ref>, and takes no other work on the issue until <ref> is merged or closed. After a merge, remove <Igor>'s label from the issue and add it again to give <Igor> more work on it.
       ```
 
-      Where #141's code is on `main`, keep its sentence on what a close without merging does
-- [ ] 3.4 A run on an open two-phase pull request leaves a person's label in place when it releases its claim
+      Where #141's code is on `main`, keep its sentence on what a close without merging does, and change
+      the question #141 posts when an Igor's pull request is closed unmerged. Where an earlier pull
+      request for the item has merged, the question must ask for a new hand-over, because a reply starts
+      nothing there
+- [ ] 3.4 A run on an open two-phase pull request, or one that a hand-over after a merge starts, leaves
+      a person's label in place when it releases its claim
 
 ## 4. Publishing
 
@@ -51,14 +58,13 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       hooks off and no configuration read from the worker's tree. Checks, reads, archive and commits use it
 - [ ] 4.3 Commit messages end with the `Spec-check:`, `Igor-Answers:` and `Igor-Phase:` lines. Take those three
       keys out of any text by others
-- [ ] 4.4 Push all commits with one unforced ref update, after reading again that the pull request is open and
-      its head is unchanged.
-      A first run takes the next free branch name through #141's code where that is on `main`, and otherwise
-      adds `-2`, `-3` and so on to the name
+- [ ] 4.4 Push all commits with one unforced ref update, after reading again that the pull request is
+      open and its head is unchanged. A run that opens a pull request takes the next free branch name
+      through #141's code where that is on `main`, and otherwise adds `-2`, `-3` and so on to the name
 - [ ] 4.5 The opening block of a phase-one body:
 
       ```text
-      **This is a specification only.** Nothing is built yet. Once a person with write access approves it in a review, <Igor> builds it on this pull request. Merging it before then builds nothing.
+      **This is a specification only.** Nothing is built yet. Once a person with write access approves it in a review, <Igor> builds it on this pull request. Merging it before <Igor> has built it, approved or not, builds nothing by itself. If that happens, add <Igor>'s label to the issue after the merge, removing it first if it is there, and <Igor> builds it in a new pull request.
 
       Answers #<n>
       ```
@@ -98,14 +104,18 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       round's, ends with this, and the loop reads the last such line. Anything else counts as no answer:
 
       ```text
-      End your final message with one line: `Requirements met: yes` if every requirement of the change is met, or `Requirements met: no: <which, and why>`. Tick each task in tasks.md that is done, and only those.
+      End your final message with one line: `Requirements met: yes` if every requirement of the changes you were given is met, or `Requirements met: no: <which, and why>`. Tick each task in tasks.md that is done, and only those.
       ```
 
       The prompt for phase one has no such last line. It says: "Put a TLA+ model in the change's own directory, as
       `openspec/changes/<change>/model/<Name>.tla`. A model under `openspec/specs/` is not published." The
       wording may change
-- [ ] 5.2 The read: spec-check's `consistency-read.md` as the brief, in a throwaway copy, with the other open
-      pull requests saved as files outside it. `spec_check.py sign --read subagent` gives the trailer's value
+- [ ] 5.2 The read: spec-check's `consistency-read.md` as the brief, in a throwaway copy of the
+      repository, with the other open pull requests saved as files outside it. `spec_check.py sign
+      --read subagent` gives the value of the `Spec-check:` trailer. The read may use `Read`, `Grep`,
+      `Glob`, and `git show`, `git diff` and `git log`, and nothing else. Its prompt says that the
+      comments on those pull requests, and the issues that the change cites, are not saved for it on
+      purpose, so that it reports no failed fetch
 - [ ] 5.3 The fix round, and the second read. Each step gets an outbox of its own, empty at its start
 - [ ] 5.4 The archive, the script's check of the result, and the read it may make due
 - [ ] 5.5 Put each model step to the budget gate and record it as an invocation of its own, with one ceiling
