@@ -12,11 +12,10 @@
       accept, as 1.1 provides, so that GitHub's pattern stays in its adapter. GitHub's
       adapter is the only one there is, so it checks every role's value, whatever tracker the role's
       `sources` name, and even if the role has none: `igor run --claim` can still work a GitHub issue
-      with that role. Show
-      `operator` in `explainRole`, as
-      `(none)` where unset. Verify with a test of each scenario of *A role may name its operator* in
-      `test/role.test.ts`.
-- [ ] 1.3 Add this to `templates/org.yaml`, above `instructions`. The wording may not change:
+      with that role. Show `operator` in `explainRole`, as `(none)` where unset. Verify with a test
+      of each scenario of *A role may name its operator* in `test/role.test.ts`.
+- [ ] 1.3 Add this to `templates/org.yaml`, above `instructions`, word for word. Its wording was settled
+      in the review of this change:
 
       ```yaml
       # Who runs these Igors: one GitHub login, without the @. When an Igor stops because of a
