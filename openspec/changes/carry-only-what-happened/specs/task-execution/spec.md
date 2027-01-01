@@ -4,9 +4,9 @@
 
 The commit that execution publishes as a run's artifact SHALL hold an *entry*, which writes or
 removes one path, only where the worker edited, created or removed that path, or where
-execution's own merge of the base branch into the working tree changed it. An edit alone never
-justifies a removal: that commit SHALL remove a path only where the worker or execution's merge
-removed it. Here *the worker* means any model session the run starts in the working tree.
+execution's own merge of the base branch into the working tree changed it. That commit SHALL
+remove a path only where the worker or execution's merge removed it. Here *the
+worker* means any model session the run starts in the working tree.
 
 #### Scenario: A file the worker did not touch
 
@@ -62,10 +62,9 @@ whether a character such as `é` is stored composed or decomposed.
 
 - **WHEN** on macOS a worker removes a file and creates it again under the other Unicode
   normalisation form of its name
-- **THEN** the artifact keeps the held name: after this rename git reports the new name as an
-  untracked file, as it also does where nobody touched the file, so the rename is not carried.
-  This is an exception to the scenario *A rename is carried however git reports it* of *No
-  removal is lost to a read that reports two changed paths as one*
+- **THEN** the artifact keeps the held name and does not carry the rename. This is an
+  exception to two scenarios of other requirements: *A rename leaves no duplicate* and *A rename
+  is carried however git reports it*
 - **AND** any change to the file's content is carried under the held name
 
 #### Scenario: Two files whose names differ only in normalisation
@@ -82,8 +81,16 @@ whether a character such as `é` is stored composed or decomposed.
 The artifact SHALL hold an *untouched* file as the blob the starting index held for it. A file
 is untouched where the starting index held it with no conflict, and it is still a regular file
 whose bytes and executable bit on disk are as they were when that index was taken. This
-requirement is an exception to #137's *An artifact carries a changed path as the tree holds it*
+requirement is an exception to *An artifact carries a changed path as the tree holds it*
 and *A path git cannot store as the tree holds it is unreadable*.
+
+#### Scenario: The repository already normalises line endings
+
+- **WHEN** the commit a run starts from holds a `.gitattributes` line such as `* text` and a file
+  whose stored blob has CRLF line endings, the run makes no merge, and git reports that file as
+  modified though the worker did not change it
+- **THEN** the artifact carries no entry for the file
+- **AND** where the worker changed nothing else either, no artifact is published
 
 #### Scenario: A merge brings in an attribute that normalises line endings
 
@@ -122,6 +129,8 @@ and *A path git cannot store as the tree holds it is unreadable*.
 - **WHEN** the worker writes a line such as `* text` to `.gitattributes` and edits no other
   file, and git reports as modified a file whose stored blob holds CRLF line endings
 - **THEN** the artifact carries `.gitattributes`, and no entry for the other file
+- **AND** this holds where the worker also staged the other file, with `git add --renormalize` or
+  any other command, because staging a file does not edit it
 
 #### Scenario: The worker edits a file that git would normalise
 

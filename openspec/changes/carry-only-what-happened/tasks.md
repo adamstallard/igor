@@ -13,11 +13,8 @@
       reported name is a second name when the index entries saved by 5.2 do not hold it, but do
       hold another name that equals it once both are normalised (composed, with `é` as one
       character, or decomposed, with `e` and a combining accent), and `lstat` of the two names
-      gives one device and inode and a link count of 1. With a higher count the reported name
-      may be a hard link the worker made, so read it as any other added path. That can add an
-      untouched file under its second name until #175 lands, whose check stops a run on any
-      changed file with a higher count. Compare with the saved entries and not with the index
-      as it is now, because a worker's `git add` can put the second name in the index
+      gives one device and inode. Compare with the saved entries and not with the
+      index as it is now, because a worker's `git add` can put the second name in the index
 - [ ] 2.1a Before reading any content, take each second name that the index holds out of it
       with `git update-index --force-remove -z --stdin`, which leaves the file on disk alone.
       If the worker also took the held name out of the index, put the entry saved by 5.2 back
@@ -93,29 +90,33 @@
 ## 5. A file untouched on disk
 
 - [ ] 5.1 Build sections 2, 5 and 6 on the code of the change `carry-what-a-tree-holds`, which
-      the open pull request [#137](https://github.com/adamstallard/igor/pull/137) carries and
-      in which `changes()` stages each changed path. Build 5.2 before section 2, which reads
-      its record. Archive `carry-only-what-happened` after `carry-what-a-tree-holds`, since the
+      pull request [#137](https://github.com/adamstallard/igor/pull/137) carries and in which
+      `changes()` stages each changed path. Build 5.2 before section 2, because section 2 reads the
+      record that 5.2 saves. Archive `carry-only-what-happened` after `carry-what-a-tree-holds`,
+      since the
       third requirement of `carry-only-what-happened` is an exception to two requirements that
       `carry-what-a-tree-holds` adds
-- [ ] 5.2 Neither `main` nor `carry-what-a-tree-holds` keeps anything that says what a file
-      held on disk before the worker started, so add a record. In `src/execute.ts`, in every
-      run that reads `changes()`, make it once: after `merge()` where the run merges, and
-      before the run's first model session, if it starts one. A resolution whose merge has no
-      conflict starts none and still needs the record. Save in it a copy of every index entry:
-      name, mode, blob and stage
-- [ ] 5.2a For each regular file the index holds with no conflict, the record also keeps
-      whether the file on disk is executable, and the object id that `git hash-object
-      --no-filters` gives its bytes. The blob alone will not do, since it differs from the
-      bytes on disk wherever git converted the file at checkout
-- [ ] 5.3 In `changes()`, before any path is staged, take each path that status reports and
-      5.2a's record covers. A path is untouched where `lstat` finds a regular file there whose
-      executable bit and object id are the recorded ones. Never stage an untouched path, so git
-      is never asked to store a file it would refuse. Where the worker staged it, put the
-      recorded entry back in the index with `git update-index -z --index-info`, since two other
-      open pull requests, #153 and #175, specify publishing the tree that the index holds. The
-      artifact gets no entry for an untouched path where HEAD holds the recorded blob and mode,
-      and otherwise an entry with the recorded blob and mode
+- [ ] 5.2 Widen one record rather than add a second. Task 3.1d of `carry-what-a-tree-holds`
+      saves, before the worker starts and once any merge is made, the index entry and the
+      object id of the bytes on disk of each file whose attributes name a filter. Save them for
+      every file instead: for each index entry its name, mode, blob and stage, and for each
+      regular file the index holds with no conflict, the id of its bytes and whether it is
+      executable. A resolution whose merge has no conflict starts no model session and still
+      needs the record. Task 3.1d's check of a filtered file then reads this record
+- [ ] 5.2a Compute the id of a file's content in the Igor's own process, in place of `git
+      hash-object --no-filters`, and open the file by its name as git wrote it, undecoded. That
+      command's `--stdin-paths` splits names on newlines, so one tracked file with a newline in its name would fail every run. The blob
+      the index holds cannot stand in for the id, since it differs from the bytes on disk
+      wherever git converted the file at checkout
+- [ ] 5.3 In `changes()`, before any path is staged, take each path that status reports and the
+      record covers. A path is untouched where `lstat` finds a regular file there whose bytes
+      and executable bit are the recorded ones. Handle an untouched path with the code that task
+      3.1d of `carry-what-a-tree-holds` adds for a filtered file the worker left alone: never
+      stage the path, and put its saved entry back in the index with `git update-index -z
+      --index-info`, even where the worker staged it. The artifact gets no entry for the path
+      where HEAD holds the recorded blob and mode, and otherwise an entry with the recorded blob
+      and mode. For a filtered file whose executable bit alone changed, that task's own rule
+      stands: saved blob, new mode
 
 ## 6. Tests of section 5
 
@@ -144,15 +145,20 @@
 - [ ] 6.5a A test of a resolution whose merge brings in `* text` and leaves no conflict, so
       that no model session starts: the artifact carries no entry for a file with CRLF line
       endings that the merge did not change
+- [ ] 6.5b Two tests of a run with no merge, in a repository whose HEAD holds `* text` and a file
+      whose stored blob has CRLF line endings. Git reports that file as modified straight after
+      the checkout. A worker that changes nothing: nothing is published. One that edits
+      another file: the artifact carries the edited file alone
 - [ ] 6.6 A test of a resolution whose merge brings in `* text` and the base branch's change to
       a file whose blob holds CRLF line endings, with no conflict in it. The worker leaves the
       file alone and the test sets its modification time: the artifact's entry for the file
       holds the base branch's blob
 - [ ] 6.6a A test of a resolution whose merge brings in, without a conflict, a file with
-      attribute `working-tree-encoding=UTF-16` and no byte order mark, and whose worker leaves
-      the file alone: the artifact's entry for it holds the base branch's blob, in one run that
-      holds its claim on the item and in another that lost it, since each publishes by its own
-      path in the code
+      attribute `working-tree-encoding=UTF-16`, whose blob is UTF-16 with a letter outside ASCII
+      and no byte order mark, and whose worker leaves the file alone. The test sets the file's
+      modification time, which makes git read the file again and so refuse it. The artifact's
+      entry for the file holds the base branch's blob. Run it twice, with the claim on the item
+      held and with the claim lost, since a run that lost its claim still offers its work
 - [ ] 6.7 A test of a run whose worker only makes a file executable: the artifact carries the
       file as executable. Another whose worker replaces a file with a symbolic link to a file
       of the same bytes: the artifact carries the link

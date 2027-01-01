@@ -1,9 +1,15 @@
+# The artifact carries only what happened
+
+Builds on: carry-what-a-tree-holds (adamstallard/igor#137)
+
 ## Why
 
 On darwin, git can report a tracked file as a new file, under the other Unicode normalisation
 form of its name. If the worker never touched the file, the artifact the Igor publishes adds a
-file nobody added. If the worker edited it, the artifact carries the file twice. Neither the
-Igor's code nor the code host refuses either artifact.
+file nobody added. If the worker edited it, the artifact carries the file twice. On every
+platform, where a `.gitattributes` line such as `* text` covers a file stored with CRLF line
+endings, git can report that file as modified though nobody touched it, and staging it rewrites
+every line. Nothing refuses such an artifact.
 
 ## What Changes
 
@@ -14,7 +20,7 @@ Igor's code nor the code host refuses either artifact.
   it reports the indexed name too, is written at most once in that commit, under the name the
   index held after any merge and before the worker started; (3) a file that the worker left
   alone keeps the blob git's index held for it after any merge and before the worker started,
-  even where git would store it with other line endings, as after a new `.gitattributes` line,
-  or refuse to store it. The third is an exception to two requirements that another OpenSpec
-  change, `carry-what-a-tree-holds` (pull request #137), adds: *An artifact carries a changed
-  path as the tree holds it* and *A path git cannot store as the tree holds it is unreadable*.
+  even where git would refuse to store the file, or would store it with other line endings. The
+  third is an exception to two requirements of
+  `carry-what-a-tree-holds`: *An artifact carries a changed path as the tree holds it* and *A
+  path git cannot store as the tree holds it is unreadable*.
