@@ -6,6 +6,7 @@ import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
 import { COUNTED_NOT_GRADED } from './conditions.js'
 import { printable } from './printable.js'
+import { unknownRoleLines } from './seat-file.js'
 import type { Config } from './config.js'
 
 export const ROLES_DIR = 'roles'
@@ -569,12 +570,18 @@ function checkSeat({ role }: ResolvedRole, budget: OrgBudget): void {
   const { seat } = role
   const lent = (budget.unused ?? []).filter((s) => s.roles.includes(role.name) && (seat === undefined || s.id === seat))
   if (seats.length + faults.length + unread.length > 0) return
+  // A misspelt name in a seat file can be why no seat serves the role.
+  const misspelt = [...budget.seats, ...(budget.unused ?? []), ...budget.faults]
+    .filter((s) => seat === undefined || s.id === seat)
+    .flatMap(unknownRoleLines)
+    .map((line) => ` ${line}`)
+    .join('')
   if (seat !== undefined && lent.length === 0) {
     const declared = [...budget.seats, ...(budget.unused ?? [])].map((s) => s.id).sort()
     throw new RoleError(
       declared.includes(seat)
         ? `role "${role.name}" names seat "${seat}", and seats/${seat}.yaml does not list it. ` +
-            "The seat's holder lists the roles it serves in that file."
+            `The seat's holder lists the roles it serves in that file.${misspelt}`
         : `role "${role.name}" names seat "${seat}", which has no seat file. Seats: ${declared.join(', ') || '(none)'}`,
     )
   }
@@ -587,7 +594,7 @@ function checkSeat({ role }: ResolvedRole, budget: OrgBudget): void {
   }
   throw new RoleError(
     `role "${role.name}" is served by no seat. A seat serves a role when its file under seats/ lists the role in ` +
-      '`roles`. With no lender, declare one from your own token: docs/deployment.md, "Declaring a seat by hand".',
+      `\`roles\`. With no lender, declare one from your own token: docs/deployment.md, "Declaring a seat by hand".${misspelt}`,
   )
 }
 

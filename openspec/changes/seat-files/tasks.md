@@ -41,8 +41,15 @@ contradicts it, and then `design.md` records the measurement.
       seats/<file>: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit
       seats/<id>.yaml: `reserve` is <given>. It must be a number from 0 to 1: how much of each usage window Igors try to leave for the seat's holder
       seats/<id>.yaml: `roles` is required: the list of roles this seat serves, which may be empty
-      seats/<id>.yaml lists role "<role>", which has no file under roles/. The roles that have one: <names>
       seats/<id>.yaml lists "<role>", the org base, which is not a role a seat serves. Roles: <names>
+      ```
+
+      A file is not refused for listing a name with no role file. That name is shown by the
+      configuration's validation, by `igor budget`, and in the refusal of a role that no seat file
+      lists, worded so:
+
+      ```
+      seats/<id>.yaml lists role "<name>", which has no file under roles/, so the seat serves no role by that name.
       ```
 
 - [x] 2.2a A seat file that a refusal of 2.2 or 3.2 names, or whose YAML does not parse, is
@@ -62,9 +69,9 @@ contradicts it, and then `design.md` records the measurement.
       A file under seats/ has a name that is not a seat id, so it declares no seat. `igor doctor` names it.
       ```
 
-      A malformed file whose `roles` reads as a list of known roles serves them, ineligibly. A
-      file whose `roles` is not such a list, as when it names one unknown role beside known ones, or
-      whose name is not a seat id, may be meant for any role.
+      Where a malformed file's `roles` is still valid, its seat counts as serving those roles, but none may
+      draw on it. A file whose
+      `roles` is not valid, or whose name is not a seat id, may be meant for any role.
       So as long as one is present, a role that no seat file is known to list is not refused at
       load, and hands off naming the open conditions. A role whose `seat:` names a malformed file's
       seat is not refused. Each process keeps in memory whether its last lore read found each
@@ -86,8 +93,8 @@ contradicts it, and then `design.md` records the measurement.
       working
 - [x] 2.5 Tests: each scenario of *A seat is a
       file under `seats/`, and its filename is its id*, *A malformed seat file takes only its own
-      seat out*, *A malformed seat file's condition quotes nothing from it*, *A malformed file
-      whose roles are all known still serves them*, *A role a malformed
+      seat out*, *A malformed seat file's condition quotes nothing from it*, *A malformed file's
+      valid `roles` keeps its roles handing off*, *A role a malformed
       seat file may serve hands off*, *A seat file accepts only `owner`,
       `reserve`, `roles` and a token key* and *A seat file's `roles` lists role files other than
       the org base*; no `seats/` refuses each role at load (4.1's third refusal);
@@ -568,12 +575,12 @@ Adds to the `igor doctor` command that `check-a-lore-repository` (#113) builds. 
       ```
 - [ ] 8.3a `igor doctor` as #113 builds it reports the one failure at which the configuration's
       validation stops, and nothing where the validation passes. Have it also print, where the
-      configuration loads, every fault the validation found in a file under `seats/`: 8.3's finding, and
-      each refusal that makes a seat file malformed and takes only that seat out (2.2a). `configFindings`
-      already returns them all. The first
-      line below is for a malformed file. The second replaces it, and the refusal's text, for a file
-      whose name is not a seat id. Both may be reworded, but must name the file, the fault, the
-      remedy and who makes it:
+      configuration loads, every fault the validation found in a file under `seats/`: 8.3's finding, the
+      refusal of each malformed seat file (2.2a), and 2.2's line for each listed name with no role file.
+      `configFindings` already returns them all. Print 8.3's finding in its own words. Print the
+      first line below for a malformed file. Print that line for a listed name with no role file too, with
+      2.2's line in the place of `<the refusal's text>`. Print only the second line for a file whose name is not a seat id. Both may be reworded, but must name the
+      file, the fault, the remedy and who makes it:
 
       ```
       <the refusal's text>. The seat's holder, or the operator, corrects the file in a pull request.

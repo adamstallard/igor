@@ -537,7 +537,7 @@ checkout needed.
 | symptom | cause |
 |---|---|
 | `seat "x" reads its token from IGOR_SEAT_X, which is not set` | the variable is missing from `/etc/igor/env`. Add it there and restart Igor. Until then, Igor chooses this seat only where no seat with a token can take work, and the run then fails, because no other token takes its place |
-| `role "x" is served by no seat …` | no file under `seats/` lists the role in `roles`. Add the role to a seat's file, or [declare a seat by hand](#declaring-a-seat-by-hand) |
+| `role "x" is served by no seat …` | no file under `seats/` lists the role in `roles`. Where a seat file lists a name that has no role file, the message shows it, since it may be this role misspelt. Correct the name, add the role to a seat's file, or [declare a seat by hand](#declaring-a-seat-by-hand) |
 | `role "x" is served by no seat this igor serve can use …` | every seat that lists the role is lent, and this `igor serve` uses no lent seat. [Declare one by hand](#declaring-a-seat-by-hand) |
 | `role "x" names seat "y", which has no seat file` | the role's `seat:` is misspelt, or `seats/y.yaml` is missing |
 | `role "x" names seat "y", and seats/y.yaml does not list it` | the seat's holder adds the role to `roles` in that file, or you remove `seat:` from the role |

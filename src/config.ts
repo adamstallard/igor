@@ -7,7 +7,7 @@ import { BudgetError, localBudget, type OrgBudget } from './budget.js'
 import { CONDITION_DEFAULTS, COUNTED_NOT_GRADED, type ConditionSettings } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { listRoles, ORG_ROLE } from './role.js'
-import { readSeatFiles } from './seat-file.js'
+import { readSeatFiles, unknownRoleLines } from './seat-file.js'
 
 export const DEFAULT_CONFIG_FILENAME = 'igor.config.yaml'
 export const EXAMPLE_CONFIG_FILENAME = 'igor.config.example.yaml'
@@ -104,13 +104,14 @@ function parseSeatKey(raw: unknown, configDir: string, destination: string): str
 }
 
 /**
- * What is wrong with the configuration without failing it: each malformed seat file, and each seat
- * whose token is encrypted where no key is named to decrypt it.
+ * What is wrong with the configuration without failing it: each malformed seat file, each listed
+ * role with no role file, and each seat whose token is encrypted where no key is named to decrypt it.
  */
 export function configFindings(config: Config): string[] {
   const { seats, faults } = config.budget
   return [
     ...faults.map((f) => f.refusal),
+    ...[...seats, ...faults].flatMap(unknownRoleLines),
     ...(config.seatKey === undefined
       ? seats
           .filter((s) => s.encryptedToken !== undefined)

@@ -254,6 +254,25 @@ make exceptions.
   set
 - **THEN** `docs` is not refused at load
 
+### Requirement: A refused role's message shows unknown names in seat files
+
+Where a role that names no seat is refused at load because no seat file lists it, the refusal SHALL also
+show every listed name that has no role file, each with the seat file that lists it. Where a role
+names a seat and is refused because that seat's file does not list the role, the refusal SHALL show such
+names from that file alone. One of them may be the role, mistyped.
+
+#### Scenario: A refusal shows the mistyped name that caused it
+
+- **WHEN** the only seat file, `seats/bob.yaml`, lists `frontnd`, which has no role file, and the role
+  `frontend` exists
+- **THEN** `frontend` is refused at load, and the refusal says that `seats/bob.yaml` lists `frontnd`
+
+#### Scenario: A role that names a seat is shown that seat's unknown names alone
+
+- **WHEN** `ops` names `seat: bob`, `seats/bob.yaml` lists only `opps`, `seats/adam.yaml` lists only
+  `docz`, and neither `opps` nor `docz` has a role file
+- **THEN** `ops` is refused at load, and the refusal shows `opps` with `seats/bob.yaml`, and not `docz`
+
 ### Requirement: A role draws on the seat with the most headroom
 
 Among the seats that serve a role and on which every other rule lets it spend now, the gate SHALL
@@ -847,9 +866,11 @@ one whose file names `encrypted_token`: a person's subscription, lent to the tea
 
 ### Requirement: A seat file's `roles` lists role files other than the org base
 
-`roles` SHALL be a list of strings, each naming a role file under `roles/` other than the org base, the role others extend.
-A name with no role file SHALL be refused, naming the seat file, the name and the roles that exist.
-The list MAY be empty: a seat that serves nothing, which a holder may want while they decide.
+`roles` SHALL be a list of role names, and SHALL NOT include the org base, the role others extend. The
+seat SHALL serve each listed role that has a file under `roles/`. A listed name that has none SHALL
+NOT make the seat file malformed. `igor budget` and the configuration's validation SHALL show that
+name with the seat file. The list MAY be empty: a seat that serves nothing, which a holder may want
+while they decide.
 
 #### Scenario: A seat file without roles is refused
 
@@ -861,10 +882,18 @@ The list MAY be empty: a seat that serves nothing, which a holder may want while
 - **WHEN** a seat file declares `roles: generalist`
 - **THEN** it is refused, naming the file and saying `roles` is a list of role names
 
-#### Scenario: A role nobody defined is refused
+#### Scenario: A seat serves its other roles where one listed name has no role file
 
-- **WHEN** a seat file lists a role that has no file under `roles/`
-- **THEN** it is refused, naming the seat file, the role, and the roles that exist
+- **WHEN** `seats/bob.yaml` lists `generalist` and `frontnd`, and `roles/` holds `generalist.yaml` and no
+  `frontnd.yaml`
+- **THEN** `generalist` draws on `bob`, and the condition for a malformed file, `seat:bob:file`, does
+  not open
+- **AND** `igor budget` shows that `seats/bob.yaml` lists `frontnd`, which has no role file
+
+#### Scenario: A role whose file comes back is served again
+
+- **WHEN** `seats/bob.yaml` lists `docs`, `roles/docs.yaml` has been deleted, and a later commit adds it back
+- **THEN** `docs` draws on `bob` once the configuration is next loaded, with `seats/bob.yaml` unchanged
 
 #### Scenario: The org base is not a role a seat can serve
 
@@ -910,23 +939,23 @@ SHALL say that a token pasted there must be revoked.
 
 ### Requirement: A refusal prints no Claude token and no control character from a seat file
 
-As an exception to every rule that a seat file's refusal names a value, the refusal SHALL hide any
-text in the value that begins `sk-ant-`, as a `claude setup-token` token does, and say to revoke
-that text if it is a token. It SHALL show control characters as escapes, so that no value can forge
-a line of output.
+Wherever Igor prints a value from a seat file, in the file's refusal or as a listed name with no role
+file, it SHALL hide everything in the value from `sk-ant-`, which begins every `claude setup-token` token,
+to the next quote or backtick, and say to revoke the hidden text if it is a token. It SHALL show control characters as escapes, so that no
+value can forge a line of output. This is an exception to every rule that the value is shown.
 
 #### Scenario: A token pasted as a role is not printed
 
 - **WHEN** `seats/bob.yaml` lists a token among its `roles`, and the operator runs `igor budget`
-- **THEN** the refusal names the file and says to revoke the hidden text if it is a token, and the
-  token is not printed
+- **THEN** the line that shows the pasted text as an unknown role gives the file, hides the text, and says
+  to revoke it if it is a token
 
 #### Scenario: Control characters in a role's name are shown as escapes
 
 - **WHEN** `seats/bob.yaml` lists a role whose name holds a newline and a terminal escape, and no
   role file has that name
-- **THEN** the refusal is one line, with both characters written out, the newline as `\u000a` for
-  example
+- **THEN** `igor budget` shows the name on one line, with both characters written out, the newline as
+  `\u000a` for example
 
 ### Requirement: A malformed seat file's condition quotes nothing from it
 
@@ -948,11 +977,12 @@ value, SHALL be reported by the configuration's validation and shown by `igor bu
 - **THEN** `igor budget` shows the refusal naming the key `reserv`
 - **AND** the report of `seat:bob:file` does not contain `reserv`
 
-### Requirement: A malformed file whose roles are all known still serves them
+### Requirement: A malformed file's valid `roles` keeps its roles handing off
 
-Where every entry of a malformed file's `roles` is a known role, its seat SHALL still count as
-serving those roles, though ineligible. A role with no other eligible seat SHALL then not be refused
-at load, and SHALL hand off any item it holds rather than stop.
+Where a malformed file's `roles` is itself valid, by *A seat file's `roles` lists role files other than
+the org base*, its seat SHALL still count as serving those roles, though no role may draw on it. Such a role
+SHALL NOT be refused at load. Where it has no eligible seat, it SHALL hand off any item it holds rather
+than stop.
 
 #### Scenario: A role whose only seat file is malformed hands off
 
@@ -963,9 +993,8 @@ at load, and SHALL hand off any item it holds rather than stop.
 
 ### Requirement: A role a malformed seat file may serve hands off
 
-A malformed file whose `roles` cannot be read or has an unknown entry, or whose name is not a seat
-id, may be meant for any role. While one is present, a role that only such files list, or that no seat file
-lists, SHALL NOT be refused at load for want of a seat, and SHALL hand off any item it holds, naming
+A malformed file whose `roles` cannot be read or is not valid, or whose name is not a seat id, may be
+meant for any role. While one is present, a role that no other seat file lists SHALL NOT be refused at load for want of a seat, and SHALL hand off any item it holds, naming
 each such file's open condition.
 
 #### Scenario: A seat file that does not parse leaves unlisted roles handing off
@@ -973,13 +1002,6 @@ each such file's open condition.
 - **WHEN** `seats/bob.yaml` is not valid YAML, and no other seat file lists `generalist`
 - **THEN** `generalist` is not refused at load, and hands off any item it holds naming
   `seat:bob:file`
-
-#### Scenario: One unknown role in a seat file gets no role refused
-
-- **WHEN** the roles that exist are `generalist` and `frontend`, the only seat file, `seats/bob.yaml`,
-  lists `generalist` and `frontnd`, and `frontnd` is thus an unknown role
-- **THEN** neither `generalist` nor `frontend` is refused at load, and each hands off any item it
-  holds naming `seat:bob:file`
 
 ### Requirement: A role naming a malformed file's seat is not refused
 
@@ -1375,8 +1397,7 @@ state the one that *A reading with no resolved reset holds the whole reserve* gi
 The two hours of a seat shut in both windows cannot be compared where either is unknown or cannot be
 placed on a clock. A handoff SHALL then state the week's hour, marked approximate, which is early by
 at most one session's length. Where the week's hour is the unknown one, it SHALL state no hour for
-the seat, since the session's may come days before the week's. Stating none is an exception to
-#143's scenario *An unstated return still hedges the hour*, which marks an hour approximate.
+the seat, since the session's may come days before the week's.
 
 #### Scenario: No hour is stated where only the session's is known
 

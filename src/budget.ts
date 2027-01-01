@@ -6,7 +6,7 @@ import {
 } from './conditions.js'
 import { resolveRecentReset } from './reset.js'
 import { printable } from './printable.js'
-import { isLogin, type SeatFault, type SeatFile } from './seat-file.js'
+import { isLogin, unknownRoleLines, type SeatFault, type SeatFile } from './seat-file.js'
 import { RUN_TOKEN, runSeatId } from './seat-token.js'
 
 /**
@@ -1681,10 +1681,10 @@ export function renderBudget(
   }
   // A file whose name is not valid as a seat id gets no row here. The report has already printed
   // its refusal.
-  const listing = [...readings.map((r) => r.seat), ...faults, ...unused].flatMap(({ id, roles: listed }) => {
+  const listing = [...readings.map((r) => r.seat), ...faults, ...unused].flatMap(({ id, roles: listed, unknownRoles }) => {
     if (id === undefined) return []
-    const said = listed === undefined ? 'not known: see its line above' : listed.join(', ') || 'none'
-    return [`${id.padEnd(WIDTH.seat)} ${said}`]
+    const said = listed === undefined ? 'not known: see its line above' : printable(listed.join(', ')) || 'none'
+    return [`${id.padEnd(WIDTH.seat)} ${said}`, ...unknownRoleLines({ id, unknownRoles }).map((line) => `${''.padEnd(WIDTH.seat)} ${line}`)]
   })
   if (listing.length > 0) lines.push(`${'seat'.padEnd(WIDTH.seat)} roles its file lists`, ...listing)
   return `${lines.join('\n')}\n`

@@ -215,7 +215,7 @@ scrutiny, since lending is meant to be easy.
 ### A malformed seat file takes only its own seat out
 
 A seat file is malformed where it names no token, has an `id` field, an unknown key or a reserve
-outside 0 to 1, lists a role that has no file, or does not parse as YAML. Its seat is under the
+outside 0 to 1, lists the org base (`org.yaml`, the role others extend) in `roles`, or does not parse as YAML. Its seat is under the
 condition `seat:<id>:file`, which is *read-cleared*: a later lore read clears it. The configuration
 loads, so roles with other seats keep working. Refusing the whole configuration would, for one file,
 stop every role at start, and under `lore-pull` (#208) refuse the whole pull.
@@ -233,10 +233,18 @@ goes only where the operator reads: the configuration's validation, `igor doctor
 **A file whose name is not a seat id names no seat.** Every such file shares one condition,
 `seats:filename`, whose report names none of them. Its `roles` are not read.
 
-**Roles a malformed file serves hand off rather than stop.** Where its `roles` still reads as a list
-of known roles, those roles have a seat, an ineligible one. Where it does not, as when one name in
-it is a typo, or where the file's name is not a seat id, Igor cannot tell every role the file was
-meant to serve. So while such a file is present, a role that no other seat file lists is not refused
+**A seat keeps serving its other roles where its file lists a name with no role file.** The name may be
+a typo, or a role whose file was deleted. Once a role file with that name exists, the seat serves that
+role too, with no edit to the seat file. *Rejected:* calling such a file malformed.
+Deleting or renaming one role's file would then take every seat that lists the role away from all its
+other roles. No holder would be told, because the notice workflow speaks up only for a pull request that
+changes a seat file. The cost of this choice is that a typo is easy to miss, since the seat stays in
+use: only `igor budget`, `igor doctor` and the refusal of a role for want of a seat show the name.
+
+**A role whose only seat file is malformed hands off rather than stops.** Where the file's `roles` is
+still valid, the roles in it have a seat, though none may draw on it. Where the file's
+`roles` is not valid, or where the file's name is not a seat
+id, Igor cannot tell which roles the file was meant to serve. So while such a file is present, a role that no other seat file lists is not refused
 at load for want of a seat. It hands off naming the open conditions on malformed seat files
 (proposal, decision 72).
 

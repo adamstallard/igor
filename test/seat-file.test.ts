@@ -4,7 +4,7 @@ import { generateX25519Identity } from 'age-encryption'
 import { describe, expect, it } from 'vitest'
 import {
   decryptSeatToken, encryptSeatToken, identitiesIn, isFault, isLogin, parseSeatFile, readSeatFiles, recipientOf,
-  SeatFileError, tokenVariable, type SeatFault, type SeatFile,
+  SeatFileError, tokenVariable, unknownRoleLines, type SeatFault, type SeatFile,
 } from '../src/seat-file.js'
 import { tempDir } from './tmp.js'
 
@@ -111,16 +111,14 @@ describe('a seat file is refused, naming what is wrong', () => {
     expect(refusal('bob.yaml', `token_env: IGOR_SEAT_BOB\n${line}`)).toBe('seats/bob.yaml: `roles` must be a list of role names')
   })
 
-  // @scenario seat-budget: A role nobody defined is refused
-  it('refuses a role with no file, naming those that have one', () => {
-    expect(refusal('bob.yaml', 'roles: [generalist, backend]\ntoken_env: IGOR_SEAT_BOB')).toBe(
-      'seats/bob.yaml lists role "backend", which has no file under roles/. The roles that have one: frontend, generalist',
-    )
+  it('keeps a seat whose file lists names no role has, apart from the roles it serves', () => {
+    expect(seat('bob.yaml', 'roles: [generalist, backend]\ntoken_env: IGOR_SEAT_BOB')).toEqual({
+      id: 'bob', reserve: 0, roles: ['generalist'], unknownRoles: ['backend'], tokenEnv: 'IGOR_SEAT_BOB',
+    })
+    expect(seat('bob.yaml', 'roles: [backend]\ntoken_env: IGOR_SEAT_BOB').roles).toEqual([])
   })
 
   it.each([
-    // @scenario seat-budget: Control characters in a role's name are shown as escapes
-    ['a role', 'bob.yaml', String.raw`roles: ["z\e[31m\nadam"]`],
     ['a key', 'bob.yaml', bob(String.raw`"z\e[31m\nadam": 1`)],
     ['a filename', 'z\u001b[31m\nadam.yaml', bob('')],
   ])('escapes the control characters of %s it quotes, which could forge a line of a report', (_what, name, text) => {
@@ -131,8 +129,6 @@ describe('a seat file is refused, naming what is wrong', () => {
 
   // A token from `claude setup-token` begins `sk-ant-`, and a person can paste one in the wrong place.
   it.each([
-    ['a role', 'bob.yaml', 'roles: [generalist, sk-ant-oat01-SECRET]', 'seats/bob.yaml lists role "[hidden: '],
-    ['a wrapped role', 'bob.yaml', String.raw`roles: ["sk-ant-oat01-ab\n cd SECRET"]`, 'seats/bob.yaml lists role "[hidden: '],
     ['a key', 'bob.yaml', bob('sk-ant-oat01-SECRET: 1'), 'seats/bob.yaml names "[hidden: '],
     ['a reserve', 'bob.yaml', bob('reserve: sk-ant-oat01-SECRET'), 'seats/bob.yaml: `reserve` is "[hidden: '],
     ['a filename', 'sk-ant-oat01-SECRET.yaml', bob('reserv: 1'), 'seats/[hidden: '],
@@ -142,6 +138,29 @@ describe('a seat file is refused, naming what is wrong', () => {
     expect(said).toContain('revoke it at Anthropic')
     expect(`${file}${said}`).not.toMatch(/SECRET|sk-ant/)
   })
+
+  // @scenario seat-budget: Control characters in a role's name are shown as escapes
+  it('escapes the control characters of a listed name no role has', () => {
+    const lines = unknownRoleLines(seat('bob.yaml', String.raw`{roles: ["z\e[31m\nadam"], token_env: IGOR_SEAT_BOB}`))
+    expect(lines).toEqual([expect.stringContaining(String.raw`z\u001b[31m\u000aadam`)])
+    expect(lines.join('')).not.toMatch(/\p{Cc}/u)
+  })
+
+  it.each(['sk-ant-oat01-SECRET', String.raw`"sk-ant-oat01-ab\n cd SECRET"`])('hides a token pasted as a role, and says to revoke it: %s', (given) => {
+    const [line, ...rest] = unknownRoleLines(seat('bob.yaml', `roles: [generalist, ${given}]\ntoken_env: IGOR_SEAT_BOB`))
+    expect(rest).toEqual([])
+    expect(line).toMatch(/^seats\/bob\.yaml lists role "\[hidden: .*revoke it at Anthropic/)
+    expect(line).not.toMatch(/SECRET|sk-ant/)
+  })
+
+  it.each(['[sk-ant-oat01-SECRET, org]', '[org, sk-ant-oat01-SECRET]', '[sk-ant-oat01-SECRET, 1]', 'sk-ant-oat01-SECRET'])(
+    'says to revoke a token pasted in a `roles` that is refused: %s',
+    (roles) => {
+      const said = refusal('bob.yaml', `roles: ${roles}\ntoken_env: IGOR_SEAT_BOB`)
+      expect(said).toContain('revoke it at Anthropic')
+      expect(said).not.toMatch(/SECRET|sk-ant/)
+    },
+  )
 
   it('escapes the control characters of the name of a file that holds a plain token', () => {
     expect(() => read('z\nadam.yaml', 'encrypted_token: sk-ant-x')).toThrow(String.raw`seats/z\u000aadam.yaml: encrypted_token`)
@@ -179,10 +198,12 @@ describe('a seat file is refused, naming what is wrong', () => {
     expect(refusal('bob.yaml', bob('reserve: &a [*a]'))).toMatch(/^seats\/bob\.yaml: `reserve` is .*It must be a number/)
   })
 
-  it('keeps the roles of a malformed file only where every one is known', () => {
+  it('keeps the roles of a malformed file unless its `roles` is itself at fault', () => {
     expect(fault('bob.yaml', bob('reserv: 1')).roles).toEqual(['generalist'])
-    expect(fault('bob.yaml', 'roles: [generalist, backend]\ntoken_env: IGOR_SEAT_BOB')).not.toHaveProperty('roles')
-    expect(fault('bob.yaml', 'roles: generalist\ntoken_env: IGOR_SEAT_BOB')).not.toHaveProperty('roles')
+    expect(fault('bob.yaml', 'roles: [generalist, backend]\nreserv: 1')).toMatchObject({ roles: ['generalist'], unknownRoles: ['backend'] })
+    for (const roles of ['generalist', '[generalist, 1]', '[generalist, org]']) {
+      expect(fault('bob.yaml', `roles: ${roles}\ntoken_env: IGOR_SEAT_BOB`)).not.toHaveProperty('roles')
+    }
   })
 })
 

@@ -42,7 +42,7 @@ The specs of the changes named above archive before this one's. The code of #175
 8. **Smaller choices, as `design.md` proposed them**: the
    ciphertext is base64 on one line, made with the `age-encryption` package, so a lender needs no
    `age` binary; a seat id is lowercase letters, digits and hyphens; `roles` is required and may be
-   empty; a role name with no role file is refused; the config key is `seatKey`; a role's own
+   empty; where a seat file lists a name with no role file, the seat serves the other roles listed; the config key is `seatKey`; a role's own
    `reserve` key, which #143 adds, stays on the role; `work-triage` says "the seats serving a role"
    in place of "pool".
 9. **No code handles a configuration written before seat files**: no migration,

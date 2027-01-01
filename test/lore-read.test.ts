@@ -590,8 +590,6 @@ describe('a role with no seat to draw on', () => {
     ['its only seat file is malformed', { 'bob.yaml': 'roles: [generalist]\nreserv: 1\n' }, { name: 'generalist' }, ['seat:bob:file']],
     // @scenario seat-budget: A seat file that does not parse leaves unlisted roles handing off
     ['a file that may list it does not parse', { 'bob.yaml': 'roles: [generalist\n' }, { name: 'generalist' }, ['seat:bob:file']],
-    // @scenario seat-budget: One unknown role in a seat file gets no role refused
-    ['a file lists it beside an unknown role', { 'bob.yaml': 'roles: [generalist, frontnd]\ntoken_env: IGOR_SEAT_BOB\n' }, { name: 'frontend' }, ['seat:bob:file']],
     // @scenario seat-budget: A role naming a malformed file's seat is not refused
     ['it names a malformed file\'s seat', { 'bob.yaml': 'reserv: 1\n', 'adam.yaml': VARIABLE('adam') }, { name: 'generalist', seat: 'bob' }, ['seat:bob:file']],
     ['a badly named file may list it', { 'Bob_1.yaml': 'roles: []\n' }, { name: 'generalist' }, ['seats:filename']],
@@ -833,6 +831,38 @@ describe('a person\'s command checks the seats without a lore read', () => {
     put('bob.yaml', `owner: olivia_acme\n${await lent('bob', { to: await recipientOf(stranger) })}`)
     const table = renderBudget(await readForAPerson(seats(), keyFile(identity), usage))
     expect(table).toContain('its owner is olivia_acme')
+  })
+
+  // @scenario seat-budget: A seat serves its other roles where one listed name has no role file
+  // @scenario seat-budget: A token pasted as a role is not printed
+  it('draws on a seat for the roles that exist, and shows each other name in its file', async () => {
+    put('bob.yaml', `roles: [generalist, frontnd, ${TOKEN}]\ntoken_env: IGOR_SEAT_BOB\n`)
+    const igor = process()
+    await igor.read()
+    expect((await igor.gate()).seat).toBe('bob')
+    expect(log.some((r) => r.key === 'seat:bob:file')).toBe(false)
+    const config = resolveConfig({ destination: '.' }, dir)
+    const table = renderBudget(await readForAPerson(config.budget.seats, undefined, usage))
+    for (const text of [table, configFindings(config).join('\n')]) {
+      expect(text).toContain('seats/bob.yaml lists role "frontnd", which has no file under roles/')
+      expect(text).toMatch(/revoke it at Anthropic/)
+      expect(text).not.toContain(TOKEN)
+    }
+    expect(table).toMatch(/^bob +generalist$/m)
+  })
+
+  it('shows the unknown names in a malformed file and in a lent seat\'s, and escapes the known ones', async () => {
+    put('bob.yaml', 'roles: [generalist, frontnd]\nreserv: 1\n')
+    put('dana.yaml', (await lent('dana')).replace(/roles: .*/, 'roles: [docz]'))
+    const config = resolveConfig({ destination: '.', seatKey: '/etc/igor/seat.key' }, dir)
+    const budget = usableSeats(config.budget, false)
+    const table = renderBudget([], new Map(), [], [], undefined, [], [], budget)
+    for (const text of [table, configFindings(config).join('\n')]) {
+      expect(text).toContain('seats/bob.yaml lists role "frontnd"')
+      expect(text).toContain('seats/dana.yaml lists role "docz"')
+    }
+    const named = renderBudget([], new Map(), [], [], undefined, [], [], { unused: [{ id: 'eve', reserve: 0, roles: ['a\nb'] }] })
+    expect(named).toContain(String.raw`a\u000ab`)
   })
 
   // @scenario seat-budget: `igor budget` shows a malformed file's refusal

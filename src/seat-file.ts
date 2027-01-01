@@ -50,6 +50,8 @@ export interface SeatFile {
   reserve: number
   /** The roles that may draw on the seat. */
   roles: string[]
+  /** The names it lists that no role has, where there are any. */
+  unknownRoles?: string[]
   /** The environment variable that holds the token. */
   tokenEnv?: string
   /** The token, as `encryptSeatToken` encrypts it. */
@@ -62,9 +64,11 @@ export interface SeatFault {
   file: string
   /** The seat's id. Absent where the filename is not a seat id, so the file names no seat. */
   id?: string
-  /** The roles it lists, where every one of them is known. Where any is not, or the list cannot be
-   *  read, nothing says which roles its writer meant, so this is absent. */
+  /** The roles it lists. Absent where its `roles` is itself at fault or the filename is not a
+   *  seat id, since the file may then be meant for any role. */
   roles?: string[]
+  /** The names it lists that no role has, where there are any. */
+  unknownRoles?: string[]
   /** What is wrong, naming the key or value at fault. Only an operator is shown
    *  it, never a public issue: it can quote what the file holds. */
   refusal: string
@@ -84,6 +88,25 @@ const TOKEN_KEYS = (id: string): string =>
 const CIPHERTEXT = 'YWdlLWVuY3J5cHRpb24ub3JnL3Yx'
 
 const refuseUnknownKeys = keyCheck(Error)
+
+/**
+ * What a file's `roles` says: the roles the seat serves, and any other names. Undefined where it is
+ * not a list of names, or lists the org base.
+ */
+function rolesOf(listed: unknown, roles: readonly string[], base: string): Pick<SeatFile, 'roles' | 'unknownRoles'> | undefined {
+  if (!Array.isArray(listed) || listed.some((r) => typeof r !== 'string' || r === base)) return undefined
+  const unknown = (listed as string[]).filter((r) => !roles.includes(r))
+  return {
+    roles: (listed as string[]).filter((r) => roles.includes(r)),
+    ...(unknown.length === 0 ? {} : { unknownRoles: unknown }),
+  }
+}
+
+/** A line for each name a seat file lists that no role has. Only an operator is shown them. */
+export const unknownRoleLines = ({ id, unknownRoles = [] }: { id?: string; unknownRoles?: string[] | undefined }): string[] =>
+  unknownRoles.map((name) =>
+    printable(`${SEATS_DIR}/${id}.yaml lists role "${name}", which has no file under roles/, so the seat serves no role by that name.`),
+  )
 
 /** A plain token as the value of `encrypted_token`, on the key's line or the next. */
 const PLAIN_ENCRYPTED_TOKEN = /encrypted_token["']?\s*:?\s*(?:[>|][-+\d]*\s+)?["']?sk-ant-/
@@ -109,7 +132,7 @@ const maybeToken = (variable: unknown): boolean =>
 const NOT_A_NAME =
   "token_env does not hold a variable's name. If it holds a token, that token is now in this repository's " +
   'history: revoke it at Anthropic.'
-/** For a file that does not parse, where nothing says which key a token was pasted under. */
+/** For a file refused with a token pasted anywhere but `token_env` or `encrypted_token`. */
 const HOLDS_A_TOKEN = "if the file holds a token, that token is now in this repository's history: revoke it at Anthropic."
 
 const mustBe = (id: string): string => `The token variable of seat "${id}" must be ${tokenVariable(id)}.`
@@ -145,10 +168,14 @@ export function parseSeatFile(
         `revoke it at Anthropic, then run \`igor seat add ${named ? id : '<id>'}\` with a new one.`,
     )
   }
-  // The refusal for any other fault also says to revoke a token pasted as `token_env`. Without
-  // that, a holder could delete the `token_env` line and never learn that git history holds the token.
+  // Every refusal below also says to revoke a token pasted in the file. Without
+  // that, a holder could delete the line it is on and never learn that git history holds the token.
   const pasted =
-    top === undefined ? (text.includes('sk-ant-') ? HOLDS_A_TOKEN : undefined) : maybeToken(top.get('token_env')) ? NOT_A_NAME : undefined
+    top !== undefined && maybeToken(top.get('token_env'))
+      ? NOT_A_NAME
+      : (top === undefined ? text : scalarsOf(doc)).includes('sk-ant-')
+        ? HOLDS_A_TOKEN
+        : undefined
   const refused = (reason: string): string => {
     const said = printable(reason)
     return pasted !== undefined && !said.includes(pasted)
@@ -158,7 +185,7 @@ export function parseSeatFile(
   if (!named) {
     return { file, refusal: refused(`${file}: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit`) }
   }
-  let known: string[] | undefined
+  let served: ReturnType<typeof rolesOf>
   try {
     if (broken !== undefined) {
       const line = broken.linePos?.[0].line
@@ -171,14 +198,13 @@ export function parseSeatFile(
     } catch {
       throw new Error(`${file} is not valid YAML`)
     }
-    const listed = data['roles']
-    if (Array.isArray(listed) && listed.every((r) => roles.includes(r as string))) known = listed as string[]
+    served = rolesOf(data['roles'], roles, base)
     // As the file spells it: YAML reads the login 007 as the number 7.
     const owner = top.get('owner', true)
     if (isScalar(owner)) data['owner'] = owner.source
     return seatFrom(id, file, data, roles, base)
   } catch (error) {
-    return { file, id, ...(known === undefined ? {} : { roles: known }), refusal: refused((error as Error).message) }
+    return { file, id, ...served, refusal: refused((error as Error).message) }
   }
 }
 
@@ -224,21 +250,17 @@ function seatFrom(
   if (!Array.isArray(listed) || listed.some((r) => typeof r !== 'string')) {
     throw new Error(`${file}: \`roles\` must be a list of role names`)
   }
-  const names = roles.map(printable).join(', ') || '(none)'
-  for (const role of listed as string[]) {
-    if (role === base) {
-      throw new Error(`${file} lists "${role}", the org base, which is not a role a seat serves. Roles: ${names}`)
-    }
-    if (!roles.includes(role)) {
-      throw new Error(`${file} lists role "${role}", which has no file under roles/. The roles that have one: ${names}`)
-    }
+  const served = rolesOf(listed, roles, base)
+  if (served === undefined) {
+    const names = roles.map(printable).join(', ') || '(none)'
+    throw new Error(`${file} lists "${base}", the org base, which is not a role a seat serves. Roles: ${names}`)
   }
 
   return {
     id,
     ...(typeof owner === 'string' ? { owner } : {}),
     reserve,
-    roles: listed as string[],
+    ...served,
     ...tokenFrom(id, file, data),
   }
 }

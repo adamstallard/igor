@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -444,7 +444,7 @@ describe('a role loads only where a seat can serve it', () => {
 
     it.each([
       ['a file that does not parse', { 'bob.yaml': 'roles: [fe\n' }],
-      ['a file with an unknown role', { 'bob.yaml': 'roles: [frontnd]\ntoken_env: IGOR_SEAT_BOB\n' }],
+      ['a file that lists the org base', { 'bob.yaml': 'roles: [org]\ntoken_env: IGOR_SEAT_BOB\n' }],
       ['a badly named file', { 'Bob_1.yaml': 'roles: []\ntoken_env: IGOR_SEAT_BOB_1\n' }],
     ])('loads a role nothing lists beside %s, which may be meant for it', (_what, seats) => {
       expect(load(seats, { fe: plain }, 'fe')).toBe('fe')
@@ -459,6 +459,51 @@ describe('a role loads only where a seat can serve it', () => {
       expect(load({ 'bob.yaml': 'reserv: 0.5\n' }, roles, 'fe')).toBe('fe')
       const listed = { 'bob.yaml': 'reserv: 0.5\n', 'adam.yaml': 'roles: [fe]\ntoken_env: IGOR_SEAT_ADAM\n' }
       expect(() => load(listed, roles, 'fe')).toThrow(/names seat "eve", which has no seat file/)
+    })
+  })
+
+  describe('beside a seat file that lists a name no role has', () => {
+    const seated = (roles: Record<string, string>, text: string) => {
+      const dir = store({ org: ORG, ...roles })
+      mkdirSync(join(dir, 'seats'))
+      writeFileSync(join(dir, 'seats', 'bob.yaml'), text)
+      return { dir, load: (name: string) => loadRole(config(dir, readSeats(dir)), name).role.name }
+    }
+    const said = 'seats/bob.yaml lists role "frontnd", which has no file under roles/'
+
+    // @scenario seat-budget: A refusal shows the mistyped name that caused it
+    it.each([
+      ['well formed', 'roles: [docs, frontnd]\ntoken_env: IGOR_SEAT_BOB\n'],
+      ['malformed', 'roles: [docs, frontnd]\nreserv: 1\n'],
+    ])('loads the other roles, and names a misspelling where it refuses a role, the file being %s', (_what, text) => {
+      const { load } = seated({ docs: plain, frontend: plain, ops: 'seat: bob\n' }, text)
+      expect(load('docs')).toBe('docs')
+      expect(() => load('frontend')).toThrow(/is served by no seat/)
+      expect(() => load('frontend')).toThrow(said)
+    })
+
+    // @scenario seat-budget: A role that names a seat is shown that seat's unknown names alone
+    it('names it where a role names the seat, and no name from another seat\'s file', () => {
+      const { dir, load } = seated({ ops: 'seat: bob\n' }, 'roles: [opps]\ntoken_env: IGOR_SEAT_BOB\n')
+      writeFileSync(join(dir, 'seats', 'adam.yaml'), 'roles: [docz]\ntoken_env: IGOR_SEAT_ADAM\n')
+      expect(() => load('ops')).toThrow(/seats\/bob\.yaml does not list it.* in that file\. seats\/bob\.yaml lists role "opps", which has no file/)
+      expect(() => load('ops')).not.toThrow(/docz/)
+    })
+
+    it('names one in a lent seat\'s file, which igor serve does not use', () => {
+      const dir = store({ org: ORG, docs: plain })
+      const budget = { seats: [{ id: 'bob', reserve: 0, roles: [], unknownRoles: ['docz'], encryptedToken: 'CIPHERTEXT' }], faults: [] }
+      expect(() => loadRole(config(dir, usableSeats(budget, false)), 'docs')).toThrow(/is served by no seat\..*lists role "docz"/)
+    })
+
+    // @scenario seat-budget: A role whose file comes back is served again
+    it('serves a role again once its deleted file is back', () => {
+      const { dir, load } = seated({ docs: plain, ops: plain }, 'roles: [docs, ops]\ntoken_env: IGOR_SEAT_BOB\n')
+      rmSync(join(dir, 'roles', 'ops.yaml'))
+      expect(readSeats(dir).seats[0]).toMatchObject({ roles: ['docs'], unknownRoles: ['ops'] })
+      writeFileSync(join(dir, 'roles', 'ops.yaml'), plain)
+      expect(load('ops')).toBe('ops')
+      expect(readSeats(dir).seats[0]).not.toHaveProperty('unknownRoles')
     })
   })
 
