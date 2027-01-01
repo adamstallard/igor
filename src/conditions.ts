@@ -85,6 +85,18 @@ export function carriesDiscriminator(key: string): boolean {
   return key.endsWith(':credential')
 }
 
+/**
+ * What is stuck, by its kind alone, for text that people outside the role's operators read. **Never
+ * put the key itself there**: it names a seat. Nor put a row's failure text there, which can name a
+ * command or a path.
+ */
+export function faultKind(key: string | undefined): string {
+  if (key !== undefined && /^seat:.+:token$/.test(key)) return 'a seat’s token is unset'
+  if (key !== undefined && /^seat:.+:credential$/.test(key)) return 'a seat’s credential was refused'
+  if (key !== undefined && /^app:.+:credential$/.test(key)) return 'this Igor’s GitHub App credential was refused'
+  return 'a run failed'
+}
+
 /** The key a refused GitHub App credential opens. */
 export function appCredentialKey(identity: string): string {
   return `app:${identity}:credential`
@@ -136,7 +148,9 @@ function observes(row: SpendRecord, key: string, scope: Scope): boolean {
   if (row.kind === 'check') return row.key === key
   if (!isRun(row)) return false
   if (exercisedNothing(row) && !meets(row, key)) return false
-  if (scope.kind === 'role') return row.role === scope.name
+  // A role's keys name what its claimed work was refused. A run that answers a mention does no such
+  // work, so it neither counts toward one nor shows that one has cleared.
+  if (scope.kind === 'role') return row.role === scope.name && row.mention === undefined
   if (scope.kind === 'seat') return row.seat === scope.name
   return false
 }
@@ -231,7 +245,7 @@ export function conditionOf(
   const probeAt = Date.parse(last) + cooldown
   const timed = { ...base, probeAt: new Date(probeAt).toISOString() }
   if (now < probeAt) return { ...timed, state: 'open' }
-  return { ...timed, state: probeRunning(rows, key, newest, now) ? 'probing' : 'due' }
+  return { ...timed, state: probeRunning(rows, key, scope, newest, now) ? 'probing' : 'due' }
 }
 
 /**
@@ -239,17 +253,18 @@ export function conditionOf(
  * the last occurrence counts.
  *
  * A probe ends with the run row of the item it named. Where that row met the condition it is the
- * last occurrence, and where it cleared it there is no condition, so a probe still found here
- * ended on a run that observed nothing, and the next item may probe. A row for any other item ends
- * nothing: it was written after the probe row, but its run began earlier. A probe that ended with no run
- * at all says so with a `void` row. A probe row older than the longest a run can hold a tree
+ * last occurrence, and where it cleared it there is no condition. So a probe whose item has a later
+ * run row here ended on a run that observed nothing, and the next item may probe. A row for any
+ * other item ends nothing: it was written after the probe row, but its run began earlier. The row of
+ * a run that answered a mention on that item ends the probe only where the condition is on the seat
+ * that the run spent. A probe that ended with no run at all says so with a `void` row. A probe row older than the longest a run can hold a tree
  * belongs to a process that died, and holding the scope for it would hold it for good.
  */
-function probeRunning(rows: readonly SpendRecord[], key: string, after: number, now: number): boolean {
+function probeRunning(rows: readonly SpendRecord[], key: string, scope: Scope, after: number, now: number): boolean {
   const ran = new Set<string>()
   for (let i = rows.length - 1; i > after; i--) {
     const row = rows[i]!
-    if (isRun(row) && row.item !== undefined) ran.add(row.item)
+    if (isRun(row) && row.item !== undefined && (row.mention === undefined || (scope.kind === 'seat' && row.seat === scope.name))) ran.add(row.item)
     if (row.kind !== 'probe' || row.key !== key) continue
     if (row.void === true) return false
     if (row.item !== undefined && ran.has(row.item)) return false

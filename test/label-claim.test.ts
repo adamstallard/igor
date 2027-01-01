@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
 
 /** `gh`, answered from a table keyed by method and path, recording every call. */
-const gh = vi.hoisted(() => ({ calls: [] as string[], answers: new Map<string, () => unknown>(), searched: [] as string[], found: [] as unknown[] }))
+const gh = vi.hoisted(() => ({ calls: [] as string[], answers: new Map<string, (input: string) => unknown>(), searched: [] as string[], found: [] as unknown[] }))
 vi.mock('../src/gh.js', async (actual) => {
   const real = await actual<typeof import('../src/gh.js')>()
-  const call = async (args: readonly string[]) => {
+  const call = async (args: readonly string[], input = '') => {
     const method = args.includes('--method') ? args[args.indexOf('--method') + 1] : 'GET'
     const key = `${method} ${args[1]}`
     gh.calls.push(key)
     const answer = gh.answers.get(key)
     if (answer === undefined) return []
-    return answer()
+    return answer(input)
   }
   return {
     ...real,
@@ -142,5 +142,17 @@ describe('looking up and opening issues on GitHub', () => {
   it('answers the link of an issue it opens', async () => {
     gh.answers.set('POST repos/o/r/issues', () => ({ html_url: 'https://github.com/o/r/issues/12' }))
     expect(await tracker().createIssue('o/r', 'title', 'body')).toBe('https://github.com/o/r/issues/12')
+  })
+
+  // @scenario surface-adapter: A mention in an issue's title notifies nobody
+  // @scenario surface-adapter: A copied mention notifies nobody
+  it('opens an issue that notifies nobody its title or body names', async () => {
+    let posted: unknown
+    gh.answers.set('POST repos/o/r/issues', (input: string) => {
+      posted = JSON.parse(input)
+      return { html_url: 'https://github.com/o/r/issues/12' }
+    })
+    await tracker().createIssue('o/r', 'Tell @alice', '> @alice broke `@types/node`')
+    expect(posted).toEqual({ title: 'Tell @\u200Balice', body: '> @\u200Balice broke `@types/node`' })
   })
 })

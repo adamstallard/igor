@@ -16,6 +16,7 @@ import { defineWorkspace } from 'vitest/config'
  */
 const SPAWNING = [
   'test/act-as-app.test.ts',
+  'test/answering.test.ts',
   'test/as-an-app.test.ts',
   'test/budget.test.ts',
   'test/create-over-gh.test.ts',

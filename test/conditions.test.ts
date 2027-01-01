@@ -6,7 +6,7 @@ import {
   type OrgBudget, type Seat, type SeatUsage, type SpendRecord,
 } from '../src/budget.js'
 import {
-  CONDITION_DEFAULTS, conditionOf, conditionsFrom, cureFor, describeCondition, roleConditions, scopeOf,
+  CONDITION_DEFAULTS, conditionOf, conditionsFrom, cureFor, describeCondition, faultKind, roleConditions, scopeOf,
   type Condition,
 } from '../src/conditions.js'
 import { ConfigError, resolveConfig } from '../src/config.js'
@@ -379,5 +379,62 @@ describe('iteration 3: the report', () => {
     const text = renderBudget([failed], new Map(), [], due)
     expect(text).not.toContain('due a probe')
     expect(text).toContain('passed over')
+  })
+})
+
+describe('a run that answers a mention', () => {
+  const answer = (minutes: number, cures: string[] = [], over: Partial<SpendRecord> = {}): SpendRecord =>
+    run(minutes, cures, { mention: { id: `comment:${minutes}`, link: '', state: 'answered' }, ...over })
+
+  // @scenario stuck-conditions: An answer refused a command does not count toward opening its condition
+  it('refused a command does not count toward the role\'s condition', () => {
+    const rows = [commands(30), commands(20), answer(10, ['role:web:commands'])]
+    expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toMatchObject({ count: 2, state: 'counting' })
+    expect(conditionsFrom([answer(10, ['role:web:commands'])], settings, NOW)).toEqual([])
+  })
+
+  // @scenario stuck-conditions: An answer that is not refused a command leaves that command's count as it was
+  it('not refused one leaves the count as it was, and the next claimed run adds to it', () => {
+    const rows = [commands(30), commands(20), answer(15)]
+    expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toMatchObject({ count: 2, state: 'counting' })
+    expect(conditionOf([...rows, commands(10)], 'role:web:commands', settings, NOW)).toMatchObject({ count: 3, state: 'open' })
+  })
+
+  // @scenario stuck-conditions: An answer leaves a condition on the role's `allow` as it is
+  it('neither opens nor clears a condition on the role\'s `allow`', () => {
+    const key = 'role:web:allow'
+    const refused = (n: number): SpendRecord => run(n, [key])
+    expect(conditionsFrom([30, 20, 10].map((n) => answer(n, [key])), settings, NOW)).toEqual([])
+    const open = [refused(30), refused(20), refused(10)]
+    expect(conditionOf(open, key, settings, NOW)).toMatchObject({ count: 3, state: 'open' })
+    expect(conditionOf([...open, answer(5), answer(4, [key])], key, settings, NOW)).toEqual(conditionOf(open, key, settings, NOW))
+  })
+
+  // @scenario stuck-conditions: Answers that fail on an unset token open the seat's condition
+  it('that fails on its seat\'s unset token counts toward the seat\'s condition', () => {
+    const rows = [30, 20, 10].map((n) => answer(n, ['seat:fleet:token'], { workerless: true }))
+    expect(conditionOf(rows, 'seat:fleet:token', settings, NOW)).toMatchObject({ state: 'open', count: 3 })
+  })
+
+  it('ends no probe of a condition on the role, though it is on the item probed', () => {
+    const on = { item: 'github:o/r#5' }
+    const rows = [commands(60), commands(50), commands(40), probe(10, 'role:web:commands', on), answer(1, [], on)]
+    expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toMatchObject({ state: 'probing' })
+    expect(conditionOf([...rows.slice(0, 4), run(1, [], { ...on, workerless: true })], 'role:web:commands', settings, NOW)).toMatchObject({ state: 'due' })
+  })
+
+  it('ends a probe of a condition on the seat it spent, and of no other seat', () => {
+    const on = { item: 'github:o/r#5' }
+    const rows = [...[60, 50, 40].map((n) => run(n, ['seat:fleet:token'])), probe(10, 'seat:fleet:token', on)]
+    const state = (last: SpendRecord): string | undefined => conditionOf([...rows, last], 'seat:fleet:token', settings, NOW)?.state
+    expect(state(answer(1, [], { ...on, seat: 'dana' }))).toBe('probing')
+    expect(state(answer(1, [], { ...on, workerless: true }))).toBe('due')
+  })
+
+  it('names a fault by its kind alone', () => {
+    expect(faultKind('seat:fleet:token')).toBe('a seat’s token is unset')
+    expect(faultKind('seat:fleet:credential')).toBe('a seat’s credential was refused')
+    expect(faultKind('app:web:credential')).toBe('this Igor’s GitHub App credential was refused')
+    for (const key of ['role:web:commands', 'nonsense', undefined]) expect(faultKind(key)).toBe('a run failed')
   })
 })

@@ -192,3 +192,16 @@ describe('the gate both commands go through', () => {
     expect(gate.reason).toBe('no seat in "eng" has headroom')
   })
 })
+
+describe('a role that answers no mention', () => {
+  it('says so once as it loads, and says nothing for any other share', async () => {
+    const off = reporter()
+    await wire(config, { ...role, conversationShare: 0 }, '/nowhere', off.out, { root: tempDir('igor-wiring-test-') })
+    expect(off.said).toEqual(['role "generalist" answers no mention: its conversation_share is 0'])
+
+    const on = reporter()
+    await wire(config, { ...role, conversationShare: 0.1 }, '/nowhere', on.out, { root: tempDir('igor-wiring-test-') })
+    await wire(config, role, '/nowhere', on.out, { root: tempDir('igor-wiring-test-') })
+    expect(on.said).toEqual([])
+  })
+})

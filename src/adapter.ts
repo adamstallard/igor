@@ -93,6 +93,14 @@ export interface Candidate {
   ageDays: number
   idleDays: number
   inFlight?: InFlight
+  /** Set where the item is itself a pull request. */
+  pullRequest?: {
+    /** Its head is in another repository, or in one that is gone. */
+    fork: boolean
+    commits: number
+    /** The issues that merging it closes. */
+    closes: { repo: string; native: string; url: string }[]
+  }
   /** Empty where no pull request refers to the item. Absent where the tracker's adapter never reads them. */
   attempts?: Attempt[]
 }
@@ -171,6 +179,14 @@ export interface Comment {
   link?: string
   /** Set where the surface says a bot account posted it. */
   bot?: true
+  /** Set on a submitted review of a pull request: its verdict, such as `changes requested`. */
+  verdict?: string
+  /** Set on a comment on a pull request's diff: the file it is on. */
+  file?: string
+  /** The line of `file`. Absent where the comment is on the whole file. */
+  line?: number
+  /** Set on a comment on a diff: the link of the first comment in its thread, which may be this one. */
+  thread?: string
   /**
    * For a comment that opens with a stop or a go-ahead: the kind of each name mentioned there,
    * `igor` or `other`, as the surface resolved it. A name it could not resolve is missing. The record is empty in a
@@ -418,4 +434,120 @@ export function extractPaths(...texts: string[]): string[] {
     }
   }
   return [...found]
+}
+
+/** What part of an item holds a mention. */
+export type MentionKind = 'comment' | 'line' | 'review' | 'body'
+
+/** Enough to read a mention again by its id. The mentions source stores this for each mention not answered yet. */
+export interface MentionRef {
+  /**
+   * Unique on the tracker, and the same after the repository is renamed. It is the kind, then the
+   * tracker's id of the comment or review, such as `comment:123`, or for a mention in an item's body
+   * the repository's id and the item's number, such as `body:9#12`.
+   */
+  id: string
+  kind: MentionKind
+  repo: string
+  /** The tracker's id of the repository, which a rename keeps. */
+  repoId: number
+  /** The item's number. */
+  native: string
+  /** The link of the comment, the review or the item. */
+  link: string
+  /** When it was posted. */
+  postedAt: string
+}
+
+/** A comment, a review or an item's body that names the Igor, with who wrote it. */
+export interface Mention extends MentionRef {
+  author: string
+  authorId: number | undefined
+  bot: boolean
+  text: string
+  /** When its text last changed. */
+  changedAt: string
+  /** What `isStop` and `isGoAhead` need to know of each name in `text`, as `Comment.accounts` holds it. */
+  accounts: Accounts
+}
+
+/** The removal of this Igor's label from an item by anyone but the Igor. It is a stop where a run of the Igor was at work. */
+export interface LabelRemoval {
+  id: number
+  at: string
+  /** The login of whoever took the label off. Absent where the tracker no longer names that account. */
+  by?: string
+  /**
+   * Set where the item shows that no run of this Igor held a claim on it then. A run that answers a
+   * mention takes no claim, so one may still have been at work.
+   */
+  unclaimed?: true
+}
+
+/** Everything said on an item. */
+export interface Discussion {
+  item: Candidate
+  /** Comments, reviews and line comments, in the order they were posted. */
+  comments: Comment[]
+  /** Oldest first. */
+  removals: LabelRemoval[]
+  /**
+   * When a person put this Igor's label on the item, each time, oldest first. A time when a bot put it on is
+   * left out, since that lifts no stop.
+   */
+  handedOver: string[]
+}
+
+/** What the mentions source and the runs that answer mentions ask of a tracker. */
+export interface MentionSurface {
+  /** The tracker's own time. */
+  time(): Promise<string>
+  /**
+   * The repositories outside `sources` where this Igor's App opened an item, if that item is open or
+   * was closed at `closedSince` or later. `oldest` is when the oldest of those items was
+   * created. Only a repository in which the App can act, and whose owner also owns one of `sources`,
+   * is returned.
+   */
+  repositoriesOpenedIn(sources: readonly string[], closedSince?: string): Promise<{ repo: string; oldest: string }[]>
+  /**
+   * The mentions of this Igor in `repo` whose text changed at `since` or later, or, given
+   * `openItems`, those on open items that were posted at `since` or later.
+   */
+  mentionsSince(repo: string, since: string, only?: 'openItems'): Promise<Mention[]>
+  /**
+   * The mention as it stands now. A read that finds nothing throws, and so does one that
+   * reaches a repository with another id than `ref.repoId`, as after a transfer.
+   */
+  readMention(ref: MentionRef): Promise<Mention>
+  /** Everything said on the mention's item. Throws where any part of it could not be read. */
+  discussion(ref: Pick<MentionRef, 'repo' | 'native'>): Promise<Discussion>
+  /**
+   * Whether the item is an open pull request in the repository `store` that changes a seat file, one of
+   * those under `seats/` that say whose subscription pays for runs. No Igor may comment on such a pull request.
+   */
+  changesSeatFile(ref: Pick<MentionRef, 'repo' | 'repoId' | 'native'>, store: string): Promise<boolean>
+  mayWrite(repo: string, login: string): Promise<boolean>
+  /**
+   * Whether commands may run on `head`, the commit checked out from the pull request. They may where
+   * the pull request is not from a fork, and every commit `head` holds that is not on the default
+   * branch is trusted, as the spec's *Which commits an answer trusts* says. False where any part of
+   * that could not be read.
+   */
+  trusts(ref: Pick<MentionRef, 'repo' | 'native'>, head: string): Promise<boolean>
+  /**
+   * Posts a reply on the mention's item, rewording `body` so that no `@` in it notifies anybody, and
+   * so that none of the accounts in `igors` reads it as a stop or a go-ahead. Throws where the reply
+   * was not posted.
+   */
+  reply(ref: Pick<MentionRef, 'repo' | 'native'>, body: string, igors: readonly string[]): Promise<void>
+}
+
+/** The item a mention is on, as a candidate, with the mention as its `requester`. */
+export interface MentionCandidate extends Candidate {
+  requester: Mention
+}
+
+/** Its `updatedAt` is when the mention's text last changed, not when its item did. */
+export function mentionCandidate(item: Candidate, mention: Mention, now: number = Date.now()): MentionCandidate {
+  return { ...item, updatedAt: mention.changedAt, idleDays: daysSince(mention.changedAt, now), requester: mention }
 }
