@@ -7,7 +7,7 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  complete, denialsFrom, execute, headlessClaude, reportOf, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
@@ -333,7 +333,7 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     outcome: 'failed',
     changed: changed ?? [],
     refusals: [],
-    transcript: typeof output?.result === 'string' ? output.result : '',
+    transcript: reportOf(output),
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),

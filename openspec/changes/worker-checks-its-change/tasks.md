@@ -15,9 +15,13 @@
       change caused it, and what you could not run or finish.
       ```
 
-- [x] 1.2 In `src/execute.ts`, have `workerEnv` set `BASH_DEFAULT_TIMEOUT_MS` to 1500000 (25
-      minutes), derived from `TOOL_SILENCE_MS`, the longest a worker may be silent while a tool
-      runs, so that the limit stays below it.
+- [x] 1.2 In `src/execute.ts`, have `claudeWorker` pass `--settings` with an `env` entry that sets
+      `BASH_DEFAULT_TIMEOUT_MS` to 1500000 (25 minutes), derived from `TOOL_SILENCE_MS`, the longest
+      a worker may be silent while a tool runs, so that the limit stays below it.
+- [x] 1.3 In `src/execute.ts`, have `claudeWorker` keep the text of every `result` event, and have
+      `execute`, and the loop's record of a run that threw, use all of it as the transcript. A
+      worker that exits non-zero, and whose only result states an error, leaves no transcript: the
+      result's text stays the failure reason, and the transcript of an earlier run is not replaced.
 
 ## 2. Tests
 
@@ -25,20 +29,25 @@
       check its own change*, tagged with that scenario, and one that the whole text of 1.1 is there.
       The conflict test reads the system prompt that a run resolving a conflict gives its worker.
 - [x] 2.2 In `test/execute.test.ts`, write one test for each scenario of *A worker's command has
-      time to finish in the foreground*, tagged with that scenario.
-- [ ] 2.3 Adam runs this, which takes 11 minutes, to check that `BASH_DEFAULT_TIMEOUT_MS` keeps a command in the
-      foreground past both of Claude Code's own limits: 2 minutes for a command given no limit, and
-      10 minutes as the longest limit a command can be given:
+      time to finish in the foreground*, *The transcript holds every result a worker gave* and *The
+      last result describes how a run ended*, tagged with that scenario.
+- [ ] 2.3 Adam runs this, which takes 11 minutes, to check that the `--settings` value of 1.2 keeps
+      a command in the foreground past both of Claude Code's own limits (2 minutes for a command
+      given no limit, and 10 minutes as the longest limit a command can be given), and that it
+      overrides a repository whose own settings say 5 seconds. It prints `PASS` or `FAIL`. The
+      script prints its text in two parts so that `grep` finds only its output, never its source:
 
       ```sh
-      cd "$(mktemp -d)" && echo 'import time; time.sleep(660); print("slow check", "finished")' > slow.py
-      BASH_DEFAULT_TIMEOUT_MS=1500000 claude -p 'Run this command in the foreground, with no timeout of your own, and then repeat its output: python3 slow.py' \
-        --model haiku --output-format stream-json --verbose --allowed-tools 'Bash(python3 slow.py)' < /dev/null > run.ndjson
-      grep -cE 'moved to the background|running in background|run_in_background' run.ndjson
-      grep -c 'slow check finished' run.ndjson
+      cd "$(mktemp -d)" && mkdir .claude
+      echo '{"env":{"BASH_DEFAULT_TIMEOUT_MS":"5000"}}' > .claude/settings.json
+      echo 'import time; time.sleep(660); print("slow check", "finished")' > slow.py
+      claude -p 'Run this command in the foreground, with no timeout of your own, and then repeat its output: python3 slow.py' \
+        --settings '{"env":{"BASH_DEFAULT_TIMEOUT_MS":"1500000"}}' --allowed-tools 'Bash(python3 slow.py)' \
+        --model haiku --output-format stream-json --verbose < /dev/null > run.ndjson
+      if grep -q 'slow check finished' run.ndjson &&
+        ! grep -qE 'moved to the background|running in background|"run_in_background": ?true' run.ndjson
+      then echo PASS; else echo "FAIL: see $PWD/run.ndjson"; fi
       ```
-
-      It passes when the first count is 0 and the second is at least 1.
 
 ## 3. Docs
 
@@ -49,5 +58,5 @@
       code before it finishes, to fix what its change broke, and to say what it ran and what still
       fails. Igor does not run them itself.
       ```
-- [x] 3.2 In `README.md` and in `docs/architecture.md` §6.3.2, name the time limit among what the
-      worker's environment holds.
+- [x] 3.2 In `README.md`, after the text of 3.1, say that each command gets a default time limit of 25
+      minutes, which the worked repository's own settings cannot change.

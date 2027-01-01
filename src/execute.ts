@@ -315,6 +315,14 @@ export function conflictPrompt(
 
 export interface WorkerOutput {
   result?: string
+  /**
+   * The text of each `result` event before the last, oldest first; every other field is the last
+   * event's. Claude Code emits more than one when a background command that outlived the worker's
+   * turn ends: the worker then takes another turn, which has a result of its own. `result` is
+   * where the reason for a failure is read, so an earlier result's words must not be added to it.
+   * Read both through `reportOf`.
+   */
+  earlierResults?: string[]
   /** Null, not merely absent, on a run the envelope declines to price. */
   total_cost_usd?: number | null
   is_error?: boolean
@@ -331,6 +339,17 @@ export interface WorkerOutput {
   session_id?: string
   /** One entry per tool call the sandbox stopped. Read by `denialsFrom`, never kept raw. */
   permission_denials?: unknown
+}
+
+/**
+ * Everything the worker reported: the text of every `result` event, in order. A result that isn't a
+ * string is left out, because a reader that splits or trims it would throw. A blank one is left out
+ * because it says nothing.
+ */
+export function reportOf(output: WorkerOutput | undefined): string {
+  return [...(output?.earlierResults ?? []), output?.result]
+    .filter((text): text is string => typeof text === 'string' && text.trim() !== '')
+    .join('\n\n')
 }
 
 /**
@@ -627,14 +646,14 @@ export const TOOL_SILENCE_MS = 30 * 60 * 1000
 /**
  * The default time limit for each of a worker's commands, 25 minutes, which Claude Code reads from
  * `BASH_DEFAULT_TIMEOUT_MS`. Claude Code's own default is two minutes. Claude Code also caps the
- * limit a worker can set on a foreground command. The cap is ten minutes, or this default where the
- * default is longer, so here it is 25 minutes. An `env` entry in the Claude Code settings of the
- * worked repository or of the home directory overrides this default.
+ * limit a worker can set on a foreground command. The cap is ten minutes, or the default limit
+ * where that is longer, so a worker's cap is 25 minutes, unless the worked repository's or the home
+ * directory's settings raise it with `BASH_MAX_TIMEOUT_MS`.
  *
  * **Keep it below `TOOL_SILENCE_MS`**, which it is derived from. Otherwise the worker of a silent
  * command is killed before the command reaches this limit. A command that reaches it moves to the
- * background and its call returns, so a worker that then stays silent for `MODEL_SILENCE_MS` is
- * killed.
+ * background and its call returns. No tool is then running, so the shorter `MODEL_SILENCE_MS`
+ * applies, and a worker that stays silent that long is killed.
  */
 export const COMMAND_TIMEOUT_MS = TOOL_SILENCE_MS - 5 * 60 * 1000
 
@@ -849,12 +868,12 @@ const FORWARDED = [
 
 /**
  * The worker's whole environment, built from a list rather than inherited: `PATH`, `HOME`, the
- * network settings in `FORWARDED`, a time limit for its commands, and a login: the chosen seat's
- * token, or the host's own login where the seat names no token.
+ * network settings in `FORWARDED`, and a login: the chosen seat's token, or the host's own login
+ * where the seat names no token.
  *
  * **Don't inherit `process.env`.** An item's text can steer the worker, and every token it
- * inherited from Igor would be one shell command from being read out. The worker needs no credential
- * beyond the seat it spends: it edits files in a disposable tree, and claiming, commenting,
+ * inherited from Igor would be one shell command from being read out. The worker needs no other
+ * credential than that login: it edits files in a disposable tree, and claiming, commenting,
  * branching and publishing all happen afterwards in the loop, with the loop's own tokens.
  *
  * `PATH` is required: without it nothing in the tree resolves `node`. `HOME` is not, strictly,
@@ -867,7 +886,7 @@ export async function workerEnv(
   env: NodeJS.ProcessEnv = process.env,
   seat?: string,
 ): Promise<NodeJS.ProcessEnv> {
-  const out: NodeJS.ProcessEnv = { BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS) }
+  const out: NodeJS.ProcessEnv = {}
   for (const name of ['PATH', 'HOME', ...FORWARDED]) {
     const value = env[name]
     if (value !== undefined && value !== '') out[name] = value
@@ -1010,6 +1029,11 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           '--verbose',
           '--system-prompt',
           system,
+          // Passed here and not in the worker's environment, because a settings file's `env` entry
+          // overrides an environment variable. `--settings` overrides the settings files of the
+          // worked repository and of the home directory.
+          '--settings',
+          JSON.stringify({ env: { BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS) } }),
           // One argv element per specification, since a specification may contain a space —
           // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
           ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
@@ -1046,13 +1070,16 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
       let pending = ''
       let err = ''
       let final: WorkerOutput | undefined
+      const earlierResults: string[] = []
+      const withEarlier = (last: WorkerOutput): WorkerOutput =>
+        earlierResults.length === 0 ? last : { ...last, earlierResults: [...earlierResults] }
       let killed = false
 
       const watch = watchWorker(limits, (why) => {
         killTree(child)
         // A run that already produced its result is finished, whatever its process is doing.
         // Killing a lingering one must not also throw away the work and the cost it reported.
-        if (final !== undefined) return resolve(final)
+        if (final !== undefined) return resolve(withEarlier(final))
         reject(why)
       })
       signal?.addEventListener(
@@ -1061,7 +1088,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           killed = true
           killTree(child)
           watch.cancel()
-          resolve(final ?? {})
+          resolve(withEarlier(final ?? {}))
         },
         { once: true },
       )
@@ -1082,7 +1109,10 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         if (typeof event !== 'object' || event === null) return
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
-        if (event.type === 'result') final = event
+        if (event.type === 'result') {
+          if (typeof final?.result === 'string') earlierResults.push(final.result)
+          final = event
+        }
         onEvent?.(event)
       }
 
@@ -1120,12 +1150,14 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           // off or record.
           const said =
             final?.is_error === true && typeof final.result === 'string' ? final.result.trim() : undefined
-          return reject(new ExecutionError(said || err.trim() || `worker exited ${code}`, final))
+          return reject(
+            new ExecutionError(said || err.trim() || `worker exited ${code}`, final && withEarlier(final)),
+          )
         }
         if (final === undefined) {
           return reject(new ExecutionError(`worker produced no result: ${(err.trim() || pending).slice(0, 200)}`))
         }
-        resolve(final)
+        resolve(withEarlier(final))
       })
     })
 }
@@ -1690,13 +1722,18 @@ export async function execute(
         // is handed back to return when capacity does.
         const envelope = error instanceof ExecutionError ? error.output : undefined
         if (error instanceof ExecutionError && error.cure !== undefined) minted.add(error.cure)
+        // A worker that failed with only a result stating an error leaves no transcript. `reason`
+        // or the refusal capture already holds that text, and writing it as the transcript would
+        // replace the item's transcript from an earlier run, which a pull request can link.
+        const onlyAnError = envelope?.earlierResults === undefined && envelope?.is_error !== false
+        const transcript = onlyAnError ? '' : reportOf(envelope)
         const limit = usageLimit(envelope)
         if (limit !== undefined) {
           return {
             outcome: 'budget' as const,
             changed,
             refusals,
-            transcript: '',
+            transcript,
             ...spend(envelope),
             ...trace(envelope),
             ...evidence(envelope),
@@ -1710,7 +1747,7 @@ export async function execute(
           outcome: 'failed' as const,
           changed,
           refusals,
-          transcript: '',
+          transcript,
           ...spend(envelope),
           ...trace(envelope),
           ...evidence(envelope),
@@ -1726,9 +1763,7 @@ export async function execute(
       worker = {}
     }
 
-    // Anything but a string counts as no transcript. Every reader downstream splits, trims or
-    // replaces it, and a non-string would throw there and escape the run with the item claimed.
-    const transcript = typeof worker.result === 'string' ? worker.result : ''
+    const transcript = reportOf(worker)
     // Spread into every outcome below: the cost, the denied commands and the session log matter
     // to a reader whatever the run went on to do.
     const kept = {
@@ -2134,26 +2169,27 @@ export async function recordExecution(
   const window = limitWindow(result.resetsAt, Date.parse(at))
   const wroteTranscript = result.transcript.trim() !== ''
 
-  // **The only write that is caught**, and it goes first. The other writes are ordered so the
-  // most valuable lands before one fails (see the observation at the end); this one is caught
-  // instead, because if it threw it would take the run's ledger row, transcript and capacity
-  // observation with it. It goes first because nobody has yet seen what this provider returns
-  // when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
-  // the reset phrase sits are all guesses, and this envelope is the first chance to check them.
-  // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
-  // next exhausted window, hours or a week away.
+  // **The only write that is caught**, and it goes first. The other writes go in order of value, so
+  // that a failed write loses only the less valuable ones after it (see the observation at the
+  // end); this one is caught instead, because if it threw it would take the run's ledger row,
+  // transcript and capacity observation with it. It goes first because nobody has yet seen what
+  // this provider returns when it refuses a run for a spent window: `usageLimit`'s patterns,
+  // `resetFrom`'s, and where the reset phrase sits are all guesses, and this envelope is the first
+  // chance to check them. A lost ledger row is one run nobody can account for; a lost envelope
+  // means waiting for the next exhausted window, hours or a week away.
   //
   // Nothing is redacted. `envelope.result` is worker prose about an item and could say
   // anything, but it is also where the reset phrase is believed to be, so redacting it removes
   // the thing being captured. The transcript below writes the same text to the same branch,
-  // except on the path where the worker threw, which has no transcript.
+  // except where a worker that failed gave only a result stating an error, which leaves no
+  // transcript.
   //
   // Captured on any run whose envelope named a limit in a field the provider fills, not only a
   // budget stop: a seat can refuse after the worker has edited files, and that run publishes as
-  // `produced`. A limit named only in the worker's prose is captured only on a budget stop,
-  // where the run's outcome already says it was refused. On any other run that prose is as
-  // likely a crash on an item about rate limits, and those would bury the refusals this
-  // directory is for.
+  // `produced`. A limit named only in the worker's prose is captured only on a budget stop, where
+  // the run's outcome already says it was refused. On any other run that prose is as likely a crash
+  // on an item about rate limits, and captures of those would bury the refusals that `refusals/` is
+  // for.
   const captured = result.limitEnvelope
   if (captured !== undefined && (result.outcome === 'budget' || structuralLimit(captured))) {
     await writeState(
@@ -2182,8 +2218,9 @@ export async function recordExecution(
         // Which patterns fired, not just the verdict. `result` alone also fires on a crash on an
         // item about rate limits, and the reader has to tell those apart from refusals here.
         matched: limitSignals(captured),
-        // Named only where there is one to open. The throw path writes none, and a refusal is
-        // exactly where a reader follows the pointer.
+        // The transcript is named only where there is one to open. A worker that failed with only a
+        // result stating an error leaves none, and a refusal is exactly where a reader follows the
+        // pointer.
         ...(wroteTranscript ? { transcript: path } : {}),
         envelope: captured,
       },

@@ -293,6 +293,15 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
   })
 
+  it('keeps every result of a worker whose publish threw', async () => {
+    const { d } = deps({ changes: [{ path: 'a.ts', kind: 'modified', content: 'x' }], produceThrows: true })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async () => ({ earlierResults: ['Fixed it.'], result: 'The tests pass.', total_cost_usd: 0.02 }),
+    })
+    expect(r.execution?.transcript).toBe('Fixed it.\n\nThe tests pass.')
+  })
+
   it('keeps every cure one run earned, not the first of them', async () => {
     // A role that may not publish is as much a fact about the Igor as a command its allowlist
     // refuses, and this run proved both wrong at once. Recording either alone parks the item

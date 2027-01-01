@@ -18,7 +18,7 @@ import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
   ABSOLUTE_CEILING_MS, branchFor, COMMAND_TIMEOUT_MS, DEFAULT_LIMITS, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
-  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
+  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, reportOf, spendByModel, stripLinkage,
   TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
   describeCommand, refusalPath, declarations, DECLARATION_FILE,
   type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
@@ -1346,6 +1346,18 @@ describe('the watchdog is wired to the worker stream', () => {
     expect(out.total_cost_usd).toBe(0.01)
   })
 
+  it('keeps every result of a worker killed after giving two', async () => {
+    watchdogOnTestClock()
+    const out = await runStub(
+      `emit({ type: 'result', result: 'one' }); emit({ type: 'result', result: 'two' }); setInterval(() => {}, 10_000)`,
+      { ...busy, modelMs: 1_000 },
+      (event) => {
+        if (event.result === 'two') vi.advanceTimersByTime(1_000)
+      },
+    )
+    expect(reportOf(out)).toBe('one\n\ntwo')
+  })
+
   it('kills a worker whose model has gone quiet', async () => {
     watchdogOnTestClock()
     await expect(
@@ -1544,7 +1556,7 @@ describe('a kill reaches what the worker spawned', () => {
       signal: stop.signal,
       onEvent: () => stop.abort(),
     })
-    await run
+    expect(await run).toEqual({})
 
     await exited(toolPid(started))
   })
@@ -1620,19 +1632,14 @@ describe('the worker is given an environment rather than inheriting one', () => 
       HTTPS_PROXY: 'http://proxy:3128',
       NO_PROXY: 'localhost',
       NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
-      BASH_DEFAULT_TIMEOUT_MS: '1500000',
     })
   })
 
   // @scenario task-execution: A worker starts with a 25-minute limit
-  it('gives commands 25 minutes, whatever the Igor itself is set to', async () => {
-    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', '1000')
-    try {
-      const run = await reportingWorker(REPORT_ENV)
-      expect(JSON.parse(run.transcript)['BASH_DEFAULT_TIMEOUT_MS']).toBe('1500000')
-    } finally {
-      vi.unstubAllEnvs()
-    }
+  it('gives commands 25 minutes, as a setting that no settings file overrides', async () => {
+    const run = await reportingWorker(REPORT_ARGV)
+    const argv = JSON.parse(run.transcript) as string[]
+    expect(JSON.parse(argv[argv.indexOf('--settings') + 1]!)).toEqual({ env: { BASH_DEFAULT_TIMEOUT_MS: '1500000' } })
   })
 
   // @scenario task-execution: A silent command reaches its limit before its worker is killed
@@ -1693,6 +1700,111 @@ describe('the worker is given an environment rather than inheriting one', () => 
     expect(result.outcome).toBe('failed')
     expect(result.reason).toMatch(why)
     expect(worker).not.toHaveBeenCalled()
+  })
+})
+
+describe('a run that gives more than one result', () => {
+  it('reports nothing for a run that no worker took part in', () => {
+    expect(reportOf(undefined)).toBe('')
+  })
+
+  it('keeps every result of a worker stopped after giving two', async () => {
+    const stop = new AbortController()
+    const out = await claudeWorker(
+      stubCommand(`emit({ type: 'result', result: 'one' }); emit({ type: 'result', result: 'two' }); setInterval(() => {}, 10_000)`),
+    )({
+      cwd: tempDir('igor-test-cwd-'),
+      system: 'be useful',
+      prompt: 'work this item',
+      model: 'claude-sonnet-5',
+      limits: busy,
+      env: stubPath(),
+      signal: stop.signal,
+      onEvent: (event) => {
+        if (event.result === 'two') stop.abort()
+      },
+    })
+    expect(reportOf(out)).toBe('one\n\ntwo')
+  })
+
+  const REPORT = 'Fixed the parser in src/a.ts. npm test did not finish in time.'
+  const FOLLOW_UP = 'The background run has finished; all green.'
+  const ok = (result: string, cost = 0.01) => ({ type: 'result', is_error: false, result, total_cost_usd: cost })
+  const failed = (result: string, cost = 0.01) => ({ ...ok(result, cost), is_error: true })
+  const emits = (...events: unknown[]) => events.map((e) => `emit(${JSON.stringify(e)})`).join('\n')
+
+  /** One run that leaves `changes` in the tree, with the real spawn path and a stub for the CLI. */
+  const runGiving = (body: string, changes: ChangedFile[] = edited) => {
+    const { host, seen } = fakeCodeHost()
+    return execute(fakeProvider(changes).provider, fakeTracker().t, host, candidate(), role(), {
+      worker: claudeWorker(stubCommand(body)),
+    }).then((result) => ({ result, seen }))
+  }
+
+  // @scenario task-execution: A follow-up result does not replace the first
+  it('keeps the report, and puts the follow-up after it', async () => {
+    const { result, seen } = await runGiving(emits(ok(REPORT), ok(FOLLOW_UP)))
+    expect(result.transcript).toBe(`${REPORT}\n\n${FOLLOW_UP}`)
+    expect(seen[0]!.body).toMatch(/^Closes #7\n\nFixed the parser in src\/a\.ts\./)
+  })
+
+  it('keeps three results in order and leaves out a blank one', async () => {
+    const { result } = await runGiving(emits(ok('one'), ok(' '), ok('two'), ok('three')))
+    expect(result.transcript).toBe('one\n\ntwo\n\nthree')
+  })
+
+  // @scenario task-execution: The last of two results states an error
+  it('fails a run whose last result states an error, for that error and at its cost', async () => {
+    const { result } = await runGiving(`${emits(ok(REPORT, 0.01), failed('Not logged in', 0.03))}\nprocess.exitCode = 1`)
+    expect(result.outcome).toBe('failed')
+    expect(result.reason).toBe('Not logged in')
+    expect(result.costUsd).toBe(0.03)
+    expect(result.transcript).toBe(`${REPORT}\n\nNot logged in`)
+  })
+
+  it('keeps every result of a worker that ran out of capacity on its second', async () => {
+    const body = `${emits(ok(REPORT), failed("You've hit your usage limit"))}\nprocess.exitCode = 1`
+    const { result } = await runGiving(body)
+    expect(result.outcome).toBe('budget')
+    expect(result.transcript).toBe(`${REPORT}\n\nYou've hit your usage limit`)
+  })
+
+  it('keeps the only result of a worker that stated no error and then exited non-zero', async () => {
+    const { result } = await runGiving(`${emits(ok(REPORT))}\nprocess.exitCode = 1`)
+    expect(result.reason).toBe('worker exited 1')
+    expect(result.transcript).toBe(REPORT)
+  })
+
+  it('leaves no transcript for a worker that failed on its only result', async () => {
+    // Its text is the failure reason. As a transcript it would replace the one an earlier run wrote.
+    const { result } = await runGiving(`${emits(failed('Not logged in'))}\nprocess.exitCode = 1`)
+    expect(result.reason).toBe('Not logged in')
+    expect(result.transcript).toBe('')
+  })
+
+  // @scenario task-execution: The last of two results states no error
+  it('publishes a run whose first result states an error and whose last does not', async () => {
+    const { result } = await runGiving(emits(failed('API Error: 500', 0.01), ok(REPORT, 0.03)))
+    expect(result.outcome).toBe('produced')
+    expect(result.costUsd).toBe(0.03)
+    expect(result.transcript).toBe(`API Error: 500\n\n${REPORT}`)
+  })
+
+  // @scenario task-execution: The last of two results states no error
+  it('does not treat a run as out of capacity where its last result states no error', async () => {
+    // A result that mentions a usage limit means the seat ran out only where that result also
+    // states an error.
+    const { result } = await runGiving(emits(failed('API Error: 500'), ok('It asks for a usage limit message.')), [])
+    expect(result.outcome).toBe('nothing-to-do')
+  })
+
+  // @scenario task-execution: The last of two results states an error
+  it('does not read an earlier result for why the run failed', async () => {
+    const about = "You've hit your usage limit is the message this item asks for."
+    const alone = await runGiving(`${emits(failed(about))}\nprocess.exitCode = 1`, [])
+    expect(alone.result.outcome).toBe('budget')
+    const { result } = await runGiving(`${emits(ok(about), failed('Something broke'))}\nprocess.exitCode = 1`, [])
+    expect(result.outcome).toBe('failed')
   })
 })
 
@@ -2936,8 +3048,8 @@ describe('a refusal leaves the envelope behind, not only the verdict', () => {
   })
 
   it('points at no transcript where the run wrote none', async () => {
-    // The throw path carries no transcript, so naming one sends the reader to a path that is
-    // not on the branch — on the one file written to be opened by hand.
+    // A worker whose only result stated an error leaves no transcript, so the
+    // refusal capture, which people open by hand, must not send them to one that isn't there.
     await refused(REFUSED)
 
     expect(captures()[0]).not.toHaveProperty('transcript')

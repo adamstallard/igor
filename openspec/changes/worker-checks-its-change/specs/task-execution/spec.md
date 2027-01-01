@@ -59,50 +59,37 @@ execution kills a worker that is silent for longer.
 #### Scenario: A worker starts with a 25-minute limit
 
 - **WHEN** a worker is started
-- **THEN** its environment sets Claude Code's default time limit for a command to 25 minutes, whatever
-  the Igor's own environment sets
+- **THEN** Claude Code's default time limit for a command is set to 25 minutes, in a way that overrides
+  the settings files of the worked repository and of the home directory
 
 #### Scenario: A silent command reaches its limit before its worker is killed
 
 - **WHEN** a worker's command produces no output for its whole time limit
 - **THEN** the window for a silent worker with a tool outstanding has not yet passed
 
-## MODIFIED Requirements
+### Requirement: The transcript holds every result a worker gave
 
-### Requirement: The worker is given an explicit environment holding no credential but its seat's
+Where a worker emits more than one `result` event, the run's transcript SHALL hold the text of each,
+in order. Claude Code gives the worker another turn, with its own result, when a background command
+ends after the worker's turn has.
 
-Execution SHALL construct the worker's environment rather than inheriting the Igor's. It SHALL
-carry no credential but the token of the seat the work is charged to: the tokens of other seats,
-and the credential the Igor acts on its surfaces with, MUST NOT be present. If a token source
-the chosen seat names yields no token, execution SHALL fail naming it and spawn no worker.
-Besides that token, only the search path, a home directory, the host's network settings and a time
-limit that Igor sets for the worker's commands are passed.
+#### Scenario: A follow-up result does not replace the first
 
-#### Scenario: The surface credential is absent
+- **WHEN** a worker emits a result that describes its change, and then a second one after a background
+  command ends
+- **THEN** the transcript holds the first result's text, followed by the second's
 
-- **WHEN** a worker is spawned while the Igor holds a code-host token
-- **THEN** that token is not in the worker's environment
+### Requirement: The last result describes how a run ended
 
-#### Scenario: Only the chosen seat's token is present
+Where a worker emits more than one `result` event, execution SHALL read the run's cost, its usage,
+any stated error and the reason for a failure from the last one.
 
-- **WHEN** several seats are declared and one is chosen for an item
-- **THEN** that seat's token is in the worker's environment
-- **AND** no other seat's token is
+#### Scenario: The last of two results states an error
 
-#### Scenario: A seat whose token variable is unset fails loudly
+- **WHEN** a worker emits a result that states no error, and then one that states an error
+- **THEN** the run's stated error, its reason and its cost are the last result's
 
-- **WHEN** the chosen seat names a token variable that is not set
-- **THEN** execution fails naming the variable
-- **AND** no worker is spawned
+#### Scenario: The last of two results states no error
 
-#### Scenario: A seat whose file or command yields no token fails loudly
-
-- **WHEN** the chosen seat names a file that cannot be read or is empty, or a command that
-  fails, prints nothing, or is killed at its timeout
-- **THEN** execution fails naming what was tried and why
-- **AND** no worker is spawned
-
-#### Scenario: A toolchain still runs
-
-- **WHEN** a worker runs a build or a test in its working tree
-- **THEN** the search path, home directory and network settings it needs are present
+- **WHEN** a worker emits a result that states an error, and then one that states none
+- **THEN** the run states no error, and its cost is the last result's
