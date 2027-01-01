@@ -31,7 +31,7 @@
 - [x] 2.2 In `test/execute.test.ts`, write one test for each scenario of *A worker's command has
       time to finish in the foreground*, *The transcript holds every result a worker gave* and *The
       last result describes how a run ended*, tagged with that scenario.
-- [ ] 2.3 Adam runs this, which takes 11 minutes, to check that the `--settings` value of 1.2 keeps
+- [x] 2.3 Adam runs this, which takes 11 minutes, to check that the 25-minute limit of task 1.2 keeps
       a command in the foreground past both of Claude Code's own limits (2 minutes for a command
       given no limit, and 10 minutes as the longest limit a command can be given), and that it
       overrides a repository whose own settings say 5 seconds. It prints `PASS` or `FAIL`. The
