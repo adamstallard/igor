@@ -392,12 +392,16 @@ home directory, the host's proxy settings, and the token of the seat it spends. 
 Igor's GitHub App and no other seat's token, because the worker has no use for either: it edits files in a
 disposable clone, and claiming, commenting and publishing all happen afterwards in the loop.
 
-**Point a role only at work that is text.** A file the worker changed is read back out of the
-tree as UTF-8 and published as UTF-8, and a byte that is not valid UTF-8 is substituted rather
-than rejected — so a PNG, an archive or anything else git treats as binary is published
-corrupted instead of dropped, and nothing in the diff says so. Nothing refuses it, because no
-role can reach a binary today; a role that could — one whose work produces images, or checks
-fixtures in — is what would make that refusal worth building.
+**A role's work need not be text.** A binary file the worker changed is published byte for byte, a
+symbolic link as a link, and a submodule as the commit it is at.
+
+**Changing a file stored through a git filter stops the run.** Git LFS and filters that encrypt
+are examples. The clone holds what your machine's filter made on checkout, such as a decrypted
+secret. Igor does not run the filter to turn it back, because a worker could make git run a
+program of its own as one. Publishing the file as it is would expose the secret. So when a
+worker creates or changes such a file, the run publishes nothing and hands the item off, naming
+the file and the filter. Igor does not notice when a worker copies or moves what such a file
+holds into one that no filter covers, so a decrypted secret copied that way is published.
 [`docs/architecture.md`](docs/architecture.md) §6.7.3 has the rest.
 
 ## Budgets

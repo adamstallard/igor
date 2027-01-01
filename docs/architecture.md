@@ -1723,13 +1723,26 @@ A name that is not text is kept unchecked, because `spawn` writes `argv` as UTF-
 cannot make the trip. Nothing is lost by it: execution stops on any such name before it builds a
 tree, and the handoff names the file by its bytes.
 
-**A path Igor cannot read stops the publish.** `changes()` lists it as `unreadable`: a changed file
-whose read fails, a separate git repository in the place of a file git tracks, or a directory that
-Igor cannot list or enter. A directory inside `.git` or a submodule is not listed, nor is one that
-git ignores and tracks nothing in. `git status` leaves out changes inside a directory it cannot
-enter and still exits 0, so `changes()` walks the tree to find such directories. Where anything is
-listed as `unreadable`, execution publishes nothing and names it, because any removal in the list
-could be half of a rename to it.
+**Status says only which paths changed.** What each one holds comes from git's own staging of it:
+file, symbolic link or submodule (§6.7.3).
+
+**A path Igor cannot read, or cannot publish as the worker left it, stops the publish.**
+`changes()` lists it as `unreadable`:
+
+- a changed file whose read fails, or that git refuses to store;
+- a changed file whose attributes name a filter, which Igor does not run (§6.7.3);
+- a git repository that the worker left in the tree and that is not a submodule;
+- a submodule that is not checked out and whose directory holds files;
+- a conflict without markers, as over a binary or a submodule, that the worker left alone;
+- a directory that Igor cannot list or enter, unless it is inside `.git` or a submodule, or git
+  ignores it and tracks nothing in it.
+
+`git status` leaves out changes inside a directory it cannot enter and still exits 0, so
+`changes()` walks the tree to find such directories.
+
+Where anything is listed as `unreadable`, execution publishes nothing and names it, because the
+artifact would lack part of the worker's change. Publishing the rest could also lose a file: a
+removal among the changes could be half of a rename to the unreadable path.
 
 **The base is the commit the tree was cut from**, not the branch head at publish time. A tree
 offers it through `WorkingTree.head()`, and execution passes it to the host as
@@ -1816,32 +1829,35 @@ itself and the change it discarded, so the attack is attributable rather than si
 alternative, refusing every revert, leaves a legitimate one no way through an Igor at all. The
 case for that alternative is in `guard-silent-reverts`'s `design.md`.
 
-Two false negatives are known and accepted. **Partial erosion**, content matching neither side,
-is treated as a resolution, because nothing distinguishes it from a legitimate combination. And a
-**binary** file, read as UTF-8 (§6.7.3), can never hash to the merge base's blob, so a binary
-restored to it is not caught; that is part of the binary problem in §6.7.3, not a separate gap.
+One false negative is known and accepted. **Partial erosion**, content matching neither side,
+is treated as a resolution, because nothing distinguishes it from a legitimate combination.
 
-### 6.7.3 A binary in an artifact is corrupted, not dropped — **known, and deliberately unguarded**
+### 6.7.3 An artifact carries a path as git stores it
 
-Changes are read out of the tree as UTF-8 and published as blobs declared UTF-8. Reading a file
-as `utf8` does not fail on bytes that are not valid UTF-8 — each one becomes `U+FFFD` — so a
-binary file a worker touched is neither skipped nor refused. It arrives as an ordinary text
-entry full of replacement characters and is published as a file that looks plausible and is
-wrong, which is worse than an absence: nothing further along is positioned to notice, because
-the worker never sees the bytes and the diff shows an ordinary change.
+A changed path reaches the artifact with the mode and the bytes git stores for it: a file, text or
+not, by its content, a symbolic link by its target, and a submodule by its commit. Bytes that are
+not valid UTF-8 are published as `base64`.
 
-Detecting it and refusing — read a buffer, test it for valid UTF-8, hand off naming the file the
-way any unresolvable case is handed off — is the obvious guard, and is deliberately not built.
-No role can touch a binary today: artifacts are text changes to source, and nothing generates or
-carries an image, an archive or a compiled file into one. A guard against a case that cannot
-arise is machinery to keep working, and its own source of refusals on text that merely tests as
-binary.
+**Never decode a file without checking that it is text.** Reading bytes as `utf8` does not fail on
+ones that are not valid UTF-8: each becomes `U+FFFD`. A binary read that way looks like an ordinary
+text change and is published wrong. Nothing further along can notice, because the worker never sees
+the bytes and the diff looks ordinary.
 
-**A role that can touch one is what changes the answer** — one whose work produces images,
-checks in fixtures, or edits anything git treats as binary. The guard above lands first at that
-point, because it converts a silent corruption into a visible stop, and carrying binaries
-properly (read bytes, declare `base64`, widen the committed-file content from a string through
-to the blob write) is the larger question behind it.
+Git decides what is stored, and Igor does not. After the worker exits, `changes()` stages each changed path and
+reads back the entry git made. So line endings are converted as in any commit, and a path git
+refuses to store is unreadable (§6.7.2a).
+
+**That staging runs in a git directory of Igor's own**, outside the clone, holding a copy of the
+clone's index and reading the clone's objects. The worker can write the clone's `.git`, where a
+filter, a hook or `core.fsmonitor` names a program for git to run, and no option turns all of them
+off.
+
+**After the worker exits, Igor runs no filter driver**, such as the one Git LFS installs,
+because a filter is a program. The clone's checkout, before the worker starts, can have run
+one that the machine's configuration defines, so the file on disk is not what git stores. A
+file whose attributes name a filter is therefore unreadable if the worker created or changed
+it. One that a merge of the base brought in, and that the worker left alone, is published as
+the base stores it.
 
 ### 6.8 Igor is necessarily self-hosted — **constraint**
 
@@ -1994,8 +2010,6 @@ Agreed in principle, not scoped, roughly in dependency order:
 10. Shared seats and the fleet-level budget policy, with a reserve where a person shares their
     seat (§6.5).
 11. Additional adapters: Discord (#160), then Linear (#161).
-12. Binaries in an artifact, refused or carried rather than corrupted (§6.7.3) — needs a role
-    that can touch one.
 
 ## 9. Testing
 

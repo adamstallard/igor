@@ -1,17 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import {
-  chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync,
-} from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  ArtifactRequest, Candidate, ClaimVerdict, CodeHost, ResolutionRequest, Tracker,
-} from '../src/adapter.js'
-import { claudeWorker, recordExecution, type ExecuteOptions, type ExecutionResult } from '../src/execute.js'
-import { runItem } from '../src/loop.js'
+import type { ClaimVerdict } from '../src/adapter.js'
+import { claudeWorker, recordExecution, type ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import { sweepAbandonedTrees } from '../src/sweep.js'
-import { ClonedTree, codeSpan, unreadableIn, type ChangedFile, type TreeProvider } from '../src/worktree.js'
+import { ClonedTree, codeSpan, unreadableIn, type ChangedFile } from '../src/worktree.js'
+import { candidate, git, origin, put, role, run, type Run } from './run-in-clone.js'
 import { close, tempDir } from './tmp.js'
 
 const ledger = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }))
@@ -33,130 +29,6 @@ const closable = (name: string, test: () => Promise<void>): void => {
   // The default reporter prints no name for a skipped test, so this names it.
   console.warn(`not run, because root can read a file without read permission: ${name}`)
   it.skip(name, test)
-}
-
-const candidate = {
-  id: 'github:o/r#7', tracker: 'github', repo: 'o/r', native: '7', title: 'A bug', body: '',
-  author: 'reporter', assignees: [], holders: [], labels: [], paths: [], state: 'open',
-} as unknown as Candidate
-
-const role = {
-  name: 'triage', reviewers: ['alice'], allow: ['comment', 'draft-pr'], commands: [], instructions: [],
-  settleSeconds: 0, cooldownMinutes: 60,
-} as unknown as Role
-
-const git = (dir: string, ...args: string[]): string =>
-  execFileSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=t@example.invalid', ...args], {
-    encoding: 'utf8',
-  })
-
-const put = (dir: string, files: Record<string, string>): void => {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(join(dir, path, '..'), { recursive: true })
-    writeFileSync(join(dir, path), content)
-  }
-}
-
-/**
- * A repository on `main` holding `files` and a `kept.md`. With `base`, the branch `artifact` is
- * an open pull request cut from that commit, and `main` then moved on by what `base` does.
- */
-function origin(files: Record<string, string>, base?: (dir: string) => void): string {
-  const dir = tempDir('igor-unreadable-origin-')
-  const commit = (message: string) => {
-    git(dir, 'add', '-Af')
-    git(dir, 'commit', '-qm', message)
-  }
-  git(dir, 'init', '-q', '-b', 'main', '.')
-  put(dir, { 'kept.md': 'kept\n', ...files })
-  commit('first')
-  if (base !== undefined) {
-    git(dir, 'checkout', '-qb', 'artifact')
-    put(dir, { 'both.md': 'the artifact side\n' })
-    commit('the artifact')
-    git(dir, 'checkout', '-q', 'main')
-    base(dir)
-    commit('the base moved')
-  }
-  return dir
-}
-
-interface Run {
-  /** What the worker does to its clone. */
-  work: (dir: string) => void
-  /** What the claim is found to be once the worker has run. */
-  found?: ClaimVerdict
-  /** Bring the pull request `artifact` up to date instead of opening a new one. */
-  catchUp?: boolean
-  role?: Partial<Role>
-  options?: ExecuteOptions
-  /** After the worker has run, the first read of the claim succeeds and every later one fails. */
-  claimReadsFail?: boolean
-  /** What the worker ends with, in place of a plain success. */
-  says?: Awaited<ReturnType<NonNullable<ExecuteOptions['worker']>>>
-  /** What the tree reports as changed, for a name this file system may refuse. */
-  changes?: ChangedFile[]
-}
-
-/** One item run through the loop over a real clone, with a fake tracker and code host. */
-async function run(from: string, opts: Run) {
-  const posts: string[] = []
-  const published: (ArtifactRequest | ResolutionRequest)[] = []
-  let worked = false
-  let reads = 0
-  let tree: ClonedTree | undefined
-  const tracker = {
-    name: 'fake', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true },
-    holder: 'igor:triage', identity: async () => 'igor-bot', search: async () => [], claim: async () => true,
-    commentsSince: async () => [], holderSetBy: async () => undefined, directed: async () => [],
-    findLinking: async () => undefined, createIssue: async () => '',
-    verifyClaim: async () => {
-      if (!worked) return { status: 'held' as const }
-      reads += 1
-      if (opts.claimReadsFail === true && reads > 1) throw new Error('503 reading the item')
-      return opts.found ?? { status: 'held' as const }
-    },
-    report: async (_c: Candidate, message: string) => { posts.push(message) },
-    release: async () => true,
-    linkage: () => 'Closes #7',
-  } satisfies Tracker
-  const codeHost: CodeHost = {
-    name: 'fake',
-    produce: async (request) => {
-      published.push(request)
-      return { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' }
-    },
-    catchUp: async () => ({ outcome: 'already-current' }),
-    resolve: async (request) => {
-      published.push(request)
-      return 'resolvedsha'
-    },
-  }
-  const trees: TreeProvider = {
-    name: 'local',
-    provision: async (_repo, ref) => {
-      const dir = tempDir('igor-unreadable-clone-')
-      git(dir, 'clone', '-q', ...(ref === undefined ? [] : ['--branch', ref]), `file://${from}`, '.')
-      tree = new ClonedTree(dir, 'o/r', tempDir('igor-unreadable-outbox-'))
-      const { changes } = opts
-      if (changes !== undefined) tree.changes = async () => changes
-      return tree
-    },
-  }
-  const r = await runItem({ tracker, codeHost, trees }, candidate, { ...role, ...opts.role }, 'igor-bot', {
-    claim: { wait: async () => {} },
-    worker: async (input) => {
-      opts.work(input.cwd)
-      worked = true
-      return opts.says ?? { result: 'Done.', total_cost_usd: 0.01 }
-    },
-    ...(opts.catchUp === true
-      ? { catchUp: { ref: '#5', url: 'https://example.test/5', branch: 'artifact', base: 'main' } }
-      : {}),
-    ...opts.options,
-  } as Parameters<typeof runItem>[4])
-  const changed = (r.execution?.changed ?? []).map((c) => `${c.kind} ${c.path}`).sort()
-  return { r, posts, last: posts.at(-1) ?? '', published, changed, dir: tree!.path }
 }
 
 /** What the state branch records as changed. */
@@ -555,7 +427,7 @@ it.each([
   expect(changed).toEqual(['unreadable both.md'])
   expect(published).toEqual([])
   expect(r.outcome).toBe('handed-off')
-  expect(last).toContain('`both.md` could not be read by this Igor')
+  expect(last).toContain('`both.md` (a nested git repository) could not be published')
 })
 
 describe('a directory execution cannot list or enter', () => {

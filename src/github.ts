@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { gh, ghPaginated, GhError } from './gh.js'
+import type { Stored } from './worktree.js'
 
 const run = promisify(execFile)
 
@@ -40,19 +41,51 @@ export async function branchSha(repo: string, branch: string): Promise<string> {
   return data.sha
 }
 
-export interface FileToCommit {
-  path: string
-  content: string
-  /**
-   * Written as the entry's mode. Both publishing paths lay entries over a tree that may already
-   * hold the path, and the entry's mode replaces the one there: a script sent without this
-   * loses its executable bit.
-   */
-  executable?: boolean
-}
+export type FileToCommit = { path: string } & Stored
 
-function modeOf(file: FileToCommit): '100755' | '100644' {
-  return file.executable === true ? '100755' : '100644'
+/**
+ * Creates a tree: `base`'s with `files` laid over it and `deletions` dropped out of it.
+ *
+ * A written entry's mode replaces the mode the base has at that path, so it says what the path
+ * is in the working tree. A script sent as `100644` loses its executable bit, and a link sent so becomes
+ * a file holding its target.
+ */
+async function treeOver(
+  repo: string,
+  base: string,
+  files: readonly FileToCommit[],
+  deletions: readonly string[],
+): Promise<string> {
+  const blob = async (content: string | Buffer): Promise<string> => {
+    const body =
+      typeof content === 'string'
+        ? { content, encoding: 'utf-8' }
+        : { content: content.toString('base64'), encoding: 'base64' }
+    const made = (await gh(
+      ['api', `repos/${repo}/git/blobs`, '--method', 'POST', '--input', '-'],
+      JSON.stringify(body),
+    )) as { sha: string }
+    return made.sha
+  }
+  const entries: { path: string; mode: string; type: 'blob' | 'commit'; sha: string | null }[] = []
+  for (const file of files) {
+    const { path } = file
+    // A submodule has no blob here: its entry names a commit of another repository, and GitHub
+    // does not check that the commit exists.
+    if (file.submodule !== undefined) entries.push({ path, mode: '160000', type: 'commit', sha: file.submodule })
+    else if (file.link !== undefined) entries.push({ path, mode: '120000', type: 'blob', sha: await blob(file.link) })
+    else {
+      const mode = file.executable === true ? '100755' : '100644'
+      entries.push({ path, mode, type: 'blob', sha: await blob(file.content) })
+    }
+  }
+  // A null sha is how the tree API says "not in this tree".
+  for (const path of deletions) entries.push({ path, mode: '100644', type: 'blob', sha: null })
+  const tree = (await gh(
+    ['api', `repos/${repo}/git/trees`, '--method', 'POST', '--input', '-'],
+    JSON.stringify({ base_tree: base, tree: entries }),
+  )) as { sha: string }
+  return tree.sha
 }
 
 /**
@@ -71,30 +104,10 @@ export async function createBranchWithFiles(
   deletions: readonly string[],
   message: string,
 ): Promise<string> {
-  const blobs: { path: string; mode: string; sha: string }[] = []
-  for (const file of files) {
-    const blob = (await gh(
-      ['api', `repos/${repo}/git/blobs`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ content: file.content, encoding: 'utf-8' }),
-    )) as { sha: string }
-    blobs.push({ path: file.path, mode: modeOf(file), sha: blob.sha })
-  }
-
-  const tree = (await gh(
-    ['api', `repos/${repo}/git/trees`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({
-      base_tree: baseSha,
-      tree: [
-        ...blobs.map((b) => ({ path: b.path, mode: b.mode, type: 'blob', sha: b.sha })),
-        // A null sha is how the tree API says "not in this tree".
-        ...deletions.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
-      ],
-    }),
-  )) as { sha: string }
-
+  const tree = await treeOver(repo, baseSha, files, deletions)
   const commit = (await gh(
     ['api', `repos/${repo}/git/commits`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
+    JSON.stringify({ message, tree, parents: [baseSha] }),
   )) as { sha: string }
 
   await gh(
@@ -156,30 +169,10 @@ export async function commitOnBranch(
 ): Promise<string> {
   const first = parents[0]
   if (first === undefined) throw new GitHubError('a commit on an existing branch needs a parent')
-  const blobs: { path: string; mode: string; sha: string }[] = []
-  for (const file of files) {
-    const blob = (await gh(
-      ['api', `repos/${repo}/git/blobs`, '--method', 'POST', '--input', '-'],
-      JSON.stringify({ content: file.content, encoding: 'utf-8' }),
-    )) as { sha: string }
-    blobs.push({ path: file.path, mode: modeOf(file), sha: blob.sha })
-  }
-
-  const tree = (await gh(
-    ['api', `repos/${repo}/git/trees`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({
-      base_tree: first,
-      tree: [
-        ...blobs.map((b) => ({ path: b.path, mode: b.mode, type: 'blob', sha: b.sha })),
-        // A null sha is how the tree API says "not in this tree".
-        ...deletions.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
-      ],
-    }),
-  )) as { sha: string }
-
+  const tree = await treeOver(repo, first, files, deletions)
   const commit = (await gh(
     ['api', `repos/${repo}/git/commits`, '--method', 'POST', '--input', '-'],
-    JSON.stringify({ message, tree: tree.sha, parents: [...parents] }),
+    JSON.stringify({ message, tree, parents: [...parents] }),
   )) as { sha: string }
 
   await gh(
