@@ -93,9 +93,10 @@ Each line states what the code does. None changes a requirement.
   once, on a slow network for example, is not probed again for five hours.
 - Where a probe's rows cannot be written to the logs, the running server still holds a seat to
   one probe an hour, from its own memory of the probes it started.
-- A seat probe runs in a directory under `STATE_DIRECTORY`, which `deploy/igor.service` provides.
+- A seat probe runs in a directory under `STATE_DIRECTORY`. Under `deploy/igor.service`,
+  systemd creates `/var/lib/igor` and sets the variable to it. In a container, the image creates the
+  directory and `deploy/docker-compose.yml` sets the variable.
   Where the variable is unset, the directory is `$XDG_STATE_HOME/igor`, or `~/.local/state/igor`.
-  `deploy/docker-compose.yml` does not set the variable, because the repository ships no image for that file to run.
 
 ### Spend and the report
 

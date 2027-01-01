@@ -108,6 +108,11 @@
       reading is probed once an hour*, whether the usage drops and the window keeps its reset time.
       Nothing waits on this. If no early reset has been captured when this change is ready to
       archive, file an issue for it and tick this task with a pointer to the issue
+- [ ] 1.10 Move the image's `claude` pin, `CLAUDE_CODE_VERSION` in the `Dockerfile`, from 2.1.296 to
+      2.1.358 or later, by the steps in `docs/deployment.md`'s *Upgrading the `claude` pin*. The
+      probe and the refusal event were measured on 2.1.358, so an image on an older release runs what
+      nobody measured. Steps 3 and 4 there need a seat's real
+      token and a real model call, so the repository's owner runs them
 
 ## 2. Parsing, in `src/execute.ts`
 
@@ -402,7 +407,7 @@
 - [x] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
-      container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as the
+      restarted `igor serve` tell its own probe directories from those of an earlier process that crashed with the same id, as happens in a container. `<state dir>` is the state directory as the
       requirement *The state directory is found from the environment* finds it, and `<role>` is the role of the `igor serve` process making the probe, though
       the probe is made for no role. #216 (`lore-search`) finds the state directory the same way, in its
       delta to the `graceful-handoff` spec. Until #175's code runs workers as a separate Unix user, a

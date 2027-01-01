@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import {
   chooseSeat, EXECUTIONS_PATH, fingerprintToken, renderBudget, roleSharePercent, runsOf, spendOf,
   type ProbeAnswer, type Seat, type SpendRecord,
@@ -657,17 +658,29 @@ describe('a seat probe and the seat\'s credential condition', () => {
 })
 
 describe('where a seat probe runs', () => {
-  // Only a unit is shipped. The Dockerfile check at the end guards the image half of the scenario.
+  const shipped = (...path: string[]): string => readFileSync(join(import.meta.dirname, '..', ...path), 'utf8')
+
   // @scenario seat-budget: The shipped unit and image provide the state directory
-  it('ships a systemd unit that provides the state directory', () => {
-    const unit = readFileSync(join(import.meta.dirname, '..', 'deploy', 'igor.service'), 'utf8')
-    expect(unit.split('\n')).toContain('StateDirectory=igor')
+  it('ships a systemd unit and an image that provide the state directory', () => {
+    expect(shipped('deploy', 'igor.service').split('\n')).toContain('StateDirectory=igor')
     // systemd creates /var/lib/igor for a unit with `StateDirectory=igor`, and passes that path
     // in the variable `STATE_DIRECTORY`.
     expect(stateDir({ STATE_DIRECTORY: '/var/lib/igor', HOME: '/home/igor' })).toBe('/var/lib/igor')
-    // No container image is shipped: the repository holds no Dockerfile. One that is added has
-    // to create /var/lib/igor for the user Igor runs as, and this line then fails as a reminder.
-    expect(existsSync(join(import.meta.dirname, '..', 'Dockerfile'))).toBe(false)
+
+    // In a container, the image creates the directory and compose sets the variable.
+    const { services } = parse(shipped('deploy', 'docker-compose.yml')) as {
+      services: Record<string, { build: { target: string }; environment: Record<string, string> }>
+    }
+    const igors = Object.values(services)
+    expect(igors.length).toBeGreaterThan(0)
+    for (const { build, environment } of igors) {
+      const stage = shipped('Dockerfile').split(/^FROM /m).find((text) => text.split('\n')[0]?.endsWith(` AS ${build.target}`))
+      const user = stage?.match(/^USER (.+)$/gm)?.at(-1)?.slice('USER '.length)
+      expect(user).toBe('node')
+      const state = stateDir(environment)
+      expect(state).toBe('/var/lib/igor')
+      expect(stage?.split('\n')).toContain(`RUN install -d -o ${user} -g ${user} -m 0711 ${state}`)
+    }
   })
 
   // @scenario seat-budget: The state directory is found from the environment

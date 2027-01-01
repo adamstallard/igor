@@ -713,7 +713,8 @@ directory.
 
 - **WHEN** Igor is deployed with the shipped systemd unit or container image
 - **THEN** the unit sets `StateDirectory=igor`, so the state directory is `/var/lib/igor`
-- **AND** the image, where one is shipped, creates `/var/lib/igor` for the user Igor runs as
+- **AND** the image creates `/var/lib/igor` for the user Igor runs as, and the shipped compose file
+  sets `STATE_DIRECTORY` to it
 
 ### Requirement: A seat probe's directories do not outlive it
 
