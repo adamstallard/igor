@@ -183,7 +183,11 @@ Spec ==
 (* Proves *A mark in each commit gives the phase*. *)
 OneBuild == built <= 1
 
-(* Proves *An approval covers only the specification it was given on*. *)
+(* Proves part of *An approval covers only the specification it was given  *)
+(* on*: a commit by a person or a run ends the approval. Two parts of that *)
+(* requirement are not modelled, so nothing here proves them: merging the  *)
+(* base into the pull request without a conflict keeps the approval, and a *)
+(* changed file that is no part of a specification stops the build.        *)
 BuildIsApproved == ~unapproved
 
 (* Proves *A run pushes once, onto the head it started from*. *)
