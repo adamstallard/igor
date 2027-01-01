@@ -213,13 +213,15 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
  * Each verdict names a different thing to look at, such as a credential to replace for `rejected`.
  * None of them means that the seat's usage window ran out, so no sentence says that it did.
  *
- * The gate knows no hour when such a seat can be used again, so no sentence gives one. For `rejected`
+ * `back` says when a seat is back. Of these verdicts, the gate knows that hour only for `share`, so
+ * only a sentence about a seat with that verdict gives it. For `rejected`
  * the sentence says that one item is let through after a cooldown. That item only tests the
  * credential, and does not mean that the seat is usable then.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
   passedOver: readonly { seat: string; verdict: SeatVerdict }[] = [],
+  back?: string,
 ): string | undefined {
   if (blocked === undefined || blocked === 'spent' || blocked === 'holding') return undefined
   const named = passedOver.length === 0 ? '' : ` (${passedOver.map((p) => p.seat).join(', ')})`
@@ -228,7 +230,7 @@ function unspendable(
   // seat — "no seat's usage could be read" — so they are false where one seat was read perfectly
   // well.
   if (!passedOver.every((p) => p.verdict === blocked)) {
-    return `none of the role's seats could be used — ${passedOver.map(clauseFor).join('; ')}. When one returns is not known`
+    return `none of the role's seats could be used — ${passedOver.map(clauseFor).join('; ')}. ${back === undefined ? 'When one returns is not known' : `One is ${back}`}`
   }
 
   switch (blocked) {
@@ -254,7 +256,7 @@ function unspendable(
     case 'file':
       return `the files of the seats this role draws on are malformed${named}, and when one returns is not known`
     case 'share':
-      return `this role is at its own share of every seat it could draw on${named}, and when it may start work again is not known`
+      return `this role is at its own share of every seat it could draw on${named}, ${back ?? 'and when it may start work again is not known'}`
     default:
       return undefined
   }
@@ -327,11 +329,11 @@ function capacitySentence(
   },
   now: number,
 ): string {
-  const stuck = unspendable(reason.blocked, reason.passedOver)
-  if (stuck !== undefined) return stuck
   const back = reason.resetAt
     ? `back ${reason.resetApproximate === true ? 'around' : 'at'} ${clock(reason.resetAt)}${until(reason.resetAt, now)}`
     : undefined
+  const stuck = unspendable(reason.blocked, reason.passedOver, back)
+  if (stuck !== undefined) return stuck
   // Seats passed over for different reasons get one clause each, as `unspendable` gives one. "The
   // budget is used up" is false of a seat that is only holding back, or that nothing has read.
   const passedOver = reason.passedOver ?? []

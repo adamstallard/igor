@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  type Gate,
   budgetGate,
   BudgetError,
   chooseSeat,
@@ -27,7 +28,7 @@ import {
   type WindowReport,
 } from '../src/budget.js'
 import { WINDOW_LENGTH, boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
-import { composeHandoff } from '../src/handoff.js'
+import { composeHandoff, noCapacity } from '../src/handoff.js'
 import type { Role } from '../src/role.js'
 
 /** Exactly what `claude -p '/usage'` returns. */
@@ -746,6 +747,114 @@ describe('budget_share is a ceiling, not a reservation', () => {
   const derived = (rows: Observation[], records: SpendRecord[], share = 0.3) =>
     chooseFrom([unreadable(shared)], records, { name: 'triage', budgetShare: share },
       boundsForSeats(rows, records, [shared], AT))
+
+  describe('the hour a handoff gives for a role at its ceiling', () => {
+    const SESSION = '2026-09-13T15:00:00.000Z'
+    const WEEK = '2026-09-18T00:00:00.000Z'
+    const all = (...ids: string[]) => ids.map((id) => spend(id, 5, 'triage'))
+    const live = (id: string, over: { session?: number; week?: number; resets?: string; weekResets?: string; reserve?: number } = {}): SeatUsage => ({
+      seat: seat({ id, reserve: over.reserve ?? 0 }),
+      usage: {
+        session: { percentUsed: over.session ?? 10, resetsAt: over.resets ?? SESSION },
+        week: { percentUsed: over.week ?? 10, resetsAt: over.weekResets ?? WEEK }, perModel: [],
+      },
+    })
+    const ask = (readings: SeatUsage[], records: SpendRecord[], rows: Observation[] = []) => {
+      const seats = readings.map((r) => r.seat)
+      return budgetGate({ seats, faults: [] }, { name: 'triage', budgetShare: 0.3 }, readings, records, boundsForSeats(rows, records, seats, AT), AT)
+    }
+    const words = (g: Gate) => noCapacity(g, Date.parse(AT))
+
+    // @scenario graceful-handoff: Reset time included
+    it('is the reset of the window that puts it there', () => {
+      const g = ask([live('a', { week: 60 })], all('a'))
+      expect(g).toMatchObject({ blocked: 'share', resetAt: WEEK })
+      expect(g.resetApproximate).toBeUndefined()
+      expect(words(g)).toContain('at its own share of every seat it could draw on (a), back at 2026-09-18 00:00 UTC')
+      expect(ask([live('a', { session: 60 })], all('a')).resetAt).toBe(SESSION)
+      expect(ask([unreadable(shared)], all('adam'), [weekRead()]).resetAt).toBe(WEEK)
+    })
+
+    it('is the later reset where both windows put it there', () => {
+      expect(ask([live('a', { session: 60, week: 60 })], all('a')).resetAt).toBe(WEEK)
+    })
+
+    it('is not the hour another window gives the seat back while the ceiling still stands', () => {
+      // The session returns at 15:00, and the role is at its ceiling for the week until Friday.
+      expect(ask([live('a', { session: 100, week: 60 })], all('a'))).toMatchObject({ blocked: 'spent', resetAt: WEEK })
+      const session = { ...weekRead(), window: 'session' as const, percentUsed: 100, resetsAt: SESSION, source: 'limit' as const }
+      const { noSession: _none, ...week } = weekRead()
+      expect(ask([unreadable(shared)], all('adam'), [week, session])).toMatchObject({ blocked: 'spent', resetAt: WEEK })
+      // Two hours of the five are left, so the line is at 80% now. It rises to the reading of 90% at 14:00,
+      // and the ceiling for the same window ends at its reset, at 15:00.
+      const g = ask([live('a', { session: 90, reserve: 0.5 })], all('a'))
+      expect(g).toMatchObject({ blocked: 'holding', resetAt: SESSION })
+      expect(g.resetApproximate).toBeUndefined()
+    })
+
+    it('is the earliest hour at which any one seat lets the role work', () => {
+      // The earliest reset is the session of `a`, at 14:00, but `a` is at the week's ceiling until Friday.
+      const a = live('a', { session: 60, resets: '2026-09-13T14:00:00.000Z', week: 60 })
+      const b = live('b', { week: 60, weekResets: '2026-09-15T00:00:00.000Z' })
+      expect(ask([a, b], all('a', 'b')).resetAt).toBe('2026-09-15T00:00:00.000Z')
+      const spent = live('c', { session: 100, resets: '2026-09-13T16:00:00.000Z' })
+      expect(ask([a, b, spent], all('a', 'b')).resetAt).toBe('2026-09-13T16:00:00.000Z')
+      const unread: SeatUsage = { seat: seat({ id: 'd', reserve: 0 }), error: '/usage failed' }
+      expect(words(ask([b, unread], all('b')))).toContain("d's usage could not be read. One is back at 2026-09-15 00:00 UTC")
+    })
+
+    it('is not known where the reset is not', () => {
+      const unresolved = { ...weekRead(), resetsPhrase: 'garbage' }
+      delete (unresolved as Partial<Observation>).resetsAt
+      for (const g of [ask([{ ...live('adam'), usage: usage(10, 60) }], all('adam')), ask([unreadable(shared)], all('adam'), [unresolved])]) {
+        expect(g.blocked).toBe('share')
+        expect(g.resetAt).toBeUndefined()
+        expect(words(g)).toMatch(/\(adam\), and when it may start work again is not known$/)
+      }
+    })
+
+    it('is stated in the provider\'s words, and not where they name no instant', () => {
+      expect(ask([live('a', { week: 60, weekResets: 'Sep 18 at 12am (UTC)' })], all('a')).resetAt).toBe('Sep 18 at 12am (UTC)')
+      expect(ask([live('a', { week: 60, weekResets: 'Friday 9am' })], all('a'))).toMatchObject({ blocked: 'share' })
+      expect(ask([live('a', { week: 60, weekResets: 'Friday 9am' })], all('a')).resetAt).toBeUndefined()
+    })
+
+    it('keeps the hour the reserve line gives where the ceiling\'s reset is not known', () => {
+      // Where a live reading names no reset, its session is assumed to end five hours from now, at 18:00.
+      const reading = { ...live('a', { reserve: 0.5 }), usage: { session: { percentUsed: 60 }, week: { percentUsed: 10, resetsAt: WEEK }, perModel: [] } }
+      expect(ask([reading], all('a'))).toMatchObject({ blocked: 'holding', resetAt: '2026-09-13T18:00:00.000Z', resetApproximate: true })
+    })
+
+    it('is not given for a seat that waits for a reading', () => {
+      const s = seat({ id: 'adam', reserve: 0.1 })
+      const { noSession: _none, ...week } = weekRead()
+      const g = ask([unreadable(s)], all('adam'), [week])
+      expect(g.blocked).toBe('unread')
+      expect(g.resetAt).toBeUndefined()
+    })
+
+    it('is the exact one of two hours at the same instant, whichever seat comes first', () => {
+      // On the held seat the line rises to the reading at 14:00, an estimate. On the capped seat the role is
+      // at its ceiling until a stated reset at 14:00. Each of the two comes first once.
+      const held = (id: string) => live(id, { session: 90, reserve: 0.5 })
+      const capped = (id: string) => live(id, { session: 60, resets: '2026-09-13T14:00:00.000Z' })
+      for (const [pair, paid] of [[[held('a'), capped('b')], 'b'], [[capped('a'), held('b')], 'a']] as const) {
+        const g = ask([...pair], all(paid))
+        expect(Date.parse(g.resetAt!)).toBe(Date.parse('2026-09-13T14:00:00.000Z'))
+        expect(g.resetApproximate).toBeUndefined()
+      }
+    })
+
+    it('is another seat\'s own words where the first seat has no hour', () => {
+      const noHour = { ...live('a'), usage: usage(10, 60) }
+      expect(ask([noHour, live('b', { week: 100, weekResets: 'Friday 9am' })], all('a')).resetAt).toBe('Friday 9am')
+    })
+
+    it('hedges the week\'s reset where the session gives the ceiling no reset', () => {
+      const reading = { ...live('a'), usage: { session: { percentUsed: 60 }, week: { percentUsed: 60, resetsAt: WEEK }, perModel: [] } }
+      expect(ask([reading], all('a'))).toMatchObject({ resetAt: WEEK, resetApproximate: true })
+    })
+  })
 
   // @scenario seat-budget: A share is measured against the reading
   it('measures a share against the reading, on a seat with no capacity figure', () => {

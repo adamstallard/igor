@@ -621,8 +621,9 @@ export interface Choice {
   seat?: Seat
   reason: string
   /** Every seat considered, by id, with why each was passed over. `conditions` holds the open
-   *  conditions, where they are the reason. */
-  considered: { seat: string; why: string; verdict: SeatVerdict; conditions?: readonly Condition[] }[]
+   *  conditions, where they are the reason. `back` is when a seat shut by its reading, or by the
+   *  role's ceiling, lets the role work again. */
+  considered: { seat: string; why: string; verdict: SeatVerdict; conditions?: readonly Condition[]; back?: WindowReturn }[]
   /** The keys of the chosen seat's conditions whose cooldown has passed: this item is their probe. */
   probes?: string[]
 }
@@ -715,6 +716,35 @@ function liveReturn(s: SeatStatus, reserve: number, now: string): WindowReturn |
   if (crossing !== undefined) return { resetAt: crossing, estimated: true }
   if (s.resolvedReset !== undefined) return { resetAt: s.resetsAt ?? s.resolvedReset, estimated: false }
   return { resetAt: new Date(Date.parse(now) + length.total('milliseconds')).toISOString(), estimated: true }
+}
+
+/**
+ * When a window lets a role work again, where the role may also be at its `budget_share` ceiling.
+ * `line` is the return by the reserve line, and `reset` the window's reset, where that is known. The
+ * ceiling is measured in the window's own spend, so it ends at the reset, which is never before the
+ * line's return. Where the reset is not known, the ceiling alone gives no hour.
+ */
+const ceilingReturn = (line: WindowReturn | undefined, reset: string | undefined): WindowReturn =>
+  reset === undefined ? line ?? { estimated: false } : { resetAt: reset, estimated: false }
+
+/**
+ * When a seat lets a role work again: once both of its windows do, so at the later of two hours. A
+ * window that does not stop the role is `undefined`.
+ *
+ * Where the week gives no hour, the seat has none: the week may stay shut for days after the session's
+ * hour, so that hour would be far too early. Where the session gives no hour, or either hour cannot be
+ * resolved to an instant, the week's hour is stated, marked approximate. It can be early by no more than
+ * a session's length. The hours are ordered as instants and never as text, because
+ * `"Friday 9am"` sorts before an ISO instant as a string and after it as a moment.
+ */
+function seatReturn(session: WindowReturn | undefined, week: WindowReturn | undefined, now: string): WindowReturn | undefined {
+  if (session === undefined || week === undefined) return week ?? session
+  if (week.resetAt === undefined) return undefined
+  const weekAt = resetInstant(week.resetAt, now)
+  const sessionAt = session.resetAt === undefined ? undefined : resetInstant(session.resetAt, now)
+  if (weekAt === undefined || sessionAt === undefined) return { resetAt: week.resetAt, estimated: true }
+  const later = Temporal.Instant.compare(sessionAt, weekAt) > 0 ? session : week
+  return { ...later, estimated: session.estimated || week.estimated }
 }
 
 /**
@@ -972,13 +1002,19 @@ function judge(
   role: { name: string; budgetShare?: number; reserve?: number },
   bounds: Partial<Record<Window, SeatBound>> | undefined,
   now: string,
-): Pick<Eligible, 'headroom' | 'weekReset'> | { why: string; verdict: SeatVerdict } {
+): Pick<Eligible, 'headroom' | 'weekReset'> | { why: string; verdict: SeatVerdict; back?: WindowReturn } {
   const r = reserveFor(seat, role)
   const ceiling = (role.budgetShare ?? Infinity) * 100
-  const atCeiling = (window: Window) => ({
-    why: `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${window}`,
-    verdict: 'share' as const,
-  })
+  /** Whether the role is at its ceiling: its part of the cost counted, times `percentUsed`. The cost counted is what the log holds for the length of the window up to `end`. */
+  const atCeiling = (window: Window, percentUsed: number, end: string): boolean =>
+    roleSharePercent(costInWindow(records, end, window), seat.id, role.name, percentUsed) >= ceiling
+  const ceilingWhy = (window: Window): string => `role "${role.name}" is at its ${role.budgetShare} ceiling for the ${window}`
+  const passed = (why: string, verdict: SeatVerdict, windows: readonly { window: Window; back: WindowReturn | undefined }[]) => {
+    const of = (window: Window) => windows.find((w) => w.window === window)?.back
+    // An unread seat waits for something to read it, and no hour is known for that.
+    const back = verdict === 'unread' ? undefined : seatReturn(of('session'), of('week'), now)
+    return { why, verdict, ...(back === undefined ? {} : { back }) }
+  }
   const placed = (headroom: number, week: string | undefined): Pick<Eligible, 'headroom' | 'weekReset'> => ({
     headroom,
     ...(week === undefined ? {} : { weekReset: Date.parse(week) }),
@@ -986,47 +1022,47 @@ function judge(
 
   if (reading.usage !== undefined) {
     const usage = reading.usage
-    const statuses = WINDOWS.map((w) => seatStatus(seat, usage, w, now, r))
+    const statuses = WINDOWS.map((w) => {
+      const s = seatStatus(seat, usage, w, now, r)
+      const line = liveReturn(s, r, now)
+      // Cost is counted over the window that ends at the reading's reset, or over the window's length up
+      // to now where that reset does not resolve.
+      const over = atCeiling(w, s.percentUsed, s.resolvedReset ?? now)
+      return { ...s, over, back: over ? ceilingReturn(line, s.resolvedReset && (s.resetsAt ?? s.resolvedReset)) : line }
+    })
     const shut = statuses.filter((s) => !hasHeadroom(s))
     const blocked = shut.find((s) => s.percentUsed >= 100) ?? shut[0]
     if (blocked) {
-      return {
-        why:
-          `${blocked.window} is ${percent(blocked.percentUsed)} used, ` +
-          `at or past its line of ${percent(blocked.linePercent)}`,
-        verdict: blocked.percentUsed >= 100 ? 'spent' : 'holding',
-      }
+      const why =
+        `${blocked.window} is ${percent(blocked.percentUsed)} used, ` +
+        `at or past its line of ${percent(blocked.linePercent)}`
+      return passed(why, blocked.percentUsed >= 100 ? 'spent' : 'holding', statuses)
     }
-    // A role's share is its part of the cost recorded in the current window, which ends at the
-    // reading's reset, or now where that reset does not resolve.
-    const over = statuses.find(
-      (s) => roleSharePercent(costInWindow(records, s.resolvedReset ?? now, s.window), seat.id, role.name, s.percentUsed) >= ceiling,
-    )
-    if (over) return atCeiling(over.window)
+    const over = statuses.find((s) => s.over)
+    if (over) return passed(ceilingWhy(over.window), 'share', statuses)
     return placed(Math.min(...statuses.map((s) => s.headroomPercent)), statuses.find((s) => s.window === 'week')?.resolvedReset)
   }
 
   // A session the seat does not have is dropped here, so neither the role's share nor the seat's
   // headroom is taken from it.
-  const derived = WINDOWS.map((window) => ({
-    window, bound: bounds?.[window], ...derivedWindow(seat, window, bounds?.[window], r),
-  })).filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
+  const derived = WINDOWS.map((window) => {
+    const bound = bounds?.[window]
+    const reading = bound?.reading
+    const line = derivedWindow(seat, window, bound, r)
+    const shut = line.blocked === undefined ? undefined : { ...(line.resetAt === undefined ? {} : { resetAt: line.resetAt }), estimated: line.estimated === true }
+    // A window nothing has read gives the ceiling nothing to measure.
+    const over = reading !== undefined && atCeiling(window, reading.from.percentUsed, reading.estimated ? reading.from.at : reading.expiresAt)
+    return { window, bound, ...line, over, back: over ? ceilingReturn(shut, reading.estimated ? undefined : reading.expiresAt) : shut }
+  }).filter((d) => !(d.bound?.noSession === true && d.bound.reading === undefined))
 
   // A seat shut in both windows gets one verdict. `spent` is chosen before `holding`, and
   // either before `unread`, since reading the unread window would not open the seat.
   const shut = derived.filter((d) => d.blocked !== undefined)
   const stopped = shut.find((d) => d.verdict === 'spent') ?? shut.find((d) => d.verdict === 'holding') ?? shut[0]
-  if (stopped) return { why: stopped.blocked!, verdict: stopped.verdict ?? 'spent' }
+  if (stopped) return passed(stopped.blocked!, stopped.verdict ?? 'spent', derived)
 
-  // The role's share of the reading, taken from the spend recorded in the window the
-  // reading is of. A window nothing has read gives the ceiling nothing to measure.
-  const over = derived.find((d) => {
-    const standing = d.bound?.reading
-    if (standing === undefined) return false
-    const cost = costInWindow(records, standing.estimated ? standing.from.at : standing.expiresAt, d.window)
-    return roleSharePercent(cost, seat.id, role.name, standing.from.percentUsed) >= ceiling
-  })
-  if (over) return atCeiling(over.window)
+  const over = derived.find((d) => d.over)
+  if (over) return passed(ceilingWhy(over.window), 'share', derived)
 
   // A window nothing has read gets this far only where its line is the whole window, so its
   // headroom is all of it.
@@ -1035,59 +1071,6 @@ function judge(
     Math.min(...derived.map((d) => d.headroomPercent ?? 100)),
     week === undefined || week.estimated ? undefined : week.expiresAt,
   )
-}
-
-/**
- * The next instant at which one of a role's seats that is judged on the log has room, for a
- * handoff to state.
- *
- * Per seat, the **latest** of its blocked windows: a seat shut out of the session until 15:00
- * and out of the week until Friday is back on Friday, and at 15:00 it would still be shut. Across the seats, the **earliest** of those, because the first seat back is the
- * first Igor back.
- *
- * Only the seats in `waiting` contribute, those passed over as spent or holding back. A seat
- * whose return is not on a clock is not among them: one passed over for a stuck condition, for
- * an unreadable credential, for a role's own ceiling, or with nothing shutting it but a window
- * nothing has read. Where no seat contributes, the handoff says when capacity returns is not known.
- */
-function derivedReset(
-  seats: readonly Seat[],
-  readings: readonly SeatUsage[],
-  bounds: SeatBounds,
-  roleReserve: number,
-  waiting: ReadonlySet<string>,
-): { resetAt: string; estimated: boolean } | undefined {
-  let soonest: { resetAt: string; estimated: boolean } | undefined
-  for (const { id } of seats) {
-    const reading = readings.find((r) => r.seat.id === id)
-    if (reading === undefined || reading.usage !== undefined || reading.unmeasured !== true || !waiting.has(id)) continue
-
-    const r = Math.max(reading.seat.reserve, roleReserve)
-    const [session, week] = (['session', 'week'] as const).map((window) => {
-      const outcome = derivedWindow(reading.seat, window, bounds.get(id)?.[window], r)
-      return outcome.blocked === undefined ? undefined : outcome
-    })
-    // The later of the two where both are shut, since the seat is back once both clear. A shut
-    // week that places no return takes the seat off the clock, since nothing bounds how long it
-    // stays shut. Where it is the session that places none, the week's hour is stated,
-    // approximate: the seat is not back before it.
-    const only = week ?? session
-    if (only === undefined || only.resetAt === undefined) continue
-    let latest = { resetAt: only.resetAt, estimated: only.estimated === true }
-    if (week !== undefined && session !== undefined) {
-      const later =
-        session.resetAt !== undefined && Date.parse(session.resetAt) > Date.parse(only.resetAt) ? session.resetAt : only.resetAt
-      latest = {
-        resetAt: later,
-        estimated: session.resetAt === undefined || session.estimated === true || week.estimated === true,
-      }
-    }
-    // Where two seats are back at the same instant, one on a stated reset and one on an
-    // estimate, the stated one is kept, so the hour is not marked approximate.
-    const gap = soonest === undefined ? -1 : Date.parse(latest.resetAt) - Date.parse(soonest.resetAt)
-    if (gap < 0 || (gap === 0 && soonest?.estimated === true && !latest.estimated)) soonest = latest
-  }
-  return soonest
 }
 
 /**
@@ -1114,26 +1097,23 @@ function resetInstant(resetAt: string, now: string): Temporal.Instant | undefine
 }
 
 /**
- * The earliest return among the candidates, stated in whatever words it arrived in.
+ * The earliest return among the seats', because the first seat back is the first Igor back. It is
+ * stated in whatever words it arrived in. Where two seats are back at the same instant, one on a
+ * stated reset and one on an estimate, the stated one is kept, so the hour is not marked approximate.
  *
- * A candidate `resetInstant` cannot place sits the race out rather than being ordered on its
- * text: `"Friday 9am"` sorts before `"Sep 18 at 4pm (America/Los_Angeles)"` as a string and
- * after it as a moment. Where none can be placed, the first candidate answers. Candidates come in
- * order: the readable seats by id, then the derived figure. An unplaceable phrase is still the
- * provider's own answer for that seat, and dropping it says "not known" about an hour somebody
- * printed.
+ * A return `resetInstant` cannot place sits the race out rather than being ordered on its text.
+ * Where none can be placed, the first that has any words for its hour is stated. An unplaceable phrase is still the provider's own
+ * answer for that seat, and dropping it says "not known" about an hour somebody printed.
  */
-function earliestReturn(
-  candidates: readonly { resetAt: string; estimated: boolean }[],
-  now: string,
-): { resetAt: string; estimated: boolean } | undefined {
-  let best: { candidate: { resetAt: string; estimated: boolean }; at: Temporal.Instant } | undefined
-  for (const candidate of candidates) {
-    const at = resetInstant(candidate.resetAt, now)
+function earliestReturn(returns: readonly WindowReturn[], now: string): WindowReturn | undefined {
+  let best: { back: WindowReturn; at: Temporal.Instant } | undefined
+  for (const back of returns) {
+    const at = back.resetAt === undefined ? undefined : resetInstant(back.resetAt, now)
     if (at === undefined) continue
-    if (best === undefined || Temporal.Instant.compare(at, best.at) < 0) best = { candidate, at }
+    const order = best === undefined ? -1 : Temporal.Instant.compare(at, best.at)
+    if (order < 0 || (order === 0 && best?.back.estimated === true && !back.estimated)) best = { back, at }
   }
-  return best?.candidate ?? candidates[0]
+  return best?.back ?? returns.find((back) => back.resetAt !== undefined)
 }
 
 export interface Gate {
@@ -1228,74 +1208,16 @@ export function budgetGate(
         reason: `role "${role.name}" is stopped, because every seat serving it is under a condition: ${open.map(describeCondition).join('; and ')}`,
       }
     }
-    // A seat that could be read live takes its return from that reading: the provider's own
-    // words for a window at 100%, a computed instant for one its line holds. A seat whose
-    // `/usage` reports no window takes it from the reading `bounds` holds from the log.
-    //
-    // Only a seat `chooseSeat` passed over as spent or holding back may answer. One passed over
-    // for a role's `budget_share` ceiling, for a condition or for its credential is not
-    // waiting on a reset, and its hour would displace the one another seat is back at.
-    const waiting = new Set(
-      choice.considered.filter((c) => c.verdict === 'spent' || c.verdict === 'holding').map((c) => c.seat),
-    )
-    const live = serving.seats.flatMap(({ id }) => {
-      const reading = readings.find((r) => r.seat.id === id)
-      const usage = reading?.usage
-      if (reading === undefined || usage === undefined || !waiting.has(id)) return []
-      const r = reserveFor(reading.seat, asking)
-      const hourOf = (w: Window): WindowReturn | undefined => liveReturn(seatStatus(reading.seat, usage, w, now, r), r, now)
-      const week = hourOf('week')
-      const session = hourOf('session')
-      if (week === undefined || session === undefined) {
-        // At most one window holds the seat, so its own hour is the seat's. A window that named
-        // none leaves nothing to state.
-        const only = week ?? session
-        return only?.resetAt === undefined ? [] : [{ resetAt: only.resetAt, estimated: only.estimated }]
-      }
-
-      const weekReset = week.resetAt
-      const sessionReset = session.resetAt
-      // A shut week that named no return takes the seat off the clock entirely, as it already
-      // does on the derived path. Falling through to the session's would state the hour one
-      // window opens while the week still holds the seat, which is early by up to a week.
-      if (weekReset === undefined) return []
-
-      // Both windows are shut, so the seat is back once the later of the two clears —
-      // whichever window that is, rather than the week for being the week. Ordered as
-      // instants and never as text: these can be provider phrases, and `"Friday 9am"` sorts
-      // before an ISO instant as a string and after it as a moment. The hour is
-      // approximate where either window's is: which of the two is later then rests on a guess.
-      const weekAt = resetInstant(weekReset, now)
-      const sessionAt = sessionReset === undefined ? undefined : resetInstant(sessionReset, now)
-      if (sessionReset !== undefined && weekAt !== undefined && sessionAt !== undefined) {
-        const estimated = session.estimated || week.estimated
-        return Temporal.Instant.compare(sessionAt, weekAt) > 0
-          ? [{ resetAt: sessionReset, estimated }]
-          : [{ resetAt: weekReset, estimated }]
-      }
-      // Nothing to order against: one of the two named no return, or named one that places
-      // nowhere. The week's hour stands, hedged — a session that named no reset is still
-      // bounded by its own cadence, so the week is either the later of the two or under a
-      // session-length early.
-      //
-      // Do not fold this into the comparison for symmetry. A week carries no such bound,
-      // which is why a shut week naming none takes the seat off the clock instead, and what
-      // an unplaceable return yields is argued on its own grounds.
-      return [{ resetAt: weekReset, estimated: true }]
-    })
-    // Every seat's return in one race, however it was arrived at, because the first seat back
-    // is the first Igor back. A reading answers for its own seat in the provider's words and a
-    // derived figure for a seat nothing could read; `resetInstant` places both on one clock, so
-    // neither wins by being the kind of figure it is.
-    const derived = derivedReset(serving.seats, readings, bounds, asking.reserve ?? 0, waiting)
-    const soonest = earliestReturn([...live, ...(derived === undefined ? [] : [derived])], now)
+    // Only a seat passed over for its reading or the role's ceiling has a return. One passed over for
+    // a condition or for its credential is not waiting on a reset.
+    const soonest = earliestReturn(choice.considered.flatMap((c) => c.back ?? []), now)
     // With no seat considered, a file that may serve the role is what could not be used, or the
     // role has no seat at all. Neither is a budget that ran out: there was never anything to spend.
     const blocked = verdictOf(choice.considered) ?? (serving.unread.length > 0 ? 'file' : 'absent')
     const onReading = choice.considered.some((c) => c.verdict === 'spent' || c.verdict === 'holding' || c.verdict === 'share')
     return {
       exhausted: () => true,
-      ...(soonest === undefined ? {} : { resetAt: soonest.resetAt }),
+      ...(soonest?.resetAt === undefined ? {} : { resetAt: soonest.resetAt }),
       ...(soonest?.estimated === true ? { resetApproximate: true } : {}),
       blocked,
       passedOver: choice.considered.map((c) => ({ seat: c.seat, verdict: c.verdict })),
