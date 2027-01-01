@@ -8,7 +8,7 @@ function valid(overrides: Record<string, unknown> = {}) {
     scope: 'role:frontend',
     status: 'provisional',
     conditions: { paths: ['src/**/*.tsx'], prose: 'When changing data fetching.' },
-    provenance: [{ url: 'https://example.invalid/pr/1', author: 'sarah', at: '2026-03-14' }],
+    provenance: [{ url: 'https://example.invalid/pr/1', source: 'forge:acme/web', author: 'sarah', at: '2026-03-14' }],
     supersedes: [],
     ...overrides,
   }
@@ -60,8 +60,8 @@ describe('validateFrontmatter', () => {
     })
 
     it('ignores a field it does not know, rather than refusing the entry', () => {
-      // Only derived fields are refused. An unrecognised key is not an error, which is why
-      // `recency` stopped being listed once nothing derived one.
+      // Unlike a provenance item, the top of an entry refuses only the names of derived fields.
+      // `recency` is not one: nothing derives it.
       expect(fields(valid({ recency: 0.82 }))).toEqual([])
     })
   })
@@ -72,6 +72,7 @@ describe('validateFrontmatter', () => {
       expect(validateFrontmatter(entry)).toEqual([])
     })
 
+    // @scenario lore-store: Empty provenance rejected
     it('rejects empty provenance', () => {
       expect(fields(valid({ provenance: [] }))).toContain('provenance')
     })
@@ -84,6 +85,16 @@ describe('validateFrontmatter', () => {
     it('requires an ISO date', () => {
       const entry = valid({ provenance: [{ author: 'adam', at: 'last March' }] })
       expect(fields(entry)).toContain('provenance[0].at')
+    })
+
+    // @scenario lore-store: A mistyped field is named
+    it('refuses a field nobody reads, naming it and the ones it accepts', () => {
+      const errors = validateFrontmatter(
+        valid({ provenance: [{ author: 'adam', at: '2026-09-13', sorce: 'github:acme/private-api' }] }),
+      )
+      expect(errors.map((e) => e.field)).toEqual(['provenance[0]'])
+      expect(errors[0]!.message).toContain('"sorce"')
+      expect(errors[0]!.message).toContain('author, at, url, source')
     })
   })
 
@@ -154,6 +165,21 @@ describe('provenanceFromCitations', () => {
     expect(() =>
       provenanceFromCitations(['sarah', 'jose'], ['https://example.invalid/pr/1'], undefined, '2026-09-13'),
     ).toThrow(ProvenanceInputError)
+  })
+
+  // @scenario lore-store: Sources are paired by position
+  it('pairs a source and a url to each author positionally', () => {
+    const items = provenanceFromCitations(
+      ['sarah', 'jose'],
+      ['https://github.com/acme/api/pull/1', 'https://github.com/acme/web/pull/2'],
+      undefined,
+      '2026-09-13',
+      ['github:acme/api', 'github:acme/web'],
+    )
+    expect(items).toEqual([
+      { author: 'sarah', at: '2026-09-13', url: 'https://github.com/acme/api/pull/1', source: 'github:acme/api' },
+      { author: 'jose', at: '2026-09-13', url: 'https://github.com/acme/web/pull/2', source: 'github:acme/web' },
+    ])
   })
 
   it('rejects an at count that does not match the author count', () => {

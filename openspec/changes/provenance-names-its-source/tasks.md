@@ -16,17 +16,17 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 ## 2. The field
 
-- [ ] 2.1 `ProvenanceItem` in `src/entry.ts` gains an optional `source`, and `validateProvenance`
+- [x] 2.1 `ProvenanceItem` in `src/entry.ts` gains an optional `source`, and `validateProvenance`
       requires it wherever `url` is present. Tests for *A provenance item with a url names its source*
-- [ ] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
+- [x] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
       identifier*
-- [ ] 2.3 `validateProvenance` compares a GitHub link with its `source`, as strings. Tests for
+- [x] 2.3 `validateProvenance` compares the repository named in a GitHub link with its `source`, as text. Tests for
       *A GitHub link and its source name one repository*, *Which links are in a GitHub repository*,
       including a link without `https://`, and *A mismatch error says how to fix the item*. Run them
       with no GitHub client available, so that a network call would fail them
-- [ ] 2.4 `validateProvenance` rejects an item that has any field other than `author`, `at`, `url` and
+- [x] 2.4 `validateProvenance` rejects an item that has any field other than `author`, `at`, `url` and
       `source`. Test for *Validation rejects a provenance item with an unknown field*
-- [ ] 2.5 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for
+- [x] 2.5 `create` takes `--source`, and `provenanceFromCitations` pairs each with its `--author`. Tests for
       *`create` pairs each source with an author* and *A source is recorded, never read back from a
       url*
 

@@ -62,6 +62,11 @@ program
   .requiredOption('--prose <text>', 'when this applies, in prose')
   .requiredOption('--author <name...>', 'who is asserting this; give several to cite a cluster of comments')
   .option('--url <url...>', 'source url, one per --author positionally; omit for hand-authored citations')
+  .option(
+    '--source <source...>',
+    'where each citation came from, as github:<owner>/<name> or <host>:<identifier>, one per --author ' +
+      'positionally; required with --url',
+  )
   .option('--at <date...>', 'ISO date, one per --author positionally; defaults to today when omitted')
   .option('--scope <scope>', 'global | role:<name> | project:<name>', 'global')
   .option('--path <glob...>', 'path predicate; repeatable')
@@ -95,6 +100,7 @@ program
         opts.url as string[] | undefined,
         opts.at as string[] | undefined,
         today(),
+        opts.source as string[] | undefined,
       ),
       supersedes: [],
       body: opts.body ?? '',
