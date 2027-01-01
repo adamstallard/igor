@@ -681,7 +681,7 @@ describe('a role draws on the seat with the most headroom', () => {
     const c = choose(missing, read('b', 90, 90))
     expect(c.seat?.id).toBe('b')
     expect(c.reason).toBe(
-      'b has 10 points of headroom, and is the only seat triage can draw on now that has a token (without one: a, 100)',
+      'b has 10 points of headroom. The next seat, a, has 100 points and no token, and a seat with no token ranks below every seat with one, whatever its headroom',
     )
     expect(choose(missing).seat?.id).toBe('a')
   })

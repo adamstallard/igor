@@ -816,7 +816,7 @@ function whyChosen(role: string, best: Eligible, next: Eligible | undefined): st
   if (next === undefined) return `${a} has ${n} points of headroom, and is the only seat ${role} can draw on now`
   const [b, m] = [next.seat.id, rounded(next.headroom)]
   if (next.tokenless && !best.tokenless) {
-    return `${a} has ${n} points of headroom, and is the only seat ${role} can draw on now that has a token (without one: ${b}, ${m})`
+    return `${a} has ${n} points of headroom. The next seat, ${b}, has ${m} points and no token, and a seat with no token ranks below every seat with one, whatever its headroom`
   }
   if (n !== m) return `${a} has ${n} points of headroom, the most of the seats serving ${role} (next: ${b}, ${m})`
   const both = `${a} and ${b} both have ${n} points of headroom`
