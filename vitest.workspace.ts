@@ -1,17 +1,18 @@
 import { defineWorkspace } from 'vitest/config'
 
 /**
- * Files whose tests spawn real processes: `git`, a stub `gh` or worker, a shell. On a loaded
- * machine each spawn waits for a core, so these run apart from the rest, one file at a time,
- * under a timeout far above their healthy duration. The timeout is still there so a process
- * that hangs fails only its own test, rather than leaving the whole run waiting.
+ * Files whose tests spawn real processes: `git`, a shell, or a stub standing in for `gh` or
+ * `claude`. On a loaded machine each spawn waits for a core, so these run apart from the rest, one
+ * file at a time, under a timeout far above their healthy duration. The timeout is still there so
+ * a process that hangs fails only its own test, rather than leaving the whole run waiting.
  *
- * They run one file at a time because a project cannot ask for, say, two at once: Vitest 2 sizes
- * its pool for the whole run, and `singleFork` is the only limit a project can set. Vitest runs `singleFork` files after the files that
- * run in parallel, so these start once the unit project is done.
+ * The `spawning` project below runs them one file at a time because no project can ask for a few
+ * files at once: Vitest 2 sizes its pool for the whole run, and `singleFork` is the only limit a
+ * project can set. Vitest runs `singleFork` files after the files that run in parallel, so these
+ * start once the unit project is done.
  *
- * A new test file that spawns a process belongs here. Until it is listed it runs in the `unit`
- * project, where test/support/no-spawning.ts makes any test that starts a process fail.
+ * Add each new test file that spawns a process to this list. Until it is listed it runs in the
+ * `unit` project, where test/support/no-spawning.ts makes any test that starts a process fail.
  */
 const SPAWNING = [
   'test/act-as-app.test.ts',
