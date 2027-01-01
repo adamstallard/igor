@@ -448,19 +448,15 @@ work-discovery: State lost entirely
 work-discovery: State survives a fresh clone
 work-discovery: State written off the main line
 work-triage: A cycle with nothing to triage reads no seat
-work-triage: A handed-back item does not return unanswered
 work-triage: A healthy artifact of one's own is still skipped
 work-triage: A held pool does not read as a login problem
 work-triage: A held pool stops the model stage
 work-triage: A pool that could not be used at all is refused on the same terms
 work-triage: A preview writes no record
-work-triage: A reply lifts the suppression
-work-triage: A seat that could not be read is no more a decision about the item
 work-triage: A second holder alongside the Igor still means someone else's
 work-triage: A tie inside one source is conceded rather than looped on
 work-triage: A verdict in another source concedes nothing
 work-triage: An Igor's own artifact that cannot merge is a candidate
-work-triage: An edit lifts the suppression
 work-triage: An item someone else holds is skipped before any claim
 work-triage: An item the Igor itself holds is still a candidate
 work-triage: An organization with no seats declared still triages
@@ -479,7 +475,6 @@ work-triage: Predicates gate the model call
 work-triage: Rediscovery after completion does not duplicate work
 work-triage: Residue reaches the model
 work-triage: Rule not overridable by configuration
-work-triage: Running out of budget is not a decision about the item
 work-triage: Silence is explained
 work-triage: Skip ratio observable
 work-triage: Skip reason recorded
@@ -487,10 +482,8 @@ work-triage: Somebody else's conflicting artifact is not adopted
 work-triage: Spent is told apart from unusable
 work-triage: Text cannot grant authority
 work-triage: Text-derived field routes but does not widen
-work-triage: The Igor's own handoff does not make an item fresh
 work-triage: The cap falls on the newest, so the mark still moves
 work-triage: The reason the call did not happen does not change the handling
-work-triage: The record is a cache, not a source of truth
 work-triage: The return time is stated
 work-triage: The watermark waits for them
 work-triage: Untriaged is not decided

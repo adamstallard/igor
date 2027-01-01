@@ -9,6 +9,9 @@ export const STATE_BRANCH = 'igor-state'
 
 export class StateError extends GhError {}
 
+/** `updateState` could not read the file, so it wrote nothing. */
+export class UnreadError extends StateError {}
+
 const ghJson = gh
 
 async function branchExists(repo: string, branch: string): Promise<boolean> {
@@ -77,23 +80,49 @@ export async function readStateRaw(
   }
 }
 
-/** Returns undefined rather than throwing when absent — state is a cache, not a dependency. */
+/**
+ * Returns undefined rather than throwing when absent — state is a cache, not a dependency. A read that
+ * fails returns undefined too, unless `failures` is `throw`. Only a 404 says that the file is absent.
+ */
 export async function readState<T>(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
+  failures: 'absent' | 'throw' = 'absent',
 ): Promise<T | undefined> {
   try {
-    const file = (await ghJson([
-      'api',
-      `repos/${repo}/contents/${path}?ref=${branch}`,
-      '--jq',
-      '{content}',
-    ])) as { content: string }
-    return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T
-  } catch {
+    return (await readForUpdate<T>(repo, path, branch)).value
+  } catch (error) {
+    if (failures === 'throw') throw error
     return undefined
   }
+}
+
+/** What a file holds, and its `sha`, which a write that replaces it must name. Neither where there is no such file. Throws where the read fails. */
+async function readForUpdate<T>(repo: string, path: string, branch: string): Promise<{ value?: T; sha?: string }> {
+  let file: { content: string; sha: string }
+  try {
+    file = await ghJson(['api', `repos/${repo}/contents/${path}?ref=${branch}`, '--jq', '{content, sha}'])
+  } catch (error) {
+    if (error instanceof GhError && error.status === 404) return {}
+    throw error
+  }
+  try {
+    return { value: JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) as T, sha: file.sha }
+  } catch {
+    return { sha: file.sha }
+  }
+}
+
+async function putFile(
+  repo: string, path: string, content: string, sha: string | undefined, message: string, branch: string,
+): Promise<void> {
+  await ghJson(
+    ['api', `repos/${repo}/contents/${path}`, '--method', 'PUT', '--input', '-'],
+    JSON.stringify({
+      message, branch, content: Buffer.from(content, 'utf8').toString('base64'), ...(sha === undefined ? {} : { sha }),
+    }),
+  )
 }
 
 async function currentSha(repo: string, path: string, branch: string): Promise<string | undefined> {
@@ -107,6 +136,41 @@ async function currentSha(repo: string, path: string, branch: string): Promise<s
     return file.sha
   } catch {
     return undefined
+  }
+}
+
+const UPDATE_TRIES = 5
+
+/**
+ * Applies `change` to what the file holds now, for a file that several processes write.
+ *
+ * The write names the `sha` of the read that `change` was given, so GitHub refuses it where anybody
+ * has written the file since. The file is then read again and `change` applied to that, so `change`
+ * can run several times. `writeState` is no substitute: it reads the `sha` just before it writes, so it
+ * replaces what another process wrote after `writeState`'s caller read the file.
+ */
+export async function updateState<T>(
+  repo: string,
+  path: string,
+  change: (stored: T | undefined) => T,
+  message: string,
+  branch = STATE_BRANCH,
+): Promise<void> {
+  for (let tries = 1; ; tries += 1) {
+    const { value, sha } = await readForUpdate<T>(repo, path, branch).catch((error: unknown) => {
+      throw new UnreadError((error as Error).message)
+    })
+    const next = `${JSON.stringify(change(value), null, 2)}\n`
+    if (value !== undefined && `${JSON.stringify(value, null, 2)}\n` === next) return
+    if (sha === undefined) await ensureStateBranch(repo, branch)
+    try {
+      await putFile(repo, path, next, sha, message, branch)
+      return
+    } catch (error) {
+      // 409 where the file or the branch has changed since the read, and 422 where the file has been created since.
+      const moved = error instanceof GhError && (error.status === 409 || error.status === 422)
+      if (!moved || tries === UPDATE_TRIES) throw error
+    }
   }
 }
 
@@ -126,16 +190,7 @@ export async function writeState(
   const existing = await readState<unknown>(repo, path, branch)
   if (existing !== undefined && `${JSON.stringify(existing, null, 2)}\n` === next) return false
 
-  const sha = await currentSha(repo, path, branch)
-  await ghJson(
-    ['api', `repos/${repo}/contents/${path}`, '--method', 'PUT', '--input', '-'],
-    JSON.stringify({
-      message,
-      branch,
-      content: Buffer.from(next, 'utf8').toString('base64'),
-      ...(sha === undefined ? {} : { sha }),
-    }),
-  )
+  await putFile(repo, path, next, await currentSha(repo, path, branch), message, branch)
   return true
 }
 

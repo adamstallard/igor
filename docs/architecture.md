@@ -69,8 +69,8 @@ would be a bare message with nothing to verify. A request in chat becomes an iss
 claiming tracker, and the issue's link is posted back in the chat.
 
 **Stop needs no push either.** A stop happens on the claiming tracker: a person replies stop,
-or removes the Igor's `igor:<role>` label or its Linear delegation. Igors already poll that
-tracker, so the stop is seen on the next poll.
+removes the Igor's Linear delegation, or, during a run, removes its `igor:<role>` label. Igors
+already poll that tracker, so the stop is seen on the next poll.
 
 ---
 
@@ -728,11 +728,36 @@ An orphan branch specifically, sharing no history with `main`:
 Transcripts from task execution belong there too: durable machine output that has no business
 in `main`.
 
-Items handed back live there as well, in `deferred.json`. A handoff releases the claim and
-leaves no pull request, so nothing downstream stops the item returning — and the handoff
-comment itself lifts the item above the watermark, which is what makes it return. The record is
-what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
-handoff.
+Items handed back live there as well, in `deferred.json`. A handoff releases the claim and leaves no
+pull request, so nothing downstream stops the item returning — and the handoff comment itself lifts
+the item above the watermark, which is what makes it return. The record is what keeps the Igor quiet
+until something answers: a reply or an edit from someone with write access, or a person adding the
+Igor's label. Losing the record costs one repeated handoff. A read of the file that fails is another
+case, because the record may still be there: the cycle fails and works nothing, since it can't tell
+which items were handed back. After a reply or an edit, triage judges the item again. Triage is not
+shown what anyone without write access said after the Igor's handoff comment, because a stranger's
+"go ahead" can sway triage after a writer's "no". An Igor's question about a closed pull request is
+still shown, since a writer's reply can be to it. A person adding the Igor's label starts work
+without triage. Where a role's triage turns the item down on an answer, as on a reply of "no",
+nothing is posted, and the same record keeps the item deferred for that role until someone with
+write access replies again. A person who adds the label anew starts a run in spite of the "no",
+which still holds the item once that run has ended. An edit starts no run, and doesn't end the
+deferral: it adds no answer, so triage would weigh the same "no" again. Once a pull request of the
+Igor's for the item is merged, nothing from before the merge defers the item for that Igor's role
+any more. While the Igor's pull request for the item is open, the Igor keeps that pull request up to
+date in spite of a "no", and of a handoff from before that pull request was opened.
+
+**A pull request of the Igor's that was closed without being merged defers its item too, and nothing
+is stored about it.** Each cycle reads the state of the pull requests linked to the item, which
+shows the close. The Igor asks once, in a comment, whether to try a different approach, and a reply,
+an edit or a person adding the Igor's label restarts the item as after a handoff. A close doesn't
+always move the item's `updatedAt`, and the item may be in no source's query, so each cycle also
+runs one search of its own. That search is for the open issues that the Igor has commented on. It
+finds every issue with a pull request of the Igor's, because a run comments on its issue before its
+worker starts. The cycle then looks at every one with a closed, unmerged pull request of the Igor's,
+whatever the watermark. It asks nothing and starts no new work on an issue while a pull request for
+it is open, whoever opened it. A close no longer counts once a pull request of the Igor's for the
+issue is merged after it.
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each

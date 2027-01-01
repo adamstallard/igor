@@ -7,8 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const files = new Map<string, string>()
 const puts: { path: string; content: string; sha?: string }[] = []
 const reads: string[] = []
+/** The status each read fails with, where reads are to fail. */
+let failing: number | undefined
 
-class FakeGhError extends Error {}
+class FakeGhError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
 
 function shaOf(path: string): string {
   return `sha-${path}-${files.get(path)?.length ?? 0}`
@@ -16,6 +22,7 @@ function shaOf(path: string): string {
 
 function read(path: string, jq: string | undefined): unknown {
   reads.push(path)
+  if (failing !== undefined) throw new FakeGhError(`HTTP ${failing}`, failing)
   const content = files.get(path)
   if (content !== undefined) {
     const encoded = Buffer.from(content, 'utf8').toString('base64')
@@ -23,7 +30,7 @@ function read(path: string, jq: string | undefined): unknown {
   }
   const prefix = `${path}/`
   const children = [...files.keys()].filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
-  if (children.length === 0) throw new FakeGhError('404')
+  if (children.length === 0) throw new FakeGhError('404', 404)
   // Returned in an order no reader may rely on.
   return children
     .map((p) => ({ name: p.slice(prefix.length), path: p, type: 'file' }))
@@ -50,7 +57,7 @@ vi.mock('../src/gh.js', () => ({
   },
 }))
 
-const { appendRecord, forgetSettledPartitions, partitionPath, readLog } = await import('../src/state.js')
+const { appendRecord, forgetSettledPartitions, partitionPath, readLog, readState } = await import('../src/state.js')
 const { parseNdjson } = await import('../src/budget.js')
 
 function at(iso: string): void {
@@ -61,9 +68,31 @@ beforeEach(() => {
   files.clear()
   puts.length = 0
   reads.length = 0
+  failing = undefined
   forgetSettledPartitions()
   vi.useFakeTimers()
   return () => vi.useRealTimers()
+})
+
+describe('reading a file for a caller that must know of a failure', () => {
+  const read = () => readState('o/r', 'deferred.json', undefined, 'throw')
+
+  // @scenario work-triage: The record is a cache, not a source of truth
+  it('finds nothing where the file is absent or holds no JSON', async () => {
+    expect(await read()).toBeUndefined()
+    files.set('deferred.json', '{"items":')
+    expect(await read()).toBeUndefined()
+    files.set('deferred.json', '{"items":{}}')
+    expect(await read()).toEqual({ items: {} })
+  })
+
+  it('throws on any other answer, which every other caller reads as absent', async () => {
+    for (const status of [401, 403, 500, 502]) {
+      failing = status
+      await expect(read()).rejects.toThrow(`HTTP ${status}`)
+      expect(await readState('o/r', 'deferred.json')).toBeUndefined()
+    }
+  })
 })
 
 describe('partition paths', () => {

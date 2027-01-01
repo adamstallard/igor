@@ -25,12 +25,39 @@ export interface InFlight {
   ref: string
   url: string
   draft: boolean
+  /** When the pull request was opened, by the tracker's clock. */
+  createdAt: string
   /** Who opened it, so an Igor can tell its own artifact from one it must not touch. */
   author: string
   mergeable: Mergeability
   /** The branch the artifact is on, and the branch it merges into. */
   branch: string
   base: string
+}
+
+/** A pull request in the item's own repository that refers to the item, whatever became of it. */
+export interface Attempt {
+  ref: string
+  number: number
+  url: string
+  /** Who opened it. */
+  author: string
+  branch: string
+  state: 'open' | 'closed' | 'merged'
+  /** When it was closed, or merged, by the tracker's clock. Absent while it is open. */
+  closedAt?: string
+}
+
+/** One change to an item's body, title, labels or assignees. A comment is no edit. */
+export interface Edit {
+  at: string
+  /** Who made it, spelled as a comment's author is. Absent where the surface names nobody. */
+  login?: string
+  /** Set where a bot account made it. */
+  bot?: true
+  /** For a change of one label: the label, and whether it was added. */
+  label?: string
+  added?: boolean
 }
 
 /**
@@ -66,6 +93,8 @@ export interface Candidate {
   ageDays: number
   idleDays: number
   inFlight?: InFlight
+  /** Empty where no pull request refers to the item. Absent where the tracker's adapter never reads them. */
+  attempts?: Attempt[]
 }
 
 export type ClaimStatus = 'held' | 'lost' | 'stopped'
@@ -119,6 +148,8 @@ export interface HolderSetting {
   /** Whether it was this Igor itself, rather than a person or another account. */
   self: boolean
   by: string
+  /** Set where a bot account made it. */
+  bot?: true
   at: string
 }
 
@@ -134,9 +165,17 @@ export interface Comment {
   at: string
   body: string
   /**
-   * The kind of each name this comment's opening stop or go-ahead mentions: `igor` or `other`, as
-   * the surface resolved it. A name it could not resolve is missing, and so is every name in a
-   * comment that does not open with a stop or a go-ahead, which leaves the record empty.
+   * The comment's own link: the same string `report` returned when it was posted, so the two can be
+   * compared. Absent where the surface gives none.
+   */
+  link?: string
+  /** Set where the surface says a bot account posted it. */
+  bot?: true
+  /**
+   * For a comment that opens with a stop or a go-ahead: the kind of each name mentioned there,
+   * `igor` or `other`, as the surface resolved it. A name it could not resolve is missing. The record is empty in a
+   * comment that does not open with a stop or a go-ahead, and in one older than the `namesFrom` of
+   * the read that returned it.
    */
   accounts: Accounts
 }
@@ -167,6 +206,16 @@ export interface Tracker {
   /** Open items in `repo` whose holder field names this Igor, wherever the role's query looks. */
   directed(repo: string): Promise<Candidate[]>
 
+  /**
+   * Open items this Igor has commented on, in every repository where it can act. `repos` are the
+   * repositories the role's sources name. An item in one of those gets its repository's name spelled
+   * as in `repos`, so that it has the same id as in a source's search.
+   */
+  commented(repos: readonly string[]): Promise<Candidate[]>
+
+  /** The item as it stands now, read by its number and not from a search, which can lag. */
+  read(candidate: Candidate): Promise<Candidate>
+
   /** Who this Igor is on this surface, for claiming and for reading its own claim back. */
   identity(): Promise<string>
 
@@ -189,14 +238,24 @@ export interface Tracker {
   verifyClaim(candidate: Candidate, as: string, since: string, options?: { liftable?: boolean }): Promise<ClaimVerdict>
 
   /**
-   * What has been said on an item since a moment, so the loop can ask whether anyone answered
-   * something it left. Distinct from `verifyClaim`, which reads comments to reach a verdict
+   * What has been said on an item since a moment, so the loop can ask whether anyone answered a
+   * comment the Igor left there. Distinct from `verifyClaim`, which reads comments to reach a verdict
    * and returns the verdict rather than the material.
    *
    * The comments arrive in creation order, which decides whether a go-ahead follows a stop where
    * the two share a timestamp.
+   *
+   * `namesFrom` is for a caller that looks for a stop or a go-ahead only in the newer part of what
+   * it reads: names are resolved only in comments created from then on. Resolving one can cost a
+   * request. Left out, names are resolved in every comment.
    */
-  commentsSince(candidate: Candidate, since: string): Promise<Comment[]>
+  commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]>
+
+  /**
+   * Every edit made to an item at `since` or later, oldest first. A change that no record names an
+   * editor for has no `login`.
+   */
+  editsSince(candidate: Candidate, since: string): Promise<Edit[]>
 
   /**
    * Says something on the item, and answers what the surface recorded — the posted comment's
@@ -216,6 +275,13 @@ export interface Tracker {
    */
   release(candidate: Candidate, as: string, how?: ReleaseHow): Promise<boolean>
 
+  /**
+   * Whether an account may write to a repository, as the tracker's own permissions have it. Answers
+   * false for an account that the tracker says does not exist. Throws where the tracker gave no
+   * answer: the caller then knows neither that the account may write nor that it may not.
+   */
+  mayWrite(repo: string, login: string): Promise<boolean>
+
   /** An open item in `repo` whose description links `url`, as its link, or `undefined`. */
   findLinking(repo: string, url: string): Promise<string | undefined>
 
@@ -234,6 +300,7 @@ export interface ReleaseHow {
 
 export interface ArtifactRequest {
   repo: string
+  /** The branch to create. Where the repository holds one of that name, the host adds a number. */
   branch: string
   base?: string
   /**
@@ -252,6 +319,11 @@ export interface ArtifactRequest {
   deletions: readonly string[]
   reviewers?: string[]
   draft: boolean
+  /**
+   * Told the branch's name once the host has created it, which can be `branch` with a number added.
+   * Called before the pull request is opened, so a caller knows where the work is if that fails.
+   */
+  onBranch?: (name: string) => void
 }
 
 export interface Artifact {
