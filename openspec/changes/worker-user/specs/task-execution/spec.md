@@ -71,16 +71,7 @@ because `sudo` can log both.
 Each time `sudo` starts Igor's program, that program SHALL first report to the Igor that it runs as
 the worker user. In a run that has not published, a start that gives no such report SHALL fail the
 run, and the Igor SHALL take nothing further from the worker's tree, even after a kill for a limit
-(an exception to *A limit does not destroy what the worker already produced*). The cycle SHALL then
-take no other item, because each would fail the same way.
-
-#### Scenario: A sudoers line that breaks in mid-cycle fails one run
-
-- **WHEN** a cycle has three items to work, and `sudo` refuses the first time that the run of the first
-  item starts anything as the worker user
-- **THEN** that run fails, and the Igor gives the claim on its item back, as after any error before a
-  worker starts
-- **AND** the cycle takes neither of the other two, and a later cycle reconsiders both
+(an exception to *A limit does not destroy what the worker already produced*).
 
 #### Scenario: A refused kill fails the run
 
@@ -92,6 +83,20 @@ take no other item, because each would fail the same way.
 
 - **WHEN** Igor's program reports, starts `claude`, and `claude` exits 1
 - **THEN** the Igor treats the exit as the worker's own, and the cycle goes on
+
+### Requirement: A refused sudo ends the cycle
+
+After a run that fails because Igor's program gave no report, the cycle SHALL take no other item,
+because each would fail the same way. The discovery watermark SHALL NOT pass an item that the cycle
+chose and did not take.
+
+#### Scenario: A sudoers line that breaks in mid-cycle
+
+- **WHEN** a cycle has three items to work, and the sudoers line is removed just before the run
+  of the first item starts anything as the worker user
+- **THEN** that run fails, and the Igor gives the claim on its item back, as after any error before a
+  worker starts
+- **AND** the cycle takes neither of the other two, and a later cycle reconsiders both
 
 ### Requirement: A kill refused as the Igor exits is reported
 
@@ -127,15 +132,22 @@ user's sudoers line and the host.
 ### Requirement: Work done as the worker user counts only on exit status 0
 
 The Igor SHALL take an operation that its own program carries out as the worker user, such as the
-kill, as done only when the program exits 0, and never on what it prints, because a process the
-worker left runs as the same user, and can end the program or write to its output. With any other
-status a run that has not published SHALL fail and publish nothing. For a run that has published,
-the Igor SHALL log the failure and go on.
+kill, as done only when the program exits 0 within a time limit that Igor fixes for it, and never on
+what it prints, because a process the worker left runs as the same user, and can end the program or
+write to its output. With any other status a run that has not published SHALL fail and publish
+nothing. For a run that has published, the Igor SHALL log the failure and go on.
 
 #### Scenario: A tree that cannot be removed does not undo the run
 
 - **WHEN** a run has published, and releasing its tree exits 1
 - **THEN** the Igor logs the failure, and the run keeps its outcome
+
+#### Scenario: A stopped program does not hold up the Igor
+
+- **WHEN** a process the worker left stops Igor's program with `SIGSTOP`, so that it neither ends nor
+  prints
+- **THEN** a run that has not published fails once the time limit passes, and the Igor does not wait
+  any longer
 
 #### Scenario: A kill that was itself killed does not count
 
@@ -183,9 +195,9 @@ worker could write.
 
 #### Scenario: The Igor's files are not writable by the worker
 
-- **WHEN** a worker writes to the Igor's repository, the lore checkout, the Igor's installation,
+- **WHEN** a worker reads from or writes to the Igor's repository, or writes to the lore checkout, the Igor's installation,
   `skills_dir`, the Igor's home or a key file the Igor reads
-- **THEN** each write is refused
+- **THEN** each of those is refused
 
 #### Scenario: The worker cannot write the Igor's records
 
@@ -306,11 +318,9 @@ never in a file of the worker user's.
 
 ### Requirement: Each run starts with nothing an earlier run left
 
-Under `igor serve`, before each run, the Igor SHALL kill the worker user's processes and remove
-everything in the worker user's home, because Node and Claude Code also load files from directories
-above the tree. `HOME` for the worker and every later model step SHALL be a new directory of that
-run's, empty at first. The Igor SHALL kill those processes again before it releases the tree. The
-release SHALL remove the run's `HOME`, its tree, its outbox and its system prompt file.
+Under `igor serve`, before each run, the Igor SHALL kill the worker user's processes, and remove
+everything in the worker user's home and that user's files in the shared temporary directories,
+because a file or a process that one worker left could act on the next.
 
 #### Scenario: A later worker finds nothing of an earlier one's
 
@@ -318,20 +328,37 @@ release SHALL remove the run's `HOME`, its tree, its outbox and its system promp
   worker user's home, and a process running, and the role's next run starts
 - **THEN** that process is gone, and so is each of those files before the next worker starts
 
+#### Scenario: A file in a temporary directory is removed
+
+- **WHEN** a worker leaves a directory `/tmp/.claude`, and the role's next run starts
+- **THEN** that directory is gone
+
 #### Scenario: What a crash left is removed
 
 - **WHEN** a crash leaves a run's tree, and the role's next run starts
 - **THEN** the tree, its outbox, its `HOME` and its system prompt file are gone
 
-#### Scenario: A tree with a closed directory is removed
-
-- **WHEN** a worker leaves a directory in its tree with mode `0500`, holding a file
-- **THEN** releasing the tree removes it
-
 #### Scenario: A link is removed, not followed
 
 - **WHEN** a worker leaves in the worker user's home a link to a directory it can write
 - **THEN** the link is removed, and that directory keeps everything in it
+
+### Requirement: A run's home goes with its tree
+
+Under `igor serve`, `HOME` for the worker and every later model step SHALL be a new directory of that
+run's, holding at most #174's template when the run starts. Before it releases the tree, the Igor
+SHALL kill the worker user's processes again. The release SHALL remove the run's `HOME`, its tree, its
+outbox and its system prompt file.
+
+#### Scenario: A later model step has the worker's home
+
+- **WHEN** a model step starts in a run's tree after the worker exits
+- **THEN** its `HOME` is the same directory that the run's worker had, with what the worker left there
+
+#### Scenario: A tree with a closed directory is removed
+
+- **WHEN** a worker leaves a directory in its tree with mode `0500`, holding a file
+- **THEN** releasing the tree removes it
 
 #### Scenario: A command still running is killed before the release
 
@@ -350,6 +377,7 @@ included, has exited.
 - **THEN** it runs as the worker user, in an empty directory of that user's
 - **AND** a call that resumes the step's session runs in the same directory, with the same outbox and
   the same `HOME`
+- **AND** the directory and the outbox are gone once the last of those calls has exited
 
 ### Requirement: Isolation is proved before any work is taken
 
@@ -392,7 +420,7 @@ check, it SHALL report that file as not checked, never as passed.
 ### Requirement: The isolation check proves what the worker user cannot read
 
 The isolation check SHALL prove that the worker user cannot read the Igor's environment, the App's
-key, the key `seatKey` names, a file `IGOR_ENV_FILES` names, or a *canary*, a file the check makes
+key, the key `seatKey` names, an environment file the unit loads, which `IGOR_ENV_FILES` lists, or a *canary*, a file the check makes
 that only the service user can read. It SHALL prove that the worker user cannot enter the Igor's
 home, its state directory, the lore checkout or a worktree of it.
 
@@ -416,8 +444,8 @@ home, its state directory, the lore checkout or a worktree of it.
 ### Requirement: The isolation check proves what the worker user cannot write
 
 The isolation check SHALL prove that the worker user cannot write anything in the Igor's
-installation or `skills_dir`, or the template that #174 fills a worker's `HOME` from. It SHALL prove the same of the `node`, `claude`, `git` and
-`gh` the Igor runs, and of the directory it finds each in.
+installation or `skills_dir`, or the template that #174 fills a worker's `HOME` from. It SHALL prove the same of each `node`, `claude`, `git`
+and `gh` the Igor runs, as itself or as the worker user, and of the directory it finds each in.
 
 #### Scenario: The worker user can write something the Igor runs
 
@@ -494,6 +522,29 @@ user's home as each run will, and prove that nothing is left there.
 
 - **WHEN** `igor serve` starts on macOS
 - **THEN** it refuses to start, saying `serve` needs Linux
+
+### Requirement: The isolation check proves Igor's program cannot be traced
+
+The isolation check SHALL prove that, while Igor's program runs as the worker user, no other process
+of that user can trace it. A process that a worker left could otherwise take over Igor's program
+when that program is about to kill it.
+
+#### Scenario: A host that lets one user's processes trace each other
+
+- **WHEN** `igor serve` starts on a Debian host where `kernel.yama.ptrace_scope` is 0
+- **THEN** the Igor refuses to start, naming the setting and the value it needs
+
+#### Scenario: A kernel without the setting
+
+- **WHEN** the kernel has no `kernel.yama.ptrace_scope`, and nothing else keeps a process of the
+  worker user from tracing Igor's program
+- **THEN** the Igor refuses to start, saying that this kernel lacks the setting
+
+#### Scenario: Igor's container image passes on any kernel
+
+- **WHEN** #192's container image runs Igor's program from a copy of `node` that the worker user can
+  run but not read, on a kernel without the setting
+- **THEN** the kernel refuses the trace, and this part of the isolation check passes
 
 ### Requirement: A seat key path a lore pull brings is probed before it is read
 

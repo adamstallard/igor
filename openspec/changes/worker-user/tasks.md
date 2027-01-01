@@ -4,20 +4,21 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 
 - [ ] 0.1 Start only once the code of #137 (`carry-what-a-tree-holds`), #143
       (`read-seat-windows-from-the-stream`), #171 (`seat-files`) and #217 (`redact-state-branch`)
-      has merged. Archive this change only once those four are archived. This change moves #137's
-      reading of the tree to the worker's side, calls #217's registration, and relies on #171 naming
-      each seat's only token source: on `main` a lore commit could name the App's key as a seat's
-      token. Where any is missing, stop and ask the repository's owner. #171's tasks 8.4 and 8.4a
-      are built with this change. 8.3 waits for #192. A scenario about code of an open change that
-      has not merged, such as #153's signing scripts, goes in `openspec/spec-trace-baseline.txt`,
-      and the change that brings the code takes it out.
+      has merged. Archive this change only once #120, #137, #143 and #217 are archived. #171
+      archives after this change, because it modifies requirements of this one. This change moves
+      #137's reading of the tree to the worker's side, calls #217's registration, and relies on #171
+      naming each seat's only token source. Without #171, a lore commit could name the App's key as
+      a seat's token, and a worker would be handed it. Where the code of any of the four has not
+      merged, stop and ask the repository's owner. #171's tasks 8.4 and 8.4a are built with this
+      change. This change's own task 8.3 waits for #192. A scenario about code of an open change
+      that has not merged, such as #153's signing scripts, goes in
+      `openspec/spec-trace-baseline.txt`, and the change that brings the code takes it out.
 - [ ] 0.2 Search every open change for `#175` and `worker-user`, and check each title and each mechanism
       it takes from this change against these specs. For each that no longer fits and has not merged,
       check that an issue asks whoever builds the later of the two changes to fix it, and file one where
       none does. Do that for each of these too, which are known not to fit:
-      - #82: the unit's restart lines, which keep a start that exits 78 from being retried. Its scenario
-        *A sudoers condition says a passing check clears it* and its task 2.4 have to be deleted from
-        #82, since this change opens no condition.
+      - #82: it writes the unit's restart lines, which keep a start that exits 78 from being retried. This
+        change's unit (8.2) has to keep them.
       - #140 and #228: each mentions a condition, or its `check` rows, that this change no longer has.
       - #143: `StateDirectoryMode=0700` from the start, since no worker passes through that directory.
       - #150: its rules for paths beneath a link and for hard links, which this change publishes, and
@@ -42,25 +43,31 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
         where it cites a scenario of this change that is gone.
       - #216: its socket needs a directory that both users can enter, outside the worker user's home.
       - #242: one worker user per worker slot, in place of one per role. #242 puts the Igor in each
-        slot user's group to reach its tree, which the Igor no longer does. Its task
-        6.12 lists requirements of this change to copy, and that list has to be made again from this
-        change's specs. There is no sudoers condition to copy.
+        slot user's group to reach its tree, which the Igor no longer does. Its task 6.12 lists
+        requirements of this change to copy, and that list has to be made again from this change's
+        specs. There is no sudoers condition to copy. It also relies on this change to check that a
+        role's name has at most 20 characters. This change has no such check, only a sentence in the
+        docs.
 
 ## 1. Starting a process as the worker user
 
 - [ ] 1.1 Build `asWorker(request)`, the one way the Igor starts a process as the worker user. It
       runs `sudo -n -u igor-worker-<role> -- <node> --disable-sigusr1 <Igor's worker-side program>`
       with an environment holding only `PATH`. Without `--disable-sigusr1`, a process the worker
-      left could open `node`'s debugger with a signal and steer the program. The Igor writes one
-      line of JSON to its stdin: the environment, the directory and either a command or one of 2.1's
-      operations. What follows the line is the command's stdin. The program first prints a line
-      naming its user. For a command it reads that line of JSON one byte at a time, so that what
-      follows stays for the command, sets umask `077`, and replaces itself through `process.execve`.
-      A missing first line fails a run that has not published, and ends the cycle. An operation is
-      done only when `sudo` exits 0, which means the program did. Tests, with an injected runner: no
-      seat token, proxy password or prompt in `sudo`'s arguments or environment; the first line is
-      not in the stream the caller parses; a missing first line fails the run; a first line followed
-      by exit 1 does not; an operation that prints everything and is then killed fails the run.
+      left could open `node`'s debugger with a signal and steer the program. `<node>` is the one
+      `IGOR_WORKER_NODE` names, and otherwise the one the Igor runs on. The Igor writes one line of
+      JSON to that program's stdin: the environment, the directory and either a command or one of
+      2.1's operations. What follows the line is the command's stdin. The program first prints a
+      line naming its user. For a command the program reads the line of JSON on its stdin one byte
+      at a time, so that what follows stays for the command, sets umask `077`, and replaces itself
+      through `process.execve`. Where the line naming its user does not come, a run that has not
+      published fails, and the cycle ends. An operation is done only when `sudo` exits 0, which
+      means the program did, within 30 seconds for the kill and the report, and 10 minutes for any
+      other. Past that limit the Igor closes the pipes and waits no longer, since it has no right to
+      signal `sudo`, which runs as root. Tests, with an injected runner: no seat token, proxy
+      password or prompt in `sudo`'s arguments or environment; the first line is not in the stream
+      the caller parses; a missing first line fails the run; a first line followed by exit 1 does
+      not; an operation that prints everything and is then killed fails the run.
 - [ ] 1.2 Under `serve`, `claudeWorker` and every later model step start through 1.1, with the
       environment `workerEnv` builds and `HOME` replaced by the run's own (2.1). `<role>` is the
       argument `serve` was given. Under `run`, the spawn stays as it is.
@@ -123,8 +130,9 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 - [ ] 4.1 The kill under `serve` is `kill(-1, SIGKILL)` from 1.1's program, which ends every process of
       the worker user but the caller, and succeeds where none is left. The `exit` handler runs it
       synchronously.
-- [ ] 4.2 As the worker user, #120's `removeTree` removes the run's directory at release. Before each run
-      and in the isolation check, it removes everything in the worker user's home. As the service user,
+- [ ] 4.2 As the worker user, #120's `removeTree` removes the run's directory at release. Before
+      each run and in the isolation check, it removes everything in the worker user's home, and each
+      entry of `/tmp`, `/var/tmp` and `/dev/shm` that the worker user owns. As the service user,
       release and the startup sweep remove the Igor's own repository for a run. Release tries both
       removals even where one fails.
 
@@ -135,8 +143,11 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       installation and `skills_dir`, it searches the whole directory. The metadata request is `GET
       /` from `node`, with a 2-second limit for each address, directly and through the proxy. The
       job check installs and removes a `crontab` entry, and an `at` job, where each command exists.
-      Each refusal has one of these forms, and exits 78 (may be reworded, but each names what failed
-      and what to change, and none holds a proxy URL):
+      For the trace check, the Igor starts 1.1's program twice: once with an operation that waits,
+      and once with an operation that tries to open the first one's `/proc/<pid>/mem` for writing.
+      That open has to fail. Where any part of the isolation check fails, the Igor refuses to start
+      with one of these messages, and exits 78 (may be reworded, but each names what failed and what
+      to change, and none holds a proxy URL):
 
       ```text
       this Igor's worker user "<worker>" <is not a user on this host | is root | is the user this Igor runs as>. A worker must run as a separate unprivileged user: docs/deployment.md, "A separate user for the worker".
@@ -149,6 +160,7 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       the worker user "<worker>" can reach <address>, the cloud metadata endpoint<, through the proxy in <variable>>, which hands any caller this host's cloud credentials. Block it: the unit's IPAddressDeny= line does on a host; for a container, block it on the host; a proxy must refuse it.
       the worker user "<worker>" <is in the <group> group | can write <path>, a container engine's socket | may run commands through sudo>, so it can act as root. Take that away, then restart.
       the worker user "<worker>" can schedule jobs with <crontab | at>, and a job outlives the run that made it. Add the user to <path of the deny file>, then restart.
+      a process of the worker user "<worker>" can trace another, so a process that a worker left could take over the program with which Igor kills it. <Set kernel.yama.ptrace_scope to 1, as docs/deployment.md, "A separate user for the worker", shows | This host's kernel has no kernel.yama.ptrace_scope: run Igor's container image, or a kernel that has it>.
       the worker user "<worker>" has <path> in its home, and this Igor could not remove it. Remove it: every run starts with that home empty.
       ```
 
@@ -182,8 +194,9 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 ## 6. Measurements
 
 - [ ] 6.1 Before 8.2 ships, on a server distribution `docs/deployment.md` targets, with the shipped
-      unit: a worker user listing `/proc` sees no other user's process, and a process started through
-      `sudo` stays in the unit's control group.
+      unit: a worker user listing `/proc` sees no other user's process, and a process started
+      through `sudo` stays in the unit's control group. Where either is not so, stop and ask the
+      repository's owner.
 - [ ] 6.2 Before 8.2 ships, on a cloud virtual machine whose metadata endpoint answers: while the
       unit has its `IPAddressDeny=` line, the worker cannot connect to any metadata address. With
       the line taken out, the start is refused. Record whether a reply came, never the reply. On
@@ -256,6 +269,12 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
         `/tmp`. `STATE_DIRECTORY` stays
         `/var/lib/igor`, as #143 sets it. Say in the header comment that on a cloud host, the host must
         block the metadata endpoint.
+      - `Dockerfile`, `runtime` stage: copy `node` to `/usr/local/lib/igor/node-worker`, in a
+        directory that only root can write, owned by root, mode `0711`, and set `IGOR_WORKER_NODE`
+        to that path. No other process of the worker user can trace a program whose file that user
+        cannot read, and Docker Desktop's kernel has no `kernel.yama.ptrace_scope` to set.
+      - `docs/deployment.md`, the container's steps: after the lore repository is cloned to
+        `deploy/lore`, run `chmod 700 deploy/lore`, or the isolation check refuses the start.
       - Run the isolation check in the container, on Linux and under Docker Desktop on macOS.
 - [ ] 8.4 `docs/deployment.md`: add this section after *Before it can run*, and point to it from that
       list. The words may change. The commands may not, without running them again on Debian.
@@ -292,7 +311,17 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       sudo chown -R igor:igor /etc/igor
       # /srv/igor/lore is the lore repository's checkout, as igor.service names it.
       sudo chmod 700 /etc/igor /home/igor /srv/igor/lore
+      # Debian lets one user's processes trace each other. Ubuntu already limits it.
+      if [ "$(cat /proc/sys/kernel/yama/ptrace_scope)" = 0 ]; then
+        echo 'kernel.yama.ptrace_scope = 1' | sudo tee /etc/sysctl.d/60-igor.conf
+        sudo sysctl -p /etc/sysctl.d/60-igor.conf
+      fi
       ```
+
+      `kernel.yama.ptrace_scope` changes the whole host: at 1, a debugger can attach only to a program
+      it started itself, unless the debugger runs as root. At 0, a process that a worker left running could take over
+      the program with which Igor kills it. It would then still be running during later runs, and could
+      read their seat tokens.
 
       **`claude` has to be where both users can run it.** Copy it out of the service user's home, and
       do it again after every `claude update`:

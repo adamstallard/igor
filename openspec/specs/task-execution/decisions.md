@@ -31,6 +31,8 @@
   Evidence: the four requirements, https://github.com/adamstallard/igor/blob/3a91f4cf/openspec/changes/worker-user/specs/stuck-conditions/spec.md
 - **Rationale: Each run starts with nothing an earlier run left.**
   Keeping the home from run to run was turned down, though it would save downloading caches again, because a worker could leave settings or a program there for a later one. Removing only a list of named files at each start was turned down too, because it misses whatever the list does not name.
+  The whole home goes, and not only the run's directory, because Node and Claude Code also load files from directories above the tree. Files in `/tmp` go too, because a worker can write there and the Igor reads some of it: a worker's `/tmp/.claude` makes the Igor refuse every seat probe.
+  Evidence: #143's record of `/tmp/.claude`, https://github.com/adamstallard/igor/blob/bb31ceb6/openspec/specs/seat-budget/decisions.md#L120-L123
   Evidence: Claude Code 2.1.292 ran a worker's task with an empty `HOME` on 2026-10-07, https://github.com/adamstallard/igor/issues/163
   Evidence: Claude Code loaded skills from a directory above the working directory, with an empty `HOME`, https://github.com/adamstallard/igor/blob/5edf5272/openspec/changes/pinned-skills/design.md#L150-L154
   Evidence: Node.js, *Loading from node_modules folders*, which looks in every directory above the file that asks, https://nodejs.org/api/modules.html#loading-from-node_modules-folders
@@ -50,6 +52,10 @@
   Evidence: Google's page on VM metadata, which gives `fd20:ce::254` for a machine with IPv6 alone, https://docs.cloud.google.com/compute/docs/metadata/querying-metadata
   Evidence: Alibaba Cloud's page on instance metadata, which gives a role's credentials at `100.100.100.200`, https://www.alibabacloud.com/help/en/ecs/user-guide/attach-an-instance-ram-role-to-an-ecs-instance
   Evidence: a user with no other rights could install a `crontab` on Debian 12 and 13 on 2027-01-01, until `/etc/cron.deny` named it, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
+- **Rationale: The isolation check proves Igor's program cannot be traced.**
+  The check tries the trace, and does not only read `kernel.yama.ptrace_scope`, because Docker Desktop's kernel lacks that setting and can still be safe. There the container image runs Igor's program from a copy of `node` that the worker user can run but not read, which the kernel lets no other process of that user trace. Using such a copy on every host was turned down, because an operator would have to make it again after each update of `node`.
+  Evidence: on 2027-01-01, a process of the same user took over a stand-in for Igor's program on Docker Desktop's kernel, and on Debian 12 and 13 with `ptrace_scope` at 0, which is their default. The kernel refused it with `ptrace_scope` at 1, and with the unreadable copy of `node`, https://github.com/adamstallard/igor/pull/175#issuecomment-8279140144
+  Evidence: the kernel's documentation of `ptrace_scope`, https://docs.kernel.org/admin-guide/LSM/Yama.html
 - **Rationale: A prompt reaches claude on stdin, never in its arguments.**
   Any local user can read any process's arguments, and a prompt holds the item's text and the lore its scope allows. `ProtectProc=invisible` alone is not enough, since it has no effect on a kernel that lacks it.
   Evidence: proc(5), *hidepid*, under whose default everybody may access every `/proc/<pid>` directory, https://man7.org/linux/man-pages/man5/proc.5.html
