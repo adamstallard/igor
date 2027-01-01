@@ -240,9 +240,10 @@
   whose name HEAD holds composed as a new file. An ignore rule written in one form does not cover
   a directory whose name is in the other, so the files in it are published.
   Recognising a second name by comparing names and inodes would also work on HFS+. It was turned
-  down because it takes code, where the setting takes none, and only HFS+ gains from it. The code
-  would find each second name, take it out of the index, put back the name the index held before,
-  and read status again.
+  down because it takes code, where the setting takes none: the code would find each second name,
+  take it out of the index, put back the name the index held before, and read status again. What the
+  setting gives up is that, with the code, a file made again under the other form of its name would
+  get one entry and not two.
   Evidence: on darwin, a tracked file that the worker left alone, whose name HEAD holds in decomposed form, was reported as untracked and published as an addition, https://github.com/adamstallard/igor/issues/124
   Evidence: measured 2026-12-23 with git 2.56.0 on macOS 26.6.2 (APFS), in a plain clone and in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: for an untouched tracked file whose name HEAD holds as `cafe` followed by U+0301, `git status --porcelain -z -uall --no-renames` printed `?? ` and the name with U+00E9, and nothing else, https://github.com/adamstallard/igor/pull/125
   Evidence: GitHub's tree API accepted a removal of a path the base tree holds and refused one of a path it lacks with 422 `GitRPC::BadObjectState`, recorded 2026-09-24 in [the design of `artifacts-carry-removals`](../../changes/archive/2026-09-24-artifacts-carry-removals/design.md)

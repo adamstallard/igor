@@ -24,10 +24,11 @@
       `heldByHead` then needs no `-c core.precomposeunicode=false` of its own
 - [x] 2.4 Remove `asGitSpells`. It converts a directory's name to composed form, as git does by
       default, and `closedDirectories` uses it for each directory that execution cannot list or
-      enter. `closedDirectories` then asks git about, and reports, the name on disk. `pathKey`, which tells
-      whether macOS takes two names for one, stays, because macOS still does. In `test/unreadable.test.ts`, the test *knows a directory by any spelling macOS takes
-      for it* changes: the directory is reported by its decomposed name, and an ignore rule covers
-      a directory only where the two names have the same form
+      enter. `closedDirectories` then asks git about, and reports, the name on disk. `pathKey`,
+      which tells whether macOS takes two names for one, stays, because macOS still does. In
+      `test/unreadable.test.ts`, the test *knows a directory by any spelling macOS takes for it*
+      changes: the directory is reported by its decomposed name, and an ignore rule covers a
+      directory only where the rule names it in the form it has on disk
 
 ## 3. Tests of section 2 and of merges
 
@@ -153,7 +154,12 @@
 - [x] 5.15b Tests of a file with CRLF line endings that the base branch deleted, the artifact's
       branch changed and the worker keeps, where `* text` applies: after `git add`, after a commit
       and after `git rm --cached`, the artifact has an entry for it. After `git merge --abort`,
-      nothing is published and the run counts as abandoned
+      nothing is published, and the run is reported as having abandoned the conflict. Where the worker
+      leaves the file alone and declares that the resolution undoes the base branch's deletion, the
+      artifact's entry holds the blob and mode that the artifact's branch has
+- [x] 5.15c A test of a file larger than execution can send, which the worker only makes
+      executable. Execution sends the whole content of each file it publishes, a file whose mode
+      alone changed included, so the run stops and says that the file is too large
 - [x] 5.16 Four mutation checks. Limit 4.1 to files that name a filter, as in #137's code, and confirm that 5.2
       to 5.9 go red. Put the saved mode back in place of the file's mode, and confirm that 5.10's
       first test goes red. Apply 4.1 to a path that status reports only as removed, and confirm

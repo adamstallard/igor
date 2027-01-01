@@ -85,8 +85,11 @@ export function forked(first: (dir: string) => void, ours: (dir: string) => void
 }
 
 export interface Run {
-  /** What the worker does to its clone. */
-  work: (dir: string) => void
+  /**
+   * What the worker does to its clone. `outbox` is the directory where the worker may declare
+   * which changes of the base its resolution undoes.
+   */
+  work: (dir: string, outbox: string) => void
   /** What the claim is found to be once the worker has run. */
   found?: ClaimVerdict
   /** Bring the pull request `artifact` up to date instead of opening a new one. */
@@ -152,7 +155,7 @@ export async function run(from: string, opts: Run) {
   const r = await runItem({ tracker, codeHost, trees }, candidate, { ...role, ...opts.role }, 'igor-bot', {
     claim: { wait: async () => {} },
     worker: async (input) => {
-      opts.work(input.cwd)
+      opts.work(input.cwd, input.outbox ?? '')
       worked = true
       return opts.says ?? { result: 'Done.', total_cost_usd: 0.01 }
     },

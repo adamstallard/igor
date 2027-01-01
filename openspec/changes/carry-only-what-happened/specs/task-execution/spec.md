@@ -210,6 +210,12 @@ untouched file that needs an entry and is too large to carry.
 - **THEN** the artifact's entry for the file holds the content the merge gave the file, line
   endings included, as executable
 
+#### Scenario: An untouched file too large to carry
+
+- **WHEN** the worker makes executable, and does not otherwise change, a file larger than the Igor
+  can send to the code host, which it must do for each file the artifact has an entry for
+- **THEN** nothing is published, and the handoff names the file and says that it is too large
+
 #### Scenario: An untouched file that names a filter
 
 - **WHEN** the attributes of an untouched file name a filter driver

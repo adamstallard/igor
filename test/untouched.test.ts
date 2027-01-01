@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { chmodSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -214,6 +215,29 @@ describe('a file in conflict that the worker kept', () => {
     history(writes({ ...attributes, 'a.txt': text }), writes({ 'a.txt': `mine${text}` }), (dir) => rmSync(join(dir, 'a.txt')))
 
   // @scenario task-execution: A conflict left as the artifact's branch had it
+  it('is published as its branch has it where the worker declares that it undoes the deletion', async () => {
+    const from = history(
+      writes({ 'a.txt': CRLF }),
+      (dir) => {
+        put(dir, { 'a.txt': `mine${CRLF}` })
+        chmodSync(join(dir, 'a.txt'), 0o755)
+      },
+      (dir) => {
+        rmSync(join(dir, 'a.txt'))
+        put(dir, TEXT)
+      },
+    )
+    const { published } = await run(from, {
+      catchUp: true,
+      work: (dir, outbox) => {
+        touch(dir, 'a.txt')
+        put(outbox, { 'reverts.json': JSON.stringify({ reverts: [{ path: 'a.txt', discards: 'deleted' }] }) })
+      },
+    })
+    expect(published.map(sent)).toEqual([{ ...TEXT, 'a.txt': { executable: `mine${CRLF}` } }])
+  })
+
+  // @scenario task-execution: A conflict left as the artifact's branch had it
   it.each(how)('is a change where git would normalise it, after %s', async (_how, work) => {
     const { changed, last } = await run(deletedByBase(TEXT, CRLF), { catchUp: true, work })
     expect(changed).toEqual(['modified a.txt'])
@@ -326,6 +350,16 @@ describe('a file whose bytes the worker left alone', () => {
     })
     expect(published.map(sent)).toEqual([catchUp ? { 'base.md': 'base\n' } : { 'a.txt': { executable: 'a\n' } }])
   })
+
+  // @scenario task-execution: An untouched file too large to carry
+  it('stops the run where it is too large to send and the worker makes it executable', async () => {
+    const from = history((dir) => {
+      execFileSync('dd', ['if=/dev/zero', `of=${join(dir, 'a.bin')}`, 'bs=1048576', 'count=0', 'seek=300'], { stdio: 'ignore' })
+    })
+    const { published, last } = await run(from, { work: (dir) => chmodSync(join(dir, 'a.bin'), 0o755) })
+    expect(published).toEqual([])
+    expect(last).toContain('`a.bin` (too large to send)')
+  }, 120_000)
 
   // @scenario task-execution: The worker replaces a file with a link to the same content
   it('is carried as a link where the worker replaces it with one to the same bytes', async () => {

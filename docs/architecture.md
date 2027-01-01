@@ -1709,6 +1709,16 @@ tree request, so one such entry costs the run everything the worker produced. On
 pathspec-limited `git ls-tree HEAD` answers for all of them, run only where there is a removal to
 check: the cost is local and proportional to the removals in hand, not to the size of the repository.
 
+The check is on HEAD rather than on the status flags because no flag answers the question. An index
+column of `A` says the path is the run's own invention, but an intent-to-add path deleted before it
+was committed prints a column of *space*, indistinguishable from a tracked file's unstaged deletion;
+and HEAD holds a path in conflict under some of git's codes for one and not under others. So both a
+path that git reports as removed and a path in conflict that is gone from the disk are checked.
+
+A removal whose name is not valid UTF-8 stays in the change list unchecked, because `spawn` writes
+`argv` as UTF-8 and those bytes cannot make the trip. Nothing is lost by it: execution stops on any
+such name before it builds a tree, and the handoff names the file by its bytes.
+
 **Igor turns off git's conversion of file names.** On macOS git by default converts every name to
 composed Unicode form, and then reports a file whose name HEAD holds decomposed as a new file under
 a second name. So git runs with `core.precomposeunicode=false`, in the clone and in Igor's own git
@@ -1721,19 +1731,9 @@ directory. In three cases on macOS the artifact still carries something it shoul
 - an ignore rule in one form does not cover a directory whose name is in the other, so the files in
   it are published.
 
-The check is on HEAD rather than on the status flags because no flag answers the question. An index
-column of `A` says the path is the run's own invention, but an intent-to-add path deleted before it
-was committed prints a column of *space*, indistinguishable from a tracked file's unstaged deletion;
-and the unmerged codes whose "ours" side HEAD never held — `DD`, `DU`, `AA`, `AU`, `UA` — are told
-apart from `UD` and `UU`, which it did, only by the tree. Both places a removal is emitted are
-covered: the gone-check and the unmerged branch of the content read's catch.
-
-A name that is not text is kept unchecked, because `spawn` writes `argv` as UTF-8 and those bytes
-cannot make the trip. Nothing is lost by it: execution stops on any such name before it builds a
-tree, and the handoff names the file by its bytes.
-
-**Status says only which paths changed.** What each one holds comes from git's own staging of it:
-file, symbolic link or submodule (§6.7.3).
+**Status says only which paths changed.** What each one holds, whether it is a file, a
+symbolic link or a submodule, comes from git's own staging of it (§6.7.3). The exception is a file
+nobody edited.
 
 **A file nobody edited keeps its blob.** Git can report such a file as modified, for example where a
 merge brings in `* text` and the file is stored with CRLF line endings, and staging it would change
@@ -1749,7 +1749,8 @@ other change counts as having abandoned the conflict.
 **A path Igor cannot read, or cannot publish as the worker left it, stops the publish.**
 `changes()` lists it as `unreadable`:
 
-- a changed file whose read fails, or that git refuses to store;
+- a changed file whose read fails;
+- a file the worker edited that git refuses to store;
 - a changed file whose attributes name a filter, which Igor does not run (§6.7.3);
 - a git repository that the worker left in the tree and that is not a submodule;
 - a submodule that is not checked out and whose directory holds files;
@@ -1863,9 +1864,10 @@ ones that are not valid UTF-8: each becomes `U+FFFD`. A binary read that way loo
 text change and is published wrong. Nothing further along can notice, because the worker never sees
 the bytes and the diff looks ordinary.
 
-Git decides what is stored, and Igor does not. After the worker exits, `changes()` stages each changed path and
-reads back the entry git made. So line endings are converted as in any commit, and a path git
-refuses to store is unreadable (§6.7.2a).
+Git decides what is stored, and Igor does not. After the worker exits, `changes()` stages each path the
+worker changed and reads back the entry git made. So line endings are converted as in any commit, and
+a path git refuses to store is unreadable. A file nobody edited is not staged, and keeps the blob
+git already has for it (§6.7.2a).
 
 **That staging runs in a git directory of Igor's own**, outside the clone, holding a copy of the
 clone's index and reading the clone's objects. The worker can write the clone's `.git`, where a
