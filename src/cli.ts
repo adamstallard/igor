@@ -22,7 +22,7 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -435,7 +435,7 @@ program
     }
     const { identity, deps } = await actAsApp(role, destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, probe } = await wire(config, role, destination, out)
+    const { gate: gateFor, loreFor, record, failed, store, stopped, probe } = await wire(config, role, destination, out)
 
     const work = async (item: Candidate, directed = false, since?: string) => {
       const gate = await gateFor()
@@ -461,6 +461,7 @@ program
         budget: gate,
         lore,
         store,
+        failed,
         progressMs: live ? 1_000 : 300_000,
         onProgress: (progress) => {
           const line = renderProgress(progress)
@@ -476,13 +477,13 @@ program
         },
       })
       if (drawn && live) process.stdout.write('\n')
-      if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
+      if (probes.length > 0 && !leavesRow(run)) await probe(probes, 'void', item.id)
       process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, item, run.reason).catch(() => undefined)
+        await noteHandoff(destination, run.candidate, run.deferral ?? run.reason).catch(() => undefined)
       }
       if (run.execution) {
-        await record(item, run.execution, gate.seat)
+        await record(item, run.execution, gate.seat, run)
         const spent = run.execution.costUsd
         process.stdout.write(spent === undefined ? '  cost not reported\n' : `  cost $${spent.toFixed(4)}\n`)
         if (run.execution.artifact) process.stdout.write(`  ${run.execution.artifact.url}\n`)
@@ -521,10 +522,13 @@ program
         }
         const probes = gate.probes ?? []
         if (probes.length > 0) await probe(probes, 'taken', item.id)
-        const run = await catchUpItem(deps, item, role, identity, { budget: gate, store })
-        if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', item.id)
+        const run = await catchUpItem(deps, item, role, identity, { budget: gate, store, failed })
+        if (probes.length > 0 && !leavesRow(run)) await probe(probes, 'void', item.id)
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
-        if (run.execution) await record(item, run.execution, gate.seat)
+        if (shouldDefer(run.outcome, run.handoff, run.cures)) {
+          await noteHandoff(destination, item, run.deferral ?? run.reason).catch(() => undefined)
+        }
+        if (run.execution) await record(item, run.execution, gate.seat, run)
         return
       }
 
@@ -574,13 +578,13 @@ program
       }
       const probes = gate.probes ?? []
       if (probes.length > 0) await probe(probes, 'taken', c.candidate.id)
-      const run = await catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, claim: { since: report.readAt } })
-      if (probes.length > 0 && run.execution === undefined) await probe(probes, 'void', c.candidate.id)
+      const run = await catchUpItem(deps, c.candidate, role, identity, { budget: gate, store, failed, claim: { since: report.readAt } })
+      if (probes.length > 0 && !leavesRow(run)) await probe(probes, 'void', c.candidate.id)
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
       if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-        await noteHandoff(destination, c.candidate, run.reason).catch(() => undefined)
+        await noteHandoff(destination, c.candidate, run.deferral ?? run.reason).catch(() => undefined)
       }
-      if (run.execution) await record(c.candidate, run.execution, gate.seat)
+      if (run.execution) await record(c.candidate, run.execution, gate.seat, run)
     }
 
     // Owed whether or not anything is claimed, and usually the cycle's only finding.
@@ -634,7 +638,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, probe, appCredential } = await wire(config, role, destination, {
+    const { gate, loreFor, record, failed, store, stopped, probe, appCredential } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
@@ -649,6 +653,7 @@ program
       probe,
       loreFor,
       store,
+      failed,
       onEvent: (e) => {
         switch (e.kind) {
           case 'planned': {
@@ -665,7 +670,7 @@ program
             break
           case 'worked': {
             say(`  ${e.run.outcome}: ${e.run.reason}`)
-            if (e.run.execution) void record(e.item, e.run.execution, e.seat)
+            if (e.run.execution) void record(e.item, e.run.execution, e.seat, e.run)
             break
           }
           case 'cycle-failed':

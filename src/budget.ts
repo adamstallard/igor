@@ -264,6 +264,19 @@ export interface SpendRecord {
   tokenFingerprint?: string
   /** On a run that started no worker: it observes only the conditions it meets. */
   workerless?: boolean
+  /**
+   * On a run row that landed only after an append of it had failed, so rows of later runs may come
+   * before it. Its `at` is still when the run ended.
+   */
+  late?: boolean
+  /** On a run row: an id the run drew as it started. A second copy of the row has the same one. */
+  run?: string
+  /** On a failed run that counts toward handing its item back: see `failedInARow`. */
+  failed?: boolean
+  /** On a run that handed its item back to wait for an answer, for a reason other than failed runs in a row. */
+  deferred?: boolean
+  /** On a run that published, or that found its own pull request up to date: the pull request's ref. */
+  artifact?: string
   /** The item a run worked, or the item a probe row says is the probe. */
   item?: string
   /** On a condition row: the cure key it is about. */

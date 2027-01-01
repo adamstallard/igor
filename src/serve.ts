@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
@@ -46,7 +46,7 @@ export interface ServeOptions extends CycleOptions {
   credential?: () => Promise<true | string>
   /**
    * Appends the row saying the next item is a condition's probe, before it is claimed, so no
-   * other Igor takes one too; and, with `void`, the row saying it ended with no run, so the
+   * other Igor takes one too; and, with `void`, the row saying it ended with no run row, so the
    * next item may probe. Asked only where the gate says the item is a probe.
    */
   probe?: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
@@ -89,6 +89,10 @@ export async function serve(
   void options.until?.then(() => {
     winding = true
   })
+  // A terminal's Ctrl-C, or a service manager's stop, reaches a clone as well as this process, and
+  // the clone's error does not say so. So once asked to stop, no failed run counts.
+  const failed: typeof options.failed = async (...run) =>
+    winding || options.failed === undefined ? { recorded: false } : options.failed(...run)
 
   for (let cycle = 1; options.maxCycles === undefined || cycle <= options.maxCycles; cycle++) {
     if (winding) break
@@ -102,16 +106,13 @@ export async function serve(
     // Both item loops share `abandon`. The catch-up loop runs first, so a check only in the
     // claim loop would miss an outage the catch-up loop meets.
     //
-    // **The second one in a row ends the cycle, not the first.** A run cannot tell whether a
-    // failure is the surface's or the item's: `codeHost.produce` fails inside `execute` for a
-    // branch the item already owns, while a tracker that does not answer the release that ends
-    // a finished run fails outside it, so neither the error nor what the run reached separates
-    // them.
-    // How many items fail does: an outage fails every item, and a bad item fails one. A table
-    // of error shapes is rejected, because the first error it doesn't list falls through.
+    // **The second one in a row ends the cycle, not the first.** One unanswered call can be a
+    // blip, and an outage leaves every item's calls unanswered. Only a run that ended because the
+    // tracker or the code host gave no answer counts: any other run sets the count to zero,
+    // even one that a full disk or a refused call ended, because the items after it may be fine.
     //
-    // The count is of consecutive failures, so one wedged item cannot add up to a stop across a
-    // healthy cycle.
+    // The count is of consecutive runs, so single blips cannot add up to a stop across a healthy
+    // cycle.
     let abandoned = false
     let inARow = 0
     const abandon = (run: ItemRun): boolean => {
@@ -177,14 +178,15 @@ export async function serve(
         if (probes.length > 0) await options.probe?.(probes, 'taken', candidate.id)
         const run = await catchUpItem(deps, candidate, role, identity, {
           ...options,
+          failed,
           budget: gate,
           claim: { ...options.claim, since: report.readAt },
         })
-        if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
+        if (probes.length > 0 && !leavesRow(run)) await options.probe?.(probes, 'void', candidate.id)
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.deferral ?? run.reason).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
@@ -229,6 +231,7 @@ export async function serve(
         if (probes.length > 0) await options.probe?.(probes, 'taken', candidate.id)
         const run = await runItem(deps, candidate, role, identity, {
           ...options,
+          failed,
           budget: gate,
           lore,
           // A claim scans for stops from when the cycle read the item, or for a handed-over item
@@ -242,12 +245,12 @@ export async function serve(
         if (passesMark(run)) taken.add(candidate.id)
         // A probe that produced no outcome observed nothing, so the condition stays open and the
         // next item may probe instead.
-        if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
+        if (probes.length > 0 && !leavesRow(run)) await options.probe?.(probes, 'void', candidate.id)
         // A run whose cost never arrived adds nothing here, so this total is a floor. The
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, run.candidate, run.deferral ?? run.reason).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break

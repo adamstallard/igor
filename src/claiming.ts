@@ -1,5 +1,7 @@
 import type { Candidate, ClaimVerdict, Tracker } from './adapter.js'
 import { isGoAhead, type Accounts } from './signals.js'
+import { FAILED_RUNS_LIMIT } from './failures.js'
+import { handOffFrom } from './handoff.js'
 import { heldByOthers, type Holding } from './predicate.js'
 import type { Role } from './role.js'
 
@@ -21,9 +23,9 @@ export interface ClaimResult {
   verdict?: ClaimVerdict
   reason: string
   /**
-   * Set where the tracker may have failed rather than the item: here, on every throw out of the
-   * claim window, which cannot tell the two apart. `serve` ends the cycle on the second
-   * consecutive one, so an outage does not refuse, and post on, every remaining item.
+   * Set where the tracker gave no answer, so the tracker failed rather than the item. `serve` ends
+   * the cycle on the second consecutive one. Otherwise, in an outage, the Igor would post on every
+   * remaining item.
    */
   surfaceFailed?: true
   /**
@@ -31,8 +33,8 @@ export interface ClaimResult {
    * 5xx, a 408, a 429 or a 403 rate limit. A later cycle may succeed, so `serve` and `igor run`
    * keep the discovery watermark below the item (`passesMark`). Unset where the tracker answered
    * and refused, with another 4xx or by `claim()` reading back false (that branch returns before
-   * the catch that sets this), and then the watermark moves past the item. `surfaceFailed` is a
-   * separate question: whether the cycle should stop, which any throw here may mean.
+   * the catch that sets this), and then the watermark moves past the item. `surfaceFailed` is set
+   * in the same cases, and answers a separate question: whether the cycle should stop.
    */
   unanswered?: true
   /**
@@ -44,9 +46,14 @@ export interface ClaimResult {
   releaseStuck?: true
   /**
    * Whether anything was said on the item. On a refusal, only a claim window that threw after
-   * announcing has said anything: the claim message, then its withdrawal.
+   * announcing, or a hand-back, has said anything.
    */
   spoke?: boolean
+  /**
+   * The number of failed runs in a row, on a refusal that handed the item back for them. Set only
+   * where the post landed, since an item may wait for an answer only once people were told.
+   */
+  handedBack?: number
   /** Set where a person handed the item to this Igor; see `ClaimOptions.directed`. */
   directed?: true
   /** Set where a go-ahead lifted a stop the claim's check found; see `ClaimVerdict.liftedAt`. */
@@ -232,7 +239,7 @@ const why = (error: unknown): string => (error instanceof Error ? error.message 
  * status alone cannot tell a limit from a permission refusal. Read as a refusal, a limit would let
  * the discovery watermark move past an item a later cycle could have claimed.
  */
-function unanswered(error: unknown): boolean {
+export function unanswered(error: unknown): boolean {
   const status = (error as { status?: unknown } | undefined)?.status
   if (typeof status !== 'number') return true
   if (status === 403) return /rate limit/i.test(why(error))
@@ -260,6 +267,12 @@ export interface ClaimOptions {
   /** The claim is the Igor bringing its own pull request up to date; see `CATCH_UP_MARKER`. */
   catchUp?: boolean
   onSettle?: () => void
+  /**
+   * Records that this run failed, and answers how many runs of the item have failed in a row, or
+   * nothing where that could not be counted. Not
+   * asked where the claim failed because the tracker gave no answer.
+   */
+  failed?: () => Promise<number | undefined>
 }
 
 /**
@@ -290,6 +303,24 @@ export async function takeClaim(
   // tracker 503 is enough to cause it. The whole window is guarded, not each call in it, so a
   // call added here later is covered without anyone remembering to guard it.
   let announced = false
+
+  /**
+   * Counts a refused claim as a failed run and, at the limit, hands the item back. Answers
+   * nothing below the limit. The post names no error, because the protocol keeps tracker errors off
+   * the item.
+   */
+  const handBack = async (): Promise<{ spoke: boolean; handedBack?: number } | undefined> => {
+    const inARow = await options.failed?.().catch(() => undefined)
+    if (inARow === undefined || inARow < FAILED_RUNS_LIMIT) return undefined
+    const claim = { claimedAt, ...(options.directed === true ? { directed: true as const } : {}) }
+    const out = await handOffFrom(
+      tracker, candidate, role, identity, claim,
+      { kind: 'failure', detail: 'it could not claim this item', inARow },
+      undefined, now(),
+    )
+    return { spoke: announced || out.posted, ...(out.posted ? { handedBack: inARow } : {}) }
+  }
+
   try {
     if (tracker.nativeHolderField && options.directed !== true) {
       const recorded = await tracker.claim(candidate, identity)
@@ -300,6 +331,7 @@ export async function takeClaim(
           outcome: 'refused',
           candidate,
           claimedAt,
+          ...(await handBack()),
           reason:
             `the tracker did not record ${identity} as holding ${candidate.id}: ` +
             `read back after it was written, the holder field does not name it`,
@@ -359,6 +391,17 @@ export async function takeClaim(
           : `lost to ${verdict.by ?? 'another party'}`,
     }
   } catch (error) {
+    const noAnswer = unanswered(error)
+    const back = noAnswer ? undefined : await handBack()
+    if (back !== undefined) {
+      return {
+        outcome: 'refused',
+        candidate,
+        claimedAt,
+        ...back,
+        reason: `${identity} could not finish taking ${candidate.id}: ${why(error)}`,
+      }
+    }
     // **Release first, then say so.** The withdrawal is posted only where the release cleared
     // the holder field; otherwise the item gets `claimStuck`, which says it is still held.
     //
@@ -392,8 +435,7 @@ export async function takeClaim(
       outcome: 'refused',
       candidate,
       claimedAt,
-      surfaceFailed: true,
-      ...(unanswered(error) ? { unanswered: true as const } : {}),
+      ...(noAnswer ? { surfaceFailed: true as const, unanswered: true as const } : {}),
       spoke: announced,
       reason:
         releaseRefused === undefined

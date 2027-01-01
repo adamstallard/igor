@@ -13,6 +13,7 @@ import {
   carried,
   sameBlob,
   showName,
+  TreeError,
   withTree,
   type BaseChange,
   type ChangedFile,
@@ -1612,17 +1613,14 @@ export async function execute(
       try {
         merge = await tree.merge(artifact.base)
       } catch (error) {
-        return {
-          outcome: 'failed' as const,
-          changed: [],
-          refusals,
-          transcript: '',
-          ...spend(),
-          ...cured(),
-          reason: `could not merge ${artifact.base} into ${artifact.branch}: ${
+        // Thrown rather than returned as a failure, because no worker has started: a retry is
+        // cheap, and a returned failure would defer the item at its first failure, not its third.
+        throw new TreeError(
+          `could not merge ${artifact.base} into ${artifact.branch}: ${
             error instanceof Error ? error.message : String(error)
           }`,
-        }
+          { cause: error, unanswered: error instanceof TreeError && error.unanswered },
+        )
       }
     }
 
@@ -2100,6 +2098,9 @@ export async function recordExecution(
   result: ExecutionResult,
   seat?: string,
   notice: (error: unknown) => void = () => {},
+  /** The run's id, and whether it handed the item back to wait for an answer. */
+  ended: { run?: string; deferred?: boolean } = {},
+  append: typeof appendRecord = appendRecord,
 ): Promise<void> {
   const path = transcriptPath(candidate)
   const at = new Date().toISOString()
@@ -2167,12 +2168,14 @@ export async function recordExecution(
     ).catch(notice)
   }
 
-  await appendRecord(
+  await append(
     destination,
     'executions.ndjson',
     {
       item: candidate.id,
       role: role.name,
+      run: ended.run ?? randomUUID(),
+      ...(ended.deferred === true ? { deferred: true } : {}),
       ...(seat === undefined ? {} : { seat }),
       outcome: result.outcome,
       reason: result.reason,

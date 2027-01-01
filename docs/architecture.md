@@ -1489,6 +1489,25 @@ reviewers and the item's author. No path makes a model call. The failure that de
 handoff, such as an exhausted seat budget, is often one in which no call can be made, and a
 handoff that needed one would fail exactly when it is needed.
 
+**An item whose runs keep failing is handed back at the third in a row.** A run that ends with an
+error before its worker starts gives its claim back, and the next cycle tries the item again, because
+one such failure is often gone by then. Without a limit, the Igor would claim the item and post on it every
+cycle for as long as the failure recurs. The count is taken from the execution log, for one item and one role, so it
+survives a restart. A published pull request or a hand-back for another reason sets the count to zero.
+
+Runs that end because the tracker or the code host gave no answer do not count, since an outage is not
+the item's fault. git reports an outage and a missing branch alike, so after a failed clone or fetch the
+Igor asks the code host itself whether it is answering. Where any day of the log cannot be read, the
+Igor hands nothing back: the missing day could hold the row of a run
+that published, which would have set the count to zero.
+
+**The same failures pause the role when they come three in a row on any items.** A full disk fails every
+item the Igor tries, and three posts on each would only announce it to people who cannot fix it. So each
+counted failure's row names `role:<role>:runs`, which pauses the role as any open condition on it does:
+one item is tried after each wait, the waits grow longer, and a run that starts its worker ends the pause.
+Each run's error is in the log of the process that ran it. The execution log names only the key, because anyone who can
+read the repository can read that log.
+
 ### 6.5 A seat is capacity, not an identity — **planned**
 
 Nothing prevents several Igors, or an Igor and a human, from running against the same

@@ -5,6 +5,7 @@ import type { Gate } from './budget.js'
 import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
 import { budgetGate, EXECUTIONS_PATH, fingerprintToken, loadLog, readAllSeats, runsOf } from './budget.js'
+import type { ItemRun } from './loop.js'
 import {
   appCredentialKey, conditionOf, conditionsFrom, describeCondition, roleConditions, scopeOf, stops,
   type Condition,
@@ -12,6 +13,8 @@ import {
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
+import { shouldDefer } from './deferred.js'
+import { failedInARow, failedRunsKey, type FailedRun } from './failures.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -43,7 +46,7 @@ export interface Wiring {
   stopped: () => Promise<Condition | undefined>
   /**
    * Appends the row saying `item` is being taken as the probe for these keys, or, with `void`,
-   * that the probe ended with no run so the next item may probe. The run row of `item` ends the
+   * that the probe ended with no run row so the next item may probe. The run row of `item` ends the
    * probe, whatever it observed.
    */
   probe: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
@@ -57,7 +60,19 @@ export interface Wiring {
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
-  record: (item: Candidate, execution: ExecutionResult, seat?: string) => Promise<void>
+  record: (
+    item: Candidate,
+    execution: ExecutionResult,
+    seat?: string,
+    run?: Pick<ItemRun, 'run' | 'outcome' | 'handoff' | 'cures'>,
+  ) => Promise<void>
+  /**
+   * Writes the row of a failed run that started no worker, and answers how many runs of the item
+   * have failed in a row. Answers no number, and says so, where the log cannot be read whole or
+   * lacks a run row of the item that this process tried to write: the missing row could be that
+   * of a run that published, and failures before such a run do not count.
+   */
+  failed: (item: Candidate, run: string, seat?: string) => Promise<FailedRun>
 }
 
 export interface Reporter {
@@ -98,12 +113,35 @@ export async function wire(
    * the log before the row landed would take the next item on a condition the last one opened.
    */
   const pending = new Set<Promise<void>>()
+  /** Waits for those rows, and then tries again to land every row in `unlanded`. */
   const settled = async (): Promise<void> => {
     await Promise.allSettled([...pending])
+    await landLate().catch(() => {})
   }
   const read = (path: string) => readLog(destination, path)
   const append = (row: Record<string, unknown>, message: string) =>
     appendRecord(destination, EXECUTIONS_PATH, row, message)
+  /** The run rows whose append failed and that have not landed since, by run. */
+  const unlanded = new Map<string, { row: Record<string, unknown>; message: string }>()
+  /** Tries again to land those, oldest first, each marked as late. */
+  const landLate = async (): Promise<void> => {
+    for (const [run, { row, message }] of unlanded) {
+      await append({ ...row, late: true }, message)
+      unlanded.delete(run)
+    }
+  }
+  /** Lands the unlanded rows and then this one. Where any append fails, this row joins `unlanded`. */
+  const appendRun = async (ended: Record<string, unknown>, message: string): Promise<void> => {
+    // Stamped here, not as it lands: its cost belongs to the budget window the run ended in.
+    const row: Record<string, unknown> = { at: new Date().toISOString(), ...ended }
+    try {
+      await landLate()
+      await append(row, message)
+    } catch (error) {
+      unlanded.set(String(row['run']), { row, message })
+      throw error
+    }
+  }
   /** A hash of the App's private key, once `appCredential` has been given it. */
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
@@ -227,7 +265,7 @@ export async function wire(
       return renderLore(result.fired)
     },
 
-    record: async (item, execution, seat) => {
+    record: async (item, execution, seat, run) => {
       // Ahead of the record and outside its catch: a denial is why a run reports success and
       // the pull request it opened cannot be trusted, and a state branch nobody can write to
       // must not be what swallows it. Once per command — six refusals are one thing to fix.
@@ -248,10 +286,56 @@ export async function wire(
         execution,
         seat,
         warnOnly(`could not capture the refusal envelope from ${item.id}`),
+        run === undefined
+          ? {}
+          : {
+              ...(run.run === undefined ? {} : { run: run.run }),
+              deferred: shouldDefer(run.outcome, run.handoff, run.cures),
+            },
+        (_repo, _path, row, message) => appendRun(row, message),
       ).catch(warnOnly(`could not record the run of ${item.id}`))
       pending.add(written)
       await written
       pending.delete(written)
+    },
+
+    failed: async (item, run, seat) => {
+      const uncounted = (why: string): void =>
+        warnOnly(`could not count the failed runs of ${item.id} in a row, so it is not handed back for them`)(why)
+      try {
+        // No error text: anyone who can read the repository can read this row. The key goes on the
+        // row alone. On the run's own `cures` it would keep the item from being deferred.
+        await appendRun(
+          {
+            item: item.id,
+            role: role.name,
+            ...(seat === undefined ? {} : { seat }),
+            run,
+            outcome: 'failed',
+            failed: true,
+            workerless: true,
+            cures: [failedRunsKey(role.name)],
+          },
+          `Record a failed run of ${role.name} on ${item.id}`,
+        )
+      } catch (error) {
+        uncounted(`its row could not be written: ${error instanceof Error ? error.message : String(error)}`)
+        return { recorded: false }
+      }
+      const unread: string[] = []
+      const rows = await loadLog((path) =>
+        readLog(destination, path, undefined, undefined, (file) => unread.push(file)),
+      )
+      if (unread.length > 0) {
+        uncounted(`${unread.join(', ')} could not be read`)
+        return { recorded: true }
+      }
+      // A read that misses the newest row can miss one before it too.
+      if (!rows.some((row) => row.run === run)) {
+        uncounted('the log does not show its row yet')
+        return { recorded: true }
+      }
+      return { recorded: true, inARow: failedInARow(rows, item.id, role.name) }
     },
   }
 }

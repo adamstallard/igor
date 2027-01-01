@@ -67,6 +67,8 @@ export type HandoffReason =
        * default both read as the sentence saying how to hand the item over again.
        */
       next?: 'retry' | 'published'
+      /** How many runs of the item have failed in a row, where that is why it is handed back. */
+      inARow?: number
     }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
   | { kind: 'nothing-to-do'; detail: string }
@@ -302,6 +304,11 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
         ? `Nothing about this item caused that — ${keys(reason.cures)} ` +
           `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
           (directed ? `. ${relabel}` : ' — so it comes back to this rather than waiting for a reply')
+        : reason.inARow !== undefined
+          ? `It has failed ${reason.inARow} times in a row on this item, so it has stopped retrying. ` +
+            (directed
+              ? relabel
+              : `To have it try again, reply here, edit the item, or add the \`igor:${role.name}\` label`)
         : reason.next === 'published'
           ? directed
             ? // Handing the item over again while the pull request is open changes nothing: a
