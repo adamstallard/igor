@@ -358,7 +358,7 @@ interface Reached {
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
   published?: { artifact: Artifact; caughtUp: boolean }
-  /** The last claim verdict the run read. */
+  /** The claim verdict the run goes by; `claimStatus` decides which read's answer that is. */
   verdict?: ClaimVerdict
 }
 
@@ -375,6 +375,10 @@ async function runClaimedItem(
 ): Promise<ItemRun> {
   const { tracker, codeHost, trees } = deps
   const step = options.onStep ?? (() => {})
+  // `claimStatus` numbers its reads in the order they start. `keptRead` is the number of the read
+  // whose answer `reached.verdict` holds.
+  let claimReads = 0
+  let keptRead = 0
 
   // Budget is checked after claiming and before spending, so an Igor that cannot afford the
   // work says so on the item rather than claiming and going quiet.
@@ -436,8 +440,20 @@ async function runClaimedItem(
     // The whole verdict is kept, not just its status, because a stop the handler meets after a
     // throw needs a receipt naming who stopped it.
     claimStatus: async () => {
-      reached.verdict = await checkpoint(tracker, claim, identity)
-      return reached.verdict.status
+      // Two reads can be under way at once: when the worker finishes, the claim is read again
+      // without waiting for a read that a worker event started. The run goes by the read that
+      // started last, not the one that answered last, so that a slow "lost" cannot hide a newer
+      // "held". A stop is the exception: once any read answers "stopped", the run goes by that,
+      // because a stop ends the run. A read that started later can still miss a stop that an
+      // earlier one saw: the earlier one can be slow enough to be the last to fetch the comments.
+      const started = ++claimReads
+      const verdict = await checkpoint(tracker, claim, identity)
+      const kept = reached.verdict
+      const overtaken = started < keptRead && verdict.status !== 'stopped'
+      if (kept !== undefined && (kept.status === 'stopped' || overtaken)) return kept.status
+      keptRead = started
+      reached.verdict = verdict
+      return verdict.status
     },
     // Recorded the moment the worker returns, not when `execute` does: a publish that throws —
     // the 422 a branch left by a closed pull request produces — escapes `execute` with the
@@ -466,8 +482,13 @@ async function runClaimedItem(
     }
 
     case 'refused': {
-      // The claim went away mid-execution. A stop, most likely — so a receipt, not a handoff.
-      const verdict = await checkpoint(tracker, claim, identity)
+      // Most likely the claim went away mid-execution, to a stop: a receipt, not a handoff.
+      //
+      // The claim is read again here, but a run that has already seen a stop goes by that stop,
+      // even if the new read says "held". It would say so if, for example, the stop comment had
+      // been deleted since. Going by it would hand the stopped run off as a failure.
+      const read = await checkpoint(tracker, claim, identity)
+      const verdict = reached.verdict?.status === 'stopped' ? reached.verdict : read
       let stoodDown = true
       if (verdict.status === 'stopped' || verdict.status === 'lost') {
         // Released before anything is said, so the receipt is true by the time it can be read.

@@ -353,7 +353,6 @@ work-claiming: A catch-up gives its claim back and keeps a person's label
 work-claiming: A claim that could not be announced is given back
 work-claiming: A claim that could not be verified is given back and withdrawn
 work-claiming: A cycle stops when the surface stops answering
-work-claiming: A failure after the claim hands the item back
 work-claiming: A finished run releases its claim
 work-claiming: A go-ahead on its own line is bare
 work-claiming: A go-ahead that names an Igor lifts the stop only for that one
