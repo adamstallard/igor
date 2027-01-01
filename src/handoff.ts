@@ -205,18 +205,17 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 }
 
 /**
- * What to say where the gate's verdict on a role's seats is neither `spent` nor `holding`: no seat
- * could be used, and none comes back on a clock. The gate gives one of those two verdicts wherever
- * any seat has one, so no seat here is spent or holding back.
+ * The sentence that says why no seat could be used, where the gate's verdict on a role's seats is
+ * neither `spent` nor `holding`. It returns `undefined` for those two, which the caller words with
+ * the hour a seat is back, and where there is no verdict. The gate gives one of the two wherever any
+ * seat has it.
  *
- * `undefined` for `spent` or `holding`. The caller words those, and says when a
- * seat is back. Every other verdict names a different thing to go and look at: configuration
- * for `credential`, a reading nobody has taken for `unread`, a credential to replace for
- * `rejected`. Saying "the budget is used up" about any of them is false.
+ * Each verdict names a different thing to look at, such as a credential to replace for `rejected`.
+ * None of them means that the seat's usage window ran out, so no sentence says that it did.
  *
- * No hour is offered, because a reader would take any hour here for the time capacity returns,
- * and none of these verdicts is that. A `rejected` seat does get one item on a clock, but that
- * item is a probe of the credential, not capacity returning.
+ * The gate knows no hour when such a seat can be used again, so no sentence gives one. For `rejected`
+ * the sentence says that one item is let through after a cooldown. That item only tests the
+ * credential, and does not mean that the seat is usable then.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
@@ -229,12 +228,12 @@ function unspendable(
   // seat — "no seat's usage could be read" — so they are false where one seat was read perfectly
   // well.
   if (!passedOver.every((p) => p.verdict === blocked)) {
-    return `none of the role's seats could be used — ${passedOver.map(clauseFor).join('; ')}`
+    return `none of the role's seats could be used — ${passedOver.map(clauseFor).join('; ')}. When one returns is not known`
   }
 
   switch (blocked) {
     case 'credential':
-      return `no seat's usage could be read${named}, so nothing was spent and nothing says the budget is`
+      return `no seat's usage could be read${named}, so nothing was spent, nothing says the budget is, and when one returns is not known`
     case 'rejected':
       return (
         `the provider refused the credential on every seat this role draws on${named}, so they are ` +
@@ -251,11 +250,11 @@ function unspendable(
     case 'absent':
       return `no seat serves this role${named}`
     case 'decrypt':
-      return `this Igor holds no token for the seats this role draws on${named}, because it could not decrypt them`
+      return `this Igor holds no token for the seats this role draws on${named}, because it could not decrypt them, and when one returns is not known`
     case 'file':
-      return `the files of the seats this role draws on are malformed${named}`
+      return `the files of the seats this role draws on are malformed${named}, and when one returns is not known`
     case 'share':
-      return `this role is at its own share of every seat it could draw on${named}, which no hour clears`
+      return `this role is at its own share of every seat it could draw on${named}, and when it may start work again is not known`
     default:
       return undefined
   }

@@ -230,7 +230,7 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).toContain("no seat's usage could be read")
     expect(text).toContain('igor-1, adam')
     expect(text).not.toContain('is used up')
-    expect(text).not.toMatch(/not known/)
+    expect(text).toContain('when one returns is not known')
   })
 
   // @scenario graceful-handoff: A role whose seats nothing has read
@@ -265,6 +265,13 @@ describe('a budget handoff says when capacity returns', () => {
     }, NOW)
     expect(text).toContain('is used up')
     expect(text).toContain('2026-09-13 15:00 UTC')
+  })
+
+  it.each(['share', 'decrypt', 'file'] as const)('says that the return is not known where every seat is passed over as %s', (blocked) => {
+    const text = noCapacity({ blocked, passedOver: [{ seat: 'adam', verdict: blocked }] }, NOW)
+    expect(text).toContain('(adam)')
+    expect(text).toMatch(/is not known$/)
+    expect(text).not.toContain('no hour')
   })
 
   it('stays a budget handoff whichever way there was no seat, so nothing parks the item', () => {

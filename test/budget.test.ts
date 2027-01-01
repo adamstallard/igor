@@ -1706,10 +1706,10 @@ describe('a seat the provider refused is spent until it resets', () => {
   })
 
   it('takes no hour from the log for a seat whose credential is in doubt, or one read live', () => {
-    // The log holds a session reading of each seat, at 95% and past the seat's line. Neither
-    // seat is judged on the log:
-    // one's credential did not resolve, and the other was read live and stopped by its role's
-    // ceiling, which no hour clears.
+    // The log has a session reading of 95% for each seat, and each keeps a reserve of 50%, so the log
+    // alone would hold both back until the session resets. The gate goes by this cycle's reading
+    // instead. For `a` that reading failed, because its credential did not resolve. For `b` it
+    // succeeded, and the role had used its `budgetShare`, for which the gate works out no hour.
     const a = seat({ id: 'a', reserve: 0.5 })
     const b = seat({ id: 'b', reserve: 0.5 })
     const rows: Observation[] = ['a', 'b'].flatMap((id) => [
