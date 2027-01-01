@@ -1,18 +1,14 @@
-Build after these changes:
-- `condition-backoff` (#101) and `probe-claim` (#228);
-- `read-seat-windows-from-the-stream` (#143);
-- `triage-refusal-calibrates` (#75), some of whose text task 13.2 removes at archive;
-- `rename-arrives-whole` (#120) and `carry-what-a-tree-holds` (#137). They are listed only because the build order in
-  the proposal's *Impact* puts them before this change, which needs nothing from either;
-- `redact-state-branch` (#217), whose `rememberSecret` tasks 3.3a and 3.3b call;
-- `check-a-lore-repository` (#113), which adds `igor doctor`.
+This change's code is built on `read-seat-windows-from-the-stream` (#143), which contains `condition-backoff` (#101)
+and `probe-claim` (#228). These tasks wait for the code of other changes:
+- 3.3a and 3.3b for `redact-state-branch` (#217), whose `rememberSecret` they call;
+- all of section 8 but 8.4 and 8.4a for `check-a-lore-repository` (#113), which adds `igor doctor`;
+- 8.4 and 8.4a for `worker-user` (#175), which is built after this change (proposal, decision 11). Whoever builds #175
+  builds and ticks them. Gate two of this change, the review of its implementation, does not wait for them.
 
-`worker-user` (#175) is built after this change (proposal, decision 11). Task 8.4
-extends #175's start-up probe, so it is built with #175 and ticked then; gate two of this change, the review of its implementation, does not wait for it. `worker-user`'s `GIT_INDEX_FILE` rule, which this change's task-execution
-spec keeps, is #175's to build too. `pinned-skills` (#174) is built after #175 (#174's decision 30).
+`worker-user`'s `GIT_INDEX_FILE` rule, which this change's task-execution spec keeps, is #175's to build too.
 
-Line numbers below are a rough guide: they are `main`'s from before those changes, which
-move them. The names are what to find. *Gate two* is the review of the implementation, after Adam approves this
+Line numbers below are a rough guide: they are `main`'s from before this change and the ones it is
+built on, which move them. The names are what to find. *Gate two* is the review of the implementation, after Adam approves this
 specification. Where a task quotes text in a fenced block, that text is the deliverable: unless the
 task itself says who may reword it, it may be reworded only where a measurement in section 1
 contradicts it, and then `design.md` records the measurement.
@@ -35,9 +31,9 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 2. Seats from files
 
-- [x] 2.1 `src/budget.ts`: replace `parseOrgBudget` with a reader of `<destination>/seats/*.yaml`
-      that returns the seats, each with its `roles`. The id is the filename; the keys are those
-      the requirement lists, refused by `keyCheck` in the shape every other level uses. `Pool`,
+- [x] 2.1 Replace `parseOrgBudget` with a reader of `<destination>/seats/*.yaml`, in
+      `src/seat-file.ts`, that returns the seats, each with its `roles`. The id is the filename; the keys are those of
+      *A seat file accepts only `owner`, `reserve`, `roles` and a token key*, any other refused by `keyCheck` in the shape every other level uses. `Pool`,
       `OrgBudget.pools`, `POOL_KEYS`, `BUDGET_KEYS` and `requireList`'s pool use go, and so do the
       `dedicated` key and the `Seat.dedicated` field
 - [x] 2.2 Refusals, worded so:
@@ -78,6 +74,10 @@ contradicts it, and then `design.md` records the measurement.
       stale process does not reopen a malformed file's condition* applies to it. Tests: the scenarios of *A malformed seat file takes only its own seat out*, of
       *A stale process does not reopen a malformed file's condition* and of *Removing a broken seat file clears its condition*, except the one on
       `seat:<id>:decrypt`, which task 3.9 tests
+- [ ] 2.2b A refusal hides a token pasted anywhere in the file and escapes control characters, per *A refusal
+      prints no Claude token and no control character from a seat file*. Built in `src/printable.ts`, with a
+      test of its control characters. Open: a test that checks *A token pasted as a role is not printed* in the output of
+      `igor budget`
 - [x] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
       lore checkout is refused at load, worded so:
@@ -87,7 +87,7 @@ contradicts it, and then `design.md` records the measurement.
       ```
 - [x] 2.4 `Config.budget` is filled from the seat files at load, so callers of `config.budget` keep
       working
-- [x] 2.5 Tests in `test/config.test.ts` and `test/budget.test.ts`: each scenario of *A seat is a
+- [x] 2.5 Tests: each scenario of *A seat is a
       file under `seats/`, and its filename is its id*, *A malformed seat file takes only its own
       seat out*, *A malformed seat file's condition quotes nothing from it*, *A malformed file
       whose roles are all known still serves them*, *A role a malformed
@@ -114,8 +114,10 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml: encrypted_token is not an age ciphertext. If it is a token, it is now in this repository's history: revoke it at Anthropic, then run `igor seat add <id>` with a new one.
       ```
 
-- [x] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names at
-      start and when `seatKey`'s path changes, and hold its identity in memory. Decrypt each seat's
+- [x] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names once,
+      when a lore read first decrypts a seat, and hold its identity in memory. Until #208 is built, Igor reads
+      `igor.config.yaml` only at start, so the path cannot change while it runs. Once #208 has Igor apply a pulled
+      configuration, #175's *A seat key path a lore pull brings is probed before it is read* says how Igor takes up a changed path. Decrypt each seat's
       `encryptedToken` with that identity on each lore read, and hold the plaintext in memory until the
       next one; `resolveToken` returns the held value and never decrypts. This change's `igor serve`
       makes a lore read only at start. Write the read as one function, which `lore-pull` (#208)
@@ -128,13 +130,13 @@ contradicts it, and then `design.md` records the measurement.
       value: pass it to `rememberSecret` in `src/redact.ts`, which `redact-state-branch` (#217)
       builds, at the lore read that reads it.
       - For an `encrypted_token`, pass the token part after the colon, never the whole
-        `<id>:<token>` plaintext. An empty token part would register nothing, so it fails
-        decryption, as 3.3's other malformed plaintexts do.
+        `<id>:<token>` plaintext. An empty token part would register nothing, but none
+        gets here: `decryptSeatToken` in `src/seat-file.ts` refuses it.
       - For a `token_env` seat, pass the value of its `IGOR_SEAT_<ID>` variable. Redaction's
         rule for variables matches only names holding a word such as `TOKEN`, and this name
         holds none.
-      - Both calls are wanted: the one at the lore read, and the one `resolveToken` already
-        makes, which 3.3's rewrite of `resolveToken` keeps. Text can quote a token before any
+      - Both calls are wanted: the one at the lore read, and the one #217 makes in
+        `resolveToken`. Whoever merges the two changes keeps #217's call there. Text can quote a token before any
         worker starts, and the lore read is earlier.
 
       Credential redaction is a backstop on the state branch. The requirement *A decrypted seat
@@ -145,8 +147,7 @@ contradicts it, and then `design.md` records the measurement.
       that the state branch records has the literal text `[redacted]` in its place there.
       This task waits for #217, which builds `rememberSecret`.
 - [ ] 3.3b Register the `age` identity that `seatKey` names with credential redaction (proposal,
-      decision 77). The key file is read at start and when `seatKey`'s path changes (3.3); at
-      each such read, pass each `AGE-SECRET-KEY-1…` line of the file, trimmed, to `rememberSecret`. Test: the identity
+      decision 77). At each read of the key file (3.3), pass each `AGE-SECRET-KEY-1…` line of the file, trimmed, to `rememberSecret`. Test: the identity
       quoted in an error message that the state branch records has the literal text `[redacted]`
       in its place there.
       This task waits for #217, which builds `rememberSecret`.
@@ -175,13 +176,15 @@ contradicts it, and then `design.md` records the measurement.
       from the last read of the seat files, per the `task-execution` delta. Test: with the key
       file made unreadable after start, a worker on a seat decrypted at start still gets its
       token, and no decryption runs at spawn. The file and command cases and their tests go
-- [x] 3.7a A decrypted token is held in memory only and reaches a worker only through its
+- [ ] 3.7a A decrypted token is held in memory only and reaches a worker only through its
       environment (*A decrypted seat token never touches the server's disk*). Test: a run with a
       seat whose token is a known test value, then a search of every log, transcript, handoff,
       condition report and file on the state branch that the run wrote, and of the argument
       lists of processes Igor started, finds the value nowhere; a forced spawn failure and a
-      forced crash print the seat's id and not the value
-- [x] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
+      forced crash print the seat's id and not the value. The tests cover a worker that exits with an error, a
+      probe that throws, and triage with `claude` missing. Open: a test in which the worker's own spawn fails, and
+      one in which the Igor process crashes
+- [ ] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
       `IGOR_RUN_TOKEN`'s value and whose id is `_run-` and that token's hash, the one 3.5 takes, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
       needs to list the role. At start Igor prints, worded so:
 
@@ -200,7 +203,9 @@ contradicts it, and then `design.md` records the measurement.
 
       Tests: the scenarios of *`igor run` spends its own token as an implicit local seat*, *The
       implicit seat of `igor run` has an id for each token* and
-      *A lent seat is decrypted only where the worker has a user of its own*
+      *A lent seat is decrypted only where the worker has a user of its own*. Its scenario *A worker of
+      `igor serve` cannot read the server's key* is task 8.4's. Open: no test checks that `igor run`
+      prints "igor run spends the token in IGOR_RUN_TOKEN", as *A run spends its own token* requires
 - [x] 3.8a Where the configuration names a `seatKey` and `igor run` can read the file at that
       path, `igor run` refuses to start before any model call (proposal, decision 65), worded so:
 
@@ -279,7 +284,8 @@ contradicts it, and then `design.md` records the measurement.
       host proxy's user info*
 - [ ] 3.12 Confirm, on a server set up by the operator guide, that the service user's home holds
       no stored Claude login, so that under `igor serve` none exists (proposal, decisions 45 and
-      68). Do it before gate two. If one can exist there, that goes back to Adam
+      68). Do it before gate two. If one can exist there, that goes back to Adam.
+      Open: it needs a server set up by following that guide
 
 ## 4. Which seats a role draws on
 
@@ -330,7 +336,8 @@ contradicts it, and then `design.md` records the measurement.
       `owner: adamstallard`, `reserve: 0.5`, `roles: [generalist]` and
       `token_env: IGOR_SEAT_ADAM`; delete `budget` from `igor.config.yaml`; delete `seat: adam` and
       its comment from `roles/org.yaml`. The token stays in the server's env file as
-      `IGOR_SEAT_ADAM`, put there by hand from the keychain entry `claude-adam-personal`
+      `IGOR_SEAT_ADAM`, put there by hand from the keychain entry `claude-adam-personal`. Open: it is
+      a pull request in Adam's lore repository, left to him
 
 ## 7. `igor seat add`
 
@@ -452,15 +459,12 @@ contradicts it, and then `design.md` records the measurement.
       the token*), once every check of 7.6 that comes before the token has
       passed and the reserve and roles are known. Create a missing one with `gh repo fork --clone=false`. GitHub creates a fork in the
       background, so ask for the fork's own default branch every 5 seconds, for at most 60
-      seconds, until GitHub serves it. Before building this, measure whether the API lets a fork's
-      branch start at a commit that only the lore repository has, and record the answer in `design.md`.
-      If the API does not allow that, have the command update the fork's default branch through GitHub's
-      `merge-upstream` call wherever the fork lacks that commit. Where the fork's default branch has
+      seconds, until GitHub serves it. Update the fork's default branch through GitHub's
+      `merge-upstream` call wherever the fork lacks the lore repository's newest commit. Where the fork's default branch has
       commits of its own, the call would add a merge commit to a branch the holder uses for other work:
       do not make it, and end with the third message below, whose <reason> is then `it has commits that
-      <owner/repo> does not have`. If the API does
-      allow it, build neither the update nor the third message, and remove from the requirement its clause on
-      updating the fork and the scenario *The fork cannot be updated*. The messages, worded so, where <reason> is otherwise what GitHub answered:
+      <owner/repo> does not have`. Where the call succeeds and the fork still lacks the commit, <reason> is `it still lacks the newest
+      commit of <branch>`, naming the lore repository's default branch. The messages, worded so, where <reason> is otherwise what GitHub answered:
 
       ```
       igor seat add could not create your fork of <owner/repo>: <reason>. Ask the operator to allow forks or to give you write access, then run igor seat add <id> again. You have not given a token.
@@ -468,9 +472,10 @@ contradicts it, and then `design.md` records the measurement.
       igor seat add could not update your fork <login/repo> to match <owner/repo>: <reason>. Update the fork on GitHub, then run igor seat add <id> again. You have not given a token.
       ```
 
-      Open: the measurement, which needs a branch created in a real fork. The command is built to update a
-      fork that lacks the lore repository's newest commit. If the measurement shows that a branch can start
-      at that commit anyway, the update is unneeded and comes out.
+      All of this is built. Open: measure, in a real fork, whether the API lets a fork's branch start at a
+      commit that only the lore repository has, and record the answer in `design.md`. If it does, the update is
+      unneeded: remove it, the third message, the requirement's clause on updating the fork and the
+      scenario *The fork cannot be updated*.
 
 - [x] 7.6 Refusals before the token is read: `gh` not installed or not signed in; no
       `seats/recipient.txt` on the default branch; an invalid id; a seat naming `token_env` (7.4);
@@ -503,8 +508,8 @@ contradicts it, and then `design.md` records the measurement.
 
 ## 8. `igor doctor`
 
-Adds to the `igor doctor` command that `check-a-lore-repository` (#113) builds, which is built
-first.
+Adds to the `igor doctor` command that `check-a-lore-repository` (#113) builds. Every task here but
+8.4 and 8.4a waits for that command's code; those two wait for #175's.
 
 - [ ] 8.1 The key match, per *The check says whether the server's key matches the committed one*,
       with a test for each of its scenarios. A key file the person running the check cannot read
@@ -545,7 +550,8 @@ first.
       Tests: *An edited notice workflow is reported* and *The workflow `igor init` writes passes*
 - [ ] 8.3 The configuration's validation, which reads no secret, reports a seat file carrying
       `encrypted_token` while `igor.config.yaml` declares no `seatKey` (proposal, decision 43).
-      The finding, worded so:
+      `configFindings` in `src/config.ts` already reports it, in words that name no remedy. Left to
+      do: give the finding these words:
 
       ```
       seats/<id>.yaml carries an encrypted token, and igor.config.yaml names no seatKey, so Igor cannot decrypt the token and does not use that seat. The operator sets seatKey, in a pull request, to the path of the private key whose public half is seats/recipient.txt.
@@ -553,7 +559,8 @@ first.
 - [ ] 8.3a `igor doctor` as #113 builds it reports the one failure at which the configuration's
       validation stops, and nothing where the validation passes. Have it also print, where the
       configuration loads, every fault the validation found in a file under `seats/`: 8.3's finding, and
-      each refusal that makes a seat file malformed and takes only that seat out (2.2a). The first
+      each refusal that makes a seat file malformed and takes only that seat out (2.2a). `configFindings`
+      already returns them all. The first
       line below is for a malformed file. The second replaces it, and the refusal's text, for a file
       whose name is not a seat id. Both may be reworded, but must name the file, the fault, the
       remedy and who makes it:
@@ -740,8 +747,8 @@ leaks.
       In the quick start's step on `igor init`, "It writes four files" becomes five, with
       `.github/workflows/seat-notice.yml` added to the list. The values that this step tells the reader to fill in become `reviewers` and
       `experts` in `igor.config.yaml`, a seat file under `seats/`, and `sources` in
-      `roles/maintenance.yaml`. In its sentence "Nothing in the file is secret: `token_env` names a variable rather than
-      holding a token", "the file" becomes "either file", since `token_env` moves to the seat file. The example `roles/frontend.yaml` loses its `seat:
+      `roles/maintenance.yaml`. Reword its sentence "Nothing in the file is secret: `token_env` names a variable rather than
+      holding a token" to cover every file the step names, and to say that `token_env` is in the seat file. The example `roles/frontend.yaml` loses its `seat:
       pool:engineering` line. "Then `seat: me` on the role" and the sentence after it, that every role
       must name a seat, go: the seat file lists the role. Before the commit, search `README.md` and
       `docs/` for `must name one`, `pool:`, `pools:`, `token_file`, `token_command` and links to the two
@@ -1007,7 +1014,7 @@ leaks.
       after the first 3,000; a push whose earlier head cannot be fetched, which falls back to the
       base; and an earlier comment shaped like the notice, from any author, which changes nothing
 - [ ] 10.5 In `adamstallard/igor-lore`, with task 6.1: add `.github/workflows/seat-notice.yml`
-      from the template
+      from the template. Open: it goes in task 6.1's pull request, left to Adam
 - [x] 10.7 Measure whether GitHub starts a `pull_request_target` workflow filtered on
       `seats/**` for a pull request that changes more than 300 files, one of them a seat file.
       Measured 2026-10-19: it ran at 351 files, and at 3,101 files missed a seat file sorting after
@@ -1016,7 +1023,8 @@ leaks.
 - [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
       an ordinary small pull request that changes a seat file, from a fork, then push a second
       commit that changes the file again. Confirm both the opening and the push mention the
-      seat's owner. Then, on a pull request from a branch of the scratch repository, have
+      seat's owner. Push a third commit that leaves the file alone, and confirm that it mentions nobody: if the
+      workflow cannot fetch the earlier head of a fork's pull request, it counts that push as changing the file. Then, on a pull request from a branch of the scratch repository, have
       another workflow push a change to the seat file with its `GITHUB_TOKEN`, and confirm that no run starts (*A push made with a workflow's token mentions
       nobody*). Check three more things there, each of which would let a change pass unmentioned if
       GitHub behaves otherwise: that a run starts for a pull request and a push whose head commit's
@@ -1025,7 +1033,7 @@ leaks.
       `github.event.pull_request.base.sha` is the base branch's newest commit when a pull request is
       reopened after that branch moved, since against an older commit a pull request that undoes the
       base branch's newer change to a seat file shows no change. Record each result in `design.md`, *The lender hears about a
-      change to their seat file*
+      change to their seat file*. Open: it needs a scratch repository and a fork of it on GitHub
 
 ## 11. Matching condition-backoff (#101)
 
@@ -1077,7 +1085,7 @@ its requirements and adds requirements that except four others. Build each again
       `./dist/cli.js`, and `files` is declared. Test that a tarball from `npm pack`, installed
       where no TypeScript tooling is, runs `igor --help`, and add to `files` whatever the installed
       package reads that it lacks
-- [x] 12.2 `package.json`: `name` becomes `igor-agent` (it is `igor-lore` on `main`), `bin` stays
+- [x] 12.2 `package.json`: `name` becomes `igor-agent`, `bin` stays
       `igor`, and `description` is the README's opening line, verbatim and not reworded:
 
       ```
@@ -1114,7 +1122,9 @@ its requirements and adds requirements that except four others. Build each again
       names that environment, so a run from a branch cannot publish, and with the ruleset, neither can an edited workflow,
       since only an administrator can push the tag it would need.
       Measure that a run from a branch is refused, and record the result in `design.md`. `igor doctor` does not check it: doctor reads the lore
-      repository, and this ruleset lives on Igor's source repository
+      repository, and this ruleset lives on Igor's source repository. `.github/workflows/release.yml` already runs its
+      publish job in the environment `npm`. Open: Adam creates the ruleset, that environment's deployment rule
+      and the npm setting, and then the refusal can be measured
 - [x] 12.3b A test fails where `docs/seats.md`, the lender guide (task 9.6), tells a lender to run
       `npx igor-agent` with no version, or with one other than `package.json`'s. Whoever raises the
       version in `package.json` for a release therefore changes the guide in the same commit: the
@@ -1130,7 +1140,7 @@ its requirements and adds requirements that except four others. Build each again
 ## 13. Archiving
 
 - [ ] 13.1 Archive this change only after each of these has archived:
-      - #101 and #143, whose in-force text this change's `MODIFIED` blocks apply to (proposal, decision 32);
+      - #143. This change's `MODIFIED` blocks apply to its in-force text, and to that of #101, which has already archived (proposal, decision 32);
       - #113, which creates the `setup-check` spec this change's delta adds to;
       - #228 and #175, which the proposal's `Builds on:` lines also name because this change modifies requirements of theirs;
       - #75 and #217, whose text task 13.2 edits;
@@ -1175,6 +1185,5 @@ its requirements and adds requirements that except four others. Build each again
       Tag a test for each scenario this change adds. Add no line to the baseline,
       as its header says, and remove the baseline lines for scenarios
       this change removes or renames. For a scenario
-      no test in this repository can run, such as *A pull request from a fork is noticed too* or *A push made with a
-      workflow's token mentions nobody*,
+      no test in this repository can run, such as *A push made with a workflow's token mentions nobody*,
       do what spec-trace provides for such a scenario, or ask Adam if it provides nothing

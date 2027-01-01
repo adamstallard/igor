@@ -4,12 +4,11 @@ The proposal says what must be true. This file covers the parts where how is a c
 reaches the server, how a seat is chosen without pools, and what a lender's control over their
 seat rests on.
 
-Build order, one after another: `condition-backoff` (#101), `probe-claim`
-(#228), `read-seat-windows-from-the-stream` (#143), `triage-refusal-calibrates` (#75),
-`rename-arrives-whole` (#120), `carry-what-a-tree-holds` (#137), `redact-state-branch` (#217),
-`check-a-lore-repository` (#113), this change, then `worker-user` (#175), then `pinned-skills`
-(#174). #175's code comes after this change's because #175 hands a worker its seat's token, and until this
-change removes them, the token sources on `main` could make that token the GitHub App's key
+This change's code is built on `read-seat-windows-from-the-stream` (#143), which contains `condition-backoff`
+(#101) and `probe-claim` (#228). Registering tokens for redaction waits for the code of `redact-state-branch`
+(#217), and the additions to `igor doctor` wait for the code of `check-a-lore-repository` (#113). After this
+change come `worker-user` (#175) and then `pinned-skills` (#174). #175's code comes after this change's because #175 hands a worker its
+seat's token, and the token sources this change removes could make that token the GitHub App's key
 (proposal, decision 11). #174's code comes after this change's because its startup check assumes
 this change's rule that every call spends a seat, as #174's decision 30 says. Building is when a change's code lands; archiving is when its requirements enter `openspec/specs/`. #175 still archives before this change, because this change's deltas modify requirements #175 adds, and so this change's specs build on #175's text. #174 archives after this change: no delta here modifies a requirement of #174's, and #174's specs cite rules of this change's.
 
@@ -702,7 +701,7 @@ rules, or because it is cheap to reverse.
 - **This change's delta specs no longer hold the interim rules for an `igor serve` without worker users.** #175 archives
   before this change, and its rule, in force by the time this change archives, runs every `igor serve` worker
   as a separate Unix user, the worker user. A spec rule for a `serve` without worker users would then describe a case that cannot occur, and
-  no test could reach it. Decision 78 still governs this change's code, which is built before #175's: task 3.8b builds the guard decision 78 asks for, with the two consequences decision 78 names, and task 8.4a removes that guard once #175 is built. The
+  no test could reach it. Decision 78 still governs this change's code, which is built before #175's: task 3.8b built the guard decision 78 asks for, with the two consequences decision 78 names, and task 8.4a removes that guard once #175 is built. The
   spec keeps the lasting rule, that no worker of a process decrypting a token can read the key,
   now with a scenario under `igor serve`. The clause and four scenarios that described the
   interim state are removed: *`igor serve` without worker users decrypts no lent seat*, *A role

@@ -50,8 +50,8 @@ The specs of the changes named above archive before this one's. The code of #175
 10. **A seat file must name its token**. One naming neither `encrypted_token`
     nor `token_env` is refused; decision 67 makes that refusal take only its seat out, not fail the configuration. *Rejected:* allowing it behind a flag the operator sets.
     Such a file would spend whatever login the server holds, which can be a pay-per-use API key.
-11. **This change's code is built before worker-user's (#175)**. The reason is the GitHub App's key. On `main`, a seat's
-    token sources (`token_env` with any variable name, `token_file` and `token_command`) could
+11. **This change's code is built before worker-user's (#175)**. The reason is the GitHub App's key. Without this
+    change, a seat's token sources (`token_env` with any variable name, `token_file` and `token_command`) could
     name the App's key, or a variable holding it, as a seat's token, which would hand the key to
     a worker. This change removes all but `token_env: IGOR_SEAT_<ID>` (decision 4), so building
     it first closes that sooner. The cost is `seatKey`: until #175 is built, every worker runs as the same Unix user as the
@@ -123,7 +123,7 @@ The specs of the changes named above archive before this one's. The code of #175
     only**. The only notice after a
     change lands comes from Igor, when it pulls the lore change (`lore-pull`, #208). *Rejected:* a push trigger
     as well, which would mention a lender twice for one change, and which GitHub does not start for a push made with a workflow's own `GITHUB_TOKEN`, though such a push is the very commit a push trigger was meant to catch.
-27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change**. Decisions 12 and 14 and section 8 of `tasks.md` add to the command #113 builds.
+27. **`igor doctor` (#113, `check-a-lore-repository`) is built before this change's additions to it**, in section 8 of `tasks.md`. The rest of this change's code does not wait for #113's.
 28. **`igor seat add` takes `--lore <owner/repo>`, required outside a clone and inferred inside
     one**. It commits through the GitHub API, inside a clone or outside one, and opens the
     pull request with `gh`. Either way `gh` is required (decision 22).
@@ -267,7 +267,7 @@ The specs of the changes named above archive before this one's. The code of #175
     subscription, and a call with an invalid one fails rather than reaching the login. If a later version preferred the login, that would be a bug to fix, not something Igor accepts. Under `igor serve` the operator guide never has anyone sign `claude` in as the service user, so no stored login exists there; task 3.12 confirms it before gate two, the review of the implementation (decision 68). *A spend with no seat
     behind it is not made*; tasks 3.10 and 3.12.
 46. **The notice workflow runs on every pull request, with no `paths` filter**. It lists the seat files a pull request changes with `git diff --name-only`
-    between the pull request's base and head, after fetching the pull request's commits as git
+    between its head and the newest commits the head shares with its base branch, after fetching the pull request's commits as git
     data, and runs nothing from them, so `pull_request_target` stays safe. Task 10.7 measured
     that GitHub's path filter misses a seat file sorting after a pull request's first 3,000
     files, which would let a padded pull request hide a change from its lender (`design.md`,
@@ -319,8 +319,8 @@ Answers to the questions this change left open:
 58. **A lender's login appears only in `igor doctor` and `igor budget`.** Handoffs and condition
     reports on items name only the seat id, even where the lore repository is private, since a
     handoff may sit on a public issue. *A lender's login appears only where the operator reads*.
-59. **If npm trusted publishing cannot make the first publish of `igor-agent`, Adam makes that
-    one publish by hand.** Task 12.3.
+59. **Adam makes the first publish of `igor-agent` by hand**, since npm lets a package trust a
+    workflow only once the package exists. Task 12.3.
 60. **A process holding no token for a seat reads that seat's file again, not as a lore read, before using it.** A condition is shared by every Igor process, but a decrypted token is not, so a
     condition another process's passing read cleared could otherwise have this process use a seat
     it cannot decrypt. *A lent seat a process holds no token for is read again before use*; task
@@ -488,7 +488,7 @@ Further answers:
   writes no row to the execution log for the reads before the one that opens it, so its count
   lives only in memory and resets on restart, against the rule that a condition is rebuilt from
   the log. Until #175's code lands, the operator and lender guides
-  invite lending a seat that serves nothing. `igor budget` under #82 (`stopped-scope-visible`)
+  invite lending a seat that serves nothing, though both say that this release leaves it unused. `igor budget` under #82 (`stopped-scope-visible`)
   shows a malformed-file seat as stopped, though its condition stops nothing. When the last seat
   file serving a role is removed, the role hands its item back to the tracker, and no spec
   defines the reason that handoff gives.
@@ -497,9 +497,9 @@ Further answers:
     the variable name is fixed; they belong in `design.md`.
   - On a push, the notice workflow compares the pull request's head before the push with its
     head after it. Nobody has measured whether it can fetch the head before the push of a
-    pull request from a fork. If it never can, every push to such a pull request compares
-    against the base, and *A push that leaves the seat files alone mentions nobody* fails for
-    forks. It needs a measurement task.
+    pull request from a fork. If it never can, every push to such a pull request counts as changing every seat
+    file the pull request changes, and *A push that leaves the seat files alone mentions nobody* fails for
+    forks. Task 10.9 measures it.
   - Several SHALLs, not listed here, have no scenario.
 
 Pulling the lore checkout is specified by the open change `lore-pull` (#208, for #176), which
@@ -539,13 +539,13 @@ The reading rests on two things, and neither needs GitHub to require anyone's re
 
 - **The lender states the terms themselves, in a pull request of their own.** It adds
   `seats/<id>.yaml`, which names the roles their seat serves and the `reserve` it keeps. The
-  operator merges it. Today every seat lives in the one `igor.config.yaml`, which the operator
-  writes, and which roles draw on a seat follows from pool membership the lender never sees.
+  operator merges it. Without this change, the operator writes every seat in the one
+  `igor.config.yaml`, and pool membership, which the lender never sees, decides which roles draw on a seat.
 - **The lender can revoke their token at any time, and that stops the seat.** It is their
   veto over anything the operator does with the seat afterwards, including an edit to their file
   they did not want. Withdrawing and objecting are the same act: revoking the token at Anthropic.
 
-The token has to reach the server too. Today a holder sends their `setup-token` to the operator
+The token has to reach the server too. Without this change, a holder sends their `setup-token` to the operator
 over a trusted channel, which every team improvises. This change makes lending one pull request:
 the holder encrypts the token to the server's public key and puts the ciphertext in their seat
 file, so only the server can read it, and they can open the pull request from a fork.
@@ -639,12 +639,14 @@ it archives first.
 ## Impact
 
 - `src/budget.ts`: `parseOrgBudget`, `Pool`, `poolFor` and pool order in `chooseSeat` give way to
-  reading `seats/` and ranking by headroom. `resolveToken` loses the file and command branches and
-  gains decryption.
+  ranking by headroom. `resolveToken` loses the file and command branches, and returns a lent seat's
+  token from memory.
+- `src/seat-file.ts` reads the files under `seats/`. `src/lore-read.ts` and `src/seat-token.ts` decrypt the
+  tokens in those files on a lore read.
 - `src/config.ts`: `budget` leaves `CONFIG_KEYS`; `seatKey` joins it.
 - `src/role.ts`: a role's seats come from the seat files; `checkSeat` checks that the named
   seat lists the role.
-- `src/cli.ts`: `igor seat add`, and `igor run` reading `IGOR_RUN_TOKEN`. `src/init.ts` and `templates/seat-notice.yml`: the notice
+- `src/seat-add.ts`: `igor seat add`. `src/cli.ts`: the command itself, and `igor run` reading `IGOR_RUN_TOKEN`. `src/init.ts` and `templates/seat-notice.yml`: the notice
   workflow.
 - A new dependency on the `age-encryption` package.
 - `package.json` (renamed `igor-agent`, its description replaced) and a release workflow under
@@ -652,12 +654,11 @@ it archives first.
 - `docs/deployment.md`, `docs/seats.md`, `docs/architecture.md` §6.5.1, `README.md`,
   `igor.config.example.yaml`, `deploy/`.
 - `adamstallard/igor-lore`: `seats/adam.yaml`.
-- Build order, one after another: `condition-backoff` (#101),
-  `probe-claim` (#228), `read-seat-windows-from-the-stream` (#143), `triage-refusal-calibrates`
-  (#75), `rename-arrives-whole` (#120), `carry-what-a-tree-holds` (#137), `redact-state-branch`
-  (#217), `check-a-lore-repository` (#113), this change, and then `worker-user` (#175) and
-  `pinned-skills` (#174), whose code is built after this change's (decision 11, and #174's
-  decision 30). Build order and archive order differ for
+- Build order: this change's code is built on `read-seat-windows-from-the-stream` (#143), which contains
+  `condition-backoff` (#101) and `probe-claim` (#228). Registering tokens for redaction waits for the
+  code of `redact-state-branch` (#217), and the additions to `igor doctor` wait for the code of
+  `check-a-lore-repository` (#113). `worker-user` (#175) and then `pinned-skills` (#174) are built after this change (decision 11, and
+  #174's decision 30). Build order and archive order differ for
   #175: it is built after this change but archives before it (design.md's *Context* says why). #174 archives after this change. Each change archives in its own commit (decision 82). Issue #272 gives the archive order. Between #143's archive and this change's, the specs in force still name `capacity_estimate`, a key #143 removes, in text that only this change replaces; Igor's code does not read the specs, so that affects no running code (decision 82). Once this change archives, no in-force requirement names `capacity_estimate` or the seat-file key `dedicated`, which decision 16 drops. The word
   "dedicated" survives only as plain English in two scenario titles of #143's: *A role reserve with
   a dedicated seat is valid* and *A dedicated seat runs uncalibrated*. #143 also withdraws the open changes
