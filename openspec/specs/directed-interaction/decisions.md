@@ -6,10 +6,19 @@
   Evidence: the round-8 consistency read found a path's condition split across requirements drifting, so each condition was copied into the path list, [commit 1d8ece09](https://github.com/adamstallard/igor/commit/1d8ece09d0e76eb0f36baaf048dd55a2455080cc); the round-10 read found those copies drifting from the requirements defining them, so the list was cut back to the order, [commit f5aab1f4](https://github.com/adamstallard/igor/commit/f5aab1f41c854dd688fdb951073d45326a2882ec)
   Holds while: no read finds a new kind of finding in it, the set of rules the title names, a new kind being one the title does not list.
   Paths: openspec/specs/directed-interaction/spec.md
-- **Constraint: The exceptions to other capabilities' rules stay stated in the directed-interaction requirements listed below. Each such requirement names the rule it excepts with the words "an exception to", in the excepting requirement's own text or in one of that requirement's scenarios. No exception is written into the excepted rule itself, since that would take a `MODIFIED` copy of the rule, which a later change can overwrite. The exceptions are these. *An answer-only run reads for a stop once, just before posting* is an exception to `surface-adapter`'s *Claim verification also reports a stop*. *An answer-only run's run row says how it ended* is an exception to `task-execution`'s *Transcripts and outcomes are captured to the state branch* and to `seat-budget`'s *Every invocation records which role spent from which seat*. *An answer-only run gets lore only from its item's repository or a public one* is an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*. *A mention's candidate is not passed over for a worker on its item* is an exception to `role-process`'s *An item a worker holds is passed over, and a stop on it reaches that worker* and *A role's workers run at once, each in a slot of its own*. *A mention whose run a condition ends waits for a new run* is an exception to `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs*. *A mention's item is answered where it would be skipped for work* is an exception to two things: `work-triage`'s skips of an item that is held by another party, is already being worked or is closed; and `work-claiming`'s *An Igor claims before it starts*. *A held mention is told why it waits, once for each cause* is an exception to `work-triage`'s ban on commenting on a candidate while the role has no seat. *A lost state branch may cost a waiting mention or one more run* is an exception to `work-discovery`'s *State is a cache and correctness never depends on it*. *How a held mention's causes are read* is an exception to `seat-budget`'s meaning of *a seat it can spend*. *The mentions source keeps a watermark of its own* is an exception to `visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*. *A dropped mention opens no condition* is an exception to `visibility-guard`'s *A visibility mismatch at a cycle opens a read-cleared condition* and *A candidate less visible than the lore store is skipped*. *An answer-only run gets comments as item-comments says* is an exception to `item-comments`' *A handoff and its answers are marked*, *The worker is told how to weigh an answer*, *A prompt holds at most 8,000 characters of comments* and *A run reads the comments just before its claim*, and to `work-triage`'s *The question and the answers to a close are marked*, *Another Igor's close is marked too* and *A close is marked even if the record can't be read*. *What an answer-only run gets on a pull request* is an exception to `item-comments`' *A prompt holds at most 8,000 characters of comments*. *The mentions source's timings are fixed in code* is an exception to `role-config`'s *Timing values are configurable with stated defaults*. Consistency reads, spec-check's checks of a change against every other spec, draw two kinds of finding that follow from this choice: that an excepted rule reads as unconditional in its own spec, and that a `MODIFIED` copy of an excepted rule in another change leaves the exception out. Whoever acts on a read's findings declines both kinds by pointing to this entry.**
+- **Constraint: The exceptions to other capabilities' rules stay stated in the directed-interaction requirements listed below. Each such requirement says which rule it excepts, by title or by describing it, with the words "an exception to", in the excepting requirement's own text or in one of that requirement's scenarios. No exception is written into the excepted rule itself, because an OpenSpec change can edit another capability's rule only by carrying a whole copy of it under `MODIFIED`, and the copy in a change archived later replaces that one. The exceptions are these. *An answer-only run reads for a stop once, just before posting* is an exception to `surface-adapter`'s *Claim verification also reports a stop*. *An answer-only run's run row says how it ended* is an exception to `task-execution`'s *Transcripts and outcomes are captured to the state branch* and to `seat-budget`'s *Every invocation records which role spent from which seat*. *An answer-only run gets lore only from its item's repository or a public one* is an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*. *A mention's candidate is not passed over for a worker on its item* is an exception to `role-process`'s *An item a worker holds is passed over, and a stop on it reaches that worker* and *A role's workers run at once, each in a slot of its own*. *A mention whose run a condition ends waits for a new run* is an exception to `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs*. *A mention's item is answered where it would be skipped for work* is an exception to `work-claiming`'s *An Igor claims before it starts*, and to `work-triage`'s rules that skip an item another party holds, one already being worked and a closed one. *A held mention is told why it waits, once for each cause* is an exception to `work-triage`'s ban on commenting on a candidate while the role has no seat. *A lost state branch may cost a waiting mention or one more run* is an exception to `work-discovery`'s *State is a cache and correctness never depends on it*. *How a held mention's causes are read* is an exception to how `seat-budget` defines a seat that a role can spend. *The mentions source keeps a watermark of its own* is an exception to `visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*. *A dropped mention opens no condition* is an exception to `visibility-guard`'s *A visibility mismatch at a cycle opens a read-cleared condition* and *A candidate less visible than the lore store is skipped*. *An answer-only run gets comments as item-comments says* is an exception to four of `item-comments`' rules, and follows the rest: *A handoff and its answers are marked*, *The worker is told how to weigh an answer*, *A prompt holds at most 8,000 characters of comments* and *A run reads the comments just before its claim*. The same requirement is an exception to `work-triage`'s *The question and the answers to a close are marked*, *Another Igor's close is marked too* and *A close is marked even if the record can't be read*. *What an answer-only run gets on a pull request* is an exception to `item-comments`' *A prompt holds at most 8,000 characters of comments*. *The mentions source's timings are fixed in code* is an exception to `role-config`'s *Timing values are configurable with stated defaults*. Consistency reads, spec-check's checks of a change against every other spec, draw two kinds of finding because exceptions are stated this way: that an excepted rule reads as unconditional in its own spec, and that another change's `MODIFIED` copy of an excepted rule does not mention the exception. Whoever acts on a read's findings declines both kinds by pointing to this entry.**
   Because: a whole copy of another capability's requirement is overwritten by any change archived later that carries its own copy, so the exception would be lost, as the evidence shows for keys other changes added to role-config's list, while the excepting requirement's reference to the excepted rule would not.
   Also covers: *How an answer-only run ends*, an exception to `work-claiming`'s *On GitHub, a label removed by anyone but the Igor is a stop*
   Evidence: lore-search and signed-publishing, two open changes, each carried a whole copy of *A role declares its sources, lane, behaviour, permissions, and reviewers*, the requirement listing role-config's keys, that left out keys other open changes add. A whole copy replaces its requirement when its change archives, so each of these copies would drop the keys of every change archived before it, and a copy would drop an exception written into the requirement it replaces in the same way, [lore-search's copy at commit a9a4644c](https://github.com/adamstallard/igor/blob/a9a4644c586cd66fc48ccd0a5822ac1ca6849251/openspec/changes/lore-search/specs/role-config/spec.md#L5), [signed-publishing's copy at commit 140c50b8](https://github.com/adamstallard/igor/blob/140c50b88199beb3b7b1e88b7942f60e779c29ce/openspec/changes/signed-publishing/specs/role-config/spec.md#L83)
+  Also covers: eight more exceptions, in requirements that the OpenSpec change `mention-work` adds to directed-interaction. This constraint holds for them as for those above. Each line gives the requirement that makes the exception, then in parentheses the rule it excepts:
+  - *A lost state branch may cost a second issue* (`work-discovery`'s *State is a cache and correctness never depends on it*)
+  - *A lost question record costs its options* (the same `work-discovery` rule)
+  - *The issue's and the pull request's threads have a limit each* (`item-comments`' *A prompt holds at most 8,000 characters of comments*)
+  - *An answer of no on the issue does not turn down a request on the Igor's pull request* (`item-comments`' *Triage is told how to weigh an answer*)
+  - *A run on the Igor's pull request does not stop at an answer of no on the issue* (`item-comments`' *The worker is told how to weigh an answer*)
+  - *Triage of a request hides no pull request comment for its author* (`work-triage`'s *Triage isn't shown comments that can't answer the question*)
+  - *Taking the Igor's label off stops a filing* (`work-claiming`'s *On GitHub, a label removed by anyone but the Igor is a stop*)
+  - *A failed run's handoff may ask for a new mention* (`graceful-handoff`'s *A handoff that defers its item says how to restart it*)
   Holds while: no read finds a new kind of finding in it, the set of exceptions listed beside its title, a new kind being one that list leaves out.
   Paths: openspec/specs/directed-interaction/spec.md
 
@@ -363,3 +372,200 @@
   filtering what it writes, keeps the issue's words out of the reply, and needs no check of the
   reply.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- **Rationale: A mention narrows what an Igor may do.**
+  A mention picks among the work the Igor may already do, and adds nothing to it. A pickup takes an issue that triage would let
+  the Igor work anyway, a chosen option is one the Igor itself offered, and filing an issue needs `issue` in the role's
+  `allow`. So a request never changes what the role may do, and an injected request cannot widen the role.
+  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
+  claimed* forbids claiming an item assigned to a person. On GitHub an Igor's claim is its
+  `igor:<role>` label, which names no person, while an assignment names one, so the requirement
+  names both "holds" and "is assigned". The requirement defines a mention that may get work by
+  tests made before triage only, so that which mentions go to triage never depends on what triage
+  decides.
+  A role whose `allow` lacks `comment` gets no work from a mention: `directed-interaction` keeps no
+  mention to such a role waiting, and the role posts nothing for one. Work a mention got from such a role could
+  not wait for a seat, since nothing would bring the mention back. Every run that replies links its mention in the
+  reply, which a role without `comment` cannot post. Where the role's discovery query returns the item, the role still
+  works it as it would any other. A role whose claiming tracker is not GitHub gets no work from a
+  mention either. This change has a mention's work claimed first, and a role whose claiming tracker
+  is Linear would claim there, through a Linear adapter `main` does not have, so no test could check
+  the rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that
+  adapter. An answer claims nothing, so it needs no such adapter, and such a role answers a request
+  for work as `directed-interaction` answers one on an item somebody else holds: with an answer and
+  no work.
+  Evidence: `work-claiming`'s *An item someone else holds is not claimed* is in force, [work-claiming spec](../work-claiming/spec.md)
+  Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
+  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
+- **Rationale: An answer to a question the Igor asked may be acted on.**
+  A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
+  description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
+  lists comments over REST, where each one names the author whose write access the Igor checks.
+  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
+  since it did not author the artifact; a person who wants that Igor's role to do the work opens
+  an issue for that role, or asks for one to be filed. So a person's choice of an option never makes an Igor act on another Igor's artifact.
+  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/issues)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A person with write access can have an Igor file an issue.**
+  The issue goes in the mention's repository, whose readers can already read the mention. Filing grants nothing, since a person with write access to the repository it lands in could
+  open the issue themselves. No `@` in the issue notifies anybody, which keeps the people a request names from being
+  pinged by an issue they did not ask for; the `surface-adapter` entry *A reply or issue a tracker adapter
+  posts notifies nobody* says how.
+  Evidence: write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+  Evidence: `@` followed by U+200B in an issue body the App opened notified nobody, while a bare `@` did, [surface-adapter decisions](../surface-adapter/decisions.md)
+- **Rationale: A run doing work on a pull request gets its thread.**
+  A request on a pull request often points at something said there, such as "do what Alice suggested
+  above". The run doing the work, and the triage call that decides whether there is work, can follow
+  it only with the thread in hand. `item-comments` gives the run and the call only the comments of
+  the issue the pull request is for. The two threads have a limit each, so
+  a long review does not push out the issue's discussion. The prompt then holds at most 16,000
+  characters of comments, where any other holds 8,000.
+  Evidence: `item-comments`' scenario *Comments on a pull request are not the item's* keeps them out of a run's prompt, [#290](https://github.com/adamstallard/igor/pull/290)
+- **Rationale: A condition on the role's work holds no mention before triage.**
+  A mention held under a condition on what the role may do as work is one that triage gives work other
+  than filing an issue. The run doing that work runs the role's commands and publishes on a pull request, so it could meet the fault that
+  opened the condition. The mention is held, and its run can later serve as the condition's probe, the one run that tests whether the fault is cured. Filing starts no run, runs no command and opens no pull request, so it cannot meet or test
+  the fault; a mention asking
+  for an issue to be filed is not held, and its issue is filed and the mention answered. Whether a mention gets
+  work is triage's verdict, so triage judges it before such a condition can hold it.
+  A held mention gets no pause reply at a `conversation_share` of 0, where the role answers no mention. Nor does it get one after
+  a reply about the share that was posted while the condition was already open, since its author already knows that it waits.
+  Evidence: the run of a held mention can test the fault, since `exercisedNothing` counts a run as no test only for one that started no worker or was refused its credential, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: An edited mention is triaged again before its work.**
+  A mention can wait days for a seat or a share, and its author can change what it asks for in that
+  time. A run that acted on the old verdict could push the option that the mention's author had chosen
+  first and then replaced. Triage has to
+  judge the new text, since only its model stage reads what a mention asks for. The execution log
+  keeps when the text that triage read was last changed. GitHub gives that time with each read of the mention, so
+  a later read with another time shows an edit, and the log needs none of the mention's words. An edit
+  that changes nothing about the request costs one more triage call.
+  A filing that was cut off and is taken up later is triaged again too if its mention was edited, as *An unfinished filing that
+  cannot go on is triaged again* says, unless its issue is already open.
+  A run doesn't look for edits once it has started. The mention's author can still end the run
+  by telling the Igor to stop, and the Igor's work reaches people as commits on a pull request, which they can review and undo.
+  Evidence: the mentions source already reads each waiting mention again in every cycle, with the time its text last changed, `readMention` and `changedAt`, [src/mentions.ts](../../../src/mentions.ts)
+- **Rationale: A mention's triage call is answering spend.**
+  A mention that may get work costs a model call before anyone knows whether it asks for work,
+  so mentions could spend triage calls without limit. Counting the call as answering spend bounds
+  it by `conversation_share`, and one person's calls by their part of it, the same bounds that
+  hold answers. A pickup's own run spends as any pickup does, so once triaged it may start
+  while the share is spent; only the call that chose it waits for the share. At a share of 0 nothing would
+  ever pay for the call, and pickups run with answering off, so there the call counts only toward
+  the role's budget, as the triage of any discovered candidate does.
+  Evidence: `triageBatch` calls the model once for each candidate in its batch, one after another, [src/triage.ts](../../../src/triage.ts)
+  Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
+- **Rationale: A mention on an artifact whose item cannot be worked gets only an answer.**
+  The Igor opens each pull request in the repository of the issue it works, so a pull request in
+  another repository than its issue takes a person's act afterwards, such as transferring the issue.
+  Working there would need rules that no other case needs: whether the requester may write to the
+  issue's repository, which of the two repositories' private text the run may be given, and what a
+  filed issue may say. An answer needs none of them, and the person can ask on the issue instead.
+  Evidence: `execute` passes the item's own repository to `codeHost.produce`, which opens the pull request there, [src/execute.ts at baaa4649](https://github.com/adamstallard/igor/blob/baaa4649/src/execute.ts#L2028)
+  Evidence: a person can transfer an open issue to another repository, [GitHub docs on transferring an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
+- **Rationale: How a run doing work ends.**
+  A failure reply counts as the mention's answer and asks the person to mention the Igor again. Where
+  the item is not at fault, there is nothing for that person to fix, and the Igor can do the work
+  once its own problem is gone. So the mention waits, and the handoff does not link it, since a
+  handoff that links a mention ends its wait. The tests in *What counts as a problem on the Igor's
+  side* name no cause, so a cause that another change adds needs no edit here. What
+  limits repeated runs depends on the kind of cause. While a cause that holds mentions lasts, such as the lack of
+  a seat, no new run starts for the mention. A seat whose file was removed is offered to no later run. A fault with a cure key ends the wait at the
+  mention's third failed try, by a row of the requirement's table. A rule
+  that has a run started over sets its own limit.
+  One run can fit several rows, such as one that a stop ends after it met a fault, so the first row
+  that fits decides. A person's stop comes first: it ends the wait whatever else happened, and the mention is
+  recorded answered, as *How an answer-only run ends* records it after a stop. The cut-offs
+  come before the faults, so a run that was cut off never uses up a try.
+  `work-triage` treats items the same way as mentions that ask for work: it does not suppress an item
+  handed back for a fact about the Igor, so the next run is free to work it.
+  A question is treated differently: under *How an answer-only run ends*, a run answering one that
+  fails on an unset seat token, say, replies at once and ends the wait. That is on purpose. A question
+  costs its author one comment to ask again, and a reply at once tells them that no answer is coming.
+  Evidence: *An item handed back is not re-worked until something answers* excepts an unset seat token, a refused command and a spent budget, [work-triage spec](../work-triage/spec.md)
+  Evidence: a two-phase run that cannot finish in its process ends without publishing and is started over by any Igor of the role, with a limit on repeated unfinished ends, [#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: Cut-offs and failed tries.**
+  A condition does not limit one mention's runs. It opens at the third occurrence of a fault in a row,
+  and a run of the same scope that does not meet the fault sets the count back to zero, so while other
+  items' runs succeed, one mention could fail without end, each time leaving a handoff on the item.
+  After three failures the person learns what is stuck, and can ask again once it is fixed. Three is
+  also the count that opens a condition by default.
+  A fault with a cure key, such as an unset token, lasts until somebody changes the Igor's
+  configuration, so the person should hear of it. The causes left out pass without that. A stop or a
+  stopped process only cuts a run off. A run whose seat runs out does leave a handoff, but
+  the next run takes another seat with room, so a role with three nearly spent seats could use up
+  three tries in one ordinary shortage; once no seat has room, the shortage holds the mention.
+  A failed run that was a condition's probe is a failed try too. Without that, a mention whose every run is the probe of a condition on what the role may do as work
+  would wait for as long as the fault lasts, though three tries are meant to be enough for its author to hear of the fault. The reply changes nothing about the condition, which a later probe can still clear.
+  Evidence: a condition opens at the third occurrence in a row of its cure key, and a run of its scope that does not meet the key ends the count, `CONDITION_DEFAULTS` and `conditionOf`, [src/conditions.ts](../../../src/conditions.ts)
+  Evidence: a run takes only a seat in the pool that has room, `chooseSeat`, [src/budget.ts](../../../src/budget.ts)
+  Evidence: a run's row holds its `outcome`, `budget` where its seat ran out, and its `cures`, [src/execute.ts](../../../src/execute.ts)
+- **Rationale: A claim taken for a mention holds back a second answer.**
+  After a takeover the same item comes back twice: as a claim the new process adopts, and as the
+  mention handed on again. The adopted claim's run answers the mention, and the mentions source
+  skips the mention while that claim is held, as it does for a claim the process took itself.
+  Without the skip, the item would get two pickups; without the adopted run answering, the
+  mention would never be answered.
+  Evidence: a process taking over adopts each claim the Igor itself set: a claim on an item with the Igor's open pull request it catches up and gives back, and the item of any other claim it triages again, to work it under a fresh claim message or give the claim back, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A requested item records who asked and what they said.**
+  The record lets a later reader of the log see who asked for a run's work, and in what words. The
+  words go to the state branch with no check of this change's own, because #220's guard covers them.
+  Just before it writes a run's records, the guard reads again the visibility of the repository
+  that holds the item the run works. Where the lore store, the repository that holds the state
+  branch, is more visible than that one, it leaves the content out. That repository is always
+  the mention's own, since a mention on an artifact in another repository than its item gets no work.
+  Of the records this change adds, the kept triage verdict holds only the kind of work it names, any chosen option and when the mention's text was last changed. The question record is written with the records of the run that asks. A filing's
+  intent record keeps two things: triage's title, which can draw on the mention's thread, and the time the mention's text was last changed. The guard covers the title as it covers
+  any content written to the state branch.
+  Evidence: *Visibilities are read again before records are written* and *Nothing from a private repository is written to a public state branch* in `visibility-guard`, [#220](https://github.com/adamstallard/igor/pull/220)
+- **Rationale: A filing looks for an issue it may already have opened.**
+  A process that stops after filing and before the URL record leaves an intent with no URL. The next
+  cycle lists the issues the App opened in that repository since the intent and finds the one
+  carrying the intent's identifier, so the stop costs no second issue. Search is not used, since
+  nobody measured how soon it indexes a new issue, while the listing showed the App's new issue
+  within 12 seconds. The filing lists no sooner than 60 seconds, five times that lag, after the
+  intent's time plus `createIssue`'s timeout, when no earlier call can still open its issue. Its
+  times come from GitHub's clock, so the host's clock plays no part. It lists from 150 seconds before
+  the intent in case GitHub's servers' clocks differ, a margin that is judged, not measured, and costs
+  only a few more issues listed.
+  Only one case can cost a second issue: the state branch, holding the intent, is lost, and the
+  process stops before it replies. That second issue, visible on the tracker and closable by hand, is
+  accepted rather than keeping a record that survives the state branch's loss. This change
+  leaves alone how chat finds an issue it already filed, which is by search; issue
+  [#258](https://github.com/adamstallard/igor/issues/258) is to give chat an intent record too.
+  Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
+  Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: on 2026-12-29 the issue listing with `creator=` and `state=all` answered 200 for torvalds/linux, where issues are turned off (`has_issues` is false), so in a repository like that a filing whose `createIssue` call is refused can still list before it replies that it failed, [torvalds/linux through GitHub's API](https://api.github.com/repos/torvalds/linux)
+  Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+- **Rationale: One filing at a time for a mention.**
+  A filing can wait a minute before it lists, long enough for the next cycle to read the mention. That
+  cycle finds the URL record, or an intent without one, and would post the link a second time or file
+  again. The same can happen just after a filing ends, while a read does not show its reply yet, so
+  the check also covers the 60 seconds after it, the margin *A filing looks for an issue it may
+  already have opened* uses. The process checks its own memory, since one process serves a role. If it
+  stops within those 60 seconds, the next process has no such memory and may repeat the reply once,
+  which is accepted, as it costs one repeated comment.
+  Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveFiling.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+  Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: Filing an issue for a mention is not a run.**
+  Triage's model call already reads the mention to decide that it asks for an issue, so it also gives
+  the title, and the issue carries the requester's own words. Nothing is left for a worker to do. What
+  remains is one tracker write, with a record before and after it. Were it a run, each rule about runs
+  would need an exception for it: slots, seats, shares, claims, run rows, a condition's stop, handoffs.
+  A claim on the mention's item would also leave one of two Igors mentioned in the same comment
+  unable to file, though the person asked both.
+  A filing that a fault ends uses up one of the mention's three tries,
+  as a run does, so the person hears of the fault at the third. A refused App credential uses up none, because the filing's listing is refused too and the
+  filing ends before it can tell whether an issue was opened. Where GitHub refuses that credential or answers none of the App's
+  calls, the mentions source's reads of the mention fail too, so *A waiting mention no run can answer
+  is released* ends the wait after 24 hours. Where GitHub refuses only to open the issue and the refusal has no cure key,
+  as where issues are turned off in the repository, the filing
+  replies to the person at once that it could not. Where the filing has opened the issue and cannot post its reply, the wait ends
+  whatever the cause, as it does for a run whose reply cannot be posted. That keeps a
+  mention from waiting on a post that may never succeed.
+  The person then gets no link, but the next cycle's report names the mention for whoever runs the Igor. Before it opens an issue, a filing lists the App's
+  recent issues, if an earlier try may have opened one, and reads the comments for a person telling the Igor to stop. Where only the
+  comments can't be read, the mention is released after 24 hours too, since the mentions source reads the same
+  comments. The source doesn't make the listing, so where only that fails, the filing
+  tries again each cycle until the listing works. Each try costs a request and no model call, and nothing is posted meanwhile.
+  Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+  Evidence: triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
