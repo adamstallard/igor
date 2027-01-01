@@ -64,7 +64,7 @@ execution kills a worker that is silent for longer.
 
 #### Scenario: A silent command reaches its limit before its worker is killed
 
-- **WHEN** a worker's command produces no output for its whole time limit
+- **WHEN** a worker's command produces no output for the whole 25 minutes
 - **THEN** the window for a silent worker with a tool outstanding has not yet passed
 
 ### Requirement: The transcript holds every result a worker gave
@@ -81,8 +81,9 @@ ends after the worker's turn has.
 
 ### Requirement: The last result describes how a run ended
 
-Where a worker emits more than one `result` event, execution SHALL read the run's cost, its usage,
-any stated error and the reason for a failure from the last one.
+Where a worker emits more than one `result` event, execution SHALL read the run's cost, its
+per-model usage, any stated error and the reason for a failure from the last one. Each result's cost
+and per-model usage are running totals.
 
 #### Scenario: The last of two results states an error
 
