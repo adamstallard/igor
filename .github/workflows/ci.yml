@@ -3,27 +3,37 @@ name: CI
 on:
   push:
     branches: [main]
+  # No branch filter, so a pull request stacked on another branch is tested too. Don't change
+  # this to pull_request_target, which would let a run for a fork's pull request read this
+  # repository's secrets.
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run on its previous commit. Each commit on main is a
+# group of its own, so a second merge never cancels the run on the first.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      # By default this action saves the workflow's GitHub token in the checkout. The test step
+      # mounts the checkout in a container, where the code under test could read the token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Builds the Dockerfile's development target, which the devcontainer also uses. CI then
       # tests against the pinned node, git, gh and claude, not whatever the runner has.
       - name: Build the development image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: development
@@ -33,7 +43,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=development
 
       - name: Cache npm downloads
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
           key: npm-${{ hashFiles('package-lock.json') }}

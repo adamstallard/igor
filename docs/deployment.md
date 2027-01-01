@@ -400,7 +400,8 @@ nothing loudly. Costs read as zero, limits go unnoticed, or a seat reads as unre
    to `-p`, to `--output-format json` and `stream-json`, to `/usage`, and to authentication:
    a seat's `setup-token` must still be honoured
    ([igor#144](https://github.com/adamstallard/igor/issues/144)).
-2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`. That one line is the whole change.
+2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`, and `claude`'s version in the
+   table under [Pinned versions](#pinned-versions).
 3. Rebuild and run `igor budget` in the container, with `deploy/.env` holding a seat's token:
    `docker compose -f deploy/docker-compose.yml run --build --rm maintenance igor budget`.
    Every seat should print its windows.
