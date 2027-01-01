@@ -20,4 +20,4 @@
   Evidence: a code fence or an HTML comment that is never closed runs to the end of the document, https://github.github.com/gfm/#fenced-code-blocks, https://github.github.com/gfm/#html-blocks
 - **Rationale: A refused command is shown as code.**
   Anyone who can write an issue could plant text there that steers what the worker runs. Shown as plain text, a command could mention people or close an issue.
-  Evidence: #138's body holds `Closes #130` as inline code, and GitHub does not list #130 among the issues that #138 closes. GitHub's Markdown API renders `@octocat` in inline code as text with no mention link (measured 2027-01-01), https://github.com/adamstallard/igor/pull/138
+  Evidence: measured on GitHub on 2027-01-01. In a pull request's description, `Closes #57` as plain text linked issue 57 as one that merging would close, and as inline code did not. In a comment, `@adamstallard` as plain text made a mention, and as inline code did not, https://github.com/adamstallard/igor/pull/190#issuecomment-8280353538
