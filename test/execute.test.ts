@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdtempSync, writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,6 +24,7 @@ import {
   type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
 } from '../src/execute.js'
 import { CAPACITY_PATH } from '../src/capacity.js'
+import { credentialFingerprint } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
 
@@ -257,7 +258,7 @@ describe('the working-tree seam', () => {
 describe('the action space is enforced at the loop', () => {
   it('permits only what the role lists', () => {
     expect(permits(role(), 'draft-pr')).toBe(true)
-    expect(permits(role(), 'merge')).toBe(false)
+    expect(permits(role(), 'pr')).toBe(false)
   })
 
   it('tells the worker what is available without relying on it to comply', () => {
@@ -576,21 +577,34 @@ const wordy = () => 'First sentence here. '.repeat(80)
 /** A worker that finishes, having said more than a pull request body will hold. */
 const verbose: WorkerRunner = async () => ({ result: wordy(), total_cost_usd: 0.03 })
 
+/**
+ * Yields between a fake worker's events. With `checkpointMs: 0`, `execute` re-reads the claim on
+ * each event, and that read and what follows it are promise callbacks. Every one of them runs
+ * before the next macrotask, so a single `setImmediate` lets the read settle before the worker
+ * goes on, whatever the load on the machine.
+ */
+const nextTurn = () => new Promise((r) => setImmediate(r))
+
+/** Settles when the run is aborted, which is how a worker learns it was killed. */
+const aborted = (signal: AbortSignal | undefined) =>
+  new Promise<void>((r) => {
+    if (signal?.aborted === true) return r()
+    signal?.addEventListener('abort', () => r(), { once: true })
+  })
+
 /** Emits assistant turns carrying usage, then waits to be killed. */
 function spendingWorker(turns: number): WorkerRunner {
   return async ({ onEvent, signal }) => {
     for (let turn = 1; turn <= turns; turn++) {
-      await new Promise((r) => setTimeout(r, 1))
+      await nextTurn()
       if (signal?.aborted) return {}
       onEvent?.({
         type: 'assistant',
         message: { usage: { output_tokens: 3, cache_read_input_tokens: turn * 1000 } },
       } as unknown as WorkerEvent)
     }
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 1))
-      if (signal?.aborted) return {}
-    }
+    await aborted(signal)
+    return {}
   }
 }
 
@@ -833,7 +847,7 @@ function streamingWorker(events: number) {
   const ran = { events: 0, aborted: false }
   const worker: WorkerRunner = async ({ onEvent, signal }) => {
     for (let i = 0; i < events; i++) {
-      await new Promise((r) => setTimeout(r, 1))
+      await nextTurn()
       if (signal?.aborted) {
         ran.aborted = true
         return {}
@@ -841,7 +855,7 @@ function streamingWorker(events: number) {
       ran.events++
       onEvent?.({ type: 'assistant' })
     }
-    await new Promise((r) => setTimeout(r, 1))
+    await nextTurn()
     if (signal?.aborted) {
       ran.aborted = true
       return {}
@@ -1154,7 +1168,11 @@ function stubCommand(body: string): string {
 /** Enough for the stub's `#!/usr/bin/env node` to resolve, and nothing more. */
 const stubPath = (): NodeJS.ProcessEnv => ({ PATH: process.env['PATH'] ?? '' })
 
-function runStub(body: string, limits: { toolMs: number; modelMs: number; ceilingMs: number }) {
+function runStub(
+  body: string,
+  limits: { toolMs: number; modelMs: number; ceilingMs: number },
+  onEvent?: (event: WorkerEvent) => void,
+) {
   return claudeWorker(stubCommand(body))({
     cwd: tempDir('igor-test-cwd-'),
     system: 'be useful',
@@ -1162,48 +1180,76 @@ function runStub(body: string, limits: { toolMs: number; modelMs: number; ceilin
     model: 'claude-sonnet-5',
     limits,
     env: stubPath(),
+    ...(onEvent === undefined ? {} : { onEvent }),
   })
+}
+
+/**
+ * Puts the watchdog's timers under the test's control while the stub stays a real process. A
+ * silence window (`modelMs` or `toolMs`) or the ceiling then elapses only when the test advances
+ * the faked clock. The tests advance it from `onEvent`, which runs as each event arrives, so a
+ * window is measured from that event however long a loaded machine takes to start the stub.
+ */
+function watchdogOnTestClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 }
 
 const busy = { toolMs: 60_000, modelMs: 60_000, ceilingMs: 60_000 }
 
 describe('the watchdog is wired to the worker stream', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('lets a steadily-emitting worker run well past the window', async () => {
-    // Twelve turns at 200ms is 2.4s of work under a 1.5s window. A wall clock kills this.
+    // The callback advances the clock a second per event: twelve events are 12s of work under a
+    // 1.5s silence window. A limit on total duration rather than on silence would kill this.
+    watchdogOnTestClock()
     const out = await runStub(
-      `let turns = 0
-       const t = setInterval(() => {
-         emit({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
-         if (++turns === 12) {
-           clearInterval(t)
-           emit({ type: 'result', result: 'done', total_cost_usd: 0.01 })
-         }
-       }, 200)`,
+      `for (let turn = 0; turn < 12; turn++) emit({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
+       emit({ type: 'result', result: 'done', total_cost_usd: 0.01 })`,
       { ...busy, modelMs: 1_500, toolMs: 1_500 },
+      () => vi.advanceTimersByTime(1_000),
     )
     expect(out.result).toBe('done')
     expect(out.total_cost_usd).toBe(0.01)
   })
 
   it('kills a worker whose model has gone quiet', async () => {
+    watchdogOnTestClock()
     await expect(
-      runStub(`emit({ type: 'system', subtype: 'init' }); setInterval(() => {}, 10_000)`, {
-        ...busy,
-        modelMs: 1_000,
-      }),
+      runStub(
+        `emit({ type: 'system', subtype: 'init' }); setInterval(() => {}, 10_000)`,
+        { ...busy, modelMs: 1_000 },
+        () => vi.advanceTimersByTime(1_000),
+      ),
     ).rejects.toThrow('worker produced nothing for 1s and was killed')
   })
 
   it('waits out a tool the worker dispatched, then kills on the tool window', async () => {
-    const started = Date.now()
-    await expect(
-      runStub(
-        `emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
-         setInterval(() => {}, 10_000)`,
-        { ...busy, modelMs: 300, toolMs: 2_000 },
-      ),
-    ).rejects.toThrow('worker produced nothing for 2s while a tool ran and was killed')
-    expect(Date.now() - started).toBeGreaterThan(1_500)
+    watchdogOnTestClock()
+    let dispatched = () => {}
+    const toolRunning = new Promise<void>((r) => (dispatched = r))
+    const run = runStub(
+      `emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+       setInterval(() => {}, 10_000)`,
+      { ...busy, modelMs: 300, toolMs: 2_000 },
+      () => {
+        // Far past the model window, and still short of the tool's.
+        vi.advanceTimersByTime(1_999)
+        dispatched()
+      },
+    )
+    await toolRunning
+    // A kill during that advance would already have rejected the run, and the run's rejection
+    // handlers all run before the next macrotask. So the race below reads whether a kill landed,
+    // whatever the load on the machine.
+    const outcome = await Promise.race([
+      run.then(() => 'settled', () => 'settled'),
+      new Promise((r) => setImmediate(() => r('running'))),
+    ])
+    expect(outcome).toBe('running')
+
+    vi.advanceTimersByTime(1)
+    await expect(run).rejects.toThrow('worker produced nothing for 2s while a tool ran and was killed')
   })
 
   it('does not count output that is not an event as progress', async () => {
@@ -1217,18 +1263,23 @@ describe('the watchdog is wired to the worker stream', () => {
   })
 
   it('kills a live worker at the ceiling', async () => {
+    watchdogOnTestClock()
     await expect(
-      runStub(`setInterval(() => emit({ type: 'assistant' }), 25)`, { ...busy, ceilingMs: 1_000 }),
+      runStub(`setInterval(() => emit({ type: 'assistant' }), 25)`, { ...busy, ceilingMs: 1_000 }, () =>
+        vi.advanceTimersByTime(100),
+      ),
     ).rejects.toThrow('worker ran 1s without finishing and was killed')
   })
 
   it('keeps the result of a finished run whose process will not exit', async () => {
     // The run is over once the result lands. A process still holding the pipe open is worth
     // killing and is not worth the transcript and the cost it already reported.
+    watchdogOnTestClock()
     const out = await runStub(
       `emit({ type: 'result', result: 'I fixed the bug', total_cost_usd: 0.42 })
        setInterval(() => {}, 10_000)`,
       { ...busy, modelMs: 700 },
+      () => vi.advanceTimersByTime(700),
     )
     expect(out.result).toBe('I fixed the bug')
     expect(out.total_cost_usd).toBe(0.42)
@@ -1258,43 +1309,92 @@ describe('a worker killed for a limit still says what it changed', () => {
   })
 })
 
-/** A worker that spawns a tool subprocess, the shape every real kill lands on. */
-function withGrandchild(markers: { started: string; late: string }, delayMs: number): string {
-  const fs = "require('node:fs')"
-  const grandchild =
-    `${fs}.writeFileSync(${JSON.stringify(markers.started)}, 'x');` +
-    `setTimeout(() => ${fs}.writeFileSync(${JSON.stringify(markers.late)}, 'x'), ${delayMs})`
+/**
+ * A worker that spawns a tool subprocess, the shape every real kill lands on. The subprocess
+ * reports its pid once it runs. The worker then writes its own pid and that one to `started`,
+ * and only after that emits the `tool_use` event, so the kill always lands on a subprocess that
+ * is running.
+ */
+function withGrandchild(started: string): string {
+  const grandchild = `process.stdout.write(String(process.pid)); setInterval(() => {}, 10_000)`
   return `import('node:child_process').then(({ spawn }) => {
-            spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' })
-            emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+            const tool = spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: ['ignore', 'pipe', 'ignore'] })
+            tool.stdout.once('data', (pid) => {
+              require('node:fs').writeFileSync(${JSON.stringify(started)}, process.pid + ' ' + pid)
+              emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+            })
             setInterval(() => {}, 10_000)
           })`
 }
 
-const settle = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/**
+ * Settles once the process is gone. It never settles for a process the kill missed, so the
+ * test's own timeout is what fails that case.
+ */
+async function exited(pid: number): Promise<void> {
+  for (;;) {
+    try {
+      process.kill(pid, 0)
+    } catch {
+      return
+    }
+    await new Promise((r) => setTimeout(r, 10))
+  }
+}
+
+/** The pids the worker recorded: its own, then the one its tool subprocess reported. */
+const pids = (started: string): { worker: number; tool: number } => {
+  const [worker, tool] = readFileSync(started, 'utf8').split(' ').map(Number)
+  return { worker: worker!, tool: tool! }
+}
+
+/** The pid the tool subprocess reported, which also proves it was running. */
+const toolPid = (started: string): number => pids(started).tool
 
 describe('a kill reaches what the worker spawned', () => {
+  const markers: string[] = []
+  /**
+   * Where the stub records its own pid and its subprocess's, remembered so `afterEach` can kill
+   * their group.
+   */
+  const marker = (): string => {
+    const started = join(tempDir('igor-test-tree-'), 'started')
+    markers.push(started)
+    return started
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    // Neither the worker nor its subprocess exits by itself, so a kill that misses them fails
+    // the test only at its timeout. Their group is killed here, so a failing run leaves no
+    // process behind.
+    for (const started of markers.splice(0)) {
+      if (!existsSync(started)) continue
+      try {
+        process.kill(-pids(started).worker, 'SIGKILL')
+      } catch {
+        // Already gone, which is what a passing test leaves.
+      }
+    }
+  })
+
   it('kills the tool subprocess with the worker on the watchdog path', async () => {
-    const dir = tempDir('igor-test-tree-')
-    const markers = { started: join(dir, 'started'), late: join(dir, 'late') }
+    const started = marker()
 
-    await expect(runStub(withGrandchild(markers, 1_200), { ...busy, toolMs: 500 })).rejects.toThrow(
-      'while a tool ran and was killed',
-    )
-    await settle(2_000)
+    watchdogOnTestClock()
+    await expect(
+      runStub(withGrandchild(started), { ...busy, toolMs: 500 }, () => vi.advanceTimersByTime(500)),
+    ).rejects.toThrow('while a tool ran and was killed')
+    vi.useRealTimers()
 
-    // The first marker proves the subprocess was running when the kill landed. Without it, the
-    // second one's absence would also be satisfied by a grandchild that never started.
-    expect(existsSync(markers.started)).toBe(true)
-    expect(existsSync(markers.late)).toBe(false)
+    await exited(toolPid(started))
   })
 
   it('kills the tool subprocess when the run is aborted', async () => {
-    const dir = tempDir('igor-test-tree-')
-    const markers = { started: join(dir, 'started'), late: join(dir, 'late') }
+    const started = marker()
     const stop = new AbortController()
 
-    const run = claudeWorker(stubCommand(withGrandchild(markers, 1_200)))({
+    const run = claudeWorker(stubCommand(withGrandchild(started)))({
       cwd: tempDir('igor-test-cwd-'),
       system: 'be useful',
       prompt: 'work this item',
@@ -1302,14 +1402,11 @@ describe('a kill reaches what the worker spawned', () => {
       limits: busy,
       env: stubPath(),
       signal: stop.signal,
+      onEvent: () => stop.abort(),
     })
-    await settle(500)
-    stop.abort()
     await run
-    await settle(1_500)
 
-    expect(existsSync(markers.started)).toBe(true)
-    expect(existsSync(markers.late)).toBe(false)
+    await exited(toolPid(started))
   })
 
   it('does not fail cleanup when the worker has already exited', async () => {
@@ -2864,5 +2961,226 @@ describe('the base the artifact is laid over', () => {
 
     expect(result.outcome).toBe('produced')
     expect(seen[0]).not.toHaveProperty('baseSha')
+  })
+})
+
+/**
+ * A 401 is not a limit and must never be read as one: `usageLimit` would hand the item back to
+ * wait for a reset, capture an envelope into `refusals/`, and record a capacity observation at
+ * 100% off an authentication failure. What it is instead is the one structured signal that separates a revoked credential
+ * from a working one, which nothing local can do — #56.
+ */
+describe('a credential the provider refuses names itself, and names which credential', () => {
+  const CREDENTIALS = {
+    is_error: true,
+    api_error_status: 401,
+    terminal_reason: 'api_error',
+    result: 'Failed to authenticate. API Error: 401 Invalid bearer token',
+  }
+  const TOKEN = 'sk-ant-oat01-revoked'
+
+  beforeEach(() => {
+    ledger.records.length = 0
+    ledger.paths.length = 0
+    ledger.files.length = 0
+    ledger.documents.length = 0
+    ledger.tick = undefined
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  const ran = async (output: Record<string, unknown>, opts: { seat?: string | null; thrown?: boolean } = {}) => {
+    vi.stubEnv('IGOR_SEAT_401', TOKEN)
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const seat = opts.seat === undefined ? 'fleet-1' : opts.seat
+    const result = await execute(provider, t, host, item, role(), {
+      seatToken: { tokenEnv: 'IGOR_SEAT_401' },
+      ...(seat === null ? {} : { seat }),
+      worker: async () => {
+        if (opts.thrown === false) return output
+        throw new ExecutionError('worker exited 1', output)
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result, seat ?? undefined)
+    return result
+  }
+  const row = () => (ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0] ?? {})
+  const captures = () => ledger.documents.filter((_, i) => (ledger.files[i] ?? '').startsWith('refusals/'))
+
+  it('mints the seat key off the provider’s own field, with the credential hashed beside it', async () => {
+    const result = await ran(CREDENTIALS)
+
+    expect(result.cures).toContain('seat:fleet-1:credential')
+    expect(result.tokenFingerprint).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(row()['cures']).toContain('seat:fleet-1:credential')
+    expect(row()['tokenFingerprint']).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    // A hash, and never the credential or any part of it: this row is committed to the
+    // destination, where a prefix of a secret is a prefix an attacker no longer has to guess.
+    expect(JSON.stringify(row())).not.toContain(TOKEN)
+  })
+
+  it('stays an ordinary failure, with no refusal captured and no capacity invented', async () => {
+    const result = await ran(CREDENTIALS)
+
+    expect(result.outcome).toBe('failed')
+    expect(captures()).toEqual([])
+    expect(ledger.records.filter((_, i) => ledger.paths[i] === CAPACITY_PATH)).toEqual([])
+  })
+
+  it('names it on a run the worker returned rather than threw, which exits zero', async () => {
+    // The CLI reports a refused credential in the envelope, and a run that made no changes
+    // settles as `nothing-to-do` without passing the throw path at all.
+    const result = await ran(CREDENTIALS, { thrown: false })
+
+    expect(result.outcome).toBe('nothing-to-do')
+    expect(result.cures).toContain('seat:fleet-1:credential')
+  })
+
+  it('names nothing on a run that finished, whatever status its envelope repeats', async () => {
+    // A run that met a 401, retried and then succeeded did not stop for it. Minting the key off
+    // that status would stop a working seat, and every clean probe would meet it again.
+    const { provider } = fakeProvider(edited)
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    vi.stubEnv('IGOR_SEAT_401', TOKEN)
+    const result = await execute(provider, t, host, item, role(), {
+      seat: 'fleet-1',
+      seatToken: { tokenEnv: 'IGOR_SEAT_401' },
+      worker: async () => ({ ...CREDENTIALS, is_error: false, result: 'Fixed it.' }),
+    })
+    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+
+    expect(result.outcome).toBe('produced')
+    expect(result.cures ?? []).not.toContain('seat:fleet-1:credential')
+    expect(row()['tokenFingerprint']).toBeUndefined()
+  })
+
+  it('asks a run that exited zero to have said it errored, not merely to have not denied it', async () => {
+    // The two paths carry different evidence and are asked different questions. A non-zero exit
+    // has already said the run did not finish, so an envelope that says nothing about erroring is
+    // still a failure there. Exit zero says the opposite, and holding a seat that is publishing
+    // pull requests is the failure this must never commit.
+    const { provider } = fakeProvider(edited)
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    vi.stubEnv('IGOR_SEAT_401', TOKEN)
+    const { is_error: _unsaid, ...silent } = CREDENTIALS
+    const produced = await execute(provider, t, host, item, role(), {
+      seat: 'fleet-1',
+      seatToken: { tokenEnv: 'IGOR_SEAT_401' },
+      worker: async () => ({ ...silent, result: 'Fixed it.', total_cost_usd: 0.02 }),
+    })
+    expect(produced.outcome).toBe('produced')
+    expect(produced.cures ?? []).not.toContain('seat:fleet-1:credential')
+
+    // And the throw path is untouched: there, saying nothing about erroring is still a failure.
+    const thrown = await ran(silent)
+    expect(thrown.cures).toContain('seat:fleet-1:credential')
+  })
+
+  it('names nothing for a failure that is not a credential rejection', async () => {
+    // Minting on a 500 would take a working seat out of rotation, which is worse than burning
+    // items on a revoked one. A 500 is the provider failing, not refusing.
+    const result = await ran({ is_error: true, api_error_status: 500, result: 'API Error: 500' })
+
+    expect(result.cures ?? []).not.toContain('seat:fleet-1:credential')
+    expect(result.tokenFingerprint).toBeUndefined()
+    expect(row()['tokenFingerprint']).toBeUndefined()
+  })
+
+  it('names no seat where the run was given none, since the key is about a seat', async () => {
+    const result = await ran(CREDENTIALS, { seat: null })
+
+    expect(result.cures ?? []).toEqual([])
+    expect(result.tokenFingerprint).toBeUndefined()
+  })
+
+  it('names the credential even where the seat names no token source and runs on the ambient one', async () => {
+    // `workerEnv` forwards the ambient login for such a seat, so the run is attributable, and a
+    // refusal row carrying no hash is one no condition can count. Such a seat would then burn an
+    // item on its refused credential every cycle (#56), for the whole configuration that
+    // forwarding exists to support.
+    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'ambient-one')
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const result = await execute(provider, t, host, item, role(), {
+      seat: 'fleet-1',
+      worker: async () => {
+        throw new ExecutionError('worker exited 1', CREDENTIALS)
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+
+    expect(result.cures).toContain('seat:fleet-1:credential')
+    expect(row()['tokenFingerprint']).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.stringify(row())).not.toContain('ambient-one')
+  })
+
+  it('publishes the fingerprint only beside the key that reads it', async () => {
+    // Every other row would carry a digest nothing looks at, on a log committed to a repository.
+    const { provider } = fakeProvider(edited)
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    vi.stubEnv('IGOR_SEAT_401', TOKEN)
+    const result = await execute(provider, t, host, item, role(), {
+      seat: 'fleet-1',
+      seatToken: { tokenEnv: 'IGOR_SEAT_401' },
+      worker: async () => ({ result: 'Fixed it.', total_cost_usd: 0.02 }),
+    })
+    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+
+    expect(result.tokenFingerprint).toBeUndefined()
+    expect(row()['tokenFingerprint']).toBeUndefined()
+  })
+})
+
+describe('a run that asked no worker observed no condition', () => {
+  beforeEach(() => {
+    ledger.records.length = 0
+    ledger.paths.length = 0
+    ledger.files.length = 0
+    ledger.documents.length = 0
+    ledger.tick = undefined
+  })
+
+  it('neither counts toward nor clears a seat condition it never presented a credential to', async () => {
+    const { conditionOf, CONDITION_DEFAULTS } = await import('../src/conditions.js')
+    const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    const refusal = (minutes: number) => ({
+      at: at(minutes), role: 'triage', seat: 'fleet', cures: ['seat:fleet:credential'], tokenFingerprint: A,
+    })
+    // A catch-up whose merge came out clean in the clone asks no worker. That happens when the
+    // code host reported a conflict and somebody pushed a fix before the clone was made.
+    const { provider: plain } = fakeProvider([])
+    const provider: TreeProvider = {
+      name: 'fake',
+      provision: async (...args) => ({
+        ...(await plain.provision(...args)),
+        merge: async () => ({ conflicts: [], head: 'headsha', broughtIn: 'basesha', baseChanges: [] }),
+      }),
+    }
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const artifact = {
+      kind: 'pull-request', ref: '#9', url: 'u', draft: false, author: 'igor-bot', mergeable: 'conflicting',
+      branch: 'igor/7', base: 'main',
+    } as InFlight
+    const result = await execute(provider, t, host, item, role(), { seat: 'fleet', catchUp: artifact })
+    await recordExecution('acme/lore', item, role(), result, 'fleet')
+    const workerless = ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0]!
+
+    const rows = [refusal(3), refusal(2), { at: at(1.5), ...workerless }, refusal(1)] as never
+    expect(conditionOf(rows, 'seat:fleet:credential', CONDITION_DEFAULTS, Date.now(), A)?.count).toBe(3)
   })
 })
