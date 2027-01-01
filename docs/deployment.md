@@ -476,8 +476,10 @@ macOS host. To commit from the container, git needs your identity: VS Code copie
 the `devcontainer` CLI, set `user.name` and `user.email` with `git config` inside the container.
 
 CI (`.github/workflows/ci.yml`) builds the same target on every pull request and every push to
-`main`, then runs `npm run typecheck` and `npm test` inside it. The release workflow
-(`.github/workflows/release.yml`) calls `ci.yml`, so a release publishes only after the same checks pass.
+`main`, then runs `npm run typecheck` and `npm test` inside it. In parallel, on the
+same events, it builds the `runtime` target and runs `igor --help` in it.
+The release workflow (`.github/workflows/release.yml`) calls `ci.yml` too, and its `publish` job waits
+for all of that to pass.
 
 ## macOS
 

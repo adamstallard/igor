@@ -83,8 +83,8 @@
       showed 79%. Seat-budget's
       decision record holds the measurement and both comparisons as Evidence on its *A worker run's
       rate-limit event is recorded as a reading of the seat that paid* entry
-- [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
-      Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
+- [ ] 1.8 Before archiving this change, take the measurements below again, on the Claude Code release
+      that the image then pins (task 1.10). In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner
       any result that differs.
       - The probe as specified, last measured on 2.1.358 (task 6.0a), and the `apiKeySource` its
@@ -94,9 +94,9 @@
         final arguments differ from the ones measured, measure with its final arguments.
       - What a call loads from the directories above the one it runs in, last measured on 2.1.303.
       - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
-        an Ultra seat (2026-12-25), so the seat probe is needed. If Igor will run a later release,
-        check once more. If that release reports a seat's windows, tell the repository's owner
-        before building the probe.
+        an Ultra seat (2026-12-25), so the seat probe is needed. If the image then pins 2.1.358, this
+        one needs no repeat. If it pins a later release, run the command again on both seats. If that release reports a seat's windows, tell the repository's owner,
+        since Igor may then need no seat probe.
 - [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
       whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
       `seven_day`, and a Pro seat's reports both windows, with `five_hour` at 0 on the call that

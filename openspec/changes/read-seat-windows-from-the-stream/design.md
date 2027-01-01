@@ -59,7 +59,8 @@ Each line states what the code does. None changes a requirement.
   So where those rows could not be written to the log, the handoff still states the hour it would have
   stated if they had been. The gate makes no live `/usage` read for it.
 - Where a run is refused for its session on a seat with a reserve, and nothing has read the seat's
-  week since that week last reset, the handoff says that the return is not known.
+  week since that week last reset, the handoff says that it is not known when the seat opens
+  again. The session's reset is known, but the week may keep the seat shut for days after it.
 - The gate can find a refused run's seat open, where a reading newer than the refusal shows room. The
   handoff then states the reset in the run's ledger row. It does the same for a run that had no seat.
 - Where the gate's answer for a refused run is more than seven days and one minute away, the handoff
