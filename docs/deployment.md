@@ -422,7 +422,8 @@ macOS host. To commit from the container, git needs your identity: VS Code copie
 the `devcontainer` CLI, set `user.name` and `user.email` with `git config` inside the container.
 
 CI (`.github/workflows/ci.yml`) builds the same target on every pull request and every push to
-`main`, then runs `npm run typecheck` and `npm test` inside it.
+`main`, then runs `npm run typecheck` and `npm test` inside it. In parallel, on the
+same events, it builds the `runtime` target and runs `igor --help` in it.
 
 ## macOS
 
