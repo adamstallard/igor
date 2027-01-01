@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
+import { messageOf } from './failure.js'
+import { GhError } from './gh.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -12,10 +14,9 @@ import { readState, writeState } from './state.js'
  */
 
 /**
- * Only the high-water mark is persisted. Recording the time of the run here too would change
- * the state on every cycle, so every cycle would commit — which is exactly what "write only
- * when something changed" exists to prevent. When the run happened is a property of the run,
- * and belongs in its record rather than in the cache.
+ * How far into a source's items Igor has read. The time of the run is left out, because it differs every
+ * cycle, and a state that differs is committed: every cycle would add a commit. When the run happened
+ * belongs in the run's record.
  */
 export interface Watermark {
   /** Most recent `updatedAt` seen from this source. */
@@ -24,7 +25,41 @@ export interface Watermark {
 
 export interface DiscoveryState {
   watermarks: Record<string, Watermark>
+  /**
+   * The candidates each source's mark has passed although their triage call failed, as ids under
+   * the same keys as the marks, in the order they began to be carried. The next cycle offers them
+   * to triage again.
+   *
+   * The ids are stored in the same file as the marks, so that one write saves both. With two files,
+   * a cycle that wrote the marks and then failed would lose the candidates they had passed.
+   */
+  carried?: Record<string, readonly string[]>
 }
+
+/**
+ * How many candidates a source carries before the longest carried is given up.
+ *
+ * A failed call is usually the provider's fault and succeeds next cycle, so a carried candidate
+ * normally clears in the next cycle. The bound is for an item whose own content makes every call about it
+ * fail. Such an item never clears, and it keeps using triage calls, of which a cycle has few
+ * (`limit`, 10 unless the caller says otherwise). So the bound is small.
+ *
+ * Provisional. No triage call has yet been seen to fail the same way every time, so nothing
+ * measured says how many such items a source collects.
+ */
+export const MAX_CARRIED = 3
+
+/**
+ * The most of a cycle's triage calls that go to carried candidates, as a share of its cap. Where the
+ * cap is one call, a carried candidate gets it only if no new candidate wants it.
+ *
+ * Carried candidates are the oldest a cycle is offered, and triage takes the oldest first. Each
+ * source may carry `MAX_CARRIED` of them, so without this limit a role with four sources could spend
+ * all ten calls on items that fail every time. Half leaves new work at least as many calls.
+ *
+ * Provisional, for the reason `MAX_CARRIED` is.
+ */
+export const CARRIED_SHARE = 0.5
 
 export const STATE_PATH = 'discovery.json'
 
@@ -87,32 +122,95 @@ export function nextWatermark(
 export interface SourceResult {
   source: Source
   key: string
-  /** Everything the query returned, before the watermark, so no caller re-runs the search. */
+  /**
+   * Every item the query returned, whether or not the watermark lets it through, so no caller re-runs
+   * the search. Each is here once, as the copy `latestVersions` chose from all the cycle's reads.
+   * Sources that returned the same item hold the same object, which can be a later version than this
+   * source's own search returned.
+   */
   candidates: Candidate[]
+  /** The ids of the items that `candidates` holds at a later version than this source's own search returned. */
+  updatedSince: ReadonlySet<string>
   returned: number
   /** What the watermark let through, and what triage will therefore consider. */
   fresh: Candidate[]
   watermark: Watermark
+  /** The ids this source was carrying when the cycle began, whether or not the query returned them. */
+  carrying: readonly string[]
+  /** More may match the query than it returned, so an item missing from `candidates` may still match. */
+  cutOff: boolean
   coldStart: boolean
   at: string
 }
 
-export async function discoverSource(
-  tracker: Tracker,
-  source: Source,
+/** What one source's search returned, before one copy of each item is chosen. */
+interface Searched {
+  source: Source
+  returned: readonly Candidate[]
+  cutOff: boolean
+}
+
+/**
+ * Returns `later`, a newer copy of an item. If that copy says `unknown` for whether its pull request merges, the
+ * answer from `earlier` is put in its place.
+ *
+ * GitHub answers `unknown` while it works out again whether a pull request merges, for example after a push to
+ * the base branch. Without this, the cycle would forget a conflict that it read a moment before. The earlier
+ * answer is used only for the same pull request with the same branch and base, since it was about those two.
+ */
+function keepingMergeability(later: Candidate, earlier: Candidate | undefined): Candidate {
+  const work = later.inFlight
+  const before = earlier?.inFlight
+  if (work?.mergeable !== 'unknown' || before === undefined) return later
+  const same = before.ref === work.ref && before.branch === work.branch && before.base === work.base
+  return same ? { ...later, inFlight: { ...work, mergeable: before.mergeable } } : later
+}
+
+/**
+ * The latest version of each item in `candidates`, which are in the order they were read. For the
+ * call in `discover` that is everything the cycle read, and the whole cycle uses the copies it returns.
+ *
+ * A cycle can read an item more than once: a search reads its pages one after another, an item can match
+ * two of a role's queries, and the search for items handed to the Igor can return it too. An edit between
+ * two reads leaves two versions. Of two copies with the same `updatedAt` the one read later is kept. They
+ * can differ: two edits can fall in one second, and `updatedAt` does not change when GitHub works out
+ * whether an item's pull request merges.
+ */
+function latestVersions(candidates: readonly Candidate[]): Map<string, Candidate> {
+  const latest = new Map<string, Candidate>()
+  for (const c of candidates) {
+    const other = latest.get(c.id)
+    if (other === undefined || instant(c.updatedAt) >= instant(other.updatedAt)) {
+      latest.set(c.id, keepingMergeability(c, other))
+    }
+  }
+  return latest
+}
+
+function resultOf(
+  { source, returned, cutOff }: Searched,
+  latest: ReadonlyMap<string, Candidate>,
   state: DiscoveryState,
-  now: number = Date.now(),
-): Promise<SourceResult> {
+  now: number,
+): SourceResult {
   const key = sourceKey(source)
   const previous = state.watermarks[key]
-  const candidates = await tracker.search(source)
+  const own = latestVersions(returned)
+  const candidates = [...own].map(([id, c]) => latest.get(id) ?? c)
   return {
     source,
     key,
     candidates,
-    returned: candidates.length,
+    updatedSince: new Set(
+      [...own].filter(([id, c]) => instant(latest.get(id)?.updatedAt ?? '') > instant(c.updatedAt)).map(([id]) => id)),
+    returned: returned.length,
     fresh: freshCandidates(candidates, previous, now),
-    watermark: nextWatermark(candidates, previous, now),
+    // From the versions this search returned, not from `candidates`. A later version there comes from another
+    // read. It would move the mark past any item edited after this search and before that read, although this
+    // source has not returned that item's new version.
+    watermark: nextWatermark(returned, previous, now),
+    carrying: state.carried?.[key] ?? [],
+    cutOff,
     coldStart: previous === undefined,
     at: new Date(now).toISOString(),
   }
@@ -122,14 +220,19 @@ export async function discoverSource(
  * Runs every source a role declares. Sources are independent, so one tracker being down does
  * not cost the others their cycle — a failure is reported and the source's watermark is left
  * where it was, so nothing is skipped as a result.
+ *
+ * `alsoRead` reads more items once every source has run. `latestVersions` then chooses one copy of
+ * each item from what the sources and `alsoRead` returned. `also` holds the items `alsoRead` returned, each
+ * as the copy chosen.
  */
 export async function discover(
   trackers: Record<string, Tracker>,
   sources: readonly Source[],
   state: DiscoveryState,
   now: number = Date.now(),
-): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[] }> {
-  const results: SourceResult[] = []
+  alsoRead: () => Promise<readonly Candidate[]> = async () => [],
+): Promise<{ results: SourceResult[]; failures: { source: Source; error: Error }[]; also: Candidate[] }> {
+  const searches: Searched[] = []
   const failures: { source: Source; error: Error }[] = []
 
   for (const source of sources) {
@@ -138,13 +241,23 @@ export async function discover(
       failures.push({ source, error: new Error(`no adapter for tracker "${source.tracker}"`) })
       continue
     }
+    let cutOff = false
     try {
-      results.push(await discoverSource(tracker, source, state, now))
+      const returned = await tracker.search(source, () => {
+        cutOff = true
+      })
+      searches.push({ source, returned, cutOff })
     } catch (error) {
-      failures.push({ source, error: error instanceof Error ? error : new Error(String(error)) })
+      failures.push({ source, error: error instanceof Error ? error : new Error(messageOf(error), { cause: error }) })
     }
   }
-  return { results, failures }
+  const others = await alsoRead()
+  const latest = latestVersions([...searches.flatMap((s) => s.returned), ...others])
+  return {
+    results: searches.map((s) => resultOf(s, latest, state, now)),
+    failures,
+    also: others.map((c) => latest.get(c.id) ?? c),
+  }
 }
 
 /**
@@ -177,21 +290,178 @@ export function heldBelow(
 export function advance(state: DiscoveryState, results: readonly SourceResult[]): DiscoveryState {
   const watermarks = { ...state.watermarks }
   for (const result of results) watermarks[result.key] = result.watermark
-  return { watermarks }
+  return { ...state, watermarks }
+}
+
+/** What became of the candidates a cycle offered, by id. A candidate is in at most one of the last three. */
+export interface Outcomes {
+  /**
+   * Either skipped only until time passes or the tracker answers, or approved by triage and not
+   * taken by the code that works the cycle's items.
+   */
+  waiting: ReadonlySet<string>
+  /**
+   * Claimed, turned down by the tracker when claimed, skipped by triage, or skipped before triage for a reason that only a
+   * change to the item can end, such as being closed.
+   */
+  finished: ReadonlySet<string>
+  /** Triage gave a verdict, whichever it was. */
+  decided: ReadonlySet<string>
+  /** A triage call was made and failed. */
+  failed: ReadonlySet<string>
+  /** Reached the model stage, and no call was made. */
+  unasked: ReadonlySet<string>
+}
+
+/** A candidate that is no longer carried, because its source had more than `MAX_CARRIED`, and that the mark has passed. */
+export interface ShedCandidate {
+  /** The candidate's id. */
+  item: string
+  /** The source's key. */
+  source: string
+}
+
+/**
+ * Works out the state file after a cycle, and which candidates `MAX_CARRIED` made it stop carrying.
+ *
+ * `file` is the content the file has when the cycle saves. It can differ from what the cycle read at
+ * its start, because that read got no answer or because another process has saved since. So the marks and the
+ * carried ids are taken from `file`, and only the cycle's own changes are made to them. This does no
+ * I/O, so that a save can call it again where another process wrote the file first.
+ */
+export function settle(
+  file: DiscoveryState,
+  results: readonly SourceResult[],
+  outcomes: Outcomes,
+): { state: DiscoveryState; shed: ShedCandidate[] } {
+  const settled = results.map((result) => settleSource(file, result, outcomes))
+  const { carried: _replaced, ...marks } = advance(file, settled.map((s) => s.result))
+  const lists = { ...file.carried, ...Object.fromEntries(settled.map((s) => [s.result.key, s.carried])) }
+  const carried = Object.fromEntries(Object.entries(lists).filter(([, ids]) => ids.length > 0))
+  return {
+    state: { ...marks, ...(Object.keys(carried).length === 0 ? {} : { carried }) },
+    shed: settled.flatMap((s) => s.shed),
+  }
+}
+
+/**
+ * Decides one source's mark and its carried candidates together, because each depends on the other:
+ * a failed candidate is carried exactly where the mark passes it.
+ *
+ * - **Waiting and unasked** candidates hold the mark, since nothing else would bring them back. The
+ *   exception is an unasked one updated at the same instant as a decided one. It is dropped until its
+ *   item changes, because a mark below both would triage the decided one again every cycle.
+ * - **Failed** ones hold it only where they are newer than every decided one. That is what a provider
+ *   outage looks like, and it can fail more candidates than may be carried, so carrying them would lose some.
+ * - **Missed** ones, which the cycle did not offer although the file's mark has not passed them, hold it.
+ * - **Carried** ones never hold it, whatever happened to them. The mark has already passed them, and
+ *   moving it back below them would triage again everything decided since.
+ */
+function settleSource(
+  file: DiscoveryState,
+  result: SourceResult,
+  outcomes: Outcomes,
+): { result: SourceResult; carried: string[]; shed: ShedCandidate[] } {
+  const listed = file.carried?.[result.key] ?? []
+  const passed = instant(file.watermarks[result.key]?.lastSeen ?? '')
+  const fresh = new Set(result.fresh.map((c) => c.id))
+  // The candidates that may hold the mark or start being carried. One that this cycle read as carried
+  // can be missing from the file, because another process decided about it. If the candidate's
+  // `updatedAt` is after the file's mark, that process decided about an older version. The candidate is
+  // then included, since otherwise nothing would triage its current version.
+  const open = result.candidates.filter((c) =>
+    !listed.includes(c.id) &&
+    (fresh.has(c.id) || (result.carrying.includes(c.id) && !(instant(c.updatedAt) <= passed))))
+
+  // A cycle that got no answer when it first read the file ran as a first run, which offers only what
+  // was updated in the last `COLD_START_DAYS`. If the file's mark is older than that, `missed` is the
+  // items updated after the mark but before those days, which the cycle did not offer.
+  const missed = result.coldStart && file.watermarks[result.key] !== undefined
+    ? result.candidates.filter((c) => !listed.includes(c.id) && !fresh.has(c.id) && instant(c.updatedAt) > passed)
+    : []
+
+  // The `updatedAt` of each item that got a verdict. An item in `updatedSince` is left out: its version is
+  // usually above this source's mark, so the next cycle asks about it again anyway, and counting it here would
+  // let the mark pass candidates that nobody decided about.
+  const decided = new Set(result.candidates
+    .filter((c) => outcomes.decided.has(c.id) && !result.updatedSince.has(c.id))
+    .map((c) => instant(c.updatedAt)))
+  const newestDecided = Math.max(-Infinity, ...decided)
+  const holds = (c: Candidate): boolean =>
+    outcomes.waiting.has(c.id) ||
+    (outcomes.unasked.has(c.id) && !decided.has(instant(c.updatedAt))) ||
+    (outcomes.failed.has(c.id) && instant(c.updatedAt) > newestDecided)
+  const [settled = result] = heldBelow([result], new Set([...open.filter(holds), ...missed].map((c) => c.id)))
+  const mark = instant(settled.watermark.lastSeen)
+
+  // An item missing from the result stops being carried only if this cycle read it as carried. If
+  // another process added it later, the search may have run before the item matched the query.
+  const returned = new Set(result.candidates.map((c) => c.id))
+  const gone = new Set(result.cutOff ? [] : result.carrying.filter((id) => !returned.has(id)))
+  const starting = open
+    .filter((c) => outcomes.failed.has(c.id) && instant(c.updatedAt) <= mark)
+    .sort((a, b) => instant(a.updatedAt) - instant(b.updatedAt))
+  const carried = [
+    ...listed.filter((id) => !outcomes.finished.has(id) && !gone.has(id)),
+    ...starting.map((c) => c.id),
+  ]
+  const over = carried.splice(0, Math.max(0, carried.length - MAX_CARRIED))
+  // A candidate whose item was edited can be newer than the mark. The next cycle then offers it as new,
+  // so it is not lost and is left out of `shed`.
+  const above = new Set(result.candidates.filter((c) => instant(c.updatedAt) > mark).map((c) => c.id))
+  return {
+    result: settled,
+    carried,
+    shed: over.filter((id) => !above.has(id)).map((item) => ({ item, source: result.key })),
+  }
 }
 
 export const EMPTY_STATE: DiscoveryState = { watermarks: {} }
 
+const stateOf = (stored: DiscoveryState | undefined): DiscoveryState =>
+  stored?.watermarks === undefined ? EMPTY_STATE : stored
+
 /** Absent state is a cold start, not an error — the branch may not exist yet, or may be gone. */
 export async function loadDiscoveryState(repo: string): Promise<DiscoveryState> {
-  const stored = await readState<DiscoveryState>(repo, STATE_PATH)
-  return stored?.watermarks === undefined ? EMPTY_STATE : stored
+  return stateOf(await readState<DiscoveryState>(repo, STATE_PATH))
 }
 
+/** How many times a save is tried before it gives up, where other processes keep writing first. */
+const SAVE_TRIES = 5
+
 /**
- * Returns whether anything was actually written. Most cycles change nothing, and committing
- * regardless would fill the branch with empty commits.
+ * The statuses of a write that another process got ahead of: 422 where that process created the file,
+ * and otherwise 409.
  */
-export async function saveDiscoveryState(repo: string, state: DiscoveryState): Promise<boolean> {
-  return writeState(repo, STATE_PATH, state, 'Update discovery watermarks')
+const OVERTAKEN: readonly (number | undefined)[] = [409, 422]
+
+/**
+ * Replaces the state file with what `change` makes of its content, and returns what `change` returned.
+ *
+ * Every role keeps its marks and carried candidates in this one file, and any process may save at any
+ * moment. So where another process writes the file after this read it, nothing is overwritten:
+ * `change` is called again, on the content that process wrote.
+ *
+ * Throws where the file could not be read. Taking that for an empty file would lose every role's marks.
+ */
+export async function updateDiscoveryState<T extends { state: DiscoveryState }>(
+  repo: string,
+  change: (file: DiscoveryState) => T,
+): Promise<T> {
+  for (let tries = 1; ; tries += 1) {
+    const content = await readState<DiscoveryState>(repo, STATE_PATH, undefined, 'refuse')
+    const changed = change(stateOf(content))
+    try {
+      await writeState(repo, STATE_PATH, changed.state, 'Update discovery watermarks', undefined, { content })
+      return changed
+    } catch (error) {
+      const overtaken = error instanceof GhError && OVERTAKEN.includes(error.status)
+      if (overtaken && tries < SAVE_TRIES) continue
+      // An error does not prove that nothing was written: GitHub's answer can be lost after it made the
+      // write. If the file holds the new state, this succeeded. The caller needs `changed` then,
+      // because the file does not say which candidates were shed.
+      if (!overtaken && JSON.stringify(await readState(repo, STATE_PATH)) === JSON.stringify(changed.state)) return changed
+      throw error
+    }
+  }
 }

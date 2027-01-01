@@ -402,7 +402,6 @@ work-claiming: Item assigned to a person, on Linear
 work-claiming: Item delegated to another agent, on Linear
 work-claiming: Item handed to this Igor, on GitHub
 work-claiming: Item handed to this Igor, on Linear
-work-claiming: Item labelled for another Igor, on GitHub
 work-claiming: Labelled by a person
 work-claiming: Later write holds a single-valued field
 work-claiming: Losing Igor leaves a single-valued field alone
@@ -423,7 +422,6 @@ work-claiming: The pull request closes
 work-claiming: Unassigned item, on GitHub
 work-claiming: Unassigned item, on Linear
 work-claiming: Unclaimed work refused
-work-discovery: A cold start is distinguishable in the record
 work-discovery: A failing cycle does not end the process
 work-discovery: A preview leaves the mark where it found it
 work-discovery: A preview of a first run leaves it a first run

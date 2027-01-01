@@ -1,5 +1,5 @@
 import type { Candidate } from './adapter.js'
-import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
+import type { CycleDeps, CycleOptions, CycleReport, ItemRun, Settled } from './loop.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
@@ -59,6 +59,8 @@ export type ServeEvent =
   // Carries the seat because spend is attributed by it: recording an execution without one
   // detaches it from the role's share, which is computed per seat.
   | { kind: 'worked'; item: Candidate; run: ItemRun; seat?: string }
+  /** The cycle's discovery state is saved. `settled` names the candidates given up as it was. */
+  | { kind: 'settled'; cycle: number; settled: Settled }
   | { kind: 'cycle-failed'; cycle: number; error: Error }
   /** The surface credential was refused, so the cycle takes no new item. */
   | { kind: 'credential-refused'; cycle: number; reason: string }
@@ -252,10 +254,10 @@ export async function serve(
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
       }
-      // A directed item is found by its label each cycle, whatever the watermark says, so it never
-      // needs the mark held back for it.
-      const untaken = report.toClaim.filter((c) => c.directed !== true && !taken.has(c.candidate.id))
-      await report.settle?.(untaken.map((c) => c.candidate.id))
+      const settled = await report.settle?.(
+        report.toClaim.map((c) => c.candidate.id).filter((id) => !taken.has(id)),
+      )
+      if (settled !== undefined) emit({ kind: 'settled', cycle, settled })
     } catch (error) {
       // A cycle is allowed to fail, and the next one retries.
       //

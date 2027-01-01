@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
-import { catchUpItem, findDirected } from '../src/loop.js'
+import { catchUpItem } from '../src/loop.js'
+import { findDirected } from './support/find-directed.js'
 import { blobSha, type TreeProvider } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
 

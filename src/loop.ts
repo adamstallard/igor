@@ -9,17 +9,19 @@ import {
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
+import { failureLine, failureOf, type CycleFailure } from './failure.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
 import {
-  advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
+  CARRIED_SHARE, discover, EMPTY_STATE, freshCandidates, loadDiscoveryState, MAX_CARRIED, settle,
+  sourceKey, updateDiscoveryState, type ShedCandidate,
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
 import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
-import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
+import { CallNotMadeError, systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
 /**
  * One claimed item, start to finish.
@@ -770,6 +772,8 @@ export interface CycleReport {
   role: string
   returned: number
   fresh: number
+  /** Offered to triage again because an earlier cycle's call about them failed. Not in `fresh`. */
+  carried: number
   skippedUniversal: number
   skippedLane: number
   /** Handed back earlier and nothing has answered, so not reconsidered. */
@@ -778,11 +782,13 @@ export interface CycleReport {
   skippedStopped: number
   /** Dropped unasked because the tracker stopped answering, which is not a stop. */
   skippedUnreadable: number
+  /** The first error met while reading comments, for the failure entry that counts `skippedUnreadable`. */
+  unreadable?: { fault: unknown }
   triaged: number
   /**
-   * Candidates that reached the model stage and were never asked about, because nothing could
-   * pay for the call. Not skips: nothing about them produced this and nothing about them will
-   * lift it, so they hold their source's mark back and come back when capacity does.
+   * Candidates that reached the model stage and got no verdict, for example because nothing could
+   * pay for the call, the cycle ran out of calls, or the call failed. They are not skips, since
+   * nobody decided anything about them, and a later cycle normally asks about them.
    */
   untriaged: CycleCandidate[]
   /**
@@ -804,12 +810,15 @@ export interface CycleReport {
    */
   condition?: Condition
   /**
-   * Saves the discovery watermark, kept earlier than the `updatedAt` of each `toClaim` item whose
-   * id is passed in `untaken`. Set only where `markAfterWork` asked for it and the cycle was not a
-   * preview. Until it is called the mark is where the cycle found it: a cycle that fails before
-   * calling it drops no item, though it pays again next cycle for the triage calls it made.
+   * Saves the discovery watermark and the carried candidates. `untaken` is the id of every
+   * `toClaim` item the caller did not take. Each stays carried if it already was, and otherwise
+   * keeps the mark below it. Set only where `markAfterWork` asked for it and the cycle was not a
+   * preview. Until the caller calls it, the state is as the cycle found it: a caller that fails
+   * first drops no item, though the next cycle pays again for the same triage calls.
    */
-  settle?: (untaken: readonly string[]) => Promise<void>
+  settle?: (untaken: readonly string[]) => Promise<Settled>
+  /** What `settle` would have returned, where the cycle saved its own state. */
+  settled?: Settled
   /**
    * Everything dropped before a model call, with the reason, so a lane can be tuned. `held`
    * marks the ones only the clock will bring back, which the watermark has to wait for.
@@ -845,8 +854,32 @@ export interface CycleReport {
   triageCostUnreported: number
   /** The seat the cost above was drawn from. Undefined where budget is unenforced or exhausted. */
   triageSeat?: string
-  failures: string[]
+  /** Faults of the cycle's own. Only `entry` of each is written to the state branch. */
+  failures: CycleFailure[]
   coldStart: boolean
+}
+
+/** What happened when a cycle's discovery state was saved, for whoever is watching the run. */
+export interface Settled {
+  /**
+   * Candidates given up because their source carries as many as it may. None is triaged again until
+   * its item changes, unless another of the role's queries still offers it.
+   */
+  shed: ShedCandidate[]
+  /** Set only if the `shed` candidates could not be recorded on the state branch, and says why. */
+  failure?: CycleFailure
+}
+
+/** What to print for a person watching the run: each candidate given up, and a failure to record them. */
+export function settledLines(settled: Settled | undefined): string[] {
+  if (settled === undefined) return []
+  return [
+    ...settled.shed.map((s) =>
+      `! stopped carrying ${s.item}: triage calls about it failed, and its source carries only the ${MAX_CARRIED} ` +
+        "that began failing most recently. Unless another of this role's queries still offers it, it is not " +
+        'triaged again until it changes'),
+    ...(settled.failure === undefined ? [] : [`! ${failureLine(settled.failure)}`]),
+  ]
 }
 
 export interface CycleOptions extends RunOptions {
@@ -901,6 +934,15 @@ const NO_CREDENTIAL = "the chosen seat's credential could not be read"
 /** And where the cycle's own cap on model calls was reached before the candidate was. */
 const OVER_LIMIT = "this cycle's triage limit was reached first"
 
+/** And where the calls set aside for items whose call failed before were used up by others of them. */
+const CARRIED_OVER_SHARE = "this cycle's triage calls for items whose call failed before were used first"
+
+/** Where a call was made and failed. The failure entry says how; this says there is no verdict. */
+const CALL_FAILED = 'its triage call failed, so there is no verdict'
+
+/** Where the program that makes the calls could not be started. */
+const CALL_NOT_MADE = 'the program that makes triage calls could not be started'
+
 /** Where a condition stopped the role: the key that stopped it is in the cycle's `condition`. */
 export const UNTRIAGED_CONDITION = 'a condition on this role stopped it before triage'
 
@@ -924,6 +966,7 @@ export async function planCycle(
     role: role.name,
     returned: 0,
     fresh: 0,
+    carried: 0,
     skippedUniversal: 0,
     skippedLane: 0,
     skippedDeferred: 0,
@@ -951,54 +994,74 @@ export async function planCycle(
       : { holder: deps.tracker.holder, distinctFromAssignee: deps.tracker.holderField.distinctFromAssignee }
 
   const stored = options.sinceDays === undefined ? await loadDiscoveryState(deps.destination) : EMPTY_STATE
-  const { results, failures } = await discover({ [deps.tracker.name]: deps.tracker }, role.sources, stored, now)
+  const { results, failures, also: handed } = await discover(
+    { [deps.tracker.name]: deps.tracker }, role.sources, stored, now,
+    // The items handed to this Igor are read here and not in `findDirected`, so that one copy of each item is chosen from all of the cycle's reads.
+    async () => (holding === undefined ? [] : readHandedOver(deps.tracker, role, holding, report)),
+  )
 
   for (const failure of failures) {
-    report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
+    report.failures.push(failureOf(`the query of source ${sourceKey(failure.source)} failed`, failure.error))
   }
 
-  const survivors: Candidate[] = []
-  // Read over everything the query returned rather than over what the watermark let through.
-  // A base moving does not touch the item it came from — `main` advanced eight commits under
-  // #21 and the issue's `updatedAt` never moved — so a stale artifact sits below the mark and
-  // would never be looked at again. The mark exists to avoid re-paying for a model call, and
-  // this costs none: the data is already on the page discovery fetched.
-  const catchingUp = new Set<string>()
+  // What the cycle may ask triage about: the items updated after their source's mark, or within the last
+  // `sinceDays` where that is set, and the items carried since an earlier cycle's call about them failed. Every source that returned an item holds the same
+  // object, so each set holds an item once.
+  const fresh = new Set<Candidate>()
+  const carried = new Set<Candidate>()
+  // The items that some source offers as new and does not carry. The rest are offered only because an
+  // earlier call about them failed, and get a limited share of the calls. An item that one source carries
+  // and another offers as new counts as new, since the second source's mark still has to wait for it.
+  const offeredAsNew = new Set<string>()
   for (const result of results) {
-    for (const candidate of result.candidates) {
-      const artifact = staleOwnArtifact(candidate, options.identity)
-      if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
-      if (catchingUp.has(candidate.id)) continue
-      catchingUp.add(candidate.id)
-      report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
-    }
-
-    const fresh =
+    const offered =
       options.sinceDays === undefined
         ? result.fresh
         : freshCandidates(result.candidates, undefined, now, options.sinceDays)
-
-    const screened = screen(role.lane, fresh, options.identity, holding)
-    const counts = countStages(screened)
-    report.returned += result.returned
-    report.fresh += fresh.length
-    report.skippedUniversal += counts.universal
-    report.skippedLane += counts.predicate
-    report.coldStart ||= result.coldStart
-    for (const t of screened) {
-      if (t.verdict.outcome === 'skip') {
-        report.skipped.push({ candidate: t.candidate, reason: t.verdict.reason, stage: t.verdict.stage })
-      } else if (!catchingUp.has(t.candidate.id)) {
-        survivors.push(t.candidate)
-      }
+    for (const c of offered) {
+      fresh.add(c)
+      if (!result.carrying.includes(c.id)) offeredAsNew.add(c.id)
     }
+    for (const c of result.candidates) if (result.carrying.includes(c.id)) carried.add(c)
+    report.returned += result.returned
+    report.coldStart ||= result.coldStart
+  }
+  const carriedOnly = (c: Candidate): boolean => !offeredAsNew.has(c.id)
+  const offered = new Set([...fresh, ...carried])
+  report.fresh = fresh.size
+  report.carried = offered.size - fresh.size
+
+  // The search for this Igor's pull requests that stopped merging covers everything the queries
+  // returned, not only what the watermark let through. A pull request stops merging when its base
+  // moves, which does not change its issue's `updatedAt` — `main` advanced eight commits under #21 and
+  // the issue's never moved — so the mark has usually passed the issue. The mark exists to avoid paying
+  // for a model call again, and this makes none.
+  const catchingUp = new Set<string>()
+  for (const candidate of new Set(results.flatMap((result) => result.candidates))) {
+    const artifact = staleOwnArtifact(candidate, options.identity)
+    if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
+    catchingUp.add(candidate.id)
+    report.toCatchUp.push({ candidate, reason: `${artifact.ref} no longer merges into ${artifact.base}` })
+  }
+
+  // Carried items are screened like the rest: the lane or the item's state may have changed since the
+  // call failed.
+  const screened = screen(role.lane, [...offered], options.identity, holding)
+  const counts = countStages(screened)
+  report.skippedUniversal = counts.universal
+  report.skippedLane = counts.predicate
+  const survivors: Candidate[] = []
+  for (const { candidate, verdict } of screened) {
+    if (verdict.outcome === 'skip') report.skipped.push({ candidate, reason: verdict.reason, stage: verdict.stage })
+    // An item being caught up is not offered to triage.
+    else if (!catchingUp.has(candidate.id)) survivors.push(candidate)
   }
 
   // Items a person handed to this Igor go ahead of everything the model would decide about,
   // with no lane and no triage: the person exercised their own judgement, which is what those
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
-    const { directed, waiting, stopped } = await findDirected(deps.tracker, role, options.identity, holding, report)
+    const { directed, waiting, stopped } = await findDirected(deps.tracker, handed, role, options.identity, holding, report)
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
     const notCaughtUp = (c: CycleCandidate): boolean => !catchingUp.has(c.candidate.id)
@@ -1045,7 +1108,9 @@ export async function planCycle(
   // of the oldest rotting artifact and re-read every item newer than it on the next cycle.
   // Holding it buys nothing either way: a stale artifact is found by scanning everything the
   // query returned, which the mark does not bound.
-  const asked: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'> = {
+  const asked: Pick<
+    CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable' | 'unreadable'
+  > = {
     skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0,
   }
   // A catch-up on an item a person handed over since its stop is a go-ahead, so the stop gate is
@@ -1080,13 +1145,27 @@ export async function planCycle(
   report.skippedStopped += asked.skippedStopped
   report.skippedDeferred += asked.skippedDeferred
   report.skippedUnreadable += asked.skippedUnreadable
+  if (asked.unreadable !== undefined) report.unreadable = asked.unreadable
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
-  const awake = await dropStopped(
-    comments, survivors, role.cooldownMinutes, options.identity ?? '', report, now, limit, holding,
-  )
-  const considered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, limit)
+  const examine = async (offered: readonly Candidate[], wanted: number): Promise<Candidate[]> => {
+    const awake = await dropStopped(
+      comments, offered, role.cooldownMinutes, options.identity ?? '', report, now, wanted, holding,
+    )
+    return dropDeferred(comments, awake, quiet, options.identity ?? '', report, wanted)
+  }
+  // In a random order, because only some of them get a call (`CARRIED_SHARE`). Taken oldest first,
+  // the same items could fail and use those calls every cycle, and the rest would never get one.
+  const failedBefore = shuffled(survivors.filter(carriedOnly))
+  // Carried ones first, up to their share, so that new ones take every call left over. Where the
+  // share is less than one call, a carried one gets the call only if no new one wants it.
+  const share = Math.floor(limit * CARRIED_SHARE)
+  const again = await examine(failedBefore, share)
+  const considered = await examine(survivors.filter((c) => !carriedOnly(c)), limit - again.length)
+  if (share === 0 && considered.length === 0) again.push(...await examine(failedBefore, limit))
+  considered.push(...again)
+  considered.sort(byAge)
   // Survivors the cap never reached. Nothing examined them and nothing decided about them, so
   // they wait exactly as a held pool's candidates do rather than being passed over for good.
   const examined = new Set([
@@ -1094,14 +1173,17 @@ export async function planCycle(
     ...report.skipped.map((s) => s.candidate.id),
   ])
   for (const candidate of survivors) {
-    if (!examined.has(candidate.id)) report.untriaged.push({ candidate, reason: OVER_LIMIT })
+    if (examined.has(candidate.id)) continue
+    report.untriaged.push({ candidate, reason: carriedOnly(candidate) ? CARRIED_OVER_SHARE : OVER_LIMIT })
   }
+  // The candidates whose triage call was made and failed, by id.
+  const failed = new Set<string>()
   // Before triage rather than per item: a role stuck on its own configuration would meet the
   // same cure on every item, so it asks the model about none and claims none. The items are left
   // untriaged, which holds the discovery watermark below them, and the directed ones and the
   // catch-ups are found again next cycle, so dropping them here loses nothing.
   const condition = await options.stopped?.().catch((error: unknown) => {
-    report.failures.push(`could not read conditions: ${error instanceof Error ? error.message : String(error)}`)
+    report.failures.push(failureOf('could not read whether a condition stops this role', error))
     return undefined
   })
   if (condition !== undefined) {
@@ -1131,7 +1213,8 @@ export async function planCycle(
       try {
         env = await workerEnv(gate?.token, process.env, gate?.seat)
       } catch (error) {
-        report.failures.push(`triage: ${error instanceof Error ? error.message : String(error)}`)
+        const seat = gate?.seat === undefined ? 'the chosen seat' : `seat "${gate.seat}"`
+        report.failures.push(failureOf(`could not read the credential of ${seat} before triage`, error))
       }
       if (env === undefined) {
         // A seat was named and its credential did not resolve, so no call is made here either.
@@ -1154,7 +1237,12 @@ export async function planCycle(
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
         }
         for (const { candidate, error } of batch.failures) {
-          report.failures.push(`${candidate.native}: ${error.message.slice(0, 80)}`)
+          const made = !(error instanceof CallNotMadeError)
+          if (made) failed.add(candidate.id)
+          report.untriaged.push({ candidate, reason: made ? CALL_FAILED : CALL_NOT_MADE })
+          report.failures.push(
+            failureOf(`the triage call about ${candidate.id} ${made ? 'failed' : 'could not be made'}`, error),
+          )
         }
       }
     }
@@ -1162,7 +1250,10 @@ export async function planCycle(
 
   if (report.skippedUnreadable > 0) {
     report.failures.push(
-      `${deps.tracker.name}: could not read comments, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
+      failureOf(
+        `could not read comments on ${deps.tracker.name}, so ${report.skippedUnreadable} item(s) wait for the next cycle`,
+        report.unreadable?.fault,
+      ),
     )
   }
 
@@ -1173,62 +1264,68 @@ export async function planCycle(
     // The watermark is a timestamp per source: discovery reconsiders only items whose `updatedAt`
     // is after it. Saving it decides which items the next cycle sees again.
     //
-    // A look-back (`sinceDays`) reads deliberately behind the stored mark, so it saves no mark.
+    // A look-back (`sinceDays`) saves nothing: it offers items the mark has already passed, and is not
+    // meant to change where the next ordinary cycle starts.
     //
-    // An item dropped before anything examined it holds the mark below its `updatedAt`. A
+    // An item skipped only for now, by a cooldown or an outage, holds the mark below its `updatedAt`. A
     // cooldown ends with the clock and an outage with the tracker's recovery, and neither edits
     // the item, so nothing else would bring it above a mark that passed it. Every other skip was
     // a decision, and the edit or reply that would reverse that decision moves the item's
     // `updatedAt` by itself.
     //
-    // An item the model stage never asked about is the same case one stage later, and a worse
-    // one: it was never dropped, so nothing in `skipped` holds it, and a mark let past it drops
-    // it from the pool for good. Triage takes items oldest first and stops at its cap, so these
-    // are the newest items read, and the mark is held below one only where it is newer than every
-    // item this source decided. Where one ties a decided item, as tracker timestamps coarse enough
-    // for one bulk edit to stamp a page of items can, it is passed rather than holding the mark
-    // below the decided item too, which would triage that again every cycle the tie lasted.
+    // An item the model stage never asked about holds the mark too. It is not in `skipped`, so
+    // `unasked` below is what holds it, and a mark let past it would drop it until it changes.
     //
-    // `decided` is per source, because each source's mark moves on its own: an item decided in
-    // another source is nothing this source's mark has to clear.
+    // An item the model said to proceed with is decided, but the cycle has not acted on it until a
+    // caller takes it. A caller that may stop before taking every one, because the budget ran out or
+    // the role met a condition that stops it, saves the state itself (`markAfterWork`) and names the ones it never took.
     //
-    // An item the model said to proceed with is decided, but the cycle has not acted on it until
-    // a caller takes it. A caller that may stop before taking every one, because the budget ran
-    // out or a condition opened, settles the mark itself (`markAfterWork`) and names the ones it
-    // never took. Those hold the mark as an unexamined item does: passed by it, an item the cycle
-    // chose to work would never be seen again.
-    const saveMark = async (untaken: readonly string[] = []): Promise<void> => {
-      if (options.sinceDays !== undefined || results.length === 0) return
-      const held = [...report.skipped.filter((s) => s.held === true).map((s) => s.candidate.id), ...untaken]
-      const marks = results.flatMap((result) => {
-        const here = new Set(result.candidates.map((c) => c.id))
-        const decided = report.verdicts.reduce(
-          (newest, v) =>
-            here.has(v.candidate.id) ? Math.max(newest, instant(v.candidate.updatedAt)) : newest,
-          -Infinity,
-        )
-        const unexamined = new Set([
-          ...held,
-          ...report.untriaged
-            .filter((u) => instant(u.candidate.updatedAt) > decided)
-            .map((u) => u.candidate.id),
-        ])
-        return heldBelow([result], unexamined)
-      })
+    // `settle` applies these rules, and lists the exceptions to them.
+    //
+    // Settled per source, because each source has its own mark: what triage decided about another
+    // source's items says nothing about how far this source's mark may move.
+    const save = async (untaken: readonly string[] = []): Promise<Settled> => {
+      if (options.sinceDays !== undefined || results.length === 0) return { shed: [] }
+      const left = new Set(untaken)
+      const ids = (items: readonly { candidate: Candidate }[]): string[] => items.map((i) => i.candidate.id)
+      const outcomes = {
+        waiting: new Set([
+          ...ids(report.skipped.filter((s) => s.held === true)),
+          // A directed item is found by its label each cycle, whatever the watermark says, so it
+          // never needs the mark held back for it.
+          ...ids(report.toClaim.filter((c) => c.directed !== true && left.has(c.candidate.id))),
+        ]),
+        finished: new Set([
+          ...ids(report.toClaim.filter((c) => !left.has(c.candidate.id))),
+          ...ids(report.verdicts.filter((v) => v.outcome === 'skip')),
+          // The skips that settle an item, so that no source goes on carrying it. A skip with `held` set is
+          // temporary and settles nothing. For an item in `catchingUp`, only a skip from the role's lane, whose
+          // stage is `predicate`, settles it. The search for catch-ups drops `held` from the skips it records,
+          // so there a temporary one, such as for an item somebody told this Igor to stop, looks like the rest.
+          ...ids(report.skipped.filter((s) => s.held !== true && (s.stage === 'predicate' || !catchingUp.has(s.candidate.id)))),
+        ]),
+        decided: new Set(ids(report.verdicts)),
+        failed,
+        unasked: new Set(ids(report.untriaged).filter((id) => !failed.has(id))),
+      }
       // Onto the file as it stands now, not as the cycle read it. It holds every role's sources,
       // and a cycle settled hours after it read the file would otherwise put back the older marks
       // of every source other roles saved meanwhile.
-      const current = await loadDiscoveryState(deps.destination)
-      await saveDiscoveryState(deps.destination, advance(current, marks))
+      const { shed } = await updateDiscoveryState(deps.destination, (file) => settle(file, results, outcomes))
+      if (shed.length === 0) return { shed }
+      // A row of its own: what is shed is known only once the state is saved, which for a caller
+      // that works the cycle's items first is after the cycle's row was written.
+      return recordShed(deps.destination, role, shed).then(
+        () => ({ shed }),
+        (error: unknown) => ({ shed, failure: failureOf('could not write which candidates it stopped carrying', error) }),
+      )
     }
-    if (options.markAfterWork === true) report.settle = saveMark
-    else await saveMark()
+    if (options.markAfterWork === true) report.settle = save
+    else report.settled = await save()
     // Not worth failing a cycle over, but a write that vanishes silently leaves nobody able to
     // say afterwards what this cycle decided — so it is reported like any other cycle failure.
     await recordDecisions(deps.destination, role, report).catch((error: unknown) => {
-      report.failures.push(
-        `could not record decisions: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      report.failures.push(failureOf("could not write this cycle's record", error))
     })
   }
   return report
@@ -1239,6 +1336,13 @@ export async function planCycle(
  * once; a caller with a single question can pass the tracker itself.
  */
 export type CommentSource = Pick<Tracker, 'commentsSince'>
+
+function shuffled<T>(items: readonly T[]): T[] {
+  return items
+    .map((item) => ({ item, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item)
+}
 
 /** The older of two moments. An undatable one loses, since it cannot be shown to be older. */
 function earliest(a: string, b: string): string {
@@ -1318,7 +1422,7 @@ export async function dropDeferred(
   survivors: readonly Candidate[],
   deferrals: DeferralState,
   identity: string,
-  report: Pick<CycleReport, 'skipped' | 'skippedDeferred'>,
+  report: Pick<CycleReport, 'skipped' | 'skippedDeferred' | 'unreadable'>,
   wanted = Infinity,
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
@@ -1332,7 +1436,8 @@ export async function dropDeferred(
     let spoken
     try {
       spoken = await tracker.commentsSince(candidate, entry.at)
-    } catch {
+    } catch (error) {
+      report.unreadable ??= { fault: error }
       kept.push(candidate)
       continue
     }
@@ -1408,7 +1513,7 @@ export async function dropStopped(
   survivors: readonly Candidate[],
   cooldownMinutes: number,
   identity: string,
-  report: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedUnreadable'>,
+  report: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedUnreadable' | 'unreadable'>,
   now: number,
   wanted = Infinity,
   /** How the tracker's holder field shows this Igor, for who else holds an item. */
@@ -1427,7 +1532,8 @@ export async function dropStopped(
     let spoken: Comment[]
     try {
       spoken = await tracker.commentsSince(candidate, window)
-    } catch {
+    } catch (error) {
+      report.unreadable ??= { fault: error }
       // The rest of the cycle goes down with this item, unasked. A tracker that will not
       // answer cannot be claimed on either, so a request apiece would buy nothing — and the
       // likeliest reason it stopped answering is a rate limit these requests are feeding.
@@ -1486,21 +1592,49 @@ export async function dropStopped(
 }
 
 /**
- * Items whose holder field a person set to this Igor, read from the tracker each cycle.
+ * The items whose holder field names this Igor, in every repository the role's sources name.
+ *
+ * A repository that cannot be searched leaves its items to the next cycle and is reported; it never ends the cycle.
+ */
+export async function readHandedOver(
+  tracker: Tracker,
+  role: Role,
+  holding: Holding,
+  report: Pick<CycleReport, 'failures'>,
+): Promise<Candidate[]> {
+  const found: Candidate[] = []
+  for (const repo of new Set(role.sources.map((s) => s.repo))) {
+    try {
+      found.push(...await tracker.directed(repo))
+    } catch (error) {
+      report.failures.push(failureOf(`could not look for items handed to ${holding.holder} in ${repo}`, error))
+    }
+  }
+  return found
+}
+
+/**
+ * Sorts out `handed`, the items whose holder field names this Igor: which of them a person handed to it, and
+ * what each of those needs now. Where `handed` holds an item twice, both must be the same object, or the item
+ * is judged twice.
  *
  * `directed` is what this Igor should claim now, without the settle interval. An item counts
- * only where a person, not this Igor, last set the field, and this Igor has said nothing on it
- * since apart from a waiting notice: so a person's hand-over is answered once, an Igor's own
- * leftover label is not mistaken for one, and a hand-over after a stop is a go-ahead that skips
- * the cooldown. A stop posted after the hand-over still holds it.
+ * only where a person, not this Igor, last set the field, and this Igor has not claimed it since:
+ * so a person's hand-over is answered once, an Igor's own leftover label is not mistaken for one,
+ * and a hand-over after a stop is a go-ahead that skips the cooldown. A stop posted after the
+ * hand-over cancels it.
  *
- * `waiting` is what a person handed to this Igor while another Igor holds it, where no notice
- * about those holders has been posted since.
+ * `waiting` is what a person handed to this Igor that another Igor holds or that has work in
+ * flight, where no notice saying so has been posted since.
+ *
+ * `stopped` is what a person handed to this Igor and somebody then stopped, where this Igor has not
+ * posted a receipt for the stop.
  *
  * A read that fails leaves its item to the next cycle and is reported; it never ends the cycle.
  */
 export async function findDirected(
   tracker: Tracker,
+  handed: readonly Candidate[],
   role: Role,
   identity: string,
   holding: Holding,
@@ -1509,74 +1643,64 @@ export async function findDirected(
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
   const stopped: CycleCandidate[] = []
-  const seen = new Set<string>()
-  for (const repo of new Set(role.sources.map((s) => s.repo))) {
-    let found: Candidate[]
+  for (const candidate of new Set(handed)) {
+    if (candidate.state === 'closed') continue
     try {
-      found = await tracker.directed(repo)
-    } catch (error) {
-      report.failures.push(`${repo}: could not look for items handed to ${holding.holder}: ${why(error)}`)
-      continue
-    }
-    for (const candidate of found) {
-      if (seen.has(candidate.id) || candidate.state === 'closed') continue
-      seen.add(candidate.id)
-      try {
-        const setting = await tracker.holderSetBy(candidate)
-        if (setting === undefined || setting.self) continue
-        // Created since the hand-over, not merely edited since it, which is all `since` asks
-        // of a surface that filters on the edit time.
-        const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
-        // A stop since the hand-over cancels it, and a label on an item always means it is handed
-        // over, so a stop no run of this Igor answered takes the label off. Only a receipt at or
-        // after the stop answers it: a notice or a claim after a stop is not its answer.
-        const stop = latestStop(spoken, identity)
-        const receipted =
-          stop !== undefined &&
-          spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
-        if (stop !== undefined && !receipted) {
-          stopped.push({
-            candidate,
-            reason: `stopped by ${stop.author || 'somebody'} while nothing was running`,
-            stop: { status: 'stopped', ...(stop.author === '' ? {} : { by: stop.author }), at: stop.at, reason: stop.body.trim().slice(0, 500) },
-          })
-          continue
-        }
-        const others = candidate.holders.filter((h) => h !== holding.holder)
-        if (others.length > 0) {
-          const marker = waitingMarker(others)
-          if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
-            waiting.push({
-              candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
-            })
-          }
-          continue
-        }
-        // Only a claim answers a hand-over: not a waiting notice, and not the claim a catch-up
-        // of the Igor's own pull request makes.
-        const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
-        // A stop answered with a receipt still cancels the hand-over, lifted later or not: only a
-        // new hand-over, the label removed and added again, restores it.
-        const cancelled = stop !== undefined
-        if (answered || cancelled) continue
-        // Work already in flight, even this Igor's own: the hand-over waits for it to close,
-        // and says so once. The marker keeps the notice from answering the hand-over.
-        const work = candidate.inFlight
-        if (work !== undefined) {
-          if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
-            waiting.push({
-              candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
-            })
-          }
-          continue
-        }
-        if (universalSkip(candidate, identity, holding) !== undefined) continue
-        directed.push({
-          candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+      const setting = await tracker.holderSetBy(candidate)
+      if (setting === undefined || setting.self) continue
+      // `commentsSince` may go by when a comment was last edited, and so return one created before the
+      // hand-over. `notBefore` keeps those created since.
+      const spoken = notBefore(await tracker.commentsSince(candidate, setting.at), setting.at)
+      // A stop since the hand-over cancels it. A label on an item must always mean that it is handed
+      // over, so the cycle's caller takes the label off for each item in `stopped`, unless this Igor
+      // has answered the stop. Only a receipt at or after the stop answers it, not a notice or a claim.
+      const stop = latestStop(spoken, identity)
+      const receipted =
+        stop !== undefined &&
+        spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
+      if (stop !== undefined && !receipted) {
+        stopped.push({
+          candidate,
+          reason: `stopped by ${stop.author || 'somebody'} while nothing was running`,
+          stop: { status: 'stopped', ...(stop.author === '' ? {} : { by: stop.author }), at: stop.at, reason: stop.body.trim().slice(0, 500) },
         })
-      } catch (error) {
-        report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
+        continue
       }
+      const others = candidate.holders.filter((h) => h !== holding.holder)
+      if (others.length > 0) {
+        const marker = waitingMarker(others)
+        if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
+          waiting.push({
+            candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
+          })
+        }
+        continue
+      }
+      // Only a claim answers a hand-over. A waiting notice does not, nor does the claim made to bring
+      // this Igor's own pull request up to date, which carries `CATCH_UP_MARKER` instead.
+      const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
+      // A stop answered with a receipt still cancels the hand-over, even once a go-ahead or the
+      // cooldown's end has lifted the stop. Only a new hand-over, the label removed and added again,
+      // restores it.
+      const cancelled = stop !== undefined
+      if (answered || cancelled) continue
+      // Work already in flight, even this Igor's own: the hand-over waits for it to close,
+      // and says so once. The marker in a posted notice shows that it has been said.
+      const work = candidate.inFlight
+      if (work !== undefined) {
+        if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
+          waiting.push({
+            candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
+          })
+        }
+        continue
+      }
+      if (universalSkip(candidate, identity, holding) !== undefined) continue
+      directed.push({
+        candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+      })
+    } catch (error) {
+      report.failures.push(failureOf(`could not read who handed ${candidate.id} to ${holding.holder}`, error))
     }
   }
   return { directed, waiting, stopped }
@@ -1600,9 +1724,17 @@ export async function honourIdleStop(
   if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
 }
 
-const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
 export const DECISIONS_PATH = 'decisions.ndjson'
+
+/** Records the candidates the bound on carrying gave up. No later cycle names one unless its item changes. */
+async function recordShed(destination: string, role: Role, shed: readonly ShedCandidate[]): Promise<void> {
+  await appendRecord(
+    destination,
+    DECISIONS_PATH,
+    { role: role.name, stoppedCarrying: shed },
+    `Candidates ${role.name} stopped carrying`,
+  )
+}
 
 /**
  * Writes what triage decided, skips included.
@@ -1626,11 +1758,15 @@ export async function recordDecisions(
   // stuck on its configuration from one with nothing to do.
   if (
     report.fresh === 0 &&
+    report.carried === 0 &&
     report.failures.length === 0 &&
     report.toCatchUp.length === 0 &&
     report.condition === undefined &&
     !report.toClaim.some((c) => c.directed === true)
   ) return
+  // Both ages go on every entry, whatever its outcome. A person choosing which of the two an age
+  // limit should read needs both for the items that were let through as well as the rejected ones.
+  const decided = ({ id, ageDays, idleDays }: Candidate) => ({ item: id, ageDays, idleDays })
   await write(
     destination,
     DECISIONS_PATH,
@@ -1638,6 +1774,7 @@ export async function recordDecisions(
       role: role.name,
       returned: report.returned,
       fresh: report.fresh,
+      ...(report.carried === 0 ? {} : { carried: report.carried }),
       coldStart: report.coldStart,
       skippedUniversal: report.skippedUniversal,
       skippedLane: report.skippedLane,
@@ -1664,23 +1801,23 @@ export async function recordDecisions(
       ...(report.triageCostUnreported > 0 ? { triageCostUnreported: report.triageCostUnreported } : {}),
       ...(report.triageSeat === undefined ? {} : { seat: report.triageSeat }),
       decisions: [
-        ...report.skipped.map((s) => ({ item: s.candidate.id, stage: s.stage, outcome: 'skip', reason: s.reason })),
+        ...report.skipped.map((s) => ({ ...decided(s.candidate), stage: s.stage, outcome: 'skip', reason: s.reason })),
         // A catch-up is decided at the universal stage and reaches neither of the other two
         // lists, so without this it is the one decision a cycle makes and never records —
         // and the skip ratio the record exists to make determinable would be short by it.
         ...report.toCatchUp.map((c) => ({
-          item: c.candidate.id, stage: 'catch-up', outcome: 'proceed', reason: c.reason,
+          ...decided(c.candidate), stage: 'catch-up', outcome: 'proceed', reason: c.reason,
         })),
-        ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, reason: v.reason })),
+        ...report.verdicts.map((v) => ({ ...decided(v.candidate), stage: 'model', outcome: v.outcome, reason: v.reason })),
         // A directed item reaches no stage that records it, so it is named here.
         ...report.toClaim
           .filter((c) => c.directed === true)
-          .map((c) => ({ item: c.candidate.id, stage: 'directed', outcome: 'proceed', reason: c.reason })),
+          .map((c) => ({ ...decided(c.candidate), stage: 'directed', outcome: 'proceed', reason: c.reason })),
         // Recorded so the items are named rather than only counted, and as their own outcome:
         // reading one of these back as a skip would say triage decided something about it.
-        ...report.untriaged.map((u) => ({ item: u.candidate.id, stage: 'model', outcome: 'untriaged', reason: u.reason })),
+        ...report.untriaged.map((u) => ({ ...decided(u.candidate), stage: 'model', outcome: 'untriaged', reason: u.reason })),
       ],
-      ...(report.failures.length > 0 ? { failures: report.failures } : {}),
+      ...(report.failures.length > 0 ? { failures: report.failures.map((f) => f.entry) } : {}),
     },
     `Triage decisions for ${role.name}`,
   )

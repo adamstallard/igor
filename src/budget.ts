@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js'
 import type { Condition } from './conditions.js'
+import { messageOf, ProgramError } from './failure.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
 
@@ -110,8 +111,8 @@ function runTokenCommand(command: string, timeoutMs: number): Promise<string> {
     child.on('close', (code, signal) => {
       // A signal here is `timeout` reaching for `killSignal`: nothing else in this function
       // sends the child one.
-      if (signal !== null) return reject(new Error(`timed out after ${timeoutMs / 1000}s`))
-      if (code !== 0) return reject(new Error(err.trim() || `exited ${code}`))
+      if (signal !== null) return reject(new ProgramError(`timed out after ${timeoutMs / 1000}s`, { exit: code, signal }))
+      if (code !== 0) return reject(new ProgramError(err.trim() || `exited ${code}`, { exit: code, signal }))
       resolve(out.trim())
     })
   })
@@ -143,7 +144,7 @@ export async function resolveToken(
     try {
       text = await readFile(source.tokenFile, 'utf8')
     } catch (e) {
-      throw new Error(`reads its token from ${source.tokenFile}, which could not be read: ${(e as Error).message}`)
+      throw new Error(`reads its token from ${source.tokenFile}, which could not be read: ${messageOf(e)}`, { cause: e })
     }
     const token = text.trim()
     if (token === '') throw new Error(`reads its token from ${source.tokenFile}, which is empty`)
@@ -154,7 +155,7 @@ export async function resolveToken(
     try {
       token = await runTokenCommand(source.tokenCommand, commandTimeoutMs)
     } catch (e) {
-      throw new Error(`reads its token by running \`${source.tokenCommand}\`, which failed: ${(e as Error).message}`)
+      throw new Error(`reads its token by running \`${source.tokenCommand}\`, which failed: ${messageOf(e)}`, { cause: e })
     }
     if (token === '') throw new Error(`reads its token by running \`${source.tokenCommand}\`, which printed nothing`)
     return token
@@ -351,7 +352,7 @@ export async function readUsage(
   try {
     token = await resolveToken(seat, env)
   } catch (e) {
-    throw new BudgetError(`seat "${seat.id}" ${(e as Error).message}`)
+    throw new BudgetError(`seat "${seat.id}" ${messageOf(e)}`, { cause: e })
   }
   return usageUnder(token, env, seat.id, run, describe)
 }
@@ -458,7 +459,7 @@ export async function readAllSeats(
       try {
         token = await resolveToken(seat, env)
       } catch (e) {
-        return { seat, error: `seat "${seat.id}" ${(e as Error).message}` }
+        return { seat, error: `seat "${seat.id}" ${messageOf(e)}` }
       }
       // What `workerEnv` would hand a worker on this seat: the token, or the ambient login.
       const digest = credentialFingerprint(token === undefined ? env : { CLAUDE_CODE_OAUTH_TOKEN: token })
@@ -469,7 +470,7 @@ export async function readAllSeats(
         return {
           seat,
           ...fingerprint,
-          error: e instanceof Error ? e.message : String(e),
+          error: messageOf(e),
           ...(e instanceof SeatUnmeasurableError ? { unmeasured: true } : {}),
         }
       }

@@ -37,9 +37,10 @@ export interface InFlight {
  * The normalized shape every tracker must produce. Normative rather than per-adapter: lane
  * predicates are only as portable as this is consistent.
  *
- * Two ages, deliberately. `ageDays` is what `lane.age.max_days` reads; `idleDays` is carried
- * so the dry-run milestone can observe whether time-since-creation is the wrong axis — an
- * ancient issue commented on yesterday is arguably live, and only real data settles it.
+ * Two ages, deliberately: `ageDays` since the item was created, `idleDays` since anything last
+ * happened on it. `lane.age.max_days` reads `ageDays`, which may be the wrong one to limit on, since
+ * an ancient issue commented on yesterday is arguably live. Every recorded decision holds both, so
+ * that a person can compare what each limit would have rejected.
  */
 export interface Candidate {
   /** Globally unique and stable: `<tracker>:<repo>#<native id>`. */
@@ -170,7 +171,12 @@ export interface Tracker {
   /** Who this Igor is on this surface, for claiming and for reading its own claim back. */
   identity(): Promise<string>
 
-  search(source: Source): Promise<Candidate[]>
+  /**
+   * What the source's query returns now. `onCutOff` is called where more may match than this
+   * returned. Without that call, an item missing from the result no longer matches the query. With
+   * it, the item may still match.
+   */
+  search(source: Source, onCutOff?: () => void): Promise<Candidate[]>
 
   /**
    * Expresses a claim by setting the holder field. Returns what the surface recorded, read back,

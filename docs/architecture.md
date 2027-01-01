@@ -713,6 +713,12 @@ tracker is the source of truth for what is claimed.** An Igor that loses its sta
 an old item, finds it assigned or closed, and skips — so losing state costs API calls and
 triage tokens, never a duplicate claim.
 
+`discovery.json` holds each source's watermark and, beside it, the ids of the source's *carried
+candidates*: items whose triage call failed and that the watermark has already passed. Later cycles
+ask about them again. One file holds both so that a single write moves a mark and keeps the ids it
+passed. Losing the file loses those ids too, and an item lost that way may not be triaged again
+until it changes.
+
 **It lives on an orphan branch of the destination**, not on `main` and not on a laptop. The
 generalisation: **machine output goes in a machine venue on every surface** — its own channel
 in Slack or Discord, its own branch in git. Coordination claims already work that way, so

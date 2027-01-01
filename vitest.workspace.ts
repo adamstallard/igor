@@ -20,6 +20,7 @@ const SPAWNING = [
   'test/budget.test.ts',
   'test/create-over-gh.test.ts',
   'test/execute.test.ts',
+  'test/failure-record.test.ts',
   'test/gh.test.ts',
   'test/init.test.ts',
   'test/propose-over-gh.test.ts',
