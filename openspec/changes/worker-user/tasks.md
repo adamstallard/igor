@@ -21,9 +21,15 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
         change's unit (8.2) has to keep them.
       - #140 and #228: each mentions a condition, or its `check` rows, that this change no longer has.
       - #143: its task for the state directory gives mode `0711` so that worker users can pass
-        through to their trees. No worker passes through it now, and 8.2 and 8.3 set `0700`. Four of
-        its requirements mention a live `/usage` read, and one of them also a reading of one model's
-        limit. Task 1.10 removes both, so each mention of either has to go.
+        through to their trees. No worker passes through it now, and 8.2 and 8.3 set `0700`. Six
+        requirements of its `seat-budget` delta mention the live `/usage` read that 1.10 removes.
+        This change modifies four: *A seat's fullness is read from the seat, not supplied by a
+        person*, *The line is checked against the newest unreset reading, a refusal included*, *A
+        seat passed over as unread gets no call but a read of it* and *A seat shut in both windows
+        returns on the later of the two*. It removes two: *A seat whose credential yields no window
+        is judged on its recorded observations* and *Limits Igor records but the loop does not
+        enforce are still shown*. Before archiving, check that #143 has not changed the four since
+        this change copied them, and that no other requirement of #143's mentions the read.
       - #150: its consistency read is a model step, so it runs as the worker user, which cannot
         enter a directory the service user keeps. The throwaway copy it reads has to be on the
         worker's side.
@@ -36,9 +42,17 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       - #171: it removes *The worker is given an explicit environment holding no credential but its
         seat's*, which this change modifies, and adds it under another title. *A worker gets a
         secret only through the Igor, which registers it*, a requirement of this change that cites
-        the old title, has to cite the new one. #171's `design.md` and its `docs/deployment.md`
-        treat a `seatKey` file that does not exist like one that Igor cannot read. They have to say
-        that `igor serve` refuses to start where the file does not exist (5.10).
+        the old title, has to cite the new one. #171 also speaks of a `seatKey` file that Igor
+        cannot read, and its words cover a file that does not exist. But `igor serve` now refuses to
+        start without the file (5.10). So each of these places has to say that under `igor serve` it
+        is about a file that exists: three requirements of its `seat-budget` delta, which are *A
+        seat Igor cannot decrypt is unreadable and passed over*, *A decryption condition's report
+        names the cure, not the lender* and *An unreadable key's report says to restart the Igor*;
+        one scenario of each, in that order *A key file that cannot be read is unreadable, not
+        substituted*, *An unreadable key's report names the key* and *An unreadable key file's
+        report asks for a restart*; the passage of its `design.md` that starts *A token Igor cannot
+        decrypt makes its seat ineligible*, with its bullet on an unreadable key file; and the
+        symptom table of `docs/deployment.md`.
       - #173: a run that fails because an operation as the worker user failed has to count toward
         its three failed runs in a row, like any other. Nothing has to be built to leave it out. A
         break of the sudoers line adds one such run, since its cycle ends and later cycles take no
@@ -105,14 +119,21 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 
 - [ ] 1.10 Remove the live `/usage` read: `readUsage`, `runUsage`, `hasSubscription` and
       `parseUsage` in `src/budget.ts`, their tests, and the paths of `chooseSeat`, `budgetGate` and
-      `renderBudget` that take a live reading. With it goes every trace of a limit on one model:
-      `perModel` and its lines in `igor budget`, `model` in `Observation`, the code that skips a row
-      naming a model (only `/usage` rows name one, and their source is unknown by then, so they stay
-      skipped), and the comments on them in `src/capacity.ts`, `src/budget.ts` and `src/execute.ts`.
-      Delete the tests tagged with *Per-model limit surfaced* and *A per-model window is recorded as
-      one*, and any line for either in `openspec/spec-trace-baseline.txt`. Remove also the check in
-      #143's probe selection (its task 6.1) that skips a seat naming no token, since #171's code
-      refuses such a seat. Test that no `claude -p` runs `/usage`.
+      `renderBudget` that take a live reading. `runAuthStatus` and `SeatUnmeasurableError`, which
+      only that read uses, go too. A seat whose token is available is then judged on its recorded
+      observations. Leave #171's handling of every other seat as it is: one whose `token_env`
+      variable is unset or empty is judged on its observations and chosen last, and any other is
+      passed over. The `seat-budget` spec says so only once #171 archives, after this change. With
+      the read goes every trace of a limit on one model: `perModel` and its lines in `igor budget`,
+      `model` in `Observation`, the code that skips a row naming a model (only `/usage` rows name
+      one, and #143's code skips them as rows of an unknown source), and the comments on them in
+      `src/capacity.ts`, `src/budget.ts` and `src/execute.ts`. Delete the tests tagged with
+      *Per-model limit surfaced*, *A limit under usageScopes is not shown*, *A per-model window is
+      recorded as one*, *A seat that answers without a window is judged on its readings* and *A live
+      read that fails keeps its seat out*, and any line for one of them in
+      `openspec/spec-trace-baseline.txt`. Remove also the check in #143's probe selection (its task
+      6.1) that skips a seat naming no token, since #171's code refuses such a seat. Test that no
+      `claude -p` runs `/usage`.
 
 ## 2. The tree on the worker's side
 
@@ -238,12 +259,12 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
 
 - [ ] 5.10 #171 reads the `seatKey` file in `wire`, after the isolation check, so `serve` refuses a
       missing file before #171's code records a condition on any seat. This change edits two things
-      that #171 added: the test in `test/lore-read.test.ts` of *An unreadable key's report names the
-      key*, and the row for `the key at <path> could not be read` in the symptom table of
-      `docs/deployment.md`. Give the test a file that exists and cannot be read, in place of one
-      that does not exist. Make the row say only that the service user cannot read the file. Add a
-      row there for 5.1's `does not exist` line. Test both seat key scenarios of *A path the
-      isolation check cannot find is a failure*.
+      that #171 added: the one test in `test/lore-read.test.ts` that is tagged with the three
+      scenarios 0.2 names for #171, and the row for `the key at <path> could not be read` in the
+      symptom table of `docs/deployment.md`. Give the test a file that exists and cannot be read, in
+      place of one that does not exist. Make the row say only that the service user cannot read the
+      file. Add a row there for 5.1's `does not exist` line. Test both seat key scenarios of *A path
+      the isolation check cannot find is a failure*.
 
 ## 6. Measurements
 
@@ -292,11 +313,11 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       igor ALL=(igor-worker-maintenance) NOPASSWD: ALL
       ```
 
-- [ ] 8.2 `deploy/igor.service`: change #143's `StateDirectoryMode=0711` to `0700`, and add
-      `/var/lib/igor-worker-%i` to `ReadWritePaths=`, leaving `/srv/igor` there for #208. Put
-      `/usr/local/bin` first on `PATH`, and say in its comment that `claude` must live where the
-      worker user can run it. Replace `NoNewPrivileges=true` with the lines below (comments may be
-      reworded).
+- [ ] 8.2 `deploy/igor.service`: change #143's `StateDirectoryMode=0711` to `0700` and its comment
+      to match, and add `/var/lib/igor-worker-%i` to `ReadWritePaths=`, leaving `/srv/igor` there
+      for #208. Put `/usr/local/bin` first on `PATH`, and say in its comment that `claude` must live
+      where the worker user can run it. Replace `NoNewPrivileges=true` with the lines below
+      (comments may be reworded).
 
       ```
       # The files systemd loads this unit's environment from. The isolation check proves the worker
@@ -432,3 +453,9 @@ Task numbers that other open changes cite (0.1, 1.10, 5.9, 7.1 and 8.3) stay as 
       model, and does not read `usageScopes`, the field of a `rate_limit_event` that lists such
       limits. Also take the live `/usage` read out of `README.md`, `docs/architecture.md` §6.3.1 and
       `docs/deployment.md`, wherever #143's text still describes it.
+- [ ] 9.4 `openspec/specs/seat-budget/decisions.md`: in #143's entry *Rationale: A seat's fullness
+      is read from the seat, not supplied by a person*, take out the sentences on the live `/usage`
+      read. Keep the rest of the entry: the three sources it lists, which are worker runs, seat
+      probes and refusals, and its evidence, which shows why the read was of no use. In the entry
+      *Rationale: Every directory above a seat probe is checked before it is spawned*, the sentence
+      that says workers share the Igor's user now holds only for `igor run`.
