@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # No branch filter, so a pull request stacked on another branch is tested too. Don't change
+  # this to pull_request_target, which would let a run for a fork's pull request read this
+  # repository's secrets.
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run on its previous commit. Each commit on main is a
+# group of its own, so a second merge never cancels the run on the first.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # By default this action saves the workflow's GitHub token in the checkout. The test step
+      # mounts the checkout in a container, where the code under test could read the token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Builds the Dockerfile's development target, which the devcontainer also uses. CI then
+      # tests against the pinned node, git, gh and claude, not whatever the runner has.
+      - name: Build the development image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: development
+          tags: igor-dev
+          load: true
+          cache-from: type=gha,scope=development
+          cache-to: type=gha,mode=max,scope=development
+
+      - name: Cache npm downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+
+      # The container runs as the runner's uid, not the image's node user, because the runner owns
+      # the two directories npm ci writes to: the checkout and the npm cache.
+      #
+      # --init makes PID 1 a process that reaps orphans. Some tests kill a worker and wait for the
+      # tool it spawned to be gone. Unreaped, that tool stays a zombie and the wait never ends.
+      - name: Typecheck and test
+        run: |
+          mkdir -p ~/.npm
+          docker run --rm --init \
+            --user "$(id -u):$(id -g)" \
+            -e npm_config_cache=/npm-cache \
+            -v "$GITHUB_WORKSPACE":/workspace \
+            -v "$HOME/.npm":/npm-cache \
+            igor-dev sh -euc '
+              npm ci --no-audit --no-fund
+              npm run typecheck
+              npm test
+            '
+
+  # Builds the image that runs Igor, then starts Igor in it. A change that breaks the build or the
+  # start then fails in CI, before anyone deploys it. This is a separate job so that `test` does
+  # not wait for it.
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Both targets build on the Dockerfile's base stage. So where the runtime target has no cache
+      # of its own yet, the base stage comes from the development target's cache.
+      - name: Build the runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          tags: igor-runtime
+          load: true
+          cache-from: |
+            type=gha,scope=runtime
+            type=gha,scope=development
+          cache-to: type=gha,mode=max,scope=runtime
+
+      # `--help` needs no network and no credentials. src/cli.ts imports the modules of every
+      # command before it reads its arguments, so this step fails if the image lacks a package
+      # that any of them imports.
+      - name: Start Igor in it
+        run: docker run --rm --network none igor-runtime igor --help

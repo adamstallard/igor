@@ -32,10 +32,15 @@ afterEach(() => {
  * fills that directory the first time a copy is asked for, once per test file. Use it in a file
  * that needs the same repository many times: each `git` a fixture spawns is a process the suite
  * waits on, and a copy spawns none. Each copy is a `tempDir`, removed after its test; the
- * original is removed after the file.
+ * original is removed once every test in the file has run.
  *
- * Only for a fixture whose contents do not depend on where it lives: a repository that
- * records its own path, such as a clone of a sibling directory, still points at the original.
+ * Only for a fixture whose contents do not depend on where it lives. Where the directory holds a
+ * repository and a clone of it, for example, each copy's clone still fetches from the original.
+ *
+ * Where `build` commits, have it set `maintenance.auto` to `false` in the repository first.
+ * Otherwise `git commit` leaves `git maintenance` running in the background. `git maintenance`
+ * deletes its own temporary file in `.git/objects`, and if it does so during the copy, the copy
+ * fails with ENOENT.
  */
 export function templated(build: (dir: string) => void): (prefix: string) => string {
   let template: string | undefined
