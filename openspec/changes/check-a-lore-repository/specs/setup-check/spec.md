@@ -64,8 +64,7 @@ SHALL also check its sources, its seat and its effective `commands`. A base is n
 
 - **WHEN** a role has no seat to spend from, whether or not the configuration declares any seat
 - **THEN** it is reported as a finding naming that role, once
-- **AND** that holds even where `seat-budget` lets the deployment run with no seats, since such a role
-  spends through a stored login
+- **AND** that holds even where the configuration declares no seat at all, which `seat-budget` allows
 - **AND** the remaining roles are still checked
 
 #### Scenario: A role with no seat that also fails to resolve

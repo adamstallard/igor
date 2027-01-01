@@ -2,9 +2,9 @@
 
 ## Open Questions
 
-Not yet measured, both in one question:
+Not yet measured (task 3.1a):
 
-- Which endpoints answer with which permission, and whether a ruleset read without administrative
-  access comes back without its bypass list (task 3.1). Where an endpoint refuses the credential, or
-  answers with a field left out, `doctor` reports that check as unchecked and names the permission the
-  credential lacks.
+- Whether a ruleset read by an administrator of its repository comes back with its bypass list. If it
+  does not, `doctor` cannot tell who may bypass a ruleset's rules. It then reports two checks as
+  unchecked: whether administrators can push straight to the default branch, and whether the
+  reconciliation workflow can. The reason it prints is that GitHub left the bypass list out.

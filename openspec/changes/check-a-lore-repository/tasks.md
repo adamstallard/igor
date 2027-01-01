@@ -61,12 +61,16 @@
 
 ## 3. The credentialled half
 
-- [ ] 3.1 Confirm against the live API which endpoints answer with which permission: effective
+- [x] 3.1 Confirm against the live API which endpoints answer with which permission: effective
       branch rules, classic protection, ruleset definitions with their bypass actors, and
       repository permission for the authenticated account. Include whether a ruleset read
       without administrative access omits its bypass list with no error, since an omitted list must
       read as unchecked and never as empty. Record what the readings said in
       `openspec/specs/setup-check/decisions.md`
+- [ ] 3.1a As an administrator of a repository whose ruleset has a bypass list, read that ruleset with
+      `gh api repos/<owner>/<repo>/rulesets/<id>`. Record in
+      `openspec/specs/setup-check/decisions.md` whether the JSON that GitHub returns has a
+      `bypass_actors` field
 - [ ] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
       administrators cannot bypass it: classic protection has `enforce_admins` on, and no ruleset
       lists the administrator role among its bypass actors. Where they can, the finding says that
