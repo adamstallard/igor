@@ -22,7 +22,9 @@ The specs of the changes named above archive before this one's. The code of #175
    `token_file` are refused in a seat file**. A free variable
    name could hand `claude` the GitHub token, or spend another seat under this one's id.
 5. **A role draws on the seat with the most headroom**; ties go to the soonest week reset, then
-   the seat id (#147). A role naming `seat: x` is refused unless `seats/x.yaml`
+   the seat id (#147). Whatever its headroom, a seat with no value in its
+   token variable comes after every seat that has a token, because a run on it cannot start
+   (`design.md`, *How a seat is chosen without pools*). A role naming `seat: x` is refused unless `seats/x.yaml`
    lists it. *Rejected:* keeping pools or an `order` key, which brings back an ordering the
    lender never stated.
 6. **A pull request changing a seat file @-mentions its owner**, through

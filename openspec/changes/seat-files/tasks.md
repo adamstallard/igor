@@ -314,11 +314,14 @@ contradicts it, and then `design.md` records the measurement.
 - [x] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
       user-facing "pool" in `src/budget.ts`, `src/handoff.ts` and `src/triage.ts` becomes "the
       seats serving role "<role>"", or "the role's seats" where the role is already named
-- [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won:
+- [x] 5.3 The chosen-seat reason names the runner-up, so a reader sees why this seat won.
+      The third line below is for a role that could also draw on a seat with no token: `<seat2>` is that
+      seat, and `<m>` is its headroom. `<seat>` is the only one of them that has a token:
 
       ```
       <seat> has <n> points of headroom, the most of the seats serving <role> (next: <seat2>, <m>)
       <seat> has <n> points of headroom, and is the only seat <role> can draw on now
+      <seat> has <n> points of headroom, and is the only seat <role> can draw on now that has a token (without one: <seat2>, <m>)
       <seat> and <seat2> both have <n> points of headroom; <seat>'s week resets sooner
       <seat> and <seat2> both have <n> points of headroom; only <seat>'s week has a known reset
       <seat> and <seat2> both have <n> points of headroom, and neither's week is known to reset sooner; <seat> comes first by id

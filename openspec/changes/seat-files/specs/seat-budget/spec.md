@@ -300,6 +300,20 @@ coming after every seat with one, and then to id order.
   a reserve and has a window that has not been read since it last reset
 - **THEN** no seat is chosen, and the reserved seat is not spent from on a guess
 
+### Requirement: A seat with no token is chosen only after every seat with one
+
+As an exception to *A role draws on the seat with the most headroom*, an eligible seat whose
+`token_env` variable is unset or empty SHALL rank after every eligible seat that has a token,
+whatever their headroom, because a run on it cannot start: it fails with an error naming the
+variable to set.
+
+#### Scenario: A seat with a token is chosen over a less used seat with no token
+
+- **WHEN** two eligible seats serve a role, and the one with more headroom has no value in its token
+  variable
+- **THEN** the role draws on the other seat, and the reason names the seat passed over as having no
+  token
+
 ### Requirement: A seat's headroom covers only the windows it has
 
 A seat's headroom for a role SHALL be the smallest, over the windows the seat has, of the role's
