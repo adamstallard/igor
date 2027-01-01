@@ -4,12 +4,15 @@ import { checkRepository } from '../src/repository-checks.js'
 import {
   ACTIONS,
   ADMIN,
+  DEPLOY_KEYS,
   NO_ACCESS,
   ORG_ADMIN,
   people,
   pullRequest,
+  RECONCILE,
   REPO,
   repository,
+  SECRETS,
   text,
   tree,
   WORKFLOW,
@@ -76,7 +79,8 @@ describe('a repository set up to work', () => {
     expect(outcomes.filter((o) => o.state !== 'pass')).toEqual([])
     expect(outcomes).toHaveLength(8)
     expect(outcomes.flatMap((o) => (o.state === 'pass' ? (o.notes ?? []) : []))).toEqual([
-      'may bypass ruleset "main" (https://github.com/acme/lore/rules/1): GitHub Actions',
+      'may bypass ruleset "main" (https://github.com/acme/lore/rules/1): deploy keys',
+      'not checked: whether environment igor-reconcile admits only main, as it must',
     ])
   })
 })
@@ -107,7 +111,9 @@ describe('direct pushes', () => {
     expect(about(outcomes, DIRECT)).toMatchObject({
       state: 'finding',
       says: expect.stringContaining('Upgrade to GitHub Pro'),
-      fix: { what: expect.stringMatching(/^make the repository public, or move its account to a plan/) },
+      fix: {
+        what: expect.stringMatching(/^move its account to a plan .*, or make the repository public, which shows everything in it to everyone, all its lore included\. Then require/),
+      },
     })
   })
 
@@ -133,7 +139,7 @@ describe('direct pushes', () => {
 
   it('have a remedy that leaves every repository role off the new ruleset', async () => {
     expect(about(await check(rules([])), DIRECT)).toMatchObject({
-      fix: { what: expect.stringContaining('holds GitHub Actions and no administrator or other repository role') },
+      fix: { what: expect.stringContaining('holds deploy keys and no administrator or other repository role') },
     })
   })
 
@@ -159,7 +165,7 @@ describe('direct pushes', () => {
         what: 'take the write role off the bypass list of ruleset "main" at https://github.com/acme/lore/settings/rules',
       },
     })
-    for (const actors of [[{ ...writers, bypass_mode: 'pull_request' }], [{ ...writers, actor_id: 9 }]]) {
+    for (const actors of [[{ ...writers, bypass_mode: 'pull_request' }]]) {
       expect(about(await check(rules([pullRequest()], actors)), DIRECT).state).toBe('pass')
     }
     const second = (...bypass_actors: unknown[]) => ({
@@ -265,6 +271,39 @@ describe('direct pushes', () => {
     expect(about(await check(over), DIRECT)).toMatchObject({ state: 'pass', notes: [] })
   })
 
+  // @scenario setup-check: A custom repository role can push past the pull-request rule
+  it('are unchecked where a custom role may bypass the rule, unless the answer is known without it', async () => {
+    const custom = { ...ADMIN, actor_id: 9 }
+    expect(about(await check(rules([pullRequest()], [custom])), DIRECT)).toMatchObject({
+      state: 'unchecked',
+      says: expect.stringMatching(/ruleset "main" lets custom role 9 bypass it, and whether that covers administrators is not known/),
+    })
+    expect(about(await check(rules([pullRequest()], [custom, ADMIN])), DIRECT).state).toBe('finding')
+    const second = { [`${REPO}/rulesets/2`]: { json: { name: 'two', bypass_actors: [] } } }
+    expect(about(await check({ ...rules([pullRequest(), pullRequest({}, 2)], [custom]), ...second }), DIRECT).state).toBe('pass')
+  })
+
+  // @scenario setup-check: A branch closed to direct pushes needs no pull-request rule
+  // @scenario setup-check: Direct pushes to the default branch are possible
+  it('are prevented by a rule that refuses every push by a person, with no pull-request rule', async () => {
+    const closed = (bypass?: unknown[]) => rules([{ type: 'update', ruleset_id: 1 }], bypass)
+    for (const over of [
+      closed([]),
+      closed([DEPLOY_KEYS, { ...ADMIN, bypass_mode: 'pull_request' }]),
+      classic({ json: { enforce_admins: { enabled: true }, lock_branch: { enabled: true } } }),
+    ]) {
+      expect(about(await check(over), DIRECT)).toMatchObject({ state: 'pass', says: 'main refuses every direct push by a person' })
+    }
+    for (const over of [
+      closed([ADMIN]),
+      closed([{ actor_id: 71, actor_type: 'Team', bypass_mode: 'always' }]),
+      classic({ json: { enforce_admins: { enabled: false }, lock_branch: { enabled: true } } }),
+    ]) {
+      expect(about(await check(over), DIRECT)).toMatchObject({ state: 'finding', says: expect.stringMatching(/^main accepts a push without a pull request/) })
+    }
+    expect(about(await check(closed()), DIRECT).state).toBe('unchecked')
+  })
+
   // @scenario setup-check: Another account can push past the pull-request rule
   it('name each other account that may bypass the rule, with no finding', async () => {
     const outcomes = await check(
@@ -274,7 +313,6 @@ describe('direct pushes', () => {
           ACTIONS,
           { actor_id: 71, actor_type: 'Team', bypass_mode: 'always' },
           { actor_id: 72, actor_type: 'User', bypass_mode: 'always' },
-          { actor_id: 9, actor_type: 'RepositoryRole', bypass_mode: 'always' },
           { actor_id: null, actor_type: 'DeployKey', bypass_mode: 'always' },
           { actor_id: 73, actor_type: 'Integration', bypass_mode: 'always' },
         ],
@@ -282,12 +320,13 @@ describe('direct pushes', () => {
     )
     expect(about(outcomes, DIRECT)).toMatchObject({
       state: 'pass',
-      notes: [expect.stringMatching(/GitHub Actions, team 71, person 72, custom role 9, deploy keys, App 73/)],
+      notes: [expect.stringMatching(/GitHub Actions, team 71, person 72, deploy keys, App 73/)],
     })
     const allowances = { users: [{ login: 'ann' }], teams: [{ slug: 'leads' }], apps: [{ slug: 'github-actions' }] }
-    const named = await check(
-      classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: { bypass_pull_request_allowances: allowances } } }),
-    )
+    const named = await check({
+      ...classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: { bypass_pull_request_allowances: allowances } } }),
+      [SECRETS]: { json: { secrets: [] } },
+    })
     expect(about(named, DIRECT)).toMatchObject({ state: 'pass', notes: [expect.stringMatching(/person ann, team leads, App github-actions/)] })
     expect(about(named, PUSHES).state).toBe('pass')
   })
@@ -311,7 +350,7 @@ describe('direct pushes', () => {
 
 describe('required approvals', () => {
   const requiring = (n: number, codeOwners = false) =>
-    rules([pullRequest({ required_approving_review_count: n, require_code_owner_review: codeOwners })], [ACTIONS])
+    rules([pullRequest({ required_approving_review_count: n, require_code_owner_review: codeOwners })], [DEPLOY_KEYS])
   const ACCESS = (team: string) => `orgs/acme/teams/${team}/repos/acme/lore`
   const WRITERS = `${REPO}/collaborators?permission=push&per_page=100`
 
@@ -357,7 +396,7 @@ describe('required approvals', () => {
     const outcomes = await check(owned('* @ann @bob\n/entries/ @ann @gone\n', 'entries/a.md', 'README.md'))
     expect(about(outcomes, OWNERS)).toMatchObject({
       state: 'finding',
-      says: expect.stringMatching(/line 2, which governs entries\/a\.md: ann is the only owner.*can never merge/),
+      says: expect.stringMatching(/line 2, which governs entries\/a\.md: ann is the only owner.*can merge only past that rule, by a bypass/),
       fix: { by: 'edit' },
     })
   })
@@ -400,6 +439,7 @@ describe('required approvals', () => {
 })
 
 describe('the reconciliation workflow', () => {
+  const keyless = { [SECRETS]: { json: { secrets: [] } } }
   const own = 'on: push\njobs: {a: {steps: [{uses: actions/checkout@v4, with: {token: "${{ secrets.PAT }}"}}]}}'
 
   // @scenario setup-check: The reconciliation workflow is absent
@@ -417,7 +457,7 @@ describe('the reconciliation workflow', () => {
 
   // @scenario setup-check: The reconciliation workflow never runs
   it.each<[string, string, Record<string, Answer>]>([
-    ['it names another branch', RECONCILES, { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: {push: {branches: [trunk]}}') }],
+    ['it names another branch', RECONCILES, { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(RECONCILE.replace('main', 'trunk')) }],
     ['it is disabled', 'reconciliation workflow, enabled', { [`${REPO}/actions/workflows/reconcile-on-merge.yml`]: { json: { state: 'disabled_manually' } } }],
     ['Actions are off', 'GitHub Actions', { [`${REPO}/actions/permissions`]: { json: { enabled: false } } }],
   ])('is a finding where %s', async (_, subject, over) => {
@@ -439,11 +479,91 @@ describe('the reconciliation workflow', () => {
     ['the rule asks for status checks', rules([{ type: 'required_status_checks', ruleset_id: 1 }], [])],
     ['classic protection limits who pushes', classic({ json: { enforce_admins: { enabled: true }, restrictions: { apps: [] } } })],
   ])('is a finding where its push is blocked and %s', async (_, over) => {
-    expect(about(await check(over), PUSHES)).toMatchObject({
+    expect(about(await check({ ...over, ...keyless }), PUSHES)).toMatchObject({
       state: 'finding',
       says: expect.stringContaining('blocked by the rule it exists to work around'),
       fix: { by: 'host', what: expect.stringContaining('bypass list') },
     })
+  })
+
+  // @scenario setup-check: The workflow pushes with a deploy key
+  it('passes where its environment holds a deploy key and the bypass list lets deploy keys past', async () => {
+    expect(about(await check(), PUSHES)).toMatchObject({ state: 'pass', says: expect.stringContaining('deploy key') })
+  })
+
+  // @scenario setup-check: The workflow's actor cannot bypass the protection
+  // @scenario setup-check: The workflow's push needs a deploy key
+  it.each<[string, Record<string, Answer>, RegExp]>([
+    ['the key is not set', keyless, /^give the workflow a deploy key in a secret of its environment, as step 4 [^;]*$/],
+    ['there is no environment', { [`${REPO}/environments?per_page=100`]: { json: { environments: [] } } }, /^give the workflow a deploy key in a secret of its environment, as step 4 [^;]*$/],
+    ['deploy keys are not on the bypass list', rules([pullRequest()], []), /^put deploy keys on the bypass list of ruleset "main" at \S+$/],
+    ['neither is done', { ...rules([pullRequest()], []), ...keyless }, /^give the workflow a deploy key.*; then put deploy keys on the bypass list/],
+    [
+      'the workflow takes no key',
+      { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: push\njobs: {}\n'), ...keyless },
+      /^run `igor init --force workflow`, .*; then give the workflow a deploy key[^;]*$/,
+    ],
+    [
+      'only the workflow file is from before it took a key',
+      { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: push\njobs: {}\n') },
+      /^run `igor init --force workflow`, [^;]*$/,
+    ],
+    [
+      'the secrets cannot be read, and no credential would get past',
+      { ...rules([pullRequest()], []), [SECRETS]: NO_ACCESS },
+      /^give the workflow a deploy key.*, if it has none; then put deploy keys on the bypass list/,
+    ],
+    [
+      'a second ruleset hides its bypass list',
+      {
+        ...rules([pullRequest(), pullRequest({}, 2)], []),
+        [`${REPO}/rulesets/2`]: { json: { name: 'org' } },
+      },
+      /^put deploy keys on the bypass list of ruleset "main" at \S+; then put deploy keys on the bypass list of ruleset "org" at \S+, unless they get past it already$/,
+    ],
+    [
+      'classic protection blocks it',
+      { ...classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: {} } }) },
+      /^replace classic branch protection with a ruleset whose bypass list holds deploy keys/,
+    ],
+  ])('is told each step that is left where %s', async (_, over, what) => {
+    expect(about(await check(over), PUSHES)).toMatchObject({ state: 'finding', fix: { by: 'host', what: expect.stringMatching(what) } })
+  })
+
+  it('is told to name its own default branch in a workflow that replaces an older one', async () => {
+    const outcomes = await check({
+      [REPO]: { json: { default_branch: 'trunk' } },
+      [`${REPO}/rules/branches/trunk?per_page=100`]: { json: [pullRequest()] },
+      [`${REPO}/branches/trunk`]: { json: { protected: true, protection: { enabled: false } } },
+      [`${REPO}/git/trees/trunk?recursive=1`]: tree(WORKFLOW),
+      [`${REPO}/contents/${WORKFLOW}?ref=trunk`]: text('on: {push: {branches: [trunk]}}\njobs: {}\n'),
+    })
+    expect(about(outcomes, PUSHES)).toMatchObject({ state: 'finding', fix: { what: expect.stringContaining('name trunk in place of main') } })
+  })
+
+  it('names only what refuses it either way where whether the key is set cannot be read', async () => {
+    const outcomes = await check({
+      ...rules([pullRequest(), pullRequest({}, 2)], []),
+      [`${REPO}/rulesets/2`]: { json: { name: 'org', bypass_actors: [DEPLOY_KEYS] } },
+      [SECRETS]: NO_ACCESS,
+    })
+    expect(about(outcomes, PUSHES)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(/^neither a deploy key nor GitHub Actions, one of which it pushes with, may bypass ruleset "main" \(pull_request\)\. /),
+    })
+  })
+
+  it('is unchecked where whether the key is set, or whether a key gets past, cannot be read', async () => {
+    const past = { enforce_admins: { enabled: false }, required_pull_request_reviews: {} }
+    for (const over of [{ [SECRETS]: NO_ACCESS }, { [`${REPO}/environments?per_page=100`]: NO_ACCESS }, classic({ json: past })]) {
+      expect(about(await check(over), PUSHES).state).toBe('unchecked')
+    }
+  })
+
+  it('needs no key where no rule blocks its push', async () => {
+    const outcomes = await check({ ...rules([{ type: 'deletion', ruleset_id: 1 }], []), ...keyless })
+    expect(about(outcomes, PUSHES).state).toBe('pass')
+    expect(github.calls.filter((call) => call.includes('environments'))).toEqual([])
   })
 
   it('is unchecked where it pushes as somebody else, or a rule is one this cannot judge', async () => {
@@ -462,7 +582,7 @@ describe('the reconciliation workflow', () => {
     ['classic protection', classic({ json: { enforce_admins: { enabled: true }, required_pull_request_reviews: {} } })],
   ])('is a finding where nobody may bypass %s, whatever it pushes as', async (_, over) => {
     const outcome = about(await check({ ...over, [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(own) }), PUSHES)
-    expect(outcome).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(/GitHub Actions.*remove the `token`/s) } })
+    expect(outcome).toMatchObject({ state: 'finding', fix: { what: expect.stringMatching(/^run `igor init --force workflow`/) } })
   })
 
   it.each([

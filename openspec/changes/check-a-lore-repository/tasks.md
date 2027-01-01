@@ -12,8 +12,7 @@
       checks and which stay prose, and why each one that dissolves does
 - [x] 1.3 Say that the nested-store check is dissolved by
       [#111](https://github.com/adamstallard/igor/pull/111) rather than omitted
-- [x] 1.4 `design.md` for the fact not yet measured, and `openspec/specs/setup-check/decisions.md` for the
-      evidence behind the requirements
+- [x] 1.4 `openspec/specs/setup-check/decisions.md` for the evidence behind the requirements
 
 ## 2. The local half — no credential needed
 
@@ -82,9 +81,13 @@
       administrators, the finding says that an administrator can push straight to the default
       branch, or, if the write role can push past every protection of the branch, that everyone with
       write access can. Name every actor other than an administrator that may bypass the rule; being
-      named is not itself a finding. Test: *Direct pushes to the default branch are possible*,
-      *Administrators can push past the pull-request rule*, *Everyone with write access can push
-      past the rule* and *Another account can push past the pull-request rule*
+      named is not itself a finding. Where a custom role is what may let administrators past, report
+      the check as unchecked. Where no rule requires a pull request, the check passes if a
+      ruleset restricts updates and lets no person push past it. Test: *Direct pushes to the default branch are
+      possible*, *Administrators can push past the pull-request rule*, *Everyone with write access
+      can push past the rule*, *Another account can push past the pull-request rule*, *A custom
+      repository role can push past the pull-request rule* and *A branch closed to direct pushes needs no
+      pull-request rule*
 - [x] 3.3 Where a pull request needs N approvals, at least N + 1 people must have write access: its
       author, who cannot approve it, and N others. An Igor is not counted, since its approval never
       counts; a code owners' rule is graded per path,
@@ -96,13 +99,20 @@
       Actions are on. The template `igor init` copies, `templates/reconcile-on-merge.yml`, names only
       `main`, so it never runs where the default branch has another name. Test: *The reconciliation workflow is absent*
       and *The reconciliation workflow never runs*
-- [x] 3.5 Check that GitHub Actions, the actor the workflow pushes as, may bypass whichever rule on
-      the default branch blocks a direct push, such as one requiring a pull request. A rule that
-      forbids only deleting the branch or force pushing to it does not block a direct push. Checked
-      only where a rule blocks a direct push and the workflow is present, and reported unchecked
-      where reading the bypass list needs administrative permission that the credential lacks. Test:
-      *The workflow's actor cannot bypass the protection* and *A repository role's bypass does not
-      let the workflow push*
+- [x] 3.5 Check that what the workflow pushes with, a deploy key or the token of GitHub Actions, may
+      bypass whichever rule on the default branch blocks a direct push, such as one requiring a pull
+      request. A rule that forbids only deleting the branch or force pushing to it does not block a
+      direct push. Checked only where a rule blocks a direct push and the workflow is present, and
+      reported unchecked where reading the bypass list needs administrative permission that the
+      credential lacks. Test: *The workflow's actor cannot bypass the protection*, *A repository
+      role's bypass does not let the workflow push* and *The workflow pushes with a
+      deploy key* and *The workflow's push needs a deploy key*
+- [x] 3.5a Let `templates/reconcile-on-merge.yml` push with a deploy key where one is set, and with
+      GitHub's automatic token where none is. Have `igor init` name the key, its environment and the
+      bypass for deploy keys among the steps it leaves to the operator. In a throwaway repository,
+      measure whether GitHub accepts the key's push, and record the results in
+      `openspec/specs/setup-check/decisions.md`. Test: *A key is set*, *No key is set*, *What one
+      command cannot finish is said out loud*
 - [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,
@@ -155,9 +165,10 @@
       checks the role's App, and that user has no `gh` login, so the repository settings are
       unchecked there. Say to put no App key in the lore repository's Actions secrets, since a
       workflow added to that repository could then act as the App
-- [x] 5.2 `README.md`, the two manual GitHub steps — branch protection and the Actions actor on
-      the bypass list — point at the command instead of relying on being remembered. The
-      warnings stay; what changes is that they end with a way to confirm
+- [x] 5.2 `README.md`, the two manual GitHub steps — branch protection, and the workflow's deploy
+      key with its environment and its bypass — point at the command instead of relying on being
+      remembered. The warnings stay; what changes is that the two steps end with a way to confirm everything except which
+      branches the environment admits
 - [x] 5.3 `docs/deployment.md`, "When something is wrong": the section has a table
       of symptoms and their causes. Name `igor doctor` on the rows whose cause it finds, and not on
       the rows that need human judgement — whether an Igor's App

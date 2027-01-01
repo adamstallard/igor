@@ -38,6 +38,7 @@ esac
 export const WORKFLOW = '.github/workflows/reconcile-on-merge.yml'
 export const REPO = 'repos/acme/lore'
 export const ACTIONS = { actor_id: 15368, actor_type: 'Integration', bypass_mode: 'always' }
+export const DEPLOY_KEYS = { actor_id: null, actor_type: 'DeployKey', bypass_mode: 'always' }
 export const ADMIN = { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }
 export const ORG_ADMIN = { actor_id: 1, actor_type: 'OrganizationAdmin', bypass_mode: 'always' }
 
@@ -52,17 +53,25 @@ export const people = (...logins: string[]): Answer => ({
 export const tree = (...paths: string[]): Answer => ({ json: { truncated: false, tree: paths.map((path) => ({ path, type: 'blob' })) } })
 export const pullRequest = (parameters: Record<string, unknown> = {}, ruleset_id = 1) => ({ type: 'pull_request', ruleset_id, parameters })
 
+/** The parts of `igor init`'s workflow that decide what the workflow pushes with. */
+export const RECONCILE = `on: {push: {branches: [main]}}
+jobs: {reconcile: {environment: igor-reconcile, steps: [{uses: actions/checkout@v4, with: {ssh-key: "\${{ secrets.IGOR_RECONCILE_KEY }}"}}]}}
+`
+export const SECRETS = `${REPO}/environments/igor-reconcile/secrets?per_page=100`
+
 /** GitHub's answer to each endpoint the checks read, with those in `over` replacing or joining them. */
 export function repository(over: Record<string, Answer> = {}): Record<string, Answer> {
   return {
     [REPO]: { json: { default_branch: 'main' } },
     [`${REPO}/rules/branches/main?per_page=100`]: { json: [pullRequest()] },
     [`${REPO}/rulesets/1`]: {
-      json: { name: 'main', bypass_actors: [ACTIONS], _links: { html: { href: 'https://github.com/acme/lore/rules/1' } } },
+      json: { name: 'main', bypass_actors: [DEPLOY_KEYS], _links: { html: { href: 'https://github.com/acme/lore/rules/1' } } },
     },
     [`${REPO}/branches/main`]: { json: { protected: true, protection: { enabled: false } } },
     [`${REPO}/git/trees/main?recursive=1`]: tree(WORKFLOW, 'entries/a.md'),
-    [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: {push: {branches: [main]}}\njobs: {}\n'),
+    [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(RECONCILE),
+    [`${REPO}/environments?per_page=100`]: { json: { environments: [{ name: 'igor-reconcile' }] } },
+    [SECRETS]: { json: { secrets: [{ name: 'IGOR_RECONCILE_KEY' }] } },
     [`${REPO}/collaborators?permission=push&per_page=100`]: people('ann', 'Bob'),
     [`${REPO}/actions/workflows/reconcile-on-merge.yml`]: { json: { state: 'active' } },
     [`${REPO}/actions/permissions`]: { json: { enabled: true } },

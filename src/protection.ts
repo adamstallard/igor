@@ -21,6 +21,9 @@ export async function attemptRead<T>(read: () => Promise<T>, needs: string): Pro
 export const isUnanswered = (error: GhError): boolean =>
   error.status === undefined || error.status >= 500 || error.status === 429 || /rate limit/i.test(error.message)
 
+/** Whose push to the default branch a check asks about. */
+export type Pusher = 'administrators' | 'the write role' | 'a person' | 'GitHub Actions' | 'a deploy key' | 'an unknown credential'
+
 /** One ruleset, or classic protection, as far as it governs the branch. */
 export interface Layer {
   /** Its name, with a link where GitHub gives one, so that a person can find it. */
@@ -33,21 +36,12 @@ export interface Layer {
   /** How many approving reviews it asks for. */
   approvals: number
   codeOwners: boolean
-  /**
-   * What lets an administrator push past it: entries of its bypass list, or the classic setting that is
-   * off. Empty where nothing does.
-   */
-  adminsBypass: Read<string[]>
-  /** True only where its bypass list was read and lets the write role push past it. */
-  writersBypass: boolean
+  /** What lets an administrator push past it: entries of its bypass list, or classic protection's `enforce_admins`, where it is off. */
+  openings: string[]
   /** Who may push past its pull-request rule, leaving out administrators. The write role is listed if it may. */
   othersBypass: string[]
-  /** Whether it stops, or may stop, a push by somebody who may not bypass it. An unknown type of rule may stop one. */
-  stopsAPush: boolean
-  /** True only where it is known to stop a push whoever makes it. */
-  stopsEveryone: boolean
-  /** The rules that stop a push with GitHub Actions' own token. */
-  stopsWorkflow: Read<string[]>
+  /** The rules that refuse `who`'s push straight to the branch, or why that is not known. Empty where none does. */
+  stops: (who: Pusher) => Read<string[]>
 }
 
 export interface Protection {
@@ -105,12 +99,28 @@ const isAdmin = (a: Actor): boolean =>
   a.actor_type === 'EnterpriseOwner' ||
   (a.actor_type === 'RepositoryRole' && a.actor_id === ADMIN_ROLE)
 
-/** Whether an entry lets administrators past. One for the maintain or write role does, since a role's bypass covers the roles above it. */
-const coversAdmins = (a: Actor): boolean => isAdmin(a) || (a.actor_type === 'RepositoryRole' && a.actor_id !== null && a.actor_id in ROLES)
-
-const isWriters = (a: Actor): boolean => a.actor_type === 'RepositoryRole' && a.actor_id === WRITE_ROLE
-
 const isActions = (a: Actor): boolean => a.actor_type === 'Integration' && a.actor_id === ACTIONS_APP.id
+
+/** Whether an entry of a bypass list lets `who` push, or `undefined` where that is not known. */
+function lets(a: Actor, who: Pusher): boolean | undefined {
+  const role = a.actor_type === 'RepositoryRole'
+  switch (who) {
+    case 'administrators':
+      // A bypass for the maintain or write role covers the roles above it. Whether a bypass for a custom role covers administrators is not known.
+      return isAdmin(a) || (role && (a.actor_id ?? 0) in ROLES) || (role ? undefined : false)
+    case 'the write role':
+      return role && a.actor_id === WRITE_ROLE
+    case 'a person':
+      return a.actor_type !== 'Integration' && a.actor_type !== 'DeployKey'
+    case 'GitHub Actions':
+      // The workflow's token holds no repository role, so an entry for one does not let its push through.
+      return isActions(a)
+    case 'a deploy key':
+      return a.actor_type === 'DeployKey'
+    case 'an unknown credential':
+      return undefined
+  }
+}
 
 /** A name for an actor. GitHub gives most of them as a number, so a person looks that up on the ruleset's page. */
 function nameOf(a: Actor): string {
@@ -131,11 +141,9 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
   const types = rules.map((r) => r.type)
   const stops = types.filter((type) => STOPS_A_PUSH.includes(type))
   const unknown = types.filter((type) => !STOPS_A_PUSH.includes(type) && !LETS_A_PUSH_BY.includes(type))
-  const stopsAPush = stops.length > 0 || unknown.length > 0
   const common = {
     name,
     classic: false,
-    stopsAPush,
     // A merge queue takes only pull requests.
     requiresPullRequest: reviews.length > 0 || types.includes('merge_queue'),
     closesTheBranch: types.includes('update'),
@@ -143,28 +151,27 @@ function rulesetLayer(rules: readonly Rule[], id: number, ruleset: Read<Ruleset>
     codeOwners: reviews.some((p) => p?.require_code_owner_review === true),
   }
 
-  if (definition?.bypass_actors === undefined) {
+  const listed = definition?.bypass_actors
+  if (listed === undefined) {
     // GitHub leaves the list out for a reader who may not see it, so a missing list is not an empty one.
     const unread =
       'unread' in ruleset ? ruleset.unread : `GitHub left the bypass list out of ${name}; reading it needs ${ADMINISTERS}`
-    return { ...common, stopsEveryone: false, adminsBypass: { unread }, writersBypass: false, othersBypass: [], stopsWorkflow: stopsAPush ? { unread } : { value: [] } }
+    return { ...common, openings: [], othersBypass: [], stops: () => (stops.length + unknown.length === 0 ? { value: [] } : { unread }) }
   }
 
   // An actor whose bypass mode is `pull_request` may merge a pull request past the rules, and not push past them.
-  const actors = definition.bypass_actors.filter((a) => a.bypass_mode !== 'pull_request')
-  // The workflow's token holds no repository role, so a bypass for one does not let its push through.
-  let stopsWorkflow: Read<string[]>
-  if (!stopsAPush || actors.some(isActions)) stopsWorkflow = { value: [] }
-  else if (stops.length === 0) {
-    stopsWorkflow = { unread: `${name} has a rule this command cannot judge: ${unknown.join(', ')}` }
-  } else stopsWorkflow = { value: stops }
+  const actors = listed.filter((a) => a.bypass_mode !== 'pull_request')
   return {
     ...common,
-    stopsEveryone: stops.length > 0 && actors.length === 0,
-    adminsBypass: { value: actors.filter(coversAdmins).map(nameOf) },
-    writersBypass: actors.some(isWriters),
+    openings: actors.filter((a) => lets(a, 'administrators') === true).map(nameOf),
     othersBypass: actors.filter((a) => !isAdmin(a)).map(nameOf),
-    stopsWorkflow,
+    stops: (who) => {
+      if (stops.length + unknown.length === 0 || actors.some((a) => lets(a, who) === true)) return { value: [] }
+      const unsure = actors.find((a) => lets(a, who) === undefined)
+      if (unsure !== undefined) return { unread: `${name} lets ${nameOf(unsure)} bypass it, and whether that covers ${who} is not known` }
+      if (stops.length === 0) return { unread: `${name} has a rule this command cannot judge: ${unknown.join(', ')}` }
+      return { value: stops }
+    },
   }
 }
 
@@ -199,11 +206,14 @@ function classicLayer(classic: Classic): Layer {
     ...(allowed?.apps ?? []).map((a) => `App ${a.slug}`),
   ]
   const stops: string[] = []
-  if (reviews !== undefined && !holdsActions(allowed)) stops.push('pull_request')
-  if (classic.restrictions !== undefined && !holdsActions(classic.restrictions)) stops.push('restrictions')
+  if (reviews !== undefined) stops.push('pull_request')
+  if (classic.restrictions !== undefined) stops.push('restrictions')
   if (checks.length > 0) stops.push('required_status_checks')
   if (classic.required_signatures?.enabled === true) stops.push('required_signatures')
   if (classic.lock_branch?.enabled === true) stops.push('lock_branch')
+  const bindsAdmins = classic.enforce_admins?.enabled === true
+  // `restrictions` names who may push, so it stops only the others.
+  const stopsEveryone = bindsAdmins && stops.some((rule) => (rule === 'pull_request' ? othersBypass.length === 0 : rule !== 'restrictions'))
   return {
     name: 'classic branch protection',
     classic: true,
@@ -211,15 +221,17 @@ function classicLayer(classic: Classic): Layer {
     closesTheBranch: classic.lock_branch?.enabled === true,
     approvals: reviews?.required_approving_review_count ?? 0,
     codeOwners: reviews?.require_code_owner_reviews === true,
-    adminsBypass: { value: classic.enforce_admins?.enabled === true ? [] : ['"Do not allow bypassing the above settings"'] },
-    writersBypass: false,
+    openings: bindsAdmins ? [] : ['"Do not allow bypassing the above settings"'],
     othersBypass,
-    stopsAPush: stops.length > 0 || reviews !== undefined || classic.restrictions !== undefined,
-    // `restrictions` names who may push, so it stops only the others.
-    stopsEveryone:
-      classic.enforce_admins?.enabled === true &&
-      stops.some((rule) => (rule === 'pull_request' ? othersBypass.length === 0 : rule !== 'restrictions')),
-    stopsWorkflow: { value: stops },
+    stops: (who) => {
+      if (who === 'administrators' || who === 'a person') return { value: bindsAdmins ? stops : [] }
+      if (who === 'GitHub Actions') {
+        const named = { pull_request: allowed, restrictions: classic.restrictions }
+        return { value: stops.filter((rule) => !(rule in named && holdsActions(named[rule as keyof typeof named]))) }
+      }
+      if (who === 'the write role' || stops.length === 0 || stopsEveryone) return { value: stops }
+      return { unread: `whether classic branch protection lets ${who} past is not known` }
+    },
   }
 }
 

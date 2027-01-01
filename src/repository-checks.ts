@@ -5,9 +5,9 @@ import { CODEOWNERS_PATHS, parseCodeowners, ruleFor, type OwnersRule } from './c
 import { gh, GhError, ghPaginated } from './gh.js'
 import { defaultBranch } from './github.js'
 import { WORKFLOW_FILE } from './init.js'
-import { ADMINISTERS, attemptRead, isUnanswered, readProtection, WRITERS, type Layer, type Protection, type Read } from './protection.js'
+import { ADMINISTERS, attemptRead, isUnanswered, readProtection, WRITERS, type Layer, type Protection, type Pusher, type Read } from './protection.js'
 import { STATE_BRANCH, stateBranchListed, stateBranchRead } from './state.js'
-import { pushesWithAnotherCredential, pushTrigger } from './workflow.js'
+import { pushCredential, pushTrigger, type DeployKey } from './workflow.js'
 
 /** The checks of `igor doctor` that read the lore repository on GitHub, all with GET requests. */
 
@@ -48,11 +48,15 @@ interface Repository {
 
 const settings = (repo: string, page: string): string => `https://github.com/${repo}/settings/${page}`
 
-/** The remedy for one protection that administrators can push past. `openings` is what lets them. */
-function closing(openings: readonly string[], { name, classic, closesTheBranch }: Layer, repo: string): string {
+/** Where to edit a ruleset. Nothing where its name already holds a link, which leads to the right page whoever owns the ruleset. */
+const placeOf = (name: string, repo: string): string => (name.includes('https://') ? '' : ` at ${settings(repo, 'rules')}`)
+
+const noneStop = (rules: Read<string[]>): boolean => 'value' in rules && rules.value.length === 0
+
+/** The remedy for one protection that administrators can push past. */
+function closing({ name, classic, closesTheBranch, openings }: Layer, repo: string): string {
   if (classic) return `turn on ${openings.join(' and ')} in ${name} at ${settings(repo, 'branches')}`
-  // A name that holds a link leads to the ruleset, which may belong to the organization and not to `repo`.
-  const at = name.includes('https://') ? '' : ` at ${settings(repo, 'rules')}`
+  const at = placeOf(name, repo)
   // Taking administrators off the list of a ruleset that closes the branch would stop their merges too.
   if (closesTheBranch) return `let ${openings.join(' and ')} bypass ${name} for pull requests only, in its bypass list${at}`
   return `take ${openings.join(' and ')} off the bypass list of ${name}${at}`
@@ -62,7 +66,10 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
   const { layers, unread, unavailable } = protection
   const requiring = layers.filter((layer) => layer.requiresPullRequest)
   if (requiring.length === 0) {
-    if (unread !== undefined) return unchecked(DIRECT, unread)
+    const closed = layers.filter((layer) => layer.closesTheBranch).map((layer) => layer.stops('a person'))
+    if (closed.some((each) => 'value' in each && each.value.length > 0)) return pass(DIRECT, `${branch} refuses every direct push by a person`)
+    const reasons = [...(unread === undefined ? [] : [unread]), ...closed.flatMap((each) => ('unread' in each ? [each.unread] : []))]
+    if (reasons.length > 0) return unchecked(DIRECT, reasons.join('; '))
     return finding(
       DIRECT,
       `${branch} accepts a push without a pull request. An entry committed directly stays provisional and never fires` +
@@ -72,8 +79,9 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
         what:
           (unavailable === undefined
             ? ''
-            : 'make the repository public, or move its account to a plan that offers branch protection on private ones. Then ') +
-          `require a pull request before merging to ${branch}, in a ruleset whose bypass list holds GitHub Actions ` +
+            : 'move its account to a plan that offers branch protection on private repositories, or make the repository public, which ' +
+              'shows everything in it to everyone, all its lore included. Then ') +
+          `require a pull request before merging to ${branch}, in a ruleset whose bypass list holds deploy keys ` +
           `and no administrator or other repository role: ${settings(repo, 'rules')}`,
       },
     )
@@ -82,18 +90,19 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
   // A push has to get past every protection listed here, so a single one that administrators may not
   // bypass stops their pushes.
   const holding = layers.filter((layer) => layer.requiresPullRequest || layer.closesTheBranch)
-  const writers = layers.every((layer) => layer.writersBypass || !(layer.requiresPullRequest || layer.stopsAPush))
+  const writers = layers.every((layer) => noneStop(layer.stops(WRITERS)))
   const notes = requiring
     .map(({ name, othersBypass }) => ({ name, others: othersBypass.filter((who) => !(writers && who === WRITERS)) }))
     .filter(({ others }) => others.length > 0)
     .map(({ name, others }) => `may bypass ${name}: ${others.join(', ')}`)
-  if (holding.some(({ adminsBypass: a }) => 'value' in a && a.value.length === 0)) {
+  const admins = holding.map((layer) => layer.stops('administrators'))
+  if (admins.some((each) => 'value' in each && each.value.length > 0)) {
     return pass(DIRECT, `${branch} requires a pull request, from administrators too`, notes)
   }
-  const reasons = holding.flatMap(({ adminsBypass: a }) => ('unread' in a ? [a.unread] : []))
+  const reasons = admins.flatMap((each) => ('unread' in each ? [each.unread] : []))
   if (unread !== undefined) reasons.push(unread)
   if (reasons.length > 0) {
-    return unchecked(DIRECT, `${branch} requires a pull request, but whether administrators may bypass that was not read: ${reasons.join('; ')}`)
+    return unchecked(DIRECT, `${branch} requires a pull request, but whether administrators may bypass that is not known: ${reasons.join('; ')}`)
   }
   return finding(
     DIRECT,
@@ -103,7 +112,7 @@ function checkDirectPushes({ repo, branch, protection }: Repository): Outcome {
       by: 'host',
       // Any one of the remedies joined here is enough, since a push has to get past every protection. A protection
       // that only closes the branch is left out, since closing it to administrators would stop their merges.
-      what: requiring.map((layer) => ('value' in layer.adminsBypass ? closing(layer.adminsBypass.value, layer, repo) : '')).join(', or '),
+      what: requiring.map((layer) => closing(layer, repo)).join(', or '),
     },
   )
 }
@@ -235,7 +244,7 @@ async function checkCodeOwners(repository: Repository): Promise<Outcome[]> {
         OWNERS,
         only === undefined
           ? `${where}: no person or team it names has write access, so nobody can give the review ${branch} requires`
-          : `${where}: ${only} is the only owner with write access, so ${only}'s own pull requests touching it can never merge`,
+          : `${where}: ${only} is the only owner with write access, so ${only}'s own pull requests touching it can merge only past that rule, by a bypass`,
         { by: 'edit', what: `name at least two people with write access on line ${rule.line} of ${path}, and merge that` },
       ),
     )
@@ -261,7 +270,6 @@ function checkWorkflow({ dir, branch }: Repository, file: string, text: Read<str
   if (text.value === undefined) {
     const written = existsSync(join(dir, path))
     // The workflow that `igor init` writes runs only on a push to `main`.
-    const rename = branch === 'main' ? '' : `name ${branch} in place of main under its \`on: push: branches:\`, `
     return finding(
       WORKFLOW,
       `${branch} carries no ${path}, so promotion depends on someone running \`igor reconcile\` by hand`,
@@ -271,7 +279,7 @@ function checkWorkflow({ dir, branch }: Repository, file: string, text: Read<str
           (written
             ? `\`git add ${path}\` in the destination, where \`igor init\` has written it. `
             : '`igor init --force workflow` in the destination, which writes it. ') +
-          `Then ${rename}commit it and merge it to ${branch}`,
+          `Then ${renaming(branch)}commit it and merge it to ${branch}`,
       },
     )
   }
@@ -314,36 +322,76 @@ async function checkActions({ repo }: Repository): Promise<Outcome> {
   })
 }
 
-function checkWorkflowPush({ repo, branch, protection }: Repository, text: Read<string | undefined>): Outcome {
+/** The step that `igor init`'s workflow, which names `main`, needs where the default branch is another. */
+const renaming = (branch: string): string => (branch === 'main' ? '' : `name ${branch} in place of main under its \`on: push: branches:\`, `)
+
+/** Whether the key's secret is set. GitHub lists the names of secrets and never their values. */
+const keyIsSet = (repo: string, { environment, secret }: DeployKey): Promise<Read<boolean>> =>
+  attemptRead(async () => {
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+    const { environments } = await gh<{ environments: { name: string }[] }>(['api', `repos/${repo}/environments?per_page=100`])
+    if (!environments.some(({ name }) => same(name, environment))) return false
+    const { secrets } = await gh<{ secrets: { name: string }[] }>([
+      'api',
+      `repos/${repo}/environments/${encodeURIComponent(environment)}/secrets?per_page=100`,
+    ])
+    return secrets.some(({ name }) => same(name, secret))
+  }, `${ADMINISTERS}, or a token that may read environments and their secrets`)
+
+/** Where the workflow that `igor init` writes takes its key from. */
+const IGORS_KEY: DeployKey = { environment: 'igor-reconcile', secret: 'IGOR_RECONCILE_KEY' }
+
+const KEY_STEPS = 'step 4 of https://github.com/adamstallard/igor#setting-up-a-lore-repository'
+
+async function checkWorkflowPush({ repo, branch, protection }: Repository, text: Read<string | undefined>): Promise<Outcome> {
   if ('unread' in text) return unchecked(PUSHES, text.unread)
   if (text.value === undefined) return unchecked(PUSHES, `there is no workflow to push; see "${WORKFLOW}"`)
-  const blocked: string[] = []
-  const reasons = protection.unread === undefined ? [] : [protection.unread]
-  for (const { name, stopsWorkflow } of protection.layers) {
-    if ('unread' in stopsWorkflow) reasons.push(stopsWorkflow.unread)
-    else if (stopsWorkflow.value.length > 0) blocked.push(`${name} (${stopsWorkflow.value.join(', ')})`)
+  const { layers, unread } = protection
+  // Where no rule can stop a push, it does not matter what the workflow pushes with.
+  if (unread === undefined && layers.every((layer) => noneStop(layer.stops('an unknown credential')))) {
+    return pass(PUSHES, `no rule on ${branch} blocks its push`)
   }
-  // Who the workflow pushes as matters only where a rule stops some people's pushes and not others'.
-  const guarded = protection.unread !== undefined || protection.layers.some((layer) => layer.stopsAPush)
-  const own = pushesWithAnotherCredential(text.value, repo)
-  const closed = protection.layers.filter((layer) => layer.stopsEveryone).map((layer) => layer.name)
-  if (guarded && own && closed.length === 0) {
-    return unchecked(PUSHES, 'the workflow pushes with a credential of its own, and who holds it cannot be read')
-  }
+
+  const credential = pushCredential(text.value, repo)
+  const key = typeof credential === 'string' ? undefined : credential
+  const set = await keyIsSet(repo, key ?? IGORS_KEY)
+  const isSet = 'value' in set && set.value
+  // What the workflow may push with. There are two where it could not be read whether its key is set.
+  const pushers: Pusher[] =
+    typeof credential === 'string' ? [credential] : 'unread' in set ? ['a deploy key', 'GitHub Actions'] : [isSet ? 'a deploy key' : 'GitHub Actions']
+  const blocked = layers.flatMap((layer) => {
+    const answers = pushers.map(layer.stops)
+    const [first] = answers
+    const refusesAll = answers.every((each) => 'value' in each && each.value.length > 0)
+    return refusesAll && first !== undefined && 'value' in first ? [`${layer.name} (${first.value.join(', ')})`] : []
+  })
   if (blocked.length === 0) {
-    return reasons.length === 0 ? pass(PUSHES, `no rule on ${branch} blocks its push`) : unchecked(PUSHES, reasons.join('; '))
+    if (key !== undefined && 'unread' in set) return unchecked(PUSHES, `whether the workflow has a deploy key to push with was not read: ${set.unread}`)
+    const admits = key !== undefined && isSet ? [`not checked: whether environment ${key.environment} admits only ${branch}, as it must`] : []
+    const answers = layers.flatMap((layer) => pushers.map(layer.stops))
+    const reasons = [...(unread === undefined ? [] : [unread]), ...answers.flatMap((stops) => ('unread' in stops ? [stops.unread] : []))]
+    return reasons.length === 0 ? pass(PUSHES, `${pushers[0]}, which it pushes with, may push to ${branch}`, admits) : unchecked(PUSHES, reasons.join('; '))
   }
+
+  const steps = [
+    ...(key === undefined
+      ? [`run \`igor init --force workflow\`, whose workflow can push with a deploy key, ${renaming(branch)}commit it and merge it to ${branch}`]
+      : []),
+    ...(isSet ? [] : [`give the workflow a deploy key in a secret of its environment, as ${KEY_STEPS} says${'unread' in set ? ', if it has none' : ''}`]),
+    ...layers.flatMap(({ classic, name, stops }) => {
+      const past = stops('a deploy key')
+      if (noneStop(past)) return []
+      const what = classic
+        ? `replace ${name} with a ruleset whose bypass list holds deploy keys: ${settings(repo, 'rules')}`
+        : `put deploy keys on the bypass list of ${name}${placeOf(name, repo)}`
+      return [`${what}${'unread' in past ? ', unless they get past it already' : ''}`]
+    }),
+  ]
+  const who = pushers.length === 1 ? `${pushers[0]}, which it pushes with, may not` : `neither ${pushers.join(' nor ')}, one of which it pushes with, may`
   return finding(
     PUSHES,
-    `${own ? `no account may push past ${closed.join(' or ')}` : `GitHub Actions, which it pushes as, may not bypass ${blocked.join(' or ')}`}. The workflow's own push to ${branch} is ` +
-      'blocked by the rule it exists to work around',
-    {
-      by: 'host',
-      what:
-        `add GitHub Actions to the ruleset's bypass list at ${settings(repo, 'rules')}. Where the rule is in classic branch ` +
-        'protection, replace it with a ruleset that has that bypass' +
-        (own ? '. Then remove the `token` or `ssh-key` from the checkout step of the workflow, so that it pushes as GitHub Actions' : ''),
-    },
+    `${who} bypass ${blocked.join(' or ')}. The workflow's own push to ${branch} is blocked by the rule it exists to work around`,
+    { by: 'host', what: steps.join('; then ') },
   )
 }
 

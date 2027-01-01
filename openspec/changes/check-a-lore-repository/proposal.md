@@ -38,7 +38,7 @@ Each of the rest was chosen over an alternative:
     change to their seat file from a notice on the pull request that makes it, which a direct
     push skips. Task 3.2.
 
-What GitHub shows to which permission is still to be measured (`design.md`, *Open Questions*).
+Which settings GitHub shows to an account, and what access the account needs, is recorded in `openspec/specs/setup-check/decisions.md`.
 
 ## Why
 

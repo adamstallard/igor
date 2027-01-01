@@ -2,15 +2,16 @@
 # reports proposals that have gone quiet.
 #
 # Without this, reconciliation depends on someone having igor installed and remembering to run
-# `igor-lore reconcile` — so a teammate could merge lore that then silently never fires,
+# `igor reconcile` — so a teammate could merge lore that then silently never fires,
 # because only active entries fire.
 #
-# It runs on every push to the default branch, with no file-diff gate: a merge whose only
-# content is a reviewer's deletion adds no entry file, and a gate on changed files skips
+# It runs on every push to `main`, with no file-diff gate: a merge whose only
+# content is a reviewer's deletion adds no entry file, and a gate on added files skips
 # exactly the merge that has a rejection to record.
 #
-# If the default branch is protected, add the GitHub Actions actor to the ruleset's bypass
-# list, or this workflow's own push is blocked by the same rule it exists to work around.
+# If the default branch requires a pull request, this workflow's own push needs a deploy key,
+# since GitHub accepts no bypass for the automatic token. Step 4 of Igor's README has the commands:
+# https://github.com/adamstallard/igor#setting-up-a-lore-repository
 name: Reconcile merged lore
 
 on:
@@ -30,9 +31,16 @@ concurrency:
 jobs:
   reconcile:
     runs-on: ubuntu-latest
+    # The environment that holds the deploy key. Let it admit only the default branch. Otherwise
+    # anyone who can push a branch could add a workflow to that branch that uses the key, and so
+    # push to the default branch with no pull request.
+    environment: igor-reconcile
     steps:
       - name: Check out the lore store
         uses: actions/checkout@v4
+        with:
+          # Where this secret is not set, the push uses the automatic token.
+          ssh-key: ${{ secrets.IGOR_RECONCILE_KEY }}
 
       - name: Check out igor
         uses: actions/checkout@v4

@@ -97,9 +97,16 @@ whether from everyone with write access or only from administrators.
 
 #### Scenario: Direct pushes to the default branch are possible
 
-- **WHEN** the destination's default branch does not require a pull request before merging
+- **WHEN** the default branch neither requires a pull request before merging nor refuses every direct
+  push by a person
 - **THEN** it is reported as a finding
 - **AND** the finding states that an entry committed directly stays provisional and never fires
+
+#### Scenario: A branch closed to direct pushes needs no pull-request rule
+
+- **WHEN** no rule requires a pull request, and a ruleset that restricts updates to the default branch
+  lets no person push past it, even if it lets some people merge a pull request
+- **THEN** it is not a finding
 
 #### Scenario: Administrators can push past the pull-request rule
 
@@ -107,8 +114,9 @@ whether from everyone with write access or only from administrators.
   that rule, as with `enforce_admins` off in classic branch protection, or with the
   administrator, maintain or write role in a ruleset's bypass list, since a bypass for the maintain or
   write role also covers administrators
-- **AND** no other protection refuses administrators' pushes outright. A ruleset that restricts updates
-  to the branch does, if administrators may not bypass it
+- **AND** not everyone with write access can push past that rule, and administrators' pushes
+  are not refused by another protection, such as a ruleset that restricts updates to the branch and that
+  administrators may not bypass
 - **THEN** it is reported as a finding, which states that an administrator can push straight to the
   default branch
 - **AND** the report does not call the branch protected against direct pushes
@@ -127,10 +135,19 @@ whether from everyone with write access or only from administrators.
 #### Scenario: Another account can push past the pull-request rule
 
 - **WHEN** the default branch requires a pull request before merging, and a team, a person, a
-  deploy key, an App or a repository role that an organization defined itself may bypass that rule
+  deploy key or an App may bypass that rule
 - **THEN** the report names each of them beside the check, and that is not a finding
 - **AND** where the maintain role or the write role may bypass that rule, and another protection stops
   administrators' pushes, the report names that role too, and that is not a finding
+
+#### Scenario: A custom repository role can push past the pull-request rule
+
+- **WHEN** a repository role that an organization defined itself may bypass the pull-request rule, and
+  no other protection stops administrators' pushes
+- **THEN** whether administrators can push is reported as unchecked, naming that role, since whether its
+  bypass covers administrators is not known
+- **AND** it is a finding instead where administrators are known to get past every protection without
+  the custom role's bypass
 
 #### Scenario: A bypass that covers only pull requests
 
@@ -146,8 +163,9 @@ whether from everyone with write access or only from administrators.
   the branch is unprotected
 - **THEN** it is reported as a finding that gives GitHub's reason, and not as unchecked, since the
   answer about the branch shows that direct pushes are possible
-- **AND** its remedy is to make the repository public, or move its account to a plan that offers branch
-  protection, before requiring a pull request
+- **AND** its remedy is first to move the repository to a plan that offers branch protection, or else make
+  it public, and then to require a pull request. It says that a public repository shows all its lore to
+  everyone
 
 ### Requirement: Required approvals are checked against who could give them
 
@@ -175,8 +193,8 @@ owners but fewer than two with write access, because an owner's own change needs
 
 - **WHEN** the destination requires review from code owners
 - **AND** for some path under the destination the only code owner with write access is one person
-- **THEN** it is reported as a finding naming that path, since that person's own pull requests
-  touching it can never merge
+- **THEN** it is reported as a finding naming that path, which states that only a bypass of the rule can
+  merge that person's own pull requests touching that path
 
 #### Scenario: A path with no code owner who can approve
 
@@ -226,6 +244,25 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
 - **WHEN** a rule on the default branch blocks a direct push, only administrators or other repository
   roles may bypass it, and the workflow pushes as GitHub Actions
 - **THEN** it is reported as a finding, since the token of GitHub Actions holds no repository role
+
+#### Scenario: The workflow pushes with a deploy key
+
+- **WHEN** the workflow's checkout takes a deploy key from a secret of its job's environment, that
+  environment holds a secret of that name, and a rule on the default branch blocks a direct push
+- **THEN** the check passes where every protection that blocks the push is a ruleset with deploy keys on
+  its bypass list
+- **AND** the pass says that the command did not check whether the environment admits only the default
+  branch, as it must to keep the key from workflows on other branches
+
+#### Scenario: The workflow's push needs a deploy key
+
+- **WHEN** a rule on the default branch blocks the workflow's push
+- **THEN** it is reported as a finding, whose remedy names whichever of these steps are not done yet:
+  replace a workflow file that takes no deploy key with the one `igor init` writes, set the key in the environment's
+  secret, replace any classic protection that blocks the push with a ruleset, and put deploy keys on the
+  bypass list of each ruleset that blocks the push
+- **AND** a key kept in a repository or organization secret does not count as set, since workflows on any
+  branch could use it
 
 ### Requirement: The state branch is checked
 
@@ -397,7 +434,8 @@ file or an environment variable.
 
 #### Scenario: A remedy only a person can perform
 
-- **WHEN** the workflow's actor is not permitted to bypass the default branch's protection
+- **WHEN** the workflow pushes with a deploy key, and the default branch's ruleset has no deploy keys on its
+  bypass list
 - **THEN** the finding names the setting to change on the code host
 - **AND** states that it is the operator's to change, not the command's
 

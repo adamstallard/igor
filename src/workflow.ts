@@ -79,18 +79,36 @@ export function pushTrigger(text: string, branch: string): PushTrigger {
 const ACTIONS_TOKEN = /^\s*\$\{\{\s*(?:github\.token|secrets\.GITHUB_TOKEN)\s*\}\}\s*$/i
 const ITSELF = /^\s*\$\{\{\s*github\.repository\s*\}\}\s*$/
 
+const SECRET = /^\s*\$\{\{\s*secrets\.(\w+)\s*\}\}\s*$/
+
+/** A deploy key that a job takes from a secret of its environment. Where the secret is not set, the job pushes as GitHub Actions. */
+export interface DeployKey {
+  environment: string
+  secret: string
+}
+
 /**
- * Whether the workflow of `repo` pushes to it with a credential other than Actions' token. A later
- * `git push` uses the credential that the checkout step was given, so that step is what this reads.
+ * The credential that the workflow of `repo` pushes to `repo` with. A later `git push` uses the credential that the
+ * checkout step was given, so that step is what this reads.
  */
-export function pushesWithAnotherCredential(text: string, repo: string): boolean {
+export function pushCredential(text: string, repo: string): 'GitHub Actions' | DeployKey | 'an unknown credential' {
   const workflow: unknown = parse(text)
   const jobs = isRecord(workflow) && isRecord(workflow['jobs']) ? Object.values(workflow['jobs']) : []
-  const steps = jobs.flatMap((job) => (isRecord(job) && Array.isArray(job['steps']) ? job['steps'] : []))
-  return steps.some((step: unknown) => {
-    if (!isRecord(step) || !String(step['uses'] ?? '').startsWith('actions/checkout@') || !isRecord(step['with'])) return false
-    const { repository, token, 'ssh-key': key } = step['with']
-    const other = repository !== undefined && !ITSELF.test(String(repository)) && String(repository).toLowerCase() !== repo.toLowerCase()
-    return !other && (key !== undefined || (token !== undefined && !ACTIONS_TOKEN.test(String(token))))
+  const found = jobs.filter(isRecord).flatMap((job) => {
+    const named = isRecord(job['environment']) ? job['environment']['name'] : job['environment']
+    return (Array.isArray(job['steps']) ? job['steps'] : []).map((step: unknown) => stepCredential(step, named, repo))
   })
+  return found.find((each) => each === 'an unknown credential') ?? found.find((each) => each !== undefined) ?? 'GitHub Actions'
+}
+
+function stepCredential(step: unknown, environment: unknown, repo: string): DeployKey | 'an unknown credential' | undefined {
+  if (!isRecord(step) || !String(step['uses'] ?? '').startsWith('actions/checkout@') || !isRecord(step['with'])) return undefined
+  const { repository, token, 'ssh-key': key } = step['with']
+  if (repository !== undefined && !ITSELF.test(String(repository)) && String(repository).toLowerCase() !== repo.toLowerCase()) return undefined
+  if (token !== undefined && !ACTIONS_TOKEN.test(String(token))) return 'an unknown credential'
+  if (key === undefined) return undefined
+  const secret = SECRET.exec(String(key))?.[1]
+  // An expression in the environment's name is not evaluated here.
+  if (secret === undefined || typeof environment !== 'string' || environment.includes('${{')) return 'an unknown credential'
+  return { environment, secret }
 }

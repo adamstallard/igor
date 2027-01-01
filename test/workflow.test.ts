@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { pushesWithAnotherCredential, pushTrigger } from '../src/workflow.js'
+import { parse } from 'yaml'
+import { pushCredential, pushTrigger } from '../src/workflow.js'
 
 const on = (trigger: string) => `name: x\non: ${trigger}\njobs: {}\n`
 const TEMPLATE = readFileSync(join(import.meta.dirname, '..', 'templates', 'reconcile-on-merge.yml'), 'utf8')
@@ -54,15 +55,41 @@ describe('whether a push to a branch starts a workflow', () => {
 
 describe('what a workflow pushes with', () => {
   const checkout = (given: string) => `jobs: {a: {steps: [{uses: actions/checkout@v4, with: ${given}}]}}`
-  const pushes = (workflow: string) => pushesWithAnotherCredential(workflow, 'acme/lore')
+  const pushes = (workflow: string) => pushCredential(workflow, 'acme/lore')
+  const keyed = (environment: string, key: string) => `jobs: {a: {${environment} steps: [{uses: actions/checkout@v4, with: {ssh-key: "${key}"}}]}}`
+
   it("is Actions' own token unless the checkout of its own repository names another", () => {
-    expect(pushes(TEMPLATE)).toBe(false)
-    expect(pushes(checkout('{token: "${{ secrets.GITHUB_TOKEN }}"}'))).toBe(false)
-    expect(pushes(checkout('{repository: a/b, token: "${{ secrets.PAT }}"}'))).toBe(false)
-    expect(pushes(checkout('{token: "${{ secrets.PAT }}"}'))).toBe(true)
-    expect(pushes(checkout('{token: "${{ secrets.PAT || secrets.GITHUB_TOKEN }}"}'))).toBe(true)
-    expect(pushes(checkout('{repository: "${{ github.repository }}", token: "${{ secrets.PAT }}"}'))).toBe(true)
-    expect(pushes(checkout('{repository: acme/lore, token: "${{ secrets.PAT }}"}'))).toBe(true)
-    expect(pushes(checkout('{ssh-key: "${{ secrets.KEY }}"}'))).toBe(true)
+    expect(pushes('jobs: {}')).toBe('GitHub Actions')
+    expect(pushes(checkout('{token: "${{ secrets.GITHUB_TOKEN }}"}'))).toBe('GitHub Actions')
+    expect(pushes(checkout('{repository: a/b, token: "${{ secrets.PAT }}"}'))).toBe('GitHub Actions')
+    for (const given of [
+      '{token: "${{ secrets.PAT }}"}',
+      '{token: "${{ secrets.PAT || secrets.GITHUB_TOKEN }}"}',
+      '{repository: "${{ github.repository }}", token: "${{ secrets.PAT }}"}',
+      '{repository: acme/lore, token: "${{ secrets.PAT }}"}',
+    ]) {
+      expect(pushes(checkout(given))).toBe('an unknown credential')
+    }
+  })
+
+  // @scenario lore-store: A key is set
+  it("is a deploy key where the checkout takes one from a secret of the job's environment", () => {
+    expect(pushes(TEMPLATE)).toEqual({ environment: 'igor-reconcile', secret: 'IGOR_RECONCILE_KEY' })
+    expect(pushes(keyed('environment: {name: e},', '${{ secrets.KEY }}'))).toEqual({ environment: 'e', secret: 'KEY' })
+    for (const workflow of [
+      keyed('', '${{ secrets.KEY }}'),
+      keyed('environment: e,', '${{ vars.KEY }}'),
+      keyed('environment: "${{ vars.E }}",', '${{ secrets.KEY }}'),
+    ]) {
+      expect(pushes(workflow)).toBe('an unknown credential')
+    }
+  })
+
+  // @scenario lore-store: No key is set
+  it("is Actions' own token in the workflow that init writes, where its secret is empty", () => {
+    const { permissions, jobs } = parse(TEMPLATE) as { permissions: { contents: string }; jobs: { reconcile: { steps: { with?: object }[] } } }
+    expect(permissions.contents).toBe('write')
+    // With an empty `ssh-key`, checkout uses its `token`, which is the automatic token unless the step sets another.
+    expect(Object.keys(jobs.reconcile.steps[0]!.with ?? {})).toEqual(['ssh-key'])
   })
 })

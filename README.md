@@ -160,9 +160,45 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    place. It also tells you whether administrators can bypass it, since an administrator who can
    may still commit an entry straight to `main`.
 
-4. **Add the GitHub Actions actor to the ruleset's bypass list**, if the default branch is
-   protected — or the reconciliation workflow's own push is blocked by the same rule it exists
-   to work around. Step 5 tells you whether the workflow can push.
+4. **Give the reconciliation workflow a deploy key.** The workflow pushes what it promotes straight to
+   `main`, which step 3's rule refuses. GitHub does not accept GitHub Actions on a ruleset's bypass
+   list, in an organization's repository or a personal one. It does accept deploy keys, so the
+   workflow pushes with one.
+
+   Run this in a clone of the lore repository, as somebody who administers it. `gh` fills in
+   `{owner}` and `{repo}` itself. If your default branch is
+   not `main`, put its name in place of `main` in `name=main`, and in the workflow file step 2 wrote.
+
+   ```sh
+   key=$(mktemp -d)/igor-reconcile
+   ssh-keygen -q -t ed25519 -N '' -C igor-reconcile -f "$key"
+   gh repo deploy-key add "$key.pub" --title igor-reconcile --allow-write
+   gh api -X PUT repos/{owner}/{repo}/environments/igor-reconcile \
+     -F 'deployment_branch_policy[protected_branches]=false' \
+     -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/{owner}/{repo}/environments/igor-reconcile/deployment-branch-policies \
+     -f name=main -f type=branch
+   gh secret set IGOR_RECONCILE_KEY --env igor-reconcile < "$key"
+   rm "$key" "$key.pub"
+   ```
+
+   Then add **Deploy keys**, and nobody else, to the bypass list of the ruleset that requires the
+   pull request. If step 3 left you with a classic branch protection rule, replace it with a
+   ruleset: whether a classic rule lets a deploy key past has not been tested.
+
+   **Don't skip the environment.** It gives the key only to workflows that run on `main`. With the key
+   in an ordinary repository secret, anyone who can push a branch could add a workflow to that branch
+   that uses the key to push to `main` with no pull request. `igor doctor` does not check which
+   branches the environment admits. The bypass covers every deploy key that can write to the
+   repository, since GitHub cannot limit it to one, so give no other deploy key write access.
+
+   **Anyone who controls the code this workflow runs can use the key.** It runs the `main` branch of
+   Igor and the npm packages that branch names, and both can read the key while the job runs. The key
+   does not expire, unlike the token GitHub gives each workflow run. If it may have leaked, delete it in the repository's
+   settings, under **Deploy keys**.
+
+   A push with the key starts the workflow once more, unlike a push with that token. That
+   second run finds nothing to reconcile and stops.
 
 5. **Run `igor doctor`**, which checks the setup these steps made and changes nothing.
 
