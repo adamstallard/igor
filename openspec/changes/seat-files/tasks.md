@@ -74,10 +74,9 @@ contradicts it, and then `design.md` records the measurement.
       stale process does not reopen a malformed file's condition* applies to it. Tests: the scenarios of *A malformed seat file takes only its own seat out*, of
       *A stale process does not reopen a malformed file's condition* and of *Removing a broken seat file clears its condition*, except the one on
       `seat:<id>:decrypt`, which task 3.9 tests
-- [ ] 2.2b A refusal hides a token pasted anywhere in the file and escapes control characters, per *A refusal
-      prints no Claude token and no control character from a seat file*. Built in `src/printable.ts`, with a
-      test of its control characters. Open: a test that checks *A token pasted as a role is not printed* in the output of
-      `igor budget`
+- [x] 2.2b A refusal hides a token pasted anywhere in the file and escapes control characters, per *A refusal
+      prints no Claude token and no control character from a seat file*. Built in `src/printable.ts`. Tests:
+      both scenarios of that requirement. The one for the pasted token reads what `igor budget` prints
 - [x] 2.3 `src/config.ts`: `budget` leaves `CONFIG_KEYS`. `seatKey` joins `CONFIG_KEYS`: a string
       path, resolved against the config file's directory. A `seatKey` that resolves inside the
       lore checkout is refused at load, worded so:
@@ -176,15 +175,15 @@ contradicts it, and then `design.md` records the measurement.
       from the last read of the seat files, per the `task-execution` delta. Test: with the key
       file made unreadable after start, a worker on a seat decrypted at start still gets its
       token, and no decryption runs at spawn. The file and command cases and their tests go
-- [ ] 3.7a A decrypted token is held in memory only and reaches a worker only through its
+- [x] 3.7a A decrypted token is held in memory only and reaches a worker only through its
       environment (*A decrypted seat token never touches the server's disk*). Test: a run with a
       seat whose token is a known test value, then a search of every log, transcript, handoff,
       condition report and file on the state branch that the run wrote, and of the argument
       lists of processes Igor started, finds the value nowhere; a forced spawn failure and a
-      forced crash print the seat's id and not the value. The tests cover a worker that exits with an error, a
-      probe that throws, and triage with `claude` missing. Open: a test in which the worker's own spawn fails, and
-      one in which the Igor process crashes
-- [ ] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
+      forced crash print the seat's id and not the value. The tests force these failures: a worker that cannot be
+      started, one that exits with an error, triage with `claude` missing, a probe that throws, and a crash
+      of the Igor process
+- [x] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
       `IGOR_RUN_TOKEN`'s value and whose id is `_run-` and that token's hash, the one 3.5 takes, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
       needs to list the role. At start Igor prints, worded so:
 
@@ -203,9 +202,8 @@ contradicts it, and then `design.md` records the measurement.
 
       Tests: the scenarios of *`igor run` spends its own token as an implicit local seat*, *The
       implicit seat of `igor run` has an id for each token* and
-      *A lent seat is decrypted only where the worker has a user of its own*. Its scenario *A worker of
-      `igor serve` cannot read the server's key* is task 8.4's. Open: no test checks that `igor run`
-      prints "igor run spends the token in IGOR_RUN_TOKEN", as *A run spends its own token* requires
+      *A lent seat is decrypted only where the worker has a user of its own*. The last one's scenario *A worker of
+      `igor serve` cannot read the server's key* is tested under task 8.4 instead.
 - [x] 3.8a Where the configuration names a `seatKey` and `igor run` can read the file at that
       path, `igor run` refuses to start before any model call (proposal, decision 65), worded so:
 

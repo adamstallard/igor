@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { generateX25519Identity } from 'age-encryption'
@@ -296,6 +297,46 @@ describe('a decrypted token stays in memory and in the worker\'s environment', (
     const unstarted = written(await cycle(w))
     expect(unstarted).toContain('ENOENT')
     expect(unstarted).not.toContain(TOKEN)
+  })
+
+  // @scenario seat-budget: A failure that names a seat does not print its token
+  it('is in no message of a worker that could not be started', async () => {
+    put('bob.yaml', await lent('bob'))
+    // The fake `claude` deletes itself once it has answered triage, so Igor cannot start the worker.
+    writeFileSync(join(bin, 'claude'), readFileSync(join(bin, 'claude'), 'utf8') + `case "$*" in *'/usage'*|'auth status') ;; *) rm '${bin}/claude' ;; esac\n`)
+    vi.stubEnv('PATH', `${bin}:/usr/bin:/bin`)
+    const unstarted = written(await cycle(await wired()))
+    expect(spends()).toEqual([['triage', TOKEN]])
+    expect(unstarted).toContain('ENOENT')
+    expect(unstarted).toContain('bob')
+    expect(unstarted).not.toContain(TOKEN)
+  })
+
+  // @scenario seat-budget: A failure that names a seat does not print its token
+  it('is not in what Node prints when Igor itself crashes holding the seat', async () => {
+    put('bob.yaml', await lent('bob'))
+    const src = join(import.meta.dirname, '..', 'src')
+    const script = join(tempDir('igor-crash-'), 'crash.ts')
+    // Node prints an uncaught error's own properties, so a token that could be seen on a seat would be
+    // printed here.
+    writeFileSync(script, `
+      import { resolveConfig } from '${src}/config.ts'
+      import { resolveToken } from '${src}/budget.ts'
+      import { CONDITION_DEFAULTS } from '${src}/conditions.ts'
+      import { seatReader } from '${src}/lore-read.ts'
+      const config = resolveConfig({ destination: '.', seatKey: '${key}' }, '${dir}')
+      const log = { rows: async () => [], append: async () => {}, settings: CONDITION_DEFAULTS, role: 'web', now: Date.now }
+      const reader = seatReader(config, true, log, () => {})
+      reader.read().then(() => {
+        const { seats } = reader.budget()
+        if (!resolveToken(seats[0]!).startsWith('sk-ant-')) process.exit(0)
+        setImmediate(() => { throw Object.assign(new Error('forced'), { seats }) })
+      })
+    `)
+    const { status, stdout, stderr } = spawnSync(join(src, '..', 'node_modules', '.bin', 'tsx'), [script], { encoding: 'utf8' })
+    expect(status).toBe(1)
+    expect(stderr).toMatch(/forced[\s\S]*id: 'bob'/)
+    expect(`${stdout}${stderr}`).not.toContain(TOKEN)
   })
 })
 
