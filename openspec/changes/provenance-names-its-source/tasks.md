@@ -1,54 +1,42 @@
-## 1. The field
+Each test carries an `@scenario` tag naming the scenario it checks, as the `spec-trace` skill says.
 
-- [ ] 1.1 `ProvenanceItem` carries an optional `source`, and `validateProvenance` requires it
-      wherever `url` is present, naming `source` in the failure
-- [ ] 1.2 Reject a `source` that is not `<host>:<identifier>` — a bare `owner/name` is the same
-      guess the url was
-- [ ] 1.3 Reject an item carrying a `visibility` field, the way `DERIVED_FIELDS` rejects a
-      stored `support` and for the same reason: right when written, wrong whenever the source
-      changes, and read at publication rather than at mining. One named field, not a category —
-      rejecting every unrecognized key is a separate proposal
-- [ ] 1.4 An item with neither `url` nor `source` stays valid and is not reported as anything
-- [ ] 1.5 `create` takes `--source` alongside `--url`, paired positionally per `--author` the
-      way `--url` and `--at` already are, and refuses a partial pairing rather than attaching
-      one author's source to another
+## 1. The lore repository
 
-## 2. The guard
+- [ ] 1.1 Before this change's code is deployed to any running Igor, add `source: github:adamstallard/igor` to each
+      of the 11 provenance items that have a `url`, in 7 of the 8 entries of `adamstallard/igor-lore`.
+      Edit them by hand and land them by pull request. Code without this change accepts the new
+      field. With this change, an entry holding an item with a `url` and no
+      `source` is invalid, and `loreFor` in `src/wiring.ts`
+      leaves an invalid entry out of a worker's lore without reporting it
 
-- [ ] 2.1 `checkProvenanceVisibility` reads `source`; `repoOf` and the regex go
-- [ ] 2.2 Classify each citing item as known-public, known-private, or undeterminable, and
-      refuse the last two — naming every offender in one refusal rather than the first
-- [ ] 2.3 Distinguish the two undeterminable cases in the message: a host with no visibility
-      check, and a repository that could not be read. Say *could not read*, not *is private*: a
-      404 is indistinguishable from a repository that does not exist
-- [ ] 2.4 Catch the `GhError` `isPublic` raises so an unreachable repository is a refusal rather
-      than a stack trace out of `propose`
-- [ ] 2.5 Skip an item with no citation without counting it as an unknown
-- [ ] 2.6 One visibility call per distinct source, not per item
+## 2. The field
 
-## 3. Declaring a source
+- [ ] 2.1 `ProvenanceItem` in `src/entry.ts` gains an optional `source`, and `validateProvenance`
+      requires it wherever `url` is present. Tests for *A provenance item with a url names its source*
+- [ ] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
+      identifier*
+- [ ] 2.3 `validateProvenance` rejects an item's `visibility` field, and only that field: other
+      unknown keys stay accepted. Test for *Stored visibility rejected*
+- [ ] 2.4 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for
+      *`create` pairs each source with an author* and *A source is recorded, never read back from a
+      url*
 
-- [ ] 3.1 A config key declaring sources whose visibility Igor cannot or need not query, added
-      to `CONFIG_KEYS` so a misspelling is refused by name rather than turning the declaration
-      off — the failure `lore-store` already warns about for `publicStore`
-- [ ] 3.2 A declared source is resolved without a network call, and the declaration is what
-      makes refusal a policy rather than a wall
+## 3. The check
 
-## 4. Tests
+- [ ] 3.1 `checkProvenanceVisibility` in `src/propose.ts` reads `source`; remove `repoOf`. Ask GitHub
+      once per distinct source. Count a repository as public only where its `visibility` is `public`.
+      Tests for *A public destination refuses privately-sourced entries* and *The visibility check
+      reads each item's source*
+- [ ] 3.2 Catch the `GhError` a failed read raises, and report that source with the others. Tests for
+      *A refusal says why a source's visibility is unknown*
+- [ ] 3.3 Add `publicSources` to `CONFIG_KEYS` and `Config` in `src/config.ts`. Tests for
+      *Configuration may declare a source public*
 
-- [ ] 4.1 A GitLab source into a public destination refuses, naming it — the case that is
-      silently permitted today
-- [ ] 4.2 An unreadable GitHub source refuses with a message, not a `GhError`
-- [ ] 4.3 A hand-authored candidate is proposed into a public destination
-- [ ] 4.4 A declared source is proposed with no call made for it
-- [ ] 4.5 A private destination accepts all of the above unchanged
-- [ ] 4.6 An entry whose item has a `url` and no `source` fails validation naming the field
+## 4. Documentation
 
-## 5. The store and the record
-
-- [ ] 5.1 Add `source: github:adamstallard/igor` to the seven mined entries in the live store by
-      hand; the hand-authored eighth is untouched. No migration mechanism
-- [ ] 5.2 `docs/architecture.md`: record that source is stored and visibility is resolved, with
-      the staleness direction that decided it, beside the existing note on derived fields
-- [ ] 5.3 Update the sample frontmatter in `lore-from-reviews`'s design where it shows a url
-      with no source — or file it against that change if it has not landed
+- [ ] 4.1 `docs/architecture.md` §3.1: a provenance item with a `url` carries a `source`, and a
+      source's visibility is looked up when an entry is proposed, never stored
+- [ ] 4.2 `README.md`: what the check refuses for a public lore repository, and `--source` on
+      `create`
+- [ ] 4.3 `igor.config.example.yaml`: `publicSources`, commented out, with when to use it. `igor init` copies this file
+      into a new lore repository, so a live example would declare a source public there

@@ -2,33 +2,10 @@
 
 ### Requirement: A public destination refuses privately-sourced entries
 
-Where the destination repository is public, proposing SHALL refuse candidates whose provenance
-cites a private repository. The destination's visibility MAY be declared in configuration so
-the check does not require a network call.
-
-The check SHALL read each provenance item's `source` and MUST NOT reconstruct one from its
-`url`. Every citing item therefore resolves to one of three states, and proposing SHALL act on
-all three:
-
-- **Known public.** Proposed.
-- **Known private.** Refused, naming the source.
-- **Undeterminable** — a source of a kind Igor cannot ask about, or one it can ask about and
-  could not read. Refused, naming the source and saying which of the two it was.
-
-Refusing what cannot be established is the substance of this. A guard that lets an item through
-because it learned nothing about it reports success for the one case it exists to catch, and
-reports it in silence. The two undeterminable cases are distinguished in the refusal because
-their remedies are different: a kind Igor cannot query is a declaration to make, and a
-repository it could not read is a credential to fix — or a private repository it cannot see
-well enough to say so, which is the same refusal for a better reason.
-
-Configuration MAY declare a source public, which makes it known rather than undeterminable.
-Without a way to say so, refusal is a wall in front of anyone mining where Igor cannot query
-rather than a policy they can answer.
-
-An item carrying no citation — no `url` and no `source` — is authorship rather than derivation,
-and SHALL NOT be checked. It brought nothing in from anywhere, so nothing private reaches a
-public store through it.
+Where the destination repository is public, proposing SHALL refuse candidates whose provenance cites
+a source that is private, or one whose visibility Igor cannot establish. Where even one candidate
+cites such a source, proposing SHALL open no pull request, and SHALL name every such source. The destination's visibility MAY be declared in configuration so the check does not
+require a network call.
 
 #### Scenario: Private provenance into a public store
 
@@ -39,29 +16,81 @@ public store through it.
 
 - **WHEN** the destination is private
 - **THEN** provenance from private repositories is accepted
+- **AND** so is provenance from a source whose visibility Igor cannot establish
 
-#### Scenario: A source Igor cannot ask about
+#### Scenario: Only public sources are proposed
 
-- **WHEN** the destination is public and a candidate cites a source that is not a repository
-  Igor can query — a GitLab host, an issue tracker
-- **THEN** proposing refuses, naming the source and stating that its visibility could not be
-  established
-- **AND** it is not proposed on the grounds that nothing was found against it
+- **WHEN** the destination is public, and every source a candidate cites is a GitHub repository that
+  GitHub reports as public
+- **THEN** the candidate is proposed
 
-#### Scenario: A source that could not be read
+#### Scenario: An internal repository is not public
 
-- **WHEN** the destination is public and a candidate cites a GitHub repository the credential
-  cannot reach
-- **THEN** proposing refuses, naming the repository and saying it could not be read
-- **AND** it does not report the repository as private, which is not what was observed
+- **WHEN** the destination is public and a candidate cites a repository that GitHub reports as
+  `internal`
+- **THEN** proposing refuses and names that repository
+
+#### Scenario: One refusal names every offending source
+
+- **WHEN** the destination is public, one candidate cites the private `github:acme/api`, and another
+  cites `gitlab:acme/web`
+- **THEN** proposing refuses once, names both sources, and opens no pull request
+
+## ADDED Requirements
+
+### Requirement: The visibility check reads each item's source
+
+The check that *A public destination refuses privately-sourced entries* requires SHALL learn where an
+item came from only from its `source`, never from its `url`. The check SHALL NOT refuse a candidate
+because of an item with no `source`. Validation has already rejected any such item that has a `url`,
+so the item records only who wrote the entry.
+
+#### Scenario: A source is checked whatever the link says
+
+- **WHEN** the destination is public, and a candidate's provenance item has the private
+  `github:acme/api` as its `source` and a `url` in a public repository, or no `url`
+- **THEN** proposing refuses and names `github:acme/api`
 
 #### Scenario: A hand-authored candidate into a public store
 
 - **WHEN** the destination is public and a candidate's only provenance is an authorship item of
   `{author, at}`
-- **THEN** it is proposed, nothing about it citing a source whose visibility is at issue
+- **THEN** the candidate is proposed
+
+### Requirement: A refusal says why a source's visibility is unknown
+
+For a source whose visibility Igor cannot establish, the refusal SHALL say which of two reasons
+applies: Igor has no way to check that host, or Igor could not read that repository. The reasons are
+kept apart because an operator fixes the first by declaring the source public, and the second
+usually by fixing the credential. The refusal MUST NOT call a repository Igor could not read private.
+
+#### Scenario: A source Igor cannot ask about
+
+- **WHEN** the destination is public and a candidate cites `gitlab:acme/web` or `jira:ACME`, which
+  configuration does not declare public
+- **THEN** proposing refuses, names the source, and says that Igor cannot check that host
+
+#### Scenario: A source that could not be read
+
+- **WHEN** the destination is public and a candidate cites a GitHub repository the credential
+  cannot reach
+- **THEN** proposing refuses, names the repository, and says it could not be read
+- **AND** it does not say that the repository is private
+
+### Requirement: Configuration may declare a source public
+
+Configuration MAY declare any source public by listing it in `publicSources`, in the same
+`<host>:<identifier>` form a provenance item's `source` has. The visibility check SHALL count a listed source as public and make no network
+call for it. A listed source SHALL match only a `source` equal to it.
 
 #### Scenario: A source declared in configuration
 
-- **WHEN** the destination is public and configuration declares a candidate's source public
+- **WHEN** the destination is public, and a candidate's only source is `jira:ACME`, which
+  `publicSources` lists
 - **THEN** the candidate is proposed without a network call for that source
+
+#### Scenario: Declaring one source declares no other
+
+- **WHEN** the destination is public, `publicSources` lists `jira:ACME`, and a candidate cites
+  `jira:PAYROLL`
+- **THEN** proposing refuses and names `jira:PAYROLL`
