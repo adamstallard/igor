@@ -456,6 +456,7 @@ const rotting = (n: number, over: Partial<InFlight> = {}): Candidate => ({
     ref: `#${n}1`,
     url: `https://example.test/${n}1`,
     draft: true,
+    createdAt: '2026-12-01T00:00:00Z',
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: `igor/triage/${n}-issue`,

@@ -30,6 +30,7 @@ const pr = (over: Record<string, unknown> = {}) => ({
   url: 'https://github.com/o/r/pull/99',
   state: 'OPEN' as const,
   isDraft: false,
+  createdAt: '2026-12-01T00:00:00Z',
   mergeable: 'MERGEABLE' as const,
   headRefName: 'igor/fixer/42-a-bug',
   baseRefName: 'main',
@@ -78,6 +79,7 @@ describe('work in flight', () => {
       ref: '#99',
       url: 'https://github.com/o/r/pull/99',
       draft: false,
+      createdAt: '2026-12-01T00:00:00Z',
       author: 'igor-bot',
       mergeable: 'clean',
       branch: 'igor/fixer/42-a-bug',
@@ -274,6 +276,16 @@ describe('reading what was said', () => {
     expect(commentsFrom([comment()], {})).toStrictEqual([
       { author: 'alice', at: '2026-09-12T00:00:00Z', body: 'looks good', accounts: {} },
     ])
+  })
+
+  it('carries the link, and whether a bot account posted it', () => {
+    const [bot, person] = commentsFrom([
+      comment({ user: { login: 'igor-backend[bot]', type: 'Bot' }, html_url: 'https://github.com/o/r/issues/7#issuecomment-1' }),
+      comment({ user: { login: 'maya', type: 'User' }, html_url: 'https://github.com/o/r/issues/7#issuecomment-2' }),
+    ], {})
+    expect(bot).toMatchObject({ link: 'https://github.com/o/r/issues/7#issuecomment-1', bot: true })
+    expect(person!.link).toBe('https://github.com/o/r/issues/7#issuecomment-2')
+    expect(person!.bot).toBeUndefined()
   })
 
   it('names a deleted author as nobody rather than undefined', () => {

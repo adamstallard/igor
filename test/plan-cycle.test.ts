@@ -79,10 +79,25 @@ const triage: typeof triageBatch = async (cs: readonly Candidate[]) => ({
 })
 
 describe('a cycle that could not read the tracker', () => {
+  // @scenario item-comments: The read before triage fails
+  it('asks the model about none of the items it could not read', async () => {
+    stored.clear()
+    const asked: string[] = []
+    const watch: typeof triageBatch = async (cs) => {
+      asked.push(...cs.map((c) => c.native))
+      return triage(cs, '', '')
+    }
+    await planCycle(deps([candidate(7, 40), candidate(8, 20)], (c) => c.native === '8'), role(), {
+      now: NOW, identity: 'igor-bot', triage: watch,
+    })
+    expect(asked).toEqual(['7'])
+  })
+
+  // The items were dropped unexamined. Moving the watermark past them would turn one outage into
+  // their silent removal from the pool: nothing touches the item, so nothing ever makes it fresh
+  // again.
+  // @scenario item-comments: An unchanged item is considered again
   it('brings back every item it could not read', async () => {
-    // The items were dropped unexamined. Moving the watermark past them would turn one
-    // outage into their silent removal from the pool: nothing touches the item, so nothing
-    // ever makes it fresh again.
     stored.clear()
     const items = [candidate(7, 40), candidate(8, 20), candidate(9, 5)]
 
@@ -135,31 +150,54 @@ describe('one comment fetch per candidate', () => {
   /** Filters on `since` the way a tracker does, so the window each read asks for is the one under test. */
   function watching(items: Candidate[], spoken: Record<string, { author: string; at: string; body: string }[]> = {}) {
     const reads: { id: string; since: string }[] = []
+    const names: (string | undefined)[] = []
     const tracker = {
       name: 'github',
       holder: 'igor:triage',
       holderField: { holds: 'list', distinctFromAssignee: true },
       directed: async () => [],
       search: async () => items,
-      commentsSince: async (c: Candidate, since: string) => {
+      commentsSince: async (c: Candidate, since: string, namesFrom?: string) => {
         reads.push({ id: c.id, since })
+        names.push(namesFrom)
         return (spoken[c.id] ?? []).filter((m) => Date.parse(m.at) >= Date.parse(since))
       },
     } as unknown as Tracker
-    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, reads }
+    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, reads, names }
   }
+
+  it('reads an item from its creation, once, and resolves names only over the stop window', async () => {
+    stored.clear()
+    const c = { ...candidate(7, 40), createdAt: ago(90 * 24 * 60) }
+    const { d, reads, names } = watching([c])
+    await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
+    expect(reads).toEqual([{ id: c.id, since: c.createdAt }])
+    expect(names).toEqual([ago(60)])
+  })
+
+  it('reads a catch-up over the stop window only, since triage never judges it', async () => {
+    stored.clear()
+    const inFlight: InFlight = {
+      kind: 'pull-request', ref: '#9', url: 'u', draft: true, createdAt: ago(60 * 24 * 60), author: 'igor-bot', mergeable: 'conflicting', branch: 'b', base: 'main',
+    }
+    const c = { ...candidate(7, 40), createdAt: ago(90 * 24 * 60), inFlight }
+    const { d, reads } = watching([c])
+    const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
+    expect(report.toCatchUp).toHaveLength(1)
+    expect(reads).toEqual([{ id: c.id, since: ago(60) }])
+  })
 
   it('reads an item that is both awake and deferred once', async () => {
     // The stop gate and the deferral gate ask different questions of the same comments.
     stored.clear()
-    const c = candidate(7, 40)
+    const c = { ...candidate(7, 40), createdAt: ago(3 * 24 * 60) }
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 3 * 24 * 60 * 60000))
     const { d, reads } = watching([c])
 
     const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
     expect(report.skippedDeferred).toBe(1)
     expect(reads).toHaveLength(1)
-    // At the deferral, which is older than the cooldown window, not at both in turn.
+    // From the item's creation, which is older than the cooldown window: one read serves both.
     expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
   })
 
@@ -167,7 +205,7 @@ describe('one comment fetch per candidate', () => {
     // The windows do not contain each other. Reading the deferral over the cooldown window
     // would hide the answer, and the Igor would ignore an answered question for good.
     stored.clear()
-    const c = candidate(7, 40)
+    const c = { ...candidate(7, 40), createdAt: ago(5 * 24 * 60) }
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 5 * 24 * 60 * 60000))
     const { d, reads } = watching([c], { 'github:o/r#7': [said('alice', 3 * 24 * 60, 'here is the repro')] })
 
@@ -315,7 +353,7 @@ describe('an item nobody examined holds the mark below it', () => {
 
   it('lets the mark past a deferred item, which an answer lifts by itself', async () => {
     // A deferral is lifted by a reply or an edit, and both move `updatedAt`. Holding the mark
-    // for one would re-triage everything newer for as long as thirty days.
+    // below a deferred item would re-triage everything newer until something answers that item.
     stored.clear()
     const quiet = candidate(7, 50)
     stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, quiet, 'could not reproduce', NOW - 50 * 60000))
@@ -875,6 +913,7 @@ const withArtifact = (n: number, minutes: number, over: Partial<InFlight> = {}):
     ref: `#${n + 100}`,
     url: `https://github.com/o/r/pull/${n + 100}`,
     draft: true,
+    createdAt: ago(60 * 24 * 60),
     author: 'igor-bot',
     mergeable: 'conflicting',
     branch: `igor/triage/${n}-a-bug`,

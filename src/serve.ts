@@ -3,7 +3,7 @@ import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
-import { noteHandoff, shouldDefer } from './deferred.js'
+import { deferralOf, noteHandoff, shouldDefer } from './deferred.js'
 import type { Role } from './role.js'
 import { waitingNotice } from './claiming.js'
 
@@ -179,12 +179,13 @@ export async function serve(
           ...options,
           budget: gate,
           claim: { ...options.claim, since: report.readAt },
+          deferral: () => deferralOf(deps.destination, candidate),
         })
         if (probes.length > 0 && run.execution === undefined) await options.probe?.(probes, 'void', candidate.id)
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
@@ -237,6 +238,8 @@ export async function serve(
             directed === true
               ? { ...options.claim, directed: true, since: handedOverAt ?? report.readAt }
               : { ...options.claim, since: report.readAt },
+          ...(handedOverAt === undefined ? {} : { handedOverAt }),
+          deferral: () => deferralOf(deps.destination, candidate),
         })
         summary.worked += 1
         if (passesMark(run)) taken.add(candidate.id)
@@ -247,7 +250,7 @@ export async function serve(
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, run.handoffLink).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break

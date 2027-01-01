@@ -130,14 +130,14 @@ describe('pruning', () => {
     { fingerprint: 'f', at: new Date(NOW - daysAgo * DAY).toISOString(), reason: 'x' },
   ]
 
-  it('drops entries past thirty days, so a quiet Igor’s record shrinks', () => {
-    const state = { ...NO_DEFERRALS, items: Object.fromEntries([aged('a', 5), aged('b', 31)]) }
-    expect(Object.keys(prune(state, NOW).items)).toEqual(['a'])
+  it('drops no entry for its age, since time passing answers nothing', () => {
+    const items = Object.fromEntries([aged('a', 5), aged('b', 1000)])
+    expect(prune({ items }).items).toEqual(items)
   })
 
   it('caps the record and keeps the newest', () => {
-    const items = Object.fromEntries(Array.from({ length: 520 }, (_, i) => aged(`i${i}`, i / 100)))
-    const kept = Object.keys(prune({ ...NO_DEFERRALS, items }, NOW).items)
+    const items = Object.fromEntries(Array.from({ length: 520 }, (_, i) => aged(`i${i}`, i / 100)).reverse())
+    const kept = Object.keys(prune({ items }).items)
     expect(kept).toHaveLength(500)
     expect(kept).toContain('i0')
     expect(kept).not.toContain('i519')

@@ -69,6 +69,15 @@ describe('the GitHub label claim', () => {
     expect(gh.calls.some((c) => c.includes('/events'))).toBe(false)
   })
 
+  it('asks who a name is only for comments from the moment the caller looks for a stop', async () => {
+    const THREAD = 'GET repos/o/r/issues/7/comments?since=2026-09-01T00%3A00%3A00Z&per_page=100'
+    const said = (at: string, name: string) => ({ body: `stop @${name}`, user: { login: 'maya', type: 'User' }, created_at: at })
+    gh.answers.set(THREAD, () => [said('2026-09-02T00:00:00Z', 'old'), said('2026-10-01T00:00:00Z', 'first'), said('2026-10-02T00:00:00Z', 'new'), said('', 'undated')])
+    const read = await tracker().commentsSince(item, '2026-09-01T00:00:00Z', '2026-10-01T00:00:00Z')
+    expect(read).toHaveLength(4)
+    expect(gh.calls).toEqual([THREAD, 'GET users/first%5Bbot%5D', 'GET users/new%5Bbot%5D', 'GET users/undated%5Bbot%5D'])
+  })
+
   it('reads the events to name who removed its label', async () => {
     gh.answers.set('GET repos/o/r/issues/7/events?per_page=100', () => [
       { id: 1, event: 'unlabeled', actor: { login: 'adam', id: 5, type: 'User' }, label: { name: 'igor:reviewer' }, created_at: 't' },

@@ -67,6 +67,7 @@ fragment pr on PullRequest {
   number
   url
   state
+  createdAt
   isDraft
   mergeable
   headRefName
@@ -78,6 +79,7 @@ interface RawPr {
   number: number
   url: string
   state: 'OPEN' | 'CLOSED' | 'MERGED'
+  createdAt: string
   isDraft: boolean
   /** Computed asynchronously, so `UNKNOWN` — or nothing at all — is the ordinary first answer. */
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null
@@ -134,6 +136,7 @@ function inFlightFrom(issue: RawIssue): InFlight | undefined {
         ref: `#${pr.number}`,
         url: pr.url,
         draft: pr.isDraft,
+        createdAt: pr.createdAt,
         author: loginOf(pr.author),
         // An artifact whose branch or base did not come back is unknown however it reported
         // its mergeability: acting on one means merging into a branch named by nothing.
@@ -203,8 +206,9 @@ const MAX_PAGES = Math.ceil(1000 / MIN_PAGE_SIZE)
 
 export interface RawComment {
   body: string | null
-  user: { login: string } | null
+  user: { login: string; type?: string } | null
   created_at: string
+  html_url?: string
 }
 
 /** Every label naming an Igor starts with this; the rest of it is the Igor's role. */
@@ -366,7 +370,11 @@ export function commentsFrom(raw: readonly RawComment[] | null | undefined, acco
   return (raw ?? []).map((c) => {
     const body = c.body ?? ''
     const own = Object.fromEntries(namesToResolve(body).flatMap((name) => (name in accounts ? [[name, accounts[name]!]] : [])))
-    return { author: c.user?.login ?? '', at: c.created_at, body, accounts: own }
+    return {
+      author: c.user?.login ?? '', at: c.created_at, body, accounts: own,
+      ...(c.html_url === undefined ? {} : { link: c.html_url }),
+      ...(c.user?.type === 'Bot' ? { bot: true as const } : {}),
+    }
   })
 }
 
@@ -561,12 +569,16 @@ export class GitHubTracker implements Tracker {
     return this.search({ tracker: this.name, repo, query: `is:issue is:open label:"${holder}"` })
   }
 
-  async commentsSince(candidate: Candidate, since: string): Promise<Comment[]> {
+  async commentsSince(candidate: Candidate, since: string, namesFrom?: string): Promise<Comment[]> {
     const raw = await ghPaginated<RawComment>([
       'api',
       `repos/${candidate.repo}/issues/${candidate.native}/comments?since=${encodeURIComponent(since)}&per_page=100`,
     ])
-    return commentsFrom(raw, await this.accountsIn((raw ?? []).map((c) => c.body ?? '')))
+    // Written as a negated `<`, so a comment whose time cannot be read has its names resolved: the
+    // stop gate counts such a comment as inside its window.
+    const floor = namesFrom === undefined ? NaN : Date.parse(namesFrom)
+    const asked = (raw ?? []).filter((c) => !(Date.parse(c.created_at) < floor))
+    return commentsFrom(raw, await this.accountsIn(asked.map((c) => c.body ?? '')))
   }
 
   async report(candidate: Candidate, message: string): Promise<string | undefined> {
