@@ -118,8 +118,10 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    declares — `scope: project:web` — so splitting the store by project would fragment the
    `global` entries across repositories and leave anything spanning two with nowhere to live.
 
-   Public or private both work. Public means the `publicStore` guard refuses entries whose
-   provenance cites a private repository, which is the point of it.
+   Public or private both work. For a public one, `igor propose` opens no pull request while any
+   entry it is given cites a source not known to be public. Where the source cited is a GitHub
+   repository, Igor asks GitHub whether that repository is public. Any other source, such as a Jira
+   project, has to be declared under `publicSources` in the config.
 
 2. **Run `igor init` inside it**, the way you would `git init`.
 
@@ -276,13 +278,18 @@ igor create \
   --body "The hook handles caching, deduping, and cancellation on unmount." \
   --into ../candidates   # a candidate for review, rather than straight into the store
 
-# --author takes several names, to cite a cluster of comments rather than one. --url and --at
-# pair to each author positionally: give one per author or omit them entirely, since a partial
+# --author takes several names, to cite a cluster of comments rather than one. --url, --source and
+# --at pair to each author positionally: give one per author or omit them entirely, since a partial
 # list would silently attach a url to the wrong person. --at defaults to today.
+#
+# --source names the place that holds what is cited, as github:<owner>/<name> or <host>:<identifier>. Every
+# --url needs a --source beside it, and for a link into a GitHub repository the source has to name
+# that repository.
 igor create \
   --claim "..." --prose "..." \
   --author sarah jose \
-  --url https://example.invalid/pr/1 https://example.invalid/pr/2 \
+  --url https://github.com/acme/web/pull/1 https://github.com/acme/web/pull/2 \
+  --source github:acme/web github:acme/web \
   --at 2026-03-14 2026-03-20
 
 igor list       # entries with support and newest evidence, derived from provenance

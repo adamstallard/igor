@@ -51,8 +51,6 @@ lore-review: Merge promotes to active
 lore-review: Merged by someone else
 lore-review: Merged proposal promoted on the next run
 lore-review: Mixed-authorship candidate
-lore-review: Private destination is unrestricted
-lore-review: Private provenance into a public store
 lore-review: Quiet pull request reported
 lore-review: Setup documentation states the consequence
 lore-review: The branch cannot be read while minting
@@ -70,11 +68,9 @@ lore-store: Destination below the repository root refused
 lore-store: Destination independent of other configuration
 lore-store: Destination inside the Igor installation refused
 lore-store: Destination not configured
-lore-store: Empty provenance rejected
 lore-store: Entry created from the CLI
 lore-store: Entry located by id
 lore-store: Entry written to disk
-lore-store: Hand-written entry accepted
 lore-store: Listing shows derived scores
 lore-store: Missing required field rejected
 lore-store: Newest evidence reported as a date

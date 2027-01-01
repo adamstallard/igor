@@ -25,6 +25,19 @@ reviewers:
 experts:
   - alice
 
+# Places outside GitHub that anyone can read, for a public lore repository. Its entries may cite
+# only public sources. Igor cannot ask any host but GitHub whether a source is public, so it
+# proposes no entry citing a source elsewhere unless you list that source here, written exactly as
+# the entry writes it. List only what the public can read: Igor cannot check it. A GitHub
+# repository does not belong here, and Igor will not start with one listed.
+#
+# Igor tells sources apart by this text alone. So where you have two servers of one kind, choose a
+# different name for each to put before the colon, here and in your entries. If `gitlab:acme/web`
+# could mean gitlab.com or your own GitLab server, listing the public project would let lore from
+# the internal one through. Write the internal one as `gitlab-internal:acme/web`.
+# publicSources:
+#   - jira:ACME
+
 # Roles live beside this file, one YAML per role under `roles/`, and the filename is the name.
 # A role declares extends, seat, sources, lane, instructions, completion, allow, commands,
 # budget_share and reviewers. `commands` is what its worker may run — declare none and the

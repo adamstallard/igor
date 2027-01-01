@@ -29,6 +29,7 @@ const p = (author: string, at: string): ProvenanceItem => ({
   author,
   at,
   url: `https://github.com/org/repo/pull/1#discussion_r${at.replace(/-/g, '')}`,
+  source: 'github:org/repo',
 })
 
 describe('dominantAuthor', () => {

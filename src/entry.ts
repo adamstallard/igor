@@ -1,4 +1,5 @@
 import picomatch from 'picomatch'
+import { githubRepo, githubRepoInLink, quoted, sourceProblem } from './source.js'
 
 export const STATUSES = ['provisional', 'active', 'deprecated'] as const
 export type Status = (typeof STATUSES)[number]
@@ -11,6 +12,11 @@ export const DERIVED_FIELDS = ['support'] as const
 export interface ProvenanceItem {
   /** Absent when the entry was authored directly rather than mined. */
   url?: string
+  /**
+   * The place the content came from, as `<host>:<identifier>`. Required beside a `url`, and never
+   * worked out from one.
+   */
+  source?: string
   author: string
   /** ISO date, YYYY-MM-DD. */
   at: string
@@ -61,6 +67,40 @@ function validDate(v: unknown): boolean {
   return typeof v === 'string' && ISO_DATE.test(v) && !Number.isNaN(Date.parse(v))
 }
 
+/** Every field a provenance item may have. */
+const PROVENANCE_FIELDS = ['author', 'at', 'url', 'source']
+
+/**
+ * Checks one item's `source`, and its `url` against it.
+ *
+ * The two repository names are compared as text, ignoring letter case, and GitHub is never asked
+ * about a rename. So an item that passes when it is written passes whenever it is read later, with
+ * or without a network.
+ */
+function validateSource(item: Record<string, unknown>, at: string, errors: ValidationError[]): void {
+  const field = `${at}.source`
+  const { url, source } = item
+  if (source === undefined) {
+    if (url !== undefined) {
+      errors.push({ field, message: 'is required beside a url, and names the place the url points into' })
+    }
+    return
+  }
+  const problem = sourceProblem(source)
+  if (problem !== undefined) {
+    errors.push({ field, message: typeof source === 'string' ? `${problem}, and is ${quoted(source)}` : problem })
+    return
+  }
+  const linked = typeof url === 'string' ? githubRepoInLink(url) : undefined
+  if (linked === undefined || linked.toLowerCase() === githubRepo(source as string)?.toLowerCase()) return
+  errors.push({
+    field,
+    message:
+      `is ${quoted(source as string)}, but the url points into ${quoted(linked)} on GitHub. Correct the ` +
+      `source if it is wrong. Otherwise drop the url, or link to the place the source names`,
+  })
+}
+
 function validateProvenance(raw: unknown, errors: ValidationError[]): void {
   if (!Array.isArray(raw)) {
     errors.push({ field: 'provenance', message: 'must be an array' })
@@ -80,6 +120,15 @@ function validateProvenance(raw: unknown, errors: ValidationError[]): void {
       errors.push({ field: at, message: 'must be an object' })
       return
     }
+    // Reported before any missing field: for a misspelt `source`, the misspelling is the cause.
+    for (const key of Object.keys(item)) {
+      if (!PROVENANCE_FIELDS.includes(key)) {
+        errors.push({
+          field: at,
+          message: `names ${quoted(key)}, which is not a provenance field: ${PROVENANCE_FIELDS.join(', ')}`,
+        })
+      }
+    }
     if (!isNonEmptyString(item['author'])) {
       errors.push({ field: `${at}.author`, message: 'is required' })
     }
@@ -89,6 +138,7 @@ function validateProvenance(raw: unknown, errors: ValidationError[]): void {
     if (item['url'] !== undefined && !isNonEmptyString(item['url'])) {
       errors.push({ field: `${at}.url`, message: 'must be a non-empty string when present' })
     }
+    validateSource(item, at, errors)
   })
 }
 
@@ -209,15 +259,18 @@ export class ProvenanceInputError extends Error {}
 
 /**
  * Builds provenance items from `create`'s parallel CLI arrays: one item per author, with
- * `url` and `at` paired to it positionally. `--url`/`--at` must be given once per author or
- * not at all — partial pairing would silently attach a url or date to the wrong author, so
- * that case is rejected rather than guessed at. An author with no `--at` gets `today`.
+ * `url`, `at` and `source` paired to it positionally. Each of `--url`, `--at` and `--source` must
+ * be given once per author or not at all — partial pairing would silently attach a value to the
+ * wrong author, so that case is rejected rather than guessed at. An author with no `--at` gets
+ * `today`. An author with a `--url` and no `--source` gets no source here, and the entry is then
+ * refused when it is written: nothing works a source out of a url.
  */
 export function provenanceFromCitations(
   authors: readonly string[],
   urls: readonly string[] | undefined,
   ats: readonly string[] | undefined,
   today: string,
+  sources?: readonly string[],
 ): ProvenanceItem[] {
   if (urls !== undefined && urls.length !== authors.length) {
     throw new ProvenanceInputError(
@@ -231,8 +284,20 @@ export function provenanceFromCitations(
         `give one --at per --author, or omit --at entirely`,
     )
   }
+  if (sources !== undefined && sources.length !== authors.length) {
+    throw new ProvenanceInputError(
+      `got ${sources.length} --source value(s) for ${authors.length} --author value(s) — ` +
+        `give one --source per --author, or omit --source entirely`,
+    )
+  }
   return authors.map((author, i) => {
     const url = urls?.[i]
-    return { author, at: ats?.[i] ?? today, ...(url === undefined ? {} : { url }) }
+    const source = sources?.[i]
+    return {
+      author,
+      at: ats?.[i] ?? today,
+      ...(url === undefined ? {} : { url }),
+      ...(source === undefined ? {} : { source }),
+    }
   })
 }

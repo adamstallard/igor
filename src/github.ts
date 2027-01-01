@@ -6,6 +6,16 @@ const run = promisify(execFile)
 
 export class GitHubError extends GhError {}
 
+/**
+ * What GitHub reports a repository's visibility as: `public`, `private` or `internal`, or undefined
+ * where its answer leaves that out. An `internal` repository is open to a whole enterprise and to
+ * nobody outside it.
+ */
+export async function repoVisibility(repo: string): Promise<string | undefined> {
+  const data = (await gh(['api', `repos/${repo}`, '--jq', '{visibility}'])) as { visibility: string | null } | null
+  return data?.visibility ?? undefined
+}
+
 /** Reads `owner/name` from a checkout's origin remote, so it cannot drift from config. */
 export async function repoFromCheckout(dir: string): Promise<string> {
   let url: string
