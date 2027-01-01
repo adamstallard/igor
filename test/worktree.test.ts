@@ -1,25 +1,28 @@
 import { execFile, execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   blobSha, carried, ClonedTree, named, quoteName, showName, statusRecords, type BaseChange,
 } from '../src/worktree.js'
-import { tempDir } from './tmp.js'
+import { tempDir, templated } from './tmp.js'
 
 const run = promisify(execFile)
 
 /** A real repository, because what is under test is how git reports its own status. */
-async function repo(): Promise<string> {
-  const dir = tempDir('igor-tree-test-')
-  await run('git', ['-C', dir, 'init', '-q', '.'])
-  await run('git', ['-C', dir, 'config', 'user.email', 't@example.invalid'])
-  await run('git', ['-C', dir, 'config', 'user.name', 'test'])
+const based = templated((dir) => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args])
+  git('init', '-q', '.')
+  git('config', 'maintenance.auto', 'false')
+  git('config', 'user.email', 't@example.invalid')
+  git('config', 'user.name', 'test')
   writeFileSync(join(dir, 'tracked.md'), 'before\n')
-  await run('git', ['-C', dir, 'add', 'tracked.md'])
-  await run('git', ['-C', dir, 'commit', '-qm', 'base'])
-  return dir
+  git('add', 'tracked.md')
+  git('commit', '-qm', 'base')
+})
+async function repo(): Promise<string> {
+  return based('igor-tree-test-')
 }
 
 describe('what a working tree reports as changed', () => {
@@ -200,31 +203,36 @@ describe('naming a file whose name is not text', () => {
  * An origin with a branch that conflicts with its own base, cloned the way `CloneProvider`
  * clones — shallow — because the depth is exactly what makes the merge non-trivial.
  */
-async function conflicting(): Promise<{ clone: string; origin: string }> {
-  const origin = tempDir('igor-tree-origin-')
-  const git = (...args: string[]) => run('git', ['-C', origin, ...args])
-  await git('init', '-q', '-b', 'main', '.')
-  await git('config', 'user.email', 't@example.invalid')
-  await git('config', 'user.name', 'test')
+const diverged = templated((origin) => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', origin, ...args])
+  git('init', '-q', '-b', 'main', '.')
+  git('config', 'maintenance.auto', 'false')
+  git('config', 'user.email', 't@example.invalid')
+  git('config', 'user.name', 'test')
   writeFileSync(join(origin, 'f.txt'), 'one\n')
   writeFileSync(join(origin, 'untouched.txt'), 'quiet\n')
-  await git('add', '-A')
-  await git('commit', '-qm', 'base')
-  await git('checkout', '-qb', 'artifact')
+  git('add', '-A')
+  git('commit', '-qm', 'base')
+  git('checkout', '-qb', 'artifact')
   writeFileSync(join(origin, 'f.txt'), 'the artifact\n')
-  await git('commit', '-qam', 'artifact')
-  await git('checkout', '-q', 'main')
+  git('commit', '-qam', 'artifact')
+  git('checkout', '-q', 'main')
   writeFileSync(join(origin, 'f.txt'), 'the base moved\n')
   writeFileSync(join(origin, 'added-on-main.txt'), 'new\n')
-  await git('add', '-A')
-  await git('commit', '-qm', 'base moved')
-
+  git('add', '-A')
+  git('commit', '-qm', 'base moved')
+})
+async function conflicting(): Promise<{ clone: string; origin: string }> {
+  // A copy per call, because some tests go on to commit to the origin.
+  const origin = diverged('igor-tree-origin-')
   const clone = tempDir('igor-tree-clone-')
   await run('git', ['clone', '-q', '--depth', '1', '--branch', 'artifact', `file://${origin}`, clone])
   return { clone, origin }
 }
 
 describe('bringing a base into an artifact tree', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('deepens a shallow clone rather than refusing the merge for want of an ancestor', async () => {
     // A depth-1 clone shares no ancestor with anything, so git declines the merge outright
     // instead of conflicting on it — and the worker would be handed an error rather than the
@@ -264,6 +272,30 @@ describe('bringing a base into an artifact tree', () => {
     expect(head.stdout.trim()).toBe(artifact.stdout.trim())
   })
 
+  it('merges where git is given no identity', async () => {
+    const { clone } = await conflicting()
+    vi.stubEnv('HOME', tempDir('igor-no-identity-'))
+    vi.stubEnv('XDG_CONFIG_HOME', undefined)
+    vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+    for (const name of ['GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'EMAIL']) {
+      vi.stubEnv(name, undefined)
+    }
+    // Without `user.useConfigOnly`, git makes an identity up from the account and the host name
+    // where it can, as it does on macOS, and the test would pass there whatever `merge` supplies.
+    vi.stubEnv('GIT_CONFIG_COUNT', '2')
+    vi.stubEnv('GIT_CONFIG_KEY_0', 'user.useConfigOnly')
+    vi.stubEnv('GIT_CONFIG_VALUE_0', 'true')
+    vi.stubEnv('GIT_CONFIG_KEY_1', 'merge.conflictStyle')
+    vi.stubEnv('GIT_CONFIG_VALUE_1', 'diff3')
+    await expect(run('git', ['-C', clone, 'var', 'GIT_COMMITTER_IDENT'])).rejects.toThrow('auto-detection is disabled')
+
+    const merge = await new ClonedTree(clone, 'o/r').merge('main')
+    expect(merge.conflicts).toEqual(['f.txt'])
+    // `|||||||` is diff3's own marker, so the merge did run in the environment set above.
+    expect(readFileSync(join(clone, 'f.txt'), 'utf8')).toContain('|||||||')
+  })
+
   it('offers the commit it was cut from, and still offers it once the merge is in', async () => {
     // What an artifact is laid over. Re-read from the base branch at publish time it is a
     // different sha whenever the branch moved during the run, and a removal of a path that sha
@@ -284,8 +316,22 @@ describe('bringing a base into an artifact tree', () => {
     writeFileSync(join(origin, 'f.txt'), 'one\n')
     await run('git', ['-C', origin, 'commit', '-qam', 'put it back'])
 
-    const merge = await new ClonedTree(clone, 'o/r').merge('main')
+    const tree = new ClonedTree(clone, 'o/r')
+    const merge = await tree.merge('main')
     expect(merge.conflicts).toEqual([])
+    // Igor publishes the tree's uncommitted changes. git commits a clean merge unless told not
+    // to, and then there would be none.
+    expect(await tree.head()).toBe(merge.head)
+    expect((await tree.changes()).map((c) => c.path)).toContain('added-on-main.txt')
+  })
+
+  it('asks for the token afresh for each fetch', async () => {
+    const { clone } = await conflicting()
+    let asked = 0
+    const token = async (): Promise<string> => `token-${++asked}`
+    await new ClonedTree(clone, 'o/r', undefined, token).merge('main')
+    // One for deepening the shallow clone, one for the base.
+    expect(asked).toBe(2)
   })
 
   it('reports what the base changed since the merge base, on all three sides', async () => {
@@ -559,6 +605,7 @@ describe('a conflict where one side deleted the file', () => {
     const origin = tempDir('igor-tree-dm-')
     const git = (...args: string[]) => run('git', ['-C', origin, ...args])
     await git('init', '-q', '-b', 'main', '.')
+    await git('config', 'maintenance.auto', 'false')
     await git('config', 'user.email', 't@example.invalid')
     await git('config', 'user.name', 'test')
     writeFileSync(join(origin, 'doomed.ts'), 'alpha\n')
@@ -612,6 +659,7 @@ describe('what the worker deletes on top of a merge', () => {
     const origin = tempDir('igor-tree-md-')
     const git = (...args: string[]) => run('git', ['-C', origin, ...args])
     await git('init', '-q', '-b', 'main', '.')
+    await git('config', 'maintenance.auto', 'false')
     await git('config', 'user.email', 't@example.invalid')
     await git('config', 'user.name', 'test')
     writeFileSync(join(origin, 'f.txt'), 'one\n')
@@ -686,6 +734,7 @@ describe('a fold cannot lose a removal', () => {
     const origin = tempDir('igor-fold-origin-')
     const git = (...a: string[]): Promise<unknown> => run('git', ['-C', origin, ...a])
     await git('init', '-q', '.')
+    await git('config', 'maintenance.auto', 'false')
     await git('config', 'user.email', 't@example.invalid')
     await git('config', 'user.name', 'test')
     const body = Array.from({ length: 40 }, (_, n) => `line ${n} of a shared body`).join('\n')
@@ -785,6 +834,7 @@ describe('every removal is checked against the tree it is laid over', () => {
     const origin = tempDir('igor-tree-du-')
     const git = (...args: string[]): Promise<unknown> => run('git', ['-C', origin, ...args])
     await git('init', '-q', '-b', 'main', '.')
+    await git('config', 'maintenance.auto', 'false')
     await git('config', 'user.email', 't@example.invalid')
     await git('config', 'user.name', 'test')
     writeFileSync(join(origin, 'X.ts'), 'alpha\n')

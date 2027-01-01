@@ -21,9 +21,16 @@ import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
 
-// Stands in for a state branch that holds nothing. Without it `gh`, which tests may not call, would
-// refuse each read, and every cycle here would fail.
-vi.mock('../src/state.js', async (a) => ({ ...(await a<object>()), readState: async () => undefined }))
+// The loop keeps its state on a branch of its destination, `o/lore` in `deps` below, and reads
+// and writes it over `gh api`. Each call fails here with the 404 GitHub gives for a repository that
+// does not exist. Unmocked, each would start a process, which test/support/no-spawning.ts forbids.
+vi.mock('../src/gh.js', async (actual) => {
+  const real = await actual<typeof import('../src/gh.js')>()
+  const missing = async (args: readonly string[]): Promise<never> => {
+    throw new real.GhError(`gh ${args.slice(0, 2).join(' ')} failed: gh: Not Found (HTTP 404)`, 404)
+  }
+  return { ...real, ghRaw: missing, gh: missing, ghPaginated: missing, ghGraphql: missing }
+})
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -800,21 +807,30 @@ describe('a stop said while the cycle works another item', () => {
       report: async (c: Candidate, m: string) => { say(c.id, 'igor-bot', m) },
     })
     const { events, onEvent } = collect()
-    await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
-      ...base,
-      maxCycles: 1,
-      onEvent,
-      // While item 1 is worked, somebody stops item 2, and the claim on item 2 comes later than
-      // its own settle window reaches back.
-      worker: async () => {
-        if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
-          say('github:o/r#2', 'bob', 'stop')
-          // Longer than the checkpoint's one-second look back, so only the claim's scan can see it.
-          await new Promise((r) => setTimeout(r, 1500))
-        }
-        return { result: 'no change needed', total_cost_usd: 0 }
-      },
-    })
+    // Only the clock is faked, so the loop's own awaits run as they do in production while the
+    // worker moves time on.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    try {
+      await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
+        ...base,
+        maxCycles: 1,
+        onEvent,
+        // While item 1 is worked, bob stops item 2. The claim on item 2 comes after that, and only
+        // the comments the claim reads can show it the stop.
+        worker: async () => {
+          if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
+            say('github:o/r#2', 'bob', 'stop')
+            // A stop re-read after the claim looks back one second before the claim was made.
+            // Moving the clock 1.5s puts bob's stop out of that reach, so only the claim's own
+            // read of the comments can see it.
+            vi.setSystemTime(Date.now() + 1500)
+          }
+          return { result: 'no change needed', total_cost_usd: 0 }
+        },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     for (const e of events) if (e.kind === 'worked') outcomes[e.item.id] = e.run.outcome
     expect(outcomes['github:o/r#2']).toBe('stopped')
     expect((comments['github:o/r#2'] ?? []).some((m) => m.body.includes("stopped at bob's request"))).toBe(true)
