@@ -1,5 +1,6 @@
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
+import { recordObservation } from './capacity.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
   checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
@@ -7,13 +8,13 @@ import {
   type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
-  complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
+  complete, denialsFrom, execute, headlessClaude, refusalPath, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { failureLine, failureOf, type CycleFailure } from './failure.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
-import { appendRecord } from './state.js'
+import { appendRecord, writeState } from './state.js'
 import {
   CARRIED_SHARE, discover, EMPTY_STATE, freshCandidates, loadDiscoveryState, MAX_CARRIED, settle,
   sourceKey, updateDiscoveryState, type ShedCandidate,
@@ -21,7 +22,7 @@ import {
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
 import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
-import { CallNotMadeError, systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
+import { CallNotMadeError, systemPrompt, triageBatch, TRIAGE_MODEL, type TriageRefusal } from './triage.js'
 
 /**
  * One claimed item, start to finish.
@@ -943,6 +944,15 @@ const CALL_FAILED = 'its triage call failed, so there is no verdict'
 /** Where the program that makes the calls could not be started. */
 const CALL_NOT_MADE = 'the program that makes triage calls could not be started'
 
+/**
+ * Where the provider refused the call for a usage limit. Fixed text, because the state branch gets it
+ * and what the call said can quote the item.
+ */
+const CALL_REFUSED = 'the provider refused its triage call for a usage limit'
+
+/** Where the stage stopped at another candidate's refused call before it reached this one. */
+const AFTER_REFUSAL = 'the provider refused an earlier triage call for a usage limit, so none was made for this item'
+
 /** Where a condition stopped the role: the key that stopped it is in the cycle's `condition`. */
 export const UNTRIAGED_CONDITION = 'a condition on this role stopped it before triage'
 
@@ -1244,6 +1254,16 @@ export async function planCycle(
             failureOf(`the triage call about ${candidate.id} ${made ? 'failed' : 'could not be made'}`, error),
           )
         }
+        if (batch.refusal !== undefined) {
+          // Recorded as a candidate is about which no call was made: untriaged, and not in `failed`. A failed candidate can take one of
+          // the limited places in `discovery.json` for candidates the mark has passed. This one holds
+          // the mark instead, because the seat refused it and nothing is wrong with the candidate.
+          report.untriaged.push(
+            { candidate: batch.refusal.candidate, reason: CALL_REFUSED },
+            ...batch.refusal.unreached.map((candidate) => ({ candidate, reason: AFTER_REFUSAL })),
+          )
+          if (options.preview !== true) await recordTriageRefusal(deps.destination, role, batch.refusal, gate?.seat, report)
+        }
       }
     }
   }
@@ -1257,9 +1277,8 @@ export async function planCycle(
     )
   }
 
-  // The cycle's only two writes, and a preview makes neither: somebody looking at the backlog
-  // decided nothing, and a mark or a record saying otherwise costs those items the real cycle
-  // that would have worked them.
+  // A preview makes none of these writes: somebody looking at the backlog decided nothing, and a mark or
+  // a record saying otherwise costs those items the real cycle that would have worked them.
   if (options.preview !== true) {
     // The watermark is a timestamp per source: discovery reconsiders only items whose `updatedAt`
     // is after it. Saving it decides which items the next cycle sees again.
@@ -1722,6 +1741,53 @@ export async function honourIdleStop(
   const own = candidate.inFlight !== undefined && candidate.inFlight.author === identity ? candidate.inFlight.url : undefined
   await tracker.report(candidate, stopReceipt(role, verdict, own)).catch(() => undefined)
   if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
+}
+
+/**
+ * Writes the two things a refused triage call leaves on the state branch: a file about the call, and,
+ * where the gate named a seat for it, a reading of that seat as full. If either write fails,
+ * the other is still tried and the cycle goes on.
+ *
+ * The file never holds the whole envelope, only the fields that `Evidence` keeps.
+ */
+async function recordTriageRefusal(
+  destination: string,
+  role: Role,
+  refusal: TriageRefusal,
+  seat: string | undefined,
+  report: Pick<CycleReport, 'failures'>,
+): Promise<void> {
+  const { candidate, at, window, resetsAt, evidence } = refusal
+  const reset = resetsAt === undefined ? {} : { resetsAt }
+  await writeState(
+    destination,
+    refusalPath(at, candidate.id),
+    {
+      at,
+      stage: 'triage',
+      item: candidate.id,
+      url: candidate.url,
+      role: role.name,
+      ...(seat === undefined ? {} : { seat }),
+      ...reset,
+      window,
+      matched: refusal.matched,
+      ...(refusal.exit === undefined ? {} : { exit: refusal.exit }),
+      returned: refusal.returned,
+      envelope: evidence.kept,
+      leftOut: evidence.leftOut,
+      unlistedLimitFields: evidence.unlisted,
+    },
+    `Triage refusal record for ${candidate.id}`,
+  ).catch((error: unknown) => {
+    report.failures.push(failureOf(`could not write the record of the refused triage call about ${candidate.id}`, error))
+  })
+  if (seat === undefined) return
+  await recordObservation(destination, { at, seat, window, percentUsed: 100, ...reset, source: 'limit' }).catch(
+    (error: unknown) => {
+      report.failures.push(failureOf(`could not write the observation that seat "${seat}" is full`, error))
+    },
+  )
 }
 
 export const DECISIONS_PATH = 'decisions.ndjson'

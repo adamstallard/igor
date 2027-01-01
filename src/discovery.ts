@@ -309,7 +309,7 @@ export interface Outcomes {
   decided: ReadonlySet<string>
   /** A triage call was made and failed. */
   failed: ReadonlySet<string>
-  /** Reached the model stage, and no call was made. */
+  /** Reached the model stage, and either no triage call was made or the provider refused the call for a usage limit. */
   unasked: ReadonlySet<string>
 }
 

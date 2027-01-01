@@ -460,12 +460,22 @@ Everything an Igor did is on the `igor-state` branch of the lore repository:
 `discovery.json` for the watermarks and the few items below them that are waiting for another triage
 call because one failed (delete it and those items may not be triaged again until they change),
 `transcripts/` for why it did what it did, and
-`refusals/` for the whole envelope behind a limit — one JSON file each, which is what a reset
-phrase can be read off later. Most are seats that ran out; the rest are runs that met a limit
-the provider named in a field of its own and did not stop for it. Each file's `outcome` says
-which it was, and `matched` which fields named the limit — `result` alone is the worker's own
-prose, which a crash on an item about rate limits trips too. Readable with `git show`, no
-checkout needed.
+`refusals/` for each time the provider named a usage limit, one JSON file each. Readable with
+`git show`, no checkout needed. There are two kinds of file in `refusals/`:
+
+- **A run's** holds the whole envelope, the JSON result the call printed. If the provider said in
+  words when the limit resets, those words are in it. Its `outcome` is `budget` where Igor stopped
+  the run for the limit. With any other outcome, the limit was named in a field that the provider
+  fills, and the run did not stop for it. `matched` names the fields that showed the limit. If it lists only `result`, Igor read
+  the limit from the worker's own words, and the run may instead have crashed on an item about rate
+  limits.
+- **A refused triage call's** has `stage: "triage"`, and never the call's message, because the
+  message can quote the item and this branch can be public. Its `envelope` holds only the status
+  fields on a fixed list. `leftOut` names the listed fields whose value was left out because it was
+  a sentence or something else that could hold one. `unlistedLimitFields` counts the fields of
+  `rate_limit_info` that are not on the list. The file also gives the exit code, `matched`, the
+  window and the reset Igor concluded, and, in `returned`, whether the call gave a result text and
+  whether it printed any error output.
 
 ## When something is wrong
 
