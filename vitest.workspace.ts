@@ -26,6 +26,7 @@ const SPAWNING = [
   'test/propose-over-gh.test.ts',
   'test/reconcile-over-gh.test.ts',
   'test/store.test.ts',
+  'test/triage-refusal.test.ts',
   'test/triage.test.ts',
   'test/without-gh.test.ts',
   'test/worktree.test.ts',
