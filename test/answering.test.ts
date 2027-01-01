@@ -689,6 +689,7 @@ describe('the checkout of an answering run', () => {
     mkdirSync(join(dir, 'o'))
     mkdirSync(work)
     git(work, 'init', '-q', '-b', 'main')
+    git(work, 'config', 'maintenance.auto', 'false')
     writeFileSync(join(work, 'a.txt'), 'main\n')
     git(work, 'add', '.')
     git(work, 'commit', '-qm', 'main')

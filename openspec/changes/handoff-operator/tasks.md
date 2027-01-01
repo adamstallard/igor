@@ -2,12 +2,12 @@
 
 - [x] 1.1 Give the `Tracker` interface in `src/adapter.ts` the two parts of *An adapter says how a
       person is mentioned*: whether a handle has the tracker's form, and the text of a mention. The
-      GitHub adapter accepts `/^[A-Za-z0-9][A-Za-z0-9_-]*$/` and writes `@<login>`. A bot's login,
+      GitHub adapter accepts `/^[A-Za-z0-9](_?[A-Za-z0-9]|-)*$/` and writes `@<login>`. A bot's login,
       which `loginOf` spells with `[bot]`, fails that form, so a handoff leaves out a bot that
-      opened the item. Assignees need no such check: in GitHub's GraphQL schema each is a `User`,
-      never a `Bot`. Verify with a test of each scenario. The one of *A tracker that writes mentions
-      another way* is in `test/handoff.test.ts`, with a fake adapter, and the others are in
-      `test/adapter.test.ts`.
+      opened the item. Also leave out an assignee whose login fails the form, such as one that starts with
+      a hyphen. Verify with a test of each scenario of *An adapter says how a person is mentioned* and of *The form of a GitHub login*. The one of *A tracker
+      that writes mentions another way* is in `test/handoff.test.ts`, with a fake adapter, and the others
+      are in `test/adapter.test.ts`.
 - [x] 1.2 Add `operator` to `ROLE_KEYS`, to the `Role` interface and to the merge in `src/role.ts`,
       with a role's value replacing its base's, and refuse a value that the tracker adapter does not
       accept, as 1.1 provides, so that GitHub's pattern stays in its adapter. GitHub's
@@ -126,18 +126,22 @@ the budget gate's reasons for choosing a seat or not, that 2.3 uses. Task 2.8 co
          path that holds an `@`.
 - [x] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.
-- [ ] 2.8 Two pull requests change the verdicts: #143 (`seat-from-stream`), and #171 (`seat-files`), which is
-      stacked on it. Each has a step below, which adds its verdicts to `NEEDS_A_PERSON`, 2.3's record of whether
-      a person has to act, in `src/budget.ts`. If the pull request merges before this one, do its step on
-      this branch. If it merges after, do the step on its own branch. Either way, do it while merging the
-      two branches' code, which doesn't compile without it.
+- [ ] 2.8 Fit this change's code to two pull requests: #143 (`seat-from-stream`), and #171 (`seat-files`),
+      which is stacked on it. Each step below names one of them. Where that one merges before #292, which
+      holds this change, do the step on #292's branch, while merging `main` into it. Where #292 merges
+      first, do the step on the named pull request's branch, while merging `main` into that. Steps 1 and 2 add verdicts to `NEEDS_A_PERSON`,
+      2.3's record of whether a person has to act, in `src/budget.ts`. The merged code doesn't compile
+      until every verdict has its entry there.
       1. #143: answer no for `holding` (the seat is at its reserve line) and `unread` (the Igor hasn't
-         read the seat's use yet, and will by itself). Remove the entry of `no-figure`, a verdict that #143 drops. Also remove the part of `seatsNeedAPerson` that judges a
-         seat as if nothing were spent, and its tests: only a missing or very small capacity figure makes
-         that part matter, and #143 no longer judges a seat by such a figure.
+         read the seat's use yet, and will by itself). Remove the entry of `no-figure`, a verdict that #143
+         drops. Also remove the part of `seatsNeedAPerson` that judges a seat as if nothing were spent, and
+         its tests: that part finds a seat with no capacity figure, or with one so tiny that the reserve takes
+         all of it, and #143 no longer judges a seat by such a figure.
       2. #171: answer yes for `decrypt` (the seat's token can't be decrypted) and `file` (the seat's file is
          malformed), and no for `outranked` (another seat had more left).
+      3. #171: `isLogin` in `src/seat-file.ts` and `githubPeople.isHandle` do the same job with the same
+         pattern. Keep one function for both. Either can stay.
 
-      Test each of these five verdicts with a seat that has it, listed beside a spent seat whose return is
-      known. Where the answer is yes, the handoff mentions the operator first. Where it is no, it mentions
-      the operator only if they are an assignee or the author.
+      Test each of the five verdicts in steps 1 and 2 with a seat that has it, listed beside a spent seat
+      whose return is known. Where the answer is yes, the handoff mentions the operator first. Where it is
+      no, it mentions the operator only if they are an assignee or the author.

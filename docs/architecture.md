@@ -282,13 +282,14 @@ here, it broke us in March" — which nobody searches for because nobody knows t
 entire justification for unbidden firing, and it is why better search cannot replace the
 channel.
 
-**Open: may the worker query surfaces mid-task?** Reading the repository is obviously
-available. Searching Linear or Slack for the discussion behind an ambiguous item is not
-specified. Recommended: allow read-only surface search, capped in call count, with everything
-returned marked untrusted exactly as ingested content already is (§5.4). A human would read
-the original discussion before touching something ambiguous, and forbidding it buys no safety
-— the content is equally untrusted whether it arrives by firing or by fetching. The cap
-guards against rabbit-holing, not against attack.
+**Decided: the worker may also search the trackers and chat tools Igor works on, read-only and
+capped.** Not built; issue #180 tracks it. This widens the Ambient channel above from the
+codebase to the discussion behind an ambiguous item, on GitHub, Linear or Slack, as a person
+would read it before touching the code. Search is read-only and capped in call count; the size
+of the cap is open. Everything a search returns is marked untrusted, as the claimed item already
+is (§5.4). Forbidding search buys no safety: the worker already reads untrusted text in the item
+it claimed, and text it fetches is just as untrusted. The cap stops a worker spending its run on
+searching; it is not a defence against attack.
 
 ### 3.3 Firing — **built** (injection; relevance filtering still ahead)
 
@@ -1575,9 +1576,9 @@ handoff that needed one would fail exactly when it is needed.
 
 The handoff opens with a line that mentions the people who can act, each of them once. It reads, for
 example, `For @olivia (runs this Igor), @maya (assigned), @li (opened this).` The order is the role's
-`operator`, the item's assignees, then its author. A bot that opened the item is left out, and nobody is
-assigned to anything. The text below that line can quote words that hold an `@`, so the Igor rewrites every
-`@` in it to notify nobody.
+`operator`, the item's assignees, then its author. A bot that opened the item is left out. The
+handoff assigns the item to nobody. The text below that line can quote words that hold an `@`. Where an `@`
+would notify somebody, the Igor writes it in a form that notifies nobody.
 
 The operator is the person responsible for the Igor, and comes first because most stops need
 something about the Igor fixed: a command it may not run, a refused credential, a crash. Three kinds of stop
@@ -2094,3 +2095,30 @@ Agreed in principle, not scoped, roughly in dependency order:
 11. Additional adapters: Discord (#160), then Linear (#161).
 12. Binaries in an artifact, refused or carried rather than corrupted (§6.7.3) — needs a role
     that can touch one.
+
+## 9. Testing
+
+### 9.1 What tests `src/cli.ts`, and what its reviewer checks — **decided**
+
+**Each action in `cli.ts` is a few lines that parse, call and print. Anything with a branch in it
+goes in a module and is tested there**, as `src/flags.ts` and `src/staleness.ts` are. **A test
+runs `cli.ts` itself only where a mistake in an action's few lines would be easy to miss or
+costly.** Where it would be neither, no test covers those lines, and the reviewer checks that each
+argument is passed in the right place.
+
+For example, when a person hands an Igor an item that another Igor holds, `igor run` posts a
+notice on the item, through a call in `cli.ts`. Without that call the command's output would be
+the same, so `test/run-waiting-notice.test.ts` runs the command and checks for the notice.
+
+Some actions break the rule about branches, `igor run`'s most of all: much of its cycle is written
+in `cli.ts`.
+
+A test can run the file in two ways:
+
+- **Import it with `process.argv` set.** The command runs in the test's own process, so `vi.mock`
+  can replace the modules it calls. A module runs only on its first import, so a test that runs a
+  second command calls `vi.resetModules()` before importing the file again. When an error stops
+  the command, the import throws, and the test has to catch that.
+- **Start it as a process.** The test sees the real output and exit code, but `vi.mock` does not
+  reach the process. Whatever the command contacts has to be replaced from outside, as by a fake
+  `gh` placed first on `PATH`.
