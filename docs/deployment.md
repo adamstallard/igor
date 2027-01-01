@@ -418,8 +418,8 @@ CLI. Steps 3 and 4 are what check the format.
 `.devcontainer/devcontainer.json` opens a clone in the `development` target and runs `npm ci`
 when the container is created. That `npm ci` writes Linux builds into the checkout's
 `node_modules`, so run `npm ci` again before running anything from the same checkout on a
-macOS host. Some tests create commits, so git needs an identity in the container. VS Code
-copies yours in; with the `devcontainer` CLI, set `user.name` and `user.email` yourself.
+macOS host. To commit from the container, git needs your identity: VS Code copies it in; with
+the `devcontainer` CLI, set `user.name` and `user.email` with `git config` inside the container.
 
 CI (`.github/workflows/ci.yml`) builds the same target on every pull request and every push to
 `main`, then runs `npm run typecheck` and `npm test` inside it.

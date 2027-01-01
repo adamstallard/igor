@@ -141,11 +141,6 @@ COPY igor.config.example.yaml ./
 RUN ln -s /opt/igor/dist/cli.js /usr/local/bin/igor
 # deploy/docker-compose.yml mounts the lore repository here. A host directory keeps its host
 # owner, and git refuses a repository it does not own without this.
-RUN git config --system --add safe.directory /srv/lore \
- # A placeholder, because git merge --no-commit refuses to run without a committer identity. Safe
- # while igor publishes every commit through GitHub's API as its App and never runs git push. If
- # it ever pushes a commit made here, this identity goes public: set the App's bot identity instead.
- && git config --system user.name igor \
- && git config --system user.email igor@localhost.invalid
+RUN git config --system --add safe.directory /srv/lore
 WORKDIR /srv/lore
 USER node
