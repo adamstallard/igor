@@ -1317,6 +1317,18 @@ function watchdogOnTestClock() {
 
 const busy = { toolMs: 60_000, modelMs: 60_000, ceilingMs: 60_000 }
 
+/**
+ * Whether the run has settled by now. A watchdog kill settles it immediately, and the handlers
+ * on a settled promise all run before the next macrotask. So a kill that has happened is always
+ * seen, however loaded the machine is.
+ */
+function ended(run: Promise<unknown>): Promise<boolean> {
+  return Promise.race([
+    run.then(() => true, () => true),
+    new Promise<boolean>((r) => setImmediate(() => r(false))),
+  ])
+}
+
 describe('the watchdog is wired to the worker stream', () => {
   afterEach(() => vi.useRealTimers())
 
@@ -1360,14 +1372,7 @@ describe('the watchdog is wired to the worker stream', () => {
       },
     )
     await toolRunning
-    // A kill during that advance would already have rejected the run, and the run's rejection
-    // handlers all run before the next macrotask. So the race below reads whether a kill landed,
-    // whatever the load on the machine.
-    const outcome = await Promise.race([
-      run.then(() => 'settled', () => 'settled'),
-      new Promise((r) => setImmediate(() => r('running'))),
-    ])
-    expect(outcome).toBe('running')
+    expect(await ended(run)).toBe(false)
 
     vi.advanceTimersByTime(1)
     await expect(run).rejects.toThrow('worker produced nothing for 2s while a tool ran and was killed')
@@ -1375,12 +1380,26 @@ describe('the watchdog is wired to the worker stream', () => {
 
   it('does not count output that is not an event as progress', async () => {
     // A worker spewing warnings has still stopped working, and must not live forever on them.
-    await expect(
-      runStub(`setInterval(() => process.stdout.write('npm warn deprecated\\n'), 50)`, {
-        ...busy,
-        modelMs: 1_000,
-      }),
-    ).rejects.toThrow('worker produced nothing for 1s and was killed')
+    watchdogOnTestClock()
+    let arrived = () => {}
+    const warned = new Promise<void>((r) => (arrived = r))
+    const run = runStub(
+      // One write, so both lines arrive in one chunk. The runner reads a whole chunk before any
+      // awaiting code resumes, so the warning has been read once `await warned` returns.
+      `process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init' }) + '\\nnpm warn deprecated\\n')
+       setInterval(() => {}, 10_000)`,
+      { ...busy, modelMs: 1_000 },
+      () => {
+        vi.advanceTimersByTime(600)
+        arrived()
+      },
+    )
+    await warned
+    // The rest of the window that the event opened. Had the warning opened a new one, the run
+    // would still be going.
+    vi.advanceTimersByTime(400)
+    expect(await ended(run)).toBe(true)
+    await expect(run).rejects.toThrow('worker produced nothing for 1s and was killed')
   })
 
   it('kills a live worker at the ceiling', async () => {
