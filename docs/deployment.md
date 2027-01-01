@@ -312,7 +312,7 @@ The `Dockerfile` at the repository root has two targets on one base:
 
 - `runtime` is what `deploy/docker-compose.yml` runs: node, git, `gh` and `claude`, with `igor`
   on the path, running as the image's `node` user.
-- `development` has the same tools and no Igor. The devcontainer and CI are both built from it.
+- `development` has the same tools, `jq` for the tests, and no Igor. The devcontainer and CI are both built from it.
 
 ```bash
 cp deploy/env.example deploy/.env       # then fill it in
@@ -350,14 +350,15 @@ shows the current values:
 
 | tool | version | how the image gets it |
 |---|---|---|
-| node | 26.3.0 | the `node:26.3.0-trixie-slim` base image |
+| node | 26.15.1 | the `node:26.15.1-trixie-slim` base image |
 | git | 2.47.3 | Debian trixie's package, pinned to its full version `1:2.47.3-0+deb13u1` |
-| python3 | 3.13.5 | Debian trixie's packages: `python3` `3.13.5-1` and the interpreter, `python3.13` `3.13.5-2+deb13u5` |
+| python3 | 3.13.5 | Debian trixie's packages `python3.13` at `3.13.5-2+deb13u5`, which is the interpreter, and `python3` at `3.13.5-1`, which depends on it |
+| `jq` | 1.7.1 | Debian trixie's package `1.7.1-6+deb13u4`, in the `development` target only |
 | `gh` | 2.94.0 | the release tarball, checked against its SHA-256 for each architecture |
 | `claude` | 2.1.296 | `npm install -g @anthropic-ai/claude-code@2.1.296` |
 
-The build ends by checking the installed version of git, python3, `gh` and `claude`, and fails
-if any differs from its pin; node's version is fixed by the base image's tag. The image sets
+The build checks the installed version of git, python3, `gh` and `claude`, and of `jq` in the
+`development` target. It fails if any differs from its pin; node's version is fixed by the base image's tag. The image sets
 `DISABLE_AUTOUPDATER=1`, so `claude` changes only when the image is rebuilt with a new pin.
 
 To move `gh`, change the version and its checksums together; each `gh` release publishes a
@@ -374,19 +375,19 @@ environment, so those scripts can use only Python's standard library.
 `trixie-security` beside the pinned revision. The image keeps building, still with the pinned,
 unfixed revision. At Debian's next point release, `trixie` itself carries only the new revision,
 apt cannot find the pinned one, and the image stops building. Move a pin when a security fix
-for git or python lands, rather than waiting for the build to break. To see what the archive
+for git, python or jq lands, rather than waiting for the build to break. To see what the archive
 carries, ask the base image:
 
 ```bash
-docker run --rm node:26.3.0-trixie-slim sh -c \
-  'apt-get update -qq && apt-cache madison git python3 python3.13'
+docker run --rm node:26.15.1-trixie-slim sh -c \
+  'apt-get update -qq && apt-cache madison git python3 python3.13 jq'
 ```
 
 `madison` lists each version the archive holds, newest first. Set `GIT_VERSION` to git's newest,
-`PYTHON3_VERSION` to python3's and `PYTHON3_13_VERSION` to python3.13's, epoch and revision
-included, and let CI run the suite against it. Each python variable also pins the other packages
-of its family, which Debian always publishes at the same version as the one `madison` lists:
-the `Dockerfile` comment above `GIT_VERSION` names them.
+`PYTHON3_VERSION` to python3's, `PYTHON3_13_VERSION` to python3.13's and `JQ_VERSION` to jq's,
+epoch and revision included, and let CI run the suite on the rebuilt image. You don't need to
+look up any other package: each python variable, and `JQ_VERSION`, also pins the packages that
+Debian publishes at the same version. The `Dockerfile` comment above `GIT_VERSION` names them.
 
 ### Upgrading the `claude` pin
 

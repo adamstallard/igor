@@ -13,15 +13,17 @@
 # Nothing secret is baked in. The claude subscription tokens and the GitHub App key arrive at
 # run time, through the env_file and secrets in deploy/docker-compose.yml.
 
-ARG NODE_VERSION=26.3.0
-# git's and python's pins are Debian package versions, epoch and revision included. Each python
+ARG NODE_VERSION=26.15.1
+# The git, python and jq pins are Debian package versions, epoch and revision included. Each python
 # pin covers a family of packages that depend on one another at exactly that version, and the
 # base stage's apt-get install names every member. PYTHON3_VERSION: python3, python3-minimal,
 # libpython3-stdlib. PYTHON3_13_VERSION: python3.13, python3.13-minimal, libpython3.13-stdlib,
-# libpython3.13-minimal.
+# libpython3.13-minimal. JQ_VERSION covers jq and libjq1, which only the
+# development stage installs.
 ARG GIT_VERSION=1:2.47.3-0+deb13u1
 ARG PYTHON3_VERSION=3.13.5-1
 ARG PYTHON3_13_VERSION=3.13.5-2+deb13u5
+ARG JQ_VERSION=1.7.1-6+deb13u4
 ARG GH_VERSION=2.94.0
 ARG GH_SHA256_AMD64=a757f1ba6db18f4de8cbadb244843a5f89bc75b5e7c6fc127d2bd77fbd12ed62
 ARG GH_SHA256_ARM64=705a23b70b0f1b7ba4c302fdcef392ce3edaacfa7ce8e85e4d93d72ea800a538
@@ -90,6 +92,13 @@ RUN [ "$(dpkg-query -W -f='${Version}' git)" = "${GIT_VERSION}" ] \
 
 # --- development: the tools and no Igor, for the devcontainer and CI ------------------------
 FROM base AS development
+ARG JQ_VERSION
+# jq is for tests that run a script written for GitHub's runners, which have it. Igor itself does
+# not use it, so the runtime image leaves it out.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends "jq=${JQ_VERSION}" "libjq1=${JQ_VERSION}" \
+ && rm -rf /var/lib/apt/lists/* \
+ && [ "$(dpkg-query -W -f='${Version}' jq)" = "${JQ_VERSION}" ]
 # The devcontainer and CI both mount the checkout at /workspace. Under a different owner git
 # refuses to read it. Some tests need git to read it: they run igor init on the checkout, and
 # init asks git which repository a directory is in before it refuses igor's own installation.
