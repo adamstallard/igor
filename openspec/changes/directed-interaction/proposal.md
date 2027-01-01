@@ -129,7 +129,7 @@ to reply to.
   returns is worth more than the human relay it replaces, and the rules that govern talking to
   a person govern it unchanged: write access on the artifact, budget, and stop.
 
-  An earlier draft forbade it on cost, which is the argument already rejected for people — the
+  Cost is no reason to forbid it, just as it is no reason to cap the replies a person gets: the
   budget bounds the resource, and a count of exchanges bounds a proxy for it. The asymmetry
   that is real is that two agents will not get bored of each other, and that is what the
   paragraph above is about.
