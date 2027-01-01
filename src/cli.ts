@@ -448,7 +448,7 @@ program
     }
     const { identity, deps } = await actAsApp(role, destination, out.warn)
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, store, stopped, take, watchFor, tend, settleProbes } = await wire(
+    const { gate: gateFor, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, settleProbes } = await wire(
       config, role, destination, out,
     )
 
@@ -485,6 +485,7 @@ program
         claim: { ...(directed ? { directed: true } : {}), ...(since === undefined ? {} : { since }) },
         budget: gate,
         watch: watchFor(item.id, gate.seat),
+        returnAfterRefusal,
         lore,
         store,
         progressMs: live ? 1_000 : 300_000,
@@ -548,7 +549,7 @@ program
         const probe = await take(gate.probes ?? [], item.id)
         if (probe === undefined) return
         const run = await working(probe, () => catchUpItem(deps, item, role, identity, {
-          budget: gate, store, watch: watchFor(item.id, gate.seat),
+          budget: gate, store, watch: watchFor(item.id, gate.seat), returnAfterRefusal,
         }))
         process.stdout.write(`  ${run.outcome}: ${run.reason}\n`)
         if (run.execution) await record(item, run.execution, gate.seat)
@@ -610,7 +611,7 @@ program
       if (probe === undefined) return false
       const run = await working(probe, () =>
         catchUpItem(deps, c.candidate, role, identity, {
-          budget: gate, store, watch: watchFor(c.candidate.id, gate.seat), claim: { since: report.readAt },
+          budget: gate, store, watch: watchFor(c.candidate.id, gate.seat), returnAfterRefusal, claim: { since: report.readAt },
         }),
       )
       process.stdout.write(`  ${c.candidate.id}: ${run.reason}\n`)
@@ -687,7 +688,7 @@ program
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
     const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, store, stopped, take, watchFor, tend, appCredential, probeSeats } = await wire(config, role, destination, {
+    const { gate, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, appCredential, probeSeats } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
     })
@@ -704,6 +705,7 @@ program
       tend,
       probeSeats,
       loreFor,
+      returnAfterRefusal,
       store,
       onEvent: (e) => {
         switch (e.kind) {

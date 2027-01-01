@@ -593,7 +593,7 @@ export function usageLimit(
  * past `FURTHEST_RESET_MS`, so a later time is no reset. In an envelope it is likely a date that the
  * result text quotes from the item.
  */
-function resetToCome(resetsAt: string | undefined, now: number): string | undefined {
+export function resetToCome(resetsAt: string | undefined, now: number): string | undefined {
   if (resetsAt === undefined) return undefined
   const away = Date.parse(resetsAt) - now
   return away <= 0 || away > FURTHEST_RESET_MS ? undefined : resetsAt
@@ -2657,35 +2657,45 @@ export async function recordExecution(
     )
   }
 
-  // **Keep the observations the last writes.** The writes are separate calls to the state branch
+  // **Keep the observations after every other write in this function.** The writes are separate calls to the state branch
   // over the network, and the first one to throw skips the rest. A later reading supersedes these
   // rows; nothing replaces the transcript written before them, which is the run's only account.
-  // Among them the row that records a refusal goes first: it is what holds the seat shut.
+  // Of the observations, the row that records a refusal goes first: it is what holds the seat shut.
   //
   // A run with no seat is skipped: an observation needs one.
   //
-  // A budget stop is written as a capacity observation at 100%, unless the run's reading already
-  // records the refusal: one refusal is one row. It is written here because this runs once per run
+  // A run that the provider refused is written as a capacity observation at 100%, unless the run's
+  // reading already records the refusal: one refusal is one row. It is written here because this runs once per run
   // and only for runs that reached the provider. Igor's own budget check, which stops a run before
   // it spends, produces no execution, so a seat that Igor held back is never recorded as one the provider refused.
-  if (result.outcome === 'budget' && seat !== undefined && refused === undefined) {
-    await recordObservation(destination, {
-      // A fresh timestamp, not the `at` taken at the top of this function. A capacity figure
-      // counts the spend recorded before its observation's `at`, and the ledger row above was
-      // stamped after the earlier `at`. Stamped with the earlier `at`, the observation would
-      // leave out the spend of the run that was refused, and with no other spend it would yield
-      // no capacity figure. `window` is the one worked out at the top from the earlier `at`, so
-      // the ledger row and this row name the same window for the one refusal.
-      at: new Date().toISOString(),
-      seat,
-      window,
-      percentUsed: 100,
-      // Absent where the provider named no reset, or one already past. The refusal is still worth
-      // recording: `capacity-from-observation` §1 has such a row derive nothing rather than
-      // invent a position in a window.
-      ...(result.resetsAt === undefined ? {} : { resetsAt: result.resetsAt }),
-      source: 'limit',
-    })
-  }
-  if (reading !== undefined && seat !== undefined) await recordReading(destination, reading, seat)
+  //
+  // A fresh timestamp, not the `at` taken at the top of this function. A capacity figure
+  // counts the spend recorded before its observation's `at`, and the ledger row above was
+  // stamped after the earlier `at`. Stamped with the earlier `at`, the observation would
+  // leave out the spend of the run that was refused, and with no other spend it would yield
+  // no capacity figure. `window` is the one worked out at the top from the earlier `at`, so
+  // the ledger row and this row name the same window for the one refusal.
+  if (seat === undefined) return
+  for (const row of runObservations(result, seat, new Date().toISOString(), window)) await recordObservation(destination, row)
+}
+
+/**
+ * The capacity rows a run leaves for the seat it ran on, in the order they are appended. They are the
+ * rows of the run's reading, where it has one. A run that the provider refused also gets a row at
+ * 100%, ahead of those, unless its reading is itself the refusal.
+ */
+export function runObservations(
+  result: ExecutionResult,
+  seat: string,
+  at: string,
+  window: Window = limitWindow(result.resetsAt, Date.parse(at)),
+): Observation[] {
+  const { reading } = result
+  const rows = reading === undefined ? [] : streamObservations(reading, seat)
+  if (result.outcome !== 'budget' || reading?.refusal === true) return rows
+  // `resetsAt` is absent where the provider named no reset, or one already past. The row is still
+  // worth recording, because it holds the seat shut. No capacity figure is derived from such a row
+  // (`capacity-from-observation` §1), since nothing says where in its window the seat was.
+  const reset = result.resetsAt === undefined ? {} : { resetsAt: result.resetsAt }
+  return [{ at, seat, window, percentUsed: 100, ...reset, source: 'limit' }, ...rows]
 }

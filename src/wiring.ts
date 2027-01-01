@@ -6,16 +6,17 @@ import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
 import {
   budgetGate, chooseSeat, credentialCure, EXECUTIONS_PATH, fingerprintToken, loadLog, readAllSeats,
-  runsOf, seatCredential, seatsServing, spendOf, WORKER_USERS, type SeatUsage,
+  runsOf, seatCredential, seatsServing, spendOf, WORKER_USERS, type Seat, type SeatUsage,
 } from './budget.js'
 import {
-  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, decryptKey, describeCondition, fileUnusable, roleConditions,
-  scopeOf, stops,
+  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, decryptKey, describeCondition, fileUnusable, isReadCleared,
+  roleConditions, scopeOf, stops,
   type Condition,
 } from './conditions.js'
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
-import { recordExecution } from './execute.js'
+import { recordExecution, resetToCome, runObservations } from './execute.js'
+import type { SeatReturn } from './loop.js'
 import { seatReader, type SeatReader } from './lore-read.js'
 import { claudeProbe, nextTests, PROBE_INTERVAL_MS, probeDecision, probeSeat, stateDir, sweepProbeDirs, type ProbeDeps, type SeatProbeRunner } from './seat-probe.js'
 import { NO_PROBE, prober, SYSTEM_CLOCK, type Clock, type RunWatch, type Taken } from './probe.js'
@@ -83,7 +84,15 @@ export interface Wiring {
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
+  /** Records a run, unless `returnAfterRefusal` has already recorded it. */
   record: (item: Candidate, execution: ExecutionResult, seat?: string) => Promise<void>
+  /**
+   * Records a run that the provider refused, then says when the gate would next start work on its
+   * seat. The answer is undefined where the gate finds the seat open. For a seat that no seat file
+   * declares and the gate never chose, nothing is recorded and the answer is undefined: the caller's
+   * own call of `record` still records the run.
+   */
+  returnAfterRefusal: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
 }
 
 export interface Reporter {
@@ -271,21 +280,24 @@ export async function wire(
     }
   }
 
-  /** The gate's answer, or a lent seat to read again first: this process holds no token for it, and would choose it if it did. */
+  /**
+   * The gate's answer. Where the gate would choose a lent seat if this process held its token, `wants`
+   * names that seat instead, so that the caller reads its file again before it asks once more.
+   */
   const ask = async (item: string | undefined, only: boolean): Promise<Gate | { wants: string }> => {
     await settled()
     const budget = reader.budget()
     // Seats are read, and their credentials resolved and hashed, before any condition is
-    // judged: a seat stopped on one credential and given another clears at once, and only a
-    // resolution taken first can see that.
+    // judged: a seat stopped on one credential and given another clears at once, and only the hash
+    // of the new one shows that it was given another.
     const [readings, rows, observations] = await Promise.all([
       readAllSeats(budget.seats),
       loadLog(read),
       loadObservations(read),
     ])
-    // Nothing later in the cycle says that a seat could not be read. It matters even for a seat
-    // that is then judged on the log's readings, which can be older than what its owner has used
-    // since.
+    // Nothing later in the cycle says that a seat could not be read. The warning is given even for a
+    // seat that is then judged on the log's readings, which can be older than what its owner has
+    // used since.
     for (const r of readings) {
       if (r.error !== undefined) out.warn(`seat "${r.seat.id}": ${r.error}`)
     }
@@ -311,7 +323,8 @@ export async function wire(
       // Where the gate chooses no seat the item isn't worked, so there is nothing to bid for.
       return keys.length === 0 || gate.exhausted() ? gate : { ...gate, probes: keys }
     }
-    // A seat this process could not decrypt, while the log says that another process could.
+    // The seats this process could not decrypt and the log holds no open `:decrypt` condition for. This
+    // process opened one when it failed, so another process has since decrypted the seat and cleared it.
     const without = readings.filter(
       ({ seat, fingerprint }) =>
         seat.encryptedToken !== undefined &&
@@ -330,6 +343,52 @@ export async function wire(
     return gate.exhausted() && !answer(conditions).exhausted() ? { ...gate, notThisItem: true } : gate
   }
 
+  const recordRun = async (item: Candidate, execution: ExecutionResult, seat?: string): Promise<void> => {
+    // The warnings about sandbox denials come before the recording and outside its catch, so that a
+    // state branch nobody can write to does not hide them: after a denial, a run can report success and
+    // open a pull request that cannot be trusted. There is one warning per command, because a command
+    // denied six times is one thing to fix.
+    const said = new Set<string>()
+    for (const d of execution.denials ?? []) {
+      const line = `sandbox denied ${d.command ?? d.tool}${d.cure === undefined ? '' : ` — cure key ${d.cure}`}`
+      if (said.has(line)) continue
+      said.add(line)
+      out.warn(line)
+    }
+    const rows = takenBy.get(item.id) ?? []
+    takenBy.delete(item.id)
+    // A refusal envelope that could not be captured is warned about. Few refusals have been captured,
+    // and how the provider words the others is still a guess (#57), so somebody may be waiting for this
+    // envelope, and the next may be a week away.
+    const written = inTurn(() =>
+      recordExecution(
+        destination,
+        item,
+        role,
+        { ...execution, probes: rows },
+        seat,
+        warnOnly(`could not capture the refusal envelope from ${item.id}`),
+      ),
+    ).catch(warnOnly(`could not record the run of ${item.id}`))
+    pending.add(written)
+    await written
+    pending.delete(written)
+    probes.finish(rows)
+  }
+  /**
+   * The recordings that `returnAfterRefusal` started, by run. The caller calls `record` for those runs
+   * too, and `record` finds the recording here, so that it does not write the run twice.
+   */
+  const refusals = new WeakMap<ExecutionResult, Promise<void>>()
+  /** Every seat the gate has chosen. A run may be refused on one whose file has since been removed or become unusable. */
+  const chosen = new Set<string>()
+  /** What `work` gives, or undefined once `APPEND_DEADLINE_MS` has passed, so that a claimed item is not held up for longer. */
+  const inTime = async <T>(work: Promise<T>): Promise<T | undefined> => {
+    const over = new AbortController()
+    const late = clock.sleep(APPEND_DEADLINE_MS, over.signal).then(() => undefined)
+    return Promise.race([work, late]).finally(() => over.abort())
+  }
+
   return {
     loreRead: () => reader.read(),
 
@@ -340,7 +399,10 @@ export async function wire(
     gate: async (item, only = false) => {
       for (;;) {
         const answer = await ask(item, only)
-        if (!('wants' in answer)) return answer
+        if (!('wants' in answer)) {
+          if (answer.seat !== undefined) chosen.add(answer.seat)
+          return answer
+        }
         readAgain.add(answer.wants)
         await reader.again(answer.wants)
       }
@@ -424,36 +486,54 @@ export async function wire(
       return renderLore(result.fired)
     },
 
-    record: async (item, execution, seat) => {
-      // Ahead of the record and outside its catch: a denial is why a run reports success and
-      // the pull request it opened cannot be trusted, and a state branch nobody can write to
-      // must not be what swallows it. Once per command — six refusals are one thing to fix.
-      const said = new Set<string>()
-      for (const d of execution.denials ?? []) {
-        const line = `sandbox denied ${d.command ?? d.tool}${d.cure === undefined ? '' : ` — cure key ${d.cure}`}`
-        if (said.has(line)) continue
-        said.add(line)
-        out.warn(line)
+    record: (item, execution, seat) => refusals.get(execution) ?? recordRun(item, execution, seat),
+
+    returnAfterRefusal: async (item, execution, seat) => {
+      const held = (): Seat | undefined => reader.budget().seats.find((s) => s.id === seat)
+      if (held() === undefined && !chosen.has(seat)) return undefined
+      const recording = recordRun(item, execution, seat)
+      refusals.set(execution, recording)
+      await inTime(recording)
+      const logged = await inTime(
+        Promise.all([loadObservations(read), loadLog(read)]).catch(warnOnly(`could not read when seat "${seat}" returns`)),
+      )
+      const [observations, rows] = logged ?? [[], []]
+      const now = clock.now()
+      const at = new Date(now).toISOString()
+      const { faults, local } = reader.budget()
+      const declared = held()
+      // The question is when this seat's windows open, so the gate is given this seat alone, and not
+      // the role's `budget_share`, which limits what the role spends and never shuts a window. A seat
+      // whose file is unusable, gone, or no longer lists the role gets no hour, and neither does a
+      // lent seat whose token cannot be decrypted: each of them waits for a person, not
+      // for an hour.
+      const budget = {
+        seats: declared === undefined ? [] : [declared],
+        faults: faults.filter((f) => f.id === seat),
+        ...(local === true ? { local } : {}),
       }
-      // Said out loud rather than swallowed: the refusal envelope is what three deferred
-      // decisions are waiting on, and a capture that failed in silence leaves someone waiting
-      // on evidence that is not coming until the next exhausted window.
-      const rows = takenBy.get(item.id) ?? []
-      takenBy.delete(item.id)
-      const written = inTurn(() =>
-        recordExecution(
-          destination,
-          item,
-          role,
-          { ...execution, probes: rows },
-          seat,
-          warnOnly(`could not capture the refusal envelope from ${item.id}`),
-        ),
-      ).catch(warnOnly(`could not record the run of ${item.id}`))
-      pending.add(written)
-      await written
-      pending.delete(written)
-      probes.finish(rows)
+      // The run's own rows are added to the log's, because one or more of the run's writes may have failed. Rows
+      // that did land are then there twice. That changes nothing, because a window is judged on its
+      // newest row alone.
+      const bounds = boundsForSeats([...observations, ...runObservations(execution, seat, at)], [], budget.seats, at)
+      const gate = budgetGate(
+        budget,
+        { name: role.name, ...(role.reserve === undefined ? {} : { reserve: role.reserve }) },
+        // No live reading is taken, so the seat is judged on the rows in `bounds`.
+        budget.seats.map((s) => ({
+          seat: s, error: 'not read', ...(s.encryptedToken !== undefined && seatCredential(s) === undefined ? {} : { unmeasured: true }),
+        })),
+        [],
+        bounds,
+        at,
+        conditionsFrom(rows, settings, now).filter((c) => isReadCleared(c.key)),
+      )
+      if (!gate.exhausted()) return undefined
+      // A row in the capacity log holds a reset as the provider gave it, however far away. One further
+      // away than any window lasts is not stated, and the handoff says that the return is not known.
+      const resetAt = resetToCome(gate.resetAt, Date.parse(at))
+      if (resetAt === undefined) return {}
+      return { resetAt, ...(gate.resetApproximate === true ? { resetApproximate: true } : {}) }
     },
   }
 }
