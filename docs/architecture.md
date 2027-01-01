@@ -929,6 +929,8 @@ requester_share: 0.5                    # MONOTONIC — the most of conversation
                                         #   any one person's mentions; above 0
 
 reviewers: [sarah, miguel]              # who reviews changes to this role
+operator: olivia                        # OVERRIDE: whom a handoff mentions first when the Igor itself may need
+                                        #   fixing (§6.4)
 ```
 
 `commands` is what lets a worker run anything at all: without it the worker can edit files and
@@ -1570,6 +1572,28 @@ its changed files, its refusals and any artifact, and the suggested pickups are 
 reviewers and the item's author. No path makes a model call. The failure that demands a
 handoff, such as an exhausted seat budget, is often one in which no call can be made, and a
 handoff that needed one would fail exactly when it is needed.
+
+The handoff opens with a line that mentions the people who can act, each of them once. It reads, for
+example, `For @olivia (runs this Igor), @maya (assigned), @li (opened this).` The order is the role's
+`operator`, the item's assignees, then its author. A bot that opened the item is left out, and nobody is
+assigned to anything. The text below that line can quote words that hold an `@`, so the Igor rewrites every
+`@` in it to notify nobody.
+
+The operator is the person responsible for the Igor, and comes first because most stops need
+something about the Igor fixed: a command it may not run, a refused credential, a crash. Three kinds of stop
+need nothing fixed, and a handoff after one of them mentions the operator only if they are an assignee or
+the author:
+
+- The worker finished without changing anything, because it found nothing to do, needs an answer, or thinks
+  someone else should take the item.
+- The budget is used up, the handoff says when it comes back, and no seat of the role has a fault that a
+  person must put right.
+- A worker sent to resolve a conflict finished, and the pull request still conflicts. The people on the item
+  can settle what the worker could not.
+
+If the run was also refused something that an operator can grant, such as a command, the operator comes
+first after these three kinds of stop too. After a stop that the code doesn't classify, the operator comes
+first as well, so a new kind of failure reaches the person who can fix it.
 
 ### 6.5 A seat is capacity, not an identity — **planned**
 

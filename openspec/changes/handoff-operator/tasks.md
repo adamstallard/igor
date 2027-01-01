@@ -15,8 +15,8 @@
       `sources` name, and even if the role has none: `igor run --claim` can still work a GitHub issue
       with that role. Show `operator` in `explainRole`, as `(none)` where unset. Verify with a test
       of each scenario of *A role may name its operator* in `test/role.test.ts`.
-- [ ] 1.3 Add this to `templates/org.yaml`, above the comment that introduces `instructions`. Its
-      wording is settled, so copy it word for word:
+- [x] 1.3 Add this to `templates/org.yaml`, above the comment that introduces `instructions`. The
+      wording of the block below is settled, so copy it word for word:
 
       ```yaml
       # The person responsible for the Igors whose roles inherit this file: one GitHub login, without
@@ -31,7 +31,7 @@
 
       Add `operator` to the list of role keys in `README.md` and in `igor.config.example.yaml`, and to
       the example role in `docs/architecture.md` as `operator: olivia`, commented
-      `OVERRIDE: whom a handoff mentions first when the Igor is at fault`. Verify with
+      `OVERRIDE: whom a handoff mentions first when the Igor itself may need fixing (§6.4)`. Verify with
       `test/template.test.ts` and `test/documented-config.test.ts`.
 
 ## 2. The mention line
@@ -124,11 +124,16 @@ Task 2.8 covers those five.
       6. #138 (issue #130) prints a reply for a person to copy, which has to stay exact. Leave it out of
          2.5's pass, and put it in a code block so that an `@` in it notifies nobody. Test both with a
          path that holds an `@`.
-- [ ] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
+- [x] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.
 - [ ] 2.8 Give the five verdicts that pull request #171 (`seat-files`) adds their entries in `NEEDS_A_PERSON`,
       in `src/budget.ts`. Do it on the branch of whichever pull request, #171 or this one, merges second,
-      when that branch takes in the other. It doesn't compile without them. These are yes: `decrypt` (the seat's token can't be decrypted) and
-      `file` (the seat's file is malformed). These are no: `holding` (the seat is at its reserve line),
-      `unread` (the Igor hasn't read the seat's use yet, and will by itself) and `outranked` (another seat had more left). Test, for each of the
-      five, whom the handoff mentions first when a seat with that verdict is listed beside a spent one.
+      when that branch takes in the other: the merged code doesn't compile without these entries. These are yes: `decrypt` (the
+      seat's token can't be decrypted) and `file` (the seat's file is malformed). These are no: `holding`
+      (the seat is at its reserve line), `unread` (the Igor hasn't read the seat's use yet, and will by
+      itself) and `outranked` (another seat had more left). Test, for each of the five, whom the handoff
+      mentions first when a seat with that verdict is listed beside a spent one.
+
+      #171 also does away with capacity figures, and only a missing or very small figure can keep a seat
+      shut with nothing spent. So remove the entry of `no-figure`, a verdict that #171 drops, the part of
+      `seatsNeedAPerson` that judges a seat as if nothing were spent, and the tests of both.

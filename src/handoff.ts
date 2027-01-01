@@ -312,9 +312,10 @@ export function noCapacity(
 /**
  * The line that notifies people of a handoff, or an empty string where there is nobody to notify.
  *
- * The role's operator comes first, unless nobody has to fix the Igor. Then come the item's assignees and
- * its author. Nobody is there twice: the first of those
- * places that fits them counts. Letter case is ignored, as GitHub ignores it.
+ * The role's operator comes first, then the item's assignees, then its author. The operator is left out
+ * where `nobodyToFixIgor` is set and the run recorded no cure key, the name of something a person can put
+ * right. A person who is more than one of these is named once, as the first of them that is not left out.
+ * Letter case is ignored, as GitHub ignores it.
  */
 export function mentionLine(role: Role, candidate: Candidate, handoff: Handoff, people: People): string {
   const nobodyToFix = handoff.nobodyToFixIgor === true && (handoff.reason.cures ?? []).length === 0
