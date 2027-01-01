@@ -269,6 +269,7 @@ describe('a file execution cannot read', () => {
     expect(last).toContain('`added.md` could not be read by this Igor')
   })
 
+  // @scenario task-execution: A spent usage limit is the only reason given
   closable('leaves a run whose seat ran out to return with the seat’s capacity', async () => {
     // The one change cannot be read, so handing off for the limit loses no work that could have
     // been published.
@@ -281,6 +282,7 @@ describe('a file execution cannot read', () => {
     })
     expect(r.handoff).toBe('budget')
     expect(last).toContain('budget')
+    expect(last).not.toContain('new/')
     expect(await recorded(r.execution)).toEqual(['unreadable new/'])
   })
 

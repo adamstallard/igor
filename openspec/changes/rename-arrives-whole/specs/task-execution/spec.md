@@ -81,7 +81,8 @@ it.
 #### Scenario: Every changed path readable
 
 - **WHEN** execution can read every path the worker or a merge of the base branch added or
-  modified, and can list and enter every directory of the working tree
+  modified, and can list and enter every directory of the working tree, except ones git ignores
+  and tracks nothing in, and no separate git repository stands in the place of a file git tracks
 - **THEN** this requirement refuses nothing
 
 #### Scenario: A stopped run is not handed off for the path
@@ -97,6 +98,14 @@ it.
   run never comes to publish
 - **THEN** the run ends as *A killed worker's failure names the limit it breached* requires
 - **AND** no handoff is posted for the unreadable path
+
+#### Scenario: A spent usage limit is the only reason given
+
+- **WHEN** a run holds its claim, its worker ends because the seat's usage limit is spent, and
+  every change the worker left is a path that cannot be read, so that no readable work is held
+  back
+- **THEN** nothing is published, and the run posts one handoff, for the usage limit
+- **AND** that handoff does not name the unreadable path
 
 ### Requirement: An unreadable path is named in a form markup cannot alter
 
