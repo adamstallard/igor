@@ -121,9 +121,6 @@ the budget gate's reasons for choosing a seat or not, that 2.3 uses. Task 2.8 co
          operator first.
       5. #150 (issue #149) words several handoffs itself, on the item and on the pull request, without
          `composeHandoff`'s opening words. Put the mention line on every one of them, and test each.
-      6. #138 (issue #130) prints a reply for a person to copy, which has to stay exact. Leave it out of
-         2.5's pass, and put it in a code block so that an `@` in it notifies nobody. Test both with a
-         path that holds an `@`.
 - [x] 2.7 In `docs/architecture.md` §6.4, say whom a handoff mentions, in what order, and when the
       operator comes first. Verify by reading the section against the `graceful-handoff` delta.
 - [ ] 2.8 Fit this change's code to two pull requests: #143 (`seat-from-stream`), and #171 (`seat-files`),
