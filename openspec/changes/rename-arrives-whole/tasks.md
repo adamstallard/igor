@@ -1,8 +1,9 @@
 ## 1. The requirement
 
-- [x] 1.1 Three added `task-execution` requirements: a run with a path execution cannot read
-      publishes nothing, the path is named in the handoff or message, and it is recorded among
-      what the run changed
+- [x] 1.1 Five added `task-execution` requirements. A run publishes nothing where the tree holds
+      a path that execution cannot read. The others say what counts as such a path, that the
+      handoff or message names it, that two other refusals name it too, and that it is recorded
+      among what the run changed
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds the evidence for *A path execution
       cannot read is never silently omitted*, as its Rationale entry
 

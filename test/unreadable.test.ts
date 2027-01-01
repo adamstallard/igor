@@ -256,6 +256,7 @@ describe('a file execution cannot read', () => {
     expect(last).toContain('`added.md` could not be read by this Igor')
   })
 
+  // @scenario task-execution: A handoff for another refusal names the path too
   closable('is named in the handoff where the role may not open a pull request', async () => {
     const { last, published } = await run(origin({}), {
       role: { allow: ['comment'] },
@@ -299,6 +300,7 @@ describe('a file execution cannot read', () => {
     expect(last).toContain('`added.md` could not be read by this Igor')
   })
 
+  // @scenario task-execution: A lost claim's message names the unreadable path
   it('reaches whoever took the item where its own name is not text', async () => {
     const { r, last } = await run(origin({}), {
       found: lost,
@@ -311,6 +313,7 @@ describe('a file execution cannot read', () => {
     expect(last).toContain('bob has it now. Nothing was published: `caf\\xe9/` could not be read')
   })
 
+  // @scenario task-execution: A handoff for another refusal names the path too
   it('is named in the handoff where another path has a name that is not text', async () => {
     const { last, published } = await run(origin({}), {
       work: () => {},
@@ -420,6 +423,7 @@ describe('what a merge of the base leaves unreadable', () => {
 })
 
 // @scenario task-execution: A removal is not a path that cannot be read
+// @scenario task-execution: A directory in a conflicted file's place does not count as unreadable
 it('takes a conflicted file replaced by a directory as removed, and a conflicted submodule as unreadable', async () => {
   const from = origin({ 'both.md': 'first\n' }, (dir) => put(dir, { 'both.md': 'the base side\n' }))
   const { published, changed } = await run(from, {
@@ -520,7 +524,7 @@ describe('a directory execution cannot list or enter', () => {
     expect(last).toContain('`new/` could not be read by this Igor')
   })
 
-  // @scenario task-execution: An ignored directory is not a path that cannot be read
+  // @scenario task-execution: An ignored directory that holds nothing tracked does not count as unreadable
   closable('refuses nothing for one git ignores, at any depth', async () => {
     const { r, published } = await run(origin({ '.gitignore': 'cache/\n' }), {
       work: (dir) => {
@@ -591,6 +595,7 @@ describe('a directory execution cannot list or enter', () => {
     )
   })
 
+  // @scenario task-execution: A directory inside a submodule does not count as unreadable
   closable('looks at a submodule’s own directory but not inside it, nor in `.git`', async () => {
     const dir = origin({})
     const sub = join(dir, 'sub')

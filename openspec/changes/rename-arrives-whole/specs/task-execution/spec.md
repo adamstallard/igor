@@ -2,12 +2,9 @@
 
 ### Requirement: A path execution cannot read is never silently omitted
 
-Where a run comes to publish, and execution cannot read a path that the worker or a merge of
-the base branch added or modified and the working tree still holds, the run SHALL publish
-nothing, whether it holds its claim or lost it. This is an exception to *Work finished before a
-claim is lost is offered, not discarded*. A directory that execution cannot list or cannot
-enter SHALL count as such a path, changed or not, unless git ignores it and tracks nothing in
-it.
+Where a run comes to publish, and the working tree holds a path that execution cannot read, the
+run SHALL publish nothing, whether it holds its claim or lost it. This is an exception to *Work
+finished before a claim is lost is offered, not discarded*.
 
 #### Scenario: A rename whose destination cannot be read
 
@@ -29,49 +26,6 @@ it.
 - **WHEN** a worker adds a file that cannot be read from the working tree
 - **THEN** nothing is published, and the refusal names the path
 
-#### Scenario: A directory execution cannot enter
-
-- **WHEN** a worker leaves in the working tree a directory that execution cannot list or cannot
-  enter, and git does not ignore the directory
-- **THEN** nothing is published, and the refusal names the directory
-- **AND** this holds where the directory is new, where it holds files git tracks, and where git
-  reports no change in it at all
-
-#### Scenario: A file moved into a directory execution cannot enter
-
-- **WHEN** a worker moves a tracked file into a new directory that execution cannot enter, so that
-  git reports only the removal of the file's old path
-- **THEN** nothing is published, and the refusal names the directory
-
-#### Scenario: An ignored directory that holds a tracked file counts
-
-- **WHEN** a directory execution cannot enter is one git ignores, and it holds a file git tracks
-- **THEN** nothing is published, and the refusal names the directory
-
-#### Scenario: An ignored directory is not a path that cannot be read
-
-- **WHEN** the only directories execution cannot enter are ones git ignores, and none of them
-  holds a file git tracks
-- **THEN** this requirement refuses nothing
-
-#### Scenario: A removal is not a path that cannot be read
-
-- **WHEN** a worker deletes a path, or deletes an unmerged path to accept a conflicted deletion
-- **THEN** this requirement refuses nothing for that path
-- **AND** the removal is handled by the requirements on removals
-
-#### Scenario: A removed file's place holds another git repository
-
-- **WHEN** a worker replaces a file git tracks with a directory that is a separate git
-  repository, so that git reports only the file's removal
-- **THEN** nothing is published, and the refusal names the path
-
-#### Scenario: An unmerged path still present is not read as a removal
-
-- **WHEN** a worker resolves a conflicted path and leaves it in the working tree unreadable
-- **THEN** nothing is published, and the refusal names the path
-- **AND** no removal of it is published
-
 #### Scenario: A path only the merge brought in cannot be read
 
 - **WHEN** a run merges the base branch, and execution cannot read a path that only the base
@@ -81,8 +35,7 @@ it.
 #### Scenario: Every changed path readable
 
 - **WHEN** execution can read every path the worker or a merge of the base branch added or
-  modified, and can list and enter every directory of the working tree, except ones git ignores
-  and tracks nothing in, and no separate git repository stands in the place of a file git tracks
+  modified, and nothing else in the working tree counts as a path execution cannot read
 - **THEN** this requirement refuses nothing
 
 #### Scenario: A stopped run is not handed off for the path
@@ -107,18 +60,102 @@ it.
 - **THEN** nothing is published, and the run posts one handoff, for the usage limit
 - **AND** that handoff does not name the unreadable path
 
+### Requirement: What counts as a path execution cannot read
+
+These SHALL count: a path that the worker or a merge of the base branch added or modified, that
+the working tree still holds, and whose read fails; a separate git repository in the place of a
+file git tracks; and a directory, changed or not, that execution cannot list or enter. Such a
+directory SHALL NOT count where it is inside `.git` or a submodule, or where git ignores it and
+tracks nothing in it.
+
+#### Scenario: An unmerged path still present is not read as a removal
+
+- **WHEN** a worker resolves a conflicted path and leaves it in the working tree unreadable
+- **THEN** nothing is published, and the refusal names the path
+- **AND** no removal of it is published
+
+#### Scenario: A removal is not a path that cannot be read
+
+- **WHEN** a worker deletes a path, or deletes an unmerged path to accept a conflicted deletion
+- **THEN** that path does not count, and the run is not refused for it
+- **AND** the removal is handled by the requirements on removals
+
+#### Scenario: A directory in a conflicted file's place does not count as unreadable
+
+- **WHEN** a worker replaces a conflicted file with a directory that is not a git repository, and
+  execution can read everything in it
+- **THEN** nothing at that path counts, and the run publishes the directory's files and the file's
+  removal
+
+#### Scenario: A removed file's place holds another git repository
+
+- **WHEN** a worker replaces a file git tracks with a directory that is a separate git
+  repository, so that git reports only the file's removal
+- **THEN** nothing is published, and the refusal names the path
+
+#### Scenario: A directory execution cannot enter
+
+- **WHEN** a worker leaves in the working tree a directory that execution cannot list or cannot
+  enter, and git does not ignore the directory
+- **THEN** nothing is published, and the refusal names the directory
+- **AND** this holds where the directory is new, where it holds files git tracks, and where git
+  reports no change in it at all
+
+#### Scenario: A file moved into a directory execution cannot enter
+
+- **WHEN** a worker moves a tracked file into a new directory that execution cannot enter, so that
+  git reports only the removal of the file's old path
+- **THEN** nothing is published, and the refusal names the directory
+
+#### Scenario: A directory inside a submodule does not count as unreadable
+
+- **WHEN** the only directory execution cannot enter is inside a submodule or inside `.git`, and
+  not the submodule's own directory
+- **THEN** it does not count, and the run is not refused for it
+
+#### Scenario: An ignored directory that holds a tracked file counts
+
+- **WHEN** a directory execution cannot enter is one git ignores, and it holds a file git tracks
+- **THEN** nothing is published, and the refusal names the directory
+
+#### Scenario: An ignored directory that holds nothing tracked does not count as unreadable
+
+- **WHEN** the only directories execution cannot enter are ones git ignores, and none of them
+  holds a file git tracks
+- **THEN** none of them counts, and the run is not refused for them
+
 ### Requirement: An unreadable path is named in a form markup cannot alter
 
 A run that publishes nothing because of a path execution cannot read SHALL hand the item off,
 where the `graceful-handoff` capability requires a handoff, or, where it lost its claim to
-another party, leave a message on the item. The handoff or message SHALL name each such path,
-in a form that markup in the path cannot alter.
+another party, leave a message on the item. The handoff or message SHALL name each such path, in
+a form that markup in the path cannot alter.
 
 #### Scenario: A path holding a backtick is not rendered as markup
 
 - **WHEN** the path that cannot be read holds a backtick or other markdown
 - **THEN** nothing in the path renders as markup, in the handoff or in the message left after a
   lost claim
+
+### Requirement: Two other refusals name an unreadable path too
+
+Where the role may not open a pull request, or a changed path has a name that is not text, and
+the run also left a path execution cannot read, the handoff SHALL give whichever of those two
+reasons applies and name each unreadable path too. Where the run lost its claim, its message
+SHALL name the unreadable paths and need not give either reason, an exception to *A change is not
+published under a name that is not text*.
+
+#### Scenario: A handoff for another refusal names the path too
+
+- **WHEN** a run holds its claim and left a path that cannot be read, and its role may not open a
+  pull request, or another changed path has a name that is not text
+- **THEN** the handoff gives that reason, and also names the path that cannot be read
+
+#### Scenario: A lost claim's message names the unreadable path
+
+- **WHEN** a run that lost its claim left a path that cannot be read, whose name is not text
+- **THEN** no handoff is posted, and the run's message names the path by its bytes and says that it
+  could not be read
 
 ### Requirement: An unreadable path is recorded among what the run changed
 
