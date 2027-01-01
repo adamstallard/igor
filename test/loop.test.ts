@@ -406,6 +406,22 @@ describe('a claim held through a failure that is not the item\'s', () => {
     expect(r.costUsd).toBe(0.02)
   })
 
+  for (const { allow, said } of [
+    { allow: 'draft-pr', said: '**Done:** claimed this just now, changed 1 file, opened #9 as a draft.\n**Left:** review the draft, finish it, or discard it.' },
+    { allow: 'pr', said: '**Done:** claimed this just now, changed 1 file, opened #9.\n**Left:** review #9, finish it, or discard it.' },
+  ] as const) {
+    it(`says how the pull request was opened by a role that allows ${allow}, when the release then fails`, async () => {
+      const { d, posts, produced } = deps({
+        changes: [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+        releaseThrows: true,
+      })
+      await runItem(d, candidate(), role({ allow: ['comment', allow] }), 'igor-bot', { ...noWait, worker: busyWorker })
+
+      expect(produced.map((r) => r.draft)).toEqual([allow === 'draft-pr'])
+      expect(posts.find((m) => m.includes('https://example.test/9'))).toContain(said)
+    })
+  }
+
   it('hands off rather than retrying when the worker had already run', async () => {
     // A branch left by a closed pull request makes the publish fail after the worker has spent.
     // Retried, the next cycle spends the whole worker again to reach the same 422 — so the item
@@ -1276,6 +1292,22 @@ describe('catching an artifact of its own back up', () => {
     expect(resolved).toHaveLength(1)
     expect(run.surfaceFailed).toBe(true)
     expect(shouldDefer(run.outcome, run.handoff, run.cures)).toBe(false)
+  })
+
+  it('does not call a pull request it brought up to date a draft, when the release then fails', async () => {
+    const { d, posts, resolved } = deps({
+      caughtUp: [{ outcome: 'conflict' }],
+      merge: conflicted,
+      changes: [{ path: 'src/a.ts', content: 'merged\n', kind: 'modified' }],
+      releaseThrows: true,
+    })
+    await catchUpItem(d, stale({ draft: false }), role(), 'igor-bot', { ...noWait, worker: busyWorker })
+
+    expect(resolved).toHaveLength(1)
+    expect(posts.find((m) => m.includes('https://example.test/21'))).toContain(
+      '**Done:** claimed this just now, changed 1 file, brought #21 up to date.\n' +
+        '**Left:** review #21, finish it, or discard it.',
+    )
   })
 
   it('hands off naming the artifact when the tree provider cannot merge at all', async () => {

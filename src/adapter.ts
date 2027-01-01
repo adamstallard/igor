@@ -255,6 +255,11 @@ export interface ArtifactRequest {
 }
 
 export interface Artifact {
+  /**
+   * How the run asked the code host to open this pull request. Unset where the pull request was
+   * already open before the run, which may be a draft or ready for review.
+   */
+  opened?: { draft: boolean; reviewRequested: boolean }
   kind: 'pull-request'
   ref: string
   url: string
