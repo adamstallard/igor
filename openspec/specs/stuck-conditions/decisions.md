@@ -23,3 +23,6 @@
   clears the condition, because a clear on request would serve an operator who believes they
   fixed the credential and has not, and the seat would go straight back to failing items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: Failed runs in a row pause their role.**
+  Counted only per item, a fault that every item meets hands back every item the role has, and each then waits for a person after the fault is gone. With the default 10 minutes between cycles, every item would reach its third failed run within 20 minutes. Paused, the role tries one item after 15 minutes, the next after 30 more, and so on, doubling up to 6 hours. So where a full disk first fails three different items, and the two tries after that take the same item, that item is handed back 45 minutes after the pause began. Any other order takes longer. Ending the cycle after two items fail only slows the loss: two items go back every three cycles.
+  Evidence: `pollMinutes` in https://github.com/adamstallard/igor/blob/b84175dc/src/role.ts, and the cooldown and its ceiling in https://github.com/adamstallard/igor/blob/b84175dc/src/conditions.ts
