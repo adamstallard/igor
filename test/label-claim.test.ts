@@ -85,6 +85,17 @@ describe('the GitHub label claim', () => {
     expect(await tracker().holderSetBy(item)).toEqual({ self: false, by: 'adam', at: 'b' })
   })
 
+  it('says when it last took its own label off, not when somebody else did', async () => {
+    const by = (id: number, event: string, bot: boolean, at: string) => ({
+      id, event, actor: bot ? { login: 'acme-reviewer[bot]', id: 99, type: 'Bot' } : { login: 'adam', id: 5, type: 'User' },
+      label: { name: 'igor:reviewer' }, created_at: at,
+    })
+    gh.answers.set('GET repos/o/r/issues/7/events?per_page=100', () => [
+      by(1, 'labeled', true, 'a'), by(2, 'unlabeled', true, 'b'), by(3, 'labeled', false, 'c'), by(4, 'unlabeled', false, 'd'), by(5, 'labeled', false, 'e'),
+    ])
+    expect(await tracker().holderSetBy(item)).toEqual({ self: false, by: 'adam', at: 'e', releasedAt: 'b' })
+  })
+
   it('says nobody set its label once a removal follows the latest addition, whatever the candidate read', async () => {
     gh.answers.set('GET repos/o/r/issues/7/events?per_page=100', () => [
       { id: 2, event: 'labeled', actor: { login: 'adam', id: 5, type: 'User' }, label: { name: 'igor:reviewer' }, created_at: 'b' },
@@ -106,7 +117,7 @@ describe('the GitHub label claim', () => {
 })
 
 const node = (number: number, body: string) => ({
-  number, url: `https://github.com/o/r/issues/${number}`, title: 't', body, state: 'OPEN',
+  number, repository: { nameWithOwner: 'o/r' }, url: `https://github.com/o/r/issues/${number}`, title: 't', body, state: 'OPEN',
   createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', author: { login: 'a' },
   labels: { nodes: [] }, assignees: { nodes: [] }, timelineItems: { nodes: [] },
 })

@@ -27,6 +27,8 @@ import {
   defaultBranch,
   mergeIntoBranch,
   openPullRequest,
+  pullRequestBody,
+  setPullRequestBody,
   requestReviewers,
 } from './github.js'
 
@@ -43,6 +45,7 @@ query($q: String!, $n: Int!, $after: String) {
     nodes {
       ... on Issue {
         number
+        repository { nameWithOwner }
         url
         title
         body
@@ -106,6 +109,7 @@ export function loginOf(actor: Actor | null | undefined): string {
 
 export interface RawIssue {
   number: number
+  repository: { nameWithOwner: string }
   url: string
   title: string
   body: string | null
@@ -444,7 +448,8 @@ export class GitHubTracker implements Tracker {
 
       for (const node of data.search.nodes) {
         // Search over type ISSUE returns pull requests too; they arrive as empty selections.
-        if (node && typeof node.number === 'number') out.push(normalizeIssue(source.repo, node, now))
+        // The repository is the issue's own, not the source's: a query holding a second `repo:` returns items of both.
+        if (node && typeof node.number === 'number') out.push(normalizeIssue(node.repository.nameWithOwner, node, now))
       }
       if (!data.search.pageInfo.hasNextPage) return out
       after = data.search.pageInfo.endCursor
@@ -553,7 +558,11 @@ export class GitHubTracker implements Tracker {
     const removed = latestLabelEvent(events, 'unlabeled', self.holder)
     if (added === undefined || (removed !== undefined && removed.id > added.id)) return undefined
     if (added.actor == null) return undefined
-    return { self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at }
+    const released = latestLabelEvent(events.filter((e) => e.actor != null && isSelf(e.actor, self)), 'unlabeled', self.holder)
+    return {
+      self: isSelf(added.actor, self), by: added.actor.login, at: added.created_at,
+      ...(released === undefined ? {} : { releasedAt: released.created_at }),
+    }
   }
 
   async directed(repo: string): Promise<Candidate[]> {
@@ -714,5 +723,13 @@ export class GitHubCodeHost implements CodeHost {
       request.deletions,
       request.message,
     )
+  }
+
+  async dropLines(repo: string, artifact: Artifact, text: string): Promise<void> {
+    const number = Number(artifact.ref.replace(/^#/, ''))
+    // Read first, because somebody may have edited the body since it was published.
+    const lines = (await pullRequestBody(repo, number)).split('\n')
+    const kept = lines.filter((line) => !line.includes(text))
+    if (kept.length < lines.length) await setPullRequestBody(repo, number, kept.join('\n').trimEnd())
   }
 }

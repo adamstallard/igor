@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
-import { catchUpItem, findDirected } from '../src/loop.js'
+import { catchUpItem } from '../src/loop.js'
 import { tempDir } from './tmp.js'
+import { sortHandedOver } from './support/guard.js'
 
 const role = { name: 'triage', reviewers: [], allow: ['comment', 'draft-pr'], commands: [],
   instructions: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
@@ -67,7 +68,7 @@ describe('a catch-up on an item a person handed over', () => {
           ...w.said.map((b) => ({ author: 'igor-bot', at: '2026-10-10T01:00:01Z', body: b })),
         ].filter((c) => Date.parse(c.at) >= Date.parse(since)),
     })
-    const r = await findDirected(t, role, 'igor-bot', { holder: 'igor:triage', distinctFromAssignee: true }, { failures: [] })
+    const r = await sortHandedOver(t, role, 'igor-bot', { holder: 'igor:triage', distinctFromAssignee: true }, { failures: [] })
     expect(r.directed).toHaveLength(1)
   })
 

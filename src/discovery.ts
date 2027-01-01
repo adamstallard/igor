@@ -105,7 +105,7 @@ export async function discoverSource(
 ): Promise<SourceResult> {
   const key = sourceKey(source)
   const previous = state.watermarks[key]
-  const candidates = await tracker.search(source)
+  const candidates = (await tracker.search(source)).map((c) => ({ ...c, source: key }))
   return {
     source,
     key,
