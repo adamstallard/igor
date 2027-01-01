@@ -342,7 +342,7 @@ describe('how a person on GitHub is named and mentioned', () => {
     expect(people.isHandle('olivia_acme')).toBe(true)
   })
 
-  it.each(['foo-', '7up'])('takes the login %s', (login) => {
+  it.each(['foo-', 'john--doe', '7up'])('takes the login %s', (login) => {
     expect(people.isHandle(login)).toBe(true)
   })
 
@@ -351,7 +351,17 @@ describe('how a person on GitHub is named and mentioned', () => {
     expect(people.isHandle('acme-backend[bot]')).toBe(false)
   })
 
-  it.each(['', '-olivia', '_olivia', '@olivia', 'acme/oncall', 'olivia sam', 'olivia\n'])(
+  // @scenario surface-adapter: A handle that could mention someone else
+  it.each(['bob-_x_', 'foo_', 'a__b', 'a_-b'])('does not take %s, which Markdown could break up', (login) => {
+    expect(people.isHandle(login)).toBe(false)
+  })
+
+  // @scenario surface-adapter: A login that starts with a hyphen
+  it('does not take a login that starts with a hyphen', () => {
+    expect(people.isHandle('-olivia')).toBe(false)
+  })
+
+  it.each(['', '_olivia', '@olivia', 'acme/oncall', 'olivia sam', 'olivia\n'])(
     'does not take %j',
     (login) => expect(people.isHandle(login)).toBe(false),
   )

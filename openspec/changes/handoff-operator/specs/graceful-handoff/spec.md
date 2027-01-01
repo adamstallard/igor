@@ -40,7 +40,9 @@ words the handoff quotes, so that nothing in them can hide it.
 ### Requirement: A handoff mentions no bot
 
 A handoff SHALL NOT mention a bot, such as another Igor's App, because a mention is there to
-reach a person.
+reach a person. It SHALL also leave out a person whose handle the tracker adapter does not accept
+(`surface-adapter`'s *An adapter says how a person is mentioned*), since a mention of them might not
+reach them.
 
 #### Scenario: Nobody to mention
 
@@ -100,6 +102,12 @@ key (see `stuck-conditions`), and the Igor stopped for one of these causes:
 #### Scenario: Work for another role
 
 - **WHEN** a worker reports that the issue belongs to another role, and the run records no cure key
+- **THEN** the handoff mentions the operator only if they are an assignee or the creator
+
+#### Scenario: A worker that gives no reason
+
+- **WHEN** a worker finishes without changing anything and gives no reason, and its run records no cure
+  key
 - **THEN** the handoff mentions the operator only if they are an assignee or the creator
 
 #### Scenario: A refused command leaves the worker with nothing to show

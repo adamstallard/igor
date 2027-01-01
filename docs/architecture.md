@@ -1575,9 +1575,9 @@ handoff that needed one would fail exactly when it is needed.
 
 The handoff opens with a line that mentions the people who can act, each of them once. It reads, for
 example, `For @olivia (runs this Igor), @maya (assigned), @li (opened this).` The order is the role's
-`operator`, the item's assignees, then its author. A bot that opened the item is left out, and nobody is
-assigned to anything. The text below that line can quote words that hold an `@`, so the Igor rewrites every
-`@` in it to notify nobody.
+`operator`, the item's assignees, then its author. A bot that opened the item is left out. The
+handoff assigns the item to nobody. The text below that line can quote words that hold an `@`. Where an `@`
+would notify somebody, the Igor writes it in a form that notifies nobody.
 
 The operator is the person responsible for the Igor, and comes first because most stops need
 something about the Igor fixed: a command it may not run, a refused credential, a crash. Three kinds of stop

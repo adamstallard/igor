@@ -2183,6 +2183,13 @@ describe('whether a handoff starts with the operator', () => {
     }
   })
 
+  // @scenario graceful-handoff: A worker that gives no reason
+  it('does not where the worker changed nothing and gave no reason', async () => {
+    const { d, posts } = deps()
+    await runItem(d, candidate(ITEM), OWNED, 'igor-bot', { ...noWait, worker: async () => ({ result: '' }) })
+    expect(handback(posts)).toBe(PEOPLE_ONLY)
+  })
+
   it('does where the worker reported an error and changed nothing', async () => {
     const { d, posts } = deps()
     await runItem(d, candidate(ITEM), OWNED, 'igor-bot', {
