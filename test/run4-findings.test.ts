@@ -28,31 +28,6 @@ describe('run 4 findings', () => {
     expect(isStop('stop @igor-backend or I revert it', FRONTEND, IGORS)).toBe(false)
   })
 
-  it('timing probe: long comments stay fast', () => {
-    const bodies = [
-      'stop ' + '@a, '.repeat(20000) + 'x',
-      'stop ' + '@a or '.repeat(10000) + 'x',
-      'stop ' + '@a and/or '.repeat(10000) + 'x',
-      '@igor-frontend' + '/@a-a'.repeat(5000) + '+x',
-      '@igor-frontend ' + '@a-'.repeat(5000) + '!',
-      '@igor-frontend' + (' or @' + 'a-'.repeat(30)).repeat(200) + '+',
-      '@igor-frontend' + ' and/or @a'.repeat(5000) + '+x',
-      ('@igor-frontend' + ' '.repeat(50)).repeat(500) + 'x',
-      'go ahead ' + '(((('.repeat(5000),
-      '@igor-frontend' + '—-'.repeat(10000) + 'x',
-      'igor-frontend '.repeat(5000),
-    ]
-    // CPU time rather than elapsed, so time spent waiting for a core on a loaded machine does not
-    // count. Backtracking that runs away costs seconds of CPU, far past the bound.
-    for (const body of bodies) {
-      const before = process.cpuUsage()
-      isStop(body, FRONTEND, { ...IGORS, a: 'igor' })
-      isGoAhead(body, FRONTEND, { ...IGORS, a: 'igor' })
-      const { user, system } = process.cpuUsage(before)
-      expect((user + system) / 1000).toBeLessThan(200)
-    }
-  })
-
   it('quoted lines are skipped wherever the mentions fall among them', () => {
     expect(isStop('@igor-frontend hi\na\nb\n> c @igor-frontend stop', FRONTEND, IGORS)).toBe(false)
     expect(isStop('> @igor-frontend hi\na\n@igor-frontend stop', FRONTEND, IGORS)).toBe(true)

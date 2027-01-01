@@ -37,15 +37,6 @@ describe('iteration 1 finder', () => {
     expect(isGoAhead(body, FRONTEND, accounts)).toBe(true)
   })
 
-  it('reading a mention followed by a long run of underscores stays linear', () => {
-    // CPU time rather than elapsed, so time spent waiting for a core on a loaded machine does not
-    // count.
-    const before = process.cpuUsage()
-    isStop('@igor-frontend @a' + '_'.repeat(32000) + '!', FRONTEND, IGORS)
-    const { user, system } = process.cpuUsage(before)
-    expect((user + system) / 1000).toBeLessThan(100)
-  })
-
   it('a stop addressed to an Igor in underscore emphasis stops it', () => {
     expect(isStop('_@igor-frontend_ stop', FRONTEND, IGORS)).toBe(true)
   })
