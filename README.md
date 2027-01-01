@@ -188,16 +188,21 @@ The state branch lives here too, so it has to be a repository the Igor can push 
 
    **Don't skip the environment.** It gives the key only to workflows that run on `main`. With the key
    in an ordinary repository secret, anyone who can push a branch could add a workflow to that branch
-   that uses the key to push to `main` with no pull request. `igor doctor` does not check which
-   branches the environment admits. The bypass covers every deploy key that can write to the
-   repository, since GitHub cannot limit it to one, so give no other deploy key write access.
+   that uses the key to push to `main` with no pull request. The bypass covers every deploy key that
+   can write to the repository, since GitHub cannot limit it to one, so give no other deploy key write
+   access.
 
-   **Anyone who controls the code this workflow runs can use the key.** It runs the `main` branch of
-   Igor and the npm packages that branch names, and both can read the key while the job runs. The key
-   does not expire, unlike the token GitHub gives each workflow run. If it may have leaked, delete it in the repository's
-   settings, under **Deploy keys**.
+   **Igor's code never gets the key.** The workflow runs Igor, and the npm packages Igor needs, in
+   one job, with the token that GitHub gives each run. A second job, which runs none of that code,
+   holds the key and pushes only changes under `entries/` and `rejected/`. Two risks remain:
 
-   A push with the key starts the workflow once more, unlike a push with that token. That
+   - If Igor or one of those packages is compromised, it can still write what it likes into your
+     lore. With GitHub's token it can also merge an open pull request, and push to any branch that
+     no rule protects.
+   - Whoever can merge a change to a workflow file into `main` can use the key, so review those changes
+     with care.
+
+   A push with the key starts the workflow once more, unlike a push with GitHub's token. That
    second run finds nothing to reconcile and stops.
 
 5. **Run `igor doctor`**, which checks the setup these steps made and changes nothing.

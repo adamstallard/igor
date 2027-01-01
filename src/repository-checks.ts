@@ -18,10 +18,11 @@ const WORKFLOW = 'reconciliation workflow'
 const ENABLED = 'reconciliation workflow, enabled'
 const ACTIONS = 'GitHub Actions'
 const PUSHES = 'reconciliation workflow, pushing'
+const KEY = 'reconciliation workflow, deploy key'
 const STATE = 'state branch'
 
 /** What these checks cover, so that a run which can make none of them lists each as unchecked. */
-export const REPOSITORY_SUBJECTS: readonly string[] = [DIRECT, APPROVALS, OWNERS, WORKFLOW, ENABLED, ACTIONS, PUSHES, STATE]
+export const REPOSITORY_SUBJECTS: readonly string[] = [DIRECT, APPROVALS, OWNERS, WORKFLOW, ENABLED, ACTIONS, PUSHES, KEY, STATE]
 
 const pass = (subject: string, says: string, notes: readonly string[] = []): Outcome => ({
   state: 'pass',
@@ -44,6 +45,14 @@ interface Repository {
   files: Read<string[]>
   /** People who may push, in lower case. Apps' bots are left out: an Igor acts as an App, and its approval never counts. */
   writers: Read<Set<string>>
+  /** Fetched only where the workflow takes a deploy key, or where a rule may mean that it needs one. */
+  environments: () => Promise<Read<Environment[]>>
+}
+
+/** `deployment_branch_policy` is `null` where the environment admits every branch and tag. */
+interface Environment {
+  name: string
+  deployment_branch_policy?: { protected_branches: boolean; custom_branch_policies: boolean } | null
 }
 
 const settings = (repo: string, page: string): string => `https://github.com/${repo}/settings/${page}`
@@ -325,25 +334,31 @@ async function checkActions({ repo }: Repository): Promise<Outcome> {
 /** The step that `igor init`'s workflow, which names `main`, needs where the default branch is another. */
 const renaming = (branch: string): string => (branch === 'main' ? '' : `name ${branch} in place of main under its \`on: push: branches:\`, `)
 
+const READS_ENVIRONMENTS = `${ADMINISTERS}, or a token that may read environments and their secrets`
+/** GitHub ignores case in the names of environments and secrets. */
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
 /** Whether the key's secret is set. GitHub lists the names of secrets and never their values. */
-const keyIsSet = (repo: string, { environment, secret }: DeployKey): Promise<Read<boolean>> =>
-  attemptRead(async () => {
-    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-    const { environments } = await gh<{ environments: { name: string }[] }>(['api', `repos/${repo}/environments?per_page=100`])
-    if (!environments.some(({ name }) => same(name, environment))) return false
+async function keyIsSet({ repo, environments }: Repository, { environment, secret }: DeployKey): Promise<Read<boolean>> {
+  const all = await environments()
+  if ('unread' in all) return all
+  if (!all.value.some(({ name }) => same(name, environment))) return { value: false }
+  return attemptRead(async () => {
     const { secrets } = await gh<{ secrets: { name: string }[] }>([
       'api',
       `repos/${repo}/environments/${encodeURIComponent(environment)}/secrets?per_page=100`,
     ])
     return secrets.some(({ name }) => same(name, secret))
-  }, `${ADMINISTERS}, or a token that may read environments and their secrets`)
+  }, READS_ENVIRONMENTS)
+}
 
 /** Where the workflow that `igor init` writes takes its key from. */
 const IGORS_KEY: DeployKey = { environment: 'igor-reconcile', secret: 'IGOR_RECONCILE_KEY' }
 
 const KEY_STEPS = 'step 4 of https://github.com/adamstallard/igor#setting-up-a-lore-repository'
 
-async function checkWorkflowPush({ repo, branch, protection }: Repository, text: Read<string | undefined>): Promise<Outcome> {
+async function checkWorkflowPush(repository: Repository, text: Read<string | undefined>): Promise<Outcome> {
+  const { repo, branch, protection } = repository
   if ('unread' in text) return unchecked(PUSHES, text.unread)
   if (text.value === undefined) return unchecked(PUSHES, `there is no workflow to push; see "${WORKFLOW}"`)
   const { layers, unread } = protection
@@ -354,7 +369,7 @@ async function checkWorkflowPush({ repo, branch, protection }: Repository, text:
 
   const credential = pushCredential(text.value, repo)
   const key = typeof credential === 'string' ? undefined : credential
-  const set = await keyIsSet(repo, key ?? IGORS_KEY)
+  const set = await keyIsSet(repository, key ?? IGORS_KEY)
   const isSet = 'value' in set && set.value
   // What the workflow may push with. There are two where it could not be read whether its key is set.
   const pushers: Pusher[] =
@@ -367,10 +382,9 @@ async function checkWorkflowPush({ repo, branch, protection }: Repository, text:
   })
   if (blocked.length === 0) {
     if (key !== undefined && 'unread' in set) return unchecked(PUSHES, `whether the workflow has a deploy key to push with was not read: ${set.unread}`)
-    const admits = key !== undefined && isSet ? [`not checked: whether environment ${key.environment} admits only ${branch}, as it must`] : []
     const answers = layers.flatMap((layer) => pushers.map(layer.stops))
     const reasons = [...(unread === undefined ? [] : [unread]), ...answers.flatMap((stops) => ('unread' in stops ? [stops.unread] : []))]
-    return reasons.length === 0 ? pass(PUSHES, `${pushers[0]}, which it pushes with, may push to ${branch}`, admits) : unchecked(PUSHES, reasons.join('; '))
+    return reasons.length === 0 ? pass(PUSHES, `${pushers[0]}, which it pushes with, may push to ${branch}`) : unchecked(PUSHES, reasons.join('; '))
   }
 
   const steps = [
@@ -393,6 +407,58 @@ async function checkWorkflowPush({ repo, branch, protection }: Repository, text:
     `${who} bypass ${blocked.join(' or ')}. The workflow's own push to ${branch} is blocked by the rule it exists to work around`,
     { by: 'host', what: steps.join('; then ') },
   )
+}
+
+/** Whether the key is kept from every workflow but those that run on the default branch. */
+async function checkKeyEnvironment(repository: Repository, text: Read<string | undefined>): Promise<Outcome> {
+  const { repo, branch, protection, environments } = repository
+  if ('unread' in text) return unchecked(KEY, text.unread)
+  if (text.value === undefined) return unchecked(KEY, `there is no workflow to take one; see "${WORKFLOW}"`)
+  const key = pushCredential(text.value, repo)
+  if (key === 'GitHub Actions') return pass(KEY, 'the workflow takes no deploy key')
+  if (key === 'an unknown credential') {
+    return unchecked(KEY, 'the workflow pushes with a credential this command cannot read, so whether that is a deploy key, and where it is kept, is not known')
+  }
+  const all = await environments()
+  if ('unread' in all) return unchecked(KEY, all.unread)
+  const set = await keyIsSet(repository, key)
+  const needed = protection.unread !== undefined || protection.layers.some((layer) => !noneStop(layer.stops('GitHub Actions')))
+  if (!needed && 'value' in set && !set.value) return pass(KEY, `no key is set, and no rule on ${branch} makes the workflow need one`)
+  const where = `environment ${key.environment}`
+  const wrong = (says: string, what: string) => finding(KEY, `${where} ${says}`, { by: 'host', what })
+  const found = all.value.find(({ name }) => same(name, key.environment))
+  if (found === undefined) {
+    return wrong('does not exist, and GitHub creates it, admitting every branch and tag, when a run first names it', `create it, as ${KEY_STEPS} says`)
+  }
+
+  const setting = `"Deployment branches and tags" of ${where} at ${settings(repo, 'environments')}`
+  const policy = found.deployment_branch_policy
+  if (policy === undefined) return unchecked(KEY, `GitHub left out which branches ${where} admits`)
+  const choose = `choose "Selected branches and tags" under ${setting}, and add branch ${branch} alone`
+  if (policy === null) return wrong('admits every branch and tag, so anyone who can push a branch could use a key kept in it', choose)
+  if (!policy.custom_branch_policies) return wrong(`admits every protected branch, and not only ${branch}`, choose)
+
+  const listed = await attemptRead(
+    () =>
+      gh<{ branch_policies: { name: string; type?: string }[] }>([
+        'api',
+        `repos/${repo}/environments/${encodeURIComponent(found.name)}/deployment-branch-policies?per_page=100`,
+      ]),
+    READS_ENVIRONMENTS,
+  )
+  if ('unread' in listed) return unchecked(KEY, listed.unread)
+  const entries = listed.value.branch_policies.map(({ name, type = 'branch' }) => `${type} ${name}`)
+  const own = `branch ${branch}`
+  const others = entries.filter((each) => each !== own).join(', ')
+  if (entries.includes(own)) {
+    if (others === '') return pass(KEY, `${where} admits only ${branch}`)
+    return wrong(`also admits ${others}, so anyone who can push one of those could use a key kept in it`, `remove ${others} from ${setting}`)
+  }
+  // A pattern may admit the default branch too. GitHub's matching is not repeated here, so nothing is said about whether it does.
+  const maybe = listed.value.branch_policies.some(({ name, type }) => type !== 'tag' && /[*?[]/.test(name))
+  const stops = maybe ? [] : [`does not admit ${branch}, so the workflow cannot push and no merge is reconciled`]
+  const admits = others === '' ? [] : [`also admits ${others}, so anyone who can push one of those could use a key kept in it`]
+  return wrong([...stops, ...admits].join('. It '), `add ${own} to ${setting}${others === '' ? '' : `, and remove ${others} from it`}`)
 }
 
 async function checkStateBranch({ repo }: Repository): Promise<Outcome> {
@@ -445,7 +511,17 @@ export async function checkRepository(repo: string, dir: string): Promise<Outcom
   if ('unread' in named) return REPOSITORY_SUBJECTS.map((subject) => unchecked(subject, named.unread))
   const branch = named.value
   const [protection, files, writers] = await Promise.all([readProtection(repo, branch), listFiles(repo, branch), listWriters(repo)])
-  const repository: Repository = { repo, dir, branch, protection, files, writers }
+  let listed: Promise<Read<Environment[]>> | undefined
+  const environments = () =>
+    (listed ??= attemptRead(
+      () => gh<{ total_count?: number; environments: Environment[] }>(['api', `repos/${repo}/environments?per_page=100`]),
+      READS_ENVIRONMENTS,
+    ).then((read) => {
+      if ('unread' in read) return read
+      const { total_count: total = 0, environments: all } = read.value
+      return total > all.length ? { unread: `${repo} has more environments than GitHub lists in one answer` } : { value: all }
+    }))
+  const repository: Repository = { repo, dir, branch, protection, files, writers, environments }
   const text = await workflowText(repository, WORKFLOW_FILE)
   const checks: [string, () => Outcome | Outcome[] | Promise<Outcome | Outcome[]>][] = [
     [DIRECT, () => checkDirectPushes(repository)],
@@ -455,6 +531,7 @@ export async function checkRepository(repo: string, dir: string): Promise<Outcom
     [ENABLED, () => checkWorkflowEnabled(repository, WORKFLOW_FILE, text)],
     [ACTIONS, () => checkActions(repository)],
     [PUSHES, () => checkWorkflowPush(repository, text)],
+    [KEY, () => checkKeyEnvironment(repository, text)],
     [STATE, () => checkStateBranch(repository)],
   ]
   return (await Promise.all(checks.map(([subject, check]) => attempt(subject, true, check)))).flat()

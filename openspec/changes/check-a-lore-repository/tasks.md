@@ -110,9 +110,14 @@
 - [x] 3.5a Let `templates/reconcile-on-merge.yml` push with a deploy key where one is set, and with
       GitHub's automatic token where none is. Have `igor init` name the key, its environment and the
       bypass for deploy keys among the steps it leaves to the operator. In a throwaway repository,
-      measure whether GitHub accepts the key's push, and record the results in
-      `openspec/specs/setup-check/decisions.md`. Test: *A key is set*, *No key is set*, *What one
-      command cannot finish is said out loud*
+      measure whether GitHub accepts the key's push, and record the results. Test: *A key is set*,
+      *No key is set*, *What one command cannot finish is said out loud*
+- [x] 3.5b Split the template into a job that runs Igor and a job that holds the key and pushes. In
+      the throwaway repository, measure that the first job cannot read the key. Test: *Code that
+      reconciliation runs cannot read the key*, *Only changes to lore are pushed* and *What
+      reconciliation hands over copies a file from outside the lore*
+- [x] 3.5c Check which branches and tags the key's environment admits. Test: the scenarios of *The
+      environment that holds the deploy key is checked*
 - [x] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,
@@ -167,8 +172,8 @@
       workflow added to that repository could then act as the App
 - [x] 5.2 `README.md`, the two manual GitHub steps — branch protection, and the workflow's deploy
       key with its environment and its bypass — point at the command instead of relying on being
-      remembered. The warnings stay; what changes is that the two steps end with a way to confirm everything except which
-      branches the environment admits
+      remembered. The cautions in those two steps stay; what changes is that the step after them
+      confirms both
 - [x] 5.3 `docs/deployment.md`, "When something is wrong": the section has a table
       of symptoms and their causes. Name `igor doctor` on the rows whose cause it finds, and not on
       the rows that need human judgement — whether an Igor's App

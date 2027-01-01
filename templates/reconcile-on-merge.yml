@@ -9,8 +9,11 @@
 # content is a reviewer's deletion adds no entry file, and a gate on added files skips
 # exactly the merge that has a rejection to record.
 #
-# If the default branch requires a pull request, this workflow's own push needs a deploy key,
-# since GitHub accepts no bypass for the automatic token. Step 4 of Igor's README has the commands:
+# One job runs Igor. A second one, which runs none of Igor's code, commits and pushes the changes
+# that the first made to lore, and nothing else.
+#
+# If the default branch requires a pull request, that push needs a deploy key, since GitHub
+# accepts no bypass for the token it gives each run. Step 4 of Igor's README has the commands:
 # https://github.com/adamstallard/igor#setting-up-a-lore-repository
 name: Reconcile merged lore
 
@@ -18,8 +21,9 @@ on:
   push:
     branches: [main]
 
-# Scopes the automatic token. Reading pull requests is what reconciliation does that promotion
-# never did; `gh` picks the token up from GH_TOKEN in the run step's environment.
+# Scopes the token that GitHub gives each run. Igor reads pull requests with it, and keeps a
+# record on the branch `igor-state` of how far it has read; `gh` picks it up from GH_TOKEN in the
+# run step's environment.
 permissions:
   contents: write
   pull-requests: read
@@ -31,16 +35,13 @@ concurrency:
 jobs:
   reconcile:
     runs-on: ubuntu-latest
-    # The environment that holds the deploy key. Let it admit only the default branch. Otherwise
-    # anyone who can push a branch could add a workflow to that branch that uses the key, and so
-    # push to the default branch with no pull request.
-    environment: igor-reconcile
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
     steps:
       - name: Check out the lore store
         uses: actions/checkout@v4
         with:
-          # Where this secret is not set, the push uses the automatic token.
-          ssh-key: ${{ secrets.IGOR_RECONCILE_KEY }}
+          persist-credentials: false
 
       - name: Check out igor
         uses: actions/checkout@v4
@@ -49,6 +50,7 @@ jobs:
           repository: adamstallard/igor
           ref: main
           path: .igor
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -63,9 +65,9 @@ jobs:
           npm --prefix .igor ci --silent
           .igor/node_modules/.bin/tsx .igor/src/cli.ts reconcile
 
-      - name: Commit what reconciliation wrote
+      - name: Collect what reconciliation wrote
+        id: changes
         run: |
-          rm -rf .igor
           # A rejection record is a new file, which `git diff` cannot see. Stage first, then
           # ask the index whether anything changed.
           for dir in entries rejected; do
@@ -75,6 +77,51 @@ jobs:
             echo "nothing to reconcile"
             exit 0
           fi
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/reconciled.patch"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand it to the job that pushes
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconciled
+          path: ${{ runner.temp }}/reconciled.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  # Whatever runs in this job can read the deploy key, so run nothing here but git and GitHub's own
+  # actions.
+  push:
+    needs: reconcile
+    if: needs.reconcile.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # The environment that holds the deploy key. Its settings on GitHub must admit only the default
+    # branch. Otherwise anyone who can push a branch could add a workflow to that branch that uses
+    # the key, and so push to the default branch with no pull request.
+    environment: igor-reconcile
+    steps:
+      - name: Check out the lore store
+        uses: actions/checkout@v4
+        with:
+          # Where this secret is not set, the push uses the token that GitHub gives each run.
+          ssh-key: ${{ secrets.IGOR_RECONCILE_KEY }}
+
+      - name: Fetch what reconciliation wrote
+        uses: actions/download-artifact@v4
+        with:
+          name: reconciled
+          path: ${{ runner.temp }}
+
+      - name: Commit and push it
+        run: |
+          # The patch comes from a job that ran Igor's code, so it may hold anything. `--cached` applies
+          # it to git's index and not to the disk, so it cannot copy from the files that hold this
+          # job's credentials. The reset then drops what it changed outside `entries` and `rejected`,
+          # such as a workflow that could read the key.
+          git apply --cached --whitespace=nowarn "$RUNNER_TEMP/reconciled.patch"
+          git reset -q -- . ':(exclude)entries' ':(exclude)rejected'
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Reconcile merged lore

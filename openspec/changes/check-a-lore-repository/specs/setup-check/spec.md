@@ -251,8 +251,8 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
   environment holds a secret of that name, and a rule on the default branch blocks a direct push
 - **THEN** the check passes where every protection that blocks the push is a ruleset with deploy keys on
   its bypass list
-- **AND** the pass says that the command did not check whether the environment admits only the default
-  branch, as it must to keep the key from workflows on other branches
+- **AND** it is reported as unchecked where classic branch protection blocks some direct pushes and not
+  all, since whether it lets a deploy key past is not known
 
 #### Scenario: The workflow's push needs a deploy key
 
@@ -263,6 +263,52 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
   bypass list of each ruleset that blocks the push
 - **AND** a key kept in a repository or organization secret does not count as set, since workflows on any
   branch could use it
+
+### Requirement: The environment that holds the deploy key is checked
+
+Where the workflow takes a deploy key from an environment, the command SHALL also report a finding
+unless that environment admits the default branch and nothing else. A workflow whose key is not set
+takes none, unless a rule on the default branch means that it needs one.
+
+#### Scenario: The key's environment admits only the default branch
+
+- **WHEN** the environment admits selected branches and tags, and the default branch is the only one
+- **THEN** this check passes
+
+#### Scenario: No key is set and none is needed
+
+- **WHEN** the environment holds no key, and no rule on the default branch blocks a push with the token
+  that GitHub gives each run
+- **THEN** this check passes, whatever the environment admits, since the workflow then pushes with that
+  token
+
+#### Scenario: The key's environment admits more than the default branch
+
+- **WHEN** the environment admits every branch, every protected branch, any tag, another branch, or any
+  pattern, even one that matches the default branch
+- **THEN** it is reported as a finding that names what else the environment admits
+- **AND** where that is every branch, the finding states that anyone who can push a branch could use
+  a key kept there
+- **AND** the remedy names the environment's setting and what to change in it
+
+#### Scenario: The key's environment does not admit the default branch
+
+- **WHEN** nothing that the environment admits could match the default branch
+- **THEN** it is reported as a finding, which states that the workflow cannot push and no merge is
+  reconciled
+
+#### Scenario: The key's environment does not exist
+
+- **WHEN** a rule blocks a push with the token GitHub gives each run, and the repository has no
+  environment of the name the workflow gives
+- **THEN** it is reported as a finding, since GitHub creates that environment when a run first names it,
+  and then it admits every branch and tag
+
+#### Scenario: The key's environment cannot be read
+
+- **WHEN** GitHub refuses to show the environment or what it admits, or does not answer, or the command
+  cannot tell from the workflow where its key comes from
+- **THEN** this check is reported as unchecked, and never as a pass
 
 ### Requirement: The state branch is checked
 

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,14 +21,21 @@ const workflow = parse(source) as {
   concurrency: { group: string; 'cancel-in-progress': boolean }
   jobs: Record<
     string,
-    { if?: string; steps: { name?: string; env?: Record<string, string>; run?: string }[] }
+    {
+      if?: string
+      permissions?: Record<string, string>
+      environment?: string
+      steps: { name?: string; if?: string; env?: Record<string, string>; run?: string; uses?: string; with?: Record<string, unknown> }[]
+    }
   >
 }
 
 const steps = Object.values(workflow.jobs).flatMap((j) => j.steps)
 const runSteps = steps.filter((s) => s.run !== undefined)
 const reconcileStep = steps.find((s) => s.run?.includes('cli.ts reconcile'))
+const collectStep = steps.find((s) => s.run?.includes('git diff --cached --quiet'))
 const commitStep = steps.find((s) => s.run?.includes('git commit'))
+const { reconcile, push } = workflow.jobs
 
 describe('the merge-triggered workflow', () => {
   it('runs reconcile, and nothing in it promotes', () => {
@@ -45,24 +53,129 @@ describe('the merge-triggered workflow', () => {
     // four places to hide: the trigger, the job, a step, and a diff inside a step.
     expect(workflow.on.push?.['paths']).toBeUndefined()
     expect(workflow.on.push?.['paths-ignore']).toBeUndefined()
-    expect(Object.values(workflow.jobs).every((j) => !('if' in j))).toBe(true)
-    expect(steps.every((s) => !('if' in s))).toBe(true)
+    // Igor always runs. The job that pushes runs only where Igor changed something.
+    expect(reconcile?.if).toBeUndefined()
+    expect(reconcile?.steps.slice(0, reconcile.steps.indexOf(collectStep!) + 1).every((s) => s.if === undefined)).toBe(true)
+    expect(push?.if).toBe("needs.reconcile.outputs.changed == 'true'")
     expect(runSteps.some((s) => s.run?.includes('git diff --name-only'))).toBe(false)
   })
 
+  // Reconciliation records on the state branch how far it has read. Without `contents: write` that fails with no error.
   it('scopes the automatic token and exports it to the step that shells gh', () => {
     expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'read' })
+    expect(reconcile?.permissions).toBeUndefined()
+    expect(push?.permissions).toEqual({ contents: 'write' })
     expect(reconcileStep?.env?.['GH_TOKEN']).toBe('${{ secrets.GITHUB_TOKEN }}')
   })
 
   it('stages rejected/ alongside entries/, and stages before it tests', () => {
     // `writeRejection` writes a new file, which `git diff` cannot see until it is staged. Ask
     // the index first and the step reports "nothing to reconcile" over real promotions.
-    const run = commitStep?.run ?? ''
+    const run = collectStep?.run ?? ''
     expect(run).toContain('rejected')
     expect(run).toContain('entries')
     expect(run.indexOf('git add -A')).toBeGreaterThan(-1)
     expect(run.indexOf('git add -A')).toBeLessThan(run.indexOf('git diff --cached --quiet'))
+  })
+
+  // @scenario lore-store: Code that reconciliation runs cannot read the key
+  it("gives the key only to a job that runs none of Igor's code", () => {
+    expect(JSON.stringify(reconcile)).not.toContain('IGOR_RECONCILE_KEY')
+    expect(reconcile?.environment).toBeUndefined()
+    const checkouts = reconcile?.steps.filter((s) => s.uses?.startsWith('actions/checkout@')) ?? []
+    expect(checkouts.map((s) => s.with?.['persist-credentials'])).toEqual([false, false])
+    expect(push?.steps.map((s) => s.uses ?? 'run')).toEqual(['actions/checkout@v4', 'actions/download-artifact@v4', 'run'])
+    expect(JSON.stringify(push)).not.toMatch(/npm|tsx|cli\.ts|\.igor/)
+  })
+
+  /**
+   * Runs the first job's script on one clone, with `wrote` standing in for reconciliation. The
+   * second job's script runs on a second clone when the test calls the `push` this returns.
+   */
+  function handOver(wrote: (dir: string) => void) {
+    const root = tempDir('igor-hand-over-')
+    const git = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+    const [origin, one, two, temp] = ['origin.git', 'one', 'two', 'temp'].map((name) => join(root, name)) as [string, string, string, string]
+    const script = (dir: string, run: string | undefined) =>
+      execFileSync('bash', ['-e', '-c', run ?? 'false'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { PATH: process.env['PATH'], HOME: root, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, 'output') },
+      })
+    mkdirSync(temp)
+    writeFileSync(join(temp, 'output'), '')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    execFileSync('git', ['clone', '-q', origin, one], { stdio: 'ignore' })
+    git(one, 'config', 'user.name', 'a')
+    git(one, 'config', 'user.email', 'a@example.com')
+    mkdirSync(join(one, 'entries'))
+    writeFileSync(join(one, 'entries', 'a b é.md'), 'status: provisional\n\ntext \n')
+    writeFileSync(join(one, 'CODEOWNERS'), '* @ann\n')
+    git(one, 'add', '-A')
+    git(one, 'commit', '-qm', 'first')
+    git(one, 'push', '-q', 'origin', 'HEAD:main')
+    execFileSync('git', ['clone', '-q', origin, two])
+    wrote(one)
+    script(one, collectStep?.run)
+    return {
+      changed: readFileSync(join(temp, 'output'), 'utf8').trim(),
+      temp,
+      patch: join(temp, 'reconciled.patch'),
+      push: () => script(two, commitStep?.run),
+      pushed: () => git(origin, '-c', 'core.quotePath=false', 'show', '--format=', '--name-status', 'main').trim().split('\n'),
+      read: (path: string) => git(origin, 'show', `main:${path}`),
+    }
+  }
+
+  it('hands over exactly what reconciliation wrote, rejection records included', () => {
+    const over = handOver((dir) => {
+      writeFileSync(join(dir, 'entries', 'a b é.md'), 'status: active\n\ntext \n')
+      mkdirSync(join(dir, 'rejected'))
+      writeFileSync(join(dir, 'rejected', 'b.md'), 'no newline at the end')
+    })
+    expect(over.changed).toBe('changed=true')
+    over.push()
+    expect(over.pushed()).toEqual(['M\tentries/a b é.md', 'A\trejected/b.md'])
+    expect(over.read('entries/a b é.md')).toBe('status: active\n\ntext \n')
+    expect(over.read('rejected/b.md')).toBe('no newline at the end')
+  })
+
+  it('pushes nothing where reconciliation wrote nothing', () => {
+    expect(handOver(() => {}).changed).toBe('')
+  })
+
+  // @scenario lore-store: Only changes to lore are pushed
+  it('pushes only lore, whatever the patch holds', () => {
+    const over = handOver((dir) => writeFileSync(join(dir, 'entries', 'a b é.md'), 'status: active\n'))
+    const add = (path: string) => `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+x\n`
+    const moved = 'diff --git a/CODEOWNERS b/entries/owners\nsimilarity index 100%\nrename from CODEOWNERS\nrename to entries/owners\n'
+    writeFileSync(over.patch, readFileSync(over.patch, 'utf8') + add('.github/workflows/steal.yml') + moved)
+    over.push()
+    expect(over.pushed()).toEqual(['M\tentries/a b é.md', 'A\tentries/owners'])
+    expect(over.read('CODEOWNERS')).toBe('* @ann\n')
+    writeFileSync(over.patch, add('.git/hooks/pre-push'))
+    expect(over.push).toThrow()
+  })
+
+  // @scenario lore-store: What reconciliation hands over copies a file from outside the lore
+  it.each([
+    ["the checkout's configuration, which holds a token", () => '.git/config'],
+    ['a file outside the checkout, such as the key', (temp: string) => join(temp, 'key')],
+    ['a file above the checkout', () => '../temp/key'],
+  ])('refuses a patch that copies %s', (_, source) => {
+    const over = handOver((dir) => writeFileSync(join(dir, 'entries', 'a b é.md'), 'status: active\n'))
+    writeFileSync(join(over.temp, 'key'), 'PRIVATE')
+    const from = source(over.temp)
+    writeFileSync(over.patch, `diff --git a/${from} b/entries/leak.md\nsimilarity index 100%\ncopy from ${from}\ncopy to entries/leak.md\n`)
+    expect(over.push).toThrow()
+    expect(over.pushed()).toEqual(['A\tCODEOWNERS', 'A\tentries/a b é.md'])
+  })
+
+  it('pushes the removal of the last entry', () => {
+    const emptied = handOver((dir) => execFileSync('git', ['-C', dir, 'rm', '-q', '--cached', 'entries/a b é.md']))
+    writeFileSync(emptied.patch, 'diff --git a/entries/a b é.md b/entries/a b é.md\ndeleted file mode 100644\n--- a/entries/a b é.md\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-status: provisional\n-\n-text \n')
+    emptied.push()
+    expect(emptied.pushed()).toEqual(['D\tentries/a b é.md'])
   })
 
   it('serializes, so two merges close together cannot race on the push', () => {

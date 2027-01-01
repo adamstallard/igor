@@ -87,9 +87,9 @@ describe('what a workflow pushes with', () => {
 
   // @scenario lore-store: No key is set
   it("is Actions' own token in the workflow that init writes, where its secret is empty", () => {
-    const { permissions, jobs } = parse(TEMPLATE) as { permissions: { contents: string }; jobs: { reconcile: { steps: { with?: object }[] } } }
-    expect(permissions.contents).toBe('write')
+    const { jobs } = parse(TEMPLATE) as { jobs: { push: { permissions: { contents: string }; steps: { with?: object }[] } } }
+    expect(jobs.push.permissions.contents).toBe('write')
     // With an empty `ssh-key`, checkout uses its `token`, which is the automatic token unless the step sets another.
-    expect(Object.keys(jobs.reconcile.steps[0]!.with ?? {})).toEqual(['ssh-key'])
+    expect(Object.keys(jobs.push.steps[0]!.with ?? {})).toEqual(['ssh-key'])
   })
 })

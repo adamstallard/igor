@@ -55,8 +55,15 @@ export const pullRequest = (parameters: Record<string, unknown> = {}, ruleset_id
 
 /** The parts of `igor init`'s workflow that decide what the workflow pushes with. */
 export const RECONCILE = `on: {push: {branches: [main]}}
-jobs: {reconcile: {environment: igor-reconcile, steps: [{uses: actions/checkout@v4, with: {ssh-key: "\${{ secrets.IGOR_RECONCILE_KEY }}"}}]}}
+jobs: {push: {environment: igor-reconcile, steps: [{uses: actions/checkout@v4, with: {ssh-key: "\${{ secrets.IGOR_RECONCILE_KEY }}"}}]}}
 `
+/**
+ * GitHub's list of environments. `policy` is how `igor-reconcile`, which holds the key, restricts
+ * branches: not at all, to protected ones, or to the list in `POLICIES`.
+ */
+export const environments = (policy: unknown): Answer => ({ json: { environments: [{ name: 'igor-reconcile', deployment_branch_policy: policy }] } })
+export const policies = (...branch_policies: { name: string; type: string }[]): Answer => ({ json: { branch_policies } })
+export const POLICIES = `${REPO}/environments/igor-reconcile/deployment-branch-policies?per_page=100`
 export const SECRETS = `${REPO}/environments/igor-reconcile/secrets?per_page=100`
 
 /** GitHub's answer to each endpoint the checks read, with those in `over` replacing or joining them. */
@@ -70,7 +77,8 @@ export function repository(over: Record<string, Answer> = {}): Record<string, An
     [`${REPO}/branches/main`]: { json: { protected: true, protection: { enabled: false } } },
     [`${REPO}/git/trees/main?recursive=1`]: tree(WORKFLOW, 'entries/a.md'),
     [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(RECONCILE),
-    [`${REPO}/environments?per_page=100`]: { json: { environments: [{ name: 'igor-reconcile' }] } },
+    [`${REPO}/environments?per_page=100`]: environments({ protected_branches: false, custom_branch_policies: true }),
+    [POLICIES]: policies({ name: 'main', type: 'branch' }),
     [SECRETS]: { json: { secrets: [{ name: 'IGOR_RECONCILE_KEY' }] } },
     [`${REPO}/collaborators?permission=push&per_page=100`]: people('ann', 'Bob'),
     [`${REPO}/actions/workflows/reconcile-on-merge.yml`]: { json: { state: 'active' } },

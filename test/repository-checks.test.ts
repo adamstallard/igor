@@ -12,6 +12,9 @@ import {
   RECONCILE,
   REPO,
   repository,
+  environments,
+  POLICIES,
+  policies,
   SECRETS,
   text,
   tree,
@@ -72,15 +75,15 @@ const APPROVALS = 'required approvals'
 const OWNERS = "code owners' review"
 const RECONCILES = 'reconciliation workflow'
 const PUSHES = 'reconciliation workflow, pushing'
+const KEY = 'reconciliation workflow, deploy key'
 
 describe('a repository set up to work', () => {
   it('passes every check', async () => {
     const outcomes = await check()
     expect(outcomes.filter((o) => o.state !== 'pass')).toEqual([])
-    expect(outcomes).toHaveLength(8)
+    expect(outcomes).toHaveLength(9)
     expect(outcomes.flatMap((o) => (o.state === 'pass' ? (o.notes ?? []) : []))).toEqual([
       'may bypass ruleset "main" (https://github.com/acme/lore/rules/1): deploy keys',
-      'not checked: whether environment igor-reconcile admits only main, as it must',
     ])
   })
 })
@@ -563,7 +566,6 @@ describe('the reconciliation workflow', () => {
   it('needs no key where no rule blocks its push', async () => {
     const outcomes = await check({ ...rules([{ type: 'deletion', ruleset_id: 1 }], []), ...keyless })
     expect(about(outcomes, PUSHES).state).toBe('pass')
-    expect(github.calls.filter((call) => call.includes('environments'))).toEqual([])
   })
 
   it('is unchecked where it pushes as somebody else, or a rule is one this cannot judge', async () => {
@@ -615,6 +617,88 @@ describe('the reconciliation workflow', () => {
   })
 })
 
+describe('the environment that holds the deploy key', () => {
+  const ENVIRONMENTS = `${REPO}/environments?per_page=100`
+
+  // @scenario setup-check: The key's environment admits only the default branch
+  it('passes where it admits the default branch and nothing else', async () => {
+    expect(about(await check(), KEY)).toMatchObject({ state: 'pass', says: 'environment igor-reconcile admits only main' })
+  })
+
+  // @scenario setup-check: The key's environment admits more than the default branch
+  // @scenario setup-check: The key's environment does not admit the default branch
+  // @scenario setup-check: The key's environment does not exist
+  it.each<[string, Record<string, Answer>, RegExp, RegExp]>([
+    ['it has no restriction', { [ENVIRONMENTS]: environments(null) }, /admits every branch and tag, so anyone who can push a branch could use a key kept in it/, /^choose/],
+    [
+      'it admits protected branches',
+      { [ENVIRONMENTS]: environments({ protected_branches: true, custom_branch_policies: false }) },
+      /admits every protected branch, and not only main/,
+      /^choose/,
+    ],
+    [
+      'it also admits a pattern and a tag',
+      { [POLICIES]: policies({ name: 'main', type: 'branch' }, { name: 'release/*', type: 'branch' }, { name: 'main', type: 'tag' }) },
+      /also admits branch release\/\*, tag main, so anyone who can push one of those could use a key kept in it/,
+      /^remove branch release\/\*, tag main from/,
+    ],
+    [
+      'a pattern admits the default branch among others',
+      { [POLICIES]: policies({ name: 'ma*', type: 'branch' }) },
+      /also admits branch ma\*, so anyone/,
+      /^add branch main to .* and remove branch ma\* from/,
+    ],
+    [
+      'it admits only another branch',
+      { [POLICIES]: policies({ name: 'trunk', type: 'branch' }) },
+      /does not admit main, so the workflow cannot push and no merge is reconciled.* also admits branch trunk/,
+      /^add branch main to .* and remove branch trunk from/,
+    ],
+    ['it admits only a tag of that name', { [POLICIES]: policies({ name: 'main', type: 'tag' }) }, /does not admit main/, /^add branch main/],
+    ['it admits nothing', { [POLICIES]: policies() }, /does not admit main, so the workflow cannot push and no merge is reconciled$/, /^add branch main to [^,]*$/],
+    [
+      'it does not exist',
+      { [ENVIRONMENTS]: { json: { environments: [{ name: 'other', deployment_branch_policy: null }] } } },
+      /does not exist, and GitHub creates it, admitting every branch and tag, when a run first names it/,
+      /^create it, as step 4 /,
+    ],
+  ])('is a finding where %s', async (_, over, says, what) => {
+    expect(about(await check(over), KEY)).toMatchObject({
+      state: 'finding',
+      says: expect.stringMatching(says),
+      fix: { by: 'host', what: expect.stringMatching(what) },
+    })
+  })
+
+  // @scenario setup-check: The key's environment cannot be read
+  it.each<[string, Record<string, Answer>]>([
+    ['the environments may not be read', { [ENVIRONMENTS]: NO_ACCESS }],
+    ['GitHub does not answer', { [ENVIRONMENTS]: { status: 502, message: 'Bad Gateway' } }],
+    ['the branches it admits may not be read', { [POLICIES]: NO_ACCESS }],
+    ['GitHub lists only some environments', { [ENVIRONMENTS]: { json: { total_count: 101, environments: [{ name: 'other' }] } } }],
+    ['GitHub leaves the setting out', { [ENVIRONMENTS]: environments(undefined) }],
+    ['the workflow pushes with something this cannot read', { [`${REPO}/contents/${WORKFLOW}?ref=main`]: text(RECONCILE.replace('environment: igor-reconcile, ', '')) }],
+    ['there is no workflow', { [`${REPO}/git/trees/main?recursive=1`]: tree('README.md') }],
+  ])('is unchecked where %s', async (_, over) => {
+    expect(about(await check(over), KEY).state).toBe('unchecked')
+  })
+
+  // @scenario setup-check: No key is set and none is needed
+  it('is not asked about where no key is set and no rule makes the workflow need one', async () => {
+    const open = { ...rules([{ type: 'deletion', ruleset_id: 1 }], []), [ENVIRONMENTS]: environments(null) }
+    for (const over of [{ ...open, [SECRETS]: { json: { secrets: [] } } }, { ...open, [ENVIRONMENTS]: { json: { environments: [] } } }]) {
+      expect(about(await check(over), KEY)).toMatchObject({ state: 'pass', says: 'no key is set, and no rule on main makes the workflow need one' })
+    }
+    expect(about(await check(open), KEY).state).toBe('finding')
+    expect(about(await check({ ...rules([pullRequest()]), [ENVIRONMENTS]: environments(null), [SECRETS]: { json: { secrets: [] } } }), KEY).state).toBe('finding')
+  })
+
+  it('is not asked about where the workflow takes no deploy key', async () => {
+    const outcomes = await check({ [`${REPO}/contents/${WORKFLOW}?ref=main`]: text('on: push\njobs: {}\n') })
+    expect(about(outcomes, KEY)).toMatchObject({ state: 'pass', says: 'the workflow takes no deploy key' })
+  })
+})
+
 describe('the state branch', () => {
   const REFS = `${REPO}/git/matching-refs/heads/igor-state`
   const FILES = `${REPO}/contents/?ref=igor-state`
@@ -654,12 +738,12 @@ describe('what cannot be read', () => {
   it('leaves that check unchecked with the reason, and the others made', async () => {
     const outcomes = await check({ [`${REPO}/actions/permissions`]: { status: 503, message: 'Service Unavailable' } })
     expect(about(outcomes, 'GitHub Actions')).toMatchObject({ state: 'unchecked', says: expect.stringMatching(/did not answer.*Service Unavailable/) })
-    expect(outcomes.filter((o) => o.state === 'pass')).toHaveLength(7)
+    expect(outcomes.filter((o) => o.state === 'pass')).toHaveLength(8)
   })
 
   it('leaves every check unchecked where there is no login, with that reason', async () => {
     const outcomes = await check({}, 'To get started with GitHub CLI, please run:  gh auth login')
-    expect(outcomes).toHaveLength(8)
+    expect(outcomes).toHaveLength(9)
     for (const o of outcomes) expect(o).toMatchObject({ state: 'unchecked', says: expect.stringContaining('gh auth login') })
   })
 })

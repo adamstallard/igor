@@ -6,6 +6,10 @@ The reconciliation workflow that `init` writes SHALL push with the deploy key in
 `IGOR_RECONCILE_KEY` of the GitHub environment `igor-reconcile`, and with GitHub's automatic token where
 that secret is not set.
 
+The workflow SHALL run Igor's code, and the packages that code needs, only in a job that does not hold
+the key. A second job SHALL take the first one's changes without running anything of the first one's,
+and SHALL push only those under `entries/` and `rejected/`.
+
 #### Scenario: A key is set
 
 - **WHEN** the secret holds a deploy key with write access, and the default branch's ruleset requires a
@@ -17,14 +21,32 @@ that secret is not set.
 - **WHEN** the secret is not set, and no rule blocks a direct push to the default branch
 - **THEN** the workflow's push to the default branch is accepted
 
+#### Scenario: Code that reconciliation runs cannot read the key
+
+- **WHEN** the workflow runs with the secret set
+- **THEN** the job that runs Igor is given neither the key nor the environment that holds it
+- **AND** the job that is given the key runs nothing of Igor's and installs no package
+
+#### Scenario: Only changes to lore are pushed
+
+- **WHEN** the first job hands over a change to a file outside `entries/` and `rejected/`, such as a
+  workflow
+- **THEN** that change is not pushed
+
+#### Scenario: What reconciliation hands over copies a file from outside the lore
+
+- **WHEN** the first job hands over a change that copies a file git does not track, such as the one that
+  holds the second job's credentials
+- **THEN** nothing is pushed, and the run fails
+
 ## MODIFIED Requirements
 
 ### Requirement: `init` names what it leaves undone
 
 On success, `init` SHALL name the values only the operator can supply (`reviewers`, `experts`,
 the seat and its token source, the role's `sources` query) and the steps that are not files
-(branch protection, and a deploy key for the reconciliation workflow, with deploy keys on the
-ruleset's bypass list).
+(branch protection, and a deploy key for the reconciliation workflow, kept in an environment that admits
+only the default branch, with deploy keys on the bypass list of the ruleset that protects the branch).
 
 #### Scenario: What one command cannot finish is said out loud
 
