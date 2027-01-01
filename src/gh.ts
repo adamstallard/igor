@@ -105,9 +105,10 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
           ),
         )
     })
-    // Where `gh` exits before reading its input, the write below fails. Unhandled, that error would
-    // end this process. The `close` handler reports the failed call.
-    child.stdin.on('error', () => undefined)
+    // A gh that exits without reading its input closes the pipe, and the write then fails with
+    // EPIPE. That is not the call's outcome, which the exit code on 'close' reports; unhandled,
+    // it is an uncaught exception that ends the process.
+    child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
   })
 }
