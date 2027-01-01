@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
 import { workerEnv } from '../src/execute.js'
 import {
-  itemPrompt, parseEnvelope, parseVerdict, systemPrompt, triageBatch, TriageError, type TriageRunner,
+  CallNotMadeError, itemPrompt, parseEnvelope, parseVerdict, systemPrompt, triageBatch, TriageError, type TriageRunner,
 } from '../src/triage.js'
 import { tempDir } from './tmp.js'
 
@@ -187,6 +187,17 @@ describe('what a real child says it cost', () => {
     vi.stubEnv('PATH', `${bin}:/usr/bin:/bin`)
     return { PATH: `${bin}:/usr/bin:/bin` }
   }
+
+  it('tells a call that could not be made from one that failed, however the refusal to start arrives', async () => {
+    const missing = { PATH: tempDir('igor-no-claude-') }
+    const absent = await triageBatch([candidate()], 'system', 'model', missing)
+    // A program with a NUL in an argument is refused by a throw rather than an `error` event.
+    const refused = await triageBatch([candidate({ title: 'a\0b' })], 'system', 'model', fakeClaude('{}'))
+    const failed = await triageBatch([candidate()], 'system', 'model', fakeClaude('{}', 1))
+    expect(absent.failures[0]!.error).toBeInstanceOf(CallNotMadeError)
+    expect(refused.failures[0]!.error).toBeInstanceOf(CallNotMadeError)
+    expect(failed.failures[0]!.error).not.toBeInstanceOf(CallNotMadeError)
+  })
 
   it('adds up a cost the envelope reported as a number', async () => {
     const batch = await triageBatch([candidate()], 'system', 'model', fakeClaude(envelope({ total_cost_usd: 0.02 })))

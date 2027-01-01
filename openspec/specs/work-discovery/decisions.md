@@ -1,32 +1,48 @@
 # work-discovery: constraints, rejected alternatives and rationale
 
-## Rejected
-- **Rejected: normalizing query strings so a reordered query keeps its mark.**
-  Facing: `sourceKey` hashes the raw query string, so reordering a query leaves the source with no mark.
-  Lost because: a normalizer would have to parse each tracker's query syntax, when Igor keeps no query language of its own (no DSL for remote queries), and all it would save is one first run, bounded by the look-back window, [docs/architecture.md](https://github.com/adamstallard/igor/blob/0c6e9f2/docs/architecture.md#L697)
-  Instead: a reordered query costs one first run.
-  Paths: src/discovery.ts
-
 ## Rationale
-- **Rationale: Watermarks reduce reconsideration without governing it.**
-  A cycle that acted advances a role's mark past an item its lane rejected, as past any item triage skipped, because deciding not to act on an item is still having considered it. Holding the mark below anything a lane rejected would leave a narrow role's mark stuck below the first item its lane rejected: every cycle would screen again, and pay to triage again, every item above that mark, and the role whose lane rejects most of what its query returns would pay that most. Another role polling the same source finds the item through its own mark.
-  Evidence: a held item pulls its source's mark back below the oldest held item, so a mark held below every lane rejection stops at the oldest one, https://github.com/adamstallard/igor/blob/0c6e9f2/src/discovery.ts#L150-L175
-
-- **Rationale: A role's watermark is its own.**
-  A mark records how far one role has considered a source, so a role that moves to another seat, the subscription its model calls are paid from, has considered the same items and keeps its mark, and a mark per process would start every restarted process from the look-back window. A role with no mark for a source is on its first run even where another role has one, because the other role's mark also moved past the items its lane rejected, and taking it over would claim that the new role considered items it never saw.
-  A renamed role has no mark either, the same cost editing a query already has, accepted as the consequence of keying by name. An item the role had still to reconsider when it was renamed, and that nothing has updated within the look-back window, then waits until something updates it.
-  Scoping roles by query instead of by lane, leaving the mark shared, would not do: GitHub's issue search has no qualifier for the paths a pull request touches, so a lane's `paths.under` cannot be written as a query.
-  Evidence: `sourceKey` hashes the query into the mark's key, so an edited query has no mark, https://github.com/adamstallard/igor/blob/0c6e9f2/src/discovery.ts#L32-L33
-  Evidence: a lane's skip carries no `held` flag, so the shared mark advanced past a lane rejection, https://github.com/adamstallard/igor/blob/0c6e9f2/src/loop.ts#L989-L990
-  Evidence: GitHub's search qualifiers for issues and pull requests include none for paths, https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
-
-- **Rationale: Each role's watermarks are in a file of its own.**
-  Every save rewrites a whole file. In a single file shared by all roles, with the role named in each mark's key, a save could put back an older mark of another role or, after a failed read, erase every other role's marks. Preventing that would take a rule to keep other roles' marks, a write conditional on the file as it was read, and proof that GitHub refuses the second of two such writes. With a file per role, no save holds another role's marks, and one serving process serves a role, so no two serving processes write one file. `igor run`, pointed at a role that is being served, can still overwrite that role's marks. That limit is accepted, because the two already claim the same items with nothing coordinating them.
-  A file per role does not make the state branch refuse fewer writes, since every write moves the same branch, but a refused write is retried and loses nothing. It makes no more commits either: a save that changes a mark is one commit in either layout. Credential redaction does not cover file paths, so the path shows the role's name even where the name holds text that redaction matches. That reveals nothing new, since the file that defines the role, under `roles/` in the same repository, already shows the name.
-  A cycle that fails to read its role's file saves nothing, because it cannot know which marks its save would drop, such as that of a source whose poll failed. The next cycle then considers the same items again, which is what losing a mark costs anyway.
-  A mark nothing uses is kept. A cycle runs one role, so it cannot tell a renamed role's file from a live one's, and removing a live one would put that role on a first run. A command that removes unused marks, run from the CLI where it could see every role file, is not built either: each unused mark is one timestamp string under its key, nothing reads it, and a person can delete the file.
-  Evidence: `readState` returns nothing for any failed read, and `writeState` writes a whole file and fetches its `sha` in a request of its own just before, https://github.com/adamstallard/igor/blob/cb0e0cff/src/state.ts#L75-L138
-  Evidence: a cycle reads the stored marks, and only then calls the function that ends in `writeState`, so another role can save in between, https://github.com/adamstallard/igor/blob/cb0e0cff/src/loop.ts#L1218-L1222
-  Evidence: a role is a file under the destination's `roles/`, https://github.com/adamstallard/igor/blob/cb0e0cff/openspec/specs/role-config/spec.md
-  Evidence: `planCycle` takes a single role, https://github.com/adamstallard/igor/blob/0c6e9f2/src/loop.ts#L916-L920
-  Evidence: a mark is one `Watermark`, a `lastSeen` timestamp string, https://github.com/adamstallard/igor/blob/0c6e9f2/src/discovery.ts#L20-L26
+- **Rationale: A recorded failure carries what a reader who was not there can act on.**
+  An Igor runs where nobody is watching, so the cycle record is all that survives a failure. A record
+  that held only the caught error's message, such as `triage: fetch failed`, would give a later
+  reader no error code, no cause and no place to look. The error object is gone by then, so nothing
+  could recover them.
+  Evidence: ten places in the code reduced a caught error to one sentence, [#90](https://github.com/adamstallard/igor/issues/90)
+- **Rationale: A failure entry holds only named fields.**
+  A console prints every property of an error object. For a program that could not be started, those
+  include each argument it was to be given. Igor passes the triage program the item's title and body
+  and the role's instructions as arguments, so an entry that held what a console prints would put
+  them on the state branch.
+  Evidence: on Node 26.3.0, printing the error from `spawn` of a program that does not exist showed both the prompt and the system prompt passed to it, measured on 2026-12-24 with the argument list in [src/triage.ts](../../../src/triage.ts)
+- **Rationale: Igor writes a failure entry's sentence itself.**
+  The alternative is to record the error's message without the parts that quote something private.
+  Each place that throws would then have to keep such text out of its message, and one that did not
+  would publish it.
+  Evidence: the error for a triage answer that holds no verdict quotes the answer's first 200 characters, in [src/triage.ts](../../../src/triage.ts)
+  Evidence: the error for a failed credential command quotes the command and what it printed, in [src/budget.ts](../../../src/budget.ts)
+- **Rationale: A status a program printed is part of the identity.**
+  Igor makes a triage call by starting the program `claude`. Without what it printed, an entry for a
+  failed call would say only that it exited with 1, for an expired credential and an outage alike. The program states the cause as values
+  too, so the entry can name it and quote no text.
+  Evidence: Claude Code 2.1.356, run with a made-up API key and `--output-format json`, exited with 1 and printed `api_error_status` 401 and `api_error_type` `authentication_error`, measured on 2026-12-24 with the arguments in [src/triage.ts](../../../src/triage.ts)
+- **Rationale: A failed triage call leaves the candidate in the pool.**
+  Discovery offers only items updated after their source's mark. If a candidate whose call failed were
+  not carried, the mark would pass it, and nothing about the item would change to bring it back.
+  Carrying the candidate is not enough by itself. Carried candidates may use at most half of a cycle's
+  calls, so only some of them get one. If the cycle chose those with the oldest updates, ones whose
+  calls always fail would use those calls every cycle, and a carried one updated later would never be
+  asked about again. So the cycle chooses at random.
+  Evidence: a triage call that threw put its candidate only in the cycle's failure list, and the mark passed it, [#78](https://github.com/adamstallard/igor/issues/78)
+  Evidence: on 2026-12-27, with code that chose the oldest first, a carried candidate behind one that always failed got no call in 60 cycles, and the test "reaches each of them in time, though the oldest fail every time" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
+- **Rationale: A failed candidate is carried by its id.**
+  The alternative is to hold the source's mark below the failed candidate. Triage takes
+  candidates oldest first, so those decided after the failed one are newer than it, and a mark below
+  it is below them too. The next cycle would then triage them again, which uses up its
+  calls. Where no candidate decided in the cycle is as new as the failed one, holding the mark has no such
+  cost, so in that case the mark is held and the candidate is not carried.
+  Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
+- **Rationale: A carried candidate clears once a cycle decides about it.**
+  A cycle may write the state file hours after it read it, and another process may have written the
+  carried ids of the same source in between. So the cycle reads the file again just before it writes,
+  and makes its changes to the ids the file holds then. If it worked only from the ids it read at its start, a candidate it had decided about
+  would stay carried where another process began to carry it meanwhile.
+  Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)

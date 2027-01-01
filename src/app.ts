@@ -1,5 +1,6 @@
 import { createPrivateKey, createSign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { messageOf } from './failure.js'
 
 /**
  * An Igor acting on GitHub as its GitHub App: the credentials, the tokens minted from them, and
@@ -22,8 +23,9 @@ export class AppError extends Error {
     message: string,
     /** GitHub's HTTP status, where the refusal came from GitHub. */
     readonly status?: number,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
   }
 }
 
@@ -100,7 +102,7 @@ export function readCredentials(identity: string, env: NodeJS.ProcessEnv): AppCr
   try {
     return { identity, appId, key: readFileSync(file, 'utf8') }
   } catch (error) {
-    throw new AppError(`the private key for "${identity}" at ${file} cannot be read: ${(error as Error).message}`)
+    throw new AppError(`the private key for "${identity}" at ${file} cannot be read: ${messageOf(error)}`, undefined, { cause: error })
   }
 }
 
@@ -116,7 +118,9 @@ export function appJwt(credentials: AppCredentials, now: number = Date.now()): s
     key = createPrivateKey(credentials.key)
   } catch (error) {
     throw new AppError(
-      `the private key for "${credentials.identity}" cannot sign: ${(error as Error).message}`,
+      `the private key for "${credentials.identity}" cannot sign: ${messageOf(error)}`,
+      undefined,
+      { cause: error },
     )
   }
   const seconds = Math.floor(now / 1000)
@@ -128,7 +132,9 @@ export function appJwt(credentials: AppCredentials, now: number = Date.now()): s
     return `${header}.${claims}.${base64url(signer.sign(key))}`
   } catch (error) {
     throw new AppError(
-      `the private key for "${credentials.identity}" cannot sign: ${(error as Error).message}`,
+      `the private key for "${credentials.identity}" cannot sign: ${messageOf(error)}`,
+      undefined,
+      { cause: error },
     )
   }
 }
@@ -188,7 +194,7 @@ export class GitHubApp {
         },
       })
     } catch (error) {
-      throw new AppError(`GitHub could not be reached for ${method} ${path}: ${(error as Error).message}`)
+      throw new AppError(`GitHub could not be reached for ${method} ${path}: ${messageOf(error)}`, undefined, { cause: error })
     }
     const text = await response.text()
     let body: Record<string, unknown> = {}

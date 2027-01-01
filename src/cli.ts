@@ -22,7 +22,7 @@ import { actAs, GhError } from './gh.js'
 import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, settledLines, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -36,6 +36,7 @@ import { TriageError } from './triage.js'
 import {
   BudgetError, budgetGate, loadLog, percent, readAllSeats, renderBudget, renderCredentials, runsOf,
 } from './budget.js'
+import { failureLine } from './failure.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
 import { wire } from './wiring.js'
@@ -367,9 +368,10 @@ function conditionLines(report: CycleReport): string[] {
 
 function renderCycle(report: CycleReport, verbose: boolean): string {
   const out: string[] = []
-  for (const f of report.failures) out.push(`  ! ${f}`)
+  for (const f of report.failures) out.push(`  ! ${failureLine(f)}`)
   out.push(
     `${report.returned} returned, ${report.fresh} fresh${report.coldStart ? ' (cold start)' : ''}, ` +
+      (report.carried > 0 ? `${report.carried} carried from a failed call, ` : '') +
       `${report.skippedUniversal} closed, busy or held, ${report.skippedLane} out of lane, ` +
       (report.skippedDeferred > 0 ? `${report.skippedDeferred} awaiting an answer, ` : '') +
       (report.skippedStopped > 0 ? `${report.skippedStopped} stopped, ` : '') +
@@ -591,14 +593,10 @@ program
       await tracker.report(c.candidate, c.notice ?? waitingNotice(role, c.holders ?? [])).catch(() => undefined)
     }
     const taken = new Set<string>()
-    const settle = () =>
-      report.settle?.(
-        report.toClaim
-          // A directed item is found by its label each cycle, whatever the watermark says, so it
-          // never needs the mark held back for it.
-          .filter((c) => c.directed !== true && !taken.has(c.candidate.id))
-          .map((c) => c.candidate.id),
-      )
+    const settle = async (): Promise<void> => {
+      const settled = await report.settle?.(report.toClaim.map((c) => c.candidate.id).filter((id) => !taken.has(id)))
+      for (const line of settledLines(settled)) process.stdout.write(`  ${line}\n`)
+    }
     if (report.toClaim.length === 0) {
       await settle()
       process.stdout.write('\nnothing to claim\n')
@@ -653,11 +651,13 @@ program
         switch (e.kind) {
           case 'planned': {
             say(
-              `cycle ${e.cycle}: ${e.report.fresh} fresh, ${e.report.triaged} triaged, ` +
+              `cycle ${e.cycle}: ${e.report.fresh} fresh, ` +
+                (e.report.carried > 0 ? `${e.report.carried} carried from a failed call, ` : '') +
+                `${e.report.triaged} triaged, ` +
                 `${e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
             )
             for (const line of [...conditionLines(e.report), ...untriagedLines(e.report)]) say(`  ${line}`)
-            for (const f of e.report.failures) say(`  ! ${f}`)
+            for (const f of e.report.failures) say(`  ! ${failureLine(f)}`)
             break
           }
           case 'working':
@@ -668,6 +668,9 @@ program
             if (e.run.execution) void record(e.item, e.run.execution, e.seat)
             break
           }
+          case 'settled':
+            for (const line of settledLines(e.settled)) say(`  ${line}`)
+            break
           case 'cycle-failed':
             say(`cycle ${e.cycle} failed: ${e.error.message}`)
             break

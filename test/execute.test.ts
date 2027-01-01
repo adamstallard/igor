@@ -627,6 +627,22 @@ describe('the pull request and the ledger point at one transcript', () => {
     expect(ledger.files).toEqual([recorded])
   })
 
+  // @scenario work-discovery: An execution's outcome record is unchanged
+  // A run's record keeps its own form: only failures of the cycle itself become failure entries.
+  it('gives a failed run its message as the reason, and no failure entry', async () => {
+    const { item, result } = await run({}, {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1: out of memory', undefined, undefined, { cause: new Error('ENOMEM') })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result)
+
+    expect(ledger.records[0]).toMatchObject({ outcome: 'failed', reason: 'worker exited 1: out of memory' })
+    expect(Object.keys(ledger.records[0]!).sort()).toEqual(
+      ['at', 'changed', 'item', 'outcome', 'reason', 'refusals', 'role', 'transcript', 'usage'],
+    )
+  })
+
   it('leaves the cost out of the ledger rather than writing a zero', async () => {
     // Zero is what a run that spent nothing cost. A reader has to be able to tell them apart.
     const { claimStatus } = claimReads('held', 'held', 'stopped')

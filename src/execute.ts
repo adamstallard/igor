@@ -8,6 +8,7 @@ import {
   AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
 } from './budget.js'
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
+import { messageOf } from './failure.js'
 import type { Action, Role } from './role.js'
 import {
   carried,
@@ -48,8 +49,9 @@ export class ExecutionError extends Error {
     message: string,
     readonly output?: WorkerOutput,
     readonly cure?: string,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
   }
 }
 
@@ -858,9 +860,10 @@ export async function workerEnv(
     // code later. `output` stays undefined: the worker never ran, and an envelope invented here
     // would be read as the seat running out of capacity.
     throw new ExecutionError(
-      `the chosen seat ${(e as Error).message}`,
+      `the chosen seat ${messageOf(e)}`,
       undefined,
       seat === undefined ? undefined : `seat:${seat}:token`,
+      { cause: e },
     )
   }
 

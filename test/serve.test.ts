@@ -13,6 +13,7 @@ import type {
   Tracker,
 } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
+import { failureLine } from '../src/failure.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
@@ -175,7 +176,7 @@ describe('the loop keeps going', () => {
     expect(s.failures).toBe(0)
     const planned = events.filter((e) => e.kind === 'planned')
     expect(planned).toHaveLength(3)
-    expect(planned[0]!.kind === 'planned' && planned[0]!.report.failures[0]).toMatch(/unreachable/)
+    expect(planned[0]!.kind === 'planned' && failureLine(planned[0]!.report.failures[0]!)).toMatch(/unreachable/)
   })
 
   it('survives a cycle that fails outright instead of exiting', async () => {
