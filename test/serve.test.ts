@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   Artifact,
   Candidate,
@@ -18,9 +18,35 @@ import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
 import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
+import { recordExecution } from '../src/execute.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+
+// The loop keeps its state on a branch of its destination, `o/lore` in `deps` below, and reads
+// and writes it over `gh api`. Each call fails here with the 404 GitHub gives for a repository that
+// does not exist. Unmocked, each would start a process, which test/support/no-spawning.ts forbids.
+vi.mock('../src/gh.js', async (actual) => {
+  const real = await actual<typeof import('../src/gh.js')>()
+  const missing = async (args: readonly string[]): Promise<never> => {
+    throw new real.GhError(`gh ${args.slice(0, 2).join(' ')} failed: gh: Not Found (HTTP 404)`, 404)
+  }
+  return { ...real, ghRaw: missing, gh: missing, ghPaginated: missing, ghGraphql: missing }
+})
+
+/** The rows written to the execution log. Without this mock each write would fail with the 404 above. */
+const logged = vi.hoisted(() => [] as Record<string, unknown>[])
+vi.mock('../src/state.js', async (actual) => {
+  const real = await actual<typeof import('../src/state.js')>()
+  return {
+    ...real,
+    writeState: async () => true,
+    appendRecord: async (...args: Parameters<typeof real.appendRecord>) => {
+      if (args[1] !== 'executions.ndjson') return real.appendRecord(...args)
+      logged.push(args[2])
+    },
+  }
+})
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -210,6 +236,41 @@ describe('the loop keeps going', () => {
     expect(events.filter((e) => e.kind === 'working')).toHaveLength(2)
     expect(events.filter((e) => e.kind === 'cycle-failed')).toHaveLength(1)
     expect(s.failures).toBe(1)
+  })
+
+  // @scenario work-discovery: A run's failure ends the cycle
+  // It takes two such failures in a row, so the third item is never worked.
+  it('logs the failed runs that ended a cycle as it logs any failed run, with no failure entry', async () => {
+    logged.length = 0
+    const { d } = deps([issue(1), issue(2), issue(3)])
+    d.trees.provision = async () => ({
+      path: tempDir('igor-serve-'),
+      outbox: tempDir('igor-serve-outbox-'),
+      repo: 'o/r',
+      changes: async () => [{ path: 'src/a.ts', content: 'fixed', kind: 'modified' }],
+      release: async () => {},
+    })
+    d.codeHost.produce = async () => {
+      throw Object.assign(new Error('gh pr create failed'), { code: 'ECONNRESET' })
+    }
+    const events: ServeEvent[] = []
+    const writes: Promise<void>[] = []
+    await serve(d, role(), 'igor-bot', {
+      ...base,
+      maxCycles: 1,
+      onEvent: (e) => {
+        events.push(e)
+        // The `serve` function records no run itself. src/cli.ts does it from this event, as here.
+        if (e.kind === 'worked' && e.run.execution) writes.push(recordExecution('o/lore', e.item, role(), e.run.execution))
+      },
+    })
+    await Promise.all(writes)
+
+    expect(events.filter((e) => e.kind === 'cycle-failed')).toHaveLength(1)
+    const row = { role: 'triage', outcome: 'failed', reason: 'gh pr create failed', changed: ['modified src/a.ts'], refusals: [], costUsd: 0 }
+    expect(logged.map(({ at: _, transcript: __, ...rest }) => rest)).toEqual([
+      { item: 'github:o/r#1', ...row }, { item: 'github:o/r#2', ...row },
+    ])
   })
 
   it('sleeps between cycles but not after the last', async () => {
@@ -795,21 +856,30 @@ describe('a stop said while the cycle works another item', () => {
       report: async (c: Candidate, m: string) => { say(c.id, 'igor-bot', m) },
     })
     const { events, onEvent } = collect()
-    await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
-      ...base,
-      maxCycles: 1,
-      onEvent,
-      // While item 1 is worked, somebody stops item 2, and the claim on item 2 comes later than
-      // its own settle window reaches back.
-      worker: async () => {
-        if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
-          say('github:o/r#2', 'bob', 'stop')
-          // Longer than the checkpoint's one-second look back, so only the claim's scan can see it.
-          await new Promise((r) => setTimeout(r, 1500))
-        }
-        return { result: 'no change needed', total_cost_usd: 0 }
-      },
-    })
+    // Only the clock is faked, so the loop's own awaits run as they do in production while the
+    // worker moves time on.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    try {
+      await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
+        ...base,
+        maxCycles: 1,
+        onEvent,
+        // While item 1 is worked, bob stops item 2. The claim on item 2 comes after that, and only
+        // the comments the claim reads can show it the stop.
+        worker: async () => {
+          if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
+            say('github:o/r#2', 'bob', 'stop')
+            // A stop re-read after the claim looks back one second before the claim was made.
+            // Moving the clock 1.5s puts bob's stop out of that reach, so only the claim's own
+            // read of the comments can see it.
+            vi.setSystemTime(Date.now() + 1500)
+          }
+          return { result: 'no change needed', total_cost_usd: 0 }
+        },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     for (const e of events) if (e.kind === 'worked') outcomes[e.item.id] = e.run.outcome
     expect(outcomes['github:o/r#2']).toBe('stopped')
     expect((comments['github:o/r#2'] ?? []).some((m) => m.body.includes("stopped at bob's request"))).toBe(true)
