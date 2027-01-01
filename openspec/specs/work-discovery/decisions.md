@@ -27,12 +27,7 @@
 - **Rationale: A failed triage call leaves the candidate in the pool.**
   Discovery offers only items updated after their source's mark. If a candidate whose call failed were
   not carried, the mark would pass it, and nothing about the item would change to bring it back.
-  Carrying the candidate is not enough by itself. Carried candidates may use at most half of a cycle's
-  calls, so only some of them get one. If the cycle chose those with the oldest updates, ones whose
-  calls always fail would use those calls every cycle, and a carried one updated later would never be
-  asked about again. So the cycle chooses at random.
   Evidence: a triage call that threw put its candidate only in the cycle's failure list, and the mark passed it, [#78](https://github.com/adamstallard/igor/issues/78)
-  Evidence: on 2026-12-27, with code that chose the oldest first, a carried candidate behind one that always failed got no call in 60 cycles, and the test "reaches each of them in time, though the oldest fail every time" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
 - **Rationale: A failed candidate is carried by its id.**
   The alternative is to hold the source's mark below the failed candidate. Triage takes
   candidates oldest first, so those decided after the failed one are newer than it, and a mark below
@@ -40,9 +35,9 @@
   calls. Where no candidate decided in the cycle is as new as the failed one, holding the mark has no such
   cost, so in that case the mark is held and the candidate is not carried.
   Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)
-- **Rationale: A carried candidate clears once a cycle decides about it.**
-  A cycle may write the state file hours after it read it, and another process may have written the
-  carried ids of the same source in between. So the cycle reads the file again just before it writes,
-  and makes its changes to the ids the file holds then. If it worked only from the ids it read at its start, a candidate it had decided about
-  would stay carried where another process began to carry it meanwhile.
-  Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
+- **Rationale: Carried candidates take their calls in random order.**
+  Carried candidates may use at most half of a cycle's calls, the `CARRIED_SHARE` of
+  [src/discovery.ts](../../../src/discovery.ts), so some may get none. If the cycle chose the ones with
+  the oldest updates, those whose calls always fail would use that half every cycle, and a carried one
+  updated later would never be asked about again.
+  Evidence: on 2026-12-27, with code that chose the oldest first, where a cycle had one call for carried candidates, one behind another that always failed got no call in 60 cycles, and the test "reaches each of them in time, though the oldest fail every time" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)

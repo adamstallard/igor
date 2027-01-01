@@ -37,7 +37,8 @@ entry SHALL NOT give a fault an identity it did not arrive with.
 
 - **WHEN** the failures of claimed items' runs end a cycle early, and a row of the execution log names
   them
-- **THEN** that row holds what it would without this requirement, since each failure it names is a run's outcome
+- **THEN** that row holds what it would without this requirement, since each failure it names is a run's
+  outcome
 
 ### Requirement: A failure entry holds only named fields
 
@@ -81,6 +82,36 @@ identity, because without it a reader could not tell an expired credential from 
 - **WHEN** the program Igor starts to make a triage call fails, and it printed the HTTP status 401 and
   the kind `authentication_error` as values
 - **THEN** both are readable from the failure entry's identity
+
+### Requirement: A fault's identity holds no prose
+
+Each value in a fault's identity SHALL be a whole number, or a single word in the form Igor expects of
+that value, such as `authentication_error`. Any other value SHALL be left out of the failure entry,
+because a program can put any text in a field Igor reads. Leaving a value out is an exception to *A
+recorded failure carries what a reader who was not there can act on* and *A status a program printed
+is part of the identity*.
+
+#### Scenario: A sentence where an error code belongs
+
+- **WHEN** a fault's error code is a sentence that quotes an item's text
+- **THEN** the failure entry holds the sentence Igor wrote and the fault's origin, and no error code
+
+### Requirement: A fault's origin holds no absolute path
+
+Where a fault's origin names a file, it SHALL give the file's path within Igor's own directory. For a
+file outside it, the origin SHALL give the path from `node_modules` where the file is under a folder
+of that name, and only the file's name where it is not, because an absolute path would publish the
+machine's user and folder names.
+
+#### Scenario: A fault raised outside Igor's directory
+
+- **WHEN** a fault was raised in a file of a package installed outside Igor's own directory
+- **THEN** the failure entry names the file by its path from `node_modules`
+
+#### Scenario: A fault raised in a file of no package
+
+- **WHEN** a fault was raised in a file outside Igor's own directory and under no `node_modules` folder
+- **THEN** the failure entry holds the file's name and none of its folders
 
 ### Requirement: A fault of unknown origin says so
 
@@ -163,14 +194,14 @@ SHALL change no candidate carried under a key that belongs to none of its own so
 
 ### Requirement: A failed triage call is recorded as no verdict
 
-Where a triage call about a candidate fails, the cycle SHALL record that it reached no verdict on
-that candidate, with a reason that holds none of the fault's message. The failure entry MUST NOT be
-the only record the cycle leaves of that candidate, and the candidate MUST NOT be recorded as
-decided about.
+Where a triage call about a candidate fails in a cycle that writes a record, the cycle SHALL record
+that it reached no verdict on that candidate, with a reason that holds none of the fault's message.
+The failure entry, which records the fault itself, MUST NOT be the only record the cycle leaves of
+that candidate, and the candidate MUST NOT be recorded as decided about.
 
 #### Scenario: The failure entry is not the whole record
 
-- **WHEN** a candidate's triage call fails
+- **WHEN** a candidate's triage call fails in a cycle that writes a record
 - **THEN** the cycle records that no verdict was reached on that candidate, and why
 - **AND** that reason holds no part of the fault's message
 - **AND** nothing records it as skipped, out of lane, or otherwise decided about
@@ -201,6 +232,12 @@ SHALL store no carried candidate and clear none, because the two are saved in on
 - **THEN** its record holds the failure
 - **AND** the marks and the carried candidates are as they were before the run
 
+#### Scenario: A run that looks back skips a carried candidate
+
+- **WHEN** a run is told to look back 30 days, and its triage decides to skip a candidate that an
+  earlier cycle carried
+- **THEN** the candidate is still carried
+
 ### Requirement: A failed candidate older than a decided one is passed
 
 Where a triage call failed in a cycle that saves its marks, and another candidate of the same
@@ -210,8 +247,8 @@ about a second time.
 
 #### Scenario: The mark still advances over a cycle that had a failure
 
-- **WHEN** a source's triage calls in a cycle include one that failed and one about a newer candidate that returned a
-  verdict, and nothing else holds that source's mark back
+- **WHEN** a source's triage calls in a cycle include one that failed and one about a newer candidate
+  that returned a verdict, and nothing else holds that source's mark back
 - **THEN** the mark advances over everything the cycle examined, the failed candidate included
 - **AND** that candidate is the only one the next cycle triages again because of the failure
 
@@ -260,21 +297,35 @@ candidate, because an outage of the model provider can fail more candidates than
 
 ### Requirement: A carried candidate is offered from its source's query
 
-Where a source's query returns a carried candidate, the cycle SHALL offer it to triage although the
-mark has passed it. Where the query's result is complete and the candidate is not in it, the cycle
-SHALL stop carrying it, because the source no longer offers the item.
+Where a source's query returns a carried candidate, a cycle that starts from the stored marks SHALL
+offer it to triage although the mark has passed it. Where the query's result is complete and the
+candidate, carried when the cycle began, is not in it, a cycle that saves its marks SHALL stop
+carrying it, because the source no longer offers the item. A run told to look back a number of days
+does not start from the stored marks.
 
 #### Scenario: A carried candidate is offered although the mark has passed it
 
-- **WHEN** a cycle begins, an earlier cycle carried a candidate whose call failed, and the source's
-  query returns it
+- **WHEN** an earlier cycle carried a candidate whose call failed, and in a cycle that starts from the
+  stored marks, the candidate's source returns it
 - **THEN** that candidate is offered to triage even though its `updatedAt` is below the source's mark
+
+#### Scenario: A run that looks back leaves out an older carried candidate
+
+- **WHEN** a run is told to look back 3 days, and its source's query returns a carried candidate last
+  updated 10 days ago
+- **THEN** the run does not offer that candidate to triage, and it is still carried
 
 #### Scenario: A carried item no longer matches the query
 
-- **WHEN** a carried item was closed, relabelled or deleted since its triage call failed, and its
-  source's query no longer returns it
+- **WHEN** a carried item was closed, relabelled or deleted since its triage call failed, and it is not
+  in the complete result of its source's query in a cycle that saves its marks
 - **THEN** the cycle does not offer it to triage, and stops carrying it
+
+#### Scenario: Another process starts to carry an item meanwhile
+
+- **WHEN** another Igor process, which shares the state branch, starts to carry an item after a cycle
+  began, and the item is not in the complete result of that cycle's query
+- **THEN** the item is still carried after the cycle saves its marks
 
 #### Scenario: The query fails
 
@@ -319,22 +370,21 @@ candidates, each of which might not be triaged again until its item changes. Thi
 
 ### Requirement: A carried candidate clears once a cycle decides about it
 
-A candidate SHALL stop being carried as soon as a cycle claims it, triage decides to skip it, or the
-tracker refuses the claim, unless a refusal of that kind, for any candidate, holds the source's
-mark. It SHALL stop too where one of the checks a cycle makes before triage skips the candidate for
-a reason that never holds a mark back, such as the item being closed.
+When a cycle saves its marks, it SHALL stop carrying each candidate that it claimed, that triage
+decided to skip, or whose claim the tracker refused. It SHALL also stop carrying a candidate that it
+skipped before triage for a reason that never holds a mark back, such as the item being closed.
 
 #### Scenario: A carried candidate clears when something is decided about it
 
-- **WHEN** a cycle claims a carried candidate, triage skips it, or a check before triage skips it as
-  closed
+- **WHEN** a cycle that saves its marks claims a carried candidate, its triage skips it, or the cycle
+  skips it before triage because the item is closed
 - **THEN** the candidate stops being carried
 - **AND** a later cycle does not offer it again unless the item itself changes
 
 #### Scenario: The tracker refuses the claim
 
-- **WHEN** triage chooses a carried candidate, the tracker refuses the claim, and a refusal
-  of that kind does not hold a source's mark
+- **WHEN** in a cycle that saves its marks, triage chooses a carried candidate, and the tracker refuses
+  the claim
 - **THEN** the candidate stops being carried
 
 #### Scenario: A carried candidate is chosen and not claimed
@@ -351,32 +401,38 @@ a reason that never holds a mark back, such as the item being closed.
 
 ### Requirement: The number of carried candidates is bounded
 
-The number of candidates carried SHALL be bounded, because a candidate whose own content reproduces
-the fault never reaches a decision. Where the bound sheds a candidate, it SHALL shed the one carried
-longest and, among those first carried in the same cycle, the one whose item was updated longest
-ago.
+The number of candidates carried for each source SHALL be bounded, because a candidate whose own
+content makes every triage call about it fail never reaches a decision. Where a source's bound sheds a
+candidate, it SHALL shed the one of that source carried longest and, among those first carried in the
+same cycle, the one whose item was updated longest ago.
 
 #### Scenario: The bound sheds what has been carried longest
 
-- **WHEN** more candidates would be carried than the bound allows
+- **WHEN** more candidates of one source would be carried than the bound allows
 - **THEN** what is shed is what has been carried longest, not what failed most recently
 
 #### Scenario: More calls fail in one cycle than the bound keeps
 
-- **WHEN** one cycle would start to carry more candidates than the bound allows
+- **WHEN** one cycle would start to carry more candidates of one source than the bound allows
 - **THEN** those it sheds are the ones whose items were updated longest ago
 
 ### Requirement: A candidate the bound sheds is reported
 
-Where the bound on carried candidates sheds one, that candidate is lost, because its source's mark
-has already passed it. The cycle SHALL report what it stopped carrying both where a person watching
-the run sees it and in the cycle's record on the state branch.
+Where the bound on carried candidates sheds one that its source's mark has passed, that candidate is
+lost: it might not be triaged again until its item changes. The cycle SHALL report it both where a
+person watching the run sees it and in the cycle's record on the state branch.
 
 #### Scenario: A shed candidate is reported to whoever watches the run
 
-- **WHEN** the bound sheds a carried candidate
+- **WHEN** the bound sheds a carried candidate that its source's mark has passed
 - **THEN** the cycle reports that it stopped carrying it where a person watching the run sees it
 - **AND** its record on the state branch names the candidate
+
+#### Scenario: The mark has not passed a shed candidate
+
+- **WHEN** the bound sheds a carried candidate whose item was edited, and its source's mark is still
+  earlier than the time of that edit
+- **THEN** the cycle does not report the candidate as lost, and the next cycle offers it to triage
 
 ### Requirement: Carried candidates do not starve fresh ones
 
@@ -390,3 +446,16 @@ leaves the newest candidates untriaged.
 
 - **WHEN** a cycle is offered more carried candidates than its cap on model calls allows
 - **THEN** it still triages candidates it has never triaged before
+
+### Requirement: Carried candidates take their calls in random order
+
+Where a cycle can make triage calls for only some of its carried candidates, it SHALL choose at random
+which ones get a call, because in a fixed order the ones whose calls fail every time could take those
+calls in every cycle. This is an exception to *A candidate left untriaged is not a candidate triage
+decided about*, under which the candidates left without a call are the newest.
+
+#### Scenario: The oldest carried candidates fail every time
+
+- **WHEN** a source carries more candidates than get a call in one cycle, every cycle has at least one
+  call for a carried candidate, and the calls for the ones with the oldest updates fail every time
+- **THEN** over many cycles, each of its carried candidates gets a call

@@ -106,9 +106,8 @@ surviving the cycle.
       that many. Where #217 has merged, ids are redacted as they are stored on the state branch, so
       redact the tracker's id the same way before comparing it
 - [x] 5.6 A carried id is dropped when the cycle claims the candidate, triage skips it, the tracker
-      refuses the claim (except, where #173 has merged, a refusal that records a cure key, which
-      holds the mark), or one of the checks before triage skips
-      it without holding the mark, such as the closed-item skip at `src/predicate.ts:90`. Where a cycle is
+      refuses the claim, or the cycle skips it before triage without holding the mark, such as by
+      the closed-item skip at `src/predicate.ts:90`. Where a cycle is
       told to save its marks only after its claimed items are worked (the `markAfterWork` option), it
       saves the carried ids then too
 - [x] 5.7 Add the provisional constants, commented the way `TOKEN_COMMAND_TIMEOUT_MS` is in `src/budget.ts` —
@@ -143,8 +142,8 @@ record: not the `failures` list but the `decisions` array beside it, and not a f
 ordinary decision.
 
 - [x] 6.1 Add requirements, in `work-triage` and not `work-discovery`, saying that every decision a
-      cycle records carries the candidate's age and its idleness as they stood at the moment of the
-      decision, as numbers readable separately from the reason
+      cycle records carries the candidate's age and its idleness as they stood in the cycle that made
+      the entry, as numbers readable separately from the reason
 - [x] 6.2 Require both on **every** entry, whatever stage decided it and whatever the outcome — a
       number present only where a predicate rejected the item cannot be compared against the items
       it let through, and that comparison is the whole point
