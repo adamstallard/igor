@@ -18,8 +18,9 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 - [ ] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
       identifier*
 - [ ] 2.3 `validateProvenance` compares a GitHub link with its `source`, as strings. Tests for
-      *A GitHub link and its source name one repository*, *Which links are in a GitHub repository* and
-      *GitHub's own pages are in no repository*, run with no GitHub client available, so that a network call would fail them
+      *A GitHub link and its source name one repository* and *Which links are in a GitHub
+      repository*, including a link without `https://`, run with no GitHub client available, so that
+      a network call would fail them
 - [ ] 2.4 `validateProvenance` rejects an item's `visibility` field, and only that field: other
       unknown keys stay accepted. Test for *Stored visibility rejected*
 - [ ] 2.5 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for

@@ -1,7 +1,7 @@
 # lore-store: constraints, rejected alternatives and rationale
 
 ## Constraints
-- **Constraint: a GitHub link is compared with its source when an entry is validated, not only when it is proposed (the requirements *A GitHub link and its source name one repository*, *Which links are in a GitHub repository* and *GitHub's own pages are in no repository*), on which spec reviews keep raising two kinds of finding: which links count, and items whose link is in another repository than their source.**
+- **Constraint: a GitHub link is compared with its source when an entry is validated, not only when it is proposed. Its requirements are *A GitHub link and its source name one repository* and *Which links are in a GitHub repository*. Spec reviews keep raising two kinds of finding about this comparison: which links count, and items whose link is in another repository than their source.**
   Because: a wrong `source` does harm in a private lore repository too, where the check before proposing to a public one never runs.
   Evidence: the lore-search spec reads an entry's `source`s to decide which worker runs may be given the entry, whatever the lore repository's visibility, so a private source mistyped as a public one would give private lore to a run working on an issue in an internal repository, [*No entry reaches a run more visible than its sources* at 902a52c5](https://github.com/adamstallard/igor/blob/902a52c54ca65de56d5faa8e580ab7a3f3e67e5a/openspec/changes/lore-search/specs/lore-firing/spec.md#L96-L104); `checkProvenanceVisibility` runs only in `propose`, and returns at once for a lore repository that is not public, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L97-L122)
   Holds while: no consistency read, spec-check's review of a change against the other specs, finds a new kind of finding in this comparison.
@@ -38,7 +38,8 @@
   rejected, though both lead to one repository. The fix is to write both the same way.
   Evidence: `checkProvenanceVisibility`, which reads the repository from the link, refused an item linking a pull request in a private repository, run on 2026-12-31 for a public lore repository, a refusal that reading only the `source` would lose, [`src/propose.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/propose.ts#L89-L122)
   Evidence: GitHub redirects a renamed repository's old links to its new name, so both names stay in use, [GitHub's documentation on renaming a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
-- **Rationale: GitHub's own pages are in no repository.**
-  The names are written out because validation asks GitHub nothing. The list is knowingly partial. A
-  page it leaves out costs little: the item is rejected, and passes once the `url` is dropped.
-  Evidence: on 2026-12-31 GitHub's API found no account under any of the listed names, so no repository had one of them as its owner, by [its request for a user](https://docs.github.com/en/rest/users/users#get-a-user)
+- **Rationale: Which links are in a GitHub repository.**
+  The comparison makes no exception for GitHub's own pages, such as
+  `https://github.com/orgs/acme/projects/3`, because that would take a list of them, which would go
+  out of date as GitHub adds pages.
+  Evidence: GitHub adds top-level pages over time, as with [GitHub Sponsors in 2019](https://github.blog/news-insights/product-news/announcing-github-sponsors-a-new-way-to-contribute-to-open-source/)

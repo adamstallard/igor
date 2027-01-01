@@ -43,7 +43,7 @@ miner's omission pass.
 
 A `source` SHALL have the form `<host>:<identifier>`, and validation SHALL reject any other form. The
 host names a kind of place, such as `github` or `jira`, not a domain, and holds only lowercase
-letters, digits and hyphens. The identifier has no spaces and does not begin with `//`. For `github` it is
+letters, digits and hyphens. The identifier has no whitespace and does not begin with `//`. For `github` it is
 `<owner>/<name>` on github.com. Validation SHALL accept a host Igor does not know.
 
 #### Scenario: A source that is not host-qualified rejected
@@ -75,9 +75,10 @@ letters, digits and hyphens. The identifier has no spaces and does not begin wit
 
 ### Requirement: A source is recorded, never read back from a url
 
-Whatever mines an artifact SHALL record as its `source` the place it fetched the artifact from. Where
-that place has been renamed, the miner SHALL write the name the artifact's `url` uses. Igor MUST NOT work out a `source` from a `url`, since a url whose shape it did not expect would give
-a wrong source or none.
+Whatever mines an artifact SHALL record as its `source` the place it fetched the artifact from. A
+renamed GitHub repository has two names, and the miner writes the one in the artifact's `url`, as
+*A GitHub link and its source name one repository* requires. Igor MUST NOT work out a
+`source` from a `url`, since a url whose shape it did not expect would give a wrong source or none.
 
 #### Scenario: A source beside a link on another host is kept as given
 
@@ -129,9 +130,11 @@ is written passes whenever the store is read later.
 
 ### Requirement: Which links are in a GitHub repository
 
-For *A GitHub link and its source name one repository*, a `url` is in a GitHub repository only where
-its host is `github.com` or `www.github.com`, in any letter case, and its path starts with an owner
-and a repository name. Validation SHALL compare no other link with its `source`.
+For *A GitHub link and its source name one repository*, a `url` counts as in a GitHub repository only
+where its host is `github.com` or `www.github.com`, in any letter case, and its path has at least two
+parts. The first two are the `<owner>/<name>`. A `url` with `http://` or no scheme counts the same.
+Validation SHALL compare no other link with its `source`. For a mismatch,
+the error SHALL say how to correct the `source` or the `url`.
 
 #### Scenario: A www.github.com link is compared
 
@@ -146,30 +149,23 @@ and a repository name. Validation SHALL compare no other link with its `source`.
   `https://gist.github.com/alice/1a2b`
 - **THEN** validation passes
 
+#### Scenario: A link without https:// is compared
+
+- **WHEN** a provenance item has the url `github.com/acme/private-api/pull/3` and the source
+  `github:acme/web`
+- **THEN** validation fails, and the error names both `acme/private-api` and `acme/web`
+
 #### Scenario: A link to an owner's page is not compared
 
 - **WHEN** a provenance item has the source `github:acme/api` and the url `https://github.com/acme`
 - **THEN** validation passes
 
-### Requirement: GitHub's own pages are in no repository
-
-For *Which links are in a GitHub repository*, validation SHALL NOT take as an owner any of these first
-parts of a path, which GitHub keeps for its own pages: `about`, `apps`, `codespaces`, `collections`,
-`enterprise`, `enterprises`, `events`, `features`, `marketplace`, `notifications`, `orgs`,
-`resources`, `search`, `security`, `settings`, `solutions`, `sponsors`, `stars`, `topics`, `trending`
-and `users`. It SHALL take any other as an owner.
-
-#### Scenario: An organization's page is not compared
+#### Scenario: A link to an organization's project page is rejected
 
 - **WHEN** a provenance item has the source `github:acme/api` and the url
-  `https://github.com/orgs/acme/projects/3`
-- **THEN** validation passes
-
-#### Scenario: A GitHub page the list leaves out is compared
-
-- **WHEN** a provenance item has the source `github:acme/api` and the url
-  `https://github.com/readme/guides`
-- **THEN** validation fails, and it passes once the item drops the `url`
+  `https://github.com/orgs/acme/projects/3`, whose first two parts are `orgs/acme`
+- **THEN** validation fails, and the error says to correct the `source` if it is wrong, and otherwise
+  to drop the `url` or give a link into `acme/api`
 
 ### Requirement: `create` pairs each source with an author
 

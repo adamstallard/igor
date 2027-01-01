@@ -139,3 +139,9 @@ written by its author, as it does for an item that cites nothing.
 
 - **WHEN** a candidate's provenance item has the source `npm:@acme/web` and no `url`
 - **THEN** the pull request body shows `npm:@acme/web` in a code span, so GitHub mentions no one
+
+#### Scenario: A backtick in a source does not end the code span
+
+- **WHEN** a candidate's provenance item has a source whose identifier holds a backtick followed by
+  `@acme`, and no `url`
+- **THEN** the pull request body shows the whole `source` in a code span, so GitHub mentions no one
