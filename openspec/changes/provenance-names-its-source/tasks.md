@@ -2,12 +2,14 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 ## 1. The lore repository
 
-- [ ] 1.1 Before this change's code is deployed to any running Igor, add `source: github:adamstallard/igor` to each
-      of the 11 provenance items that have a `url`, in 7 of the 8 entries of `adamstallard/igor-lore`.
-      Edit them by hand and land them by pull request. Code without this change accepts the new
-      field. With this change, an entry holding an item with a `url` and no
-      `source` is invalid, and `loreFor` in `src/wiring.ts`
-      leaves an invalid entry out of a worker's lore without reporting it
+- [ ] 1.1 Before this change's code merges, add `source: github:adamstallard/igor` to each of the 11
+      provenance items that have a `url`, in 7 of the 8 entries of `adamstallard/igor-lore`. Edit them
+      by hand and land them by pull request. Every one of those links is in `adamstallard/igor`, so
+      each item passes *A GitHub link and its source name one repository*. The merge is the deadline
+      because `igor-lore`'s `reconcile-on-merge.yml` runs igor's `main`. Code without this change
+      accepts the new field. With this change, an entry holding an item with a `url` and no `source`
+      is invalid, and `loreFor` in `src/wiring.ts` leaves an invalid entry out of a worker's lore
+      without reporting it
 
 ## 2. The field
 
@@ -15,9 +17,12 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
       requires it wherever `url` is present. Tests for *A provenance item with a url names its source*
 - [ ] 2.2 `validateProvenance` checks the form of `source`. Tests for *A source names a host and an
       identifier*
-- [ ] 2.3 `validateProvenance` rejects an item's `visibility` field, and only that field: other
+- [ ] 2.3 `validateProvenance` compares a GitHub link with its `source`, as strings. Tests for
+      *A GitHub link and its source name one repository*, *Which links are in a GitHub repository* and
+      *GitHub's own pages are in no repository*, run with no GitHub client available, so that a network call would fail them
+- [ ] 2.4 `validateProvenance` rejects an item's `visibility` field, and only that field: other
       unknown keys stay accepted. Test for *Stored visibility rejected*
-- [ ] 2.4 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for
+- [ ] 2.5 `create` takes `--source`, and `provenanceFromCitations` pairs the values. Tests for
       *`create` pairs each source with an author* and *A source is recorded, never read back from a
       url*
 
@@ -25,18 +30,22 @@ Each test carries an `@scenario` tag naming the scenario it checks, as the `spec
 
 - [ ] 3.1 `checkProvenanceVisibility` in `src/propose.ts` reads `source`; remove `repoOf`. Ask GitHub
       once per distinct source. Count a repository as public only where its `visibility` is `public`.
-      Tests for *A public destination refuses privately-sourced entries* and *The visibility check
-      reads each item's source*
+      Tests for *A public destination refuses privately-sourced entries*, *One refused candidate
+      stops the whole proposal* and *The visibility check reads each item's source*
 - [ ] 3.2 Catch the `GhError` a failed read raises, and report that source with the others. Tests for
       *A refusal says why a source's visibility is unknown*
 - [ ] 3.3 Add `publicSources` to `CONFIG_KEYS` and `Config` in `src/config.ts`. Tests for
-      *Configuration may declare a source public*
+      *Configuration may declare a source public*, including the refusal of a `github:` source, and
+      for *A malformed `publicSources` value is refused*
+- [ ] 3.4 `pullRequestBody` in `src/propose.ts` shows a `source` that has no link. Test for *A
+      proposal shows a citation that has no link by its source*
 
 ## 4. Documentation
 
-- [ ] 4.1 `docs/architecture.md` §3.1: a provenance item with a `url` carries a `source`, and a
-      source's visibility is looked up when an entry is proposed, never stored
+- [ ] 4.1 `docs/architecture.md` §3.1: a provenance item with a `url` carries a `source`; when the
+      link is in a GitHub repository, the `source` names that repository; and a source's visibility is looked up
+      when an entry is proposed, never stored
 - [ ] 4.2 `README.md`: what the check refuses for a public lore repository, and `--source` on
       `create`
-- [ ] 4.3 `igor.config.example.yaml`: `publicSources`, commented out, with when to use it. `igor init` copies this file
-      into a new lore repository, so a live example would declare a source public there
+- [ ] 4.3 `igor.config.example.yaml`: `publicSources`, commented out, with when to use it. `igor init` copies
+      this file into a new lore repository, so a live example would declare a source public there

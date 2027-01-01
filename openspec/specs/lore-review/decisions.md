@@ -13,5 +13,12 @@
   Evidence: GitHub answers 404 for a private repository the credential cannot see, as it does for a repository that does not exist, [GitHub's REST API troubleshooting page](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#404-not-found-for-an-existing-resource)
 - **Rationale: Configuration may declare a source public.**
   Without a declaration, a team that mines a host Igor cannot check could propose none of that lore
-  to a public repository, however public the host is.
+  to a public repository, however public the host is. A GitHub repository needs no declaration, since
+  Igor can ask GitHub, and a declared one that later became private would still pass.
   Evidence: Igor can ask only GitHub whether a source is public, [`isPublic` in `src/github.ts` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/github.ts#L25-L28)
+  Evidence: a repository's visibility can be changed after it is created, [GitHub's documentation on repository visibility](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: The visibility check reads each item's source.**
+  An item with neither a `url` nor a `source` is treated as hand-written and citing nothing. If a miner left out both, its
+  entry would be proposed unchecked, and no check could tell that item from a person's. Refusing
+  every such item would instead keep hand-written lore out of public repositories.
+  Evidence: an item records only its `url`, `author` and `at`, so nothing tells a mined item from a person's, [`ProvenanceItem` at 6fc2dad7](https://github.com/adamstallard/igor/blob/6fc2dad7853a18a79398b85029fe35bf9e884a57/src/entry.ts#L12-L18)
