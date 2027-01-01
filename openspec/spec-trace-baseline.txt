@@ -490,7 +490,6 @@ work-triage: Text-derived field routes but does not widen
 work-triage: The Igor's own handoff does not make an item fresh
 work-triage: The cap falls on the newest, so the mark still moves
 work-triage: The reason the call did not happen does not change the handling
-work-triage: The record is a cache, not a source of truth
 work-triage: The return time is stated
 work-triage: The watermark waits for them
 work-triage: Untriaged is not decided

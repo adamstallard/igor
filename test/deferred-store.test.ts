@@ -71,6 +71,8 @@ beforeEach(() => {
 })
 
 describe('the deferral record across a failed read', () => {
+  // The test makes the third handoff twice. The 503 fails the first attempt's read only.
+  // @scenario work-triage: A handoff made while the record can't be read
   it('keeps every entry when a handoff meets a read that fails', async () => {
     await noteHandoff('o/dest', item(1), 'asked a question', NOW)
     await noteHandoff('o/dest', item(2), 'asked a question', NOW)
@@ -82,6 +84,7 @@ describe('the deferral record across a failed read', () => {
     expect(stored()).toEqual(['github:o/r#1', 'github:o/r#2', 'github:o/r#3'])
   })
 
+  // @scenario work-triage: A cycle that can't read the record
   it('fails the cycle that cannot read it, naming the record', async () => {
     await noteHandoff('o/dest', item(1), 'asked a question', NOW)
     failing.push(502)
@@ -89,6 +92,7 @@ describe('the deferral record across a failed read', () => {
     await expect(loadDeferrals('o/dest')).rejects.toThrow(/deferral record could not be read.*502/s)
   })
 
+  // @scenario work-triage: The record is a cache, not a source of truth
   it('reads a record that is not there as empty', async () => {
     expect(await loadDeferrals('o/dest')).toEqual({ items: {} })
   })
