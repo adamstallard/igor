@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claudeWorker, workerEnv } from '../src/execute.js'
-import { actAs, ghRaw } from '../src/gh.js'
+import { actAs, GhError, ghRaw } from '../src/gh.js'
 import { CloneProvider, gitEnv } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
 
@@ -61,7 +61,9 @@ describe('every gh call acts as the App', () => {
     actAs(async () => {
       throw new Error('GitHub would not mint a token')
     })
-    await expect(ghRaw(['api', 'user'])).rejects.toThrow(/was not run: GitHub would not mint a token/)
+    const call = ghRaw(['api', 'user'])
+    await expect(call).rejects.toThrow(/was not run: GitHub would not mint a token/)
+    await expect(call).rejects.toBeInstanceOf(GhError)
     expect(existsSync(ran)).toBe(false)
   })
 })
