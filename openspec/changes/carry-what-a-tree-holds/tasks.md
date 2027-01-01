@@ -7,13 +7,20 @@
 
 ## 2. Choose the shape, against the consumers
 
-- [ ] 2.1 Enumerate every consumer of `ChangedFile` — `carried()`, `undone()`, the publish path,
-      the handoff rendering, the outcome record — and what each does with `content`
-- [ ] 2.2 Choose what `content: string` becomes, on that evidence: a union discriminated on
-      kind, where a file carries bytes, a link its target and a submodule a commit id; or a byte
-      buffer for every kind, with the entry's mode beside it
-- [ ] 2.3 Confirm the chosen shape makes a consumer that ignores a kind fail to compile rather
-      than fail at runtime
+- [x] 2.1 List every consumer of `ChangedFile` and what each does with `content`. Four read it, all
+      in `src/execute.ts`: the check for conflict markers, `undone()`, and the requests to
+      `codeHost.produce` and `codeHost.resolve`, which `src/github.ts` turns into blobs. The rest
+      use only the path and whether it was added, modified, deleted or unreadable: `carried()`,
+      the counts in the handoff, the lost claim's message and the recorded outcome
+- [x] 2.2 `ChangedFile` and both requests to the code host hold a union, `Stored`: a file carries
+      its content and its executable bit, a link its target and a submodule a commit id. A file's
+      content is a string where its bytes are UTF-8 text, and the bytes otherwise, so that the
+      existing tests over text pass (6.8). `openspec/specs/task-execution/decisions.md` says why
+      not one byte buffer for every kind
+- [x] 2.3 Code that reads the content of a path, and does not handle a link, a submodule and a file
+      that is not text, does not compile: each kind declares the other kinds' fields as
+      `undefined`. `test/stored.test.ts` holds two such pieces of code, each marked with
+      `@ts-expect-error`, so the type check fails if either one ever compiles
 
 ## 3. The read
 
@@ -105,22 +112,25 @@
 
 ## 4. The publish
 
-- [ ] 4.2 `CodeHost.resolve` and the tree requests send modes `120000` and `160000` for a link
-      and a submodule, beside the `100644` and `100755` they already send
-- [ ] 4.3 A submodule is sent as a commit id, not a blob
+- [x] 4.2 `CodeHost.produce` and `CodeHost.resolve` send modes `120000` and `160000` for a link
+      and a submodule in their requests to GitHub's tree API, beside the `100644` and `100755`
+      they send for a file
+- [x] 4.3 A submodule is sent as a commit id, not a blob
 
 ## 5. The comparison
 
-- [ ] 5.1 `undone()` compares a submodule by the commit its gitlink names, and a symbolic link
-      by its target
-- [ ] 5.2 As it stands, `undone()` passes over a path that has the same blob at the merge base
-      and on the base, taking it that the base changed only its mode. Do not let that skip
+- [x] 5.1 `undone()` compares a submodule by the commit its gitlink names, and a symbolic link
+      by its target. It tells a link from a file that holds only the link's target, which has
+      the same blob. So where the base changes one to the other, a resolution that puts the old
+      kind back is refused like any other that undoes a base change
+- [x] 5.2 `undone()` passes over a path that has the same kind and blob at the merge base and on
+      the base, since there the base changed only the executable bit. Do not let that skip
       reach a submodule, which has no blob: a comparison that found two absent blobs equal
       would treat every gitlink as equal to every other. Test a resolution that puts a
       submodule back at the commit the submodule named before the base changed it, where the
       worker wrote no revert declaration for the path under *A base change is undone only where
       the resolution says so*: the resolution is refused
-- [ ] 5.3 A base change to a symbolic link or a submodule that the resolution keeps is not
+- [x] 5.3 A base change to a symbolic link or a submodule that the resolution keeps is not
       flagged as undone ([#134](https://github.com/adamstallard/igor/issues/134))
 - [ ] 5.4 Confirm `undone()` needs no change for a path whose line endings git converts, once
       section 3's read carries what git stores: `undone()` then compares the stored blob the
@@ -228,9 +238,10 @@
 
 ## 8. Boundaries
 
-- [ ] 8.1 Build this change once [#120](https://github.com/adamstallard/igor/pull/120) has
-      merged, on its code: 3.5 reuses its unreadable entry, its handoff and its lost-claim
-      message, and adds the reason to the entry, so that the handoff and the message give it.
-      On `main` a dangling link cannot be read, so #120 alone would refuse it, and this change
-      carries it (6.2). #120's tests use a file without read permission, which `git add`
-      refuses too, so they still pass
+- [x] 8.1 Build this change on the code of
+      [#120](https://github.com/adamstallard/igor/pull/120): 3.5 reuses its unreadable entry, its
+      handoff and its lost-claim message, and adds the reason to the entry, so that the handoff
+      and the message give it. This change's branch holds a merge of #120's, and this change's pull
+      request has #120's branch as its base. #120's code refuses a dangling link, because it
+      cannot read one, and this change carries the link (6.2). #120's tests use a file without read permission, which git cannot
+      stage either, so they still pass

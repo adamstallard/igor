@@ -11,13 +11,15 @@ import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
 import {
   carried,
-  sameBlob,
+  isObject,
   showName,
   unreadableIn,
   withTree,
   type BaseChange,
   type ChangedFile,
   type MergeState,
+  type Side,
+  type Stored,
   type TreeProvider,
   type WorkingTree,
 } from './worktree.js'
@@ -1345,11 +1347,11 @@ export interface Undone {
  */
 export function undone(
   baseChanges: readonly BaseChange[],
-  files: readonly { path: string; content: string }[],
+  files: readonly ({ path: string } & Stored)[],
   deletions: readonly string[],
   declared: readonly Declaration[],
 ): Undone[] {
-  const written = new Map(files.map((f) => [f.path, f.content]))
+  const written = new Map(files.map((f) => [f.path, f]))
   const removed = new Set(deletions)
   const out: Undone[] = []
   for (const change of baseChanges) {
@@ -1357,15 +1359,16 @@ export function undone(
     // paths as strings. Such a path is checked on head's copy alone, which needs no name. A
     // resolution that changed one never reaches `undone`: the run stops on it first.
     const named = change.rawName === undefined
-    // Skip a change of mode alone: the same blob at the merge base and on the base. Nothing here
-    // reads modes, so counted as a content change it would treat every resolution that leaves
-    // the file alone as a revert, and refuse it.
-    if (change.before !== undefined && change.before === change.after) continue
-    // What publishes at this path comes from one of two places. `content` is the resolution's
-    // own text, where it writes the path. `blob` is head's copy, which publishes only where the
-    // resolution neither writes nor deletes the path. Both undefined means nothing publishes.
-    const content = named ? written.get(change.path) : undefined
-    const blob = content !== undefined || (named && removed.has(change.path)) ? undefined : change.head
+    const isLink = (side: Side): boolean => change.links?.includes(side) === true
+    // Skip a change of the executable bit alone: the same kind and blob at the merge base and on
+    // the base. Nothing here reads that bit, so without this skip every resolution that leaves the
+    // file alone would count as undoing the change, and be refused.
+    if (change.before !== undefined && change.before === change.after && isLink('before') === isLink('after')) continue
+    // What publishes at this path comes from one of two places. `own` is what the resolution
+    // writes there. `kept` is head's copy, which publishes only where the resolution neither
+    // writes nor deletes the path. Both undefined means nothing publishes.
+    const own = named ? written.get(change.path) : undefined
+    const kept = own !== undefined || (named && removed.has(change.path)) ? undefined : change.head
     // The base's change is undone in a different way for each kind of change:
     // - the base deleted the path: undone if anything publishes there, whatever it holds;
     // - the base added it: undone if nothing publishes there;
@@ -1375,12 +1378,12 @@ export function undone(
     // invites, publishes content that matches nothing, and the deletion would be undone silently.
     const restored =
       change.after === undefined
-        ? content !== undefined || blob !== undefined
+        ? own !== undefined || kept !== undefined
         : change.before === undefined
-          ? content === undefined && blob === undefined
-          : content !== undefined
-            ? sameBlob(content, change.before)
-            : blob === change.before
+          ? own === undefined && kept === undefined
+          : own !== undefined
+            ? isObject(own, change.before) && (own.link !== undefined) === isLink('before')
+            : kept === change.before && isLink('head') === isLink('before')
     if (!restored) continue
     const discards = change.after === undefined ? 'deleted' : change.after
     out.push({
@@ -1908,12 +1911,19 @@ export async function execute(
     // Both lists cannot come out empty: `carried` drops a deletion only where a file is written
     // at the same path, and an empty `changed` has already returned above.
     const { written, removed: deletions } = carried(changed)
-    const files = written.map((c) => ({
+    const files = written.map((c): { path: string } & Stored => ({
       path: c.path,
-      content: c.content,
-      // Sent on both paths: each lays these files over a tree that may already hold them, and
-      // a file sent without it loses the executable bit it has there.
-      ...(c.executable === true ? { executable: true } : {}),
+      ...(c.link !== undefined
+        ? { link: c.link }
+        : c.submodule !== undefined
+          ? { submodule: c.submodule }
+          : {
+              content: c.content,
+              // Sent for a new pull request and for a resolution: each lays these files over a
+              // tree that may already hold them, and a file sent without it loses the executable
+              // bit it has there.
+              ...(c.executable === true ? { executable: true } : {}),
+            }),
     }))
 
     // The resolution goes on the branch that exists, with both sides as parents. A one-parent
@@ -1928,18 +1938,24 @@ export async function execute(
       // Every marker, not just the opening one: a worker that edits the top of a hunk and stops
       // leaves `=======` and `>>>>>>>` behind, which is the ordinary way this goes wrong.
       //
-      // Every file for the labelled markers, not only the ones git reported unmerged. That list
-      // is taken before the worker runs, so a file the worker creates — a function moved out of
-      // the hunk, a note it wrote to itself — is on no list, and scoping to the list lets markers
-      // through in exactly the file most likely to have been written carelessly. `=======` alone
-      // is looked for only in the listed files, where it cannot be a heading rule.
+      // `<<<<<<<` and `>>>>>>>` are searched for in every file, not only the ones git reported
+      // unmerged. That list is taken before the worker runs, so a file the worker creates — a
+      // function moved out of the hunk, a note it wrote to itself — is on no list, and scoping to
+      // the list lets markers through in exactly the file most likely to have been written
+      // carelessly. `=======` alone
+      // is searched for only in the listed files, since in any other it is more likely the line
+      // under a Markdown heading.
+      //
+      // A file that is not text is searched too, because git writes markers into any file it does
+      // not take to be binary, whatever its encoding. The markers are ASCII, so latin1, which
+      // decodes any bytes, finds them. A link and a submodule can hold none.
       const conflicted = new Set(merge.conflicts)
       const unresolved = files
-        .filter(
-          (f) =>
-            CONFLICT_MARKER.test(f.content) ||
-            (conflicted.has(f.path) && SEPARATOR_MARKER.test(f.content)),
-        )
+        .filter((f) => {
+          if (f.content === undefined) return false
+          const text = typeof f.content === 'string' ? f.content : f.content.toString('latin1')
+          return CONFLICT_MARKER.test(text) || (conflicted.has(f.path) && SEPARATOR_MARKER.test(text))
+        })
         .map((f) => f.path)
       if (unresolved.length > 0) {
         return {

@@ -6,6 +6,11 @@
   Lost because: the artifact is built from that list of changed files, and the list itself lacked a deletion the worker made during a conflicted merge, so the artifact would have lacked it too and the comparison would have passed, https://github.com/adamstallard/igor/issues/116
   Instead: each way an artifact can misstate the worker's changes has a requirement of its own.
   Paths: src/worktree.ts, src/execute.ts
+- **Rejected: one byte buffer for every kind of changed path, with the path's git mode beside it.**
+  Facing: how `ChangedFile` holds a file, a symbolic link and a submodule for the code that publishes them.
+  Lost because: code that forgets the mode still compiles, and would publish a link as a file that holds its target; measured 2026-12-31 with TypeScript 6.0.3, the union in `Stored` made all four pieces of code that read a file's content fail to compile until each handled a link and a submodule, https://github.com/adamstallard/igor/pull/137
+  Instead: `Stored`, a union with one member for each kind, in which a file's content is a string only where its bytes are UTF-8 text.
+  Paths: src/worktree.ts, src/execute.ts, src/github.ts, src/adapter.ts
 
 ## Rationale
 - **Rationale: A path execution cannot read is never silently omitted.**

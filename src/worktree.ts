@@ -20,26 +20,73 @@ import { everyPath, type PathList } from './post.js'
 
 export class TreeError extends Error {}
 
+/** The mode git gives a symbolic link. */
+const LINK = '120000'
+
 /** Every tree this module makes is named with it, and only these may ever be swept. */
 export const TREE_PREFIX = 'igor-tree-'
 
-export interface ChangedFile {
+/**
+ * What git stores at one path, and so what an artifact publishes there: a regular file, a
+ * symbolic link or a submodule.
+ *
+ * Code that takes every path to have `content`, or every `content` to be a string, does not
+ * compile: each kind declares the others' fields as undefined, and a file that is not text holds
+ * its bytes.
+ */
+export type Stored =
+  | {
+      /** The file's blob: a string where the blob is text (see `contentOf`), else its bytes. */
+      content: string | Buffer
+      /**
+       * Whether the file has an executable bit on disk. Always set it from the disk: a new pull
+       * request and a resolution both publish it as the file's mode, in place of the one the
+       * branch has, and a file without it is published as not executable.
+       */
+      executable?: boolean
+      link?: undefined
+      submodule?: undefined
+    }
+  | {
+      /** A symbolic link's target, as bytes, since a target need not be valid UTF-8. */
+      link: Buffer
+      content?: undefined
+      executable?: undefined
+      submodule?: undefined
+    }
+  | {
+      /** The commit a submodule names. */
+      submodule: string
+      content?: undefined
+      executable?: undefined
+      link?: undefined
+    }
+
+/**
+ * A blob's bytes in the form `Stored` carries them: a string only where encoding it again gives
+ * the same bytes. A blob with a NUL byte stays bytes too: git takes one to be binary, so code that
+ * handles a string as text is not given one.
+ */
+export function contentOf(bytes: Buffer): string | Buffer {
+  const text = bytes.toString('utf8')
+  return !bytes.includes(0) && Buffer.from(text, 'utf8').equals(bytes) ? text : bytes
+}
+
+/** A path the run changed: what it holds now, that it was deleted, or that it cannot be read. */
+export type ChangedFile = ChangedName &
+  (
+    | (Stored & { kind: 'added' | 'modified' })
+    | { kind: 'deleted'; content: ''; executable?: undefined }
+    /**
+     * A path the working tree holds and Igor cannot read: a file the run added or modified, or
+     * a directory that cannot be listed or entered, whose `path` ends in `/`. Execution
+     * publishes nothing from a run that has one.
+     */
+    | { kind: 'unreadable'; content: ''; executable?: undefined }
+  )
+
+interface ChangedName {
   path: string
-  content: string
-  /**
-   * A deletion carries empty `content`. A binary file is reported like any other, its content
-   * read as UTF-8 and so mangled: see the unreadable-file case in `changes()`.
-   *
-   * `unreadable` is a path the working tree holds and Igor cannot read, with empty `content`: a
-   * file the run added or modified, or a directory that cannot be listed or entered, whose
-   * `path` ends in `/`. Execution publishes nothing from a run that has one.
-   */
-  kind: 'added' | 'modified' | 'deleted' | 'unreadable'
-  /**
-   * Whether the file has an executable bit on disk. Both publishing paths publish it as the
-   * file's mode, so a mode assumed here replaces the one the branch already has.
-   */
-  executable?: boolean
   /**
    * The name's bytes as git wrote them, present only where they are not valid UTF-8, so `path`
    * is a lossy decoding with U+FFFD in place of the bytes that did not decode (`named` decides
@@ -65,19 +112,20 @@ export interface ChangedFile {
  * same path is left out too, since the working tree still holds it.
  */
 export function carried(changed: readonly ChangedFile[]): {
-  written: ChangedFile[]
+  written: (ChangedName & Stored)[]
   removed: string[]
 } {
   const present = changed.filter((c) => c.kind !== 'deleted')
   const paths = new Set(present.map((c) => c.path))
   return {
-    written: present.filter((c) => c.kind !== 'unreadable'),
+    written: present.flatMap((c) => (c.kind === 'unreadable' ? [] : [c])),
     removed: changed.filter((c) => c.kind === 'deleted' && !paths.has(c.path)).map((c) => c.path),
   }
 }
 
 /**
- * One path the base changed since the merge base, as the blob names on three sides.
+ * One path the base changed since the merge base, as the blob names on three sides. A submodule
+ * has no blob, so its three fields hold the commit it names on each side.
  *
  * Blob names rather than content: a resolution is checked against these, and the check asks
  * only whether two blobs are the same one. Holding content instead would keep the whole of the
@@ -96,7 +144,15 @@ export interface BaseChange {
    * writes or deletes the path. Absent where head does not hold the path.
    */
   head?: string
+  /**
+   * The sides that hold a symbolic link, absent where none does. A file that holds only a link's
+   * target has the same blob as the link, so comparing blobs alone takes one for the other.
+   */
+  links?: readonly Side[]
 }
+
+/** One side of a base change, named as the field of `BaseChange` that holds its blob. */
+export type Side = 'before' | 'after' | 'head'
 
 /**
  * What `merge()` leaves for a resolution: the paths still in conflict, the two commits the
@@ -123,11 +179,11 @@ export interface MergeState {
 }
 
 /**
- * The name git would store `content` under: the digest of `blob <bytes>\0` and the bytes
- * themselves, where the bytes are the UTF-8 of `content` because that is what a publish sends.
+ * The name git would store `content` under: the digest of `blob <length in bytes>\0` followed by
+ * the bytes. A string stands for its UTF-8 bytes, which is what a publish sends.
  */
-export function blobSha(content: string, algorithm: 'sha1' | 'sha256' = 'sha1'): string {
-  const bytes = Buffer.from(content, 'utf8')
+export function blobSha(content: string | Buffer, algorithm: 'sha1' | 'sha256' = 'sha1'): string {
+  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content
   return createHash(algorithm).update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
 }
 
@@ -138,8 +194,17 @@ export function blobSha(content: string, algorithm: 'sha1' | 'sha256' = 'sha1'):
  * The length of the name settles the algorithm, which is the only place a repository's object
  * format is visible from here: forty hex characters is sha1, sixty-four is sha256.
  */
-export const sameBlob = (content: string, sha: string): boolean =>
+export const sameBlob = (content: string | Buffer, sha: string): boolean =>
   blobSha(content, sha.length === 64 ? 'sha256' : 'sha1') === sha
+
+/**
+ * Whether what is published at a path is the object named `sha`: a file's blob, the blob a link's
+ * target is stored as, or the commit a submodule names.
+ */
+export const isObject = (stored: Stored, sha: string): boolean =>
+  stored.submodule !== undefined
+    ? stored.submodule === sha
+    : sameBlob(stored.link !== undefined ? stored.link : stored.content, sha)
 
 export interface WorkingTree {
   readonly path: string
@@ -837,7 +902,8 @@ export class ClonedTree implements WorkingTree {
    */
   private async baseChanges(head: string, broughtIn: string): Promise<BaseChange[]> {
     const mergeBase = (await run('git', ['-C', this.path, 'merge-base', head, broughtIn])).trim()
-    type Sides = { before: string | undefined; after: string | undefined; name: Buffer }
+    type Held = { blob: string | undefined; link: boolean }
+    type Sides = { before: Held; after: Held; name: Buffer }
     const diff = async (to: string): Promise<Map<string, Sides>> => {
       // `--no-abbrev`, because `--raw` shortens blob names by default and a prefix is not the
       // name. `--abbrev=40` will not do: it cuts a sha256 repository's names to forty
@@ -861,9 +927,15 @@ export class ClonedTree implements WorkingTree {
       for (let i = 0; i + 1 < entries.length; i += 2) {
         const fields = entries[i]!.toString('latin1').split(' ')
         const name = entries[i + 1]!
-        const blob = (sha: string | undefined): string | undefined =>
-          sha === undefined || /^0+$/.test(sha) ? undefined : sha
-        changed.set(name.toString('latin1'), { before: blob(fields[2]), after: blob(fields[3]), name })
+        const held = (mode: string | undefined, sha: string | undefined): Held => ({
+          blob: sha === undefined || /^0+$/.test(sha) ? undefined : sha,
+          link: mode === LINK,
+        })
+        changed.set(name.toString('latin1'), {
+          before: held(fields[0]?.slice(1), fields[2]),
+          after: held(fields[1], fields[3]),
+          name,
+        })
       }
       return changed
     }
@@ -871,12 +943,14 @@ export class ClonedTree implements WorkingTree {
     const ours = await diff(head)
     return [...base].map(([key, change]) => {
       // A path head's own diff does not mention stands where the merge base left it.
-      const ourSide = ours.has(key) ? ours.get(key)!.after : change.before
+      const sides = { before: change.before, after: change.after, head: ours.get(key)?.after ?? change.before }
+      const links = (['before', 'after', 'head'] as const).filter((side) => sides[side].link)
       return {
         ...named(change.name),
-        ...(change.before === undefined ? {} : { before: change.before }),
-        ...(change.after === undefined ? {} : { after: change.after }),
-        ...(ourSide === undefined ? {} : { head: ourSide }),
+        ...(sides.before.blob === undefined ? {} : { before: sides.before.blob }),
+        ...(sides.after.blob === undefined ? {} : { after: sides.after.blob }),
+        ...(sides.head.blob === undefined ? {} : { head: sides.head.blob }),
+        ...(links.length === 0 ? {} : { links }),
       }
     })
   }

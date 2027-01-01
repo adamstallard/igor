@@ -1817,7 +1817,7 @@ describe('a base change is undone only where the resolution says so', () => {
       await catchUpItem(d, stale(), role(), 'igor-bot', { ...noWait, worker: busyWorker })
       for (const request of resolved) {
         expect(request.files.map((f) => f.path)).not.toContain(DECLARATION_FILE)
-        expect(request.files.some((f) => f.content.includes('"reverts"'))).toBe(false)
+        expect(request.files.some((f) => f.content?.includes('"reverts"'))).toBe(false)
         expect(request.deletions).not.toContain(DECLARATION_FILE)
       }
     }
