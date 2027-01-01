@@ -1,45 +1,50 @@
 # task-execution: constraints, rejected alternatives and rationale
 
 ## Rejected
-- **Rejected: Keeping the seat token out of reach of what the worker runs.**
+- **Rejected: keeping the seat token out of reach of what the worker runs.**
   Facing: a worker, or a test it writes, reading its own seat's token and spending or leaking that seat.
-  Lost because: the token has to be in `claude`'s environment, and Claude Code hands the commands it runs `CLAUDE_PID` while `claude` runs as the same worker user, so a test reads the token from `/proc/$CLAUDE_PID/environ` whatever `ProtectProc=invisible` hides, measurements 6.1 and 6.4 (2026-10-18) recorded in design.md of the `worker-user` change, #175.
-  Instead: a worker can spend or leak its own seat and no other.
+  Lost because: the token has to be in `claude`'s environment, and a test the worker ran on 2026-10-18 read it from `/proc/$CLAUDE_PID/environ`, since `claude` runs as the same user, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L888-L914
+  Instead: a worker can spend or leak the seat its run is charged to.
   Paths: src/execute.ts, templates/org.yaml
 
 ## Rationale
 - **Rationale: The worker runs as a separate, unprivileged user.**
-  Claude Code's permission checks cover its own tools and the commands it recognises, not the code an allowed command runs, so a test file the worker writes and `npm test` runs reads whatever the worker's Unix user can read. File permissions hold whatever the worker runs, so the worker gets a Unix user of its own.
-  `systemd-run --uid=` lost as the way to enter that user because a unit's environment, the seat token included, is readable by unprivileged clients over D-Bus.
-  One worker user shared by several roles lost because processes of one user can read each other's `/proc/<pid>/environ` and follow each other's `/proc/<pid>/cwd`, across two Igor units as well.
-  The worker user's name comes from the role, never from `igor.config.yaml`, because the lore repository is edited by pull request, and one pull request naming the service user would turn isolation off for every Igor reading it.
-  Evidence: a test run by an allowed `npm test` printed a canary outside the tree on 2026-10-07, #163
+  Claude Code's permission checks cover its own tools and the commands it recognises, not the code an allowed command runs. File permissions hold whatever the worker runs.
+  One worker user shared by several roles was turned down, because processes of one user can read each other's environment and trees.
+  The user's name comes from the role and never from `igor.config.yaml`, because one lore pull request naming the service user would end the isolation of every Igor that reads it.
+  Evidence: a test run by an allowed `npm test` printed a canary file outside the tree on 2026-10-07, https://github.com/adamstallard/igor/issues/163
+  Evidence: with the worker as a second user, the same attack read none of five canary files on 2026-10-18, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L888-L894
+  Evidence: ptrace(2), *Ptrace access mode checking*, which lets a process read `/proc/<pid>/environ` of another with the same user, https://man7.org/linux/man-pages/man2/ptrace.2.html
+- **Rationale: Nothing secret is passed through sudo.**
+  Passing the environment with `sudo --preserve-env` was turned down, because `sudo` writes each variable it passes, with its value, to the journal. A setting turns that off for a command it allows, but not for one it refuses.
+  Starting the worker with `systemd-run --uid=` was turned down, because any local user can read a unit's environment, which would hold the seat token.
+  Evidence: one journal line for each worker start held the seat token in full on 2026-10-18, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L915-L923
+  Evidence: a refused command put a dummy variable's value in the journal and in a mail to root on 2026-12-24, with `sudo` set not to log the variables of a command it allows, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L948-L954
   Evidence: systemd.exec(5), *Environment=*: "Environment variables set for a unit are exposed to unprivileged clients via D-Bus IPC", https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Environment=
-  Evidence: measurement 6.6 (2026-10-18), two units with one worker user, where one worker read the other's seat token and wrote its tree, and with a user per unit every attempt was refused, recorded in design.md of the `worker-user` change, #175
-- **Rationale: A sudo that passes a secret is preceded by a check that passes none.**
-  sudo writes every variable it passes with `--preserve-env` into the log line of a command it allows, value included, and `!log_allowed` stops that line. A command it refuses because it wants a password still puts every such variable, value included, in the journal, in a mail to root, or in both. So a spawn refused after a sudoers line was edited would leak the seat token or a proxy password, and a check carrying no secret is refused in its place.
-  Evidence: measurement 6.5 (2026-10-18), one journal line per worker start holding the seat token in full, recorded in design.md of the `worker-user` change, #175
-  Evidence: measurement 6.12 (2026-12-24), a dummy value in the journal line and in root's mail for a refused command, with `!log_allowed` set, under sudo 1.9.13p3, 1.9.15p5 and 1.9.16p2, recorded in design.md of the `worker-user` change, #175
-  Evidence: sudoers(5), `log_denied` and `log_allowed`, https://www.sudo.ws/docs/man/sudoers.man/
-- **Rationale: The worker can write its tree and outbox and nothing the Igor depends on.**
-  The git directory sits beside the tree because the worker can write the tree's top directory and so could replace a `.git` inside it. A sticky bit on the top directory lost because it lets only a file's owner, the directory's owner or a privileged process remove or rename an entry, so it would also stop the worker's `git rm` of a top-level file the Igor owns.
-  Evidence: inode(7), *The file type and mode*, on the sticky bit of a directory, https://man7.org/linux/man-pages/man7/inode.7.html
-  Evidence: measurement 6.3 (2026-10-18), `git rm`, `git mv`, `git log` and `git show` working as the worker with a read-only git directory and an index copy, recorded in design.md of the `worker-user` change, #175
+  Evidence: with the environment on stdin, `sudo`'s log did not hold a dummy token on 2027-01-01, whether the command was allowed or refused, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
+- **Rationale: The worker and the Igor share no directory.**
+  Sharing the tree through the worker's group was turned down. The worker then needs a git directory it cannot write and its own copy of the index to write, and the Igor has to check every file it opens in the tree.
+  Evidence: on 2026-10-18 a shared tree worked with a git directory the worker could read and not write, and a copy of the index for it to write, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L904-L908
+  Evidence: on 2027-01-01 the worker user ran git in a clone piped to it with no directory shared, and its files and links came back through a pipe (the run did not cover deletions), https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
+- **Rationale: The Igor reads no file on the worker's behalf through a link.**
+  Checking each path for links before the Igor opens it was turned down, because a process the worker left can swap a file for a link between the check and the read. A reader that is the worker user can open nothing the worker could not.
+  Evidence: a tree holding links to a key file and to its directory was read as the worker user on 2027-01-01, and the key's content did not reach the Igor's repository, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
+  Evidence: a check on a path can be out of date by the time the path is opened, CWE-367, https://cwe.mitre.org/data/definitions/367.html
+- **Rationale: What the worker's side hands over is checked before use.**
+  A process the worker left could hand over objects of its own making, and checking out a tree with an entry `..` writes outside the directory, while an entry `.git` writes into git's own files, where it can plant a hook.
+  Evidence: `git index-pack --strict` refused trees with an entry `..`, `.git` or `a/b`, and a tree naming a missing object, on 2027-01-01, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
 - **Rationale: A kill reaches the worker's whole process tree.**
-  Under `igor serve` the kill ends every process the worker user owns, not the worker's process group, because Claude Code starts each Bash command in a session of its own. A kill of the group ended `claude` and `sudo` and left `npm test` running and holding the tree.
-  Evidence: measurement 6.2 (2026-10-18), Claude Code 2.1.303 under the unit, recorded in design.md of the `worker-user` change, #175
+  A kill of the process group is not enough under `igor serve`, because Claude Code starts each command in a session of its own.
+  Evidence: a kill of the group left `npm test` running and holding the tree on 2026-10-18, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L895-L903
+- **Rationale: The isolation check proves root and cloud metadata are out of reach.**
+  A job scheduled with `cron` runs outside the unit, so the unit's block on the metadata endpoint does not cover it, and it can start after the run that made it has ended.
+  Evidence: systemd.resource-control(5), *IPAddressDeny=*, which covers the sockets of the unit's own processes, while the `cron` daemon runs the jobs, https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html
+  Evidence: a user with no other rights could install a `crontab` on Debian 12 and 13 on 2027-01-01, until `/etc/cron.deny` named it, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
 - **Rationale: A prompt reaches claude on stdin, never in its arguments.**
-  Any local user can read any process's command line, and a prompt holds the item's text and the lore its scope allows. `ProtectProc=invisible` alone is not enough: it has no effect on a kernel without per-mount `hidepid`, and the arguments would still reach `sudo`'s log line.
-  Evidence: proc(5), `/proc/<pid>/cmdline`, https://man7.org/linux/man-pages/man5/proc.5.html
-  Evidence: systemd.exec(5), *ProtectProc=*, on a kernel without per-mount `hidepid=`, https://man7.org/linux/man-pages/man5/systemd.exec.5.html
-  Evidence: measurements 6.5, 6.8 and 6.9 (2026-10-18), on the log line, the hidden processes and Claude Code reading its prompt from stdin, recorded in design.md of the `worker-user` change, #175
+  Any local user can read any process's arguments, and a prompt holds the item's text and the lore its scope allows. `ProtectProc=invisible` alone is not enough, since it has no effect on a kernel that lacks it.
+  Evidence: proc(5), *hidepid*, under whose default everybody may access every `/proc/<pid>` directory, https://man7.org/linux/man-pages/man5/proc.5.html
+  Evidence: systemd.exec(5), *ProtectProc=*, https://man7.org/linux/man-pages/man5/systemd.exec.5.html
+  Evidence: `claude -p` 2.1.303 read its prompt from stdin and its system prompt from a file on 2026-10-18, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L644-L665
 - **Rationale: serve always has a worker user, and run never does.**
-  `igor serve` is an unattended Igor working issues anyone can file, and a server whose worker user was never created would otherwise run its worker as the service user, which can read every credential the Igor holds. So `serve` has no `--same-user` flag.
-  Evidence: the exposure a worker running as the service user has, #163
-- **Rationale: Isolation is proved before any work is taken.**
-  The start check requires that sudo log no command it allows the service user, because sudo's line for an allowed command holds every preserved variable, the seat token included. `Defaults:igor !log_allowed` removes that line and keeps sudo's log of refusals; `Defaults:igor !syslog` also removes it but turns off every sudo log line for the service user, refusals included, so it lost.
-  Evidence: measurement 6.5 (2026-10-18), where both lines removed the journal line holding the seat token, recorded in design.md of the `worker-user` change, #175
-  Evidence: sudoers(5), `log_allowed`, `log_denied` and `syslog`, https://www.sudo.ws/docs/man/sudoers.man/
-- **Rationale: Every file read from the worker is a regular file with one link.**
-  A parse error never quotes the file, because Node's `JSON.parse` puts the start of the text it failed on in its message, so a declaration file hard-linked to a key would carry the key's text into a refusal or record.
-  Evidence: V8's message template `JsonParseUnexpectedTokenShortString`, "Unexpected token '%', \"%\" is not valid JSON", https://github.com/v8/v8/blob/main/src/common/message-template.h
+  `igor serve` works unattended on issues anyone can file. An option to run without a worker user would bring back the exposure the separate user ends.
+  Evidence: what a worker running as the service user can read, https://github.com/adamstallard/igor/issues/163
