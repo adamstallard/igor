@@ -11,4 +11,5 @@ runs, and anyone who can file an issue can ask for it (#163).
 ## What Changes
 
 - Under `igor serve`, the worker runs as a Unix user of its own that can read no credential of the
-  Igor's, shares no directory with the Igor, and hands its changes back through a pipe.
+  Igor's, shares no directory with the Igor, and hands its changes back through a pipe. Each run
+  starts with an empty home.

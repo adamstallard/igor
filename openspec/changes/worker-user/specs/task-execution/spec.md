@@ -68,33 +68,61 @@ because `sudo` can log both.
 
 ### Requirement: A refused sudo fails the run
 
-Igor's program SHALL report that it runs as the worker user before it does anything else. A start
-with no such report SHALL fail the run, and the Igor SHALL take nothing further from the worker's
-tree, even where the worker was killed mid-edit. Only a run's first start as the worker user SHALL
-count as a *failed spawn* when it gives no report, because a process the worker left can end a later
-one. A kill that `sudo` refuses as the Igor exits SHALL go to standard error.
+Each time `sudo` starts Igor's program, that program SHALL first report to the Igor that it runs as
+the worker user. In a run that has not published, a start that gives no such report SHALL fail the
+run, and the Igor SHALL take nothing further from the worker's tree, even after a kill for a limit
+(an exception to *A limit does not destroy what the worker already produced*). The cycle SHALL then
+take no other item, because each would fail the same way.
 
-#### Scenario: A run whose first start is refused
+#### Scenario: A sudoers line that breaks in mid-cycle fails one run
 
-- **WHEN** `sudo` refuses a run's first start as the worker user
-- **THEN** the run fails, and one failed spawn is counted
+- **WHEN** a cycle has three items to work, and `sudo` refuses the first time that the run of the first
+  item starts anything as the worker user
+- **THEN** that run fails, and the Igor gives the claim on its item back, as after any error before a
+  worker starts
+- **AND** the cycle takes neither of the other two, and a later cycle reconsiders both
 
 #### Scenario: A refused kill fails the run
 
 - **WHEN** a sudoers line is removed after the worker starts, and the Igor is about to kill the
   worker user's processes
 - **THEN** the run fails before the Igor takes anything from the tree
-- **AND** no failed spawn is counted
 
-#### Scenario: A worker that exits non-zero is no failed spawn
+#### Scenario: A worker that exits non-zero is no refusal
 
 - **WHEN** Igor's program reports, starts `claude`, and `claude` exits 1
-- **THEN** the Igor treats the exit as the worker's own, and counts no failed spawn
+- **THEN** the Igor treats the exit as the worker's own, and the cycle goes on
 
-#### Scenario: A refused kill at process exit goes to standard error only
+### Requirement: A kill refused as the Igor exits is reported
+
+Where `sudo` refuses a kill that the Igor makes as its process exits, the Igor SHALL write the refusal
+to standard error.
+
+#### Scenario: A refused kill at process exit goes to standard error
 
 - **WHEN** the Igor's process exits with a worker running, and `sudo` refuses the kill
 - **THEN** the refusal is written to standard error
+
+### Requirement: A cycle takes no work while the worker user cannot be started
+
+At the start of each cycle, before taking any item, `igor serve` SHALL check that Igor's program
+starts as the worker user. While it does not, the Igor SHALL take no item and SHALL log the worker
+user's sudoers line and the host.
+
+#### Scenario: A broken sudoers line stops the next cycle
+
+- **WHEN** the sudoers line for `igor-worker-dev` is removed on `host-a` while `igor serve dev` runs
+  there, and its next cycle starts
+- **THEN** it takes no item, and its own output names `host-a` and the line that
+  `igor-worker-dev` needs
+- **AND** it reads no items from the tracker and makes no model call, so the watermark does not move
+  past an item it never took
+- **AND** it does not exit, and it opens no condition (`stuck-conditions`)
+
+#### Scenario: A fixed line needs no restart
+
+- **WHEN** the sudoers line is put back and the next cycle starts
+- **THEN** the check passes, and the cycle takes items
 
 ### Requirement: Work done as the worker user counts only on exit status 0
 
@@ -102,7 +130,7 @@ The Igor SHALL take an operation that its own program carries out as the worker 
 kill, as done only when the program exits 0, and never on what it prints, because a process the
 worker left runs as the same user, and can end the program or write to its output. With any other
 status a run that has not published SHALL fail and publish nothing. For a run that has published,
-and in the startup sweep, the Igor SHALL log the failure and go on.
+the Igor SHALL log the failure and go on.
 
 #### Scenario: A tree that cannot be removed does not undo the run
 
@@ -221,8 +249,8 @@ the worker user can read.
 ### Requirement: serve and run make the same artifact
 
 Under `igor serve`, Igor's program SHALL stage the worker's changes on the worker's side, in a git
-index outside the clone's `.git`. That is the index *An artifact carries a changed path as the tree
-holds it* reads each path from. The artifact SHALL be the one `igor run` would make of the same
+index outside the clone's `.git`. #137's *An artifact carries a changed path as the tree holds it*
+SHALL read each path from that index. The artifact SHALL be the one `igor run` would make of the same
 tree.
 
 #### Scenario: The same tree gives the same artifact
@@ -276,23 +304,34 @@ never in a file of the worker user's.
 - **THEN** the Igor takes them again once the prose pass has exited and the kill has run
 - **AND** what it publishes holds the prose pass's edits
 
-### Requirement: A kill, a release and a sweep reach what the worker owns
+### Requirement: Each run starts with nothing an earlier run left
 
-Under `igor serve`, the Igor SHALL also make the kill before it releases a tree. The release, and
-the startup sweep, SHALL remove the tree, its outbox and its system prompt file as the worker user.
-The sweep SHALL cover only the trees of its own role's worker user.
+Under `igor serve`, before each run, the Igor SHALL kill the worker user's processes and remove
+everything in the worker user's home, because Node and Claude Code also load files from directories
+above the tree. `HOME` for the worker and every later model step SHALL be a new directory of that
+run's, empty at first. The Igor SHALL kill those processes again before it releases the tree. The
+release SHALL remove the run's `HOME`, its tree, its outbox and its system prompt file.
+
+#### Scenario: A later worker finds nothing of an earlier one's
+
+- **WHEN** a worker leaves `.npmrc` in its `HOME`, a `CLAUDE.md` and a `node_modules` directory in the
+  worker user's home, and a process running, and the role's next run starts
+- **THEN** that process is gone, and so is each of those files before the next worker starts
+
+#### Scenario: What a crash left is removed
+
+- **WHEN** a crash leaves a run's tree, and the role's next run starts
+- **THEN** the tree, its outbox, its `HOME` and its system prompt file are gone
 
 #### Scenario: A tree with a closed directory is removed
 
 - **WHEN** a worker leaves a directory in its tree with mode `0500`, holding a file
 - **THEN** releasing the tree removes it
 
-#### Scenario: A tree a crash left is swept
+#### Scenario: A link is removed, not followed
 
-- **WHEN** `igor serve` starts, and a tree of its role's worker user is older than the
-  abandoned-tree threshold
-- **THEN** the sweep removes the tree, its outbox and its system prompt file
-- **AND** it removes nothing of another role's worker user
+- **WHEN** a worker leaves in the worker user's home a link to a directory it can write
+- **THEN** the link is removed, and that directory keeps everything in it
 
 #### Scenario: A command still running is killed before the release
 
@@ -309,8 +348,8 @@ included, has exited.
 
 - **WHEN** #153 runs a model step that writes a pull request description
 - **THEN** it runs as the worker user, in an empty directory of that user's
-- **AND** a call that resumes the step's session runs in the same directory, with the same outbox
-- **AND** the startup sweep treats what a crash leaves of it as it treats a tree
+- **AND** a call that resumes the step's session runs in the same directory, with the same outbox and
+  the same `HOME`
 
 ### Requirement: Isolation is proved before any work is taken
 
@@ -326,9 +365,8 @@ what failed.
 ### Requirement: A path the isolation check cannot find is a failure
 
 A path that the isolation check is given and that does not exist, as the service user sees it, SHALL
-be a failure, except a container engine's socket and the seven files of *The isolation check proves
-seven home files are gone*. Where the Igor is not told the path of a file to check, it SHALL report
-that file as not checked, never as passed.
+be a failure, except a container engine's socket. Where the Igor is not told the path of a file to
+check, it SHALL report that file as not checked, never as passed.
 
 #### Scenario: A named credential path does not exist
 
@@ -377,9 +415,8 @@ home, its state directory, the lore checkout or a worktree of it.
 
 ### Requirement: The isolation check proves what the worker user cannot write
 
-The isolation check SHALL prove that the worker user cannot write the lore checkout, the lore
-worktree this Igor reads its configuration from, anything in the Igor's installation or
-`skills_dir`, or #174's home template. It SHALL prove the same of the `node`, `claude`, `git` and
+The isolation check SHALL prove that the worker user cannot write anything in the Igor's
+installation or `skills_dir`, or the template that #174 fills a worker's `HOME` from. It SHALL prove the same of the `node`, `claude`, `git` and
 `gh` the Igor runs, and of the directory it finds each in.
 
 #### Scenario: The worker user can write something the Igor runs
@@ -388,10 +425,9 @@ worktree this Igor reads its configuration from, anything in the Igor's installa
   `skills_dir`, or the directory the Igor finds `git` in
 - **THEN** the Igor refuses to start, naming that path
 
-#### Scenario: The worker user can write the lore or the home template
+#### Scenario: The worker user can write the home template
 
-- **WHEN** the worker user can write the lore checkout, the lore worktree the Igor reads its
-  configuration from, or the home template
+- **WHEN** the worker user can write the home template
 - **THEN** the Igor refuses to start, naming that path
 
 ### Requirement: The isolation check proves root and cloud metadata are out of reach
@@ -399,19 +435,19 @@ worktree this Igor reads its configuration from, anything in the Igor's installa
 The isolation check SHALL prove that the worker user is in none of the groups `docker`, `lxd`,
 `incus` and `disk`, may run nothing through `sudo`, can write no container engine's socket, and can
 schedule no `cron` or `at` job, which would run outside the unit's limits. It SHALL prove that the
-worker user gets no HTTP response from the cloud metadata endpoint, at `169.254.169.254` or
-`fd00:ec2::254`, directly or through the proxy the worker is given.
+worker user gets no HTTP response from a *metadata address*, `169.254.169.254`, `fd00:ec2::254`,
+`fd20:ce::254` or `100.100.100.200`, directly or through the proxy the worker is given.
 
 #### Scenario: The worker user can reach the cloud metadata endpoint
 
-- **WHEN** a request the worker user makes to port 80 of `169.254.169.254` or `fd00:ec2::254`,
-  directly or through the proxy, gets an HTTP response
+- **WHEN** the worker user gets an HTTP response from port 80 of a metadata address, directly or
+  through the proxy
 - **THEN** the Igor refuses to start, naming the address and, for a proxy, the variable that holds
   its URL, never the URL
 
 #### Scenario: A host with no metadata endpoint passes
 
-- **WHEN** neither address gives an HTTP response within 2 seconds
+- **WHEN** no metadata address gives an HTTP response within 2 seconds
 - **THEN** that check passes
 
 #### Scenario: The worker user has a way to root
@@ -430,7 +466,8 @@ worker user gets no HTTP response from the cloud metadata endpoint, at `169.254.
 
 The isolation check SHALL prove that the host runs Linux, that the worker user exists and is neither
 root nor the service user, that the Igor can start its own program as the worker user without a
-password, and that the worker user can run `claude`, `git` and `node`.
+password, and that the worker user can run `claude`, `git` and `node`. It SHALL empty the worker
+user's home as each run will, and prove that nothing is left there.
 
 #### Scenario: The worker user is missing or not separate
 
@@ -448,35 +485,15 @@ password, and that the worker user can run `claude`, `git` and `node`.
 - **WHEN** the worker user cannot execute the `claude`, `git` or `node` the Igor resolves
 - **THEN** the Igor refuses to start, naming that path
 
+#### Scenario: The worker user's home cannot be emptied
+
+- **WHEN** the worker user's home holds a directory of root's with a file in it
+- **THEN** the Igor refuses to start, naming that directory
+
 #### Scenario: serve on macOS
 
 - **WHEN** `igor serve` starts on macOS
 - **THEN** it refuses to start, saying `serve` needs Linux
-
-### Requirement: The isolation check proves seven home files are gone
-
-At each start, `igor serve` SHALL remove `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
-`~/.gitconfig`, `~/.docker/config.json`, `~/.aws/credentials` and `~/.config/gh/hosts.yml` from the
-worker user's home, as the worker user, and SHALL log each path it removes. The isolation check
-SHALL refuse the start for one that remains.
-
-#### Scenario: A credential file in the worker's home does not stop the start
-
-- **WHEN** `igor serve` starts and the worker user's home holds `~/.npmrc`
-- **THEN** the Igor removes it, logs its path and none of its content, and the start goes on
-
-#### Scenario: A worker cannot keep a file from being removed
-
-- **WHEN** an earlier worker left `~/.netrc` as a directory, `~/.aws` as a link to a directory that
-  holds a file named `credentials`, and `~/.docker` with a `config.json` in it and no write
-  permission
-- **THEN** the Igor removes `~/.netrc`, the link `~/.aws` and `~/.docker/config.json`, and nothing in
-  the directory the link names
-
-#### Scenario: A file the worker user cannot remove refuses the start
-
-- **WHEN** `~/.docker` belongs to root, holds `config.json`, and the worker user cannot write to it
-- **THEN** the Igor refuses to start, naming `~/.docker/config.json`
 
 ### Requirement: A seat key path a lore pull brings is probed before it is read
 
@@ -556,7 +573,7 @@ before text can hold it* says how the redactor learns each one.
 
 #### Scenario: An item cannot route a secret
 
-- **WHEN** an item's text, or a file a worker leaves, asks for a variable of the Igor's environment
+- **WHEN** an item's text, a lore entry, or a file a worker leaves, asks for a variable of the Igor's environment
 - **THEN** no worker or model step gets that variable
 
 #### Scenario: No agent socket reaches the worker

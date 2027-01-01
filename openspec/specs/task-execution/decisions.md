@@ -26,6 +26,14 @@
   Sharing the tree through the worker's group was turned down. The worker then needs a git directory it cannot write and its own copy of the index to write, and the Igor has to check every file it opens in the tree.
   Evidence: on 2026-10-18 a shared tree worked with a git directory the worker could read and not write, and a copy of the index for it to write, https://github.com/adamstallard/igor/blob/92c7bba3/openspec/changes/worker-user/design.md#L904-L908
   Evidence: on 2027-01-01 the worker user ran git in a clone piped to it with no directory shared, and its files and links came back through a pipe (the run did not cover deletions), https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
+- **Rationale: A cycle takes no work while the worker user cannot be started.**
+  Recording the failure as a condition, which `igor conditions` shows on every host, was turned down. Only a person on that host can fix its sudoers line, and recording it needed four requirements and a new kind of condition, one that stops a role on one host alone. The cost of not recording it is that only that host's journal shows the stop.
+  Evidence: the four requirements, https://github.com/adamstallard/igor/blob/3a91f4cf/openspec/changes/worker-user/specs/stuck-conditions/spec.md
+- **Rationale: Each run starts with nothing an earlier run left.**
+  Keeping the home from run to run was turned down, though it would save downloading caches again, because a worker could leave settings or a program there for a later one. Removing only a list of named files at each start was turned down too, because it misses whatever the list does not name.
+  Evidence: Claude Code 2.1.292 ran a worker's task with an empty `HOME` on 2026-10-07, https://github.com/adamstallard/igor/issues/163
+  Evidence: Claude Code loaded skills from a directory above the working directory, with an empty `HOME`, https://github.com/adamstallard/igor/blob/5edf5272/openspec/changes/pinned-skills/design.md#L150-L154
+  Evidence: Node.js, *Loading from node_modules folders*, which looks in every directory above the file that asks, https://nodejs.org/api/modules.html#loading-from-node_modules-folders
 - **Rationale: The Igor reads no file on the worker's behalf through a link.**
   Checking each path for links before the Igor opens it was turned down, because a process the worker left can swap a file for a link between the check and the read. A reader that is the worker user can open nothing the worker could not.
   Evidence: a tree holding links to a key file and to its directory was read as the worker user on 2027-01-01, and the key's content did not reach the Igor's repository, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
@@ -39,6 +47,8 @@
 - **Rationale: The isolation check proves root and cloud metadata are out of reach.**
   A job scheduled with `cron` runs outside the unit, so the unit's block on the metadata endpoint does not cover it, and it can start after the run that made it has ended.
   Evidence: systemd.resource-control(5), *IPAddressDeny=*, which covers the sockets of the unit's own processes, while the `cron` daemon runs the jobs, https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html
+  Evidence: Google's page on VM metadata, which gives `fd20:ce::254` for a machine with IPv6 alone, https://docs.cloud.google.com/compute/docs/metadata/querying-metadata
+  Evidence: Alibaba Cloud's page on instance metadata, which gives a role's credentials at `100.100.100.200`, https://www.alibabacloud.com/help/en/ecs/user-guide/attach-an-instance-ram-role-to-an-ecs-instance
   Evidence: a user with no other rights could install a `crontab` on Debian 12 and 13 on 2027-01-01, until `/etc/cron.deny` named it, https://github.com/adamstallard/igor/pull/175#issuecomment-8277799416
 - **Rationale: A prompt reaches claude on stdin, never in its arguments.**
   Any local user can read any process's arguments, and a prompt holds the item's text and the lore its scope allows. `ProtectProc=invisible` alone is not enough, since it has no effect on a kernel that lacks it.

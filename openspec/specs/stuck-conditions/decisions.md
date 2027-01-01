@@ -1,10 +1,6 @@
 # stuck-conditions: constraints, rejected alternatives and rationale
 
 ## Rationale
-- **Rationale: A failed worker spawn is a condition on its instance.**
-  A sudoers line belongs to one host and one worker user, which one role has, so the cure key names both. Failures are counted per key. A key naming an item would give each item a count of its own, so no condition would open and every item would fail in turn. A key naming only the role would also stop a developer's `igor run`, which has no worker user, and another host's clean runs would end the broken host's count. The `app:` scope, for an Igor's App credential, does not fit either.
-  Evidence: `scopeOf` in `src/conditions.ts` reads only keys that start with `role:`, `seat:` or `app:`, and a condition on any other key stops nothing, so an `instance:` key needs a scope of its own, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L66-L77
-  Evidence: a condition on an `app:` key has no cooldown and no probe item, and stays open until `serve` mints an App token again, which fixing a sudoers line does not cause, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L225-L228
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs
   the provider refused is the only account of a refused credential, and the seat's own reading
