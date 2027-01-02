@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, PullRequestHost, ReleaseHow, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, InFlight, PullRequestHost, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
@@ -12,7 +12,7 @@ import {
 } from './execute.js'
 import { FAILED_RUNS_LIMIT, type FailedRun } from './failures.js'
 import { HANDED_BACK_MARKER, handOffFrom, type HandoffReason } from './handoff.js'
-import { correct, heldBack, heldRun, historyOf, openWorks, type OpenWorks } from './own-pulls.js'
+import { correct, heldBack, heldRun, historyOf, openWorks, readOpen, type OpenWorks } from './own-pulls.js'
 import type { PullReview } from './phases.js'
 import type { Role } from './role.js'
 import { TreeError, type ChangedFile, type TreeProvider } from './worktree.js'
@@ -24,6 +24,7 @@ import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } fr
 import { isStop } from './signals.js'
 import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
+import { BudgetEnd, budgetReason, runPhase, type Spent, type TwoPhaseTools } from './two-phase.js'
 
 /**
  * One claimed item, start to finish.
@@ -71,12 +72,16 @@ export function handOverNote(role: Role, by: string | undefined, url: string): s
   )
 }
 
+/** For a two-phase run that lost its claim. It has no draft to offer whoever took the item, as a one-phase run has. */
+export const lostNote = (role: Role, by: string | undefined): string =>
+  `**${role.name}** lost this${by === undefined ? '' : ` to ${by}`} while it worked, so it published nothing.`
+
 export interface ItemDeps {
   tracker: Tracker
   codeHost: CodeHost
   trees: TreeProvider
-  /** The code host's pull requests, which only a two-phase role reads. */
-  pulls?: PullRequestHost
+  /** Set for a two-phase role. */
+  twoPhase?: TwoPhaseTools
 }
 
 /**
@@ -174,8 +179,18 @@ export interface RunOptions extends ExecuteOptions {
   /**
    * Records a failed run that counts, before its claim is given back, and answers how many runs of
    * the item have failed in a row. Absent, no failed run is counted, so none hands its item back.
+   * `worked` says that a model session of the run had started. Such a failure doesn't help to pause the
+   * role, because a pause is for a fault that stops every item before its work starts.
    */
-  failed?: (candidate: Candidate, run: string, seat?: string) => Promise<FailedRun>
+  failed?: (candidate: Candidate, run: string, seat?: string, worked?: boolean) => Promise<FailedRun>
+  /** Where the run of a two-phase role starts. Without it the run follows the one-phase rules. */
+  start?: TwoPhaseStart
+  /** Asked again, with `true`, before each model step of a two-phase run but its first. */
+  gate?: (running?: boolean) => Promise<Gate>
+  /** Records that a model step is a condition's probe; see `ServeOptions.probe`. */
+  probe?: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
+  /** Records one model step of a two-phase run, whose cost the run's own row then leaves out. */
+  invoked?: (candidate: Candidate, execution: ExecutionResult, seat: string | undefined, run: string) => Promise<void>
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
   /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
@@ -215,22 +230,34 @@ export async function runItem(
   const stopped = stoppedBy(candidate, options.budget)
   if (stopped !== undefined) return stopped
 
+  const { start } = options
+  if (start?.from === 'pull-request' && candidate.inFlight?.mergeable === 'conflicting') {
+    const merged = await cleanMerge(deps, candidate, candidate.inFlight)
+    if (merged !== undefined) return merged
+  }
+  // A person's label stays on an item whose pull request the run works on, or that merged.
+  const keeps = start !== undefined && start.from !== 'item'
+
   const run = randomUUID()
   let recorded = false
-  const failed = async (): Promise<number | undefined> => {
-    const counted = await options.failed?.(candidate, run, options.budget?.seat).catch(() => undefined)
+  const failed = async (worked = false): Promise<number | undefined> => {
+    const counted = await options.failed?.(candidate, run, options.budget?.seat, worked).catch(() => undefined)
     recorded = counted?.recorded === true
     return counted?.inARow
   }
   let released = false
+  // `keepingLabel` wraps this tracker, and not the other way round. So `released` is set only where a
+  // label was really taken off.
   const releasing = Object.assign(Object.create(deps.tracker) as Tracker, {
     release: async (...args: Parameters<Tracker['release']>): Promise<boolean> =>
       (released = await deps.tracker.release(...args)),
   })
-  const ended = await claimAndRun({ ...deps, tracker: releasing }, candidate, role, identity, options, failed)
+  const tracker = keeps ? keepingLabel(releasing, stopFloor(role, options)) : releasing
+  const { execution, ...ended } = await claimAndRun({ ...deps, tracker }, candidate, role, identity, options, run, failed)
   return {
     ...ended,
-    // A catch-up does not remove a label that a person added.
+    ...(execution === undefined || recorded ? {} : { execution }),
+    // A catch-up has a tracker of its own, and whether that one kept the label cannot be told from here.
     candidate: released && options.catchUp === undefined ? without(candidate, deps.tracker.holder) : candidate,
     run,
     ...(recorded ? { recorded: true as const } : {}),
@@ -252,8 +279,9 @@ async function claimAndRun(
   role: Role,
   identity: string,
   options: RunOptions,
+  run: string,
   /** Records this run as failed and answers how many have failed in a row, where that is known. */
-  failed: () => Promise<number | undefined>,
+  failed: (worked?: boolean) => Promise<number | undefined>,
 ): Promise<ItemRun> {
   const { tracker } = deps
   const step = options.onStep ?? (() => {})
@@ -261,7 +289,8 @@ async function claimAndRun(
   const claim = await takeClaim(tracker, candidate, role, identity, {
     ...(options.claim ?? {}),
     failed,
-    ...(options.catchUp === undefined ? {} : { catchUp: true }),
+    ...(options.catchUp === undefined && options.start?.from !== 'pull-request' ? {} : { catchUp: true }),
+    ...(options.start?.from === 'merge' ? { afterMerge: options.start.by } : {}),
     onSettle: () => step('settling'),
   })
   if (claim.outcome !== 'held') {
@@ -331,14 +360,20 @@ async function claimAndRun(
     ...deps,
     tracker: noting(deps.tracker, thrown),
     codeHost: noting(deps.codeHost, thrown),
+    ...(deps.twoPhase === undefined
+      ? {}
+      : { twoPhase: { ...deps.twoPhase, pulls: noting(deps.twoPhase.pulls, thrown) } }),
   }
   try {
-    return await runClaimedItem(watched, candidate, role, identity, claim, options, reached)
+    return options.start === undefined || watched.twoPhase === undefined
+      ? await runClaimedItem(watched, candidate, role, identity, claim, options, reached)
+      : await runClaimedPhase(watched, watched.twoPhase, candidate, role, identity, claim, options.start, options, run, reached)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     const noAnswer =
       (thrown.has(error) && unanswered(error)) || (error instanceof TreeError && error.unanswered)
     const ran = reached.result ?? standIn(reached, role, detail)
+    const phase = reached.spent
     // **Every return below spreads this**, so no exit can drop what the run spent: the ledger
     // records a run only where `execution` is present, and an exit that leaves it off loses a
     // paid worker from the budget.
@@ -346,7 +381,7 @@ async function claimAndRun(
       candidate,
       // The result's own cost, even when it is undefined: a killed worker reports no cost, and
       // a zero would read as a run that was free.
-      costUsd: ran === undefined ? 0 : ran.costUsd,
+      costUsd: phase !== undefined ? costOf(phase) : ran === undefined ? 0 : ran.costUsd,
       ...(ran === undefined ? {} : { execution: ran }),
       cures: ran?.cures ?? [],
       ...(noAnswer ? { surfaceFailed: true as const } : {}),
@@ -354,9 +389,13 @@ async function claimAndRun(
     }
 
     // **A stop or a loss the run already saw gets no failure handoff.** A stop gets its receipt,
-    // since the graceful-handoff spec exempts a stop from a handoff. A loss gets silence, since
-    // the item is now somebody else's. Both key on the verdict the run read, never on the
+    // since the graceful-handoff spec exempts a stop from a handoff. A loss gets at most a note of
+    // what the run left, since the item is now somebody else's. Both key on the verdict the run read, never on the
     // wording of a refusal.
+    // A two-phase run whose session failed may not have seen a stop or a loss yet.
+    if (phase !== undefined && reached.published === undefined && (reached.verdict?.status ?? 'held') === 'held') {
+      reached.verdict = await checkpoint(tracker, claim, identity).catch((): ClaimVerdict => ({ status: 'held' }))
+    }
     const verdict = reached.verdict
     if (verdict?.status === 'stopped' || verdict?.status === 'lost') {
       const clear = await standDown(tracker, candidate, identity, verdict)
@@ -365,14 +404,20 @@ async function claimAndRun(
         await tracker.report(candidate, stopReceipt(role, verdict, artifact)).catch(() => undefined)
       } else if (artifact !== undefined) {
         await tracker.report(candidate, handOverNote(role, verdict.by, artifact)).catch(() => undefined)
+      } else if (phase !== undefined) {
+        await tracker.report(candidate, lostNote(role, verdict.by)).catch(() => undefined)
       }
       // If the release did not take, say so in either case. A needless comment costs one
       // comment, but silence leaves the item held by this Igor with nobody told.
       if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
       return {
         ...ended, outcome: verdict.status,
-        spoke: verdict.status === 'stopped' || artifact !== undefined || !clear,
+        spoke: verdict.status === 'stopped' || artifact !== undefined || phase !== undefined || !clear,
       }
+    }
+
+    if (phase !== undefined) {
+      return phaseFailed(tracker, candidate, role, identity, claim, error, { ...ended, noAnswer }, phase, ran, failed)
     }
 
     // **What a retry would cost decides what happens next, not whose fault the throw was**,
@@ -494,6 +539,8 @@ interface Reached {
   published?: { artifact: Artifact; caughtUp: boolean }
   /** The last claim verdict the run read. */
   verdict?: ClaimVerdict
+  /** Set for a two-phase run, which records each of its model steps itself. */
+  spent?: Spent
 }
 
 
@@ -513,22 +560,7 @@ async function runClaimedItem(
   // Budget is checked after claiming and before spending, so an Igor that cannot afford the
   // work says so on the item rather than claiming and going quiet.
   if (options.budget?.exhausted()) {
-    const reason: HandoffReason = {
-      kind: 'budget',
-      ...(options.budget.seat === undefined ? {} : { seat: options.budget.seat }),
-      ...(options.budget.resetAt === undefined ? {} : { resetAt: options.budget.resetAt }),
-      ...(options.budget.resetApproximate === true ? { resetApproximate: true } : {}),
-      // Carried so the handoff can say which way there was no seat. Without it every route to
-      // "no seat" reads as a spent budget, including the one where no seat's usage could be
-      // read at all — #49.
-      ...(options.budget.blocked === undefined ? {} : { blocked: options.budget.blocked }),
-      ...(options.budget.passedOver === undefined ? {} : { passedOver: options.budget.passedOver }),
-    }
-    const out = await handOffFrom(tracker, candidate, role, identity, claim, reason)
-    return {
-      outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
-      costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
-    }
+    return noBudget(tracker, candidate, role, identity, claim, options.budget)
   }
 
   step('working')
@@ -700,37 +732,173 @@ async function runClaimedItem(
   }
 }
 
-/**
- * An artifact of the Igor's own that no longer merges, brought back up to date.
- *
- * Two paths, and the split is the point. The code host is asked to merge the base in, which is
- * one request and settles the ordinary case with no clone, no worker and no model call —
- * *and no word on the item*, because a catch-up nobody had to think about is not news. Only a
- * conflict the host reports back escalates, and then it escalates into the ordinary run: the
- * item is claimed, a worker is handed files with markers in them, and every outcome the claim
- * protocol owes is the one `runItem` already produces.
- *
- * Nothing is claimed on the quiet path. The claim exists to tell other people to stand off
- * work they might otherwise duplicate, and an assign-then-unassign per cycle on a merge nobody
- * would have raced is timeline noise bought for nothing.
- */
-export async function catchUpItem(
-  deps: ItemDeps,
+/** Hands an item back whose run the budget gate refused before it started. */
+async function noBudget(
+  tracker: Tracker,
   candidate: Candidate,
   role: Role,
   identity: string,
-  options: RunOptions = {},
+  claim: ClaimResult,
+  budget: NonNullable<RunOptions['budget']>,
 ): Promise<ItemRun> {
-  const stopped = stoppedBy(candidate, options.budget)
-  if (stopped !== undefined) return stopped
-  const artifact = candidate.inFlight
-  if (artifact === undefined) {
-    return {
-      outcome: 'refused', candidate, reason: 'nothing in flight to catch up', costUsd: 0,
-      spoke: false, cures: [],
-    }
+  const out = await handOffFrom(tracker, candidate, role, identity, claim, budgetReason(budget))
+  return {
+    outcome: 'handed-off', candidate, reason: 'budget exhausted before starting',
+    costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
+  }
+}
+
+/**
+ * The row of a two-phase run. Each of its model steps has a row of its own with the cost, so this one
+ * has none, and it says nothing of any condition.
+ */
+const phaseRow = (
+  outcome: ExecutionResult['outcome'],
+  reason: string,
+  published?: { artifact: Artifact; caughtUp: boolean },
+): ExecutionResult => ({
+  outcome, changed: [], refusals: [], transcript: '', costUsd: undefined, workerless: true, reason, ...published,
+})
+
+/** What a two-phase run cost: zero before its first session, and unknown where no session said. */
+const costOf = (spent: Spent): number | undefined => (spent.sessions === 0 ? 0 : spent.costUsd)
+
+/** `runClaimedItem` for a two-phase role. */
+async function runClaimedPhase(
+  deps: ItemDeps,
+  twoPhase: TwoPhaseTools,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  claim: ClaimResult,
+  start: TwoPhaseStart,
+  options: RunOptions,
+  run: string,
+  reached: Reached,
+): Promise<ItemRun> {
+  const { tracker } = deps
+  if (options.budget?.exhausted()) return noBudget(tracker, candidate, role, identity, claim, options.budget)
+  const spent: Spent = { sessions: 0, started: false, worked: false, cures: new Set(), fault: new Set() }
+  reached.spent = spent
+  const { onStep: step = () => {}, invoked } = options
+  let sessions = 0
+  step('working')
+  const done = await runPhase({ tracker, trees: deps.trees, twoPhase }, candidate, role, start, {
+    ...options,
+    onPublish: () => step('publishing'),
+    onPublished: (pull, opened) => {
+      reached.published = { artifact: { kind: 'pull-request', ref: `#${pull.number}`, url: pull.url }, caughtUp: !opened }
+    },
+    claimStatus: async () => {
+      reached.verdict = await checkpoint(tracker, claim, identity)
+      return reached.verdict.status
+    },
+    // Each session's row has an id of its own: of two rows with one id, the log keeps only the first.
+    invoked: async (execution, seat) => invoked?.(candidate, execution, seat, `${run}/${++sessions}`),
+  }, spent)
+  if (done.end !== 'published') {
+    // A stop gets its receipt, and a lost claim its note, whatever the run came to.
+    // Where the claim cannot be read, the work is over anyway, and the handoff says what it came to.
+    reached.verdict = await checkpoint(tracker, claim, identity).catch((): ClaimVerdict => ({ status: 'held' }))
+    if (reached.verdict.status !== 'held') throw new Error(`the claim was ${reached.verdict.status} while it worked`)
   }
 
+  const cures = [...spent.cures]
+  const ended = { candidate, costUsd: costOf(spent), cures }
+  if (done.end === 'published') {
+    step('completing')
+    if (!done.opened) {
+      await tracker.report(candidate, updatedNote(role, `#${done.pull.number}`, done.pull.url)).catch(() => undefined)
+    }
+    await complete(tracker, candidate, role, identity)
+    return { ...ended, outcome: 'produced', reason: done.reason, spoke: true, execution: phaseRow('produced', done.reason, reached.published) }
+  }
+  if (done.end === 'not-due') {
+    const out = await handOffFrom(tracker, candidate, role, identity, claim, { kind: 'nothing-to-do', detail: done.why })
+    return {
+      ...ended, outcome: 'refused', reason: done.why, spoke: out.posted,
+      ...(spent.sessions > 0 ? { execution: phaseRow('nothing-to-do', done.why) } : {}),
+    }
+  }
+  const detail = done.pull === undefined ? done.detail : `${done.detail.replace(/\.$/, '')}. Its pull request is ${done.pull.url}`
+  // A worker that left nothing to publish may have been refused the command it needed. Changing a
+  // setting cures that, so the item is not deferred. Where the worker left errors or conflicts in its
+  // files, no setting helps, so the item is deferred to a person.
+  const reason: HandoffReason =
+    done.kind === 'nothing-to-do' && cures.length > 0 ? { kind: 'failure', detail, cures } : { kind: done.kind, detail }
+  const row = phaseRow(done.kind === 'failure' ? 'failed' : 'nothing-to-do', detail)
+  const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, row)
+  return { ...ended, outcome: 'handed-off', reason: detail, execution: row, spoke: out.posted, handoff: reason.kind, cures: 'cures' in reason ? cures : [] }
+}
+
+/**
+ * Gives back the claim of a two-phase run that an error ended. Nothing it did is on a pull request
+ * unless it published, so a later cycle starts over, and the third such run in a row hands the item to
+ * people. A run does not count where the next one can fare better by itself: where a surface gave no
+ * answer, a cure key names what ended it, or the budget ended it before its worker had finished.
+ */
+async function phaseFailed(
+  tracker: Tracker,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  claim: ClaimResult,
+  error: unknown,
+  { noAnswer, ...ended }: Pick<ItemRun, 'candidate' | 'costUsd' | 'reason' | 'surfaceFailed'> & { noAnswer: boolean },
+  spent: Spent,
+  ran: ExecutionResult | undefined,
+  failed: (worked?: boolean) => Promise<number | undefined>,
+): Promise<ItemRun> {
+  const budget = error instanceof BudgetEnd ? error.reason : undefined
+  const published = ran?.artifact !== undefined
+  const cures = [...spent.fault]
+  const counts =
+    !noAnswer && !published && cures.length === 0 && (budget === undefined || spent.worked)
+  const inARow = counts ? await failed(spent.started) : undefined
+  const stopsRetrying = inARow !== undefined && inARow >= FAILED_RUNS_LIMIT
+  const detail = budget === undefined ? why(error) : 'its budget ran out after its worker had finished'
+  const reason: HandoffReason = stopsRetrying
+    ? { kind: 'failure', detail, inARow }
+    : (budget ?? {
+        kind: 'failure', detail, next: published ? 'published' : 'retry', ...(cures.length === 0 ? {} : { cures }),
+      })
+  const row = ran ?? (spent.sessions > 0 ? phaseRow('failed', detail) : undefined)
+  const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, row).catch(() => ({ posted: false }))
+  const given = { ...ended, cures, spoke: out.posted, ...(row === undefined ? {} : { execution: row }) }
+  // As for any third failed run: where the post did not land, nobody was told, so the item is not deferred.
+  if (stopsRetrying && out.posted) return { ...given, outcome: 'handed-off', handoff: 'failure', deferral: failedRuns(inARow) }
+  if (budget !== undefined) return { ...given, outcome: 'handed-off', handoff: 'budget' }
+  return { ...given, outcome: 'refused' }
+}
+
+/** What `igor run --claim` starts for an item, or why it starts nothing. */
+export async function startNamed(
+  deps: Pick<ItemDeps, 'tracker' | 'twoPhase'>,
+  role: Role,
+  candidate: Candidate,
+  now: number = Date.now(),
+): Promise<{ start?: TwoPhaseStart; refusal?: string }> {
+  const pulls = deps.twoPhase?.pulls
+  if (pulls === undefined) return {}
+  const history = await historyOf(pulls, candidate)
+  if (history.open === undefined) {
+    return { start: history.merged.length === 0 ? { from: 'item' } : { from: 'merge', by: 'named', at: new Date(now).toISOString() } }
+  }
+  const work = await readOpen(pulls, role, candidate, history)
+  if (work === undefined) return {}
+  // Naming the item hands it over, so neither the lane nor an assignee holds this run back.
+  const others = candidate.holders.filter((h) => h !== deps.tracker.holder)
+  if (candidate.state === 'closed') return { refusal: 'item is closed' }
+  if (others.length > 0) return { refusal: `held by ${others.join(', ')}` }
+  if (work.state.run !== undefined) return { start: { from: 'pull-request' } }
+  return { refusal: [`work already in flight: ${history.open.url}`, ...work.unread].join('; ') }
+}
+
+/**
+ * Asks the code host to merge an artifact's base into it. Answers the finished run, or nothing where
+ * the host reports a conflict.
+ */
+async function cleanMerge(deps: ItemDeps, candidate: Candidate, artifact: InFlight): Promise<ItemRun | undefined> {
   let caught
   try {
     caught = await deps.codeHost.catchUp({
@@ -766,13 +934,47 @@ export async function catchUpItem(
       cures: [],
     }
   }
+  return undefined
+}
+
+/**
+ * An artifact of the Igor's own that no longer merges, brought back up to date.
+ *
+ * Two paths, and the split is the point. The code host is asked to merge the base in, which is
+ * one request and settles the ordinary case with no clone, no worker and no model call —
+ * *and no word on the item*, because a catch-up nobody had to think about is not news. Only a
+ * conflict the host reports back escalates, and then it escalates into the ordinary run: the
+ * item is claimed, a worker is handed files with markers in them, and every outcome the claim
+ * protocol owes is the one `runItem` already produces.
+ *
+ * Nothing is claimed on the quiet path. The claim exists to tell other people to stand off
+ * work they might otherwise duplicate, and an assign-then-unassign per cycle on a merge nobody
+ * would have raced is timeline noise bought for nothing.
+ */
+export async function catchUpItem(
+  deps: ItemDeps,
+  candidate: Candidate,
+  role: Role,
+  identity: string,
+  options: RunOptions = {},
+): Promise<ItemRun> {
+  const stopped = stoppedBy(candidate, options.budget)
+  if (stopped !== undefined) return stopped
+  const artifact = candidate.inFlight
+  if (artifact === undefined) {
+    return {
+      outcome: 'refused', candidate, reason: 'nothing in flight to catch up', costUsd: 0,
+      spoke: false, cures: [],
+    }
+  }
+
+  const merged = await cleanMerge(deps, candidate, artifact)
+  if (merged !== undefined) return merged
 
   // A person's label on the item is their hand-over, which a catch-up does not answer, so the
   // run gives back its claim through a tracker that leaves that label where it is, on every exit.
-  // The earliest a stop of this run can have been said: the run's start less the settle interval.
-  const floor = new Date((options.claim?.now ?? Date.now)() - role.settleSeconds * 1000).toISOString()
   const run = await runItem(
-    { ...deps, tracker: keepingLabel(deps.tracker, floor) }, candidate, role, identity, { ...options, catchUp: artifact },
+    { ...deps, tracker: keepingLabel(deps.tracker, stopFloor(role, options)) }, candidate, role, identity, { ...options, catchUp: artifact },
   )
   // The claim comment said the Igor picked the item up; nothing else would say what it then
   // did. An ordinary run ends in a pull request that announces itself, and a catch-up ends on
@@ -799,10 +1001,14 @@ export async function catchUpItem(
   return run
 }
 
+/** The earliest a stop of a run can have been said: the run's start less the settle interval. */
+const stopFloor = (role: Role, options: RunOptions): string =>
+  new Date((options.claim?.now ?? Date.now)() - role.settleSeconds * 1000).toISOString()
+
 /**
- * The tracker as a catch-up sees it: giving back the claim removes the label only where this Igor
- * put it there, or where a person stopped the Igor, and otherwise leaves it and answers that the
- * claim is given back, which it is.
+ * The tracker for a catch-up, and for any run on a two-phase pull request or after its merge. Giving
+ * back the claim removes the label only where this Igor put it there, or where a person stopped the
+ * Igor. Otherwise it leaves the label and answers that the claim is given back, which it is.
  *
  * Who set the label is read when the claim is given back, never from the cycle's candidate. A
  * person can add or remove the label between the cycle reading the item and the release, and the
@@ -810,9 +1016,9 @@ export async function catchUpItem(
  *
  * A stop of this run releases the label as any stop does, whether or not the run saw it: one that
  * lands after the run's last checkpoint, while the resolution is being pushed, is still a stop.
- * A stop of this run is one created at or after the hand-over, `floor`, the run's start less the
- * settle interval, and, where the claim's check found a stop a go-ahead lifted, that go-ahead. A
- * stop said before any of them belongs to something else, such as one a go-ahead or the cooldown
+ * A stop belongs to this run where it was created at or after the latest of these: the hand-over;
+ * `floor`, which is the run's start less the settle interval; and the go-ahead that lifted an earlier
+ * stop, where the claim's check found one. A stop said before any of them belongs to something else, such as one a go-ahead or the cooldown
  * already lifted, and a catch-up that ends any other way keeps the label. Creation time decides,
  * never the read's `since`, which a surface may apply to when a comment was last edited. A comment
  * with no readable time counts. Where the comments cannot be read, the label is kept.
@@ -866,6 +1072,13 @@ function keepingLabel(tracker: Tracker, floor: string): Tracker {
  */
 export const undoneNote = (reverts: readonly string[] = []): string =>
   reverts.length === 0 ? '' : ` It drops what the base did to ${reverts.join(', ')}, as declared.`
+
+/**
+ * For a two-phase run that pushed to an open pull request. The run describes its work there. This only
+ * says, after the comment that took the item, that the run has ended.
+ */
+export const updatedNote = (role: Role, ref: string, url: string): string =>
+  `**${role.name}** pushed its work to [${ref}](${url}) and released this.`
 
 /** Short on purpose: the diff is on the artifact, and this is a pointer rather than a report. */
 export function resolvedNote(role: Role, ref: string, url: string, base: string): string {
@@ -1004,7 +1217,7 @@ export interface CycleOptions extends RunOptions {
    * for a seat's usage reading. `serve` passes its own per-item gate here unchanged, so triage
    * spends and is recorded against the same seat a worker would have chosen.
    */
-  gate?: () => Promise<Gate>
+  gate?: (running?: boolean) => Promise<Gate>
   /**
    * Who the Igor is on the tracker. Absent means every holder reads as somebody else, which
    * is what a preview that does not know who would run should assume.
@@ -1099,7 +1312,7 @@ export async function planCycle(
     report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
   }
 
-  const pulls = role.workflow === 'two-phase' && options.identity !== undefined ? deps.pulls : undefined
+  const pulls = role.workflow === 'two-phase' && options.identity !== undefined ? deps.twoPhase?.pulls : undefined
   const own = pulls === undefined ? undefined : await openWorks(pulls, role, report.failures)
 
   const survivors: Candidate[] = []
@@ -1231,7 +1444,7 @@ export async function planCycle(
   report.skippedDeferred += asked.skippedDeferred
   report.skippedUnreadable += asked.skippedUnreadable
   if (own !== undefined && pulls !== undefined && holding !== undefined) {
-    await planOwn({ ...deps, pulls }, role, options, holding, own, comments, quiet, report, now)
+    await planOwn(deps, pulls, role, options, holding, own, comments, quiet, report, now)
   }
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
@@ -1438,7 +1651,8 @@ const AFTER_MERGE = 'its pull request merged, so only a new hand-over starts wor
  * item, and nobody stopped it.
  */
 async function planOwn(
-  deps: CycleDeps & { pulls: PullRequestHost },
+  deps: CycleDeps,
+  pulls: PullRequestHost,
   role: Role,
   options: CycleOptions,
   holding: Holding,
@@ -1483,7 +1697,7 @@ async function planOwn(
     if (work === undefined) continue
     // The Igor's own leftover label is no hand-over, so it lifts no hold.
     const held = handedOver.has(item.id) ? undefined : heldBack(role, without(item, holding.holder), identity, holding)
-    if (options.preview !== true) await correct(deps, role, work, held, report.failures)
+    if (options.preview !== true) await correct({ tracker: deps.tracker, pulls }, role, work, held, report.failures)
     const { run, reviews } = work.state
     if (run === undefined) continue
     if (held !== undefined && (held.by === 'assignee' || run.kind !== 'catch-up')) {

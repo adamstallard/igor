@@ -375,6 +375,15 @@ describe('iteration 2: probes and the report', () => {
     expect(conditionOf(rows, 'role:web:commands', settings, NOW)).toBeDefined()
   })
 
+  it('clears only the condition of its seat on a clean session from after a run\'s worker', () => {
+    const clean = run(5, [], { afterWorker: true })
+    const seat = [60, 50, 40].map((minutes) => run(minutes, ['seat:fleet:token'], { workerless: true }))
+    expect(conditionOf([...seat, clean], 'seat:fleet:token', settings, NOW)).toBeUndefined()
+    expect(conditionOf([...opened, clean], 'role:web:commands', settings, NOW)).toBeDefined()
+    const met = [commands(60), commands(50), { ...commands(40), afterWorker: true }]
+    expect(conditionOf(met, 'role:web:commands', settings, NOW)).toBeDefined()
+  })
+
   it('reports a seat whose probe is due as due, not as stopped', () => {
     const due = conditionsFrom([refused(60), refused(50), refused(40)], settings, NOW, () => A)
     const text = renderBudget([reading('fleet', A)], new Map(), [], due)

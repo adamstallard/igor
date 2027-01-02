@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
-import { buildHead, buildTitle, composeBody, correctBody, listed, refreshBody, specHead, specTitle, withoutClosers } from '../src/pull-text.js'
+import { answerReply, buildHead, buildTitle, composeBody, correctBody, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers } from '../src/pull-text.js'
 import { asCodeBlock } from '../src/quote.js'
 import type { Role } from '../src/role.js'
+import type { SpecFacts } from '../src/spec-steps.js'
 
 const item = (title = 'Export invoices'): Candidate =>
   ({ id: 'github:o/r#31', tracker: 'github', repo: 'o/r', native: '31', title }) as Candidate
@@ -134,7 +135,53 @@ describe('a body', () => {
   })
 })
 
-it('a long list is cut, with the number left out', () => {
-  expect(listed(Array.from({ length: 22 }, (_, i) => `p${i}`), (p) => p)).toMatch(/^p0, .*, p19 and 2 more$/)
-  expect(listed(Array.from({ length: 20 }, (_, i) => `p${i}`), (p) => p)).toMatch(/, p19$/)
+it('a list too long for a post is cut, with the number left out', () => {
+  const paths = Array.from({ length: 200 }, (_, i) => `${i}-${'x'.repeat(100)}`)
+  const shown = listed(paths)
+  expect(shown.length).toBeLessThan(15_100)
+  const [, left] = / and (\d+) more$/.exec(shown)!
+  expect(shown.match(/`/g)).toHaveLength(2 * (200 - Number(left)))
+  expect(listed(paths.slice(0, 100))).not.toContain(' more')
+})
+
+describe('the notes of a body', () => {
+  const facts: SpecFacts = {
+    dropped: [], unreadable: [], recordsRead: [], unreadSpecs: [], changesCode: true, ticked: [], archived: [], reverts: [], message: '',
+    findings: [{ of: 'export', text: 'two rules conflict' }],
+    open: [{ name: 'export', why: 'tasks-left', detail: '', unticked: Array.from({ length: 150 }, (_, n) => `1.${n} ${'word '.repeat(54)}`) }],
+  }
+
+  it('cut a long list of tasks, and keep what follows it', () => {
+    const notes = notesOn(facts, 2, false).join('\n')
+    expect(notes).toMatch(/- ` 1\.0 word [^]*\n- and \d+ more\n[^]*two rules conflict/)
+    expect(notes).toContain('2 open pull requests from forks were not compared with this one.')
+    expect(notes.length).toBeLessThan(20_000)
+  })
+
+  it('say how many did not fit, and keep enough of a task and of a reply to know them by', () => {
+    const many = Array.from({ length: 20 }, (_, n) => ({ of: 'export', text: `${n} ${'x'.repeat(3900)}` }))
+    const notes = notesOn({ ...facts, findings: many }, 0, false)
+    expect(notes.at(-1)).toMatch(/^\d+ more notes did not fit here\.$/)
+    expect(notes.join('\n\n').length).toBeLessThan(41_000)
+    expect(notes[0]).toContain('word '.repeat(50))
+    const reply = answerReply({ url: 'u' }, [], 'c1', 'y'.repeat(70_000))
+    expect([reply.length < 20_000, reply.endsWith('\n[cut]')]).toEqual([true, true])
+  })
+
+  it('name an edit that no read covers', () => {
+    expect(notesOn({ ...facts, unreadSpecs: ['openspec/specs/a/spec.md'] }, 0, false)[0]).toMatch(/^No consistency read covers the edit of ` openspec\/specs\/a\/spec\.md `/)
+  })
+
+  it('say that no code changes, however many tasks were ticked', () => {
+    const ticked = Array.from({ length: 150 }, (_, n) => ({ change: 'export', task: `1.${n} ${'word '.repeat(54)}` }))
+    expect(notesOn({ ...facts, changesCode: false, ticked }, 0, true)[0]).toMatch(/^This pull request changes no code\. It ticks [^]* and \d+ more\.$/)
+  })
+
+  it('leave the description whole in a body that is nearly full, and count as what they become', () => {
+    const notes = notesOn({ ...facts, open: [], findings: Array.from({ length: 5 }, () => ({ of: 'export', text: '<!--igor:'.repeat(440) })) }, 0, false)
+    const words = 'w '.repeat(21_000)
+    const body = refreshBody(`${spec}\n\n${words}`, spec, notes, true)
+    expect(body.length).toBeLessThan(65_536)
+    expect(body).toContain(words)
+  })
 })

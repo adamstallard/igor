@@ -1,5 +1,5 @@
 import type { Candidate } from './adapter.js'
-import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
+import type { CycleDeps, CycleOptions, CycleReport, ItemRun, RunOptions } from './loop.js'
 import { catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
@@ -22,7 +22,7 @@ export interface ServeOptions extends CycleOptions {
   pollMinutes?: number
   /** Stop after this many cycles. Absent means run until told to stop. */
   maxCycles?: number
-  gate: () => Promise<Gate>
+  gate: (running?: boolean) => Promise<Gate>
   /**
    * Rendered lore for the item about to be worked. Supplied per item rather than per cycle:
    * the store is a repository someone may have merged to while the loop was sleeping.
@@ -50,6 +50,8 @@ export interface ServeOptions extends CycleOptions {
    * next item may probe. Asked only where the gate says the item is a probe.
    */
   probe?: (keys: readonly string[], outcome: 'taken' | 'void', item: string) => Promise<void>
+  /** See `RunOptions.invoked`. */
+  invoked?: NonNullable<RunOptions['invoked']>
 }
 
 export type ServeEvent =
@@ -205,7 +207,8 @@ export async function serve(
         await deps.tracker.report(candidate, notice ?? waitingNotice(role, holders ?? [])).catch(() => undefined)
       }
 
-      for (const { candidate, directed, handedOverAt } of report.toClaim) {
+      // Work on a pull request that is already open goes before new work.
+      for (const { candidate, directed, handedOverAt, start } of [...report.toContinue, ...report.toClaim]) {
         // The outage the catch-up loop met answers every claim here the same way, and claiming
         // is the louder of the two — a claim comment and a handoff on each.
         if (abandoned) break
@@ -234,6 +237,7 @@ export async function serve(
           failed,
           budget: gate,
           lore,
+          ...(start === undefined ? {} : { start }),
           // A claim scans for stops from when the cycle read the item, or for a handed-over item
           // from the hand-over, so a stop said while the cycle worked other items stops it.
           claim:

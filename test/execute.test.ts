@@ -3238,3 +3238,33 @@ describe('a run that asked no worker observed no condition', () => {
     expect(conditionOf(rows, 'seat:fleet:credential', CONDITION_DEFAULTS, Date.now(), A)?.count).toBe(3)
   })
 })
+
+describe("a session's clocks", () => {
+  it('start with the worker, and not with the tree it waits for', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      const { provider } = fakeProvider(edited)
+      const slow = {
+        ...provider,
+        provision: async (...args: Parameters<typeof provider.provision>) => {
+          clock.mockReturnValue(9_000_000)
+          return provider.provision(...args)
+        },
+      }
+      const seen: number[] = []
+      let reads = 0
+      let during = 0
+      await execute(slow, fakeTracker().t, fakeCodeHost().host, candidate(), role(), {
+        progressMs: 0, onProgress: (p) => seen.push(p.elapsedMs), checkpointMs: 30_000, claimStatus: async () => (reads++, 'held'),
+        worker: async ({ onEvent }) => {
+          onEvent?.({ type: 'assistant', message: { content: [] } } as unknown as WorkerEvent)
+          during = reads
+          return { result: 'Done.', total_cost_usd: 0.01 }
+        },
+      })
+      expect([seen[0], during]).toEqual([0, 0])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+})

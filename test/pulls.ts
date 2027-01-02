@@ -56,6 +56,7 @@ export function pullHost(
     now: (p) => answer(`now ${p.number}`, () => found(p.number)),
     canPush: (_repo, login) => answer(`canPush ${login}`, () => (over.writers ?? ['ann', 'bob', 'rev']).includes(login)),
     cleanMerges: () => answer('cleanMerges', () => new Set(over.clean)),
+    defaultBranch: async () => 'main',
     changesAt: () => answer('changesAt', () => over.changes ?? ['export']),
     freeBranch: async (_repo, wanted) => wanted,
     open: async () => found(71),

@@ -778,6 +778,20 @@ describe('what the wiring answers of a run row', () => {
     expect(w.warnings.join()).toContain('the log does not show its row yet')
   })
 
+  it('counts runs whose model steps have rows too, and lets them pause nothing but their item', async () => {
+    const w = world([1])
+    const { wiring } = await w.igor()
+    const item = w.candidates()[0]!
+    const counted: (number | undefined)[] = []
+    for (const id of ['1', '2', '3']) {
+      for (const step of [1, 2]) await wiring.record(item, ended({ outcome: 'produced' }), 'fleet', { ...run(`${id}/${step}`), outcome: 'refused' })
+      counted.push((await wiring.failed(item, id, 'fleet', true)).inARow)
+    }
+    expect(counted).toEqual([1, 2, 3])
+    expect([rows().length, failedRows().map((r) => r.cures)]).toEqual([9, [undefined, undefined, undefined]])
+    expect(await wiring.stopped()).toBeUndefined()
+  })
+
   it('says so where the row could not be written', async () => {
     const w = world([1])
     const { wiring } = await w.igor()

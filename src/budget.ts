@@ -265,6 +265,11 @@ export interface SpendRecord {
   /** On a run that started no worker: it observes only the conditions it meets. */
   workerless?: boolean
   /**
+   * On a two-phase run's session after its worker's. It can show that a condition of its role holds,
+   * never that one has cleared.
+   */
+  afterWorker?: boolean
+  /**
    * On a run row that landed only after an append of it had failed, so rows of later runs may come
    * before it. Its `at` is still when the run ended.
    */

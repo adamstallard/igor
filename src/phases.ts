@@ -184,7 +184,7 @@ function decisions(pull: Pick<PullReading, 'reviews'>): PullReview[] {
 export const decidersOf = (pull: Pick<PullReading, 'reviews'>): string[] => decisions(pull).map((r) => r.author)
 
 /** Everyone whose write access `stateOf` needs, in lower case. */
-export const accessNeeded = (pull: PullReading, judged: Pick<Judged, 'reviewers' | 'earlierReviewers'>): string[] => [
+export const accessNeeded = (pull: Pick<PullReading, 'reviews'>, judged: Pick<Judged, 'reviewers' | 'earlierReviewers'>): string[] => [
   ...new Set([...judged.reviewers, ...decidersOf(pull), ...(judged.earlierReviewers ?? [])].map(person)),
 ]
 

@@ -33,6 +33,7 @@ const SPAWNING = [
   'test/spec-steps.test.ts',
   'test/store.test.ts',
   'test/triage.test.ts',
+  'test/two-phase.test.ts',
   'test/without-gh.test.ts',
   'test/worktree.test.ts',
 ]

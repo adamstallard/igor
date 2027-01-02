@@ -70,7 +70,7 @@ async function plan(host: FakeHost, on: Candidate, world: World = {}) {
     linkage: (c: Candidate) => `Closes #${c.native}`, reference: (c: Candidate) => `Answers #${c.native}`,
   } as unknown as Tracker
   const report = await planCycle(
-    { tracker, pulls: host, codeHost: {}, trees: {}, destination: 'o/state' } as never, role(world.role),
+    { tracker, twoPhase: { pulls: host }, codeHost: {}, trees: {}, destination: 'o/state' } as never, role(world.role),
     { now: NOW, identity: 'igor-bot', triage, ...(world.preview === undefined ? {} : { preview: world.preview }) },
   )
   return {
@@ -133,6 +133,14 @@ describe('a run on an open two-phase pull request', () => {
     expect(r.started).toEqual([])
     expect(r.report.skipped.map((s) => s.reason)).toEqual(['work already in flight: #71'])
     expect(host.wrote).toEqual([])
+  })
+
+  // @scenario two-phase-workflow: A catch-up of an older pull request is not a two-phase run
+  it('leaves the catch-up of a one-phase pull request a one-phase run', async () => {
+    const plain = { ...igorCommit('s1', 10, ['base'], 'one'), message: 'Work' }
+    const found = item({ inFlight: { ...inFlight, mergeable: 'conflicting' } })
+    const r = await plan(pullHost(found, [specification({ commits: [plain], mergeable: 'conflicting' })]), found, { found: [found] })
+    expect([r.started, r.report.toCatchUp.map((c) => c.candidate.id)]).toEqual([[], [found.id]])
   })
 
   // @scenario two-phase-workflow: A stop holds phase two back
@@ -384,7 +392,11 @@ describe('an item whose two-phase pull request has merged', () => {
     expect((await plan(pullHost(item(), closed), labelled(), { setting: byPerson(40), spoken })).claimed).toEqual([])
   })
 
-  it('starts on a label from after the merge, which a claim does not use up', async () => {
+  /**
+   * The claim comment is all that an earlier build left before it died.
+   * @scenario two-phase-workflow: A build that dies is started again
+   */
+  it('starts on a label from after the merge, and again where an earlier build claimed the item and died', async () => {
     for (const spoken of [[], [said('igor-bot', 61, `picked this up\n${CLAIM_MARKER}`)]]) {
       const r = await plan(pullHost(item(), [merged()]), labelled(), { setting: byPerson(60), spoken })
       expect(r.report.toClaim.map((c) => c.start)).toEqual([{ from: 'merge', by: 'label', at: at(60) }])

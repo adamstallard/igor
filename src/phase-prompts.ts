@@ -143,7 +143,7 @@ export function catchUpPrompt(
   candidate: Candidate,
   phase: Phase,
   changes: readonly string[],
-  artifact: InFlight,
+  artifact: Pick<InFlight, 'ref' | 'base'>,
   outbox: string,
   conflicts: readonly string[],
   baseChanges: readonly BaseChange[],

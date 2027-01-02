@@ -294,6 +294,10 @@ export class GitHubPulls implements PullRequestHost {
     return clean
   }
 
+  defaultBranch(repo: string): Promise<string> {
+    return defaultBranch(repo)
+  }
+
   async freeBranch(repo: string, wanted: string): Promise<string> {
     const refs = await ghPaginated<{ ref: string }>(['api', `repos/${repo}/git/matching-refs/heads/${wanted}?per_page=100`])
     // A branch `<name>/x` rules out `<name>` too, because git can't hold both.

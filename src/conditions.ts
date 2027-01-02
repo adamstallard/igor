@@ -140,7 +140,7 @@ function observes(row: SpendRecord, key: string, scope: Scope): boolean {
   if (row.kind === 'check') return row.key === key
   if (!isRun(row) || row.late === true) return false
   if (exercisedNothing(row) && !meets(row, key)) return false
-  if (scope.kind === 'role') return row.role === scope.name
+  if (scope.kind === 'role') return row.role === scope.name && (row.afterWorker !== true || meets(row, key))
   if (scope.kind === 'seat') return row.seat === scope.name
   return false
 }

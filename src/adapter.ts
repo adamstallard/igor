@@ -349,6 +349,8 @@ export interface PullRequestHost {
    * own merge of the two parents gives the merge's tree.
    */
   cleanMerges(pull: PullReading, merges: readonly PullCommit[]): Promise<ReadonlySet<string>>
+  /** The branch that a new pull request of the repository merges into. */
+  defaultBranch(repo: string): Promise<string>
   /** `wanted`, or the first of `wanted-2`, `wanted-3` and so on that the repository has no branch for. */
   freeBranch(repo: string, wanted: string): Promise<string>
   /** Opens a pull request for a branch that is already pushed. */

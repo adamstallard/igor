@@ -95,6 +95,14 @@ describe("a role's own condition", () => {
     expect(gate.reason).toContain('`role:web:commands`')
   })
 
+  it('lets a run under way go on, and has it take no probe of the role', async () => {
+    for (const minutes of [[3, 2, 1], [60, 50, 40]]) {
+      log.rows.splice(0, Infinity, ...commandsRefused(minutes))
+      const gate = await (await wiring()).gate(true)
+      expect([gate.exhausted(), gate.seat, gate.condition, gate.probes]).toEqual([false, 'fleet', undefined, undefined])
+    }
+  })
+
   it('admits one item as the probe once the cooldown passes, and no second while it runs', async () => {
     log.rows.push(...commandsRefused([60, 50, 40]))
     const w = await wiring()
