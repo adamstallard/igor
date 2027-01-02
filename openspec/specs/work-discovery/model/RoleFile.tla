@@ -19,7 +19,8 @@ CONSTANTS
     Cycles,       \* the cycles each process runs
     MaxCarried,   \* the most candidates the file carries
     LookBack,     \* a first run offers the items updated after a time in 0..LookBack
-    RefuseUnread, \* a cycle that fails to read the file writes nothing
+    RefuseUnreadFirst, \* a cycle whose first read of the file fails writes nothing
+    RefuseUnreadSave,  \* a cycle whose save fails to read the file writes nothing
     HoldMissed    \* a first run's save keeps the watermark below the Missed items
 
 VARIABLES
@@ -60,13 +61,14 @@ Edit(i) ==
     /\ settled' = settled \ {i}
     /\ UNCHANGED <<file, proc>>
 
-\* A cycle whose first read of the file fails saves nothing, so it is left out.
-\* Without RefuseUnread, it takes the file to be empty. A cycle that finds no
-\* watermark is a first run. Each first run looks back to a time of its own,
-\* because it counts back from when it began.
+\* With RefuseUnreadFirst, a cycle whose first read of the file fails saves
+\* nothing, so the model leaves that cycle out. With RefuseUnreadFirst off, that
+\* cycle takes the file to be empty. A cycle that finds no watermark is a first
+\* run. Each first run looks back to a time of its own, because it counts back
+\* from when it began.
 Begin(p) ==
     /\ proc[p].at = "idle" /\ proc[p].left > 0
-    /\ \E read \in IF RefuseUnread THEN {file} ELSE {file, Empty(0)} :
+    /\ \E read \in IF RefuseUnreadFirst THEN {file} ELSE {file, Empty(0)} :
        \E floor \in IF read.mark = NoMark THEN 0..LookBack ELSE {read.mark} :
          proc' = [proc EXCEPT ![p].at = "searching", ![p].first = (read.mark = NoMark),
                   ![p].floor = floor, ![p].carried = read.carried]
@@ -98,11 +100,11 @@ Ask(p) ==
 End(p) == [proc EXCEPT ![p] = Idle(proc[p].left - 1)]
 
 \* The save's own read of the file. If it fails, the cycle ends, or, without
-\* RefuseUnread, goes on as though the file were empty.
+\* RefuseUnreadSave, goes on as though the file were empty.
 Reread(p) ==
     /\ proc[p].at = "saving"
     /\ \/ proc' = [proc EXCEPT ![p].at = "writing", ![p].base = file]
-       \/ proc' = IF RefuseUnread THEN End(p)
+       \/ proc' = IF RefuseUnreadSave THEN End(p)
                   ELSE [proc EXCEPT ![p].at = "writing", ![p].base = Empty(file.version)]
     /\ UNCHANGED <<file, updated, now, settled>>
 
@@ -164,9 +166,9 @@ Spec == Init /\ [][Next]_vars
 
 \* Checks that two processes which follow *A save applies only its own cycle's
 \* changes* lose no item, whichever saves last: the next cycle is offered every
-\* item whose current version is not settled. Without *A cycle that fails to read its
-\* file saves nothing*, an item is lost (negative/UnreadAsEmpty.cfg). Without
-\* HoldMissed, an item is lost too (negative/MissedPassed.cfg).
+\* item whose current version is not settled. With only RefuseUnreadSave off, TLC
+\* finds a run that loses an item (negative/UnreadAsEmpty.cfg). With only
+\* HoldMissed off, it finds another (negative/MissedPassed.cfg).
 \*
 \* A file with no watermark passes the check, because the next cycle is then a
 \* first run, and *A first run does not face the whole backlog* lets that leave

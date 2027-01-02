@@ -996,8 +996,8 @@ export async function planCycle(
       : { holder: deps.tracker.holder, distinctFromAssignee: deps.tracker.holderField.distinctFromAssignee }
 
   // True where this read of the role's file fails. The cycle then works as a first run does, and does not
-  // write the file. A first run offers only recent items. An older item can still be waiting above the
-  // file's mark, and a mark saved by this cycle would pass it although nobody considered it.
+  // write the file. That is a second safeguard against a mark that passes an item nobody considered: `settle`
+  // already keeps a first run's mark below each item that it did not offer and that is above the file's mark.
   let unread = false
   const stored = options.sinceDays !== undefined
     ? EMPTY_STATE

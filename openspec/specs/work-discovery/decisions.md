@@ -66,9 +66,14 @@
   alternative the save would leave the candidate carried, because the cycle had not read that it was.
   Evidence: on 2026-12-27, with code that worked from the ids it read at its start, a skipped candidate stayed carried, and the test "clears where another process began to carry it during the cycle that skipped it" failed, in [test/carried-candidates.test.ts](../../../test/carried-candidates.test.ts)
 - **Rationale: A cycle that fails to read its file saves nothing.**
-  The alternative is to take a file that could not be read for an empty one. Where the
-  save's own read failed, the save would then drop the carried candidates and watermarks of every source
-  that the cycle did not search, such as one whose query failed. Where the first read failed, the cycle
-  would consider only items from a first run's look-back window, and its save would move the watermark past
-  older ones. Either way, an item can be left waiting until something updates it.
-  Evidence: in [a model of the file](model/RoleFile.tla) where a cycle takes a file it failed to read for an empty one, TLC, the TLA+ model checker, found that one such cycle is enough to leave an item that no later cycle offers to triage, measured on 2027-01-01
+  A cycle reads the file when it begins, and again when it saves. If the second read failed and the save
+  took the file for empty, it would replace the stored watermark with one that can be past an item that
+  another process had left waiting. No cycle would then offer that item until something updates it.
+  Where only the read at the start fails, refusing to save is a second safeguard. Such a cycle runs as a
+  first run does, offering only recent items, and *A save applies only its own cycle's changes* already
+  keeps its watermark below each item that it did not offer and that is newer than the stored watermark.
+  The alternative is to let that cycle save. No item is known to be lost that way, so what would settle the
+  choice is the cost of refusing: for as long as the read at the start keeps failing, every cycle triages
+  the same recent items again. How often that read fails where Igor runs is not yet known.
+  Evidence: in a model of the file, TLC, the TLA+ model checker, found that one save which takes a file it failed to read for an empty one is enough to leave an item that no later cycle offers to triage, measured on 2027-01-01 with [UnreadAsEmpty.cfg](model/negative/UnreadAsEmpty.cfg)
+  Evidence: where only reads at the start of a cycle failed and those cycles saved, TLC found no item lost in any state of two processes that run two cycles each, measured on 2027-01-01 in two runs with `RefuseUnreadFirst` set to `FALSE`: one of [RoleFile.cfg](model/RoleFile.cfg), which has three items and no edits, and one of [RoleFileEdits.cfg](model/RoleFileEdits.cfg), which has two items and two edits in all
