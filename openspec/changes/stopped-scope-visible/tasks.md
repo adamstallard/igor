@@ -17,17 +17,28 @@
 - [ ] 1.1 Nothing in `igor serve`'s loop ends the process because a condition is open, whatever
       its scope
 - [ ] 1.2 Each cycle's report names the conditions that *Each cycle's report names this Igor's open
-      conditions* requires, including a condition that does not stop the role
+      conditions* requires, including a condition that does not stop the role. A broken seat file
+      may serve the role once fixed where its `roles` cannot be read or its name is not a seat id.
+      In #171's `src/budget.ts`, those files are the entries of `OrgBudget.faults` that have no
+      `roles`. Don't use the `unread` list that `seatsServing` returns: it is empty where another
+      seat's file lists the role. Where the role names one `seat:`, leave out `seat:<id>:file` of
+      any other seat, since the role can never draw on it. Name `seats:filename` even then, since
+      nobody can tell whose file it is
 - [ ] 1.3 One exit path for start checks, in `igor serve` and `igor run`, that later changes' checks
       use too: it logs which check failed and exits 78, or exits 1 where GitHub or the model
-      provider did not answer or GitHub refused the App's credential. The checks that exist are
-      config validation, `lore-store`'s checks on where the store and the configuration sit, the App
-      checks in `src/app.ts`, and #171's check that `igor run` has an `IGOR_RUN_TOKEN`, in
-      `src/budget.ts`. Where #113's code is on the branch, `AppError.failure` gives the cause:
-      `unanswered` exits 1. #113's code does not give `unanswered` for a 408, which the spec counts
-      as no answer, so make it do so. The other causes that `AppError.failure` gives mix a
-      credential GitHub refused, which exits 1, with faults that exit 78: a missing or malformed
-      key, an App that is not installed, and a missing permission. Separate them
+      provider did not answer or GitHub refused the App's credential. On #171's branch the checks
+      are: config validation, which holds `lore-store`'s checks on where the store and the
+      configuration sit, in `src/config.ts`; the role file's, in `src/role.ts`; that the lore
+      checkout has a GitHub `origin`, in `src/github.ts`; that the flags of `igor run` do not
+      contradict each other, in `src/cli.ts`; the App's, in `src/app.ts`; that `igor run` cannot
+      read the key at `seatKey`, in `localConfig` in `src/config.ts`; and that `igor run` has an
+      `IGOR_RUN_TOKEN`, in `src/budget.ts`. Refusing the item that `igor run --claim` names is no
+      start check, since the fault is the item's: it still exits 1. Where #113's code is on the
+      branch, `AppError.failure` gives the cause: `unanswered` exits 1. #113's code does not give
+      `unanswered` for a 408, which the spec counts as no answer, so make it do so. Some other
+      values of `AppError.failure` each cover both a credential GitHub refused, which exits 1, and a
+      fault that exits 78: a missing or malformed key, an App that is not installed, or a missing
+      permission. Split those values
 - [ ] 1.4 Under `IGOR_REFUSAL_WAIT=1`, that exit path logs its reason, waits 60 seconds and then
       exits. A stop signal ends the wait, and the process, `igor run` included, then exits with the
       status that signal gives a running `igor serve`
@@ -72,13 +83,15 @@
 
 - [ ] 2.1 One read of the conditions rebuilt from the execution log, shared by the cycle report, the
       listing and the budget line, as *The reports of open conditions share one read* and *The cycle
-      report and the budget follow the credential this machine resolves* require. In #171's
-      `src/conditions.ts`, `recordedConditions` keeps a refused-credential condition whatever token
-      the machine resolves, and the listing uses it. `conditionsFrom` drops one where the machine
-      resolves a different token, for which the condition is closed: the cycle report and the budget
-      line leave that one out. Where the machine cannot read the token, it keeps the condition only
-      if one on the seat's file is open too. Make it keep the condition whether or not one on the
-      file is open, since the cycle report and the budget line name it
+      report and the budget follow the credential this machine resolves* require; *A report says
+      when it cannot tell what is open* covers a failed read. In #171's `src/conditions.ts`,
+      `recordedConditions` keeps a refused-credential condition whatever token the machine resolves,
+      and the listing uses it. `conditionsFrom` drops one where the machine resolves a different
+      token, for which the condition is closed: the cycle report and the budget line leave that one
+      out. Where the machine cannot read the token, `conditionsFrom` keeps the condition only if one
+      on the seat's file is open too. Have the cycle report and the budget line name the condition
+      in either case, without changing what `conditionsFrom` gives the budget gate, which calls it
+      too, so that the gate chooses the same seats as before
 - [ ] 2.2 `igor conditions` takes no role and prints one line per open condition of every role,
       holding what *The listing shows each condition as its kind defines it* and *The listing shows
       a probe's time as when its cooldown passes* require, and says what *The listing says when it

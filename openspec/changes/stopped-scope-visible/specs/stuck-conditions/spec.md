@@ -24,10 +24,10 @@
 ### Requirement: Each cycle's report names this Igor's open conditions
 
 Each cycle's report, the summary `igor serve` logs for the cycle, SHALL name every open condition on
-the role the process serves, on the Igor's own App credential, and on each seat the role can spend
-from. It SHALL name one on the App credential even where the execution log lacks it. For each it
-SHALL give, as *The listing shows each condition as its kind defines it* does, the cure key, what
-the condition stops or keeps out of use, or that it does neither, and what would cure it.
+the role the process serves, on the Igor's own App credential, on each seat that serves the role,
+and on each broken seat file that may serve it once fixed. For each it SHALL give, as *The listing
+shows each condition as its kind defines it* does, the cure key, what the condition stops or keeps
+out of use, or that it does neither, and what would cure it.
 
 #### Scenario: A stop is named at each cycle
 
@@ -48,10 +48,18 @@ the condition stops or keeps out of use, or that it does neither, and what would
 - **THEN** each cycle's report names `seat:bob:decrypt`, says that it keeps `bob` out of use, and
   says what would cure it
 
+#### Scenario: A broken seat file that may serve the role is named
+
+- **WHEN** the role this process serves names no `seat:` and works on the seat `alice`, while two
+  seat files are broken: the `roles` of `seats/bob.yaml` cannot be read, so `seat:bob:file` is open,
+  and the name of `seats/Bob_1.yaml` is not a seat id, so `seats:filename` is open
+- **AND** under #171's *A role a malformed seat file may serve hands off*, each of the two files may
+  be meant for any role
+- **THEN** each cycle's report names both conditions, and says what would cure each
+
 #### Scenario: Another role's condition is left to the listing
 
-- **WHEN** a condition stops another role, and none is open on this Igor's role, App credential or
-  seats
+- **WHEN** the only open condition stops another role
 - **THEN** the cycle's report names no condition, and `igor conditions` lists the other role's
 
 ### Requirement: A fix the process does not reread takes effect at a start
@@ -96,6 +104,13 @@ failure exits with status 1. Nothing else SHALL exit with status 78.
 - **WHEN** `igor serve` or `igor run` starts for the first time on its host, so that no
   configuration of its has passed before, with a configuration that fails validation
 - **THEN** it logs which check failed and exits with status 78 before its first cycle
+
+#### Scenario: `igor run` exits 78 where it can read the seat key
+
+- **WHEN** `igor run` starts as a user who can read the key file `seatKey` names, a start that
+  #171's *A lent seat is decrypted only where the worker has a user of its own* refuses because the
+  worker, run as the same user, could read the key too
+- **THEN** it logs that path and exits with status 78
 
 #### Scenario: A crash is restarted
 
@@ -253,10 +268,23 @@ seat's token, they SHALL name the condition and say that this machine could not 
 ### Requirement: The reports of open conditions share one read
 
 The cycle report, the listing of `igor conditions` and budget reporting SHALL take the open
-conditions from one shared read of the execution log. The cycle report alone adds one that the log
-lacks: a condition on the Igor's App credential, which the running process knows of itself. Where
-the read fails, each SHALL say that it could not tell which conditions are open, and SHALL NOT say
-that none is. Making a report SHALL change no condition.
+conditions from one shared read of the execution log. Where GitHub refuses the Igor's App
+credential, the cycle report SHALL name that condition even if the log lacks it or cannot be read,
+an exception to *A condition is rebuilt from the execution log alone*. Making a report SHALL change
+no condition.
+
+#### Scenario: Reading changes nothing
+
+- **WHEN** an operator reads the listing
+- **THEN** every condition is in the state it was in, with the same recurrence count and the
+  same cooldown
+
+### Requirement: A report says when it cannot tell what is open
+
+Where the execution log cannot be read, the cycle report, the listing of `igor conditions` and
+budget reporting SHALL each say that it could not tell which conditions are open, and SHALL NOT say
+that none is. Where the log can be read and no condition is open, the listing SHALL say that none
+is.
 
 #### Scenario: Nothing open reads as nothing open
 
@@ -268,12 +296,6 @@ that none is. Making a report SHALL change no condition.
 - **WHEN** GitHub does not answer the read of the execution log
 - **THEN** the cycle report, the listing and `igor budget` each say that they could not tell which
   conditions are open
-
-#### Scenario: Reading changes nothing
-
-- **WHEN** an operator reads the listing
-- **THEN** every condition is in the state it was in, with the same recurrence count and the
-  same cooldown
 
 ### Requirement: The listing shows each condition as its kind defines it
 
