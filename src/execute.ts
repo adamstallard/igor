@@ -316,11 +316,12 @@ export function conflictPrompt(
 export interface WorkerOutput {
   result?: string
   /**
-   * The text of each `result` event before the last, oldest first; every other field is the last
-   * event's. Claude Code emits more than one when a background command that outlived the worker's
-   * turn ends: the worker then takes another turn, which has a result of its own. `result` is
-   * where the reason for a failure is read, so an earlier result's words must not be added to it.
-   * Read both through `reportOf`.
+   * The text of each `result` event before the last, oldest first. Every other field but
+   * `permission_denials` is the last event's. Claude Code emits more than one `result` event when
+   * a command is still in the background as the worker's turn ends: once the command ends, the
+   * worker takes another turn, which has a result of its own. `result` is where the reason for a
+   * failure is read, so an earlier result's words must not be added to it. To read all the worker
+   * said, use `reportOf`.
    */
   earlierResults?: string[]
   /** Null, not merely absent, on a run the envelope declines to price. */
@@ -337,7 +338,11 @@ export interface WorkerOutput {
   rate_limit_info?: unknown
   /** Names the worker's own log under `~/.claude/projects/`, which outlives the temp clone. */
   session_id?: string
-  /** One entry per tool call the sandbox stopped. Read by `denialsFrom`, never kept raw. */
+  /**
+   * One entry per tool call the sandbox stopped. Each `result` event lists only the calls refused
+   * in its own turn, so `claudeWorker` joins the lists of all the events. `denialsFrom` reads the
+   * entries, and only what it makes of them goes into the run's record.
+   */
   permission_denials?: unknown
 }
 
@@ -1071,8 +1076,12 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
       let err = ''
       let final: WorkerOutput | undefined
       const earlierResults: string[] = []
-      const withEarlier = (last: WorkerOutput): WorkerOutput =>
-        earlierResults.length === 0 ? last : { ...last, earlierResults: [...earlierResults] }
+      const denials: unknown[] = []
+      const withEarlier = (last: WorkerOutput): WorkerOutput => ({
+        ...last,
+        ...(earlierResults.length === 0 ? {} : { earlierResults: [...earlierResults] }),
+        ...(denials.length === 0 ? {} : { permission_denials: [...denials] }),
+      })
       let killed = false
 
       const watch = watchWorker(limits, (why) => {
@@ -1112,6 +1121,13 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         if (event.type === 'result') {
           if (typeof final?.result === 'string') earlierResults.push(final.result)
           final = event
+          if (Array.isArray(event.permission_denials)) {
+            for (const denial of event.permission_denials) {
+              const id = asRecord(denial)?.['tool_use_id']
+              const listed = typeof id === 'string' && denials.some((d) => asRecord(d)?.['tool_use_id'] === id)
+              if (!listed) denials.push(denial)
+            }
+          }
         }
         onEvent?.(event)
       }

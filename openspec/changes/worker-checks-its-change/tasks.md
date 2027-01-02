@@ -22,6 +22,9 @@
       `execute`, and the loop's record of a run that threw, use all of it as the transcript. A
       worker that exits non-zero, and whose only result states an error, leaves no transcript: the
       result's text stays the failure reason, and the transcript of an earlier run is not replaced.
+- [x] 1.4 In `src/execute.ts`, have `claudeWorker` join the refused calls of every `result` event, in
+      order, leaving out a call whose `tool_use_id` is already listed, so that the run's record holds
+      them all, with the setting that would permit each.
 
 ## 2. Tests
 
@@ -29,8 +32,9 @@
       check its own change*, tagged with that scenario, and one that the whole text of 1.1 is there.
       The conflict test reads the system prompt that a run resolving a conflict gives its worker.
 - [x] 2.2 In `test/execute.test.ts`, write one test for each scenario of *A worker's command has
-      time to finish in the foreground*, *The transcript holds every result a worker gave* and *The
-      last result describes how a run ended*, tagged with that scenario.
+      time to finish in the foreground*, *The transcript holds every result a worker gave*, *The
+      last result describes how a run ended* and *A run's refused calls come from every result*,
+      tagged with that scenario.
 - [x] 2.3 Adam runs this, which takes 11 minutes, to check that the 25-minute limit of task 1.2 keeps
       a command in the foreground past both of Claude Code's own limits (2 minutes for a command
       given no limit, and 10 minutes as the longest limit a command can be given), and that it

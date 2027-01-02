@@ -14,3 +14,6 @@
   Evidence: the two-minute default, the ten-minute maximum, and a longer default raising that maximum, in [Claude Code's reference for its Bash tool](https://code.claude.com/docs/en/tools-reference.md#timeout-and-output-limits)
   Evidence: the five minutes of silence are `MODEL_SILENCE_MS` in [src/execute.ts](../../../src/execute.ts)
   Evidence: a settings file's `env` entry replaces an inherited environment variable in most sessions, by [Claude Code's page on environment variables](https://code.claude.com/docs/en/env-vars.md#precedence), and `--settings` outranks the project, local and user settings files, by [its page on settings](https://code.claude.com/docs/en/settings.md#settings-precedence)
+- **Rationale: A run's refused calls come from every result.**
+  Read from the last result alone, the calls refused in every earlier turn would be missing from the run's record, and so would the name of the setting that would have permitted them.
+  Evidence: a headless run of Claude Code 2.1.358 on macOS had one Bash call refused, then left a command in the background past the end of its turn. It emitted two `result` events: the first listed one entry in `permission_denials` and the last listed none, measured on 2027-01-01 for [#189](https://github.com/adamstallard/igor/pull/189)

@@ -1782,6 +1782,35 @@ describe('a run that gives more than one result', () => {
     expect(result.transcript).toBe('')
   })
 
+  const refusing = (command: string, id?: string) => ({
+    tool_name: 'Bash',
+    tool_input: { command },
+    ...(id === undefined ? {} : { tool_use_id: id }),
+  })
+
+  // @scenario task-execution: A later result lists no refused call
+  it('keeps a call refused before the last result, with what would permit it', async () => {
+    const first = { ...ok(REPORT), permission_denials: [refusing('npm test', 'a')] }
+    const { result } = await runGiving(emits(first, { ...ok(FOLLOW_UP), permission_denials: [] }))
+    expect(result.denials).toEqual([{ tool: 'Bash', command: 'npm test', cure: 'role:triage:commands' }])
+    expect(result.cures).toEqual(['role:triage:commands'])
+  })
+
+  it('joins the refused calls of every result in order, and drops only one listed twice', async () => {
+    // The `null` is an entry of an unknown shape, which must not stop the others being read.
+    const first = { ...ok(REPORT), permission_denials: [null, refusing('one', 'a'), refusing('same')] }
+    const last = { ...ok(FOLLOW_UP), permission_denials: [refusing('one', 'a'), refusing('same'), refusing('one', 'b'), refusing('two', 'c')] }
+    const { result } = await runGiving(emits(first, last))
+    expect(result.denials?.map((d) => d.command)).toEqual(['one', 'same', 'same', 'one', 'two'])
+  })
+
+  it('keeps a call refused before a last result that states an error', async () => {
+    const first = { ...ok(REPORT), permission_denials: [refusing('npm test', 'a')] }
+    const { result } = await runGiving(`${emits(first, failed('Not logged in'))}\nprocess.exitCode = 1`)
+    expect(result.outcome).toBe('failed')
+    expect(result.denials?.map((d) => d.command)).toEqual(['npm test'])
+  })
+
   // @scenario task-execution: The last of two results states no error
   it('publishes a run whose first result states an error and whose last does not', async () => {
     const { result } = await runGiving(emits(failed('API Error: 500', 0.01), ok(REPORT, 0.03)))

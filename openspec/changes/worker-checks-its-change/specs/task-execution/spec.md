@@ -94,3 +94,15 @@ and per-model usage are running totals.
 
 - **WHEN** a worker emits a result that states an error, and then one that states none
 - **THEN** the run states no error, and its cost is the last result's
+
+### Requirement: A run's refused calls come from every result
+
+Execution SHALL take the tool calls the sandbox refused a worker from every `result` event the worker
+emitted, in order, because each event lists only the calls refused in its own turn. Should two
+events both list one call, with the same `tool_use_id`, execution SHALL record it once.
+
+#### Scenario: A later result lists no refused call
+
+- **WHEN** a worker emits a result that lists a refused command, and then one that lists none
+- **THEN** the run's record holds the refused command, and names the role's `commands` as what would
+  permit it
