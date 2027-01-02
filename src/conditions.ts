@@ -1,4 +1,5 @@
 import type { SpendRecord } from './budget.js'
+import { storedForm } from './redact.js'
 import { SWEEP_AFTER_MS } from './sweep.js'
 
 /**
@@ -182,11 +183,14 @@ const discriminatorOf = (row: SpendRecord): string | undefined =>
  */
 export function conditionOf(
   rows: readonly SpendRecord[],
-  key: string,
+  asWritten: string,
   settings: ConditionSettings,
   now: number,
   current?: string,
 ): Condition | undefined {
+  // Rows hold keys, roles and seats as the state branch stores them, redacted, so the key is
+  // compared in that form, and the condition returned carries the key in that redacted form.
+  const key = storedForm(asWritten)
   const scope = scopeOf(key)
   if (scope === undefined) return undefined
   const named = carriesDiscriminator(key)
@@ -285,7 +289,8 @@ export function conditionsFrom(
 
 /** The conditions that stop a role on its own: those on the role and on the Igor acting as it. */
 export function roleConditions(conditions: readonly Condition[], role: string): Condition[] {
-  return conditions.filter((c) => c.scope.name === role && (c.scope.kind === 'role' || c.scope.kind === 'igor'))
+  const stored = storedForm(role)
+  return conditions.filter((c) => c.scope.name === stored && (c.scope.kind === 'role' || c.scope.kind === 'igor'))
 }
 
 /** What a person would change to cure the key, in words that name where. */
