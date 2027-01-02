@@ -16,12 +16,22 @@ import { readFileSync } from 'node:fs'
  * config.
  */
 
+/**
+ * Why the App check failed. A start that fails on `refused` exits 78, and on either of the others 1.
+ *
+ * - `unanswered`: GitHub could not be reached, or answered with a rate limit, a timeout or a server error.
+ * - `unaccepted`: GitHub did not accept the App's key, or would not mint it a token.
+ * - `refused`: anything else. The environment, the key or the installation is not set up as the role needs.
+ */
+export type AppFailure = 'unanswered' | 'unaccepted' | 'refused'
+
 /** A reason the Igor cannot act as its App. Its message is written to be read by an operator. */
 export class AppError extends Error {
   constructor(
     message: string,
     /** GitHub's HTTP status, where the refusal came from GitHub. */
     readonly status?: number,
+    readonly failure: AppFailure = 'refused',
   ) {
     super(message)
   }
@@ -158,6 +168,27 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 const API = 'https://api.github.com'
 
+interface Answer {
+  status: number
+  body: Record<string, unknown>
+  /**
+   * Whether a failed call failed because GitHub gave no usable answer, and not because it refused. It
+   * means nothing for a call that succeeded.
+   */
+  unanswered: boolean
+}
+
+/** GitHub sends 403 both for a rate limit and for a refusal, and only the headers or the words differ. */
+function rateLimited(response: Response, body: Record<string, unknown>): boolean {
+  if (response.status === 429) return true
+  return (
+    response.status === 403 &&
+    (response.headers.get('x-ratelimit-remaining') === '0' ||
+      response.headers.has('retry-after') ||
+      /rate limit/i.test(String(body['message'] ?? '')))
+  )
+}
+
 /** The App's side of GitHub's REST API: everything a JWT or an installation token is needed for. */
 export class GitHubApp {
   private readonly fetch: Fetch
@@ -175,8 +206,9 @@ export class GitHubApp {
     method: string,
     path: string,
     auth: string,
-  ): Promise<{ status: number; body: Record<string, unknown> }> {
+  ): Promise<Answer> {
     let response: Response
+    let text: string
     try {
       response = await this.fetch(`${API}${path}`, {
         method,
@@ -187,10 +219,14 @@ export class GitHubApp {
           'User-Agent': 'igor',
         },
       })
+      text = await response.text()
     } catch (error) {
-      throw new AppError(`GitHub could not be reached for ${method} ${path}: ${(error as Error).message}`)
+      throw new AppError(
+        `GitHub could not be reached for ${method} ${path}: ${(error as Error).message}`,
+        undefined,
+        'unanswered',
+      )
     }
-    const text = await response.text()
     let body: Record<string, unknown> = {}
     try {
       const parsed: unknown = text === '' ? {} : JSON.parse(text)
@@ -198,25 +234,31 @@ export class GitHubApp {
     } catch {
       // A body that is not JSON carries no field anything below reads; the status still does.
     }
-    return { status: response.status, body }
+    const { status } = response
+    const unanswered = status < 400 || status === 408 || status >= 500 || rateLimited(response, body)
+    return { status, body, unanswered }
+  }
+
+  /** A failed call, in `what`'s words and then GitHub's. */
+  private failed(what: string, { status, body, unanswered }: Answer, refusal: AppFailure = status === 401 ? 'unaccepted' : 'refused'): AppError {
+    const said = typeof body['message'] === 'string' ? body['message'] : 'no message'
+    return new AppError(`${what}: ${status} ${said}`, status, unanswered ? 'unanswered' : refusal)
   }
 
   private jwt(): string {
     return appJwt(this.credentials, this.now())
   }
 
-  private said(body: Record<string, unknown>): string {
-    return typeof body['message'] === 'string' ? body['message'] : 'no message'
-  }
-
   /** The App's slug, which names its bot account. Only a JWT is accepted here, never a token. */
   async slug(): Promise<string> {
-    const { status, body } = await this.call('GET', '/app', this.jwt())
+    const answer = await this.call('GET', '/app', this.jwt())
+    const { status, body } = answer
     if (status !== 200 || typeof body['slug'] !== 'string') {
-      throw new AppError(
-        `GitHub refused the credentials of the App "${this.credentials.identity}" ` +
-          `(App ID ${this.credentials.appId}): ${status} ${this.said(body)}`,
-        status,
+      throw this.failed(
+        `${answer.unanswered ? 'GitHub did not answer for' : 'GitHub refused the credentials of'} the App "${this.credentials.identity}" ` +
+          `(App ID ${this.credentials.appId})`,
+        answer,
+        'unaccepted',
       )
     }
     return body['slug']
@@ -228,16 +270,16 @@ export class GitHubApp {
    * to this repository: the operator fixes the two in different places.
    */
   async installationFor(repo: string): Promise<Installation> {
-    const { status, body } = await this.call('GET', `/repos/${repo}/installation`, this.jwt())
+    const answer = await this.call('GET', `/repos/${repo}/installation`, this.jwt())
+    const { status, body } = answer
     const account = body['account'] as { login?: unknown } | undefined
     if (status === 200 && typeof body['id'] === 'number' && typeof account?.login === 'string') {
       return { id: body['id'], account: account.login }
     }
     if (status !== 404) {
-      throw new AppError(
-        `GitHub would not say which installation of "${this.credentials.identity}" covers ${repo}: ` +
-          `${status} ${this.said(body)}`,
-        status,
+      throw this.failed(
+        `GitHub would not say which installation of "${this.credentials.identity}" covers ${repo}`,
+        answer,
       )
     }
     const owner = repo.split('/')[0] ?? repo
@@ -248,21 +290,19 @@ export class GitHubApp {
           `add ${repo} to the installation's repositories`,
       )
     }
+    // Only a 404 says the App is not installed. An outage must not be reported as that.
+    if (onAccount.status !== 404) {
+      throw this.failed(`GitHub would not say whether "${this.credentials.identity}" is installed on ${owner}`, onAccount)
+    }
     throw new AppError(`the App "${this.credentials.identity}" is not installed on ${owner}, which holds ${repo}`)
   }
 
   async mint(installation: number): Promise<MintedToken> {
-    const { status, body } = await this.call(
-      'POST',
-      `/app/installations/${installation}/access_tokens`,
-      this.jwt(),
-    )
+    const answer = await this.call('POST', `/app/installations/${installation}/access_tokens`, this.jwt())
+    const { status, body } = answer
     const expiresAt = typeof body['expires_at'] === 'string' ? Date.parse(body['expires_at']) : NaN
     if (status !== 201 || typeof body['token'] !== 'string' || Number.isNaN(expiresAt)) {
-      throw new AppError(
-        `GitHub would not mint a token for the App "${this.credentials.identity}": ${status} ${this.said(body)}`,
-        status,
-      )
+      throw this.failed(`GitHub would not mint a token for the App "${this.credentials.identity}"`, answer, 'unaccepted')
     }
     const permissions = (typeof body['permissions'] === 'object' && body['permissions'] !== null
       ? body['permissions']
@@ -273,9 +313,10 @@ export class GitHubApp {
   /** The App's bot account, which every event and comment it makes names. */
   async account(slug: string, token: string): Promise<BotAccount> {
     const login = `${slug}[bot]`
-    const { status, body } = await this.call('GET', `/users/${encodeURIComponent(login)}`, token)
+    const answer = await this.call('GET', `/users/${encodeURIComponent(login)}`, token)
+    const { status, body } = answer
     if (status !== 200 || typeof body['id'] !== 'number') {
-      throw new AppError(`GitHub did not resolve the App's bot account ${login}: ${status} ${this.said(body)}`, status)
+      throw this.failed(`GitHub did not resolve the App's bot account ${login}`, answer)
     }
     return { login, id: body['id'] }
   }
@@ -429,11 +470,15 @@ export async function startApp(
  * seat, so asking before each item is how a refused credential is found, and found to work
  * again, without spending an item to find out.
  */
-export async function canMint(tokens: Pick<InstallationTokens, 'renew'>): Promise<true | string> {
+export async function canMint(tokens: Pick<InstallationTokens, 'renew'>): Promise<Minting> {
   try {
     await tokens.renew()
     return true
   } catch (error) {
-    return (error as Error).message
+    const { message } = error as Error
+    return error instanceof AppError && error.failure === 'unanswered' ? { unanswered: message } : message
   }
 }
+
+/** Whether GitHub mints a token: yes, the reason it refused, or why it gave no answer, which says nothing of the credential. */
+export type Minting = true | string | { unanswered: string }

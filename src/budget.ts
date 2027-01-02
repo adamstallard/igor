@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { WINDOW_LENGTH, type NoFigure, type Observation, type SeatBound, type SeatBounds } from './capacity.js'
 import {
-  decryptKey, describeCondition, describeStop, dueAnItem, fileKey, FILENAME_KEY, isReadCleared, standing, stops, type Condition,
+  decryptKey, describeCondition, describeStop, dueAnItem, fileKey, FILENAME_KEY, isReadCleared, scopeOf, standing, stops, type Condition,
 } from './conditions.js'
 import { resolveRecentReset } from './reset.js'
 import { printable } from './printable.js'
@@ -176,6 +176,22 @@ export function seatsServing(budget: OrgBudget, role: { name: string; seat?: str
     return { seats: budget.seats.filter((s) => s.id === named && lists(s)), faults, unread: faults.length > 0 ? [] : unread }
   }
   return { seats: budget.seats.filter(lists), faults: budget.faults.filter(lists), unread }
+}
+
+/** Whether a condition is one that the report of this role's Igor names, given what `seats/` holds. */
+export function concernsRole(budget: OrgBudget, role: { name: string; seat?: string }, key: string): boolean {
+  const scope = scopeOf(key)
+  if (scope === undefined) return false
+  // A condition of this scope is on seat files whose names are not seat ids. Nobody can tell which seats
+  // they were meant for, so every role's report names it.
+  if (scope.kind === 'seats') return true
+  if (scope.kind !== 'seat') return scope.name === role.name
+  if (role.seat !== undefined && role.seat !== scope.name) return false
+  const files = [...budget.seats, ...budget.faults, ...(budget.unused ?? [])].filter((s) => s.id === scope.name)
+  // A role that names this seat can use no other, so the seat's broken file stops it whatever roles the file lists.
+  if (role.seat !== undefined && key === fileKey(scope.name) && budget.faults.some((f) => f.id === scope.name)) return true
+  // A file whose roles cannot be read may turn out, once fixed, to list this role.
+  return files.some((s) => (s.roles === undefined ? key === fileKey(scope.name) : s.roles.includes(role.name)))
 }
 
 export type Window = 'session' | 'week'
@@ -1763,6 +1779,17 @@ export function parseNdjson<T>(text: string): T[] {
 /** Every row of the execution log, condition rows included, oldest first. */
 export async function loadLog(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
   return parseNdjson<SpendRecord>((await read(EXECUTIONS_PATH)) ?? '')
+}
+
+/** Loads the execution log for a report of open conditions. Where it cannot, it throws an error that says the report cannot tell which are open. */
+export async function loadLogForReport(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
+  try {
+    return await loadLog(read)
+  } catch (error) {
+    throw new BudgetError(
+      `could not tell which conditions are open, because the execution log could not be read: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
 }
 
 /** The runs alone. A role's share of a seat counts runs, and no other row is one. */

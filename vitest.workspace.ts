@@ -19,6 +19,7 @@ const SPAWNING = [
   'test/act-as-app.test.ts',
   'test/as-an-app.test.ts',
   'test/budget.test.ts',
+  'test/conditions-cli.test.ts',
   'test/create-over-gh.test.ts',
   'test/execute.test.ts',
   'test/explain-cli.test.ts',

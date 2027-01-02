@@ -6,6 +6,7 @@ import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
 import { LastResort, NO_PROBE, working, type RunWatch, type Taken } from './probe.js'
 import type { Role } from './role.js'
+import type { OpenConditions } from './wiring.js'
 import { waitingNotice } from './claiming.js'
 
 /**
@@ -56,6 +57,11 @@ export interface ServeOptions extends CycleOptions {
   take?: (keys: readonly string[], item: string, only?: boolean) => Promise<Taken | undefined>
   /** Makes the watch by which a run learns that a condition has stopped the role or the run's seat. */
   watchFor?: (item: string, seat?: string) => RunWatch
+  /**
+   * The open conditions that concern this Igor, for each cycle's report. A cycle that takes no work
+   * asks for them too. Where a cycle runs `tend`, which can clear a condition, it asks once `tend` is done.
+   */
+  openConditions?: () => Promise<OpenConditions>
   /** Judges probes that ended and voids the rows of dead Igors, before each cycle's plan. */
   tend?: () => Promise<void>
   /**
@@ -73,6 +79,8 @@ export type ServeEvent =
   // detaches it from the role's share, which is computed per seat.
   | { kind: 'worked'; item: Candidate; run: ItemRun; seat?: string }
   | { kind: 'cycle-failed'; cycle: number; error: Error }
+  /** Which conditions concerning this Igor are open. */
+  | { kind: 'conditions'; cycle: number; open: OpenConditions }
   /** The surface credential was refused, so the cycle takes no new item. */
   | { kind: 'credential-refused'; cycle: number; reason: string }
   | { kind: 'sleeping'; minutes: number }
@@ -154,6 +162,10 @@ export async function serve(
       return true
     }
 
+    const reportConditions = async (): Promise<void> => {
+      if (options.openConditions !== undefined) emit({ kind: 'conditions', cycle, open: await options.openConditions() })
+    }
+
     // **A refused credential takes no new item, and says whose it was.** The question costs a
     // mint at most, never an item, and it is asked again next cycle, which is how the Igor
     // resumes once the credential works without waiting for an item to probe it.
@@ -163,12 +175,16 @@ export async function serve(
       emit({ kind: 'credential-refused', cycle, reason: answer })
       // The claim loop checks this before its own question, so one refusal is reported once.
       abandoned = true
+      // GitHub can refuse the credential in the middle of a cycle, after the cycle's report. The cycle then
+      // reports again, so that its log names the refused credential as an open condition.
+      await reportConditions()
       return true
     }
 
     if (!(await refused())) try {
       // Before the plan, so that a probe judged now lets the scope's items into this cycle.
       await options.tend?.()
+      await reportConditions()
       await options.probeSeats?.()
       // Identity comes from the argument, never from the options: if the two disagreed, the
       // loop would screen holders as one Igor and claim as another.

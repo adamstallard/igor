@@ -176,6 +176,20 @@ describe("serve's App credential check is a condition in the log", () => {
     expect(checks().map((r) => r['met'])).toEqual([true, false])
   })
 
+  it('writes nothing for an accepted App while another condition is open', async () => {
+    log.rows.push(...commandsRefused([3, 2, 1]))
+    await (await wiring()).appCredential(PEM, async () => true)()
+    expect(checks()).toEqual([])
+  })
+
+  it('clears a refusal of the key that this one replaced, so that nobody reads it as open', async () => {
+    await (await wiring()).appCredential('old key', async () => 'refused')()
+    const check = (await wiring()).appCredential(PEM, async () => true)
+    await check()
+    await check()
+    expect(checks().map((r) => r['met'])).toEqual([true, false])
+  })
+
   it('still stops where the refusal cannot be written', async () => {
     log.writable = false
     const check = (await wiring()).appCredential(PEM, async () => 'refused')

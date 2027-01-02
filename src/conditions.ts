@@ -695,11 +695,41 @@ export function conditionsFrom(
   return all.filter((c) => {
     const gone = c.probe?.unjudged.find((u) => u.occurrence === c.probe?.occurrence && u.verdict === 'clear')
     if (gone?.probes.some((id) => here.showedGone?.includes(id)) === true) return false
-    const resolved = current(c.key)
-    return c.discriminator === undefined || c.discriminator === resolved ||
-      (resolved === undefined && c.scope.kind === 'seat' && fileUnusable(all, c.scope.name))
+    const differs = otherCredential(c, current)
+    return differs === undefined || (differs === 'unread' && c.scope.kind === 'seat' && fileUnusable(all, c.scope.name))
   })
 }
+
+/** How this machine's credential differs from the one a condition is on: this machine can read none (`unread`), or has another (`replaced`). */
+export type OtherCredential = 'unread' | 'replaced'
+
+const otherCredential = (c: Recorded, current: (key: string) => string | undefined): OtherCredential | undefined => {
+  if (c.discriminator === undefined) return undefined
+  const resolved = current(c.key)
+  return resolved === undefined ? 'unread' : resolved === c.discriminator ? undefined : 'replaced'
+}
+
+/** A condition as the reports of open conditions show it. */
+export interface ReportedCondition extends Condition {
+  otherCredential?: OtherCredential
+}
+
+/**
+ * Every condition the log holds, for a report. `conditionsFrom` drops a condition where this
+ * machine now resolves another credential, and mostly also where it can read none. This keeps both and
+ * marks them, so that each report can name them or leave them out.
+ */
+export const reportedConditions = (
+  rows: readonly SpendRecord[],
+  settings: ConditionSettings,
+  now: number,
+  current: (key: string) => string | undefined,
+  here: Circumstances,
+): ReportedCondition[] =>
+  recordedConditions(rows, settings, now, here).map((c) => {
+    const differs = otherCredential(c, current)
+    return differs === undefined ? c : { ...c, otherCredential: differs }
+  })
 
 /**
  * Every condition the log holds, including one on a credential that the seat has since replaced. For a
@@ -772,14 +802,78 @@ function saysNext(next: NextTest): string {
   }
 }
 
+/** What clears a condition of any kind, in a sentence. */
+export function clearedBy(key: string): string {
+  const scope = scopeOf(key)
+  const read = 'It clears when a running `igor serve`, not this command, makes a lore read that'
+  if (scope?.kind === 'seats') return `${read} finds a seat id in the name of every seat file`
+  if (scope?.kind === 'igor') return 'It clears when GitHub mints a token for the App again'
+  if (scope?.kind === 'seat' && isReadCleared(key)) {
+    return `${read} ${key === decryptKey(scope.name) ? 'decrypts' : 'finds no fault in'} \`seats/${scope.name}.yaml\`, or finds the file removed`
+  }
+  if (scope?.kind === 'seat' && carriesDiscriminator(key)) {
+    return 'A different credential resolving for this seat clears it at once, and so does a probe of this one that the provider accepts'
+  }
+  const passes = key.endsWith(':commands') ? 'is refused no command' : 'does not meet it again'
+  return `It clears when the model answers the run of a probe item, and that run ${passes}`
+}
+
+/** What an open condition stops or keeps out of use, or that it does neither: "stops role …". The condition is the subject, which the caller adds. */
+function effectOf(c: Condition): string {
+  const { kind, name } = c.scope
+  if (kind === 'seats') return 'stops no role and keeps no seat out of use'
+  if (isReadCleared(c.key)) return `keeps seat "${name}" out of use for every Igor, and stops no role by itself`
+  if (!stops(c)) return `has served its cooldown, so it does not stop ${kind} "${name}" now`
+  if (kind === 'igor') return `stops the Igor that acts as the App "${name}"`
+  return kind === 'role' ? `stops role "${name}"` : `keeps seat "${name}" out of use`
+}
+
+const UNCHECKED = 'This machine could not check the credential'
+
+/**
+ * An open condition of this Igor, as the cycle report names it. For a condition on a seat it does not
+ * say what tests it next: that depends on whether the seat's usage can be read and on which machine
+ * holds the seat's token, and the report knows neither.
+ */
+export const describeForCycle = (c: ReportedCondition): string => {
+  const text = c.scope.kind === 'seat' && !isReadCleared(c.key) ? `${met(c)}. Cured by ${cureFor(c.key)}` : describeCondition(c)
+  return `${effectOf(c)}: ${text}${c.otherCredential === 'unread' ? `. ${UNCHECKED}` : ''}`
+}
+
+/** One open condition, as `igor conditions` lists it. */
+export function describeForListing(c: ReportedCondition): string {
+  const credential = c.scope.kind === 'seat' ? c.otherCredential : undefined
+  return [
+    `\`${c.key}\` ${effectOf(c)}`,
+    isReadCleared(c.key)
+      ? `Open since ${c.first}${c.report === undefined ? '' : `: ${c.report.replace(/\.$/, '')}`}`
+      : `Met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`,
+    `Cured by ${cureFor(c.key)}`,
+    ...(c.probeAt === undefined
+      ? []
+      // A seat probe is named only where it comes before the cooldown ends. In every other state the listing
+      // names the cooldown's end, and does not say that the next item is the probe: whether an item can run
+      // on the seat depends on its usage, which `igor conditions` has not read.
+      : c.next.by === 'seat probe'
+        ? [capitalised(saysNext(c.next))]
+        : [`Its cooldown passes at ${c.probeAt}, when its probe can first run`]),
+    clearedBy(c.key),
+    ...(credential === 'unread' ? [UNCHECKED] : []),
+    ...(credential === 'replaced'
+      ? ['This machine resolves another credential for the seat, and for an Igor that uses that one the condition is closed']
+      : []),
+  ].join('. ')
+}
+
 /** The condition for a report: how often and when it was met, its next test, and what cures it. One that a read clears gives its own report and its cure. */
 export function describeCondition(c: Condition): string {
   if (isReadCleared(c.key)) {
     return `\`${c.key}\` open since ${c.first}${c.report === undefined ? '' : `: ${c.report.replace(/\.$/, '')}`}. Cured by ${cureFor(c.key)}`
   }
-  const met = `\`${c.key}\` met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`
-  return `${met}; ${saysNext(c.next)}. Cured by ${cureFor(c.key)}`
+  return `${met(c)}; ${saysNext(c.next)}. Cured by ${cureFor(c.key)}`
 }
+
+const met = (c: Condition): string => `\`${c.key}\` met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`
 
 /**
  * Why a condition stops its seat, for the gate's reasons and the budget report: how often and when it
@@ -792,14 +886,17 @@ export function describeStop(c: Condition): string {
   const what = refused
     ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
     : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
-  const next = saysNext(c.next)
-  const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
-  return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
+  return `${what}. ${capitalised(saysNext(c.next))}${refused ? `. ${clearedBy(c.key)}` : ''}`
 }
 
-/** How an open condition stands on its seat, for a report. */
-export function standing(c: Condition): string {
-  if (stops(c)) return `stopped on \`${c.key}\`: ${describeStop(c)}`
+const capitalised = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}`
+
+/** How an open condition stands on its seat, for a report: whether it stops the seat, and what clears it. */
+export function standing(c: ReportedCondition): string {
   const waits = c.next.by === 'item' && c.next.until !== undefined
-  return `\`${c.key}\` ${waits ? 'has served its cooldown' : 'is due a probe'}: ${saysNext(c.next)}`
+  const how = stops(c)
+    ? `stopped on \`${c.key}\`: ${describeStop(c)}`
+    : `\`${c.key}\` ${waits ? 'has served its cooldown' : 'is due a probe'}, so it does not stop the seat now: ${saysNext(c.next)}`
+  const clears = clearedBy(c.key)
+  return [how.replace(/\.$/, ''), ...(how.includes(clears) ? [] : [clears]), ...(c.otherCredential === 'unread' ? [UNCHECKED] : [])].join('. ')
 }

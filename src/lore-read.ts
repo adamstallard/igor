@@ -223,7 +223,7 @@ const malformed = (fault: SeatFault): string =>
 export async function readForAPerson(
   seats: readonly Seat[],
   keyPath: string | undefined,
-  /** Injected in tests. */
+  /** Reads the seats' usage. By then, decrypting each token has been tried. */
   read: (seats: readonly Seat[]) => Promise<SeatUsage[]> = readAllSeats,
 ): Promise<SeatUsage[]> {
   const key = seats.some((s) => s.encryptedToken !== undefined) ? await readSeatKey(keyPath) : 'none'
