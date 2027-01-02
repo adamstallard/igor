@@ -131,10 +131,14 @@ const isRun = (row: SpendRecord): boolean => row.kind === undefined
  * is the observation that clears it. A probe row is a marker, never an outcome.
  *
  * A run that exercised nothing speaks only to a condition it meets: see `exercisedNothing`.
+ *
+ * A run whose row landed late speaks to none. Rows are read in the order they landed, so a late
+ * success would seem to follow the failures that came after it, and would clear the condition they
+ * opened. Don't sort the rows by `at` instead: Igors' clocks differ.
  */
 function observes(row: SpendRecord, key: string, scope: Scope): boolean {
   if (row.kind === 'check') return row.key === key
-  if (!isRun(row)) return false
+  if (!isRun(row) || row.late === true) return false
   if (exercisedNothing(row) && !meets(row, key)) return false
   if (scope.kind === 'role') return row.role === scope.name
   if (scope.kind === 'seat') return row.seat === scope.name
@@ -238,21 +242,22 @@ export function conditionOf(
  * Whether an Igor has taken the probe and its outcome is not yet in. Only a probe row newer than
  * the last occurrence counts.
  *
- * A probe ends with the run row of the item it named. Where that row met the condition it is the
- * last occurrence, and where it cleared it there is no condition, so a probe still found here
- * ended on a run that observed nothing, and the next item may probe. A row for any other item ends
- * nothing: it was written after the probe row, but its run began earlier. A probe that ended with no run
- * at all says so with a `void` row. A probe row older than the longest a run can hold a tree
- * belongs to a process that died, and holding the scope for it would hold it for good.
+ * A probe ends with the run row of the item it named, and the next item may then probe. Such
+ * a row gets here only where its run exercised nothing or it landed late, because `conditionOf` has
+ * read any other as the last occurrence or as clearing the condition. A row for any other item does not end
+ * the probe: it was written after the probe row, but its run began earlier. A late row whose run
+ * ended before the probe was taken does not end it either. A probe that ended with no run at all says so with a `void` row. A probe row older than the
+ * longest a run can last belongs to a process that died, and holding the scope for it would
+ * hold it for good.
  */
 function probeRunning(rows: readonly SpendRecord[], key: string, after: number, now: number): boolean {
-  const ran = new Set<string>()
+  const ran: SpendRecord[] = []
   for (let i = rows.length - 1; i > after; i--) {
     const row = rows[i]!
-    if (isRun(row) && row.item !== undefined) ran.add(row.item)
+    if (isRun(row) && row.item !== undefined) ran.push(row)
     if (row.kind !== 'probe' || row.key !== key) continue
     if (row.void === true) return false
-    if (row.item !== undefined && ran.has(row.item)) return false
+    if (ran.some((run) => run.item === row.item && (run.late !== true || run.at >= row.at))) return false
     const at = Date.parse(row.at)
     return Number.isFinite(at) && now - at < SWEEP_AFTER_MS
   }
@@ -297,6 +302,12 @@ export function cureFor(key: string): string {
   }
   if (scope?.kind === 'role' && setting === 'allow') {
     return `role "${scope.name}"'s \`allow\` granting the action it was refused`
+  }
+  if (scope?.kind === 'role' && setting === 'runs') {
+    return (
+      `whatever keeps role "${scope.name}"'s runs from starting a worker, such as a full disk; ` +
+      "the error of each run is in the log of the process that ran it"
+    )
   }
   if (scope?.kind === 'seat' && setting === 'token') {
     return `seat "${scope.name}"'s token source becoming readable`

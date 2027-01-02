@@ -50,6 +50,7 @@ describe('a condition is keyed by its cure, and its scope is read off the key', 
   it('says what would cure each kind of key', () => {
     expect(cureFor('role:web:commands')).toContain('`commands`')
     expect(cureFor('role:web:allow')).toContain('`allow`')
+    expect(cureFor('role:web:runs')).toContain('a full disk; the error of each run is in the log of the process that ran it')
     expect(cureFor('seat:fleet:token')).toContain('token source')
     expect(cureFor('seat:fleet:credential')).toContain('different credential')
     expect(cureFor('app:web:credential')).toContain('App "web"')
@@ -356,6 +357,17 @@ describe('iteration 2: probes and the report', () => {
     expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('probing')
     rows.push(workerless)
     expect(conditionOf(rows, 'role:web:commands', settings, NOW)?.state).toBe('due')
+  })
+
+  it('ends a probe on its run row, whose clock may be behind, but on a late one only where the run ended after it', () => {
+    const ended = (minutes: number, late: boolean) => {
+      const row = run(minutes, [], { workerless: true, item: 'github:o/r#9', ...(late ? { late } : {}) })
+      const rows = [...opened, probe(6, 'role:web:commands', { item: 'github:o/r#9' }), row]
+      return conditionOf(rows, 'role:web:commands', settings, NOW)?.state
+    }
+    expect(ended(7, false)).toBe('due')
+    expect(ended(7, true)).toBe('probing')
+    expect(ended(5, true)).toBe('due')
   })
 
   it('does not clear a role condition on a probe the provider refused before any command ran', () => {

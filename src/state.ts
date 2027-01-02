@@ -147,8 +147,16 @@ export function partitionPath(path: string, at: string): string {
   return `${path.replace(/\.ndjson$/, '')}/${at.slice(0, 10)}.ndjson`
 }
 
-/** Names of the `.ndjson` files in a directory, sorted. An absent directory reads as empty. */
-async function listPartitions(repo: string, dir: string, branch: string): Promise<string[]> {
+/**
+ * Names of the `.ndjson` files in a directory, sorted. An absent directory reads as empty. One
+ * that exists and could not be listed also reads as empty, and `onUnread` is called with its path.
+ */
+async function listPartitions(
+  repo: string,
+  dir: string,
+  branch: string,
+  onUnread: (path: string) => void,
+): Promise<string[]> {
   try {
     const entries = await ghJson<unknown>(['api', `repos/${repo}/contents/${dir}?ref=${branch}`])
     if (!Array.isArray(entries)) return []
@@ -156,17 +164,12 @@ async function listPartitions(repo: string, dir: string, branch: string): Promis
       .filter((e) => e.type === 'file' && typeof e.name === 'string' && e.name.endsWith('.ndjson'))
       .map((e) => e.name as string)
       .sort()
-  } catch {
+  } catch (error) {
+    if ((error as { status?: unknown }).status !== 404) onUnread(dir)
     return []
   }
 }
 
-/**
- * A whole log, oldest first: the unpartitioned file, then every partition in date order.
- *
- * The unpartitioned file holds records written before this log was partitioned, so it leads.
- * Partition names are ISO dates, so sorting them by name orders them by time.
- */
 /**
  * A past day's partition never changes, so it is read once per process.
  *
@@ -185,15 +188,47 @@ export function forgetSettledPartitions(): void {
   settled.clear()
 }
 
+/**
+ * The log without the second copy of any run's row. An append whose answer was lost is made again,
+ * so one run can have two rows, and no reader may count it twice.
+ */
+function eachRunOnce(log: string): string {
+  const seen = new Set<string>()
+  return log
+    .split('\n')
+    .filter((line) => {
+      if (!line.includes('"run":')) return true
+      let row: { run?: unknown; kind?: unknown }
+      try {
+        row = JSON.parse(line) as typeof row
+      } catch {
+        return true
+      }
+      if (typeof row.run !== 'string' || row.kind !== undefined) return true
+      if (seen.has(row.run)) return false
+      seen.add(row.run)
+      return true
+    })
+    .join('\n')
+}
+
+/**
+ * A whole log, oldest first: every partition in date order. Partition names are ISO dates, so
+ * sorting them by name orders them by time.
+ *
+ * A file that cannot be read is left out of what this returns, and `onUnread` is called with its
+ * path. A caller that must not act on part of a log passes `onUnread`.
+ */
 export async function readLog(
   repo: string,
   path: string,
   branch = STATE_BRANCH,
   now: number = Date.now(),
+  onUnread: (path: string) => void = () => {},
 ): Promise<string> {
   const dir = path.replace(/\.ndjson$/, '')
   const today = new Date(now).toISOString().slice(0, 10)
-  const names = await listPartitions(repo, dir, branch)
+  const names = await listPartitions(repo, dir, branch, onUnread)
   const parts = await Promise.all(
     names.map(async (name) => {
       const key = `${repo}\u0000${branch}\u0000${dir}/${name}`
@@ -203,15 +238,22 @@ export async function readLog(
         if (hit !== undefined) return hit
       }
       const body = await readStateRaw(repo, `${dir}/${name}`, branch)
-      if (settledDay && body !== undefined) settled.set(key, body)
+      // No day's file is ever empty. GitHub answers with no content for a file over 1 MB.
+      if (body === undefined || body === '') {
+        onUnread(`${dir}/${name}`)
+        return body
+      }
+      if (settledDay) settled.set(key, body)
       return body
     }),
   )
   // A part whose last line lost its newline must not glue itself onto the next part's first.
-  return parts
-    .filter((part): part is string => part !== undefined && part !== '')
-    .map((part) => (part.endsWith('\n') ? part : `${part}\n`))
-    .join('')
+  return eachRunOnce(
+    parts
+      .filter((part): part is string => part !== undefined && part !== '')
+      .map((part) => (part.endsWith('\n') ? part : `${part}\n`))
+      .join(''),
+  )
 }
 
 /**
@@ -229,7 +271,8 @@ export async function appendRecord(
   branch = STATE_BRANCH,
 ): Promise<void> {
   await ensureStateBranch(repo, branch)
-  // One clock read: a write straddling midnight must not stamp a record outside its partition.
+  // One clock read: a write straddling midnight must not stamp a record outside its partition. A
+  // record that carries its own `at`, such as a run row that lands late, goes in the day it lands.
   const at = new Date().toISOString()
   const line = `${JSON.stringify({ at, ...record })}\n`
   const target = partitionPath(path, at)
