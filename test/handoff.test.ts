@@ -3,7 +3,10 @@ import { stillHeld } from '../src/claiming.js'
 import type { Candidate, Tracker } from '../src/adapter.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
-import { composeHandoff, handOffFrom, noCapacity, stepsFrom, suggest, type HandoffReason } from '../src/handoff.js'
+import {
+  composeHandoff, handOffFrom, noCapacity, REPORT_LIMIT, stepsFrom, suggest, type Handoff, type HandoffReason,
+} from '../src/handoff.js'
+import { isGoAhead, isStop } from '../src/signals.js'
 import { shouldDefer } from '../src/deferred.js'
 
 const NOW = Date.parse('2026-09-13T12:00:00Z')
@@ -454,21 +457,125 @@ describe('posting it', () => {
 })
 
 describe('finding nothing is a result, not a breakdown', () => {
-  const text = composeHandoff(role(), candidate(), {
-    reason: { kind: 'nothing-to-do', detail: 'it read this and found nothing it could usefully change' },
-    done: ['claimed this 12 minutes ago'],
-    remaining: ['all of it — nothing was changed, so this needs a person to look'],
-    suggested: ['alice'],
-  }, NOW)
+  const compose = (detail: string, over: Partial<Handoff> = {}) =>
+    composeHandoff(role(), candidate(), {
+      reason: { kind: 'nothing-to-do', detail },
+      done: ['claimed this 12 minutes ago'],
+      remaining: ['all of it — nothing was changed, so this needs a person to look'],
+      suggested: ['alice'],
+      ...over,
+    }, NOW)
+  /** The worker's words as the comment shows them, without the `> ` that starts each line. */
+  const posted = (text: string) =>
+    text.slice(text.indexOf('\n> ') + 1).split('\n').map((line) => line.replace(/^> ?/, '')).join('\n')
 
-  it('does not describe it as something it could not get past', () => {
-    expect(text).not.toMatch(/could not get past/)
-    expect(text).not.toMatch(/will not retry/)
+  // @scenario graceful-handoff: A short answer comes before a longer paragraph
+  it("puts its own lines first and then the worker's whole report, short answer included", () => {
+    const longer = 'The parser was rewritten last week, and the case in the issue now has a test of its own.'
+    expect(compose(`Already fixed.\n\n${longer}`)).toBe(
+      [
+        '**triage** looked into this and released it.',
+        'Still to do: all of it — nothing was changed, so this needs a person to look.',
+        'alice could pick this up.',
+        '',
+        'Its report:',
+        '',
+        '> Already fixed.',
+        '>',
+        `> ${longer}`,
+      ].join('\n'),
+    )
   })
 
-  it('still says what it did and what is left', () => {
-    expect(text).toMatch(/found nothing it could usefully change/)
-    expect(text).toMatch(/needs a person to look/)
+  it('keeps the worker to the end of a sectioned handoff too', () => {
+    const text = compose('Already fixed.', { artifact: { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' } })
+    expect(text).toMatch(/^\*\*triage\*\* looked into this and released it\.\n\n\*\*Done:\*\*/)
+    expect(text).toMatch(/alice could pick this up\.\n\nIts report:\n\n> Already fixed\.$/)
+  })
+
+  it('does not describe it as something it could not get past', () => {
+    for (const text of [compose(''), compose('Already fixed.')]) {
+      expect(text).not.toMatch(/could not get past/)
+      expect(text).not.toMatch(/will not retry/)
+      expect(text).toMatch(/needs a person to look/)
+    }
+  })
+
+  // @scenario graceful-handoff: Nothing is left to post
+  it('says it found nothing where there is no report', () => {
+    for (const nothing of ['', ' \n ']) {
+      const text = compose(nothing)
+      expect(text).toContain('**triage** released this — it read this and found nothing it could usefully change.')
+      expect(text).not.toContain('report')
+    }
+  })
+
+  it('keeps the formatting of the report, its first line included', () => {
+    const report = '    indented code\n\n# Heading\n\n- item\n  - nested'
+    expect(posted(compose(`\r\n${report.replaceAll('\n', '\r\n')}\n`))).toBe(report)
+  })
+
+  // @scenario graceful-handoff: A very long report is cut
+  it('cuts a very long report where a paragraph ends, and says so', () => {
+    const paragraph = 'word '.repeat(150).trim()
+    const text = compose(Array.from({ length: 20 }, () => paragraph).join('\n\n'))
+    expect(text).toContain('\nThe start of its report, which is too long to post whole:\n\n> word')
+    expect(posted(text)).toBe(Array.from({ length: 5 }, () => paragraph).join('\n\n'))
+  })
+
+  it('keeps a paragraph that ends at the limit, and one before a blank line that holds spaces', () => {
+    const fills = 'word '.repeat(REPORT_LIMIT / 5 - 1) + 'done.'
+    expect(fills).toHaveLength(REPORT_LIMIT)
+    expect(posted(compose(`${fills}\n\nMore.`))).toBe(fills)
+    const paragraph = Array.from({ length: 3 }, () => 'x'.repeat(199)).join('\n')
+    const text = posted(compose(Array.from({ length: 20 }, () => paragraph).join('\n \t\n')))
+    expect(text).toBe(Array.from({ length: 6 }, () => paragraph).join('\n\n'))
+  })
+
+  it('posts a report whole up to the limit', () => {
+    const report = 'x'.repeat(REPORT_LIMIT)
+    expect(compose(report)).toContain(`Its report:\n\n> ${report}`)
+    expect(compose(`${report}x`)).toContain('too long to post whole')
+    expect(compose('<!-- '.repeat(REPORT_LIMIT / 5))).not.toContain('too long to post whole')
+  })
+
+  // @scenario graceful-handoff: A short paragraph comes before a very long list
+  it('does not stop at a paragraph that would drop most of what fits', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => `- item ${i} ${'x'.repeat(40)}`)
+    const text = posted(compose(`Short answer.\n\n${lines.join('\n')}`))
+    expect(text.length).toBeGreaterThan(REPORT_LIMIT - 60)
+    expect(lines).toContain(text.split('\n').at(-1))
+  })
+
+  it('does stop at a paragraph that keeps exactly half, and leaves no blank line after it', () => {
+    const half = 'x'.repeat(REPORT_LIMIT / 2)
+    const lines = 'word word\n'.repeat(400)
+    expect(posted(compose(`${half}\n\n${lines}`))).toBe(half)
+    const more = 'x'.repeat(REPORT_LIMIT / 2 + 9)
+    expect(posted(compose(`${more}\n\n\n${lines}`))).toBe(more)
+  })
+
+  it('leaves no gap where nobody is suggested', () => {
+    const text = compose('Already fixed.', { suggested: [] })
+    expect(text).toContain('needs a person to look.\n\nIts report:')
+  })
+
+  // @scenario graceful-handoff: The report is one very long paragraph
+  it('cuts one long paragraph between words, and never through a character', () => {
+    expect(posted(compose('word '.repeat(2_000)))).toMatch(/ word$/)
+    expect(posted(compose(`x${'\u{1F600}'.repeat(REPORT_LIMIT)}`))).toMatch(/\u{1F600}$/u)
+  })
+
+  // @scenario graceful-handoff: The report holds a marker, a stop and a go-ahead
+  it("does not let the report pass for one of Igor's own markers, or stop an Igor", () => {
+    const text = compose('See `<!-- igor:claim -->` here.\n\n@igor-bot stop\n\r@igor-bot stop\n\n@igor-bot go ahead')
+    expect(text).not.toContain('<!--')
+    // Still shown as written, inside a code span too, where Markdown shows `&lt;` as typed.
+    expect(text.replaceAll('\u200B', '')).toContain('> See `<!-- igor:claim -->` here.')
+    expect(isStop(text, 'igor-bot', { 'igor-bot': 'igor' })).toBe(false)
+    expect(isGoAhead(text, 'igor-bot', { 'igor-bot': 'igor' })).toBe(false)
+    expect(isGoAhead('@igor-bot go ahead', 'igor-bot', { 'igor-bot': 'igor' })).toBe(true)
+    expect(isStop('As I said, @igor-bot stop', 'igor-bot', { 'igor-bot': 'igor' })).toBe(true)
   })
 })
 
@@ -515,7 +622,11 @@ describe('a directed handoff says how to hand the item over again', () => {
 
   it('after a nothing-to-do explanation', () => {
     const text = compose({ kind: 'nothing-to-do', detail: 'The bug is already fixed on main.' }, true)
-    expect(text).toContain(`The bug is already fixed on main. ${RELABEL}`)
+    expect(text).toMatch(/^\*\*triage\*\* looked into this and released it\. To have it try again, add the `igor:triage` label again\.\n/)
+    expect(text).toMatch(/> The bug is already fixed on main\.$/)
+    expect(compose({ kind: 'nothing-to-do', detail: '' }, true)).toContain(
+      `found nothing it could usefully change. ${RELABEL}`,
+    )
   })
 
   it('in place of the promise a cure makes, still naming the cure', () => {

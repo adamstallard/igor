@@ -1285,9 +1285,9 @@ The seat the gate chooses is the seat the worker authenticates with: its token s
 and the seat that is drawn down are the same one. Reading usage already worked this way;
 spending did not, and the two agreed only while one seat was declared.
 
-The worker is given a search path, a home directory, the host's proxy and certificate settings,
-and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
-edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
+The worker is given a search path, a home directory, the host's proxy and certificate settings, and
+that one token. Nothing else — no `GH_TOKEN`, no other seat's. The worker needs no other credential:
+it edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
 afterwards in the loop with the loop's own credentials. An inherited environment is a set of
 credentials the worker cannot use and an injected item can ask it to print.
 
@@ -1335,8 +1335,8 @@ about the weekly one, so every window appears to be included whichever one is be
 
 - **Every worker run is a reading of its own seat**, taken with the seat's own credential: no
   interactive login, no rotating refresh token, no observer on somebody's laptop. Workers
-  already run with these flags (`src/execute.ts`) and keep only the terminal `result` event,
-  discarding this one.
+  already run with `--output-format stream-json --verbose` (`src/execute.ts`) and keep only the
+  `result` events, discarding this one.
 - **Calibration is no longer the only way to bound a seat.** It used one `/usage` reading from an
   interactive login on the same account, divided into the spend Igor recorded over the window.
   Under §6.3.4 it bounds nothing at all: the gate compares the reading itself, and a capacity
@@ -1485,7 +1485,9 @@ other Igors back off, then it goes silent mid-task. So exhaustion must produce a
 state-of-work, remaining steps, and suggested pickups. The Igor writes the handoff from what
 it has already recorded about the run: the steps done and left come from the run's outcome,
 its changed files, its refusals and any artifact, and the suggested pickups are the role's
-reviewers and the item's author. No path makes a model call. The failure that demands a
+reviewers and the item's author. Where the worker changed nothing, the handoff also quotes the
+first 4,000 characters or so of what the worker reported, without the results that state an error.
+Igor never calls a model to write a handoff. The failure that demands a
 handoff, such as an exhausted seat budget, is often one in which no call can be made, and a
 handoff that needed one would fail exactly when it is needed.
 

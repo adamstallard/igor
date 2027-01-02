@@ -17,11 +17,11 @@ import type {
 import type { Role } from '../src/role.js'
 import { blobSha, type TreeProvider, type WorkingTree, type ChangedFile, type MergeState, type BaseChange } from '../src/worktree.js'
 import {
-  catchUpItem, declineReason, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
+  catchUpItem, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
   type CommentSource, type CycleReport, type ItemDeps,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
-import { DECLARATION_FILE, ExecutionError } from '../src/execute.js'
+import { DECLARATION_FILE, ExecutionError, type EarlierResult } from '../src/execute.js'
 import { budgetGate } from '../src/budget.js'
 import { tempDir } from './tmp.js'
 
@@ -291,6 +291,15 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.handoff).toBe('failure')
     expect(r.cures).toEqual([])
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(true)
+  })
+
+  it('keeps every result of a worker whose publish threw', async () => {
+    const { d } = deps({ changes: [{ path: 'a.ts', kind: 'modified', content: 'x' }], produceThrows: true })
+    const r = await runItem(d, candidate(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async () => ({ earlierResults: [{ text: 'Fixed it.', isError: false }], result: 'The tests pass.', total_cost_usd: 0.02 }),
+    })
+    expect(r.execution?.transcript).toBe('Fixed it.\n\nThe tests pass.')
   })
 
   it('keeps every cure one run earned, not the first of them', async () => {
@@ -658,20 +667,44 @@ describe('what the run is given reaches the worker and the artifact', () => {
 })
 
 describe('the worker explains its own refusal', () => {
-  it('lifts the reason out of the report rather than leaving it in the transcript', async () => {
-    // Nobody reading the issue opens the transcript, so the one useful sentence has to travel.
+  /** The comment left on an item whose worker changed nothing and gave these results, in order. */
+  const commentAfter = async (...results: { text: string; isError?: boolean }[]) => {
     const { d, posts } = deps({ changes: [] })
+    const last = results.pop()!
     await runItem(d, candidate(), role(), 'igor-bot', {
       ...noWait,
       worker: async () => ({
-        result:
-          'No changes made — no edits to the tree.\n\n**Why:** the issue asks me to fix ' +
-          '`src/api/client.ts`, but that file does not exist in this repository.',
+        earlierResults: results.map((r) => ({ text: r.text, isError: r.isError === true })),
+        result: last.text,
+        is_error: last.isError === true,
         total_cost_usd: 0.07,
       }),
     })
-    expect(posts.at(-1)).toContain('does not exist in this repository')
-    expect(posts.at(-1)).not.toMatch(/could not get past/)
+    return posts.at(-1)!
+  }
+
+  // @scenario graceful-handoff: The explanation is in the second paragraph
+  it('posts every paragraph of the report, so the explanation is never left in the transcript', async () => {
+    const why = 'The issue asks me to fix `src/api/client.ts`, but that file does not exist in this repository.'
+    const comment = await commentAfter({ text: `No changes made, so there are no edits to the tree.\n\n${why}` })
+    expect(comment).toContain(`> No changes made, so there are no edits to the tree.\n>\n> ${why}`)
+    expect(comment).not.toMatch(/could not get past/)
+  })
+
+  // @scenario graceful-handoff: A result states an error
+  it('leaves out a result that states an error, and keeps the others in order', async () => {
+    const comment = await commentAfter(
+      { text: 'First.' }, { text: 'API Error: 500 Internal server error', isError: true }, { text: 'Last.' },
+    )
+    expect(comment).toContain('> First.\n>\n> Last.')
+    expect(comment).not.toContain('API Error')
+  })
+
+  // @scenario graceful-handoff: Nothing is left to post
+  it('falls back to a plain statement when all the worker gave was an error', async () => {
+    const comment = await commentAfter({ text: 'API Error: 500 Internal server error', isError: true })
+    expect(comment).toMatch(/found nothing it could usefully change/)
+    expect(comment).not.toMatch(/API Error|report:/)
   })
 
   it('falls back to a plain statement when the worker said nothing', async () => {
@@ -1416,6 +1449,44 @@ describe('what a resolution is allowed to publish', () => {
     expect(resolved).toEqual([])
     expect(run.outcome).toBe('handed-off')
     expect(run.reason).toContain('#21')
+  })
+
+  /** The handoff after a worker sent to resolve a conflict left `changes` and gave these results. */
+  const handoffAfter = async (changes: ChangedFile[], ...results: EarlierResult[]) => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted, changes })
+    const last = results.pop()!
+    const run = await catchUpItem(d, stale(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async () => ({
+        earlierResults: results, result: last.text, is_error: last.isError, total_cost_usd: 0.02,
+      }),
+    })
+    expect(run.outcome).toBe('handed-off')
+    return posts.at(-1)!
+  }
+  const gaveUp = { text: 'I ran `git merge --abort`.\n\nBoth sides rewrote the parser.', isError: false }
+  const providerError = { text: 'API Error: 500', isError: true }
+
+  // @scenario graceful-handoff: A worker abandons a merge conflict
+  it("quotes the worker's report after its own reason where the conflict was abandoned", async () => {
+    const text = await handoffAfter([], providerError, gaveUp)
+    expect(text).toMatch(/^\*\*triage\*\* released this — it hit something it could not get past: the conflict on #21 was abandoned/)
+    expect(text).toMatch(/\n\nIts report:\n\n> I ran `git merge --abort`\.\n>\n> Both sides rewrote the parser\.$/)
+    expect(text).not.toContain('API Error')
+  })
+
+  it('quotes nothing where a worker that abandoned the conflict reported only an error', async () => {
+    const text = await handoffAfter([], providerError)
+    expect(text).toContain('was abandoned')
+    expect(text).not.toMatch(/API Error|report:/)
+  })
+
+  // @scenario graceful-handoff: Another failed run quotes nothing
+  it('quotes no report where the resolution failed for another reason', async () => {
+    const marked = { path: 'src/a.ts', content: '<<<<<<< ours\n', kind: 'modified' as const }
+    const text = await handoffAfter([marked], gaveUp)
+    expect(text).toContain('left conflict markers')
+    expect(text).not.toMatch(/git merge --abort|report:/)
   })
 })
 
