@@ -458,8 +458,8 @@ and the two are refused together, so the claim lines a preview prints are run wi
 Everything an Igor did is on the `igor-state` branch of the lore repository, the repository
 holding the Igor's lore and state:
 `executions/` for what it worked and what that cost, one `.ndjson` file per UTC day,
-`discovery.json` for the watermarks and the few items below them that are waiting for another triage
-call because one failed (delete it and those items may not be triaged again until they change),
+`discovery/` for how far each role has considered each source (its watermarks), one JSON file per
+role, which also lists the few items waiting for another triage call because their last one failed,
 `transcripts/` for why it did what it did, and
 `refusals/` for the whole envelope behind a limit — one JSON file each, which is what a reset
 phrase can be read off later. Most are runs the provider stopped because their seat's usage
@@ -469,6 +469,10 @@ named the limit. A file matched on `result` alone may be no refusal at all: `res
 worker's own prose, which also mentions a limit when a worker crashes on an item about rate
 limits. Readable with `git show`, no
 checkout needed.
+
+If you delete a role's file in `discovery/`, the role starts again with the items updated in the last
+7 days. An older item that was still waiting to be triaged or worked is then left out until it
+changes, since only that file showed it was waiting.
 
 Igor replaces credentials with `[redacted]` in every file and commit message before writing it
 to the branch, and in every comment, issue, pull request and commit message it posts. It

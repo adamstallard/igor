@@ -65,6 +65,7 @@ function deps(found: Candidate[], claim: (c: Candidate) => Promise<boolean> = as
 }
 
 describe('an item triaged to proceed and never taken', () => {
+  // @scenario work-discovery: An item chosen and never taken is seen again
   it('is triaged again next cycle, rather than passed by the watermark', async () => {
     const found = [issue(1, 30), issue(2, 20)]
     const open: Gate = { exhausted: () => false, seat: 'igor-1', reason: 'room' }
@@ -103,22 +104,22 @@ describe('the mark a long cycle settles', () => {
   })
   const open: Gate = { exhausted: () => false, seat: 'igor-1', reason: 'room' }
 
-  it('keeps the marks other roles saved while its items were worked', async () => {
+  it('keeps the marks another process of the role saved while its items were worked', async () => {
     stored.clear()
     await serve(deps([issue(1, 30)]), role, 'igor-bot', {
       maxCycles: 1, sleep: async () => {}, loreFor: () => '', triage: proceed, triageModel: 'unused',
       gate: async () => open,
       worker: async () => {
-        // Another role's cycle, finishing while this one's worker runs.
-        const now = stored.get('discovery.json') as { watermarks: Record<string, unknown> } | undefined
-        stored.set('discovery.json', {
-          watermarks: { ...(now?.watermarks ?? {}), 'other-role-source': { lastSeen: ago(1) } },
+        // Another process of the role finishes a cycle while this one's worker runs.
+        const now = stored.get('discovery/triage.json') as { watermarks: Record<string, unknown> } | undefined
+        stored.set('discovery/triage.json', {
+          watermarks: { ...(now?.watermarks ?? {}), 'another-source': { lastSeen: ago(1) } },
         })
         return { result: 'no change needed', total_cost_usd: 0 }
       },
     })
-    const after = stored.get('discovery.json') as { watermarks: Record<string, { lastSeen: string }> }
-    expect(after.watermarks['other-role-source']?.lastSeen).toBe(ago(1))
+    const after = stored.get('discovery/triage.json') as { watermarks: Record<string, { lastSeen: string }> }
+    expect(after.watermarks['another-source']?.lastSeen).toBe(ago(1))
   })
 
   it('holds the mark below an item whose claim never landed', async () => {
@@ -174,6 +175,8 @@ describe('a claim the tracker refuses outright', () => {
     return asks
   }
 
+  // @scenario work-discovery: An item whose claim the tracker refused is passed
+  // The watermark moves past the item, so no later cycle triages it again until it changes.
   it('lets the mark pass an item whose claim the tracker answered and did not record', async () => {
     // The mark moved past #1, which a retry would only see refused again, so the second cycle
     // finds nothing fresh and makes no triage call.
@@ -181,6 +184,8 @@ describe('a claim the tracker refuses outright', () => {
     expect(asks).toEqual([['1', '2']])
   })
 
+  // @scenario work-discovery: An item whose claim the tracker refused is passed
+  // The watermark moves past the item, so no later cycle triages it again until it changes.
   it('lets the mark pass an item whose claim the tracker refused with a 4xx', async () => {
     const { GhError } = await import('../src/gh.js')
     const asks = await afterRefusal(async (c) => {
@@ -204,6 +209,7 @@ describe('a claim the tracker refuses outright', () => {
     expect(asks).toEqual([['1', '2'], ['1']])
   })
 
+  // @scenario work-discovery: An item whose claim got no answer is seen again
   it('holds the mark below an item whose claim met a 5xx, which a later cycle can retry', async () => {
     const { GhError } = await import('../src/gh.js')
     const asks = await afterRefusal(async (c) => {

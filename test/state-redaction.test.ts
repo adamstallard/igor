@@ -240,10 +240,10 @@ describe('state the Igor reads back keeps its keys', () => {
     const source = { tracker: 'github', repo: 'acme-quiet-org/lore', query: 'is:issue' }
     const at = '2026-10-20T00:00:00.000Z'
     const trackers = { github: { search: async () => [] } as never }
-    const search = async () => discover(trackers, [source], await loadDiscoveryState('acme/lore'), Date.parse(at))
+    const search = async () => discover(trackers, [source], await loadDiscoveryState('acme/lore', 'triage'), Date.parse(at))
     const first = await search()
     expect(first.results[0]!.coldStart).toBe(true)
-    await updateDiscoveryState('acme/lore', (file) => ({ state: advance(file, first.results) }))
+    await updateDiscoveryState('acme/lore', 'triage', (file) => ({ state: advance(file, first.results) }))
     expect(sentToStateBranch()).not.toContain('acme-quiet-org')
     expect((await search()).results[0]!.coldStart).toBe(false)
   })

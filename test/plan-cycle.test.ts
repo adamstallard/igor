@@ -29,11 +29,14 @@ vi.mock('../src/state.js', () => ({
 }))
 
 const { planCycle, recordDecisions } = await import('../src/loop.js')
-const { sourceKey, STATE_PATH } = await import('../src/discovery.js')
+const { sourceKey } = await import('../src/discovery.js')
 const { defer, NO_DEFERRALS, STATE_PATH: DEFERRALS_PATH } = await import('../src/deferred.js')
 const { triageBatch } = await import('../src/triage.js')
 const { claimMessage, inFlightNotice } = await import('../src/claiming.js')
 const { rememberSecret } = await import('../src/redact.js')
+
+/** The file that holds the marks of `role()`. */
+const STATE_PATH = 'discovery/triage.json'
 
 const NOW = Date.parse('2026-09-14T12:00:00Z')
 const ago = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
@@ -852,6 +855,7 @@ describe('a tie the cap falls on in another source', () => {
 describe('a preview decides nothing, so it persists nothing', () => {
   const key = () => sourceKey({ tracker: 'github', repo: 'o/r', query: 'is:issue' })
 
+  // @scenario work-discovery: A preview leaves the mark where it found it
   it('leaves the stored mark where a real cycle put it, having seen past it', async () => {
     stored.clear()
     // The real cycle first, so the preview has a mark it could move and does not.

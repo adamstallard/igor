@@ -710,14 +710,21 @@ that it is.
 
 Watermarks and seen-item records are an efficiency measure, not a correctness mechanism. **The
 tracker is the source of truth for what is claimed.** An Igor that loses its state re-examines
-an old item, finds it assigned or closed, and skips — so losing state costs API calls and
-triage tokens, never a duplicate claim.
+an old item, finds it assigned or closed, and skips — so losing state never costs a
+duplicate claim. It costs API calls and triage tokens, and some items still waiting to be triaged or worked
+then wait until they change.
 
-`discovery.json` holds each source's watermark and, beside it, the ids of the source's *carried
-candidates*: items whose triage call failed and that the watermark has already passed. Later cycles
-ask about them again. One file holds both so that a single write moves a mark and keeps the ids it
-passed. Losing the file loses those ids too, and an item lost that way may not be triaged again
-until it changes.
+Each role keeps a file of its own on the state branch, `discovery/<role>.json`. It holds the role's
+watermark for each source it polls and, beside it, the ids of the source's *carried candidates*:
+items whose triage call failed and that the watermark has already passed. Later cycles triage them
+again. One file holds both so that a single write moves a watermark and keeps the ids it passed. If
+the file is lost, the role starts again with the items updated in the last 7 days. An older item that
+was still waiting to be triaged or worked is then not offered to triage until it changes.
+
+**A watermark records how far one role has considered a source.** A role's lane, its local filter,
+runs after discovery, so the role's watermark also passes the items its lane rejected. Another role
+polling the same source has a watermark of its own, and still finds them. A role is known by its
+name, so a renamed role has no watermark and starts again as a role that lost its file does.
 
 **It lives on an orphan branch of the destination**, not on `main` and not on a laptop. The
 generalisation: **machine output goes in a machine venue on every surface** — its own channel
