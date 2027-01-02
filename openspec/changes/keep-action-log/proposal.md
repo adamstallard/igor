@@ -2,9 +2,10 @@
 
 ## Why
 
-A run keeps only its worker's closing summary, so nobody can see afterwards which commands the
-worker ran, which files it touched or what failed (issue #183). `docs/architecture.md`
-promises, under "Audit what was accepted", that what an Igor did can be discovered afterwards.
+A run keeps what its worker says it did, but not the worker's tool calls, so nobody can see
+afterwards which commands the worker ran, which files it read or what failed (issue #183).
+`docs/architecture.md` promises, under "Audit what was accepted", that what an Igor did can be
+discovered afterwards.
 
 ## What Changes
 

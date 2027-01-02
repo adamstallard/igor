@@ -5,14 +5,10 @@
 
 ## 1. Measure
 
-- [ ] 1.1 On a real `claude -p --output-format stream-json --verbose` run, make each of these calls:
-      a `Bash` command that succeeds, one that exits 3, one started with `run_in_background`, and
-      one that Claude Code moves to the background because it passes its timeout. Also make a
-      `Read`, an `Edit` and a subagent call that succeed, and one of each that fails. Record in
-      `openspec/specs/task-execution/decisions.md` which results carry `is_error`, and whether a
-      background command's event carries a `backgroundTaskId` in its `tool_use_result`. Each
-      question in `design.md` says what the log will do for each answer: amend *An entry says
-      whether its call failed* to match, and delete the questions.
+- [x] 1.1 On a real `claude -p --output-format stream-json --verbose` run, measure which results
+      carry `is_error`, and what marks a result that comes back before its call's work ends. The
+      answers are under *An entry says whether its call failed* in
+      `openspec/specs/task-execution/decisions.md`.
 
 ## 2. Collect
 
@@ -22,11 +18,15 @@
       1,000 entries and count the rest.
 - [ ] 2.2 Take an entry's input from the one field that the spec's list gives the tool: `command`,
       `file_path`, `notebook_path` or `pattern`. Claude Code gives `file_path` and `notebook_path`
-      as absolute paths, so make the path of a file in the working tree relative to the tree. Match
-      it against the tree's path both as Igor holds it and with symbolic links resolved, since macOS
-      keeps its temporary directory behind a link. Then pass the input through `redactedStart` with
-      the limit of 1,000.
-- [ ] 2.3 Return the entries on the `ExecutionResult` of every path that started the worker,
+      as absolute paths, so make the path of a file in the working tree relative to the tree. Then
+      pass the input through `redactedStart` with the limit of 1,000.
+- [ ] 2.3 Record a call as neither failed nor not where its result is not an error and came back
+      before the call's work ended. Recognise a `Monitor` call by the tool's name. For any other
+      tool, look in the event's `tool_use_result`: it holds a `backgroundTaskId` for a command in the
+      background, whether the worker started it there or Claude Code moved it there, and
+      `isAsync: true` for a subagent. Do not update the entry from the `task_notification` event that
+      comes when the work ends, because an entry records only the call's own result.
+- [ ] 2.4 Return the entries on the `ExecutionResult` of every path that started the worker,
       including the one where the worker was killed or threw.
 
 ## 3. Write
@@ -35,9 +35,9 @@
       failed log write, and report it as `could not write the action log of <item id>`. Name the
       log's path in the row as `actions`, only where the write succeeded. Where `content` is
       `withhold`, write no log.
-- [ ] 3.2 Give the row the same time that the log's path holds. Today `appendRecord` in
-      `src/state.ts` reads the clock itself, for the row and to choose the day's file. Change it to
-      use a time that its caller passes.
+- [ ] 3.2 Give the row the same time that the log's path holds, by passing it as `at` in the record
+      given to `appendRecord` (`src/state.ts`). Leave `appendRecord` choosing the day's file by the
+      clock, so that a row written after midnight goes in the file of the day it is written.
 - [ ] 3.3 Write the log in this shape. `in` is the `id` of the call that started the subagent. Leave
       out a field that has no value: `in` on a call of the worker's own, `input` on a call with
       none, `failed` on a call recorded as neither failed nor not, and `exit` where there is no
@@ -52,7 +52,7 @@
         "leftOut": 0,
         "calls": [
           { "id": "toolu_01A", "tool": "Read", "input": "src/cart.ts", "failed": false },
-          { "id": "toolu_01B", "tool": "Agent", "failed": false },
+          { "id": "toolu_01B", "tool": "Agent" },
           { "id": "toolu_01C", "in": "toolu_01B", "tool": "Grep", "input": "applyDiscount", "failed": false },
           { "id": "toolu_01D", "tool": "Bash", "input": "npm test", "failed": true, "exit": 1 }
         ]

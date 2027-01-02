@@ -159,10 +159,10 @@ An entry's input SHALL be cut to its first 1,000 characters, after the credentia
 
 ### Requirement: An entry says whether its call failed
 
-A call SHALL be recorded as failed where its result has `is_error` set to true. A call that
-returned no result SHALL be recorded as neither failed nor not failed. So SHALL a `Bash` command
-that the worker started in the background and whose result is not an error, because that result
-comes back before the command ends. Any other call SHALL be recorded as not failed.
+A call whose result has `is_error` set to true SHALL be recorded as failed. A call SHALL be recorded
+as neither failed nor not failed where it returned no result, or where its result is not an error
+and comes back before the call's work ends, as it does for a `Monitor` call and for a command or a
+subagent that runs in the background. Any other call SHALL be recorded as not failed.
 
 #### Scenario: A result with no error flag is not a failure
 
@@ -180,6 +180,28 @@ comes back before the command ends. Any other call SHALL be recorded as not fail
   that is not an error
 - **THEN** the command's entry does not say whether it failed, and holds no exit code
 
+#### Scenario: A command moved to the background is neither failed nor not
+
+- **WHEN** the worker runs `npm test` in the foreground, and Claude Code moves it to the background
+  at its time limit, with a result that is not an error
+- **THEN** the command's entry does not say whether it failed, and holds no exit code
+
+#### Scenario: A watched command is neither failed nor not
+
+- **WHEN** the worker calls `Monitor` with a command, and the result says that the watch started
+- **THEN** the call's entry does not say whether it failed
+
+#### Scenario: A subagent in the background is neither failed nor not
+
+- **WHEN** the worker starts a subagent, the result says at once that it was launched, and the
+  subagent ends later in the run
+- **THEN** the entry of the call that started the subagent does not say whether it failed
+
+#### Scenario: A subagent that could not start is a failed call
+
+- **WHEN** the worker asks for a subagent of a type that does not exist, and the result is an error
+- **THEN** the call's entry says that it failed
+
 #### Scenario: A failure hidden by a pipe is not recorded as one
 
 - **WHEN** the worker runs `npm test | tail -5`, the tests fail, and the shell exits 0
@@ -187,10 +209,10 @@ comes back before the command ends. Any other call SHALL be recorded as not fail
 
 ### Requirement: A shell call's exit code is read from its result's text
 
-The entry of a `Bash` call SHALL hold an exit code only where the call failed and its result's text
-begins `Exit code <n>`, and the code SHALL be that `<n>`. Every other `Bash` call SHALL be recorded
-with no exit code, a successful one included, because Claude Code reports some commands that
-exited non-zero as successful.
+An entry SHALL hold an exit code only for a `Bash` call that failed and whose result's text begins
+`Exit code <n>`, and the code SHALL be that `<n>`. Every other call SHALL be recorded with no exit
+code. That includes a successful `Bash` call: Claude Code reports some commands that exited non-zero
+as successful, so a recorded 0 could be wrong.
 
 #### Scenario: A failing command's code is read from its text
 
