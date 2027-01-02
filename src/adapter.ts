@@ -225,6 +225,8 @@ export interface Tracker {
 
   /** How an artifact refers back to an item on this tracker — `Closes #12`, a branch name, … */
   linkage(candidate: Candidate): string
+  /** How an artifact refers to the item without closing it on merge, such as `Answers #123` on GitHub. */
+  reference(candidate: Candidate): string
 }
 
 /** Why a claim is being given back, where that changes what the release removes. */
@@ -360,6 +362,12 @@ export interface PullRequestHost {
    * ones were left out because their branch is in a fork.
    */
   othersOpen(repo: string, own?: number): Promise<{ pulls: OtherPull[]; leftOut: number }>
+  /**
+   * The names of the directories directly under `openspec/changes/` at a branch or commit, without
+   * `archive`. Empty where that path isn't there. Any other failed read throws, and so does a
+   * listing GitHub cut short.
+   */
+  changesAt(repo: string, ref: string): Promise<string[]>
 }
 
 export class AdapterError extends Error {}

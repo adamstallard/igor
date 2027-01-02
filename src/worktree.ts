@@ -21,10 +21,13 @@ import { hostAnswers } from './host-answers.js'
 export class TreeError extends Error {
   /** Set on a clone or a fetch that failed while the code host gave no answer. */
   readonly unanswered: boolean
+  /** The exit code of the command that failed; `undefined` where it didn't exit by itself. */
+  readonly exitCode: number | undefined
 
-  constructor(message: string, options: ErrorOptions & { unanswered?: boolean } = {}) {
+  constructor(message: string, options: ErrorOptions & { unanswered?: boolean; exitCode?: number | undefined } = {}) {
     super(message, options)
     this.unanswered = options.unanswered ?? false
+    this.exitCode = options.exitCode
   }
 }
 
@@ -217,7 +220,7 @@ function runBytes(
     child.on('close', (code) => {
       if (code === 0) return resolve(Buffer.concat(out))
       const why = Buffer.concat(err).toString('utf8').trim()
-      reject(new TreeError(`${cmd} ${args[0]}: ${why || code}`))
+      reject(new TreeError(`${cmd} ${args[0]}: ${why || code}`, { exitCode: code ?? undefined }))
     })
   })
 }
@@ -803,6 +806,44 @@ export class CloneProvider implements TreeProvider {
       throw error
     }
     return new ClonedTree(dir, repo, outbox, this.token, this.answers)
+  }
+}
+
+/** Runs one git command in a bare repository, and answers what it printed. */
+export type Git = (...args: string[]) => Promise<string>
+
+/**
+ * Fetches `refspecs` of `repo` with their whole history into a bare repository, gives `fn` git in
+ * it, and removes it.
+ *
+ * For questions about commits that somebody else may have written. Nothing in them can start a
+ * program: there is no checkout, hook or template, and git reads no config or attributes file of
+ * the machine that Igor runs on. In a bare repository git takes `.gitattributes` from the commit
+ * that HEAD names, and here HEAD names none.
+ */
+export async function withBareRepository<T>(
+  repo: string,
+  refspecs: readonly string[],
+  token: GitToken,
+  fn: (git: Git) => Promise<T>,
+): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), TREE_PREFIX))
+  const base = { ...process.env, GIT_DIR: dir, GIT_ATTR_NOSYSTEM: '1' }
+  const env = { ...base, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+  const git: Git = (...args) => run('git', args, undefined, env)
+  try {
+    await git('init', '--quiet', '--bare', '--template=')
+    // Without this, git reads the user's `~/.config/git/attributes` even though no config file names it.
+    await git('config', 'core.attributesFile', '/dev/null')
+    await overNetwork(
+      ['fetch', '--quiet', '--no-tags', repositoryUrl(repo), ...refspecs],
+      repo,
+      gitEnv(base, await token()),
+      hostAnswers,
+    )
+    return await fn(git)
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 

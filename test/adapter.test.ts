@@ -306,6 +306,11 @@ describe('tracker contract', () => {
   it('supplies its own linkage convention rather than the loop hardcoding one', () => {
     expect(new GitHubTracker().linkage(normalizeIssue('o/r', issue(), NOW))).toBe('Closes #42')
   })
+
+  // @scenario surface-adapter: A merge leaves the issue open
+  it('supplies a reference with no keyword by which GitHub closes an issue', () => {
+    expect(new GitHubTracker().reference(normalizeIssue('o/r', issue(), NOW))).toBe('Answers #42')
+  })
 })
 
 describe('daysSince', () => {

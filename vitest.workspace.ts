@@ -22,6 +22,7 @@ const SPAWNING = [
   'test/create-over-gh.test.ts',
   'test/execute.test.ts',
   'test/gh.test.ts',
+  'test/github-pulls-git.test.ts',
   'test/host-answers.test.ts',
   'test/init.test.ts',
   'test/propose-over-gh.test.ts',

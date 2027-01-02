@@ -1,5 +1,6 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import type { OwnPull } from './phases.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
   AdapterError,
@@ -30,18 +31,8 @@ import {
   requestReviewers,
 } from './github.js'
 
-/**
- * One request returns issues with their labels, assignees and linked pull requests, at a
- * rate-limit cost of 1 per page. The REST equivalent is a search plus a call per issue to find
- * out whether work is in flight — which is the cost shape the whole three-stage triage exists
- * to avoid, paid before triage even starts.
- */
-const SEARCH = `
-query($q: String!, $n: Int!, $after: String) {
-  search(query: $q, type: ISSUE, first: $n, after: $after) {
-    pageInfo { hasNextPage endCursor }
-    nodes {
-      ... on Issue {
+/** The fields of an issue that both `SEARCH` and `ISSUE` ask for. */
+const ISSUE_FIELDS = `
         number
         url
         title
@@ -57,12 +48,9 @@ query($q: String!, $n: Int!, $after: String) {
             ... on CrossReferencedEvent { source { ...pr } }
             ... on ConnectedEvent { subject { ...pr } }
           }
-        }
-      }
-    }
-  }
-}
+        }`
 
+const PR_FRAGMENT = `
 fragment pr on PullRequest {
   number
   url
@@ -73,6 +61,32 @@ fragment pr on PullRequest {
   baseRefName
   author { __typename login }
 }`
+
+/**
+ * One request returns issues with their labels, assignees and linked pull requests, at a
+ * rate-limit cost of 1 per page. REST would take a search, plus a call per issue to find out
+ * whether work is in flight.
+ */
+const SEARCH = `
+query($q: String!, $n: Int!, $after: String) {
+  search(query: $q, type: ISSUE, first: $n, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on Issue {${ISSUE_FIELDS}
+      }
+    }
+  }
+}
+${PR_FRAGMENT}`
+
+const ISSUE = `
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {${ISSUE_FIELDS}
+    }
+  }
+}
+${PR_FRAGMENT}`
 
 interface RawPr {
   number: number
@@ -126,24 +140,26 @@ export interface RawIssue {
 function inFlightFrom(issue: RawIssue): InFlight | undefined {
   for (const node of issue.timelineItems.nodes) {
     const pr = node?.source ?? node?.subject
-    if (pr && pr.state === 'OPEN') {
-      const branch = pr.headRefName ?? ''
-      const base = pr.baseRefName ?? ''
-      return {
-        kind: 'pull-request',
-        ref: `#${pr.number}`,
-        url: pr.url,
-        draft: pr.isDraft,
-        author: loginOf(pr.author),
-        // An artifact whose branch or base did not come back is unknown however it reported
-        // its mergeability: acting on one means merging into a branch named by nothing.
-        mergeable: branch === '' || base === '' ? 'unknown' : mergeabilityFrom(pr.mergeable),
-        branch,
-        base,
-      }
-    }
+    if (pr && pr.state === 'OPEN') return inFlightOf(pr)
   }
   return undefined
+}
+
+function inFlightOf(pr: RawPr): InFlight {
+  const branch = pr.headRefName ?? ''
+  const base = pr.baseRefName ?? ''
+  return {
+    kind: 'pull-request',
+    ref: `#${pr.number}`,
+    url: pr.url,
+    draft: pr.isDraft,
+    author: loginOf(pr.author),
+    // Without both branch names the answer is `unknown`, whatever GitHub said, because the loop
+    // could not name the branch to merge.
+    mergeable: branch === '' || base === '' ? 'unknown' : mergeabilityFrom(pr.mergeable),
+    branch,
+    base,
+  }
 }
 
 /** Anything but a stated `CONFLICTING` is `unknown` rather than a pessimistic guess. */
@@ -180,6 +196,111 @@ export function normalizeIssue(repo: string, issue: RawIssue, now: number = Date
     idleDays: daysSince(issue.updatedAt, now),
     ...(inFlight === undefined ? {} : { inFlight }),
   }
+}
+
+/** One issue, or `undefined` where the repository has no issue of that number. */
+export async function readIssue(repo: string, number: string): Promise<Candidate | undefined> {
+  const [owner, name] = repo.split('/')
+  try {
+    const data = await ghGraphql<{ repository: { issue: RawIssue } }>(ISSUE, { owner, name, number: Number(number) })
+    return normalizeIssue(repo, data.repository.issue)
+  } catch (error) {
+    // GitHub gives no status for a missing issue, so only its words tell one from a failed read.
+    if (error instanceof GhError && error.message.includes(`Could not resolve to an Issue with the number of ${number}.`)) {
+      return undefined
+    }
+    throw error
+  }
+}
+
+/** What tells an Igor's own pull requests from others: the App that opens them, and the role in their branch names. */
+export interface OwnIdentity {
+  account: BotAccount
+  role: string
+}
+
+/** One of this Igor's own pull requests, also in the form that `Candidate.inFlight` takes. */
+export interface FoundOwn {
+  /** The number of the item that the branch names. */
+  item: string
+  pull: OwnPull
+  inFlight: InFlight
+}
+
+const OWN_PULLS = `
+query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on PullRequest {
+      number
+      url
+      state
+      isDraft
+      mergeable
+      headRefName
+      baseRefName
+      isCrossRepository
+      closedAt
+      author { __typename login ... on Bot { databaseId } }
+    }
+  }
+}`
+
+interface RawOwnPull extends RawPr {
+  headRefName: string
+  baseRefName: string
+  isCrossRepository: boolean
+  closedAt: string | null
+  author: (Actor & { databaseId?: number }) | null
+}
+
+/** GitHub's limit on the ids of one `nodes` request. */
+const NODES = 100
+
+/**
+ * This Igor's own pull requests in `repo`, newest first: opened by its App, on a branch of the
+ * repository itself named `igor/<role>/<number>-` and anything after.
+ *
+ * Read from the list of what the App opened, never from what refers to an item, because a
+ * reference can be somebody else's. Only the item's number is matched in the branch name, so a
+ * pull request still counts after its item is retitled. The list doesn't name branches, so those
+ * are asked for by id.
+ */
+export async function ownPulls(repo: string, self: OwnIdentity, state: 'open' | 'all'): Promise<FoundOwn[]> {
+  const opened = await ghPaginated<{ node_id: string; pull_request?: unknown }>([
+    'api',
+    `repos/${repo}/issues?creator=${encodeURIComponent(self.account.login)}&state=${state}&per_page=100`,
+  ])
+  const ids = opened.filter((o) => o.pull_request !== undefined).map((o) => o.node_id)
+  const prefix = `igor/${self.role}/`
+  const states = { OPEN: 'open', CLOSED: 'closed', MERGED: 'merged' } as const
+  const found: FoundOwn[] = []
+  for (let at = 0; at < ids.length; at += NODES) {
+    const { nodes } = await ghGraphql<{ nodes: RawOwnPull[] }>(OWN_PULLS, { ids: ids.slice(at, at + NODES) })
+    for (const pr of nodes) {
+      if (pr.author?.__typename !== 'Bot' || pr.author.databaseId !== self.account.id) continue
+      if (pr.isCrossRepository || !pr.headRefName.startsWith(prefix)) continue
+      const item = /^(\d+)-/.exec(pr.headRefName.slice(prefix.length))?.[1]
+      if (item === undefined) continue
+      found.push({
+        item,
+        pull: {
+          repo,
+          number: pr.number,
+          url: pr.url,
+          state: states[pr.state],
+          draft: pr.isDraft,
+          branch: pr.headRefName,
+          base: pr.baseRefName,
+          ...(pr.closedAt === null ? {} : { closedAt: pr.closedAt }),
+        },
+        inFlight: inFlightOf(pr),
+      })
+    }
+  }
+  // A pull request listed as open can have closed before it was asked for by id.
+  return found
+    .filter((f) => state === 'all' || f.pull.state === 'open')
+    .sort((a, b) => b.pull.number - a.pull.number)
 }
 
 interface SearchResult {
@@ -414,11 +535,25 @@ export class GitHubTracker implements Tracker {
   }
 
   /**
-   * The query is passed through verbatim. Stage one is deliberately loose and written in the
-   * tracker's own language; narrowing is the job of predicates, where an org's conventions
-   * live and where evaluation is free.
+   * The query is passed through verbatim, in the tracker's own language, and may find more than the
+   * role wants. Narrowing is the job of the role's predicates, which cost no request.
+   *
+   * An open pull request of this Igor's own for an item is the item's work in flight, whatever else
+   * refers to the item. Where the list of them can't be read, the search fails, because an item
+   * would otherwise look free while the Igor's own work on it is open.
    */
   async search(source: Source): Promise<Candidate[]> {
+    const found = await this.issues(source)
+    const { account, role } = this.self
+    if (found.length === 0 || account === undefined || role === undefined) return found
+    const own = await ownPulls(source.repo, { account, role }, 'open')
+    return found.map((candidate) => {
+      const work = own.find((o) => o.item === candidate.native)
+      return work === undefined ? candidate : { ...candidate, inFlight: work.inFlight }
+    })
+  }
+
+  private async issues(source: Source): Promise<Candidate[]> {
     const q = `repo:${source.repo} ${source.query}`.trim()
     const out: Candidate[] = []
     let after: string | undefined
@@ -609,7 +744,7 @@ export class GitHubTracker implements Tracker {
    * followed by more of a path, since a link to message 3 is the start of a link to message 30.
    */
   async findLinking(repo: string, url: string): Promise<string | undefined> {
-    const found = await this.search({ tracker: this.name, repo, query: `is:issue in:body "${url}"` })
+    const found = await this.issues({ tracker: this.name, repo, query: `is:issue in:body "${url}"` })
     const whole = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`)
     return found.find((c) => whole.test(c.body))?.url
   }
@@ -625,6 +760,10 @@ export class GitHubTracker implements Tracker {
 
   linkage(candidate: Candidate): string {
     return `Closes #${candidate.native}`
+  }
+
+  reference(candidate: Candidate): string {
+    return `Answers #${candidate.native}`
   }
 }
 

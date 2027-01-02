@@ -183,6 +183,7 @@ function fakeTracker(opts: { releaseLeavesHolder?: boolean } = {}) {
       return opts.releaseLeavesHolder !== true
     },
     linkage: () => 'Closes #7',
+    reference: () => 'Answers #7',
   }
   return { t, released, reported }
 }

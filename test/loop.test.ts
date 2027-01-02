@@ -82,6 +82,7 @@ function deps(opts: {
       return opts.releaseLeavesHolder !== true
     },
     linkage: () => 'Closes #7',
+    reference: () => 'Answers #7',
   }
   const produced: ArtifactRequest[] = []
   const asked: CatchUpRequest[] = []

@@ -155,6 +155,7 @@ function world(items: number[]) {
     },
     release: async (c) => { released.push(c.id); labelled.delete(Number(c.native)); return true },
     linkage: () => 'Closes #1',
+    reference: () => 'Answers #1',
   }
   const codeHost: CodeHost = {
     name: 'github',

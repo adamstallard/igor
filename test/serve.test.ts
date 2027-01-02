@@ -97,6 +97,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     report: async () => {},
     release: async () => true,
     linkage: () => 'Closes #1',
+    reference: () => 'Answers #1',
   }
   const caughtUp: CatchUpRequest[] = []
   const answers = [...(opts.caughtUp ?? [])]
