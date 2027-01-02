@@ -68,6 +68,9 @@ export type HandoffReason =
        */
       next?: 'retry' | 'published'
     }
+  // The run was ended by a condition on the Igor's role or seat, given by its key, or because the
+  // execution log could not be read to tell whether there is one. The item caused neither.
+  | { kind: 'stopped'; by: { condition: string } | 'unread' }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
   | { kind: 'nothing-to-do'; detail: string }
 
@@ -149,7 +152,9 @@ export function stepsFrom(
     done.push(
       result.caughtUp === true
         ? `brought ${result.artifact.ref} up to date`
-        : `opened ${result.artifact.ref} as a draft`,
+        : result.artifact.kind === 'branch'
+          ? `pushed the branch \`${result.artifact.ref}\`, with no pull request`
+          : `opened ${result.artifact.ref} as a draft`,
     )
   }
 
@@ -174,7 +179,7 @@ export function stepsFrom(
       // holding one: they publish and then discover the resolution did not take.
       remaining.push(
         result.artifact !== undefined
-          ? `what was published is on ${result.artifact.ref}; the rest needs a person`
+          ? `what was published is on ${result.artifact.ref}; the rest ${result.stopped === true ? 'is still to do' : 'needs a person'}`
           : result.changed.length > 0
             ? 'the changes were made but never published, so they are gone with the working copy'
             : 'all of it — nothing usable was produced',
@@ -289,12 +294,26 @@ export function noCapacity(
   )
 }
 
+/** Why the run ended, for a reader who may never have heard of a condition. */
+const stopCause = (by: { condition: string } | 'unread'): string =>
+  by === 'unread'
+    ? 'it could not read its own record of runs, so it could not tell whether it may still publish. ' +
+      'Nothing about this item caused that'
+    : `it was stopped partway through, because its runs keep failing on \`${by.condition}\`. ` +
+      'Nothing about this item caused that'
+
 export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
   const reason = handoff.reason
   const directed = handoff.directed === true
   // A directed item's hand-over is the label a person added, and the release that follows this
   // handoff removes it, so nothing brings the item back but the person: every tail says so.
   const relabel = relabelSentence(role).replace(/\.$/, '')
+  const stands = directed
+    ? // Handing the item over again while the pull request is open changes nothing: a
+      // hand-over waits for work in flight to close.
+      `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
+      `label again to have it try again`
+    : 'What it published stands, and is caught up there if it stops merging'
   const tail =
     reason.kind !== 'failure'
       ? undefined
@@ -303,12 +322,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           `${reason.cures.length === 1 ? 'is' : 'are'} what would change it` +
           (directed ? `. ${relabel}` : ' — so it comes back to this rather than waiting for a reply')
         : reason.next === 'published'
-          ? directed
-            ? // Handing the item over again while the pull request is open changes nothing: a
-              // hand-over waits for work in flight to close.
-              `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
-              `label again to have it try again`
-            : 'What it published stands, and is caught up there if it stops merging'
+          ? stands
           : directed
             ? relabel
             : reason.next === 'retry'
@@ -317,6 +331,14 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const why =
     reason.kind === 'budget'
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
+      : reason.kind === 'stopped'
+        ? `${stopCause(reason.by)}. ${
+            handoff.artifact?.kind === 'pull-request'
+              ? stands
+              : directed
+                ? relabel
+                : 'It comes back to this without a reply'
+          }`
       : reason.kind === 'nothing-to-do'
         ? directed
           ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`

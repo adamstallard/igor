@@ -108,7 +108,6 @@ role-config: An unreadable key on a role is named
 role-config: Credentials come only from the environment
 role-config: Declarative constraints evaluated
 role-config: Declared commands bound what the worker may run
-role-config: Default applied when unset
 role-config: Dry run reports decisions without acting
 role-config: Dry run surfaces a mis-scoped lane
 role-config: Effective config reported with provenance
@@ -208,14 +207,10 @@ seat-budget: The record decides exhaustion where no reading can
 seat-budget: The reset time reaches the handoff
 seat-budget: The role is still back on its earliest seat
 seat-budget: Unused capacity is available to another role
-stuck-conditions: A changed discriminator clears without a probe
-stuck-conditions: A condition still present backs off further
 stuck-conditions: A configured severity is refused
 stuck-conditions: A cure key that does not identify what is stuck carries a discriminator
-stuck-conditions: A cured condition clears itself
 stuck-conditions: A failure that is not a credential refusal never counts
 stuck-conditions: A first occurrence is not a condition
-stuck-conditions: A probe is taken once
 stuck-conditions: A recurring condition stops the scope
 stuck-conditions: A refused App credential stops at once
 stuck-conditions: A refused credential is named where it is refused
@@ -224,14 +219,9 @@ stuck-conditions: A seat's own reading does not overrule the condition
 stuck-conditions: A seat-scoped condition stops every role on that seat
 stuck-conditions: A stopped seat reads as stopped on its credential
 stuck-conditions: Defaults are marked as unfitted
-stuck-conditions: One cure met by several Igors is one condition
-stuck-conditions: One item, not a resumption
 stuck-conditions: The condition can be inspected without being cleared
-stuck-conditions: The count survives the process
-stuck-conditions: The probe is not the item that tripped it
 stuck-conditions: The published record discloses no credential
 stuck-conditions: The record says which kind of idle this is
-stuck-conditions: The same credential still clears by probe
 stuck-conditions: The stop names its cure
 stuck-conditions: Two conditions with different consequences back off the same way
 surface-adapter: A clone acts as the App and keeps nothing
@@ -382,8 +372,6 @@ work-claiming: Another holder in a list
 work-claiming: Another surface directs without claiming
 work-claiming: Anyone can stop an Igor
 work-claiming: App claims by label and comment
-work-claiming: Claim confirmed
-work-claiming: Claim lost to an earlier writer
 work-claiming: Claim precedes work
 work-claiming: Claim visible in the native field
 work-claiming: Claims on one tracker
@@ -405,8 +393,6 @@ work-claiming: Item handed to this Igor, on Linear
 work-claiming: Item labelled for another Igor, on GitHub
 work-claiming: Labelled by a person
 work-claiming: Later write holds a single-valued field
-work-claiming: Losing Igor leaves a single-valued field alone
-work-claiming: Losing Igor removes itself from a list
 work-claiming: Lost record of handled messages
 work-claiming: No dependence on conditional writes
 work-claiming: No second verb exists
@@ -415,7 +401,6 @@ work-claiming: One run ending that way does not stop the cycle
 work-claiming: Person labels a second Igor
 work-claiming: Person removes the holding Igor's label
 work-claiming: Rule not overridable
-work-claiming: Settle interval configurable
 work-claiming: Stop cannot be disabled
 work-claiming: Stop is recorded
 work-claiming: The Igor's own removal is its release
