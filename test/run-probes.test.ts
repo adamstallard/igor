@@ -6,7 +6,7 @@ const fake = vi.hoisted(() => ({ did: [] as string[], opened: [] as string[], ca
 const returnAfterRefusal = async () => undefined
 const item = (n: number) => ({ id: `github:o/r#${n}`, native: `${n}`, repo: 'o/r', title: 't', labels: [], assignees: [], holders: [] })
 
-vi.mock('../src/config.js', async (a) => ({ ...(await a<object>()), loadConfig: () => ({ destination: '.' }) }))
+vi.mock('../src/config.js', async (a) => ({ ...(await a<object>()), loadConfig: () => ({ destination: '.', budget: { seats: [], faults: [] } }) }))
 vi.mock('../src/role.js', async (a) => ({
   ...(await a<object>()),
   loadRole: () => ({ role: { name: 'web', sources: [{ tracker: 'github', repo: 'o/r', query: '' }], lane: {} } }),
@@ -88,11 +88,12 @@ async function igor(command: 'run' | 'serve', ...flags: string[]): Promise<strin
   return fake.did
 }
 beforeEach(() => {
+  vi.stubEnv('IGOR_RUN_TOKEN', 'run-token')
   Object.assign(fake, { did: [], opened: [], catchUps: [], claims: [1, 2, 3], stopped: false, handoff: '', askedReturn: [], stale: false })
 })
 
-// A run not given `returnAfterRefusal` still works, but if it is refused while its seat's week is past
-// its line, its handoff states the session's reset, which is too early.
+// A run not given `returnAfterRefusal` still works. But if it is refused while the seat's week is past
+// its reserve line, its handoff states the session's reset, though the week keeps the seat shut for longer.
 it("gives every run the means to ask the gate when a refused run's seat returns", async () => {
   Object.assign(fake, { claims: [1], catchUps: [2] })
   await run()

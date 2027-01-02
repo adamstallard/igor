@@ -5,18 +5,21 @@ import type { Gate } from './budget.js'
 import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
 import {
-  budgetGate, chooseSeat, credentialCure, credentialFingerprint, EXECUTIONS_PATH, fingerprintToken, loadLog, poolFor, readAllSeats, resolveToken,
-  runsOf, seatCredential, spendOf, type SeatUsage,
+  credentialCure, EXECUTIONS_PATH, fingerprintToken, loadLog, readAllSeats, seatCredential, seatsServing, WORKER_USERS,
+  type SpendRecord,
 } from './budget.js'
 import {
-  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, describeCondition, roleConditions, scopeOf, stops,
-  type Condition,
+  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, decryptKey, describeCondition, dueAnItem,
+  fileUnusable, roleConditions, scopeOf, stops,
+  type Circumstances, type Condition,
 } from './conditions.js'
-import { boundsForSeats, loadObservations } from './capacity.js'
+import { loadObservations } from './capacity.js'
+import { evaluate, notRead, seatProbes, type Evaluation } from './evaluate.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution, resetToCome, runObservations } from './execute.js'
 import type { SeatReturn } from './loop.js'
-import { claudeProbe, nextTests, PROBE_INTERVAL_MS, probeDecision, probeSeat, stateDir, sweepProbeDirs, type ProbeDeps, type SeatProbeRunner } from './seat-probe.js'
+import { seatReader, type SeatReader } from './lore-read.js'
+import { claudeProbe, PROBE_INTERVAL_MS, probeDecision, probeSeat, stateDir, sweepProbeDirs, type ProbeDeps, type SeatProbeRunner } from './seat-probe.js'
 import { NO_PROBE, prober, SYSTEM_CLOCK, type Clock, type RunWatch, type Taken } from './probe.js'
 import { appendRecord, clockOffset, readLog } from './state.js'
 import { loadAll } from './store.js'
@@ -36,6 +39,11 @@ import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
  */
 
 export interface Wiring {
+  /**
+   * One lore read: reads the seat files in the lore checkout again, decrypts the lent seats'
+   * tokens, and opens and clears the conditions about them. `wire` makes the first.
+   */
+  loreRead: () => Promise<void>
   /**
    * The seat this role spends next, or why none. Where a condition stops the role, `exhausted()`
    * is true and `condition` names it. Where the item would be a probe, `probes` holds the keys of
@@ -77,12 +85,13 @@ export interface Wiring {
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
-  /** Records a run, unless `returnAfterRefusal` has. */
+  /** Records a run, unless `returnAfterRefusal` has already recorded it. */
   record: (item: Candidate, execution: ExecutionResult, seat?: string) => Promise<void>
   /**
    * Records a run that the provider refused, then says when the gate would next start work on its
-   * seat. Undefined where the gate finds the seat open. Where the configuration declares no such seat,
-   * it is undefined too, and the run is not recorded.
+   * seat. The answer is undefined where the gate finds the seat open. For a seat that no seat file
+   * declares and the gate never chose, nothing is recorded and the answer is undefined: the caller's
+   * own call of `record` still records the run.
    */
   returnAfterRefusal: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
 }
@@ -105,6 +114,12 @@ export async function wire(
   clock: Clock = SYSTEM_CLOCK,
   /** How a seat probe is run and where, injected in tests. */
   probeWith: { run?: SeatProbeRunner; dirs?: ProbeDeps['dirs']; env?: NodeJS.ProcessEnv } = {},
+  /**
+   * Whether each worker runs as a user of its own, who cannot read the seat key. Without that, a
+   * lent seat is neither decrypted nor used: a worker could read the key, and every lent token
+   * with it.
+   */
+  workerUsers: boolean = WORKER_USERS,
 ): Promise<Wiring> {
   /**
    * Housekeeping never stops a cycle, so each of these is caught. Not stopping and saying
@@ -150,14 +165,31 @@ export async function wire(
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
     scopeOf(key)?.kind === 'igor' && key === appCredentialKey(role.name) ? appKey : undefined
-  const pool = role.seat === undefined ? config.budget.pools[0] : poolFor(config.budget, role.seat)
+  // `igor run` spends its one seat, and reads no seat file.
+  const reader: SeatReader =
+    config.budget.local === true
+      ? { budget: () => config.budget, read: async () => {}, again: async () => false }
+      : seatReader(
+          config,
+          workerUsers,
+          { rows: () => loadLog(read), append, settings, role: role.name, now: clock.now },
+          out.warn,
+        )
+  await reader.read()
+  /** The lent seats whose files were read again in this cycle, outside a lore read. */
+  const readAgain = new Set<string>()
+  const serving = (): string[] => seatsServing(reader.budget(), role).seats.map((s) => s.id)
   const probes = prober({
     log: { read: () => loadLog(read), append, clockOffset: () => clockOffset(destination) },
     settings,
     role: role.name,
-    seats: pool?.seats ?? [],
+    seats: serving,
+    seatProbeAt: async (rows) => {
+      const observations = await inTime(loadObservations(read).catch(warnOnly('could not read when a seat is next probed')))
+      return observations === undefined ? undefined : seatProbes(reader.budget(), rows, observations, clock.now())
+    },
     credentialOf: async (id) => {
-      const seat = config.budget.seats.find((s) => s.id === id)
+      const seat = reader.budget().seats.find((s) => s.id === id)
       return seat === undefined ? undefined : seatCredential(seat)
     },
     out,
@@ -176,20 +208,23 @@ export async function wire(
   /** The first condition on the role that keeps it from taking an item, and every one now due. */
   const ownStop = (conditions: readonly Condition[]) => {
     const own = roleConditions(conditions, role.name)
-    return { stop: own.find(stops), due: own.filter((c) => c.state === 'due').map((c) => c.key) }
+    return { stop: own.find(stops), due: own.filter(dueAnItem).map((c) => c.key) }
   }
-  /** Bars every probe due in this Igor's scopes while its clock is too far off GitHub's to bid. */
-  const byTheClock = async (conditions: Condition[]): Promise<Condition[]> => {
-    const mine = (c: Condition): boolean =>
-      c.state === 'due' &&
-      (c.scope.kind === 'role' ? c.scope.name === role.name : pool?.seats.includes(c.scope.name) === true)
-    if (!conditions.some(mine) || (await probes.clockIsRight('takes no probe item'))) return conditions
-    return conditions.map((c) => (mine(c) ? { ...c, barred: "this machine's clock is too far off to take its probe" } : c))
+  /**
+   * Whether the clock keeps this Igor from bidding for a probe, as the circumstances to give `look`. They
+   * are empty where the clock is right, and where `look` finds no probe due in this Igor's scopes.
+   */
+  const byTheClock = async (look: (here: Circumstances) => Condition[]): Promise<Circumstances> => {
+    const mine = ({ scope }: Pick<Condition, 'scope'>): boolean =>
+      scope.kind === 'role' ? scope.name === role.name : serving().includes(scope.name)
+    const due = look({}).some((c) => dueAnItem(c) && mine(c))
+    return !due || (await probes.clockIsRight('takes no probe item')) ? {} : { clockOff: mine }
   }
 
   /** Starts a seat probe of every declared seat that is due one and that nothing holds off. */
   const startSeatProbes = async (): Promise<void> => {
-    if (config.budget.seats.length === 0) return
+    const budget = reader.budget()
+    if (budget.local === true || budget.seats.length === 0) return
     const probeEnv = probeWith.env ?? process.env
     const state = stateDir(probeEnv)
     if (!swept) {
@@ -199,32 +234,18 @@ export async function wire(
     await settled()
     // Each seat as the log alone shows it. A probe asks for no live reading: it is due where the
     // log lacks a reading, so the log alone decides.
-    const readings: SeatUsage[] = await Promise.all(
-      config.budget.seats.map(async (seat) => {
-        const named = seat.tokenEnv !== undefined || seat.tokenFile !== undefined || seat.tokenCommand !== undefined
-        const token = named ? await resolveToken(seat, probeEnv).catch(() => undefined) : undefined
-        const fingerprint = token === undefined ? undefined : credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: token })
-        return { seat, unmeasured: true, error: 'not read', ...(fingerprint === undefined ? {} : { fingerprint }) }
-      }),
-    )
+    const readings = notRead(budget.seats, probeEnv)
     const [rows, observations] = await Promise.all([loadLog(read), loadObservations(read)])
     const now = clock.now()
-    const at = new Date(now).toISOString()
-    const conditions = conditionsFrom(rows, settings, now, (key) => {
-      const scope = scopeOf(key)
-      return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
-    })
-    const bounds = boundsForSeats(observations, spendOf(rows), config.budget.seats, at)
+    const seen = evaluate({ budget, readings, rows, observations, settings, now })
+    const conditions = seen.conditions()
     for (const { seat, fingerprint } of readings) {
+      if (fileUnusable(conditions, seat.id)) continue
       // What the gate says of this seat alone, for this process's role.
-      const verdict =
-        pool?.seats.includes(seat.id) === true
-          ? chooseSeat({ id: seat.id, seats: [seat.id] }, readings, runsOf(rows), role, bounds, conditions, at)
-              .considered.find((c) => c.seat === seat.id)?.verdict
-          : undefined
+      const verdict = seen.gate(role, conditions, seat.id).passedOver?.[0]?.verdict
       const subject = {
         seat,
-        // A seat that names no token, or whose token cannot be had, is never probed.
+        // A seat whose token cannot be had is never probed.
         hasToken: fingerprint !== undefined,
         // `unread` too. The gate counts a window as unread once a refusal's row has expired, even
         // though an older `stream` row of that window still stands. Only a probe then reads the seat.
@@ -254,6 +275,62 @@ export async function wire(
     }
   }
 
+  /**
+   * The gate's answer. Where the gate would choose a lent seat if this process held its token, `wants`
+   * names that seat instead, so that the caller reads its file again before it asks once more.
+   */
+  const ask = async (item: string | undefined, only: boolean): Promise<Gate | { wants: string }> => {
+    await settled()
+    const budget = reader.budget()
+    // Seats are read, and their credentials resolved and hashed, before any condition is
+    // judged: a seat stopped on one credential and given another clears at once, and only the hash
+    // of the new one shows that it was given another.
+    const [readings, rows, observations] = await Promise.all([
+      readAllSeats(budget.seats),
+      loadLog(read),
+      loadObservations(read),
+    ])
+    // Nothing later in the cycle says that a seat could not be read. The warning is given even for a
+    // seat that is then judged on the log's readings, which can be older than what its owner has
+    // used since.
+    for (const r of readings) {
+      if (r.error !== undefined) out.warn(`seat "${r.seat.id}": ${r.error}`)
+    }
+    const evidence = { budget, readings, rows, observations, settings, now: clock.now(), appKey: appKeyFor }
+    const seen = evaluate(evidence)
+    const here = await byTheClock(seen.conditions)
+    const conditions = seen.conditions(here)
+    probes.note(conditions)
+    const answer = (told: Circumstances, from: Evaluation = seen): Gate => {
+      const all = from.conditions(told)
+      const { stop, due } = ownStop(all)
+      if (stop !== undefined) {
+        return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
+      }
+      const gate = from.gate(role, all)
+      const keys = [...due, ...(gate.probes ?? [])]
+      // Where the gate chooses no seat the item isn't worked, so there is nothing to bid for.
+      return keys.length === 0 || gate.exhausted() ? gate : { ...gate, probes: keys }
+    }
+    // The seats this process could not decrypt and the log holds no open `:decrypt` condition for. This
+    // process opened one when it failed, so another process has since decrypted the seat and cleared it.
+    const without = readings.filter(
+      ({ seat, fingerprint }) =>
+        seat.encryptedToken !== undefined &&
+        fingerprint === undefined &&
+        !readAgain.has(seat.id) &&
+        !conditions.some((c) => c.key === decryptKey(seat.id)),
+    )
+    if (without.length > 0) {
+      const held = readings.map((r) => (without.includes(r) ? { seat: r.seat, unmeasured: true } : r))
+      const chosen = answer(here, evaluate({ ...evidence, readings: held })).seat
+      if (without.some((r) => r.seat.id === chosen)) return { wants: chosen! }
+    }
+    if (only || item === undefined) return answer(here)
+    const gate = answer({ ...here, item })
+    return gate.exhausted() && !answer(here).exhausted() ? { ...gate, notThisItem: true } : gate
+  }
+
   const recordRun = async (item: Candidate, execution: ExecutionResult, seat?: string): Promise<void> => {
     // The warnings about sandbox denials come before the recording and outside its catch, so that a
     // state branch nobody can write to does not hide them: after a denial, a run can report success and
@@ -270,7 +347,7 @@ export async function wire(
     takenBy.delete(item.id)
     // A refusal envelope that could not be captured is warned about. Few refusals have been captured,
     // and how the provider words the others is still a guess (#57), so somebody may be waiting for this
-    // one, and the next may be a week away.
+    // envelope, and the next may be a week away.
     const written = inTurn(() =>
       recordExecution(
         destination,
@@ -288,10 +365,12 @@ export async function wire(
   }
   /**
    * The recordings that `returnAfterRefusal` started, by run. The caller calls `record` for those runs
-   * too, and it finds the recording here and does not write the run twice.
+   * too, and `record` finds the recording here, so that it does not write the run twice.
    */
   const refusals = new WeakMap<ExecutionResult, Promise<void>>()
-  /** What `work` gives, or undefined if it takes longer than `APPEND_DEADLINE_MS`, because a claimed item waits on it. */
+  /** Every seat the gate has chosen. A run may be refused on one whose file has since been removed or become unusable. */
+  const chosen = new Set<string>()
+  /** What `work` gives, or undefined once `APPEND_DEADLINE_MS` has passed, so that a claimed item is not held up for longer. */
   const inTime = async <T>(work: Promise<T>): Promise<T | undefined> => {
     const over = new AbortController()
     const late = clock.sleep(APPEND_DEADLINE_MS, over.signal).then(() => undefined)
@@ -299,59 +378,29 @@ export async function wire(
   }
 
   return {
+    loreRead: () => reader.read(),
+
     // Named in a pull request only where the store is public. Unknown visibility discloses
     // nothing, which is the side to be wrong on.
     store: { destination, isPublic: config.publicStore === true },
 
     gate: async (item, only = false) => {
-      await settled()
-      // Seats are read, and their credentials resolved and hashed, before any condition is
-      // judged: a seat stopped on one credential and given another clears at once, and only a
-      // resolution taken first can see that.
-      const [readings, rows, observations] = await Promise.all([
-        readAllSeats(config.budget.seats),
-        loadLog(read),
-        loadObservations(read),
-      ])
-      // Each seat without a live reading gets a warning here, whether its token is missing, the read
-      // failed or its credential has no subscription. A seat of the last kind is still judged, on its
-      // recorded observations, so nothing else in the cycle would say that it has no live reading.
-      for (const r of readings) {
-        if (r.error !== undefined) out.warn(`seat "${r.seat.id}": ${r.error}`)
-      }
-      const now = clock.now()
-      const conditions = await byTheClock(
-        conditionsFrom(rows, settings, now, (key) => {
-          const scope = scopeOf(key)
-          if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
-          return appKeyFor(key)
-        }),
-      )
-      probes.note(conditions)
-      const spend = runsOf(rows)
-      const bounds = boundsForSeats(observations, spendOf(rows), config.budget.seats, new Date(now).toISOString())
-      const answer = (all: readonly Condition[]): Gate => {
-        const { stop, due } = ownStop(all)
-        if (stop !== undefined) {
-          return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
+      for (;;) {
+        const answer = await ask(item, only)
+        if (!('wants' in answer)) {
+          if (answer.seat !== undefined) chosen.add(answer.seat)
+          return answer
         }
-        const tests = nextTests(all, config.budget.seats, observations, rows, now)
-        const gate = budgetGate(config.budget, role, readings, spend, bounds, new Date(now).toISOString(), tests)
-        const keys = [...due, ...(gate.probes ?? [])]
-        // With no budget left the item isn't worked, so there is nothing to bid for.
-        return keys.length === 0 || gate.exhausted() ? gate : { ...gate, probes: keys }
+        readAgain.add(answer.wants)
+        await reader.again(answer.wants)
       }
-      const inWork = (c: Condition): boolean => !only && c.state === 'due' && item !== undefined && c.probe?.item === item
-      if (!conditions.some(inWork)) return answer(conditions)
-      const barred = 'this item was in work when it opened, so it is the probe only where a cycle finds no other to take'
-      const gate = answer(conditions.map((c) => (inWork(c) ? { ...c, barred } : c)))
-      return gate.exhausted() && !answer(conditions).exhausted() ? { ...gate, notThisItem: true } : gate
     },
 
     stopped: async () => {
       await settled()
       const rows = await loadLog(read)
-      return ownStop(await byTheClock(conditionsFrom(rows, settings, clock.now(), appKeyFor))).stop
+      const look = (here: Circumstances) => conditionsFrom(rows, settings, clock.now(), appKeyFor, here)
+      return ownStop(look(await byTheClock(look))).stop
     },
 
     take: async (keys, item, only) => {
@@ -370,7 +419,10 @@ export async function wire(
 
     watchFor: (item, seat) => probes.watch(() => takenBy.get(item) ?? [], seat),
 
-    tend: probes.tend,
+    tend: () => {
+      readAgain.clear()
+      return probes.tend()
+    },
     settleProbes: probes.settle,
 
     probeSeats: () => startSeatProbes().catch(warnOnly('could not choose the seats to probe')),
@@ -426,34 +478,42 @@ export async function wire(
     record: (item, execution, seat) => refusals.get(execution) ?? recordRun(item, execution, seat),
 
     returnAfterRefusal: async (item, execution, seat) => {
-      const declared = config.budget.seats.find((s) => s.id === seat)
-      if (declared === undefined) return undefined
+      if (!reader.budget().seats.some((s) => s.id === seat) && !chosen.has(seat)) return undefined
+      const probed = takenBy.get(item.id) ?? []
       const recording = recordRun(item, execution, seat)
       refusals.set(execution, recording)
       await inTime(recording)
-      const logged = await inTime(loadObservations(read).catch(warnOnly(`could not read when seat "${seat}" returns`)))
-      const at = new Date(clock.now()).toISOString()
-      // The run's own rows are added to the log's, because any of the run's writes may have failed. Rows
-      // that did land are then there twice. That changes nothing, because a window is judged on its
-      // newest row alone.
-      const bounds = boundsForSeats([...(logged ?? []), ...runObservations(execution, seat, at)], [], [declared], at)
-      // The question is when this seat's windows open, so the gate is given this seat alone. It is not
-      // given the role's `budget_share`, which limits what the role spends and never shuts a window. It
-      // is told that the seat has no live reading, so it judges the seat on the rows in `bounds`.
-      const gate = budgetGate(
-        { ...config.budget, seats: [declared], pools: [{ id: declared.id, seats: [declared.id] }] },
-        { name: role.name, ...(role.reserve === undefined ? {} : { reserve: role.reserve }) },
-        [{ seat: declared, unmeasured: true, error: 'not read' }],
-        [],
-        bounds,
-        at,
-      )
+      // Each log is read on its own, so that one that cannot be read does not hide what the other says.
+      const [observations = [], rows = []] = await Promise.all([
+        inTime(loadObservations(read).catch(warnOnly(`could not read when seat "${seat}" returns`))),
+        inTime(loadLog(read).catch(warnOnly(`could not read the conditions on seat "${seat}"`))),
+      ])
+      const now = clock.now()
+      const budget = reader.budget()
+      // The run's own rows are added to the log's, because one or more of the run's writes may have failed. Rows
+      // that did land are then there twice. That changes nothing. A window is judged on its newest
+      // row alone, and a probe on the first run row that names it. The gate uses no run's cost here.
+      const at = new Date(now).toISOString()
+      const ran: SpendRecord = {
+        at, role: role.name, seat, costUsd: execution.costUsd ?? 0, probes: probed, ...(execution.unanswered === true ? { unanswered: true } : {}),
+      }
+      const seen = evaluate({
+        budget, readings: notRead(budget.seats), rows: [...rows, ran],
+        observations: [...observations, ...runObservations(execution, seat, at)], settings, now,
+      })
+      const conditions = seen.conditions({ showedGone: probed })
+      // The question is when this seat can take work, so the gate is asked about this seat alone, and not
+      // given the role's `budget_share`, which limits what the role spends and never shuts a seat. A seat
+      // that a condition stops gets no hour. Nor does one whose file is unusable, gone, or no longer
+      // lists the role, or whose token cannot be decrypted: it waits for a person, not for an hour.
+      const gate = seen.gate({ name: role.name, ...(role.reserve === undefined ? {} : { reserve: role.reserve }) }, conditions, seat)
       if (!gate.exhausted()) return undefined
-      // A row in the capacity log holds a reset as the provider gave it, however far away. An hour that
-      // no window lasts until is not stated, and the return is then not known.
-      const resetAt = resetToCome(gate.resetAt, Date.parse(at))
-      if (resetAt === undefined) return {}
-      return { resetAt, ...(gate.resetApproximate === true ? { resetApproximate: true } : {}) }
+      // A row in the capacity log holds a reset as the provider gave it, however far away. One further
+      // away than any window lasts is not stated, and the handoff says that the return is not known.
+      const resetAt = resetToCome(gate.resetAt, now)
+      const stopped = gate.open === undefined ? {} : { open: gate.open }
+      if (resetAt === undefined) return stopped
+      return { resetAt, ...(gate.resetApproximate === true ? { resetApproximate: true } : {}), ...stopped }
     },
   }
 }

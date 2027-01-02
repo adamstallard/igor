@@ -3,6 +3,7 @@ import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
 import type { SeatVerdict } from './budget.js'
+import { describeCondition, type Condition } from './conditions.js'
 import { carried } from './worktree.js'
 
 /**
@@ -23,7 +24,7 @@ import { carried } from './worktree.js'
  */
 
 /**
- * Budget or failure. There is deliberately no "busy" — an Igor with capacity does not defer on
+ * Budget, condition or failure. There is deliberately no "busy" — an Igor with capacity does not defer on
  * the grounds of having a lot on, and leaving the variant out is a cheaper guarantee than a
  * rule saying so.
  */
@@ -37,7 +38,7 @@ export type HandoffReason =
       resetApproximate?: boolean
       /**
        * Which of the ways to have no seat this is. Only `spent` and `share` are a budget that
-       * ran out; the rest are a pool that could not be used, and saying "the budget is used up"
+       * ran out; the rest are seats that could not be used, and saying "the budget is used up"
        * about one of those sends its reader to look at spend when the fix is a credential or a
        * reading — #49.
        *
@@ -46,11 +47,17 @@ export type HandoffReason =
        * for a fault they had no part in.
        */
       blocked?: SeatVerdict
-      /** Every seat the pool passed over, with its verdict, so the sentence can be true of each
-       *  rather than of whichever one won the summary. Verdict words only, never a seat's error
+      /** Every seat passed over, with its verdict, so the sentence can be true of each
+       *  and not only of the seat whose verdict `blocked` gives. Verdict words only, never a seat's error
        *  text: a handoff is posted where anyone can read it. */
       passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+      /** The open conditions on the role's seats. No return time is given for a seat under one. */
+      open?: readonly Condition[]
     }
+  // No seat could be used because of open conditions, and no reading held one back. Capacity does
+  // not return on a clock here, so it names what would cure each and no time. Like a budget
+  // handoff, nothing about the item caused it.
+  | { kind: 'condition'; open: readonly Condition[] }
   // Every configuration of the Igor's own the run proved wrong, and often more than one: a
   // run can be refused an action and have been denied a command, and both have to be fixed.
   // Nothing suppresses an item handed back carrying any, so a sentence promising no retry
@@ -198,36 +205,37 @@ export function suggest(role: Role, candidate: Candidate, identity: string): str
 }
 
 /**
- * What to say of a pool whose verdict is neither `spent` nor `holding`: no seat could be used,
- * and no seat in it comes back on a clock. `poolVerdict` gives a pool one of those two verdicts
- * wherever any seat in it has one, so no seat here is spent or holding back.
+ * The sentence that says why no seat could be used, where the gate's verdict on a role's seats is
+ * neither `spent` nor `holding`. It returns `undefined` for those two, which the caller words with
+ * the hour a seat is back, and where there is no verdict. The gate gives one of the two wherever any
+ * seat has it.
  *
- * `undefined` for a pool that is `spent` or `holding`. The caller words those, and says when a
- * seat is back. Every other verdict names a different thing to go and look at: configuration
- * for `credential`, a reading nobody has taken for `unread`, a credential to replace for
- * `rejected`. Saying "the budget is used up" about any of them is false.
+ * Each verdict names a different thing to look at, such as a credential to replace for `rejected`.
+ * None of them means that the seat's usage window ran out, so no sentence says that it did.
  *
- * No hour is offered, because a reader would take any hour here for the time capacity returns,
- * and none of these verdicts is that. A `rejected` seat does get one item on a clock, but that
- * item is a probe of the credential, not capacity returning.
+ * `back` says when a seat is back. Of these verdicts, the gate knows that hour only for `share`, so
+ * only a sentence about a seat with that verdict gives it. For `rejected`
+ * the sentence says that one item is let through after a cooldown. That item only tests the
+ * credential, and does not mean that the seat is usable then.
  */
 function unspendable(
   blocked: SeatVerdict | undefined,
   passedOver: readonly { seat: string; verdict: SeatVerdict }[] = [],
+  back?: string,
 ): string | undefined {
   if (blocked === undefined || blocked === 'spent' || blocked === 'holding') return undefined
   const named = passedOver.length === 0 ? '' : ` (${passedOver.map((p) => p.seat).join(', ')})`
 
-  // A pool where the seats failed differently gets one clause each. The focused sentences below
-  // quantify over the whole pool — "no seat's usage could be read" — and saying that of a pool
-  // holding one seat that was read perfectly well is the same false report, one verdict over.
+  // Seats that failed differently get one clause each. The focused sentences below are about every
+  // seat — "no seat's usage could be read" — so they are false where one seat was read perfectly
+  // well.
   if (!passedOver.every((p) => p.verdict === blocked)) {
-    return `no seat in the pool could be used — ${passedOver.map(clauseFor).join('; ')}`
+    return `none of the role's seats could be used — ${passedOver.map(clauseFor).join('; ')}. ${back === undefined ? 'When one returns is not known' : `One is ${back}`}`
   }
 
   switch (blocked) {
     case 'credential':
-      return `no seat's usage could be read${named}, so nothing was spent and nothing says the budget is`
+      return `no seat's usage could be read${named}, so nothing was spent, nothing says the budget is, and when one returns is not known`
     case 'rejected':
       return (
         `the provider refused the credential on every seat this role draws on${named}, so they are ` +
@@ -242,9 +250,13 @@ function unspendable(
         'it, and when that will be is not known'
       )
     case 'absent':
-      return `the seats this role draws on are not declared${named}`
+      return `no seat serves this role${named}`
+    case 'decrypt':
+      return `this Igor holds no token for the seats this role draws on${named}, because it could not decrypt them, and when one returns is not known`
+    case 'file':
+      return `the files of the seats this role draws on are malformed${named}, and when one returns is not known`
     case 'share':
-      return `this role is at its own share of every seat it could draw on${named}, which no hour clears`
+      return `this role is at its own share of every seat it could draw on${named}, ${back ?? 'and when it may start work again is not known'}`
     default:
       return undefined
   }
@@ -267,6 +279,10 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
       return `${seat} is at this role's share`
     case 'absent':
       return `${seat} is not declared`
+    case 'decrypt':
+      return `${seat}'s token could not be decrypted`
+    case 'file':
+      return `${seat}'s file is malformed`
     default:
       return seat
   }
@@ -277,8 +293,8 @@ function clauseFor({ seat, verdict }: { seat: string; verdict: SeatVerdict }): s
  *
  * One sentence for both places the Igor says it — the handoff on an item it claimed, and the
  * cycle report where it claimed nothing — so the two cannot come to describe the same gate
- * differently. Where every seat was passed over for one reason, the sentence is about the pool,
- * and names `reason.seat` where the gate gave one. Where the reasons differ, each seat is named
+ * differently. Where every seat was passed over for one reason, the sentence is about them
+ * all, and names `reason.seat` where the gate gave one. Where the reasons differ, each seat is named
  * with its own reason.
  */
 export function noCapacity(
@@ -288,21 +304,42 @@ export function noCapacity(
     passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
     resetAt?: string
     resetApproximate?: boolean
+    open?: readonly Condition[]
+    heldByConditions?: true
   },
   now: number = Date.now(),
 ): string {
-  const stuck = unspendable(reason.blocked, reason.passedOver)
-  if (stuck !== undefined) return stuck
+  const open = reason.open ?? []
+  if (reason.heldByConditions === true) return underConditions(open)
+  const said = capacitySentence(reason, now)
+  return open.length === 0 ? said : `${said}. On this role's seats, ${open.map(describeCondition).join('; and ')}`
+}
+
+/** That conditions keep every seat out, with each one's cure. It gives no time, because none of them ends on a clock. */
+const underConditions = (open: readonly Condition[]): string =>
+  `no seat can be used while ${open.length === 1 ? 'a condition is' : 'conditions are'} open: ${open.map(describeCondition).join('; and ')}`
+
+function capacitySentence(
+  reason: {
+    seat?: string
+    blocked?: SeatVerdict
+    passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+    resetAt?: string
+    resetApproximate?: boolean
+  },
+  now: number,
+): string {
   const back = reason.resetAt
     ? `back ${reason.resetApproximate === true ? 'around' : 'at'} ${clock(reason.resetAt)}${until(reason.resetAt, now)}`
     : undefined
-  // A pool whose seats were passed over for different reasons gets one clause for each seat, as
-  // `unspendable` gives one. "The budget is used up" said of a pool with a seat that is only
-  // holding back, or that nothing has read, is false of that seat.
+  const stuck = unspendable(reason.blocked, reason.passedOver, back)
+  if (stuck !== undefined) return stuck
+  // Seats passed over for different reasons get one clause each, as `unspendable` gives one. "The
+  // budget is used up" is false of a seat that is only holding back, or that nothing has read.
   const passedOver = reason.passedOver ?? []
   if (!passedOver.every((p) => p.verdict === reason.blocked)) {
     return (
-      `no seat in the pool can take work — ${passedOver.map(clauseFor).join('; ')}` +
+      `none of the role's seats can take work — ${passedOver.map(clauseFor).join('; ')}` +
       // The hour is the earliest return any seat has on a clock. A seat named above may have no
       // known return, so the sentence says only that one seat is back then, and does not say
       // which seat is back first.
@@ -353,6 +390,8 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const why =
     reason.kind === 'budget'
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
+      : reason.kind === 'condition'
+        ? `${underConditions(reason.open)}. Nothing about this item caused that${directed ? `. ${relabel}` : ''}`
       : reason.kind === 'stopped'
         ? `${stopCause(reason.by)}. ${
             handoff.artifact?.kind === 'pull-request'

@@ -211,7 +211,7 @@ describe('a budget handoff says when capacity returns', () => {
   })
 
   it('admits when the reset time is unknown rather than inventing one', () => {
-    // The cap is unpublished; guessing a time would be worse than saying so.
+    // The cap is unpublished; guessing a time would be worse than saying it is not known.
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget' }, done: [], remaining: [], suggested: [],
     }, NOW)
@@ -230,11 +230,11 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).toContain("no seat's usage could be read")
     expect(text).toContain('igor-1, adam')
     expect(text).not.toContain('is used up')
-    expect(text).not.toMatch(/not known/)
+    expect(text).toContain('when one returns is not known')
   })
 
   // @scenario graceful-handoff: A role whose seats nothing has read
-  it('names a pool nothing has read as unread rather than as spent', () => {
+  it('names seats nothing has read as unread rather than as spent', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', blocked: 'unread', passedOver: [{ seat: 'adam', verdict: 'unread' }] },
       done: [], remaining: [], suggested: [],
@@ -245,7 +245,7 @@ describe('a budget handoff says when capacity returns', () => {
     expect(text).not.toContain('is used up')
   })
 
-  it('says a pool its line shut is holding back its reserve, and around when it is back', () => {
+  it('says seats their lines shut are holding back their reserve, and around when one is back', () => {
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'adam', blocked: 'holding', passedOver: [{ seat: 'adam', verdict: 'holding' }],
                 resetAt: '2026-09-13T13:30:00.000Z', resetApproximate: true },
@@ -256,8 +256,8 @@ describe('a budget handoff says when capacity returns', () => {
   })
 
   it('still says used up where a seat really did run out', () => {
-    // The verdict the sentence was always right about, and the reason it is kept: a pool with
-    // one spent seat is a spent pool whatever else is also wrong with it.
+    // Where one seat is spent, `blocked` is `spent` whatever is wrong with the others, and "used up"
+    // is then the right thing to say of the role's budget.
     const text = composeHandoff(role(), candidate(), {
       reason: { kind: 'budget', seat: 'igor-1', resetAt, blocked: 'spent',
                 passedOver: [{ seat: 'igor-1', verdict: 'spent' }] },
@@ -265,6 +265,13 @@ describe('a budget handoff says when capacity returns', () => {
     }, NOW)
     expect(text).toContain('is used up')
     expect(text).toContain('2026-09-13 15:00 UTC')
+  })
+
+  it.each(['share', 'decrypt', 'file'] as const)('says that the return is not known where every seat is passed over as %s', (blocked) => {
+    const text = noCapacity({ blocked, passedOver: [{ seat: 'adam', verdict: blocked }] }, NOW)
+    expect(text).toContain('(adam)')
+    expect(text).toMatch(/is not known$/)
+    expect(text).not.toContain('no hour')
   })
 
   it('stays a budget handoff whichever way there was no seat, so nothing parks the item', () => {
@@ -281,9 +288,9 @@ describe('a budget handoff says when capacity returns', () => {
   it('offers no way to hand an item off for being busy', () => {
     // Checked by the compiler: this assignment fails to typecheck once a handoff reason has a
     // kind that is not listed here, such as one for having many items in progress. Of these
-    // four, only `budget` is about how much the Igor can take on.
-    const kinds: Record<HandoffReason['kind'], true> = { budget: true, failure: true, stopped: true, 'nothing-to-do': true }
-    expect(Object.keys(kinds).sort()).toEqual(['budget', 'failure', 'nothing-to-do', 'stopped'])
+    // five, only `budget` is about how much the Igor can take on.
+    const kinds: Record<HandoffReason['kind'], true> = { budget: true, condition: true, failure: true, stopped: true, 'nothing-to-do': true }
+    expect(Object.keys(kinds).sort()).toEqual(['budget', 'condition', 'failure', 'nothing-to-do', 'stopped'])
     // A handoff for budget leaves the item to be taken again when capacity returns.
     expect(shouldDefer('handed-off', 'budget', [])).toBe(false)
     expect(shouldDefer('handed-off', 'failure', [])).toBe(true)
@@ -506,9 +513,9 @@ describe('the same sentence where nothing was claimed', () => {
     expect(noCapacity({ blocked: 'spent', resetAt, resetApproximate: true }, NOW)).toContain('back around')
   })
 
-  it('sends an unusable pool somewhere other than to look at spend', () => {
+  it('sends a role with no usable seat somewhere other than to look at spend', () => {
     const text = noCapacity({ blocked: 'absent' }, NOW)
-    expect(text).toContain('not declared')
+    expect(text).toContain('no seat serves this role')
     expect(text).not.toContain('is used up')
     expect(text).not.toMatch(/not known/)
   })

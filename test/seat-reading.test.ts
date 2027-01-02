@@ -276,13 +276,12 @@ describe('the events captured on 2027-01-02, either side of a seat\'s weekly res
   const RESET = '2027-01-02T09:00:00.000Z'
   /** The gate's answer at `now` for a seat with this reserve, whose only readings are the rows of one capture. */
   const gate = (file: string, at: string, errored: boolean, reserve: number, now: string) => {
-    const seat: Seat = { id: 'ultra', owner: 'o', reserve, tokenEnv: 'T' }
+    const seat: Seat = { id: 'ultra', owner: 'o', reserve, roles: ['web'], tokenEnv: 'T' }
     const usage: SeatUsage = { seat, error: 'its credential carries no subscription', unmeasured: true }
     const rows = streamObservations(runReading({ event: captured(file), at }, errored)!, 'ultra')
     return {
       rows,
-      ...budgetGate({ seats: [seat], pools: [{ id: 'p', seats: ['ultra'] }] }, { name: 'web', seat: 'pool:p' },
-        [usage], [], boundsForSeats(rows, [], [seat], now), now),
+      ...budgetGate({ seats: [seat], faults: [] }, { name: 'web' }, [usage], [], boundsForSeats(rows, [], [seat], now), now),
     }
   }
 

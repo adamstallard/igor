@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Command } from 'commander'
-import { loadConfig, ConfigError } from './config.js'
+import { configFindings, loadConfig, localConfig, ConfigError, type Config } from './config.js'
 import { initialize, renderInit, InitError, INIT_TARGETS } from './init.js'
 import { uniqueId } from './id.js'
 import { scoreEntry } from './scoring.js'
@@ -25,8 +25,11 @@ import { explainRole, loadRole, rolesFrom, RoleError, runnableRoles, type Role }
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleCandidate, type CycleReport, type ItemRun } from './loop.js'
 import { LastResort, working } from './probe.js'
 import { waitingNotice } from './claiming.js'
+import { addSeat, SeatAddError } from './seat-add.js'
+import { terminalOn } from './terminal.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
+import { printable } from './printable.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
@@ -35,11 +38,14 @@ import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
 import { TriageError } from './triage.js'
 import {
-  BudgetError, budgetGate, loadLog, readAllSeats, roleReserves, renderBudget, renderCredentials, runsOf, spendOf,
+  BudgetError, loadLog, roleReserves, renderBudget, renderCredentials, usableSeats,
 } from './budget.js'
-import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
-import { boundsForSeats, loadObservations } from './capacity.js'
-import { nextTests } from './seat-probe.js'
+import { describeCondition } from './conditions.js'
+import { loadObservations } from './capacity.js'
+import { SeatFileError } from './seat-file.js'
+import { readForAPerson } from './lore-read.js'
+import { RUN_TOKEN } from './seat-token.js'
+import { evaluate } from './evaluate.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
@@ -297,7 +303,7 @@ role
       process.stdout.write(`no roles in ${config.destination}/roles\n`)
       return
     }
-    for (const name of names) process.stdout.write(`${name}\n`)
+    for (const name of names) process.stdout.write(`${printable(name)}\n`)
   })
 
 role
@@ -305,8 +311,9 @@ role
   .description('Show a role’s effective config and which level each value came from')
   .argument('<name>')
   .action((name: string) => {
-    const config = loadConfig(program.opts()['config'])
-    process.stdout.write(`${explainRole(loadRole(config, name))}\n`)
+    const loaded = loadConfig(program.opts()['config'])
+    const config = { ...loaded, budget: usableSeats(loaded.budget) }
+    process.stdout.write(`${explainRole(loadRole(config, name), process.env, config.budget)}\n`)
   })
 
 /**
@@ -343,8 +350,8 @@ function triageSpend(report: CycleReport): string {
 /**
  * What a cycle left untriaged and why, so it cannot be read as a cycle that found nothing.
  *
- * One line per reason, because they answer differently: a held pool is a wait or a fault
- * depending which way it was held, which is why that group gets the fuller sentence; a seat
+ * One line per reason, because they answer differently. Where the gate could use no seat, that is
+ * a wait or a fault depending on why, so that group gets the fuller sentence; a seat
  * whose credential would not read already has a failure line carrying what the provider said;
  * and items past the cycle's cap are simply next in line.
  */
@@ -352,8 +359,8 @@ function untriagedLines(report: CycleReport): string[] {
   const counts = new Map<string, number>()
   for (const u of report.untriaged) counts.set(u.reason, (counts.get(u.reason) ?? 0) + 1)
   return [...counts].map(([reason, n]) => {
-    const why = reason === UNTRIAGED_NO_SEAT && report.heldPool !== undefined
-      ? noCapacity(report.heldPool)
+    const why = reason === UNTRIAGED_NO_SEAT && report.heldSeats !== undefined
+      ? noCapacity(report.heldSeats)
       : reason
     return `${n} left untriaged — ${why}`
   })
@@ -428,8 +435,11 @@ program
     // First, so a contradiction costs no network call and no model call.
     const contradiction = contradictoryRunFlags(opts)
     if (contradiction !== undefined) throw new RoleError(contradiction)
-    const config = loadConfig(program.opts()['config'])
+    const config = localConfig(loadConfig(program.opts()['config']), process.env)
     const role = loadRole(config, name).role
+    process.stdout.write(
+      `igor run spends the token in ${RUN_TOKEN}, as seat "${config.budget.seats[0]!.id}". It draws on no seat under seats/.\n`,
+    )
     const destination = await repoFromCheckout(config.destination)
     const out = {
       say: (line: string) => process.stdout.write(`  ${line}\n`),
@@ -649,7 +659,7 @@ program
       if (passesMark(run)) taken.add(c.candidate.id)
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the
       // handoff kind rather than the prose, which is written for whoever reads the item.
-      if (run.outcome !== 'handed-off' || run.handoff !== 'budget') return false
+      if (run.outcome !== 'handed-off' || (run.handoff !== 'budget' && run.handoff !== 'condition')) return false
       process.stdout.write(`\nstopping this cycle, ${run.reason}\n`)
       return true
     }
@@ -668,7 +678,9 @@ program
   .option('--poll <minutes>', "override the role's poll interval")
   .option('--cycles <n>', 'stop after this many cycles')
   .action(async (name: string, opts) => {
-    const config = loadConfig(program.opts()['config'])
+    const loaded = loadConfig(program.opts()['config'])
+    for (const finding of configFindings(loaded)) process.stderr.write(`! ${finding}\n`)
+    const config = { ...loaded, budget: usableSeats(loaded.budget) }
     const role = loadRole(config, name).role
     const destination = await repoFromCheckout(config.destination)
 
@@ -706,7 +718,7 @@ program
             break
           }
           case 'working':
-            say(`  working ${e.item.native} "${e.item.title.slice(0, 50)}" on ${e.seat ?? '(unenforced)'}`)
+            say(`  working ${e.item.native} "${e.item.title.slice(0, 50)}" on ${e.seat ?? '(no seat)'}`)
             break
           case 'worked': {
             say(`  ${e.run.outcome}: ${e.run.reason}`)
@@ -745,50 +757,54 @@ program
       'when its next probe is due. Reads only: nothing clears a condition on request',
   )
   .action(async (options: { credentials?: boolean }) => {
-    const config = loadConfig(program.opts()['config'])
+    const loaded = loadConfig(program.opts()['config'])
+    const config = { ...loaded, budget: usableSeats(loaded.budget) }
     const repo = await repoFromCheckout(config.destination)
     const [readings, rows, observations] = await Promise.all([
-      readAllSeats(config.budget.seats),
+      readForAPerson(config.budget.seats, config.seatKey),
       loadLog((path) => readLog(repo, path)),
       loadObservations((path) => readLog(repo, path)),
     ])
-    // The same figures the loop gets, so the table and the pool line below cannot disagree —
+    // The same figures the loop gets, so the table and the lines on roles below cannot disagree —
     // and so that a seat nothing can read is reported in the state it is actually in rather
     // than as one broken line.
-    const spend = runsOf(rows)
-    const now = Date.now()
-    const bounds = boundsForSeats(observations, spendOf(rows), config.budget.seats, new Date(now).toISOString())
-    const conditions = nextTests(
-      conditionsFrom(rows, config.conditions, now, (key) => {
-        const scope = scopeOf(key)
-        return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
-      }),
-      config.budget.seats,
-      observations,
-      rows,
-      now,
-    )
+    const seen = evaluate({ budget: config.budget, readings, rows, observations, settings: config.conditions, now: Date.now() })
+    const conditions = seen.conditions()
+    const roles = runnableRoles(config)
     process.stdout.write(
       renderBudget(
-        readings, bounds, observations, conditions, new Date(now).toISOString(), rows,
-        roleReserves(config.budget, runnableRoles(config)),
+        readings, seen.bounds, observations, conditions, seen.at, rows,
+        roleReserves(config.budget, roles),
+        config.budget,
       ),
     )
     if (options.credentials === true) {
-      process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold)}`)
+      process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold, config.budget)}`)
     }
-    for (const pool of config.budget.pools) {
-      const gate = budgetGate(
-        config.budget,
-        { name: '(any role)', seat: `pool:${pool.id}` },
-        readings,
-        spend,
-        bounds,
-        new Date(now).toISOString(),
-        conditions,
-      )
-      process.stdout.write(`\npool ${pool.id}: ${gate.reason}\n`)
+    for (const role of roles) {
+      const gate = seen.gate(role, conditions)
+      // A role's name is its filename, which can hold anything, and the reason repeats the name.
+      const named = printable(role.name)
+      process.stdout.write(`\nrole ${named}: ${gate.reason.replaceAll(role.name, () => named)}\n`)
     }
+  })
+
+const seat = program.command('seat').description('Lend a Claude subscription to the Igors')
+
+seat
+  .command('add')
+  .description('Open a pull request that lends your seat, or, for a seat already lent, replaces its token')
+  .argument('<id>', "the seat's name: lowercase letters, digits and hyphens")
+  .option('--lore <owner/repo>', "the lore repository; inside a clone of it, taken from the clone's remotes")
+  .option('--reserve <r>', 'for a new seat: how much of each usage window Igors try to leave for you, from 0 to 1')
+  .option('--roles <a,b>', 'for a new seat: the roles it serves, separated by commas')
+  // No config is loaded: a lender may hold no clone, and the lore repository is read on GitHub.
+  .action(async (id: string, opts: { lore?: string; reserve?: string; roles?: string }) => {
+    const terminal = terminalOn(process.stdin, process.stdout)
+    const url = await addSeat({ id, ...opts }, { terminal, cwd: process.cwd() })
+    terminal.say(`Opened ${url}\n`)
+    // A pipe that its writer keeps open would otherwise keep this process running.
+    process.stdin.destroy()
   })
 
 // Before anything runs, because stale output looks exactly like current output. Silent in a
@@ -811,7 +827,9 @@ try {
     error instanceof RoleError ||
     error instanceof TriageError ||
     error instanceof BudgetError ||
-    error instanceof ProvenanceInputError
+    error instanceof SeatFileError ||
+    error instanceof ProvenanceInputError ||
+    error instanceof SeatAddError
   ) {
     process.stderr.write(`${error.message}\n`)
     process.exit(1)

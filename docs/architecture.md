@@ -1289,9 +1289,9 @@ relying on the numbers for a seat used from more than one machine.
 
 ### 6.3.2 The worker's environment is written out, not inherited — **built**
 
-The seat the gate chooses is the seat the worker authenticates with: its token source — a
-`token_env`, `token_file`, or `token_command` — reaches the spawn, so the seat that is billed
-and the seat that is drawn down are the same one. Reading usage already worked this way;
+The seat the gate chooses is the seat the worker authenticates with: its token, decrypted from
+`encrypted_token` or read from the variable `token_env` names, reaches the spawn, so the seat that
+is billed and the seat that is drawn down are the same one. Reading usage already worked this way;
 spending did not, and the two agreed only while one seat was declared.
 
 The worker is given a search path, a home directory, the host's proxy and certificate settings,
@@ -1424,7 +1424,7 @@ tends to spend late in a window, the owner raises the reserve.
 
 **One line does both jobs, protecting the owner and pacing the spend.** There is no separate pace
 line to take the lower of, and no dead band. A seat at its line is reported as holding back,
-distinct from a refused seat, an unread seat and an empty queue. A reserve on a dedicated seat
+distinct from a refused seat, an unread seat and an empty queue. A reserve on a seat that only Igors use
 means pacing. Any seat's reserve runs from 0 to 1 inclusive, and defaults to 0.
 
 **A role may set a reserve too, and that is how roles get priority.** A role file may declare its
@@ -1554,39 +1554,29 @@ Two practical notes: several processes on one token may hit per-account concurre
 and all activity appears under one account upstream — so distinguishing which Igor did what
 depends on local logging, not on anything the provider records.
 
-#### 6.5.1 Which seats a role uses, and ceilings — **built; the grouping is being replaced (#148)**
+#### 6.5.1 Which seats a role uses, and ceilings — **built**
 
-Three concepts, no more: a **seat** is capacity, a **pool** (the config key) is an ordered list
-of the seats a role may use, and a role's `budget_share` is a **ceiling** on what it may draw
-from them. #148 replaces the list with a file per seat naming the roles it serves, the seat
-chosen by headroom rather than by order.
+A **seat** is capacity. Its file, `seats/<id>.yaml` in the lore repository, lists the roles it
+serves, and the person whose subscription it is writes that list. A role's `budget_share` is a
+**ceiling** on what it may draw from a seat.
 
-```yaml igor:budget
-seats:
-  - id: fleet-1
-    token_env: IGOR_SEAT_FLEET_1
-    dedicated: true          # nobody works here; reserve defaults to 0
-  - id: fleet-2
-    token_env: IGOR_SEAT_FLEET_2
-    dedicated: true
-  - id: adam
-    owner: adam@example.com
-    token_env: IGOR_SEAT_ADAM
-    reserve: 0.5             # Igor leaves Adam half of what remains of each window (§6.3.4)
-
-pools:
-  - id: engineering
-    seats: [fleet-1, fleet-2, adam]
+```yaml igor:seat
+owner: adamstallard
+reserve: 0.5             # Igor leaves Adam half of what remains of each window (§6.3.4)
+roles: [generalist, frontend]
+encrypted_token: YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB...
 ```
 
-**Order is the whole allocation mechanism today.** An Igor takes the first listed seat with
-headroom, so dedicated capacity drains before anyone's personal allowance is touched. That
-single ordering replaces a separate overflow concept, and it means the common arrangement —
-some dedicated seats, plus whatever the team has spare — is expressed by listing them in that
-order.
+**The seat is chosen by headroom.** Of the seats that list its role and that it can spend now, an Igor takes the one with the most
+headroom, the room between a seat's reading and its line. A seat has two windows, and the one with
+less room counts. A tie goes to the seat whose week resets soonest, since what is left there is lost
+first. A reserve lowers the line, so a seat that only Igors use, with no reserve, goes before an
+equally used one that a person lent. The operator configures no order of seats: a lender would not
+see one in their own seat file, where they set their terms. A lender who wants their seat used last
+raises its reserve.
 
 **`budget_share` is a ceiling, not a reservation, and shares need not sum to one.** Three roles
-may each declare `0.4`. It reads as "this role may never consume more than 40% of the seats it may use",
+may each declare `0.4`. It reads as "this role may never consume more than 40% of any seat it may use",
 not "40% is set aside for it". The reasons are practical:
 
 - Adding a fourth Igor would otherwise mean editing three other roles to make room. Ceilings
@@ -1614,25 +1604,22 @@ ceiling, spend and which seats it drew on.
 
 A role may still name a single seat, for an Igor that must never use a person's capacity.
 
-### 6.6 Distribution: public repository now, npm later — **planned**
+### 6.6 Distribution: a public repository, and npm — **built**
 
-Igor is the tool and nobody forks it; one public repository serves every adopter. That much is
-settled, and it is load-bearing rather than cosmetic: a promotion workflow in someone else's
-lore repository checks Igor out by path, so **Igor's visibility and repository path are now a
-commitment**. Taking it private or renaming it breaks every adopter's promotion.
+Igor is the tool and nobody forks it; one public repository serves every adopter. That is
+load-bearing rather than cosmetic: a promotion workflow in someone else's lore repository checks
+Igor out by path, so **Igor's visibility and repository path are a commitment**. Taking it private
+or renaming it breaks every adopter's promotion.
 
-The current template pins `ref: main`, which means every adopter's CI silently tracks this
-repository's main branch — a breaking change lands in their pipeline without them choosing it.
-Fine with one adopter who wants fixes immediately; a supply-chain hazard with two.
+**Igor's npm package is `igor-agent`**, and its command is `igor`. When a `v*` tag is pushed,
+`.github/workflows/release.yml` publishes that version. npm accepts it because GitHub vouches for
+which workflow is running, so no npm token is stored anywhere. The package's first users are the
+people who lend a seat (§6.5.1), who run `npx igor-agent@<version> seat add` with only Node and `gh`
+installed. Nothing updates itself: a new release reaches somebody only when they name or install it.
 
-**Publishing to npm is the right end state** (the name `igor-lore` is available and already
-matches `package.json`). It is strictly better than checkout-from-public-repo: versioned and
-pinnable so adopters choose when to move, faster in CI with no clone and no `npm ci` against a
-checkout, and independent of the repository continuing to exist under that path.
-
-Timing follows the same rule as branch protection and merge automation: **do it when a second
-adopter appears.** Until then pinning costs the only user the fixes they want, and publishing
-releases of something changing hourly is churn for nobody's benefit.
+The promotion workflow's template does not use npm. It checks out `ref: main` of this repository, so
+every adopter's CI runs whatever is on that branch, and a breaking change reaches their pipeline
+without them choosing it.
 
 ### 6.7 Configuration belongs to the team, not the tool — **built**
 
@@ -1669,8 +1656,9 @@ process per Igor each holding its own credentials.
 - **One shared recognizer.** This is where the local open-weight model (§4.1) runs, and sharing
   is what makes its cost argument work at all — serving one model to a dozen loops is cheap,
   standing one up per Igor is absurd.
-- **One secret store** for seat tokens, on the server, readable by its operator and nobody
-  else (#148).
+- **A lent seat's token is ciphertext in its seat file**, and only the server's private key opens
+  it. The server stores that key, and the tokens of the operator's own seats, readable by the
+  operator and the service user alone.
 - **Surface credentials are installed on the organization** — one GitHub App per role (§6.9),
   not one per process, so every process of a role can share its App.
 
@@ -1873,11 +1861,27 @@ to the blob write) is the larger question behind it.
 
 ### 6.8 Igor is necessarily self-hosted — **constraint**
 
-An Igor runs on a subscription seat token, and a seat token cannot be handed to a third
-party. There is therefore no managed-service version of this in which a vendor runs Igors on
-someone's behalf; every adopter runs their own.
+An Igor runs on Claude subscription seats, and Anthropic does not let an outside vendor run
+Igors for other people on those people's seats. Claude Code's [legal and compliance
+page](https://code.claude.com/docs/en/legal-and-compliance) does not permit third-party
+developers "to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of
+their users", and says that developers "may not collect, store, or intermediate Claude.ai
+credentials or session tokens". The page does let a platform host Claude Code where each user
+signs in with their own subscription, but an Igor runs unattended, on a token the
+subscription's owner handed over. So there is no managed-service version of Igor, and every
+team runs its own.
 
-This is a consequence of the auth model rather than a preference, and it has two effects.
+Whether a team may run Igors on its own server, on seats its members lend, is not settled.
+Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) say: "You may not
+share your Account login information, Anthropic API key, or Account credentials with anyone
+else. You also may not make your Account available to anyone else." Neither those terms nor the
+legal and compliance page speaks of a team's own server. Igor is built on its own reading that
+a lent seat is still its owner's own use. Anthropic has not confirmed that reading, and if it
+is wrong, enforcement would fall on the lender's account, and could reach whoever runs the
+server.
+
+That no vendor runs Igors for others follows from the legal and compliance page and is not a
+preference. It has two effects.
 Standing Igor up must be genuinely easy for someone who did not build it, so deployment
 artifacts should be runnable rather than a prose checklist — a compose file or unit file in
 `deploy/`, with `docs/deployment.md` covering only what cannot be executed, which is
@@ -2018,7 +2022,7 @@ Agreed in principle, not scoped, roughly in dependency order:
 6. SAE-legible conditions (§4.3) — research.
 7. Post-hoc output recognition (§4.4).
 8. Difficulty routing (§6.2).
-9. Publishing to npm, and pinning the promotion workflow to a release (§6.6).
+9. Pinning the promotion workflow to a release (§6.6).
 10. Shared seats and the fleet-level budget policy, with a reserve where a person shares their
     seat (§6.5).
 11. Additional adapters: Discord (#160), then Linear (#161).

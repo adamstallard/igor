@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Config } from '../src/config.js'
+import type { Seat } from '../src/budget.js'
 import type { Role } from '../src/role.js'
 import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import type { ProbeInput, ProbeRun } from '../src/seat-probe.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** The state branch, in memory: both logs, with appends stamped as `appendRecord` stamps them. */
@@ -28,7 +29,7 @@ vi.mock('../src/budget.js', async (actual) => {
         seat,
         unmeasured: true,
         error: 'no live reading',
-        fingerprint: real.credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'the-fleet-token' }),
+        fingerprint: real.fingerprintToken('the-fleet-token'),
       })),
   }
 })
@@ -47,14 +48,8 @@ const HOUR = 60 * MINUTE
 const EXECUTIONS = 'executions.ndjson'
 const CAPACITY = 'capacity.ndjson'
 
-const config = (seats: unknown[] = [{ id: 'fleet', reserve: 0.5, tokenEnv: 'FLEET_TOKEN' }]) =>
-  ({
-    destination: '/nowhere',
-    experts: [],
-    budget: { seats, pools: [{ id: 'eng', seats: ['fleet'] }] },
-    conditions: CONDITION_DEFAULTS,
-  }) as unknown as Config
-const role = { name: 'web', seat: 'pool:eng' } as unknown as Role
+const config = (seats: Pick<Seat, 'id' | 'reserve' | 'roles'>[] = [{ id: 'fleet', reserve: 0.5, roles: ['web'] }]) => seatedConfig(seats)
+const role = { name: 'web' } as unknown as Role
 
 /** The event a probe's stream carries, with the given fraction of the session and of the week used. */
 const event = (session: number, week: number, at: number) => ({
@@ -77,7 +72,7 @@ const event = (session: number, week: number, at: number) => ({
 const OK = { result: 'ok', total_cost_usd: 0.0007, is_error: false }
 
 /** A serve process whose probes return what `answer` gives, on a clock the test moves. */
-async function serving(answer: (input: ProbeInput) => Promise<ProbeRun> | ProbeRun, seats?: unknown[], state = tempDir('igor-state-')) {
+async function serving(answer: (input: ProbeInput) => Promise<ProbeRun> | ProbeRun, seats?: Parameters<typeof config>[0], state = tempDir('igor-state-')) {
   const calls: ProbeInput[] = []
   const warned: string[] = []
   const wiring = await wire(
@@ -93,7 +88,7 @@ async function serving(answer: (input: ProbeInput) => Promise<ProbeRun> | ProbeR
         return answer(input)
       },
       dirs: { make: async () => ({ cwd: '/state/probes/web/c', home: '/state/probes/web/h' }), remove: async () => {}, check: async () => undefined },
-      env: { PATH: '/usr/bin', HOME: '/home/igor', STATE_DIRECTORY: state, FLEET_TOKEN: 'the-fleet-token' },
+      env: { PATH: '/usr/bin', HOME: '/home/igor', STATE_DIRECTORY: state, IGOR_SEAT_FLEET: 'the-fleet-token' },
     },
   )
   /** One serve cycle's probe step, waited to its end. */
@@ -226,11 +221,8 @@ describe('igor serve probes the seats that are due', () => {
     expect(existsSync(stale)).toBe(false)
   })
 
-  it('never probes a seat that names no token, or whose token is not set', async () => {
-    const none = await serving(() => ({}), [{ id: 'fleet', reserve: 0.5 }])
-    await none.cycle()
-    expect(none.calls).toEqual([])
-    const unset = await serving(() => ({}), [{ id: 'fleet', reserve: 0.5, tokenEnv: 'MISSING_TOKEN' }])
+  it('never probes a seat whose token is not set', async () => {
+    const unset = await serving(() => ({}), [{ id: 'spare', reserve: 0.5, roles: ['web'] }])
     await unset.cycle()
     expect(unset.calls).toEqual([])
     expect(probeRows()).toEqual([])
@@ -239,8 +231,8 @@ describe('igor serve probes the seats that are due', () => {
   // @scenario seat-budget: A seat with an open credential condition is probed hourly
   // @scenario stuck-conditions: A seat probe that gets an event clears the condition
   it('probes a seat whose credential condition is open, and an event clears the condition', async () => {
-    const { credentialFingerprint } = await import('../src/budget.js')
-    const hash = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'the-fleet-token' })
+    const { fingerprintToken } = await import('../src/budget.js')
+    const hash = fingerprintToken('the-fleet-token')
     log.rows[EXECUTIONS] = [9, 8, 7].map((m) => ({
       at: new Date(START - m * MINUTE).toISOString(), id: `r${m}`, item: 'o/r#1', role: 'web', seat: 'fleet',
       costUsd: 0, cures: ['seat:fleet:credential'], tokenFingerprint: hash,

@@ -1,10 +1,10 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveRole, loadRole, explainRole, listRoles, runnableRoles, RoleError, DEFAULTS } from '../src/role.js'
-import { budgetGate, poolFor, type OrgBudget } from '../src/budget.js'
-import type { Config } from '../src/config.js'
+import { budgetGate, localBudget, seatsServing, usableSeats, type OrgBudget } from '../src/budget.js'
+import { readSeats, type Config } from '../src/config.js'
 import { tempDir } from './tmp.js'
 
 function store(roles: Record<string, string>): string {
@@ -306,75 +306,240 @@ describe('a finished run releases its claim, whatever the role says', () => {
 
 const BUDGET: OrgBudget = {
   seats: [
-    { id: 'igor-1', dedicated: true, reserve: 0 },
-    { id: 'adam', owner: 'adam@example.com', reserve: 0.5 },
+    { id: 'igor-1', reserve: 0, roles: ['ops', 'all'], tokenEnv: 'IGOR_SEAT_IGOR_1' },
+    { id: 'adam', owner: 'adam', reserve: 0.5, roles: ['fe', 'be', 'all'], tokenEnv: 'IGOR_SEAT_ADAM' },
   ],
-  pools: [{ id: 'eng', seats: ['igor-1', 'adam'] }],
+  faults: [],
 }
+const serves = (...roles: string[]): OrgBudget => ({ seats: [{ id: 'one', reserve: 0, roles, tokenEnv: 'IGOR_SEAT_ONE' }], faults: [] })
 
 function config(dir: string, budget: OrgBudget = BUDGET): Config {
   return { destination: dir, reviewers: [], experts: [], budget, conditions: { threshold: 3, cooldownMs: 900_000, maxCooldownMs: 21_600_000 } }
 }
 
-describe('a seat a role names must be declared', () => {
+describe('a role loads only where a seat can serve it', () => {
+  const plain = 'sources: []\n'
+
   // @scenario seat-budget: Role referencing an undeclared seat rejected
-  it('rejects a seat no organization configuration declares', () => {
+  it('refuses a seat with no seat file, naming the seats there are', () => {
     const dir = store({ org: ORG, fe: 'seat: igor-2\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/role "fe" names seat "igor-2", which is not declared/)
+    expect(() => loadRole(config(dir), 'fe')).toThrow('role "fe" names seat "igor-2", which has no seat file. Seats: adam, igor-1')
   })
 
-  it('says what is declared, so the typo is visible against it', () => {
-    const dir = store({ org: ORG, fe: 'seat: igor-2\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/Declared seats: igor-1, adam; pools: eng/)
+  // @scenario seat-budget: A named seat that does not list the role is refused
+  it('refuses a seat whose file does not list the role, naming the file', () => {
+    const dir = store({ org: ORG, ops: 'seat: adam\n' })
+    expect(() => loadRole(config(dir), 'ops')).toThrow(
+      'role "ops" names seat "adam", and seats/adam.yaml does not list it. The seat\'s holder lists the roles it serves in that file.',
+    )
   })
 
-  it('rejects an undeclared pool the same way', () => {
-    const dir = store({ org: ORG, fe: 'seat: pool:backend\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/names seat "pool:backend", which is not declared/)
+  // @scenario seat-budget: A role no seat serves is refused
+  it('refuses a role no seat file lists, saying how a seat comes to serve one', () => {
+    const dir = store({ org: ORG, docs: plain })
+    const refusal =
+      'role "docs" is served by no seat. A seat serves a role when its file under seats/ lists the role in `roles`. With no lender, ' +
+      'declare one from your own token: docs/deployment.md, "Declaring a seat by hand".'
+    expect(() => loadRole(config(dir), 'docs')).toThrow(refusal)
   })
 
-  it('names the level an inherited seat came from, since that is the file to fix', () => {
-    const dir = store({ org: `${ORG}seat: igor-2\n`, fe: 'sources: []\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/inherited from org/)
+  // @scenario seat-budget: No seat files means no role can spend
+  it('refuses every role where there is no seat file', () => {
+    const dir = store({ org: ORG, fe: plain, be: 'seat: adam\n' })
+    const none = config(dir, readSeats(dir))
+    expect(none.budget.seats).toEqual([])
+    expect(() => loadRole(none, 'fe')).toThrow(/is served by no seat/)
+    expect(() => loadRole(none, 'be')).toThrow('role "be" names seat "adam", which has no seat file. Seats: (none)')
+    expect(runnableRoles(none)).toEqual([])
   })
 
-  it('accepts a declared seat', () => {
+  // @scenario seat-budget: An organization with no lenders declares a seat from its own token
+  it('loads every role that one seat file taking its token from a variable lists', () => {
+    const dir = store({ org: ORG, fe: plain, be: plain })
+    mkdirSync(join(dir, 'seats'))
+    writeFileSync(join(dir, 'seats', 'ours.yaml'), 'roles: [fe, be]\ntoken_env: IGOR_SEAT_OURS\n')
+    expect(runnableRoles(config(dir, readSeats(dir))).map((r) => r.name)).toEqual(['be', 'fe'])
+  })
+
+  // @scenario seat-budget: Taking a role off a seat takes effect on the next load
+  it('stops drawing on a seat once its file no longer lists the role', () => {
+    const dir = store({ org: ORG, fe: plain })
+    mkdirSync(join(dir, 'seats'))
+    const list = (roles: string) => writeFileSync(join(dir, 'seats', 'bob.yaml'), `roles: ${roles}\ntoken_env: IGOR_SEAT_BOB\n`)
+    list('[fe]')
+    expect(seatsServing(readSeats(dir), { name: 'fe' }).seats.map((s) => s.id)).toEqual(['bob'])
+    list('[]')
+    expect(seatsServing(readSeats(dir), { name: 'fe' }).seats).toEqual([])
+    expect(() => loadRole(config(dir, readSeats(dir)), 'fe')).toThrow(/is served by no seat/)
+  })
+
+  // @scenario seat-budget: A role named in no seat file is not refused under `igor run`
+  it('loads a role no seat file lists where the budget is the one seat of igor run', () => {
+    const dir = store({ org: ORG, docs: plain, fe: 'seat: igor-2\n' })
+    const local = config(dir, localBudget({ IGOR_RUN_TOKEN: 'tok' }))
+    expect(loadRole(local, 'docs').role.name).toBe('docs')
+    expect(loadRole(local, 'fe').role.name).toBe('fe')
+  })
+
+  it('loads a role that names a seat with no file beside a file that may be meant for it', () => {
+    const dir = store({ org: ORG, fe: 'seat: bob\n', be: 'seat: bob\n' })
+    mkdirSync(join(dir, 'seats'))
+    writeFileSync(join(dir, 'seats', 'Bob_1.yaml'), 'roles: [fe]\ntoken_env: IGOR_SEAT_BOB\n')
+    writeFileSync(join(dir, 'seats', 'adam.yaml'), 'roles: [be]\ntoken_env: IGOR_SEAT_ADAM\n')
+    expect(loadRole(config(dir, readSeats(dir)), 'fe').role.name).toBe('fe')
+    // `adam` serves this one, so only its `seat` keeps it from a seat.
+    expect(() => loadRole(config(dir, readSeats(dir)), 'be')).toThrow('names seat "bob", which has no seat file. Seats: adam')
+  })
+
+  it('refuses a role whose only seats are lent, where no worker has a user of its own', () => {
+    const dir = store({ org: ORG, fe: plain, be: 'seat: bob\n' })
+    const lent: OrgBudget = { seats: [{ id: 'bob', reserve: 0, roles: ['fe', 'be'], encryptedToken: 'CIPHERTEXT' }], faults: [] }
+    const refusal =
+      'is served by no seat this igor serve can use: its seats are lent, and this version of igor serve has no worker users, so it ' +
+      'decrypts no lent seat. Until you install a version that has them, declare a seat by token_env: docs/deployment.md, "Declaring a seat by hand".'
+    for (const name of ['fe', 'be']) {
+      expect(() => loadRole(config(dir, usableSeats(lent, false)), name)).toThrow(`role "${name}" ${refusal}`)
+      expect(loadRole(config(dir, usableSeats(lent, true)), name).role.name).toBe(name)
+    }
+  })
+
+  it('explains which seats a role draws on, each with its file, and why it does not use another', () => {
+    const dir = store({ org: ORG, fe: plain, docs: plain, ops: 'seat: adam\n' })
+    mkdirSync(join(dir, 'seats'))
+    const seats = {
+      'adam.yaml': 'roles: [fe, ops]\ntoken_env: IGOR_SEAT_ADAM\n',
+      'bob.yaml': 'roles: [fe]\nreserv: 1\n',
+      'Eve_1.yaml': 'roles: [fe]\n',
+    }
+    for (const [file, text] of Object.entries(seats)) writeFileSync(join(dir, 'seats', file), text)
+    const files = readSeats(dir)
+    const budget = usableSeats({
+      ...files, seats: [...files.seats, { id: 'dana', reserve: 0, roles: ['fe'], encryptedToken: 'CIPHERTEXT' }],
+    }, false)
+    const drawn = (name: string) => explainRole(resolveRole(dir, name), {}, budget).split('\n')
+      .filter((l) => /draws on:|seats\//.test(l)).map((l) => l.trim().replace(/ +/g, ' '))
+    expect(drawn('fe')).toEqual([
+      'draws on: adam [seats/adam.yaml]',
+      'dana [seats/dana.yaml] not used: it is lent, and this version of igor serve has no worker users',
+      'bob [seats/bob.yaml] not used: the file is malformed',
+    ])
+    expect(drawn('docs')).toEqual(['draws on: ? [seats/Eve_1.yaml] the file is malformed, and may be meant for this role'])
+    expect(drawn('ops')).toEqual(['draws on: adam [seats/adam.yaml]'])
+    expect(explainRole(resolveRole(dir, 'docs'), {}, { seats: [], faults: [] })).toMatch(/draws on: +\(none\)/)
+  })
+
+  describe('beside a malformed seat file', () => {
+    const load = (seats: Record<string, string>, roles: Record<string, string>, name: string) => {
+      const dir = store({ org: ORG, ...roles })
+      mkdirSync(join(dir, 'seats'))
+      for (const [file, text] of Object.entries(seats)) writeFileSync(join(dir, 'seats', file), text)
+      return loadRole(config(dir, readSeats(dir)), name).role.name
+    }
+
+    it('loads a role the malformed file is known to list', () => {
+      expect(load({ 'bob.yaml': 'roles: [fe]\nreserv: 0.5\n' }, { fe: plain }, 'fe')).toBe('fe')
+      // Its roles are known, so it is not meant for a role it leaves out.
+      expect(() => load({ 'bob.yaml': 'roles: [fe]\nreserv: 0.5\n' }, { fe: plain, be: plain }, 'be')).toThrow(/is served by no seat/)
+    })
+
+    it.each([
+      ['a file that does not parse', { 'bob.yaml': 'roles: [fe\n' }],
+      ['a file that lists the org base', { 'bob.yaml': 'roles: [org]\ntoken_env: IGOR_SEAT_BOB\n' }],
+      ['a badly named file', { 'Bob_1.yaml': 'roles: []\ntoken_env: IGOR_SEAT_BOB_1\n' }],
+    ])('loads a role nothing lists beside %s, which may be meant for it', (_what, seats) => {
+      expect(load(seats, { fe: plain }, 'fe')).toBe('fe')
+    })
+
+    it('loads a role naming the malformed file\'s seat', () => {
+      expect(load({ 'bob.yaml': 'reserv: 0.5\n' }, { fe: 'seat: bob\n' }, 'fe')).toBe('fe')
+    })
+
+    it('refuses a role naming a seat with no file only where a file is known to list the role', () => {
+      const roles = { fe: 'seat: eve\n' }
+      expect(load({ 'bob.yaml': 'reserv: 0.5\n' }, roles, 'fe')).toBe('fe')
+      const listed = { 'bob.yaml': 'reserv: 0.5\n', 'adam.yaml': 'roles: [fe]\ntoken_env: IGOR_SEAT_ADAM\n' }
+      expect(() => load(listed, roles, 'fe')).toThrow(/names seat "eve", which has no seat file/)
+    })
+  })
+
+  describe('beside a seat file that lists a name no role has', () => {
+    const seated = (roles: Record<string, string>, text: string) => {
+      const dir = store({ org: ORG, ...roles })
+      mkdirSync(join(dir, 'seats'))
+      writeFileSync(join(dir, 'seats', 'bob.yaml'), text)
+      return { dir, load: (name: string) => loadRole(config(dir, readSeats(dir)), name).role.name }
+    }
+    const said = 'seats/bob.yaml lists role "frontnd", which has no file under roles/'
+
+    // @scenario seat-budget: A refusal shows the mistyped name that caused it
+    it.each([
+      ['well formed', 'roles: [docs, frontnd]\ntoken_env: IGOR_SEAT_BOB\n'],
+      ['malformed', 'roles: [docs, frontnd]\nreserv: 1\n'],
+    ])('loads the other roles, and names a misspelling where it refuses a role, the file being %s', (_what, text) => {
+      const { load } = seated({ docs: plain, frontend: plain, ops: 'seat: bob\n' }, text)
+      expect(load('docs')).toBe('docs')
+      expect(() => load('frontend')).toThrow(/is served by no seat/)
+      expect(() => load('frontend')).toThrow(said)
+    })
+
+    // @scenario seat-budget: A role that names a seat is shown that seat's unknown names alone
+    it('names it where a role names the seat, and no name from another seat\'s file', () => {
+      const { dir, load } = seated({ ops: 'seat: bob\n' }, 'roles: [opps]\ntoken_env: IGOR_SEAT_BOB\n')
+      writeFileSync(join(dir, 'seats', 'adam.yaml'), 'roles: [docz]\ntoken_env: IGOR_SEAT_ADAM\n')
+      expect(() => load('ops')).toThrow(/seats\/bob\.yaml does not list it.* in that file\. seats\/bob\.yaml lists role "opps", which has no file/)
+      expect(() => load('ops')).not.toThrow(/docz/)
+    })
+
+    it('names one in a lent seat\'s file, which igor serve does not use', () => {
+      const dir = store({ org: ORG, docs: plain })
+      const budget = { seats: [{ id: 'bob', reserve: 0, roles: [], unknownRoles: ['docz'], encryptedToken: 'CIPHERTEXT' }], faults: [] }
+      expect(() => loadRole(config(dir, usableSeats(budget, false)), 'docs')).toThrow(/is served by no seat\..*lists role "docz"/)
+    })
+
+    // @scenario seat-budget: A role whose file comes back is served again
+    it('serves a role again once its deleted file is back', () => {
+      const { dir, load } = seated({ docs: plain, ops: plain }, 'roles: [docs, ops]\ntoken_env: IGOR_SEAT_BOB\n')
+      rmSync(join(dir, 'roles', 'ops.yaml'))
+      expect(readSeats(dir).seats[0]).toMatchObject({ roles: ['docs'], unknownRoles: ['ops'] })
+      writeFileSync(join(dir, 'roles', 'ops.yaml'), plain)
+      expect(load('ops')).toBe('ops')
+      expect(readSeats(dir).seats[0]).not.toHaveProperty('unknownRoles')
+    })
+  })
+
+  it('accepts a named seat that lists the role', () => {
     const dir = store({ org: ORG, fe: 'seat: adam\n' })
     expect(loadRole(config(dir), 'fe').role.seat).toBe('adam')
   })
 
   // @scenario seat-budget: A role reserve with a dedicated seat is valid
-  it('accepts a role that declares a reserve and names a seat nobody works on', () => {
-    const dir = store({ org: ORG, fe: 'seat: bot\nreserve: 0.4\n' })
-    const budget: OrgBudget = { seats: [{ id: 'bot', dedicated: true, reserve: 0 }], pools: [] }
-    expect(loadRole(config(dir, budget), 'fe').role).toMatchObject({ seat: 'bot', reserve: 0.4 })
+  it('accepts a role that declares a reserve and names a seat that declares none', () => {
+    const dir = store({ org: ORG, ops: 'seat: igor-1\nreserve: 0.4\n' })
+    expect(loadRole(config(dir), 'ops').role).toMatchObject({ seat: 'igor-1', reserve: 0.4 })
   })
 
   it('lists for a report every role that loads, and leaves out a file that does not', () => {
     const dir = store({
       org: `${ORG}reserve: 0.2\n`,
-      engineering: 'seat: adam\n',
+      engineering: 'seat: one\n',
       frontend: 'reserve: 0.4\n',
       generalist: 'allow: [comment]\n',
-      broken: 'allow: [comment\nseat: adam',
+      broken: 'allow: [comment\nseat: one',
       lost: 'seat: igor-2\n',
     })
-    const roles = runnableRoles(config(dir))
-    // `org` names no seat, so it does not load as a role. `frontend` and `generalist` name none
-    // either, and `broken` is not YAML. `lost` names a seat nothing declares.
-    expect(roles.map((r) => [r.name, r.reserve])).toEqual([['engineering', 0.2]])
-    // An org base that names a seat is a role an Igor can run as, and is listed.
-    const whole = store({ org: `${ORG}seat: adam\nreserve: 0.2\n`, frontend: 'reserve: 0.4\n' })
-    expect(runnableRoles(config(whole)).map((r) => [r.name, r.reserve])).toEqual([['frontend', 0.4], ['org', 0.2]])
+    const roles = runnableRoles(config(dir, serves('engineering', 'frontend', 'broken', 'lost')))
+    // No seat may list `org`, and none lists `generalist`. `broken` is not YAML. `lost` names a
+    // seat with no file.
+    expect(roles.map((r) => [r.name, r.reserve])).toEqual([['engineering', 0.2], ['frontend', 0.4]])
     expect(runnableRoles(config(tempDir('igor-no-roles-')))).toEqual([])
   })
 
   // @scenario seat-budget: Seat declared and referenced
-  it('bills a role that names a seat to that seat, whose owner the configuration names', () => {
-    const dir = store({ org: ORG, fe: 'seat: adam\n' })
-    const { role } = loadRole(config(dir), 'fe')
+  it('bills a role that names a seat to that seat, whose owner its file names', () => {
+    const dir = store({ org: ORG, all: 'seat: adam\n' })
+    const { role } = loadRole(config(dir), 'all')
     const seat = BUDGET.seats.find((s) => s.id === role.seat)
-    expect(seat).toMatchObject({ owner: 'adam@example.com', reserve: 0.5 })
+    expect(seat).toMatchObject({ owner: 'adam', reserve: 0.5 })
     // The gate offers the role that seat and no other. The seat the gate names is the seat a
     // run is billed to: `recordExecution` writes it on the run's row, which its own tests check.
     const gate = budgetGate(BUDGET, role, BUDGET.seats.map((s) => ({
@@ -386,39 +551,11 @@ describe('a seat a role names must be declared', () => {
 
   // @scenario seat-budget: Sharing made legible
   it('shows from the configuration alone which roles share a seat', () => {
-    const dir = store({ org: ORG, fe: 'seat: adam\n', be: 'seat: adam\n', ops: 'seat: igor-1\n', all: 'seat: pool:eng\n' })
+    const dir = store({ org: ORG, fe: plain, be: 'seat: adam\n', ops: plain, all: plain })
     const drawsOn = (seat: string) =>
-      runnableRoles(config(dir)).filter((r) => poolFor(BUDGET, r.seat!)?.seats.includes(seat)).map((r) => r.name).sort()
+      runnableRoles(config(dir)).filter((r) => seatsServing(BUDGET, r).seats.some((s) => s.id === seat)).map((r) => r.name).sort()
     expect(drawsOn('adam')).toEqual(['all', 'be', 'fe'])
     expect(drawsOn('igor-1')).toEqual(['all', 'ops'])
-  })
-
-  it('accepts a declared pool', () => {
-    const dir = store({ org: ORG, fe: 'seat: pool:eng\n' })
-    expect(loadRole(config(dir), 'fe').role.seat).toBe('pool:eng')
-  })
-
-  it('checks nothing when no seats are declared, since budget is then not enforced', () => {
-    const dir = store({ org: ORG, fe: 'seat: igor-2\n' })
-    expect(loadRole(config(dir, { seats: [], pools: [] }), 'fe').role.seat).toBe('igor-2')
-  })
-
-  it('rejects a role that names no seat, since omission reached the same default a typo did', () => {
-    // Falling through to the first pool declared is not a decision anybody made about this
-    // role, and it may be a person's seat.
-    const dir = store({ org: ORG, fe: 'sources: []\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/names no seat/)
-  })
-
-  it('says where to put the seat, since it may belong on a level the role inherits', () => {
-    const dir = store({ org: ORG, fe: 'sources: []\n' })
-    expect(() => loadRole(config(dir), 'fe')).toThrow(/on the role or on a level it inherits/)
-  })
-
-  it('leaves a role without a seat alone where no seats are declared', () => {
-    // No seats means budget is not enforced, which is a legitimate way to run.
-    const dir = store({ org: ORG, fe: 'sources: []\n' })
-    expect(loadRole(config(dir, { seats: [], pools: [] }), 'fe').role.seat).toBeUndefined()
   })
 })
 
@@ -551,31 +688,30 @@ describe('the GitHub App a role acts as', () => {
 })
 
 describe('an organization claims on one tracker', () => {
-  const noSeats = { seats: [], pools: [] } as unknown as OrgBudget
   const src = (tracker: string, repo = 'o/r') => `sources:\n  - {tracker: ${tracker}, repo: ${repo}, query: "is:open"}\n`
 
   it('loads where every role claims on one tracker', () => {
     const dir = store({ org: ORG, a: src('github'), b: src('github', 'o/other') })
-    expect(() => loadRole(config(dir, noSeats), 'a')).not.toThrow()
+    expect(() => loadRole(config(dir, serves('a', 'chat')), 'a')).not.toThrow()
   })
 
   it('refuses roles that claim on two trackers, naming both', () => {
     const dir = store({ org: ORG, a: src('github'), b: src('linear') })
-    expect(() => loadRole(config(dir, noSeats), 'a')).toThrow(
+    expect(() => loadRole(config(dir, serves('a', 'chat')), 'a')).toThrow(
       /claim on more than one tracker: github \(a\); linear \(b\)/,
     )
   })
 
   it('refuses a role that claims on Discord, which directs work and holds no claims', () => {
     const dir = store({ org: ORG, chat: src('discord') })
-    expect(() => loadRole(config(dir, noSeats), 'chat')).toThrow(
+    expect(() => loadRole(config(dir, serves('a', 'chat')), 'chat')).toThrow(
       /claims on discord, which directs work and cannot hold claims/,
     )
   })
 
   it('leaves a broken other role to its own load', () => {
     const dir = store({ org: ORG, a: src('github'), broken: 'extends: [a, org]\n' })
-    expect(() => loadRole(config(dir, noSeats), 'a')).not.toThrow()
+    expect(() => loadRole(config(dir, serves('a', 'chat')), 'a')).not.toThrow()
   })
 })
 

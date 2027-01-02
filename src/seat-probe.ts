@@ -3,11 +3,11 @@ import { lstat, mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
-  credentialCure, credentialFingerprint, EXECUTIONS_PATH, resolveToken, type ProbeAnswer, type Seat, type SpendRecord,
+  credentialCure, fingerprintToken, EXECUTIONS_PATH, resolveToken, type ProbeAnswer, type Seat, type SpendRecord,
   type Window,
 } from './budget.js'
 import { recordObservation, sessionlessSince, standingReading, type Observation } from './capacity.js'
-import { conditionOf, type Condition, type ConditionSettings } from './conditions.js'
+import { conditionOf, type ConditionSettings } from './conditions.js'
 import {
   limitWindow, recordReading, runReading, streamObservations, usageLimit, workerEnv, type ArrivedEvent, type WorkerEvent, type WorkerOutput,
 } from './execute.js'
@@ -140,29 +140,19 @@ export function nextProbeAt(rows: readonly SpendRecord[], seat: string, now: num
   return times.length === 0 ? now : Math.max(now, Math.max(...times) + PROBE_INTERVAL_MS)
 }
 
-const namesToken = (seat: Seat): boolean =>
-  seat.tokenEnv !== undefined || seat.tokenFile !== undefined || seat.tokenCommand !== undefined
-
 /**
- * Returns the conditions it is given. To a seat's open credential condition it adds the hour of
- * the seat's next seat probe, where that probe tests the condition before its cooldown ends. A
- * seat that names no token is not probed, and neither is one a reading of extra usage holds, so
- * their conditions get no such hour.
+ * When a seat probe could next test the seat's credential. It is undefined where a reading shows extra
+ * usage, because no probe is made then, and where the log has a probe whose time cannot be read.
  */
-export function nextTests(
-  conditions: readonly Condition[],
-  seats: readonly Seat[],
+export function nextCredentialProbe(
   observations: readonly Observation[],
   rows: readonly SpendRecord[],
+  seat: string,
   now: number,
-): Condition[] {
-  return conditions.map((c) => {
-    const seat = seats.find((s) => credentialCure(s.id) === c.key)
-    if (seat === undefined || c.state !== 'open' || c.probeAt === undefined || !namesToken(seat)) return c
-    if (spendingExtraUsage(observations, seat.id, now)) return c
-    const at = nextProbeAt(rows, seat.id, now)
-    return at < Date.parse(c.probeAt) ? { ...c, seatProbeAt: new Date(at).toISOString() } : c
-  })
+): number | undefined {
+  if (spendingExtraUsage(observations, seat, now)) return undefined
+  if (rows.some((row) => isProbe(row, seat) && !Number.isFinite(Date.parse(row.at)))) return undefined
+  return nextProbeAt(rows, seat, now)
 }
 
 /**
@@ -438,11 +428,7 @@ export async function probeSeat(seat: Seat, deps: ProbeDeps): Promise<ProbeAnswe
     const failed = await dirs.check(made.cwd).catch((e: Error) => `${made.cwd} could not be checked: ${e.message}`)
     if (failed !== undefined) return await notSpawned(failed)
 
-    const token = await resolveToken(seat, env)
-    // The probe of a seat that names no token would run on whatever login the host holds, which is
-    // not the seat's.
-    if (token === undefined) throw new Error(`seat "${seat.id}" names no token, so it cannot be probed`)
-    const fingerprint = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: token })
+    const fingerprint = fingerprintToken(resolveToken(seat, env))
     const probeEnv = { ...(await workerEnv(seat, env, seat.id)), HOME: made.home }
     const run = await deps.run({ cwd: made.cwd, env: probeEnv, model: TRIAGE_MODEL })
 

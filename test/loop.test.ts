@@ -17,13 +17,13 @@ import type {
 import type { Role } from '../src/role.js'
 import { blobSha, type TreeProvider, type WorkingTree, type ChangedFile, type MergeState, type BaseChange } from '../src/worktree.js'
 import {
-  catchUpItem, declineReason, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
-  type CommentSource, type CycleReport, type ItemDeps,
+  declineReason, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, type CommentSource, type CycleReport, type ItemDeps,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
 import { DECLARATION_FILE, ExecutionError, type WorkerEvent, type WorkerOutput } from '../src/execute.js'
 import { budgetGate } from '../src/budget.js'
 import { tempDir } from './tmp.js'
+import { catchUpItem, runItem } from './seated.js'
 
 const candidate = (over: Partial<Candidate> = {}): Candidate =>
   ({ id: 'github:o/r#7', tracker: 'github', repo: 'o/r', native: '7', title: 'A bug', body: '', author: 'reporter', assignees: [], holders: [], labels: [], paths: [], state: 'open', ...over }) as unknown as Candidate
@@ -199,7 +199,7 @@ describe('an Igor never goes silent on something it claimed', () => {
       },
     })
     expect(mixed.reason).toBe(
-      'not started: no seat in the pool can take work — igor-1 is holding back its reserve; nothing has read igor-2. ' +
+      "not started: none of the role's seats can take work — igor-1 is holding back its reserve; nothing has read igor-2. " +
         'When one returns is not known',
     )
   })
@@ -208,10 +208,11 @@ describe('an Igor never goes silent on something it claimed', () => {
     // The seam #49 lives on: the gate knows no seat could be read, and every hop between it
     // and the posted sentence rebuilds its object field by field. A real gate is used here
     // rather than a hand-made one, because a field dropped in one of those hops typechecks.
+    const igor1 = { id: 'igor-1', reserve: 0, roles: ['triage'], tokenEnv: 'IGOR_SEAT_IGOR_1' }
     const gate = budgetGate(
-      { seats: [{ id: 'igor-1', reserve: 0 }], pools: [{ id: 'eng', seats: ['igor-1'] }] },
-      { name: 'triage', seat: 'pool:eng' },
-      [{ seat: { id: 'igor-1', reserve: 0 }, error: 'seat "igor-1" names $IGOR_SEAT_1, which is not set' }],
+      { seats: [igor1], faults: [] },
+      { name: 'triage' },
+      [{ seat: igor1, error: 'seat "igor-1" names $IGOR_SEAT_1, which is not set' }],
       [],
     )
     const { d, posts } = deps()
@@ -280,8 +281,8 @@ describe('an Igor never goes silent on something it claimed', () => {
     const { d, posts } = deps({ changes: [] })
     const r = await runItem(d, candidate(), role(), 'igor-bot', {
       ...noWait,
-      // The gate's own reset time is the soonest across the pool, which is not necessarily
-      // this seat's, so an envelope that named none leaves the handoff saying so.
+      // The gate's own reset time is the soonest across the role's seats, which is not necessarily
+      // this seat's, so an envelope that named none leaves the handoff saying it is not known.
       budget: { exhausted: () => false, seat: 'igor-1', resetAt: new Date(Date.now() + 7200_000).toISOString() },
       worker: async () => {
         throw new ExecutionError('worker exited 1', { is_error: true, result: 'API Error: 429' })
@@ -391,6 +392,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     expect(r.handoff).toBe('failure')
     expect(r.cures).toEqual(['seat:team-seat:token'])
     expect(shouldDefer(r.outcome, r.handoff, r.cures)).toBe(false)
+    expect(posts.at(-1)).toContain('the chosen seat "team-seat" reads its token from IGOR_SEAT_UNSET_48, which is not set')
     expect(posts.at(-1)).toContain('seat:team-seat:token')
     expect(posts.at(-1)).not.toMatch(/will not retry/i)
   })
@@ -2234,7 +2236,7 @@ describe('a role a condition stops claims nothing, whichever path the item came 
       exhausted: () => true,
       condition: {
         key: 'role:triage:commands', scope: { kind: 'role', name: 'triage' }, count: 3,
-        first: '2030-01-01T00:00:00.000Z', last: '2030-01-01T00:10:00.000Z', state: 'open',
+        first: '2030-01-01T00:00:00.000Z', last: '2030-01-01T00:10:00.000Z', state: 'open', next: { by: 'check' },
       },
       reason: 'role "triage" is stopped',
     }

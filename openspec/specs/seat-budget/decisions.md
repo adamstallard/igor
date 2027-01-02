@@ -52,6 +52,13 @@
   Evidence: a one-call run carried one event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/f30e0ae000396046927a052a48092befbf3de409/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
   Evidence: a nine-call run on sonnet carried three events, after its first call with the session at 0%, after its second at 1% and after its seventh at 2%, and none after the others, measured on Claude Code 2.1.358 on 2026-12-25, in `2026-12-25-nine-call-run-event-sequence.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: The seat notice compares with the base branch twice.**
+  The commit that GitHub's event gives for the base branch can be out of date. Compared with that commit
+  alone, a pull request that undoes a change the branch has since merged shows no change, and the lender
+  hears nothing. Compared only with the branch as it stands, a pull request already merged with a merge
+  commit shows no change, since the branch then contains its commits.
+  Evidence: on a reopening and on a push, GitHub gave a base commit from before a merge that the pull request undid, and the workflow, which then compared only with that commit, mentioned nobody, measured on 2026-12-31 in runs 53078442646 and 53078555408 of a private test repository, [the record in the change's design.md](https://github.com/adamstallard/igor/blob/0bf4f1ae41dd9bd97ccfce41ad3c64b1640a123e/openspec/changes/seat-files/design.md)
+  Evidence: a pull request was merged with a merge commit and its workflow run was then started again; comparing with the event's commit showed the change, and comparing with the branch as it then stood did not, measured on 2026-12-31 in attempt 2 of run 53082554862 of the same repository, [the record in the change's design.md](https://github.com/adamstallard/igor/blob/693f01f1639f57a734b2df69fe40abfb8940ce78/openspec/changes/seat-files/design.md)
 - **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never

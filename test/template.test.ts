@@ -75,6 +75,46 @@ describe('the merge-triggered workflow', () => {
   })
 })
 
+const noticePath = fileURLToPath(new URL('../templates/seat-notice.yml', import.meta.url))
+const noticeSource = readFileSync(noticePath, 'utf8')
+const notice = parse(noticeSource) as {
+  on: Record<string, Record<string, unknown>>
+  permissions: Record<string, string>
+  jobs: Record<string, Record<string, unknown> & { steps: Record<string, unknown>[] }>
+}
+
+describe('the seat-notice workflow', () => {
+  // This is a push straight to a branch: a push to a pull request arrives as `synchronize`.
+  // @scenario seat-budget: A push runs no notice workflow
+  it('runs on pull_request_target alone, with no filter on paths', () => {
+    // GitHub's path filter misses a seat file that sorts after a pull request's first 3,000
+    // files, so a filter lets a padded pull request hide a change from its lender.
+    expect(Object.keys(notice.on)).toEqual(['pull_request_target'])
+    expect(notice.on['pull_request_target']).toEqual({
+      types: ['opened', 'reopened', 'synchronize', 'ready_for_review', 'edited'],
+    })
+  })
+
+  // @scenario seat-budget: The workflow holds no more than it needs
+  it('holds a token that reads contents and comments, on a hosted runner, with nothing checked out', () => {
+    expect(notice.permissions).toEqual({ contents: 'read', 'pull-requests': 'write' })
+    const jobs = Object.values(notice.jobs)
+    expect(jobs.map((j) => j['runs-on'])).toEqual(['ubuntu-latest'])
+    expect(jobs.every((j) => !('permissions' in j) && !('uses' in j))).toBe(true)
+    expect(jobs.flatMap((j) => j.steps).every((s) => !('uses' in s))).toBe(true)
+    expect(noticeSource).not.toContain('actions/checkout')
+  })
+
+  it('reads nothing of the head in an expression, and puts no expression in the script', () => {
+    const expressions = [...noticeSource.matchAll(/\$\{\{(.*?)\}\}/gs)].map((m) => m[1] as string)
+    expect(expressions.length).toBeGreaterThan(0)
+    for (const e of expressions) expect(e).not.toMatch(/pull_request\s*(\.\s*head|\[)/)
+    for (const step of Object.values(notice.jobs).flatMap((j) => j.steps)) {
+      expect(step['run']).not.toContain('${{')
+    }
+  })
+})
+
 /**
  * The org role Igor ships is the action space every worker in a new store starts with, and it
  * reaches an operator by being copied rather than by being called — so nothing else here would

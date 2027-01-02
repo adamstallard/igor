@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { SpendRecord } from '../src/budget.js'
-import { CONDITION_DEFAULTS, conditionOf, type Condition } from '../src/conditions.js'
+import { CONDITION_DEFAULTS, conditionOf, type Recorded } from '../src/conditions.js'
 import { prober, type Prober, type Taken } from '../src/probe.js'
 import { TestClock } from './clock.js'
 
@@ -27,7 +27,7 @@ const file = (row: Record<string, unknown>, at: number): void => {
   const day = stamp.slice(0, 10)
   days.set(day, [...(days.get(day) ?? []), { id: `row-${++ids}`, at: stamp, ...row } as unknown as Row])
 }
-const condition = (key = ROLE): Condition | undefined =>
+const condition = (key = ROLE): Recorded | undefined =>
   conditionOf(rows(), key, CONDITION_DEFAULTS, clock.now(), key === SEAT ? 'A' : undefined)
 
 interface Igor extends Prober {
@@ -63,7 +63,8 @@ function igor(over: { role?: string; ahead?: number } = {}): Igor {
     },
     settings: CONDITION_DEFAULTS,
     role: over.role ?? 'web',
-    seats: ['fleet'],
+    seats: () => ['fleet'],
+    seatProbeAt: async () => undefined,
     credentialOf: async () => net.token,
     out: { say: () => {}, warn: (line) => said.push(line) },
     clock: mine,

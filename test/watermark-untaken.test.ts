@@ -17,8 +17,8 @@ vi.mock('../src/state.js', () => ({
   readLog: async () => '',
 }))
 
-const { serve } = await import('../src/serve.js')
-const { planCycle } = await import('../src/loop.js')
+const { serve } = await import('./seated.js')
+const { planCycle } = await import('./seated.js')
 
 /**
  * Counted back from when the suite runs. Discovery looks back a bounded window from now on its

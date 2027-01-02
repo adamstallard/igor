@@ -1,4 +1,5 @@
 import type { SpendRecord } from './budget.js'
+import { variableOf } from './seat-token.js'
 
 /**
  * Conditions: an Igor stuck on its own configuration, recorded against the key that would cure
@@ -86,9 +87,26 @@ export const COUNTED_NOT_GRADED =
   'another depends on the repository, the reviewer and the week. Only threshold, cooldown_minutes ' +
   'and max_cooldown_minutes may be set, in igor.config.yaml under conditions, for every condition at once'
 
+/** The one condition shared by every file under `seats/` whose name is not a seat id. */
+export const FILENAME_KEY = 'seats:filename'
+
+/** The condition of a seat whose file is malformed. */
+export const fileKey = (seat: string): string => `seat:${seat}:file`
+
+/** The condition of a seat whose token Igor could not decrypt. */
+export const decryptKey = (seat: string): string => `seat:${seat}:decrypt`
+
+/**
+ * Whether the condition is *read-cleared*: about something Igor reads, so that a read opens it and a
+ * read clears it. It has no threshold, no cooldown and no probe item. It stops no role by itself:
+ * the gate only passes its seat over.
+ */
+export const isReadCleared = (key: string): boolean => key === FILENAME_KEY || /^seat:[^:]+:(file|decrypt)$/.test(key)
+
 /** What a condition stops. Derived from the key, never declared beside it. */
 export interface Scope {
-  kind: 'role' | 'seat' | 'igor'
+  /** `seats` is the scope of `seats:filename` alone: a file that names no seat, so no seat or role is its scope. */
+  kind: 'role' | 'seat' | 'igor' | 'seats'
   /** The role, the seat, or the Igor's App identity, which is its role's name. */
   name: string
 }
@@ -99,6 +117,7 @@ export interface Scope {
  * other shape names no scope, and nothing stops on it.
  */
 export function scopeOf(key: string): Scope | undefined {
+  if (key === FILENAME_KEY) return { kind: 'seats', name: 'filename' }
   const match = /^(role|seat|app):(.+):([^:]+)$/.exec(key)
   if (match === null) return undefined
   const kind = match[1] === 'app' ? 'igor' : (match[1] as 'role' | 'seat')
@@ -149,13 +168,10 @@ export interface Condition {
   probeAt?: string
   /** What the log says of its probes. Absent while counting, and where a check clears it instead. */
   probe?: ProbeState
-  /** Why this Igor does not probe it now, though it is due. `src/wiring.ts` sets it: no row records it. */
-  barred?: string
-  /**
-   * On a seat's open credential condition: when the seat's next seat probe tests it, where that
-   * is sooner than `probeAt`. A report of the next test names this hour in place of `probeAt`.
-   */
-  seatProbeAt?: string
+  /** On a read-cleared condition: what the read that opened it found, and the cure. */
+  report?: string
+  /** What will show next whether it still holds. */
+  next: NextTest
 }
 
 /** The probes of an open condition, as one read of the log shows them. */
@@ -194,12 +210,84 @@ export interface Unjudged {
 /** What a cooldown's probes showed: the fault is gone, or the scope stops for another cooldown. */
 export type Verdict = 'clear' | 'stop'
 
+/**
+ * What will show next whether a condition still holds, and when, or why this Igor can name nothing that will.
+ *
+ * - `run`: it is still counting, and every run on its scope says.
+ * - `read`: the next read of the seat files says.
+ * - `check`: a check made each cycle says, and spends no item.
+ * - `item`: the next item in its scope is its probe. With `at`, no item runs before that time. With
+ *   `until`, no item runs on the seat before what it names holds.
+ * - `seat probe`: a seat probe says, at `at`, which comes before any item may.
+ * - `probe`: an item that probes it is under way.
+ * - `judgement`: that item has run, and its outcome is not judged yet.
+ * - `nothing`: this Igor cannot test it now with the item it has, and `why` says what prevents that.
+ *   Another item or another Igor may be able to.
+ */
+export type NextTest =
+  | { by: 'run' | 'read' | 'check' | 'probe' | 'judgement' }
+  | { by: 'item'; at?: string; until?: string }
+  | { by: 'seat probe'; at: string }
+  | { by: 'nothing'; why: string }
+
+/**
+ * Facts that a caller gives because the execution log does not hold them. All but `showedGone` decide a
+ * condition's next test. They have no default in the functions that take them, so that no caller forgets
+ * them and reports a wrong next test. A caller with none to give passes `{}`.
+ */
+export interface Circumstances {
+  /** When a seat probe could next test this seat's credential, in milliseconds. Undefined where none will. */
+  seatProbeAt?: (seat: string) => number | undefined
+  /** Whether the seat's usage could not be read, so that no item runs on it. */
+  unread?: (seat: string) => boolean
+  /** Whether this machine's clock is too far off for this Igor to take a probe of the condition. */
+  clockOff?: (c: Pick<Condition, 'scope'>) => boolean
+  /**
+   * The item in hand, given where the Igor may yet take a different one. An item cannot be the probe of
+   * a condition that opened while that item was in work, so the next test waits for a different item.
+   */
+  item?: string
+  /**
+   * The ids of an ended run's probe rows. `conditionsFrom` does not return a condition that the run
+   * showed gone, though the log has no judgement of that probe yet.
+   */
+  showedGone?: readonly string[]
+}
+
+/** The one place that works out a condition's next test. */
+function nextTest(c: Recorded, here: Circumstances, unusable: boolean): NextTest {
+  if (c.state === 'counting') return { by: 'run' }
+  if (isReadCleared(c.key)) return { by: 'read' }
+  if (unusable) {
+    const until = "until Igor can use the seat's file"
+    // The Igor that made the probe may have gone. No other probe can take its place while the file is
+    // unusable, so the sentence does not say that one is running.
+    if (c.state === 'probing' || c.state === 'judging') return { by: 'nothing', why: `the log holds a probe of it, and no other can be made ${until}` }
+    return { by: 'nothing', why: `its cooldown ${c.state === 'open' ? 'ends' : 'ended'} at ${c.probeAt}, but no item can probe it ${until}` }
+  }
+  if (c.state === 'probing') return { by: 'probe' }
+  if (c.state === 'judging') return { by: 'judgement' }
+  if (c.probeAt === undefined) return { by: 'check' }
+  const { kind, name } = c.scope
+  if (c.state === 'open') {
+    const probe = kind === 'seat' && carriesDiscriminator(c.key) ? here.seatProbeAt?.(name) : undefined
+    return probe !== undefined && probe < Date.parse(c.probeAt) ? { by: 'seat probe', at: new Date(probe).toISOString() } : { by: 'item', at: c.probeAt }
+  }
+  if (here.clockOff?.(c) === true) return { by: 'nothing', why: "this machine's clock is too far off to take its probe" }
+  if (here.item !== undefined && c.probe?.item === here.item) {
+    return { by: 'nothing', why: 'this item was in work when it opened, so it is the probe only where a cycle finds no other to take' }
+  }
+  return { by: 'item', ...(kind === 'seat' && here.unread?.(name) === true ? { until: "the seat's usage can be read" } : {}) }
+}
+
+/** Whether the next item in its scope would be its probe. */
+export const dueAnItem = (c: Condition): boolean => c.next.by === 'item' && c.next.at === undefined
+
 /** Whether the condition keeps its scope from taking a new item. */
-export const stops = (c: Condition): boolean =>
-  c.state !== 'counting' && (c.state !== 'due' || c.barred !== undefined)
+export const stops = (c: Condition): boolean => c.next.by !== 'run' && !dueAnItem(c)
 
 /** Whether this probe row has won its bid, so that its Igor may take the item. */
-export const decides = (c: Condition | undefined, id: string): boolean =>
+export const decides = (c: Recorded | undefined, id: string): boolean =>
   c?.probe?.holder?.id === id && c.probe.holder.current && !c.probe.settled
 
 /** Whether a probe item is what shows the condition gone, rather than a check. */
@@ -274,6 +362,9 @@ export const clearsAtOnce: ClearsAtOnce = (row, key) =>
  * up with. A condition observed against another one is closed by that alone, with no cooldown and no
  * item. For a key that carries a discriminator, no condition is returned where the scope yields none:
  * a credential that cannot be named cannot be the one refused.
+ *
+ * The returned condition has no `next` field, because one key's rows don't show everything that decides
+ * the next test. Use `conditionsFrom` for conditions with that field.
  */
 export function conditionOf(
   rows: readonly SpendRecord[],
@@ -282,10 +373,13 @@ export function conditionOf(
   now: number,
   current?: string,
   clears: ClearsAtOnce = clearsAtOnce,
-): Condition | undefined {
+): Recorded | undefined {
   const found = recorded(rows, key, settings, now, clears)
-  return carriesDiscriminator(key) && found?.discriminator !== current ? undefined : found
+  return found !== undefined && carriesDiscriminator(key) && found.discriminator !== current ? undefined : found
 }
+
+/** A condition as the log alone shows it. */
+export type Recorded = Omit<Condition, 'next'>
 
 function recorded(
   rows: readonly SpendRecord[],
@@ -293,9 +387,10 @@ function recorded(
   settings: ConditionSettings,
   now: number,
   clears: ClearsAtOnce = clearsAtOnce,
-): Condition | undefined {
+): Recorded | undefined {
   const scope = scopeOf(key)
   if (scope === undefined) return undefined
+  if (isReadCleared(key)) return readCleared(rows, key, scope)
   const threshold = thresholdFor(key, settings)
   const { count, first, last, discriminator, cooldowns } = walk(rows, key, scope, threshold, clears)
   if (count === 0) return undefined
@@ -312,6 +407,18 @@ function recorded(
   const timed = { ...base, probeAt: new Date(probeAt).toISOString(), probe }
   if (now < probeAt) return { ...timed, state: 'open' }
   return { ...timed, state: probe.holder !== undefined ? 'probing' : probe.settled ? 'judging' : 'due' }
+}
+
+/** A read-cleared condition, whose rows say only that a read opened it or that one cleared it. */
+function readCleared(rows: readonly SpendRecord[], key: string, scope: Scope): Recorded | undefined {
+  const own = rows.filter((row) => row.kind === 'check' && row.key === key)
+  const since = own.slice(own.map((row) => row.met === true).lastIndexOf(false) + 1)
+  const first = since[0]
+  if (first === undefined) return undefined
+  return {
+    key, scope, count: since.length, first: first.at, last: since.at(-1)!.at, state: 'open',
+    ...(first.report === undefined ? {} : { report: first.report }),
+  }
 }
 
 /** A probe row, with what became of it. */
@@ -393,8 +500,8 @@ function walk(
       if (!reopens) continue
     }
     const seen = named ? discriminatorOf(row) : undefined
-    // A refusal nothing can attribute to a credential neither counts nor clears: a seat whose
-    // login lives in a `~/.claude` the environment does not carry has no hash to hold against.
+    // A refusal row that carries no hash of its token neither counts nor clears. Nothing says whether
+    // the seat still has the credential that was refused.
     if (met && named && seen === undefined) continue
     // A cooldown measured from a moment nothing can place never ends, so such a row ends the
     // occurrence rather than extending it.
@@ -434,8 +541,8 @@ function probesOf(rows: readonly SpendRecord[], key: string): Map<string, Probe>
   })
   rows.forEach((row, at) => {
     if (row.kind === 'probe' && row.void === true) {
-      // A void row counts though it lies ahead of the probe row it names: the store can accept a probe
-      // row after its Igor gave it up and voided it.
+      // A void row ends the probe it names even where it comes earlier in the log: the store can accept a
+      // probe row after its Igor gave it up and voided it.
       const probe = probes.get(row.probe ?? '')
       if (probe !== undefined) probe.end ??= at
     }
@@ -571,40 +678,51 @@ function probeState(rows: readonly SpendRecord[], cooldowns: readonly Cooldown[]
 /**
  * Every condition the log holds, open or counting.
  *
- * `current` answers, for a key that carries a discriminator, what resolves for its scope now.
+ * `current` gives, for the key of a condition on a credential, the hash of the credential its seat or App has
+ * now.
+ *
+ * While the log has an open condition on a seat's file, the one on its credential stays open even where
+ * no credential resolves: a credential that cannot be read is not shown to have been replaced.
  */
 export function conditionsFrom(
   rows: readonly SpendRecord[],
   settings: ConditionSettings,
   now: number,
-  current: (key: string) => string | undefined = () => undefined,
+  current: (key: string) => string | undefined,
+  here: Circumstances,
 ): Condition[] {
-  return recordedConditions(rows, settings, now).filter(
-    (c) => c.discriminator === undefined || c.discriminator === current(c.key),
-  )
+  const all = recordedConditions(rows, settings, now, here)
+  return all.filter((c) => {
+    const gone = c.probe?.unjudged.find((u) => u.occurrence === c.probe?.occurrence && u.verdict === 'clear')
+    if (gone?.probes.some((id) => here.showedGone?.includes(id)) === true) return false
+    const resolved = current(c.key)
+    return c.discriminator === undefined || c.discriminator === resolved ||
+      (resolved === undefined && c.scope.kind === 'seat' && fileUnusable(all, c.scope.name))
+  })
 }
 
 /**
- * Every condition the log holds, those on a credential its seat has since replaced included. For a
+ * Every condition the log holds, including one on a credential that the seat has since replaced. For a
  * caller that resolves a seat's credential only after it finds a condition open on that seat.
  */
 export function recordedConditions(
   rows: readonly SpendRecord[],
   settings: ConditionSettings,
   now: number,
+  here: Circumstances,
 ): Condition[] {
   const keys = new Set<string>()
   for (const row of rows) {
     if (row.kind === 'check' && row.key !== undefined) keys.add(row.key)
     if (isRun(row)) for (const key of keysOf(row)) keys.add(key)
   }
-  const out: Condition[] = []
-  for (const key of keys) {
-    const condition = recorded(rows, key, settings, now)
-    if (condition !== undefined) out.push(condition)
-  }
-  return out
+  const found = [...keys].flatMap((key) => recorded(rows, key, settings, now) ?? [])
+  return found.map((c) => ({ ...c, next: nextTest(c, here, c.scope.kind === 'seat' && fileUnusable(found, c.scope.name)) }))
 }
+
+/** Whether a seat is under the condition that its file is malformed, or that its token does not decrypt. */
+export const fileUnusable = (conditions: readonly Pick<Condition, 'key'>[], seat: string): boolean =>
+  conditions.some((c) => c.key === fileKey(seat) || c.key === decryptKey(seat))
 
 /** The conditions that stop a role on its own: those on the role and on the Igor acting as it. */
 export function roleConditions(conditions: readonly Condition[], role: string): Condition[] {
@@ -622,8 +740,13 @@ export function cureFor(key: string): string {
     return `role "${scope.name}"'s \`allow\` granting the action it was refused`
   }
   if (scope?.kind === 'seat' && setting === 'token') {
-    return `seat "${scope.name}"'s token source becoming readable`
+    return `the seat's token being set, in \`${variableOf(scope.name)}\`, where the Igor runs`
   }
+  if (scope?.kind === 'seat' && setting === 'decrypt') {
+    return `re-lending the seat with \`igor seat add ${scope.name}\`, or fixing the server's seat key`
+  }
+  if (scope?.kind === 'seat' && setting === 'file') return `fixing or removing \`seats/${scope.name}.yaml\``
+  if (scope?.kind === 'seats') return 'renaming or removing the file under `seats/` whose name is not a seat id'
   if (scope?.kind === 'seat' && setting === 'credential') {
     return (
       `a different credential resolving for seat "${scope.name}", which clears it at once, or a ` +
@@ -634,21 +757,49 @@ export function cureFor(key: string): string {
   return `a change to \`${key}\``
 }
 
-/** The condition in one sentence: what stopped, since when, and what happens next. */
+/** A condition's next test, as a clause to put after the words that say how often and when it was met. */
+function saysNext(next: NextTest): string {
+  const why = 'to find out whether it still holds'
+  switch (next.by) {
+    case 'nothing': return next.why
+    case 'probe': return `a probe item is running ${why}`
+    case 'judgement': return 'a probe item ran without meeting it, and the log is read again before it is cleared'
+    case 'seat probe': return `a seat probe is due at ${next.at} ${why}`
+    case 'item':
+      if (next.at !== undefined) return `one item is let through at ${next.at} ${why}`
+      return next.until === undefined ? `the next item taken under it is its probe, ${why}` : `no item can probe it until ${next.until}`
+    default: return 'it is checked again each cycle without spending an item'
+  }
+}
+
+/** The condition for a report: how often and when it was met, its next test, and what cures it. One that a read clears gives its own report and its cure. */
 export function describeCondition(c: Condition): string {
+  if (isReadCleared(c.key)) {
+    return `\`${c.key}\` open since ${c.first}${c.report === undefined ? '' : `: ${c.report.replace(/\.$/, '')}`}. Cured by ${cureFor(c.key)}`
+  }
   const met = `\`${c.key}\` met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`
-  const next =
-    c.barred ??
-    (c.state === 'probing'
-      ? 'a probe item is running to find out whether it still holds'
-      : c.state === 'judging'
-      ? 'a probe item ran without meeting it, and the log is read again before it is cleared'
-      : c.state === 'due'
-        ? 'the next item it takes is the probe'
-        : c.probeAt === undefined
-          ? 'it is checked again each cycle without spending an item'
-          : c.seatProbeAt !== undefined
-          ? `a seat probe is due at ${c.seatProbeAt} to find out whether it still holds`
-          : `one item is let through at ${c.probeAt} to find out whether it still holds`)
-  return `${met}; ${next}. Cured by ${cureFor(c.key)}`
+  return `${met}; ${saysNext(c.next)}. Cured by ${cureFor(c.key)}`
+}
+
+/**
+ * Why a condition stops its seat, for the gate's reasons and the budget report: how often and when it
+ * was met, and its next test. One that a read clears gives its own report alone. Only a refused
+ * credential's text also says what clears it.
+ */
+export function describeStop(c: Condition): string {
+  if (isReadCleared(c.key)) return c.report ?? `\`${c.key}\` is open`
+  const refused = c.key.endsWith(':credential')
+  const what = refused
+    ? `the provider refused this credential ${c.count} ${c.count === 1 ? 'time' : 'times'} in a row, the last one counted at ${c.last}`
+    : `\`${c.key}\` was met on the last ${c.count} runs, the most recent at ${c.last}`
+  const next = saysNext(c.next)
+  const clears = refused ? '; a different credential resolving for this seat clears it at once' : ''
+  return `${what}. ${next[0]!.toUpperCase()}${next.slice(1)}${clears}`
+}
+
+/** How an open condition stands on its seat, for a report. */
+export function standing(c: Condition): string {
+  if (stops(c)) return `stopped on \`${c.key}\`: ${describeStop(c)}`
+  const waits = c.next.by === 'item' && c.next.until !== undefined
+  return `\`${c.key}\` ${waits ? 'has served its cooldown' : 'is due a probe'}: ${saysNext(c.next)}`
 }

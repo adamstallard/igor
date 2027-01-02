@@ -2,12 +2,12 @@ import { chmodSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, CodeHost, Source, Tracker } from '../src/adapter.js'
-import type { Config } from '../src/config.js'
 import type { Limits } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider } from '../src/worktree.js'
 import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import { TestClock } from './clock.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** Runs whose worker is a real process that a person stops, that a time limit kills or that gives up. */
@@ -93,7 +93,7 @@ esac
   )
   chmodSync(join(bin, 'claude'), 0o755)
   vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`)
-  vi.stubEnv('SEAT_TOKEN', 'token-a')
+  vi.stubEnv('IGOR_SEAT_FLEET', 'token-a')
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -106,15 +106,11 @@ const issue = (n: number): Candidate => {
   } as unknown as Candidate
 }
 const role = {
-  name: 'web', seat: 'pool:eng', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
+  name: 'web', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
   instructions: [], reviewers: [], allow: ['comment', 'draft-pr'], commands: [], settleSeconds: 0,
   cooldownMinutes: 60, pollMinutes: 10,
 } as unknown as Role
-const config = {
-  destination: '/nowhere', experts: [],
-  budget: { seats: [{ id: 'fleet', reserve: 0, tokenEnv: 'SEAT_TOKEN' }], pools: [{ id: 'eng', seats: ['fleet'] }] },
-  conditions: CONDITION_DEFAULTS,
-} as unknown as Config
+const config = () => seatedConfig([{ id: 'fleet', reserve: 0, roles: ['web'] }])
 
 /**
  * Serves these issues in one cycle, wired as `igor serve` wires them, and returns the gate the next
@@ -148,7 +144,7 @@ async function work(numbers: number[], options: { does?: Mode; stop?: boolean; d
       changes: async () => [], release: async () => {},
     }),
   }
-  const w = await wire(config, role, 'o/state', undefined, { root: tempDir('igor-stopped-sweep-') }, clock)
+  const w = await wire(config(), role, 'o/state', undefined, { root: tempDir('igor-stopped-sweep-') }, clock)
   const outcomes: string[] = []
   const recording: Promise<void>[] = []
   await clock.until(serve({ tracker, codeHost, trees, destination: 'o/state' } as never, role, 'igor-bot', {
@@ -179,7 +175,7 @@ const rows = (kind: string | undefined) => state.rows.filter((r) => r['kind'] ==
 
 /** Three refused runs stop the seat. Then its cooldown passes, so the next item is the probe. */
 async function seatDueForProbe() {
-  expect((await work([1, 2, 3])).gate.blocked).toBe('rejected')
+  expect((await work([1, 2, 3])).gate.condition?.key).toBe('seat:fleet:credential')
   await clock.pass(CONDITION_DEFAULTS.cooldownMs)
 }
 
@@ -193,12 +189,12 @@ async function probesAgain() {
   expect(bids.map((r) => r['item'])).toEqual(['github:o/r#4', 'github:o/r#5'])
   expect(bids[1]!['occurrence']).toBe(probe!['occurrence'])
   expect(rows('judgement')).toMatchObject([{ key: KEY, verdict: 'stop' }])
-  expect(next.gate.blocked).toBe('rejected')
+  expect(next.gate.condition?.key).toBe('seat:fleet:credential')
 }
 
 it('stops the seat again when the probe item is refused', async () => {
   await seatDueForProbe()
-  expect((await work([4])).gate.blocked).toBe('rejected')
+  expect((await work([4])).gate.condition?.key).toBe('seat:fleet:credential')
   expect(rows('judgement')).toMatchObject([{ key: KEY, verdict: 'stop' }])
 })
 
@@ -237,7 +233,7 @@ describe('a run whose worker the model never answers', () => {
     await work([1, 2])
     expect((await work([3], options)).gate.blocked).toBeUndefined()
     expect(rows(undefined).at(-1)).toMatchObject({ item: 'github:o/r#3', outcome: 'failed', unanswered: true })
-    expect((await work([4])).gate.blocked).toBe('rejected')
+    expect((await work([4])).gate.condition?.key).toBe('seat:fleet:credential')
   }
 
   // @scenario stuck-conditions: A probe worker killed before the model answers settles nothing

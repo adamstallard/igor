@@ -1,5 +1,5 @@
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
-import type { Gate, SeatVerdict } from './budget.js'
+import type { Gate, SeatVerdict, TokenSource } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
   checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
@@ -138,15 +138,17 @@ export interface RunOptions extends ExecuteOptions {
   claim?: ClaimOptions
   /** Called as each stage begins. A worker can run for minutes; silence is not a status. */
   onStep?: (step: Step) => void
-  /** Supplied by the budget layer once it exists; absent means budget is not being enforced. */
+  /** The gate's answer for this item. Without one there is no seat, and a run that needs a worker fails. */
   budget?: {
     exhausted: () => boolean
     seat?: string
-    token?: { tokenEnv?: string; tokenFile?: string; tokenCommand?: string }
+    token?: TokenSource
     resetAt?: string
     resetApproximate?: boolean
     blocked?: SeatVerdict
     passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+    open?: readonly Condition[]
+    heldByConditions?: true
     /** The condition that stops this role, where one does. Nothing is claimed or requested. */
     condition?: Condition
   }
@@ -159,8 +161,8 @@ export interface RunOptions extends ExecuteOptions {
   returnAfterRefusal?: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
 }
 
-/** When a seat can take work again, as a budget handoff states it. No `resetAt` means it is not known. */
-export type SeatReturn = Pick<Extract<HandoffReason, { kind: 'budget' }>, 'resetAt' | 'resetApproximate'>
+/** When a seat can take work again, and the conditions open on it, as a budget handoff states them. No `resetAt` means that the hour is not known. */
+export type SeatReturn = Pick<Extract<HandoffReason, { kind: 'budget' }>, 'resetAt' | 'resetApproximate' | 'open'>
 
 /**
  * Refuses an item outright where a condition stops the role, before any claim or host request.
@@ -413,7 +415,8 @@ async function runClaimedItem(
   // Budget is checked after claiming and before spending, so an Igor that cannot afford the
   // work says so on the item rather than claiming and going quiet.
   if (options.budget?.exhausted()) {
-    const reason: HandoffReason = {
+    const { open, heldByConditions } = options.budget
+    const reason: HandoffReason = heldByConditions === true ? { kind: 'condition', open: open ?? [] } : {
       kind: 'budget',
       ...(options.budget.seat === undefined ? {} : { seat: options.budget.seat }),
       ...(options.budget.resetAt === undefined ? {} : { resetAt: options.budget.resetAt }),
@@ -423,14 +426,15 @@ async function runClaimedItem(
       // read at all — #49.
       ...(options.budget.blocked === undefined ? {} : { blocked: options.budget.blocked }),
       ...(options.budget.passedOver === undefined ? {} : { passedOver: options.budget.passedOver }),
+      ...(open === undefined ? {} : { open }),
     }
     const out = await handOffFrom(tracker, candidate, role, identity, claim, reason)
     return {
       // `noCapacity` also words the handoff comment posted just above, so the run's reason
       // says the same thing the item does: the budget is used up, the seats are holding back at
-      // their reserve lines, nothing has read them, or each seat's own reason.
-      outcome: 'handed-off', candidate, reason: `not started: ${noCapacity(reason)}`,
-      costUsd: 0, spoke: out.posted, handoff: 'budget', cures: [],
+      // their reserve lines, nothing has read them, conditions hold them, or each seat's own reason.
+      outcome: 'handed-off', candidate, reason: `not started: ${noCapacity(options.budget)}`,
+      costUsd: 0, spoke: out.posted, handoff: reason.kind, cures: [],
     }
   }
 
@@ -860,18 +864,20 @@ export interface CycleReport {
   /**
    * Why no seat could be found, where that is what stopped the model stage. Verdict words, not
    * prose: only `spent` and `share` mean the budget ran out, and a reader sent to look at spend
-   * for a pool that could not be used at all looks in the wrong place (#49).
+   * for seats that could not be used at all looks in the wrong place (#49).
    */
-  heldPool?: {
+  heldSeats?: {
     blocked?: SeatVerdict
     resetAt?: string
     /** The hour is derived rather than stated, so a reader is owed "around" instead of "at". */
     resetApproximate?: boolean
     passedOver?: readonly { seat: string; verdict: SeatVerdict }[]
+    open?: readonly Condition[]
+    heldByConditions?: true
   }
   /**
    * The condition that stopped this role before triage, where one did. A fourth reason to be
-   * idle, apart from a held pool, from pacing and from an empty queue: the role is stuck on its
+   * idle, apart from held seats, from pacing and from an empty queue: the role is stuck on its
    * own configuration, and the key says what would cure it.
    */
   condition?: Condition
@@ -1160,7 +1166,7 @@ export async function planCycle(
   )
   const considered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, limit)
   // Survivors the cap never reached. Nothing examined them and nothing decided about them, so
-  // they wait exactly as a held pool's candidates do rather than being passed over for good.
+  // they wait exactly as candidates no seat could pay for do rather than being passed over for good.
   const examined = new Set([
     ...considered.map((c) => c.id),
     ...report.skipped.map((s) => s.candidate.id),
@@ -1176,26 +1182,29 @@ export async function planCycle(
     report.failures.push(`could not read conditions: ${error instanceof Error ? error.message : String(error)}`)
     return undefined
   })
-  if (condition !== undefined) {
-    report.condition = condition
+  const stopOn = (found: Condition): void => {
+    report.condition = found
     for (const candidate of considered) report.untriaged.push({ candidate, reason: UNTRIAGED_CONDITION })
     report.toClaim = []
     report.toCatchUp = []
+  }
+  if (condition !== undefined) {
+    stopOn(condition)
   } else if (considered.length > 0) {
     // Resolved only now — a cycle with nothing to triage never reads a seat's usage for it.
     // The seat a worker would draw from, spending what it allows and nothing wider. Where it
     // names no seat there is no call: the triage model call is a spend like any other.
     const gate = options.budget ?? (options.gate === undefined ? undefined : await options.gate())
-    if (gate?.exhausted() === true) {
-      // A gate that names no seat is the answer, not an obstacle to get past. Falling through
-      // to `workerEnv` spends whatever login is ambient — one no seat named, no ceiling bounds
-      // and nothing in the record can attribute — or, on a host with no such login, fails
-      // saying the machine is not logged in when its only problem is that every seat is held.
-      report.heldPool = {
+    if (gate?.condition !== undefined) {
+      stopOn(gate.condition)
+    } else if (gate?.exhausted() === true) {
+      report.heldSeats = {
         ...(gate.blocked === undefined ? {} : { blocked: gate.blocked }),
         ...(gate.resetAt === undefined ? {} : { resetAt: gate.resetAt }),
         ...(gate.resetApproximate === true ? { resetApproximate: true } : {}),
         ...(gate.passedOver === undefined ? {} : { passedOver: gate.passedOver }),
+        ...(gate.open === undefined ? {} : { open: gate.open }),
+        ...(gate.heldByConditions === true ? { heldByConditions: true as const } : {}),
       }
       for (const candidate of considered) report.untriaged.push({ candidate, reason: UNTRIAGED_NO_SEAT })
     } else {
@@ -1207,7 +1216,7 @@ export async function planCycle(
       }
       if (env === undefined) {
         // A seat was named and its credential did not resolve, so no call is made here either.
-        // These candidates are in the position a held pool's are: nothing about them caused it,
+        // These candidates are in the position of those no seat could pay for: nothing about them caused it,
         // nothing about them will lift it, and a mark let past them drops them for good.
         for (const candidate of considered) report.untriaged.push({ candidate, reason: NO_CREDENTIAL })
       } else {
@@ -1255,11 +1264,11 @@ export async function planCycle(
     //
     // An item the model stage never asked about is the same case one stage later, and a worse
     // one: it was never dropped, so nothing in `skipped` holds it, and a mark let past it drops
-    // it from the pool for good. Triage takes items oldest first and stops at its cap, so these
+    // it for good. Triage takes items oldest first and stops at its cap, so these
     // are the newest items read, and the mark is held below one only where it is newer than every
-    // item this source decided. Where one ties a decided item, as tracker timestamps coarse enough
-    // for one bulk edit to stamp a page of items can, it is passed rather than holding the mark
-    // below the decided item too, which would triage that again every cycle the tie lasted.
+    // item this source decided. One bulk edit can stamp a page of items with the same time, so an
+    // unexamined item can tie a decided one. The mark then passes both. Held below them, it would
+    // have the decided item triaged again every cycle the tie lasted.
     //
     // `decided` is per source, because each source's mark moves on its own: an item decided in
     // another source is nothing this source's mark has to clear.
@@ -1718,7 +1727,7 @@ export async function recordDecisions(
       skippedUnreadable: report.skippedUnreadable,
       triaged: report.triaged,
       ...(report.untriaged.length === 0 ? {} : { untriaged: report.untriaged.length }),
-      ...(report.heldPool === undefined ? {} : { heldPool: report.heldPool }),
+      ...(report.heldSeats === undefined ? {} : { heldSeats: report.heldSeats }),
       ...(report.condition === undefined
         ? {}
         : {

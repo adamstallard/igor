@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Publishing, Tracker } from './adapter.js'
 import {
-  AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
+  credentialCure, fingerprintToken, resolveToken, type TokenSource, type Window,
 } from './budget.js'
 import { recordObservation, WINDOW_LENGTH, type Observation } from './capacity.js'
 import { describeCondition, type Condition } from './conditions.js'
@@ -1130,7 +1130,7 @@ const FORWARDED = [
  * otherwise land in a directory the service user may not own.
  */
 export async function workerEnv(
-  seatToken: TokenSource = {},
+  seatToken: TokenSource | undefined,
   env: NodeJS.ProcessEnv = process.env,
   seat?: string,
 ): Promise<NodeJS.ProcessEnv> {
@@ -1140,29 +1140,22 @@ export async function workerEnv(
     if (value !== undefined && value !== '') out[name] = value
   }
 
-  let token: string | undefined
+  // The host may hold a Claude login of its own, and `claude` would use it here. No seat would
+  // have agreed to that spend, and nothing would record whose it was.
+  if (seatToken === undefined) throw new ExecutionError('no seat was given for this call, and Igor spends nothing without one')
+  let token: string
   try {
-    token = await resolveToken(seatToken, env)
+    token = resolveToken(seatToken, env)
   } catch (e) {
     // The seat's token source is Igor's own configuration, read here, so the error can name the
     // configuration key to fix (`cure`) for certain rather than leave it guessed from an exit
     // code later. `output` stays undefined: the worker never ran, and an envelope invented here
     // would be read as the seat running out of capacity.
     throw new ExecutionError(
-      `the chosen seat ${(e as Error).message}`,
+      `the chosen seat ${seat === undefined ? '' : `"${seat}" `}${(e as Error).message}`,
       undefined,
       seat === undefined ? undefined : `seat:${seat}:token`,
     )
-  }
-
-  // A seat that names no token runs the worker on the host's own login, as `readUsage` does
-  // when it reads usage. An org with no seats declared depends on this.
-  if (token === undefined) {
-    for (const name of AMBIENT_TOKENS) {
-      const value = env[name]
-      if (value !== undefined && value !== '') out[name] = value
-    }
-    return out
   }
 
   out['CLAUDE_CODE_OAUTH_TOKEN'] = token
@@ -1543,9 +1536,9 @@ export interface ExecuteOptions {
    */
   lore?: string
   /**
-   * How the worker authenticates: the chosen seat's token source. A name, a path, or a
-   * command, never the value, so the credential is only ever in this process's environment and
-   * the worker's, and in no object between them.
+   * How the worker authenticates: the chosen seat's token source, never the value itself, so no
+   * object that is printed or recorded holds the token. Without it a run that needs a worker
+   * fails before starting one.
    */
   seatToken?: TokenSource
   /**
@@ -2016,7 +2009,7 @@ export async function execute(
           return asStopped(endedBy(condition), { changed: [], refusals, transcript: '', ...spend(), ...cured() })!
         }
         const env = await workerEnv(options.seatToken, process.env, options.seat)
-        credential = credentialFingerprint(env)
+        credential = fingerprintToken(env['CLAUDE_CODE_OAUTH_TOKEN']!)
         asked = true
         unwatch = options.watch?.during((found) => {
           ended = endedBy(found)
