@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, PullRequestHost, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
 import {
-  checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
-  unanswered, waitingMarker, waitingNotice,
-  type ClaimOptions, type ClaimResult,
+  CATCH_UP_MARKER, checkpoint, CLAIM_MARKER, eligibleAfterStop, inFlightNotice, RECEIPT_MARKER, standDown, stillHeld, stopReceipt, STOPPED_MARKER, takeClaim,
+  twoPhaseNotice, unanswered, waitingMarker, waitingNotice,
+  type AfterMerge, type ClaimOptions, type ClaimResult,
 } from './claiming.js'
 import {
   complete, denialsFrom, execute, headlessClaude, workerEnv, type ExecuteOptions, type ExecutionResult, type WorkerOutput,
 } from './execute.js'
 import { FAILED_RUNS_LIMIT, type FailedRun } from './failures.js'
-import { handOffFrom, type HandoffReason } from './handoff.js'
+import { HANDED_BACK_MARKER, handOffFrom, type HandoffReason } from './handoff.js'
+import { correct, heldBack, heldRun, historyOf, openWorks, type OpenWorks } from './own-pulls.js'
+import type { PullReview } from './phases.js'
 import type { Role } from './role.js'
 import { TreeError, type ChangedFile, type TreeProvider } from './worktree.js'
 import { appendRecord } from './state.js'
@@ -73,7 +75,20 @@ export interface ItemDeps {
   tracker: Tracker
   codeHost: CodeHost
   trees: TreeProvider
+  /** The code host's pull requests, which only a two-phase role reads. */
+  pulls?: PullRequestHost
 }
+
+/**
+ * Where a two-phase role's run of an item starts, as a cycle or a command found it: with the item's
+ * first run, with work on its open pull request, or after a merge. The run reads the pull requests
+ * again once it holds the claim, and does nothing where they no longer call for that start.
+ */
+export type TwoPhaseStart =
+  | { from: 'item' }
+  | { from: 'pull-request' }
+  /** `at` is when the person handed the item over. */
+  | { from: 'merge'; by: AfterMerge; at: string }
 
 export type ItemOutcome =
   | 'produced'
@@ -225,6 +240,7 @@ export async function runItem(
 const without = (candidate: Candidate, label: string): Candidate => ({
   ...candidate,
   labels: candidate.labels.filter((l) => l !== label),
+  holders: candidate.holders.filter((h) => h !== label),
 })
 
 /** What the deferral record says of an item handed back after `inARow` failed runs. */
@@ -882,6 +898,8 @@ export interface CycleCandidate {
   handedOverAt?: string
   /** For a handed-over item stopped while nothing was running: the stop to answer. */
   stop?: ClaimVerdict
+  /** Set for every item that a two-phase role takes. */
+  start?: TwoPhaseStart
 }
 
 export interface CycleReport {
@@ -958,6 +976,11 @@ export interface CycleReport {
    * cost no model call to decide on and are not claimed to act on — see `catchUpItem`.
    */
   toCatchUp: CycleCandidate[]
+  /**
+   * Items whose open two-phase pull request is due a run. They need no triage, and the watermark may
+   * move past them, because each cycle finds them by their pull request. The run claims the item.
+   */
+  toContinue: CycleCandidate[]
   triageCostUsd: number
   /** Triage calls whose envelope stated no usable cost, making the figure above a floor. */
   triageCostUnreported: number
@@ -1055,6 +1078,7 @@ export async function planCycle(
     waiting: [],
     stopped: [],
     toCatchUp: [],
+    toContinue: [],
     triageCostUsd: 0,
     triageCostUnreported: 0,
     failures: [],
@@ -1075,6 +1099,9 @@ export async function planCycle(
     report.failures.push(`${failure.source.repo}: ${failure.error.message}`)
   }
 
+  const pulls = role.workflow === 'two-phase' && options.identity !== undefined ? deps.pulls : undefined
+  const own = pulls === undefined ? undefined : await openWorks(pulls, role, report.failures)
+
   const survivors: Candidate[] = []
   // Read over everything the query returned rather than over what the watermark let through.
   // A base moving does not touch the item it came from — `main` advanced eight commits under
@@ -1085,6 +1112,7 @@ export async function planCycle(
   for (const result of results) {
     for (const candidate of result.candidates) {
       const artifact = staleOwnArtifact(candidate, options.identity)
+      if (own?.covers(candidate) === true) continue
       if (artifact === undefined || universalSkip(candidate, options.identity, holding) !== undefined) continue
       if (catchingUp.has(candidate.id)) continue
       catchingUp.add(candidate.id)
@@ -1106,6 +1134,8 @@ export async function planCycle(
     for (const t of screened) {
       if (t.verdict.outcome === 'skip') {
         report.skipped.push({ candidate: t.candidate, reason: t.verdict.reason, stage: t.verdict.stage })
+      } else if (own?.covers(t.candidate) === true) {
+        report.skipped.push({ candidate: t.candidate, reason: 'its two-phase pull request is open', stage: 'universal' })
       } else if (!catchingUp.has(t.candidate.id)) {
         survivors.push(t.candidate)
       }
@@ -1116,7 +1146,9 @@ export async function planCycle(
   // with no lane and no triage: the person exercised their own judgement, which is what those
   // stages stand in for. They are found wherever they are, not only where the role's query looks.
   if (holding !== undefined && options.identity !== undefined) {
-    const { directed, waiting, stopped } = await findDirected(deps.tracker, role, options.identity, holding, report)
+    const { directed, waiting, stopped } = await findDirected(
+      deps.tracker, role, options.identity, holding, report, pulls === undefined || own === undefined ? undefined : { pulls, own },
+    )
     const taken = new Set(directed.map((d) => d.candidate.id))
     // An item being caught up is this Igor's own work in flight: it is neither claimed nor owed a notice.
     const notCaughtUp = (c: CycleCandidate): boolean => !catchingUp.has(c.candidate.id)
@@ -1198,13 +1230,28 @@ export async function planCycle(
   report.skippedStopped += asked.skippedStopped
   report.skippedDeferred += asked.skippedDeferred
   report.skippedUnreadable += asked.skippedUnreadable
+  if (own !== undefined && pulls !== undefined && holding !== undefined) {
+    await planOwn({ ...deps, pulls }, role, options, holding, own, comments, quiet, report, now)
+  }
   const catchingUpStill = new Set(catchUps.map((c) => c.id))
   report.toCatchUp = report.toCatchUp.filter((c) => catchingUpStill.has(c.candidate.id))
 
-  const awake = await dropStopped(
-    comments, survivors, role.cooldownMinutes, options.identity ?? '', report, now, limit, holding,
-  )
-  const considered = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, limit)
+  const considered: Candidate[] = []
+  // Each round goes down the list until it has an item for each free place, so an item dropped here
+  // leaves its place to a later one.
+  for (let rest: readonly Candidate[] = survivors, free = limit; free > 0 && rest.length > 0; ) {
+    const awake = await dropStopped(
+      comments, rest, role.cooldownMinutes, options.identity ?? '', report, now, free, holding,
+    )
+    const due = await dropDeferred(comments, awake, quiet, options.identity ?? '', report, free)
+    const { kept, unread } = pulls === undefined ? { kept: due, unread: 0 } : await withoutHistory(pulls, due, report)
+    considered.push(...kept)
+    // Where the stop gate let through fewer items than there are places, it reached the list's end.
+    rest = awake.length < free ? [] : rest.slice(rest.indexOf(awake.at(-1)!) + 1)
+    // An item whose pull requests could not be read is skipped, and still uses up a place. So a code
+    // host that is down is not asked about the whole list.
+    free -= kept.length + unread
+  }
   // Survivors the cap never reached. Nothing examined them and nothing decided about them, so
   // they wait exactly as a held pool's candidates do rather than being passed over for good.
   const examined = new Set([
@@ -1227,6 +1274,7 @@ export async function planCycle(
     for (const candidate of considered) report.untriaged.push({ candidate, reason: UNTRIAGED_CONDITION })
     report.toClaim = []
     report.toCatchUp = []
+    report.toContinue = []
   } else if (considered.length > 0) {
     // Resolved only now — a cycle with nothing to triage never reads a seat's usage for it.
     // The seat a worker would draw from, spending what it allows and nothing wider. Where it
@@ -1263,13 +1311,14 @@ export async function planCycle(
           options.triageModel ?? TRIAGE_MODEL,
           env,
         )
+        const first = pulls === undefined ? {} : { start: { from: 'item' as const } }
         report.triaged = batch.results.length
         report.triageCostUsd = batch.costUsd
         report.triageCostUnreported = batch.costUnreported
         if (gate?.seat !== undefined) report.triageSeat = gate.seat
         for (const { candidate, verdict } of batch.results) {
           report.verdicts.push({ candidate, outcome: verdict.outcome, reason: verdict.reason })
-          if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
+          if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason, ...first })
         }
         for (const { candidate, error } of batch.failures) {
           report.failures.push(`${candidate.native}: ${error.message.slice(0, 80)}`)
@@ -1284,9 +1333,9 @@ export async function planCycle(
     )
   }
 
-  // The cycle's only two writes, and a preview makes neither: somebody looking at the backlog
-  // decided nothing, and a mark or a record saying otherwise costs those items the real cycle
-  // that would have worked them.
+  // The cycle's two writes to the state branch, and a preview makes neither: somebody looking at
+  // the backlog decided nothing. A mark that moved would hide the items from the next real cycle,
+  // and a record would show decisions that nobody made.
   if (options.preview !== true) {
     // The watermark is a timestamp per source: discovery reconsiders only items whose `updatedAt`
     // is after it. Saving it decides which items the next cycle sees again.
@@ -1350,6 +1399,107 @@ export async function planCycle(
     })
   }
   return report
+}
+
+/**
+ * The `candidates` for which this Igor has neither an open nor a merged two-phase pull request, and
+ * how many of them it could not read the pull requests of.
+ */
+async function withoutHistory(
+  pulls: PullRequestHost,
+  candidates: readonly Candidate[],
+  report: Pick<CycleReport, 'failures' | 'skipped'>,
+): Promise<{ kept: Candidate[]; unread: number }> {
+  const kept: Candidate[] = []
+  let unread = 0
+  for (const candidate of candidates) {
+    try {
+      const { open, merged } = await historyOf(pulls, candidate)
+      // An open one gets here where the item was read before it opened.
+      if (open !== undefined) report.skipped.push({ candidate, reason: `work already in flight: ${open.url}`, stage: 'universal' })
+      else if (merged.length > 0) report.skipped.push({ candidate, reason: AFTER_MERGE, stage: 'universal' })
+      else kept.push(candidate)
+    } catch (error) {
+      report.failures.push(`${candidate.id}: could not read this Igor's pull requests for it: ${why(error)}`)
+      report.skipped.push({ candidate, reason: 'its pull requests could not be read', stage: 'unreadable', held: true })
+      unread += 1
+    }
+  }
+  return { kept, unread }
+}
+
+/** Why discovery leaves an item alone whose two-phase pull request has merged. */
+const AFTER_MERGE = 'its pull request merged, so only a new hand-over starts work on it'
+
+/**
+ * Queues the run that each open two-phase pull request is due, and makes the corrections that need
+ * no run. A run has to get through the gates that a new item does, except triage, the lane's `age`
+ * and the skip for work in flight. A correction has to get through only two: nobody else holds the
+ * item, and nobody stopped it.
+ */
+async function planOwn(
+  deps: CycleDeps & { pulls: PullRequestHost },
+  role: Role,
+  options: CycleOptions,
+  holding: Holding,
+  own: OpenWorks,
+  comments: CommentSource,
+  quiet: DeferralState,
+  report: CycleReport,
+  now: number,
+): Promise<void> {
+  const identity = options.identity ?? ''
+  const skip = (candidate: Candidate, reason: string): void => {
+    report.skipped.push({ candidate, reason, stage: 'universal' })
+  }
+  const mine: Candidate[] = []
+  const handedOver = new Map<string, string>()
+  for (const { item } of own.work.values()) {
+    const others = item.holders.filter((h) => h !== holding.holder)
+    if (item.state === 'closed') skip(item, 'item is closed')
+    else if (others.length > 0) skip(item, `held by ${others.join(', ')}`)
+    else {
+      try {
+        const set = item.holders.includes(holding.holder) ? await deps.tracker.holderSetBy(item) : undefined
+        // A stop cancels the hand-over for good, so the end of its cooldown does not restore it.
+        if (set?.self === false && latestStop(notBefore(await deps.tracker.commentsSince(item, set.at), set.at), identity) === undefined) {
+          handedOver.set(item.id, set.at)
+        }
+        mine.push(item)
+      } catch (error) {
+        report.failures.push(`${item.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
+      }
+    }
+  }
+
+  const asked: Pick<CycleReport, 'skipped' | 'skippedStopped' | 'skippedDeferred' | 'skippedUnreadable'> = {
+    skipped: [], skippedStopped: 0, skippedDeferred: 0, skippedUnreadable: 0,
+  }
+  const awake = await dropStopped(
+    comments, mine, role.cooldownMinutes, identity, asked, now, Infinity, holding, handedOver,
+  )
+  for (const item of awake) {
+    const work = own.work.get(item.id)
+    if (work === undefined) continue
+    // The Igor's own leftover label is no hand-over, so it lifts no hold.
+    const held = handedOver.has(item.id) ? undefined : heldBack(role, without(item, holding.holder), identity, holding)
+    if (options.preview !== true) await correct(deps, role, work, held, report.failures)
+    const { run, reviews } = work.state
+    if (run === undefined) continue
+    if (held !== undefined && (held.by === 'assignee' || run.kind !== 'catch-up')) {
+      skip(item, held.cause)
+      continue
+    }
+    const due = await dropDeferred(comments, [item], quiet, identity, asked, Infinity, new Map([[item.id, reviews]]))
+    if (due.length > 0) {
+      report.toContinue.push({ candidate: item, reason: `${work.pull.url}: ${run.kind}`, start: { from: 'pull-request' } })
+    }
+  }
+  // The watermark never waits for these items, because each cycle finds them by their pull request.
+  for (const { held: _held, ...entry } of asked.skipped) report.skipped.push(entry)
+  report.skippedStopped += asked.skippedStopped
+  report.skippedDeferred += asked.skippedDeferred
+  report.skippedUnreadable += asked.skippedUnreadable
 }
 
 /**
@@ -1438,6 +1588,8 @@ export async function dropDeferred(
   identity: string,
   report: Pick<CycleReport, 'skipped' | 'skippedDeferred'>,
   wanted = Infinity,
+  /** The actionable reviews of this Igor's pull request for an item, by item id. */
+  reviews: ReadonlyMap<string, readonly PullReview[]> = new Map(),
 ): Promise<Candidate[]> {
   const kept: Candidate[] = []
   for (const candidate of survivors) {
@@ -1454,7 +1606,7 @@ export async function dropDeferred(
       kept.push(candidate)
       continue
     }
-    if (stillDeferred(entry, candidate, spoken, identity)) {
+    if (stillDeferred(entry, candidate, spoken, identity, reviews.get(candidate.id))) {
       report.skipped.push({ candidate, reason: `handed back, unanswered: ${entry.reason}`, stage: 'deferred' })
       report.skippedDeferred += 1
     } else {
@@ -1623,6 +1775,8 @@ export async function findDirected(
   identity: string,
   holding: Holding,
   report: Pick<CycleReport, 'failures'>,
+  /** Passed only for a two-phase role. */
+  twoPhase?: { pulls: PullRequestHost; own: OpenWorks },
 ): Promise<{ directed: CycleCandidate[]; waiting: CycleCandidate[]; stopped: CycleCandidate[] }> {
   const directed: CycleCandidate[] = []
   const waiting: CycleCandidate[] = []
@@ -1676,7 +1830,33 @@ export async function findDirected(
         // A stop answered with a receipt still cancels the hand-over, lifted later or not: only a
         // new hand-over, the label removed and added again, restores it.
         const cancelled = stop !== undefined
-        if (answered || cancelled) continue
+        if (cancelled) continue
+        const open = twoPhase?.own.work.get(candidate.id)
+        if (open !== undefined) {
+          // No waiting notice goes up where this hand-over starts a run, or started one. It starts one
+          // where the lane or an assignee would hold the run back without the person's label, and a
+          // catch-up claim after the hand-over shows that it already did.
+          const bare = without(open.item, holding.holder)
+          const started =
+            heldRun(role, { ...open, item: bare }, identity, holding) !== undefined ||
+            spoken.some((c) => c.author === identity && c.body.includes(CATCH_UP_MARKER))
+          const ref = `#${open.pull.number}`
+          if (!started && !spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([ref])))) {
+            waiting.push({
+              candidate, reason: `its pull request is open: ${ref}`, notice: twoPhaseNotice(role, ref, open.pull.url),
+            })
+          }
+          continue
+        }
+        if (twoPhase?.own.covers(candidate) === true) continue
+        const history = twoPhase === undefined ? undefined : await historyOf(twoPhase.pulls, candidate)
+        // The Igor's pull request opened after the item was read, so the next cycle judges the hand-over.
+        if (history?.open !== undefined && candidate.inFlight === undefined) continue
+        const merged = history !== undefined && history.open === undefined && history.merged.length > 0
+        // A hand-over from before the newest pull request closed starts nothing. A later hand-over
+        // stands until the Igor hands the item back: the Igor's claims do not answer it.
+        if (merged && !(instant(setting.at) > instant(history.closedAt ?? ''))) continue
+        if (merged ? spoken.some((c) => c.author === identity && c.body.includes(HANDED_BACK_MARKER)) : answered) continue
         // Work already in flight, even this Igor's own: the hand-over waits for it to close,
         // and says so once. The marker keeps the notice from answering the hand-over.
         const work = candidate.inFlight
@@ -1691,6 +1871,9 @@ export async function findDirected(
         if (universalSkip(candidate, identity, holding) !== undefined) continue
         directed.push({
           candidate, reason: `${setting.by} handed it to ${holding.holder}`, directed: true, handedOverAt: setting.at,
+          ...(twoPhase === undefined
+            ? {}
+            : { start: merged ? { from: 'merge', by: 'label', at: setting.at } : { from: 'item' } }),
         })
       } catch (error) {
         report.failures.push(`${candidate.id}: could not read who handed it to ${holding.holder}: ${why(error)}`)
@@ -1746,6 +1929,7 @@ export async function recordDecisions(
     report.fresh === 0 &&
     report.failures.length === 0 &&
     report.toCatchUp.length === 0 &&
+    report.toContinue.length === 0 &&
     report.condition === undefined &&
     !report.toClaim.some((c) => c.directed === true)
   ) return
@@ -1788,6 +1972,9 @@ export async function recordDecisions(
         // and the skip ratio the record exists to make determinable would be short by it.
         ...report.toCatchUp.map((c) => ({
           item: c.candidate.id, stage: 'catch-up', outcome: 'proceed', reason: c.reason,
+        })),
+        ...report.toContinue.map((c) => ({
+          item: c.candidate.id, stage: 'two-phase', outcome: 'proceed', reason: c.reason,
         })),
         ...report.verdicts.map((v) => ({ item: v.candidate.id, stage: 'model', outcome: v.outcome, reason: v.reason })),
         // A directed item reaches no stage that records it, so it is named here.

@@ -1,4 +1,4 @@
-import { relabelSentence, stillHeld } from './claiming.js'
+import { relabelSentence, stillHeld, type AfterMerge } from './claiming.js'
 import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
@@ -84,7 +84,18 @@ export interface Handoff {
    * so the handoff says how to hand it over again in place of any promise that it comes back.
    */
   directed?: true
+  /**
+   * See `AfterMerge`. The release leaves a person's label on the item, so the handoff asks for a new
+   * hand-over only where this one ends with it.
+   */
+  afterMerge?: AfterMerge
 }
+
+/**
+ * The hidden line of a handoff that uses up a hand-over made after a merge. Until a person hands the
+ * item over again, no run starts on it.
+ */
+export const HANDED_BACK_MARKER = '<!-- igor:handed-back -->'
 
 const MINUTE = 60_000
 
@@ -293,10 +304,15 @@ export function noCapacity(
 
 export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
   const reason = handoff.reason
-  const directed = handoff.directed === true
+  const after = handoff.afterMerge
+  // Whether nothing brings the item back until a person answers.
+  const waits =
+    reason.kind === 'nothing-to-do' ||
+    (reason.kind === 'failure' && reason.next === undefined && (reason.cures ?? []).length === 0)
+  const directed = after === undefined ? handoff.directed === true : after === 'named' || waits
   // A directed item's hand-over is the label a person added, and the release that follows this
   // handoff removes it, so nothing brings the item back but the person: every tail says so.
-  const relabel = relabelSentence(role).replace(/\.$/, '')
+  const relabel = relabelSentence(role, after !== undefined).replace(/\.$/, '')
   const tail =
     reason.kind !== 'failure'
       ? undefined
@@ -310,7 +326,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
               ? relabel
               : `To have it try again, reply here, edit the item, or add the \`igor:${role.name}\` label`)
         : reason.next === 'published'
-          ? directed
+          ? directed && after === undefined
             ? // Handing the item over again while the pull request is open changes nothing: a
               // hand-over waits for work in flight to close.
               `What it published stands. Once that pull request closes, add the \`igor:${role.name}\` ` +
@@ -332,6 +348,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           // the seat's "export it." among them, which the reader then meets as "export it.."
           `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
 
+  const mark = after !== undefined && waits ? [`\n${HANDED_BACK_MARKER}`] : []
   const who =
     handoff.suggested.length > 0 ? `${handoff.suggested.join(' or ')} could pick this up.` : ''
 
@@ -340,7 +357,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const substantive = handoff.done.length > 1 || handoff.artifact !== undefined
   if (!substantive) {
     const nothing = handoff.remaining[0] ?? 'nothing was done'
-    return [`**${role.name}** released this — ${why}.`, '', `Still to do: ${nothing}.`, who]
+    return [`**${role.name}** released this — ${why}.`, '', `Still to do: ${nothing}.`, who, ...mark]
       .filter((l) => l !== '')
       .join('\n')
   }
@@ -355,6 +372,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
     lines.push(`**Partial work:** ${handoff.artifact.url} — continue from it rather than starting over.`)
   }
   if (who !== '') lines.push('', who)
+  lines.push(...mark)
   return lines.join('\n')
 }
 
@@ -424,24 +442,33 @@ export async function handOffFrom(
   role: Role,
   identity: string,
   /** The claim being given up: when it was taken, and whether a person directed it. */
-  claim: { claimedAt: string; directed?: true },
+  claim: { claimedAt: string; directed?: true; afterMerge?: AfterMerge },
   reason: HandoffReason,
   result?: ExecutionResult,
   now: number = Date.now(),
 ): Promise<HandoffOutcome> {
   const { done, remaining } = stepsFrom(claim.claimedAt, result, now)
+  const cures = result?.cures ?? []
+  // Where the run did nothing because of a setting, changing the setting brings the item back with
+  // no answer from a person. So the hand-over after a merge must not end here: given as a failure
+  // with cures, the handoff carries no `HANDED_BACK_MARKER`.
+  const given: HandoffReason =
+    claim.afterMerge !== undefined && reason.kind === 'nothing-to-do' && cures.length > 0
+      ? { kind: 'failure', detail: reason.detail, cures }
+      : reason
   return handOff(
     tracker,
     candidate,
     role,
     identity,
     {
-      reason,
+      reason: given,
       done,
       remaining,
       suggested: suggest(role, candidate, identity),
       ...(result?.artifact ? { artifact: result.artifact } : {}),
       ...(claim.directed === true ? { directed: true as const } : {}),
+      ...(claim.afterMerge === undefined ? {} : { afterMerge: claim.afterMerge }),
     },
     now,
   )

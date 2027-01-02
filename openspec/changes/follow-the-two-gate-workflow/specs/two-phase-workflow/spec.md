@@ -277,8 +277,9 @@ start.
 
 A review SHALL be *actionable* only where it is its author's latest review that approves or requests
 changes, it is not dismissed, and its author is a person with write access to the repository, read from
-the code host in that cycle. A read that fails, an author whose account type is `Bot` and a place in the
-role's `reviewers` SHALL give no write access.
+the code host in that cycle. An author whose account type is `Bot`, or whose access cannot be read,
+SHALL count as having none, even if the role's `reviewers` names them. While the access of a change
+request's author cannot be read, no approval SHALL be actionable, as that request may go first.
 
 #### Scenario: An approval from someone without write access does nothing
 
@@ -294,6 +295,13 @@ role's `reviewers` SHALL give no write access.
 
 - **WHEN** the code host does not answer whether the approver has write access
 - **THEN** no run starts in that cycle
+
+#### Scenario: A change request whose author's access cannot be read holds phase two back
+
+- **WHEN** one person with write access approves a phase-one pull request, another person requests
+  changes, and the code host does not answer whether the second has write access
+- **THEN** no run starts in that cycle, and the approver gets no reply saying that the approval cannot
+  start the build
 
 #### Scenario: A dismissed review does nothing
 

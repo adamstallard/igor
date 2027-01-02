@@ -117,6 +117,8 @@ export interface PullState {
   phase: Phase
   /** The first run that is due. The role's lane may still hold it back, which the caller checks. */
   run?: DueRun
+  /** The actionable reviews. A run acts on them now, or after the catch-up that is due first. */
+  reviews: readonly PullReview[]
   /** The approvals to answer with a reply. Always empty while a run is due. */
   stale: readonly StaleApproval[]
   /** What of the title and body still says phase one, though the pull request is past it. */
@@ -284,6 +286,7 @@ export function stateOf(pull: PullReading, judged: Judged): PullState | undefine
   return {
     phase,
     ...(run === undefined ? {} : { run }),
+    reviews: requests.length > 0 ? requests : approval === undefined ? [] : [approval],
     stale:
       run === undefined
         ? approved.filter(

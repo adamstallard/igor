@@ -716,7 +716,7 @@ describe('what triage decided is written down, skips included', () => {
     ],
     toClaim: [{ candidate: candidate({ id: 'd' }), reason: 'concrete' }],
     untriaged: [],
-    toCatchUp: [],
+    toCatchUp: [], toContinue: [],
     triageCostUsd: 0.048,
     failures: [],
   }

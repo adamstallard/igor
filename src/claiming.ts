@@ -56,6 +56,8 @@ export interface ClaimResult {
   handedBack?: number
   /** Set where a person handed the item to this Igor; see `ClaimOptions.directed`. */
   directed?: true
+  /** See `AfterMerge`. */
+  afterMerge?: AfterMerge
   /** Set where a go-ahead lifted a stop the claim's check found; see `ClaimVerdict.liftedAt`. */
   liftedAt?: string
 }
@@ -68,8 +70,9 @@ export interface ClaimResult {
 export const CLAIM_MARKER = '<!-- igor:claim -->'
 
 /**
- * The hidden line a claim message carries instead where the Igor is bringing its own pull request
- * up to date. That is not an answer to a person's hand-over, which still stands afterwards.
+ * The hidden line a claim message carries instead where the run works on the Igor's own open pull
+ * request: a catch-up, or a two-phase role's revision or phase two. Such a claim does not answer a
+ * person's hand-over, which still stands afterwards.
  */
 export const CATCH_UP_MARKER = '<!-- igor:catch-up -->'
 
@@ -111,10 +114,14 @@ export function claimWithdrawn(role: Role, directed = false): string {
 
 /**
  * Said after a directed claim is released: the release removed the label a person added, which
- * was the only thing bringing the item to this Igor.
+ * was the only thing bringing the item to this Igor. After a merge the release leaves that label,
+ * and the caller passes `kept`: the person then has to remove it before adding it again.
  */
-export function relabelSentence(role: Role): string {
-  return `To have it try again, add the \`igor:${role.name}\` label again.`
+export function relabelSentence(role: Role, kept = false): string {
+  const label = `add the \`igor:${role.name}\` label`
+  return kept
+    ? `To have it try again, ${label}, removing it first if it is there.`
+    : `To have it try again, ${label} again.`
 }
 
 /**
@@ -187,6 +194,21 @@ export function inFlightNotice(role: Role, ref: string, url: string): string {
 }
 
 /**
+ * The same notice where the open pull request is this Igor's own two-phase one. Work goes on there
+ * by itself, so a hand-over made now starts nothing, before or after the merge. It is not posted
+ * where the lane or an assignee held that work back, because there the hand-over does start it.
+ */
+export function twoPhaseNotice(role: Role, ref: string, url: string): string {
+  const pull = `[${ref}](${url})`
+  return (
+    `**${role.name}** is already working on this issue in ${pull}. Adding its label while ${pull} is open starts ` +
+    `nothing, and that label still won't count after ${pull} is merged. If ${pull} is a specification, someone with ` +
+    `write access can approve it in a review, and **${role.name}** builds it.\n\n` +
+    waitingMarker([ref])
+  )
+}
+
+/**
  * Said, once, where a person handed an item to this Igor while another Igor holds it. This Igor
  * does not claim it: a second label never hands an item over, or adding one would be a stop.
  */
@@ -246,6 +268,12 @@ export function unanswered(error: unknown): boolean {
   return status >= 500 || status === 408 || status === 429
 }
 
+/**
+ * How a person handed the item over after this Igor's pull request for it merged. A `label` stays on
+ * the item and can start more than one run, while `named`, by `igor run --claim`, starts one only.
+ */
+export type AfterMerge = 'label' | 'named'
+
 export interface ClaimOptions {
   /** Injected so tests do not wait, and so a dry run can pass a zero. */
   wait?: (ms: number) => Promise<void>
@@ -264,8 +292,10 @@ export interface ClaimOptions {
    * claim stops it.
    */
   since?: string
-  /** The claim is the Igor bringing its own pull request up to date; see `CATCH_UP_MARKER`. */
+  /** The claim is for the Igor's own open pull request; see `CATCH_UP_MARKER`. */
   catchUp?: boolean
+  /** See `AfterMerge`. */
+  afterMerge?: AfterMerge
   onSettle?: () => void
   /**
    * Records that this run failed, and answers how many runs of the item have failed in a row, or
@@ -303,6 +333,10 @@ export async function takeClaim(
   // tracker 503 is enough to cause it. The whole window is guarded, not each call in it, so a
   // call added here later is covered without anyone remembering to guard it.
   let announced = false
+  const handed = {
+    ...(options.directed === true ? { directed: true as const } : {}),
+    ...(options.afterMerge === undefined ? {} : { afterMerge: options.afterMerge }),
+  }
 
   /**
    * Counts a refused claim as a failed run and, at the limit, hands the item back. Answers
@@ -312,7 +346,7 @@ export async function takeClaim(
   const handBack = async (): Promise<{ spoke: boolean; handedBack?: number } | undefined> => {
     const inARow = await options.failed?.().catch(() => undefined)
     if (inARow === undefined || inARow < FAILED_RUNS_LIMIT) return undefined
-    const claim = { claimedAt, ...(options.directed === true ? { directed: true as const } : {}) }
+    const claim = { claimedAt, ...handed }
     const out = await handOffFrom(
       tracker, candidate, role, identity, claim,
       { kind: 'failure', detail: 'it could not claim this item', inARow },
@@ -360,7 +394,7 @@ export async function takeClaim(
     if (verdict.status === 'held') {
       return {
         outcome: 'held', candidate, claimedAt, verdict, reason: 'claim stands',
-        ...(options.directed === true ? { directed: true as const } : {}),
+        ...handed,
         ...(verdict.liftedAt === undefined ? {} : { liftedAt: verdict.liftedAt }),
       }
     }
@@ -425,7 +459,7 @@ export async function takeClaim(
         .report(
           candidate,
           stillHeld === undefined
-            ? claimWithdrawn(role, options.directed === true)
+            ? claimWithdrawn(role, options.directed === true && options.afterMerge === undefined)
             : claimStuck(role, options.directed === true),
         )
         .catch(() => undefined)

@@ -93,6 +93,7 @@ const ROWS: Row[] = [
   },
   // @scenario two-phase-workflow: An access that cannot be read starts nothing
   { name: 'an approver whose access was not read', pull: { reviews: [approve('s1', 20)] }, judged: { access: new Map() } },
+  // @scenario two-phase-workflow: A change request whose author's access cannot be read holds phase two back
   {
     name: 'an approval beside a change request whose author\'s access was not read',
     pull: { reviews: [approve('s1', 20), refuse('s1', 21, 'bob')] },
