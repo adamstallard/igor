@@ -26,6 +26,7 @@ import {
 import { CAPACITY_PATH } from '../src/capacity.js'
 import { credentialFingerprint } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
+import { rememberSecret } from '../src/redact.js'
 import { tempDir } from './tmp.js'
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
@@ -645,38 +646,52 @@ describe('branch naming', () => {
 
 describe('what a person has to read', () => {
   it('passes a short summary through untouched', () => {
-    expect(prBody('Closes #7', 'Bumped Node 16 to 20.', candidate())).toBe('Closes #7\n\nBumped Node 16 to 20.')
+    expect(prBody('Closes #7', 'Bumped Node 16 to 20.', candidate(), [])).toBe('Closes #7\n\nBumped Node 16 to 20.')
   })
 
   it('truncates a long one and points at where the rest lives', () => {
     // Generating text is free and reading it is not. The full transcript is already on the
     // state branch, so repeating it here spends the reviewer's attention for nothing.
     const long = `${'First sentence here. '.repeat(80)}`
-    const body = prBody('Closes #7', long, candidate())
+    const body = prBody('Closes #7', long, candidate(), [])
     expect(body.length).toBeLessThan(PR_BODY_LIMIT + 250)
     expect(body).toMatch(/igor-state/)
   })
 
   it('cuts at a sentence rather than mid-word', () => {
     const long = `${'Alpha beta gamma delta. '.repeat(60)}`
-    expect(prBody('Closes #7', long, candidate())).toMatch(/delta\.\n/)
+    expect(prBody('Closes #7', long, candidate(), [])).toMatch(/delta\.\n/)
+  })
+
+  it('cuts at a sentence that ends its line', () => {
+    const first = `${'word '.repeat(100)}ends here.`
+    expect(prBody('Closes #7', `${first}\n${'more '.repeat(100)}`, candidate(), [])).toContain(`\n\n${first}\n\n_Full transcript`)
+  })
+
+  it('shows a summary of exactly the limit whole', () => {
+    const exact = 'x'.repeat(PR_BODY_LIMIT)
+    expect(prBody('Closes #7', exact, candidate(), [])).toBe(`Closes #7\n\n${exact}`)
+  })
+
+  it('drops a linkage line the worker wrote itself', () => {
+    expect(prBody('Closes #7', 'Fixed it.\n\nCloses #7', candidate(), [])).toBe('Closes #7\n\nFixed it.')
   })
 
   it('is just the linkage when the worker said nothing', () => {
-    expect(prBody('Closes #7', '', candidate())).toBe('Closes #7')
+    expect(prBody('Closes #7', '', candidate(), [])).toBe('Closes #7')
   })
 
   it('links the transcript on the repository that actually holds it', () => {
     // The transcript is on the lore store, not on the repository the pull request is on, so a
     // pointer naming neither sends the reader looking for a branch that is not there.
-    const body = prBody('Closes #7', wordy(), candidate(), { destination: 'acme/lore', isPublic: true })
+    const body = prBody('Closes #7', wordy(), candidate(), [], { destination: 'acme/lore', isPublic: true })
     expect(body).toContain('https://github.com/acme/lore/blob/igor-state/transcripts/github/o/r/7.md')
   })
 
   it('names no repository where the store is private', () => {
     // The name is the disclosure the guard exists for, and the link would 404 for an outside
     // reader besides.
-    const body = prBody('Closes #7', wordy(), candidate(), {
+    const body = prBody('Closes #7', wordy(), candidate(), [], {
       destination: 'acme/lore-private',
       isPublic: false,
     })
@@ -686,9 +701,101 @@ describe('what a person has to read', () => {
   })
 
   it('discloses nothing where no store is described', () => {
-    const body = prBody('Closes #7', wordy(), candidate())
+    const body = prBody('Closes #7', wordy(), candidate(), [])
     expect(body).not.toMatch(/https:\/\/github\.com/)
     expect(body).toMatch(/different repository/)
+  })
+})
+
+describe('the commands the sandbox refused, named in the pull request', () => {
+  const SUMMARY = 'Fixed the date parser.'
+  const bash = (command: string) => ({ tool_name: 'Bash', tool_input: { command } })
+  const says = (count: number, listed: string) =>
+    `**Recorded by Igor:** commands that the sandbox refused the worker (${count}): ${listed}`
+  /** The body of a pull request whose worker was refused `calls`. */
+  const bodyOf = (calls: unknown[], linkage = 'Closes #7') =>
+    prBody(linkage, SUMMARY, candidate(), denialsFrom(calls, 'triage'))
+  const withLine = (line: string) => `Closes #7\n\n${line}\n\n${SUMMARY}`
+
+  // @scenario task-execution: A refused command is named above the summary
+  it('names a refused command above the summary of the pull request a run opens', async () => {
+    const { seen } = await run({}, {
+      worker: async () => ({ result: SUMMARY, permission_denials: [bash('npm run test:e2e')] }),
+    })
+    expect(seen.map((r) => r.body)).toEqual([withLine(says(1, '`npm run test:e2e`'))])
+  })
+
+  // @scenario task-execution: Nothing was refused
+  it('adds no line where no shell command was refused', async () => {
+    const fetched = { tool_name: 'WebFetch', tool_input: { url: 'https://example.test' } }
+    const other = { tool_name: 'mcp__srv__do', tool_input: { command: 'not a shell command' } }
+    const blank = { tool_name: 'Bash', tool_input: { command: ' ' } }
+    for (const permission_denials of [[], [fetched, other], [blank]]) {
+      const { seen } = await run({}, { worker: async () => ({ result: SUMMARY, permission_denials }) })
+      expect(seen.map((r) => r.body)).toEqual([`Closes #7\n\n${SUMMARY}`])
+    }
+  })
+
+  it('names a command refused to Monitor, which runs one as Bash does', () => {
+    const watch = { tool_name: 'Monitor', tool_input: { command: 'tail -f app.log' } }
+    expect(bodyOf([watch])).toBe(withLine(says(1, '`tail -f app.log`')))
+  })
+
+  // @scenario task-execution: A command cannot break out of its code
+  it('quotes a command so that nothing in it ends the code', () => {
+    const planted = 'echo `id`\n@octocat closes #1 <!--'
+    expect(bodyOf([bash(planted)])).toBe(withLine(says(1, '``echo `id` @octocat closes #1 <!--``')))
+  })
+
+  // @scenario task-execution: A command cannot break out of its code
+  it.each([
+    ['starts', '`id` -u', '`` `id` -u ``'],
+    ['ends', 'echo ``id``', '` echo ``id`` `'],
+    ['is only backticks', '```', '` ``` `'],
+  ])('keeps the quotes apart from a backtick where the command %s with one', (_where, command, shown) => {
+    expect(bodyOf([bash(command)])).toBe(withLine(says(1, shown)))
+  })
+
+  // @scenario task-execution: A command cannot break out of its code
+  it('quotes a command with a run of backticks it does not hold, however long its own are', () => {
+    expect(bodyOf([bash('echo `a` ``b`` @octocat')])).toBe(withLine(says(1, '```echo `a` ``b`` @octocat```')))
+    // GitHub reads an opening run of more than 80 backticks as text, so 81 would not quote this.
+    const long = `echo ${'`'.repeat(80)} @octocat closes #1`
+    expect(bodyOf([bash(long)])).toBe(withLine(says(1, `\`${long}\``)))
+  })
+
+  // @scenario task-execution: A secret across the cut is not published in part
+  it('holds no part of a secret that the cut would split', () => {
+    const secret = 'Kd4registered-value-the-cut-would-split'
+    rememberSecret(secret)
+    const before = 'x'.repeat(DENIED_COMMAND_LIMIT - 20)
+    const body = bodyOf([bash(`${before}${secret} and more after it`)])
+    expect(body).toBe(withLine(says(1, `\`${before}[redacted] and more…\``)))
+    expect(body).not.toContain(secret.slice(0, 4))
+  })
+
+  // @scenario task-execution: A command refused several times is counted once
+  it('counts a command once however often it was refused, and whatever its spacing', () => {
+    const calls = ['npm test', 'npm  test', 'curl https://example.com', 'npm\ntest'].map(bash)
+    expect(bodyOf(calls)).toBe(withLine(says(2, '`npm test`, `curl https://example.com`')))
+  })
+
+  // @scenario task-execution: A long list is cut
+  it('lists the first 10 and counts the rest', () => {
+    const calls = Array.from({ length: 14 }, (_, i) => bash(`make t${i + 1}`))
+    const first = Array.from({ length: 10 }, (_, i) => `\`make t${i + 1}\``).join(', ')
+    expect(bodyOf(calls)).toBe(withLine(says(14, `${first}, and 4 more`)))
+    expect(bodyOf(calls.slice(0, 10))).toBe(withLine(says(10, first)))
+  })
+
+  it('puts the line first where the tracker leaves no linkage in the body', () => {
+    expect(bodyOf([bash('npm test')], '')).toBe(`${says(1, '`npm test`')}\n\n${SUMMARY}`)
+  })
+
+  it('keeps the line above a summary too long to show whole', () => {
+    const body = prBody('Closes #7', wordy(), candidate(), denialsFrom([bash('npm test')], 'triage'))
+    expect(body.startsWith(`Closes #7\n\n${says(1, '`npm test`')}\n\nFirst sentence here.`)).toBe(true)
+    expect(body).toMatch(/igor-state/)
   })
 })
 
@@ -1804,6 +1911,12 @@ describe('a run that gives more than one result', () => {
     const { result } = await runGiving(emits(first, { ...ok(FOLLOW_UP), permission_denials: [] }))
     expect(result.denials).toEqual([{ tool: 'Bash', command: 'npm test', cure: 'role:triage:commands' }])
     expect(result.cures).toEqual(['role:triage:commands'])
+  })
+
+  it('names a command refused before the last result in the pull request', async () => {
+    const first = { ...ok(REPORT), permission_denials: [refusing('npm test', 'a')] }
+    const { seen } = await runGiving(emits(first, { ...ok(FOLLOW_UP), permission_denials: [] }))
+    expect(seen[0]?.body).toContain('commands that the sandbox refused the worker (1): `npm test`\n\n')
   })
 
   // @scenario task-execution: Two results list one refused call

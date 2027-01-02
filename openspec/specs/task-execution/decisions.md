@@ -33,6 +33,16 @@
   Lost because: it costs far more than it adds to CI, which can run the tests on each pull request independently of the worker, as [#192](https://github.com/adamstallard/igor/pull/192) sets up for Igor's own repository: a [design for it](https://github.com/adamstallard/igor/tree/75844aa1ae8c079e20d5ef0bd4822b181fd67a4a/openspec/changes/loop-verifies-commands) needed 33 requirements, about a third of them for starting the worker again after a failure.
   Instead: the worker is told to check its own change. A failing test does not change how a pull request opens: one that would open ready for review still does. In a repository without CI, its reviewer relies on the worker's summary, which after a conflict resolution is only in the run's transcript, and, once [#188](https://github.com/adamstallard/igor/pull/188) is built, on a log of the commands the worker ran. Igors often opening pull requests with failing tests despite the instruction would reopen this.
   Paths: src/execute.ts
+- **Rejected: a table in the pull request's body of what Igor recorded about the run: files changed, cost, and changes from the base branch that a conflict resolution undid.**
+  Facing: a reviewer sees only the worker's account of its run.
+  Lost because: GitHub's *Files changed* tab lists the files, the merge commit's message names each of those undone changes, and the run's record on the state branch holds the cost, which says nothing about whether the change is right, https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/reviewing-proposed-changes-in-a-pull-request, https://github.com/adamstallard/igor/blob/36f12f3d/src/execute.ts#L1947-L1951, https://github.com/adamstallard/igor/blob/36f12f3d/src/execute.ts#L2189
+  Instead: one line naming the commands the sandbox refused. A table is worth proposing again once Igor records several facts that a reviewer needs and GitHub does not show.
+  Paths: src/execute.ts
+- **Rejected: a label that sorts an Igor's pull requests into ones to skim and ones to read closely.**
+  Facing: a reviewer must decide which pull requests to read closely.
+  Lost because: "skim" would say that tests passed and the change is small, not that it is right, and it is costly to specify: in a draft that had it, 8 of the 31 requirements and all 4 role settings existed only for the label, https://github.com/adamstallard/igor/tree/ff2ac4d9/openspec/changes/review-evidence/specs
+  Instead: a person reads every pull request. A label is worth proposing again once Igors open so many a day that people must sort them before opening them, and there is evidence of which signals predict a problem.
+  Paths: src/execute.ts, src/github.ts, src/github-adapter.ts, src/role.ts
 
 ## Rationale
 - **Rationale: Credential redaction replaces every credential the Igor knows.**
@@ -124,3 +134,11 @@
 - **Rationale: A run's refused calls come from every result.**
   Read from the last result alone, the calls refused in every earlier turn would be missing from the run's record, and so would the name of the setting that would have permitted them.
   Evidence: a headless run of Claude Code 2.1.358 on macOS had one Bash call refused, then left a command in the background past the end of its turn. It emitted two `result` events: the first listed one entry in `permission_denials` and the last listed none, measured on 2027-01-01 for [#189](https://github.com/adamstallard/igor/pull/189)
+- **Rationale: A pull request says which commands the sandbox refused.**
+  The line stands above the summary because markup that a summary leaves open can hide what follows it.
+  A worker could write an imitation of the line in its summary. It would come after the real line, but where nothing was refused it would be the only one. That is accepted: the worker could make the same claim in its own words.
+  Nobody has measured how often the sandbox refuses a command, so how often the line will help a reviewer is unknown.
+  Evidence: a code fence or an HTML comment that is never closed runs to the end of the document, https://github.github.com/gfm/#fenced-code-blocks, https://github.github.com/gfm/#html-blocks
+- **Rationale: A refused command is shown as code.**
+  Anyone who can write an issue could plant text there that steers what the worker runs. Shown as plain text, a command could mention people, or make merging the pull request close an issue.
+  Evidence: measured on GitHub on 2027-01-01. In a pull request's description, `Closes #57` as plain text linked issue 57 as one that merging would close, and as inline code did not. In a comment, `@adamstallard` as plain text made a mention, and as inline code did not, https://github.com/adamstallard/igor/pull/190#issuecomment-8280353538
