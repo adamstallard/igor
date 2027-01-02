@@ -437,6 +437,28 @@ SHALL publish the result as commits on that branch.
 - **WHEN** phase two's worker writes code and corrects one requirement of the change
 - **THEN** both are on the specification's branch, and no second pull request opens
 
+### Requirement: An approval outranks an earlier no
+
+An approval that starts a phase two SHALL count as a person's go-ahead under `item-comments`' *A
+person's go-ahead outranks an earlier no*, given when the review was submitted. That capability's *The
+worker is told how to weigh an answer* has the worker of a run that starts new work told to change
+nothing where the answers say no. This phase two SHALL count as such a run, and only a "no" from before
+the approval is outranked.
+
+#### Scenario: A no from before the approval
+
+- **WHEN** someone answers the Igor's handoff on the item with "no", and a person then approves the
+  specification
+- **THEN** the prompt of phase two's worker gives the time of the approval, and says that it outranks the
+  earlier "no"
+
+#### Scenario: A no from after the approval
+
+- **WHEN** a person approves the specification, and someone then answers the Igor's handoff on the item
+  with "no", before phase two starts
+- **THEN** phase two's worker is told to change nothing where the answers say not to go ahead, and nothing
+  tells it that this "no" is outranked
+
 ### Requirement: A run with nothing to publish is handed off
 
 Where a revision's worker changed nothing that the run may publish, or phase two's worker changed
@@ -460,9 +482,9 @@ handoff SHALL link the Igor's newest pull request for the item and give the work
 
 Where a person's hand-over after a merge started a phase two, and its worker changed nothing outside the
 specification path, the run SHALL still open its pull request if the worker ticked a task of the item's
-changes or the loop archived one of those changes. The body of a pull request opened for these alone
-SHALL say that it changes no code, and name the ticked tasks and the archived changes, in place of
-describing an implementation.
+changes or the loop archived one of those changes. The body of such a pull request SHALL say that it
+changes no code, and name the ticked tasks and the archived changes, where *The title and body say what
+the pull request holds* has it describe an implementation.
 
 #### Scenario: The last task needs no code
 

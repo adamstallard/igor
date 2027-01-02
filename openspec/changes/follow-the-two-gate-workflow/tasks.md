@@ -139,6 +139,13 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       request's head moved after its worker started. A run's message on the item is normally made from
       its error, and the second kind has none. Have its message say that the branch changed while it
       worked, and that it published nothing
+- [ ] 5.7 *An approval outranks an earlier no*: pass the time the approving review was submitted to phase
+      two's prompt as `handedOverAt`, from which `goAheadLines` in `src/execute.ts` writes the line on
+      the go-ahead. Give this phase two the system prompt for new work. #290 adds that line and that
+      system prompt. Whichever of #290 and this change reaches `main` second makes the edit: without
+      #290 no worker is given an item's comments, and without this change there is no phase two. A phase
+      two that a hand-over after a merge starts needs no edit: its hand-over is already a go-ahead under
+      #290
 
 ## 6. Documentation
 
