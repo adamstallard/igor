@@ -39,17 +39,22 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       phase two. The Igor's claim message uses up other hand-overs, but not this later one where it was
       made by label. This later hand-over lasts until the Igor opens its next pull request or hands the
       item back deferred, or until a stop or a person's removal of the label cancels it
-      (`work-claiming`'s *A stop cancels a hand-over*). For an open two-phase pull request,
-      `inFlightNotice` in `src/claiming.ts` posts this text, whose wording may change:
+      (`work-claiming`'s *A stop cancels a hand-over*). Where a hand-over starts no run because a
+      two-phase pull request is open, `inFlightNotice` in `src/claiming.ts` posts exactly this text on
+      the item, with `<Igor>` filled in, and `<ref>` as the link to that pull request. In the text, "the
+      label" is the Igor's own, and "it" is the pull request. A hand-over that starts the run of a
+      review held back by the lane or an assignee gets no such comment:
 
       ```text
-      **<Igor>** works on this issue in <ref>, and takes no other work on the issue until <ref> is merged or closed. After a merge, remove <Igor>'s label from the issue and add it again to give <Igor> more work on it.
+      **<Igor>** is already working on this issue in <ref>. Adding the label while <ref> is open starts nothing, even after <ref> is merged. If it's a specification, approve it there and **<Igor>** builds it.
       ```
 
-      Where #141's code is on `main`, keep its sentence on what a close without merging does, and change
-      the question #141 posts when an Igor's pull request is closed unmerged. Where an earlier pull
-      request for the item has merged, the question must ask for a new hand-over, because a reply starts
-      nothing there
+      #141 has that comment say two things: that the Igor takes the item up after a merge, and that it
+      asks what a close without merging meant. Where #141's code is on `main`, leave both out where the
+      pull request is a two-phase one. The Igor still posts its question once a two-phase pull request
+      is closed without merging, as #141 has it, with one change. Where an earlier pull request for the
+      item has merged, the question must ask for a new hand-over and not a reply, because after a merge
+      only a new hand-over starts work
 - [ ] 3.4 A run on an open two-phase pull request, or one that a hand-over after a merge starts, leaves
       a person's label in place when it releases its claim
 

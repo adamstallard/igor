@@ -604,18 +604,20 @@ by `igor run --claim` SHALL start one run only, even where that run dies.
   read, and the third hands the item back deferred, as `work-claiming` has a third failed run do
 - **THEN** no later cycle starts a run on the item until a person hands it over again
 
-### Requirement: The waiting comment asks for a new hand-over after a merge
+### Requirement: The waiting comment points to the open pull request
 
-Where a hand-over waits because the Igor's own two-phase pull request is open, the comment that
-`work-claiming`'s *An item handed to an Igor waits for work already in flight* requires SHALL say that
-after a merge the Igor must be handed the item again. Whatever `work-claiming` has that comment say of a
-merge, it SHALL NOT say that the Igor takes the item up then.
+Where a hand-over starts no run because the Igor's two-phase pull request for the item is open, the
+comment that `work-claiming`'s *An item handed to an Igor waits for work already in flight* requires
+SHALL say that work goes on in that pull request, that the hand-over starts nothing, even after the
+merge, and that approving the pull request, if it is a specification, has the Igor build it. As an
+exception, the comment SHALL NOT say that the Igor takes the item up once the pull request closes.
 
-#### Scenario: The waiting comment says to add the label again
+#### Scenario: A label added while the specification's pull request is open
 
 - **WHEN** a person adds `igor:frontend` to an issue whose specification by the `frontend` Igor is open
-- **THEN** the Igor's one comment names the pull request, and says that after its merge the label must
-  be removed and added again to start more work
+- **THEN** the Igor's one comment names the pull request, and says that adding the label now starts nothing,
+  even after the merge, and that approving the specification there has the Igor build it
+- **AND** the comment does not say that the Igor takes the issue up once the pull request closes
 
 ### Requirement: A run pushes once, onto the head it started from
 
