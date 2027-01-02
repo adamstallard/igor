@@ -48,7 +48,7 @@ const role = (over: Partial<Role> = {}): Role =>
     instructions: [],
     settleSeconds: 0,
     cooldownMinutes: 60,
-    pollMinutes: 10,
+    pollMinutes: 10, workflow: 'one-phase',
     lane: {},
     sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue is:open' }],
     ...over,

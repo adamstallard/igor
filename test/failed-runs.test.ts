@@ -84,7 +84,7 @@ const config = {
 const roleOf = (name: string): Role =>
   ({
     name, seat: 'pool:eng', reviewers: [], allow: ['comment', 'draft-pr'], commands: [], instructions: [],
-    settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
+    settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, workflow: 'one-phase', lane: {},
     sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue is:open' }],
   }) as unknown as Role
 

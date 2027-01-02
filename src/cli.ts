@@ -26,6 +26,7 @@ import { catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem,
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
+import { findSpecCheck } from './spec-check.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
@@ -428,6 +429,7 @@ program
     if (contradiction !== undefined) throw new RoleError(contradiction)
     const config = loadConfig(program.opts()['config'])
     const role = loadRole(config, name).role
+    await findSpecCheck(role, 'run')
     const destination = await repoFromCheckout(config.destination)
     const out = {
       say: (line: string) => process.stdout.write(`  ${line}\n`),
@@ -633,6 +635,7 @@ program
   .action(async (name: string, opts) => {
     const config = loadConfig(program.opts()['config'])
     const role = loadRole(config, name).role
+    await findSpecCheck(role, 'serve')
     const destination = await repoFromCheckout(config.destination)
 
     const stamp = () => new Date().toISOString().slice(11, 19)

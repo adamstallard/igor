@@ -5,7 +5,7 @@ import { catchUpItem, findDirected } from '../src/loop.js'
 import { tempDir } from './tmp.js'
 
 const role = { name: 'triage', reviewers: [], allow: ['comment', 'draft-pr'], commands: [],
-  instructions: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
+  instructions: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, workflow: 'one-phase', lane: {},
   sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue is:open' }] } as unknown as Role
 const item = (holders: string[]): Candidate => ({ id: 'github:o/r#7', tracker: 'github', repo: 'o/r', native: '7', title: 'x', body: '',
   author: 'r', state: 'open', labels: [...holders], assignees: [], holders, paths: [], createdAt: '2026-09-13T00:00:00Z',

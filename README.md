@@ -51,6 +51,15 @@ exists, so the pull request keeps its history and whatever review has accumulate
 conflict it cannot resolve is handed back once, naming the artifact, and then left quiet until
 somebody answers. It never touches a conflicting pull request somebody else opened.
 
+A role with `workflow: two-phase` works each item in two phases, on one pull request. The Igor
+opens the pull request with only a specification, written as an
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) change. Once a person with write access
+approves it in a review, the Igor adds the implementation. In either phase, when a review by such
+a person requests changes, the Igor makes them on the same branch and asks for review again. Only
+a person merges. Merging the specification before it is implemented builds nothing by itself. To
+have it built after such a merge, add the Igor's label, `igor:<role>`, to the issue, or remove
+that label and add it again if it is already there.
+
 [`docs/architecture.md`](docs/architecture.md) is the long form: why team memory rather than
 per-agent memory, how recognition is meant to work, and what was considered and rejected.
 
@@ -317,9 +326,11 @@ rejection is undone the same way it was made, by removing a file in a pull reque
 
 ## Roles
 
-A role is a YAML file under `roles/` in your lore repository, and the filename is its name.
-It declares `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`, `commands`,
-`budget_share` and `reviewers`. Roles compose, and a role may narrow what it
+A role is a YAML file under `roles/` in your lore repository, and the filename is its name. It
+declares `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`, `commands`, `workflow`,
+`budget_share` and `reviewers`. `workflow` is `one-phase`, the default, or
+[`two-phase`](#how-it-works), which also needs [`openspec` and
+the spec-check skill](docs/deployment.md#for-a-two-phase-role) on the machine. Roles compose, and a role may narrow what it
 inherits but never widen it — `igor role explain <name>` prints the effective merge with the
 level each value came from.
 
