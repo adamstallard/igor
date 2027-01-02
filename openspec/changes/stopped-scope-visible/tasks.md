@@ -94,9 +94,11 @@
       too, so that the gate chooses the same seats as before
 - [ ] 2.2 `igor conditions` takes no role and prints one line per open condition of every role,
       holding what *The listing shows each condition as its kind defines it* and *The listing shows
-      a probe's time as when its cooldown passes* require, and says what *The listing says when it
-      cannot tell a next test's time* requires. A refused credential's next test comes from
-      `nextCredentialProbe` in `src/seat-probe.ts`, which needs the capacity log
+      a probe's time as when its cooldown passes* require. The time to show for a refused
+      credential's next test comes from `nextCredentialProbe` in `src/seat-probe.ts`, which needs
+      the capacity log. Whenever the command cannot read that log, it lists nothing and exits with
+      an error that names the log: the execution log is on the same branch, so the fault is nearly
+      always a passing one, and the person runs the command again
 - [ ] 2.3 The command reads the execution log and the capacity log with the `gh` login of the person
       who runs it, as `igor budget` does. Test it with
       `@scenario surface-adapter: Listing conditions acts as the person who runs it`

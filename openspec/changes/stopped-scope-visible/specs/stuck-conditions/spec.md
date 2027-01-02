@@ -227,23 +227,24 @@ status.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
-- **WHEN** a condition stops one role of several, and a person runs `igor conditions`
-- **THEN** the listing holds that condition, with its cure key, the role it stops, and what a
+- **WHEN** a condition already stops one role of several, and a person runs `igor conditions`
+- **THEN** the listing shows that condition, with its cure key, the role it stops, and what a
   person would fix to cure it
 
-### Requirement: The listing holds a refused credential this machine lacks
+### Requirement: The listing shows a refused credential this machine lacks
 
-Where a seat's refused-credential condition is open in the execution log, and the machine running
-`igor conditions` cannot read that seat's token or resolves a different one, the listing SHALL hold
-the condition and say which of the two it is.
+Where a seat's refused-credential condition is open in the execution log, the listing SHALL still show
+it on a machine that cannot read the seat's token, and on one that resolves a token other than the
+refused one. The listing SHALL say which of these two is the case.
 
 #### Scenario: A seat's refused credential is listed whatever this machine resolves
 
-- **WHEN** the execution log holds an open `seat:<id>:credential`, and `igor conditions` runs on a
-  machine that cannot read that seat's token, or that resolves a different one for it
-- **THEN** the listing holds the condition, and says either that this machine could not check the
-  credential, or that it resolves a credential other than the refused one, and that the condition
-  is closed for an Igor that uses this other credential
+- **WHEN** `seat:<id>:credential` is already open in the execution log, and a person runs `igor
+  conditions` on a machine that cannot read that seat's token, or that resolves one other than the
+  refused one
+- **THEN** the listing still shows the condition, and says what is the case: either this machine could not
+  check the credential, or it resolves a credential other than the refused one, so the condition is
+  closed for an Igor that uses that other credential
 
 ### Requirement: The cycle report and the budget follow the credential this machine resolves
 
@@ -254,15 +255,15 @@ seat's token, they SHALL name the condition and say that this machine could not 
 
 #### Scenario: A refused credential this machine cannot read is still named
 
-- **WHEN** `seat:bob:credential` is open, and the machine that runs `igor serve` and `igor budget`
-  cannot read `bob`'s token
+- **WHEN** `seat:bob:credential` is already open, and the machine that runs `igor serve` and `igor
+  budget` cannot read `bob`'s token
 - **THEN** the cycle report and `bob`'s line in `igor budget` each name `seat:bob:credential` and
   say that this machine could not check the credential
 
 #### Scenario: A refused credential this machine has replaced is left out
 
-- **WHEN** `seat:bob:credential` is open, and the machine that runs `igor serve` and `igor budget`
-  resolves for `bob` a credential other than the refused one
+- **WHEN** `seat:bob:credential` is already open, and the machine that runs `igor serve` and `igor
+  budget` resolves for `bob` a credential other than the refused one
 - **THEN** neither the cycle report nor `igor budget` names `seat:bob:credential`
 
 ### Requirement: The reports of open conditions share one read
@@ -353,15 +354,3 @@ starts.
   machine resolves the credential that was refused
 - **THEN** the listing shows the same count of refusals and the same time of its next test that
   budget reporting prints for it
-
-### Requirement: The listing says when it cannot tell a next test's time
-
-The time of a seat's next test depends on the usage readings in the capacity log. Where `igor conditions` cannot read that
-log, the listing SHALL hold the seat's refused-credential condition, and SHALL say that it could not
-tell the time of its next test.
-
-#### Scenario: A capacity log that cannot be read leaves the time unknown
-
-- **WHEN** a seat's refused-credential condition is open, and `igor conditions` can read the
-  execution log but not the capacity log
-- **THEN** the listing holds the condition, and says that it could not tell the time of its next test
