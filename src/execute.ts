@@ -587,8 +587,9 @@ const FURTHEST_RESET_MS = WINDOW_LENGTH.week.total({ unit: 'millisecond' }) + 60
  * **Of the patterns in `limitSignals`, only the 429 in `api_error_status` has matched a captured
  * refusal.** The refusal was a session's, met at the start of a call. Its `terminal_reason` was
  * `api_error`, and none of the text patterns matches its text. The other patterns are guesses for
- * refusals not yet captured, such as a week's. Correct them in `limitSignals` and nowhere else:
- * every envelope this fires on is written whole to `refusals/` on the state branch.
+ * envelopes not yet captured, such as a week's. Correct them in `limitSignals` and nowhere else,
+ * from the envelopes in `refusals/` on the state branch: each one that `usageLimit` recognises is
+ * written there whole.
  *
  * It errs toward calling an ambiguous envelope an ordinary failure. A crash reported as "out of
  * budget" hides a bug behind a reason nobody questions, while a budget stop reported as a
@@ -1433,8 +1434,8 @@ export const REFUSALS_DIR = 'refusals'
  *
  * - The item and the random tail keep names apart: two seats can refuse in the same
  *   millisecond, and on a collision the later file replaces the earlier one. Losing one
- *   matters most for a kind not captured before, such as a week's: most of the limit patterns in
- *   `limitSignals` are guesses, and such a file is what they would be corrected from.
+ *   matters most for a kind whose envelope has not been captured, such as a week's: most of the
+ *   limit patterns in `limitSignals` are guesses, and such a file is what they would be corrected from.
  * - The time leads, so sorting by name sorts by when.
  * - Each is a whole JSON document, for a person to open and quote, not a line cut out of a log.
  * - Every run of characters outside `[A-Za-z0-9_-]` becomes `-`, the timestamp's `:` included:
@@ -2570,9 +2571,9 @@ export async function recordExecution(
   // **The only write that is caught**, and it goes first. The other writes are ordered so the
   // most valuable lands before one fails (see the observation at the end); this one is caught
   // instead, because if it threw it would take the run's ledger row, transcript and capacity
-  // observation with it. It goes first because its envelope is the hardest to replace. Only a
-  // session's refusal at the start of a call has been captured. For any other, such as a week's,
-  // `usageLimit`'s patterns, `resetFrom`'s, and where the reset phrase sits are guesses, and this
+  // observation with it. It goes first because its envelope is the hardest to replace. The only
+  // envelopes captured are of a session's refusal at the start of a call. For any other, such as
+  // a week's, `usageLimit`'s patterns, `resetFrom`'s, and where the reset phrase sits are guesses, and this
   // envelope is a chance to check them.
   // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
   // next exhausted window, hours or a week away.
@@ -2586,8 +2587,8 @@ export async function recordExecution(
   // budget stop: a seat can refuse after the worker has edited files, and that run publishes as
   // `produced`. A limit named only in the worker's prose is captured only on a budget stop,
   // where the run's outcome already says it was refused. On any other run that prose is as
-  // likely a crash on an item about rate limits, and those would bury the refusals this
-  // directory is for.
+  // likely a crash on an item about rate limits, and captures of such crashes would bury
+  // the refusals this directory is for.
   const captured = result.limitEnvelope
   if (captured !== undefined && (result.outcome === 'budget' || structuralLimit(captured))) {
     await writeState(

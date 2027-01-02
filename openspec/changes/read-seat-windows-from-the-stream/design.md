@@ -14,12 +14,11 @@ fact's entry says it does for now.
   still starts on a seat spending extra usage. Issue #284 holds the rule under which the gate
   would pass such a seat over, and that rule is not built before the capture.
 - **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
-  current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
+  current session does, and so does a seat whose week has just reset. If a never-used seat gets none, one with a reserve stays unread and is not drawn
   on, and `igor budget` says that nothing has read it.
-- **What a refusal of a seat's week looks like** (#57), and one midway through a run. The refusal
-  captured was of the session, on a call refused at its start. Igor reads a week's refusal as it
-  reads that one. If a week's event cannot be read, Igor
-  records the refusal from the run's envelope.
+- **What the envelope of a week's refusal looks like, and what a refusal midway through a run looks
+  like** (#57). A week's refusal has been captured as its event alone, which Igor reads as it reads a
+  session's. Where a run's event cannot be read, Igor records the refusal from the run's envelope.
 
 ## What the implementation settled where the spec left a choice
 
