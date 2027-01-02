@@ -40,6 +40,7 @@ function fakeTracker(candidates: Candidate[], onSearch?: () => void): Tracker {
     report: async () => {},
     release: async () => true,
     linkage: () => 'Closes #1',
+    reference: () => 'Answers #1',
   }
 }
 

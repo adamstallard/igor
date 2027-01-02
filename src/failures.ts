@@ -1,4 +1,5 @@
 import type { SpendRecord } from './budget.js'
+import { rowSays } from './rows.js'
 
 /**
  * Failed runs of one item, counted so that an item whose runs keep failing goes back to people.
@@ -6,14 +7,19 @@ import type { SpendRecord } from './budget.js'
  * A run that took a claim, or tried to, failed where it published nothing and its claim was refused
  * or an error ended it. A run that hands its item back deferred for another reason did not fail.
  *
- * Only failed runs that started no worker are counted. A run whose worker ran and published nothing
- * never counts: it hands the item back deferred at once, or it met a cure key or spent its budget.
+ * Of a one-phase role's runs, only failed ones that started no worker are counted. One whose worker
+ * ran and published nothing never counts: it hands the item back deferred at once, or it met a cure
+ * key or spent its budget. A two-phase run that cannot finish counts even after its worker ran,
+ * because by itself it defers nothing, and the next cycle would pay for it again.
  */
 
 /** The failed run in a row at which the Igor stops retrying an item and hands it back. */
 export const FAILED_RUNS_LIMIT = 3
 
-/** The key each counted failed run records in its row, so that a fault every item meets pauses the role. */
+/**
+ * The key that each counted failed run records in its row where no worker started, so that a fault
+ * every item meets pauses the role.
+ */
 export const failedRunsKey = (role: string): string => `role:${role}:runs`
 
 /**
@@ -26,7 +32,7 @@ export const failedRunsKey = (role: string): string => `role:${role}:runs`
  * The log's order is the order of the runs, except for a late row. That one is compared by `at`.
  */
 export function failedInARow(rows: readonly SpendRecord[], item: string, role: string): number {
-  const runs = rows.filter((row) => row.kind === undefined && row.item === item && row.role === role)
+  const runs = rows.filter((row) => rowSays(row).endsRun && row.item === item && row.role === role)
   const ends = (row: SpendRecord): boolean =>
     row.failed !== true && (row.artifact !== undefined || row.deferred === true)
   const endedSince = (failed: SpendRecord, i: number): boolean =>

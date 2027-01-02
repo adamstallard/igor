@@ -569,6 +569,30 @@ export async function fileExistsOnBranch(
   }
 }
 
+/** Asks one person for a review, and throws where GitHub refuses or leaves the person out. */
+export async function requestReviewer(repo: string, number: number, login: string): Promise<void> {
+  const pr = await gh<{ requested_reviewers?: { login: string }[] } | null>(
+    ['api', `repos/${repo}/pulls/${number}/requested_reviewers`, '--method', 'POST', '--input', '-'],
+    JSON.stringify({ reviewers: [login] }),
+  )
+  // GitHub can accept the call and drop the person, so only its answer says who was asked.
+  if (!(pr?.requested_reviewers ?? []).some((r) => r.login.toLowerCase() === login.toLowerCase())) {
+    throw new GitHubError(`GitHub accepted the review request for ${login} on ${repo}#${number}, but did not add them`)
+  }
+}
+
+/** The names of the directories directly under `path` at a branch or commit. Empty where `path` isn't there. */
+export async function directoriesUnder(repo: string, ref: string, path: string): Promise<string[]> {
+  const commit = await gh<{ commit: { tree: { sha: string } } }>(['api', `repos/${repo}/commits/${ref}`])
+  let listing = await tree(repo, commit.commit.tree.sha)
+  for (const part of path.split('/')) {
+    const next = listing.tree.find((e) => e.path === part && e.type === 'tree')
+    if (next === undefined) return []
+    listing = await tree(repo, next.sha)
+  }
+  return listing.tree.filter((e) => e.type === 'tree').map((e) => e.path)
+}
+
 interface RawTree {
   truncated: boolean
   tree: { path: string; type: string; sha: string }[]

@@ -77,9 +77,12 @@ export function stillDeferred(
   candidate: Candidate,
   spoken: readonly Comment[],
   as: string,
+  /** The actionable reviews of the Igor's pull request for the item. A review from after the handoff ends the deferral. */
+  reviews: readonly { at: string }[] = [],
 ): boolean {
   if (entry === undefined) return false
   if (entry.fingerprint !== fingerprint(candidate)) return false
+  if (reviews.some((r) => Date.parse(r.at) > Date.parse(entry.at))) return false
   return !spoken.some((c) => c.author !== as)
 }
 

@@ -76,6 +76,7 @@ function tracker(
       return opts.releaseLeavesHolder !== true
     },
     linkage: () => 'Closes #7',
+    reference: () => 'Answers #7',
   }
   return { t, log }
 }
@@ -539,6 +540,10 @@ describe('a directed handoff says how to hand the item over again', () => {
     )
     expect(text).not.toContain(RELABEL)
     expect(text).not.toMatch(/caught up/)
+  })
+
+  it('ends a detail with one full stop, as that of a handoff nobody asked for', () => {
+    for (const directed of [true, false]) expect(compose({ kind: 'nothing-to-do', detail: 'It wrote nothing.' }, directed)).not.toContain('nothing..')
   })
 
   it('and an undirected handoff never does', () => {

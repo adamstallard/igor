@@ -1,0 +1,56 @@
+# Runs TLC on openspec/specs/two-phase-workflow/model/TwoPhase.tla, which
+# models one item whose runs can die between any two steps while a person
+# reviews, pushes and merges. TwoPhase.cfg must pass. Each file in negative/
+# switches one rule off, and TLC must then find a violation of the property
+# the file names: where it finds none, the model does not show that the rule
+# is needed.
+name: TLA+ two-phase workflow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/specs/two-phase-workflow/model/**'
+      - '.github/workflows/tla-two-phase.yml'
+  pull_request:
+    paths:
+      - 'openspec/specs/two-phase-workflow/model/**'
+      - '.github/workflows/tla-two-phase.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tlc:
+    name: TLC two-phase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC on the workflow as specified
+        working-directory: openspec/specs/two-phase-workflow/model
+        run: |
+          java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers auto \
+            -metadir "$RUNNER_TEMP/states" -config TwoPhase.cfg TwoPhase.tla
+      - name: Run TLC with each rule off, expecting a violation
+        working-directory: openspec/specs/two-phase-workflow/model
+        run: |
+          # TLC exits 12 for a broken invariant and 13 for a broken temporal property.
+          for cfg in negative/*.cfg; do
+            code=0
+            java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 1 \
+              -metadir "$RUNNER_TEMP/states-$(basename "$cfg")" -config "$cfg" TwoPhase.tla || code=$?
+            case $code in
+              12|13) echo "$cfg: violation found, as required" ;;
+              *) echo "::error file=$cfg::TLC exited $code; a violation was required"; exit 1 ;;
+            esac
+          done

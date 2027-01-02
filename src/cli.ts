@@ -19,14 +19,19 @@ import {
 import { eligibleToPropose, idsOnDefaultBranch, propose, upstreamHoldsTheName, ProposeError } from './propose.js'
 import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
 import { actAs, GhError } from './gh.js'
-import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
+import { AppError, canMint, canWriteWorkflows, startApp, type AppSession, type BotAccount } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, type Role } from './role.js'
-import { catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleReport } from './loop.js'
+import {
+  catchUpItem, honourIdleStop, leavesRow, passesMark, planCycle, runItem, startNamed, UNTRIAGED_NO_SEAT,
+  type CycleReport, type RunOptions, type TwoPhaseStart,
+} from './loop.js'
 import { waitingNotice } from './claiming.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
+import { findSpecCheck } from './spec-check.js'
 import { GitHubTracker, GitHubCodeHost } from './github-adapter.js'
+import { GitHubPulls } from './github-pulls.js'
 import type { Candidate } from './adapter.js'
 import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
@@ -38,7 +43,7 @@ import {
 } from './budget.js'
 import { conditionsFrom, describeCondition, scopeOf } from './conditions.js'
 import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './capacity.js'
-import { wire } from './wiring.js'
+import { wire, type Wiring } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
 import { staleBuildWarning } from './staleness.js'
@@ -312,7 +317,7 @@ role
  * GitHub call, so nothing `run` or `serve` does reaches GitHub as anyone else: from here every
  * `gh` call carries the App's token, and so do the clones and fetches of the trees it hands out.
  */
-async function actAsApp(role: Role, destination: string, warn: (line: string) => void) {
+async function actAsApp(role: Role, destination: string, script: string | undefined, warn: (line: string) => void) {
   const session: AppSession = await startApp(
     role.name,
     [...role.sources.map((s) => s.repo), destination],
@@ -321,14 +326,28 @@ async function actAsApp(role: Role, destination: string, warn: (line: string) =>
   for (const warning of session.warnings) warn(warning)
   const token = () => session.tokens.token()
   actAs(token)
-  const tracker = new GitHubTracker({ account: session.account, role: role.name })
+  const self = { account: session.account, role: role.name }
+  const tracker = new GitHubTracker(self)
   const codeHost = new GitHubCodeHost({ canWriteWorkflows: canWriteWorkflows(session.tokens.permissions) })
   return {
     session,
     identity: session.account.login,
-    deps: { tracker, codeHost, trees: new CloneProvider(1, token), destination },
+    deps: {
+      tracker, codeHost, trees: new CloneProvider(1, token), destination,
+      ...(script === undefined ? {} : { twoPhase: { pulls: new GitHubPulls(self, token), token, author: authorOf(session.account), script } }),
+    },
   }
 }
+
+/** The author by which GitHub shows a commit as the App's own. */
+const authorOf = ({ id, login }: BotAccount) => ({ name: login, email: `${id}+${login}@users.noreply.github.com` })
+
+/**
+ * Records each model step of a two-phase run as an invocation. What became of the item is not known
+ * yet, and the run's own row says it, so the outcome here is only a placeholder.
+ */
+const stepRecorder = (record: Wiring['record']): NonNullable<RunOptions['invoked']> => (item, execution, seat, run) =>
+  record(item, execution, seat, { run, outcome: 'refused', cures: execution.cures ?? [] })
 
 /** A floor reads as one: a cycle that spent money it cannot account for must not look cheap. */
 function triageSpend(report: CycleReport): string {
@@ -382,6 +401,10 @@ function renderCycle(report: CycleReport, verbose: boolean): string {
       out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
     }
   }
+  if (report.toContinue.length > 0) {
+    out.push('', `open two-phase pull requests with work due (${report.toContinue.length}):`)
+    for (const c of report.toContinue) out.push(`  ${c.candidate.native.padStart(6)}  ${c.reason}`)
+  }
   const directed = report.toClaim.filter((c) => c.directed === true)
   if (directed.length > 0) {
     out.push('', `handed to this Igor by a person (${directed.length}), claimed without triage:`)
@@ -428,16 +451,17 @@ program
     if (contradiction !== undefined) throw new RoleError(contradiction)
     const config = loadConfig(program.opts()['config'])
     const role = loadRole(config, name).role
+    const script = await findSpecCheck(role, 'run')
     const destination = await repoFromCheckout(config.destination)
     const out = {
       say: (line: string) => process.stdout.write(`  ${line}\n`),
       warn: (line: string) => process.stderr.write(`  ! ${line}\n`),
     }
-    const { identity, deps } = await actAsApp(role, destination, out.warn)
+    const { identity, deps } = await actAsApp(role, destination, script, out.warn)
     const { tracker } = deps
     const { gate: gateFor, loreFor, record, failed, store, stopped, probe } = await wire(config, role, destination, out)
 
-    const work = async (item: Candidate, directed = false, since?: string) => {
+    const work = async (item: Candidate, directed = false, since?: string, start?: TwoPhaseStart) => {
       const gate = await gateFor()
       // A condition stops the role before any claim: claimed and then handed back, the item
       // would carry a notification about something only an operator can fix.
@@ -462,6 +486,10 @@ program
         lore,
         store,
         failed,
+        gate: gateFor,
+        probe,
+        invoked: stepRecorder(record),
+        ...(start === undefined ? {} : { start }),
         progressMs: live ? 1_000 : 300_000,
         onProgress: (progress) => {
           const line = renderProgress(progress)
@@ -484,7 +512,7 @@ program
       }
       if (run.execution) {
         await record(item, run.execution, gate.seat, run)
-        const spent = run.execution.costUsd
+        const spent = run.costUsd
         process.stdout.write(spent === undefined ? '  cost not reported\n' : `  cost $${spent.toFixed(4)}\n`)
         if (run.execution.artifact) process.stdout.write(`  ${run.execution.artifact.url}\n`)
       }
@@ -500,6 +528,13 @@ program
         await tracker.search({ tracker: 'github', repo, query: `is:issue ${opts.claim.split('#')[1]}` })
       ).filter((c) => c.id === opts.claim)
       if (item === undefined) throw new RoleError(`no open item ${opts.claim}`)
+
+      const named = await startNamed(deps, role, item)
+      if (named.refusal !== undefined) throw new RoleError(`refusing ${item.id}: ${named.refusal}`)
+      if (named.start?.from === 'pull-request') {
+        await work(item, false, undefined, named.start)
+        return
+      }
 
       // Naming an item skips triage — a person directing an Igor is exercising their own
       // judgement, and the lane exists to substitute for one. The universal skips still
@@ -536,7 +571,7 @@ program
       if (lane.outcome === 'skip') {
         process.stdout.write(`note: outside this role's lane (${lane.reason}) — working it anyway\n`)
       }
-      await work(item)
+      await work(item, false, undefined, named.start)
       return
     }
 
@@ -561,10 +596,10 @@ program
 
     if (opts.plan) {
       process.stdout.write(
-        `\n${report.toClaim.length} would be claimed and ${report.toCatchUp.length} caught up. ` +
+        `\n${report.toContinue.length + report.toClaim.length} would be claimed and ${report.toCatchUp.length} caught up. ` +
           'Nothing was claimed, merged, posted or recorded, and the discovery mark is unchanged.\n',
       )
-      for (const c of report.toClaim) {
+      for (const c of [...report.toContinue, ...report.toClaim]) {
         process.stdout.write(`  igor run ${name} --claim ${c.candidate.id}\n`)
       }
       return
@@ -603,14 +638,16 @@ program
           .filter((c) => c.directed !== true && !taken.has(c.candidate.id))
           .map((c) => c.candidate.id),
       )
-    if (report.toClaim.length === 0) {
+    // Work on a pull request that is already open goes before new work.
+    const queue = [...report.toContinue, ...report.toClaim]
+    if (queue.length === 0) {
       await settle()
       process.stdout.write('\nnothing to claim\n')
       return
     }
-    const cap = opts.maxItems === undefined ? report.toClaim.length : Number(opts.maxItems)
-    for (const c of report.toClaim.slice(0, cap)) {
-      const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt)
+    const cap = opts.maxItems === undefined ? queue.length : Number(opts.maxItems)
+    for (const c of queue.slice(0, cap)) {
+      const run = await work(c.candidate, c.directed === true, c.handedOverAt ?? report.readAt, c.start)
       if (run === undefined) break
       if (passesMark(run)) taken.add(c.candidate.id)
       // A closed budget stops the cycle rather than being rediscovered per item. Read off the
@@ -633,11 +670,12 @@ program
   .action(async (name: string, opts) => {
     const config = loadConfig(program.opts()['config'])
     const role = loadRole(config, name).role
+    const script = await findSpecCheck(role, 'serve')
     const destination = await repoFromCheckout(config.destination)
 
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
-    const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
+    const { session, identity, deps } = await actAsApp(role, destination, script, (line) => say(`! ${line}`))
     const { gate, loreFor, record, failed, store, stopped, probe, appCredential } = await wire(config, role, destination, {
       say: (line) => say(`  ${line}`),
       warn: (line) => say(`  ! ${line}`),
@@ -651,6 +689,7 @@ program
       gate,
       stopped,
       probe,
+      invoked: stepRecorder(record),
       loreFor,
       store,
       failed,
@@ -659,7 +698,7 @@ program
           case 'planned': {
             say(
               `cycle ${e.cycle}: ${e.report.fresh} fresh, ${e.report.triaged} triaged, ` +
-                `${e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
+                `${e.report.toContinue.length + e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
             )
             for (const line of [...conditionLines(e.report), ...untriagedLines(e.report)]) say(`  ${line}`)
             for (const f of e.report.failures) say(`  ! ${f}`)

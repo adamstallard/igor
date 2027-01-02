@@ -364,7 +364,6 @@ work-claiming: A go-ahead whose run-on list loses its only Igor
 work-claiming: A hand-over after a stop lets the Igor's own catch-up run
 work-claiming: A handed-over run published, then failed
 work-claiming: A human takes the item
-work-claiming: A lifted stop does not restore a hand-over
 work-claiming: A person removing the label is a stop that names them
 work-claiming: A refusal about the item does not stop the cycle
 work-claiming: A release that did not take is said so

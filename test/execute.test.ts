@@ -183,6 +183,7 @@ function fakeTracker(opts: { releaseLeavesHolder?: boolean } = {}) {
       return opts.releaseLeavesHolder !== true
     },
     linkage: () => 'Closes #7',
+    reference: () => 'Answers #7',
   }
   return { t, released, reported }
 }
@@ -1570,6 +1571,40 @@ describe('a worker may run only the commands its role declares', () => {
   it('passes no allowlist at all where a role declares none', async () => {
     const run = await reportingWorker(REPORT_ARGV)
     expect(JSON.parse(run.transcript) as string[]).not.toContain('--allowed-tools')
+  })
+})
+
+describe('a reader', () => {
+  const read = async (body: string): Promise<unknown> => {
+    const cwd = tempDir('igor-test-cwd-')
+    const out = await claudeWorker(stubCommand(body))({
+      cwd,
+      reader: '/inputs',
+      system: 'read',
+      prompt: 'the brief',
+      model: 'claude-sonnet-5',
+      limits: busy,
+      env: stubPath(),
+      // Neither may reach a reader: one lets it write, the other lets it run a command.
+      outbox: '/outbox',
+      allowedTools: ['Bash(npm test)'],
+    })
+    return JSON.parse(out.result as string)
+  }
+
+  it('gets no way to edit, and no configuration from the directory it reads', async () => {
+    const argv = (await read(REPORT_ARGV)) as string[]
+    for (const flag of ['--restricted', '--safe-mode', '--strict-mcp-config']) expect(argv).toContain(flag)
+    expect(argv[argv.indexOf('--tools') + 1]).toBe('Read,Grep,Glob,Bash')
+    expect(argv[argv.indexOf('--permission-mode') + 1]).toBe('dontAsk')
+    expect(argv[argv.indexOf('--add-dir') + 2]).toBe('/inputs')
+    for (const absent of ['acceptEdits', '--allowed-tools', 'Bash(npm test)', '/outbox']) expect(argv).not.toContain(absent)
+  })
+
+  it('keeps the login from its commands', async () => {
+    expect(await read(REPORT_ENV)).toMatchObject({
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    })
   })
 })
 
@@ -3201,5 +3236,35 @@ describe('a run that asked no worker observed no condition', () => {
 
     const rows = [refusal(3), refusal(2), { at: at(1.5), ...workerless }, refusal(1)] as never
     expect(conditionOf(rows, 'seat:fleet:credential', CONDITION_DEFAULTS, Date.now(), A)?.count).toBe(3)
+  })
+})
+
+describe("a session's clocks", () => {
+  it('start with the worker, and not with the tree it waits for', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      const { provider } = fakeProvider(edited)
+      const slow = {
+        ...provider,
+        provision: async (...args: Parameters<typeof provider.provision>) => {
+          clock.mockReturnValue(9_000_000)
+          return provider.provision(...args)
+        },
+      }
+      const seen: number[] = []
+      let reads = 0
+      let during = 0
+      await execute(slow, fakeTracker().t, fakeCodeHost().host, candidate(), role(), {
+        progressMs: 0, onProgress: (p) => seen.push(p.elapsedMs), checkpointMs: 30_000, claimStatus: async () => (reads++, 'held'),
+        worker: async ({ onEvent }) => {
+          onEvent?.({ type: 'assistant', message: { content: [] } } as unknown as WorkerEvent)
+          during = reads
+          return { result: 'Done.', total_cost_usd: 0.01 }
+        },
+      })
+      expect([seen[0], during]).toEqual([0, 0])
+    } finally {
+      clock.mockRestore()
+    }
   })
 })

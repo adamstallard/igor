@@ -1,4 +1,5 @@
 import type { SpendRecord } from './budget.js'
+import { rowSays } from './rows.js'
 import { SWEEP_AFTER_MS } from './sweep.js'
 
 /**
@@ -104,7 +105,7 @@ export interface Condition {
   scope: Scope
   /** What the open occurrence was observed against, where the key does not say. */
   discriminator?: string
-  /** How many consecutive rows, counted back from the newest, met the key. */
+  /** How many consecutive runs, counted back from the newest, met the key. */
   count: number
   first: string
   last: string
@@ -122,15 +123,12 @@ export interface Condition {
 /** Whether the condition keeps its scope from taking a new item. */
 export const stops = (c: Condition): boolean => c.state === 'open' || c.state === 'probing'
 
-/** A run row carries no `kind`. Every other row says what it is. */
-const isRun = (row: SpendRecord): boolean => row.kind === undefined
-
 /**
- * Whether a row is an outcome this condition can read. A check speaks only to its own key. A run
- * speaks to every condition on its role and its seat, because a run that did not meet a condition
- * is the observation that clears it. A probe row is a marker, never an outcome.
+ * Whether a row is an outcome this condition can read. A check speaks only to its own key. What any
+ * other row tells a condition of its role or its seat is in `rows.ts`.
  *
- * A run that exercised nothing speaks only to a condition it meets: see `exercisedNothing`.
+ * A session whose credential the provider refused ran no command. So it is an occurrence of the
+ * condition on that credential, and no evidence about any other condition.
  *
  * A run whose row landed late speaks to none. Rows are read in the order they landed, so a late
  * success would seem to follow the failures that came after it, and would clear the condition they
@@ -138,22 +136,11 @@ const isRun = (row: SpendRecord): boolean => row.kind === undefined
  */
 function observes(row: SpendRecord, key: string, scope: Scope): boolean {
   if (row.kind === 'check') return row.key === key
-  if (!isRun(row) || row.late === true) return false
-  if (exercisedNothing(row) && !meets(row, key)) return false
-  if (scope.kind === 'role') return row.role === scope.name
-  if (scope.kind === 'seat') return row.seat === scope.name
-  return false
+  if (row.late === true || scope.kind === 'igor' || row[scope.kind] !== scope.name) return false
+  const tells = rowSays(row)[scope.kind]
+  if (tells === 'nothing') return false
+  return meets(row, key) || (tells === 'outcome' && !keysOf(row).some(carriesDiscriminator))
 }
-
-/**
- * Whether a run ended before it could exercise anything a condition is about. A run that started
- * no worker presented no credential and ran no command, and one whose credential the provider
- * refused ran no command either. Each is an occurrence of a condition it meets, such as
- * `seat:<id>:token` or `seat:<id>:credential`, and no evidence about any other: read as an
- * outcome of every condition on its role and seat, it would clear one it never tested.
- */
-const exercisedNothing = (row: SpendRecord): boolean =>
-  row.workerless === true || keysOf(row).some(carriesDiscriminator)
 
 /**
  * Every key a run met: those in its `cures` and those its worker's denials name. Read from both,
@@ -200,10 +187,19 @@ export function conditionOf(
   let first = ''
   let last = ''
   let discriminator: string | undefined
+  // The runs that met the key. A two-phase run has a row for each of its sessions, named `<run>/<n>`.
+  // The threshold says how many items may be spent on one condition, and each run spends one item. So a
+  // run counts once, however many of its sessions met the key. Where a run's later session met the key,
+  // its earlier clean sessions do not end the count.
+  const runs = new Set<string>()
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i]!
     if (!observes(row, key, scope)) continue
-    if (!meets(row, key)) break
+    const run = row.run?.split('/')[0]
+    if (!meets(row, key)) {
+      if (run !== undefined && runs.has(run)) continue
+      break
+    }
     const seen = named ? discriminatorOf(row) : undefined
     // A refusal nothing can attribute to a credential neither counts nor clears: a seat whose
     // login lives in a `~/.claude` the environment does not carry has no hash to hold against.
@@ -218,8 +214,9 @@ export function conditionOf(
     } else if (seen !== discriminator) {
       break
     }
-    count++
     first = row.at
+    if (run === undefined || !runs.has(run)) count++
+    if (run !== undefined) runs.add(run)
   }
   if (count === 0) return undefined
   if (named && current !== discriminator) return undefined
@@ -242,19 +239,21 @@ export function conditionOf(
  * Whether an Igor has taken the probe and its outcome is not yet in. Only a probe row newer than
  * the last occurrence counts.
  *
- * A probe ends with the run row of the item it named, and the next item may then probe. Such
- * a row gets here only where its run exercised nothing or it landed late, because `conditionOf` has
- * read any other as the last occurrence or as clearing the condition. A row for any other item does not end
- * the probe: it was written after the probe row, but its run began earlier. A late row whose run
- * ended before the probe was taken does not end it either. A probe that ended with no run at all says so with a `void` row. A probe row older than the
- * longest a run can last belongs to a process that died, and holding the scope for it would
- * hold it for good.
+ * A probe ends with a run's row for the item it named, and the next item may then probe. Most such rows
+ * never reach this function, because `conditionOf` has read them as the last occurrence or as clearing
+ * the condition. Those that do told the condition nothing, or landed late.
+ *
+ * A row for any other item does not end the probe. The stopped scope takes no item but the probe's, so
+ * that row's run began before the probe was taken. Nor does a late row whose run ended before then.
+ *
+ * A probe that ended with no run at all says so with a `void` row. A probe row older than the longest a
+ * run can last belongs to a process that died, and holding the scope for it would hold it for good.
  */
 function probeRunning(rows: readonly SpendRecord[], key: string, after: number, now: number): boolean {
   const ran: SpendRecord[] = []
   for (let i = rows.length - 1; i > after; i--) {
     const row = rows[i]!
-    if (isRun(row) && row.item !== undefined) ran.push(row)
+    if (rowSays(row).ofRun && row.item !== undefined) ran.push(row)
     if (row.kind !== 'probe' || row.key !== key) continue
     if (row.void === true) return false
     if (ran.some((run) => run.item === row.item && (run.late !== true || run.at >= row.at))) return false
@@ -278,7 +277,7 @@ export function conditionsFrom(
   const keys = new Set<string>()
   for (const row of rows) {
     if (row.kind === 'check' && row.key !== undefined) keys.add(row.key)
-    if (isRun(row)) for (const key of keysOf(row)) keys.add(key)
+    if (rowSays(row).ofRun) for (const key of keysOf(row)) keys.add(key)
   }
   const out: Condition[] = []
   for (const key of keys) {

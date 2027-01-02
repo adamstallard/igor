@@ -20,6 +20,13 @@ export const ACTIONS = [
 ] as const
 export type Action = (typeof ACTIONS)[number]
 
+/**
+ * How a role works an item: in one run that publishes one artifact, or first as a specification
+ * that a person reviews and then as the implementation of it.
+ */
+export const WORKFLOWS = ['one-phase', 'two-phase'] as const
+export type Workflow = (typeof WORKFLOWS)[number]
+
 /** Starting points to tune against observation, not derived values. */
 export const DEFAULTS = {
   settleSeconds: 10,
@@ -61,6 +68,7 @@ export interface Role {
   allow: Action[]
   /** Commands the worker may run, as `--allowed-tools` patterns without the `Bash(…)`. */
   commands: string[]
+  workflow: Workflow
   budgetShare?: number
   reviewers: string[]
   settleSeconds: number
@@ -94,6 +102,7 @@ const ROLE_KEYS = [
   'instructions',
   'allow',
   'commands',
+  'workflow',
   'budget_share',
   'reviewers',
   'settle_seconds',
@@ -283,6 +292,14 @@ function parseAllow(v: unknown, where: string): Action[] | undefined {
   return list as Action[]
 }
 
+function parseWorkflow(v: unknown, where: string): Workflow {
+  const known = WORKFLOWS.find((w) => w === v)
+  if (known === undefined) {
+    throw new RoleError(`${where}.workflow is ${JSON.stringify(v)}, and must be ${WORKFLOWS.join(' or ')}`)
+  }
+  return known
+}
+
 interface Capabilities {
   allow?: Action[]
   commands?: string[]
@@ -438,6 +455,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
   let sources: Source[] = []
   let seat: string | undefined
   let reviewers: string[] = []
+  let workflow: Workflow = 'one-phase'
   let settleSeconds: number = DEFAULTS.settleSeconds
   let cooldownMinutes: number = DEFAULTS.cooldownMinutes
   let pollMinutes: number = DEFAULTS.pollMinutes
@@ -474,6 +492,11 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       from['reviewers'] = level
     }
 
+    if (raw['workflow'] !== undefined) {
+      workflow = parseWorkflow(raw['workflow'], level)
+      from['workflow'] = level
+    }
+
     for (const [key, set] of [
       ['settle_seconds', (v: number) => (settleSeconds = v)],
       ['cooldown_minutes', (v: number) => (cooldownMinutes = v)],
@@ -490,6 +513,12 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
   }
 
   const effectiveAllow = allow ?? []
+  if (workflow === 'two-phase' && !effectiveAllow.includes('pr') && !effectiveAllow.includes('draft-pr')) {
+    throw new RoleError(
+      `role "${name}" has workflow two-phase, and its allow is [${effectiveAllow.join(', ')}]. ` +
+        `Both phases publish on a pull request, so allow must list pr or draft-pr`,
+    )
+  }
 
   return {
     role: {
@@ -501,6 +530,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       instructions,
       allow: effectiveAllow,
       commands: caps.commands ?? [],
+      workflow,
       ...(budgetShare === undefined ? {} : { budgetShare }),
       reviewers,
       settleSeconds,
@@ -629,6 +659,7 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     `seat:          ${role.seat ?? '(none)'}${at('seat')}`,
     `allow:         ${role.allow.join(', ') || '(none)'}${at('allow')}`,
     `commands:      ${role.commands.join(', ') || '(none)'}${at('commands')}`,
+    `workflow:      ${role.workflow}${at('workflow')}`,
     `budget_share:  ${role.budgetShare ?? '(unset)'}${at('budget_share')}`,
     `reviewers:     ${role.reviewers.join(', ') || '(none)'}${at('reviewers')}`,
     `settle:        ${role.settleSeconds}s${at('settle_seconds')}`,

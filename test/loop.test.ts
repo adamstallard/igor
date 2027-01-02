@@ -82,6 +82,7 @@ function deps(opts: {
       return opts.releaseLeavesHolder !== true
     },
     linkage: () => 'Closes #7',
+    reference: () => 'Answers #7',
   }
   const produced: ArtifactRequest[] = []
   const asked: CatchUpRequest[] = []
@@ -715,7 +716,7 @@ describe('what triage decided is written down, skips included', () => {
     ],
     toClaim: [{ candidate: candidate({ id: 'd' }), reason: 'concrete' }],
     untriaged: [],
-    toCatchUp: [],
+    toCatchUp: [], toContinue: [],
     triageCostUsd: 0.048,
     failures: [],
   }

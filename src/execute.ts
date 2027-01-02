@@ -124,10 +124,15 @@ export interface ExecutionResult {
    */
   tokenFingerprint?: string
   /**
-   * Set where no worker started, as on a catch-up whose merge came out clean in the clone. Such a
-   * run is an outcome only of a condition it meets, never evidence that one has cleared.
+   * Set where no model session stands behind the result, as on a catch-up whose merge came out clean
+   * in the clone.
    */
   workerless?: true
+  /**
+   * Set on each model session of a two-phase run, which has a row of its own. `rows.ts` says what such
+   * a row tells.
+   */
+  kind?: 'worker' | 'later'
   /** Only on a budget stop or a failure. */
   terminalReason?: string
   /**
@@ -250,7 +255,7 @@ export function workerPrompt(candidate: Candidate, linkage: string): string {
  */
 export function conflictPrompt(
   candidate: Candidate,
-  artifact: InFlight,
+  artifact: Pick<InFlight, 'ref' | 'base'>,
   outbox: string,
   paths: readonly string[],
   baseChanges: readonly BaseChange[] = [],
@@ -555,7 +560,7 @@ export function usageLimit(
 }
 
 /** Recorded verbatim in the ledger, so it has to explain itself with nothing beside it. */
-function outOfCapacity(resetsAt: string | undefined): string {
+export function outOfCapacity(resetsAt: string | undefined): string {
   return resetsAt === undefined
     ? 'the seat ran out of capacity, and the provider did not report when it returns'
     : `the seat ran out of capacity; it returns at ${resetsAt}`
@@ -813,7 +818,7 @@ export function watchWorker(limits: Limits, kill: (why: ExecutionError) => void)
  * variable. Measured: a worker given a proxy address nothing listens on reports
  * `API Error: Connection refused`, naming no proxy.
  */
-const FORWARDED = [
+export const FORWARDED = [
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'NO_PROXY',
@@ -895,6 +900,12 @@ export interface WorkerInput {
   env: NodeJS.ProcessEnv
   /** `--allowed-tools` specifications; empty leaves the worker unable to run commands. */
   allowedTools?: readonly string[]
+  /**
+   * Makes the session a reader, which changes nothing and takes no configuration from `cwd`. The
+   * value is a directory outside `cwd` that it may read too. `outbox` and `allowedTools` then have
+   * no effect.
+   */
+  reader?: string
   /** Called as each event arrives, so the caller can act on a run while it is still running. */
   onEvent?: (event: WorkerEvent) => void
   /** Aborting kills the worker; the run settles with whatever it had rather than failing. */
@@ -967,9 +978,41 @@ function forwardTermination(): void {
   }
 }
 
+/**
+ * The flags of a reader. What it reads may have been written to mislead it, so each of these holds
+ * whatever the session is talked into:
+ * - `--restricted` and `--tools` leave it only Read, Grep, Glob and Bash, and keep the file tools to the
+ *   directories given;
+ * - `dontAsk` refuses every call that would need an approval, and nothing approves one. Bash then
+ *   runs only what Claude Code itself takes for read-only, such as `git show` and `git log`.
+ *   **Don't add `Bash(git diff *)` to the allowed tools:** it would also allow `git diff --output=<file>`,
+ *   which writes a file anywhere;
+ * - `--safe-mode`, `--restricted` and `--strict-mcp-config` load no CLAUDE.md, settings, hook, plugin,
+ *   skill or MCP server, and so none that a worker left in `cwd`.
+ */
+const readerFlags = (cwd: string, inputs: string): string[] => [
+  '--restricted',
+  '--safe-mode',
+  '--strict-mcp-config',
+  '--tools',
+  'Read,Grep,Glob,Bash',
+  '--permission-mode',
+  'dontAsk',
+  '--add-dir',
+  cwd,
+  inputs,
+]
+
+/** Keeps Claude's own credential out of the commands a reader runs, and a personal git configuration out of their effect. */
+const READER_ENV = {
+  CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+}
+
 /** The command is a parameter so a test can drive a real stream without the real CLI. */
 export function claudeWorker(command = 'claude'): WorkerRunner {
-  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, signal }) =>
+  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], reader, onEvent, signal }) =>
     new Promise<WorkerOutput>((resolve, reject) => {
       if (signal?.aborted) return resolve({})
       const child = spawn(
@@ -987,29 +1030,38 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           '--verbose',
           '--system-prompt',
           system,
-          // One argv element per specification, since a specification may contain a space —
-          // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
-          ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
-          // `acceptEdits` lets the worker edit under the directories added below without
-          // asking, rather than bypassing permission checks wholesale. The tree is disposable and
-          // holds only the repository, so editing it is the point. Don't drop the mode: it is
-          // what grants editing at all, since `--allowed-tools` adds to the mode rather than
-          // replacing it, and without it Write is refused however the tools are listed.
-          '--permission-mode',
-          'acceptEdits',
-          '--add-dir',
-          cwd,
-          // The outbox is outside `cwd`, and `acceptEdits` alone does not reach outside it: the
-          // write is refused unless the directory is named here. One directory, made empty for
-          // this run and swept with the tree, rather than the checks lifted.
-          ...(outbox === undefined ? [] : ['--add-dir', outbox]),
+          ...(reader !== undefined
+            ? readerFlags(cwd, reader)
+            : [
+                // One argv element per specification, since a specification may contain a space —
+                // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
+                ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
+                // `acceptEdits` lets the worker edit under the directories added below without
+                // asking, rather than bypassing permission checks wholesale. The tree is disposable and
+                // holds only the repository, so editing it is the point. Don't drop the mode: it is
+                // what grants editing at all, since `--allowed-tools` adds to the mode rather than
+                // replacing it, and without it Write is refused however the tools are listed.
+                '--permission-mode',
+                'acceptEdits',
+                '--add-dir',
+                cwd,
+                // The outbox is outside `cwd`, and `acceptEdits` alone does not reach outside it: the
+                // write is refused unless the directory is named here. One directory, made empty for
+                // this run and swept with the tree, rather than the checks lifted.
+                ...(outbox === undefined ? [] : ['--add-dir', outbox]),
+              ]),
         ],
         // Its own process group, so one kill reaches the tool subprocesses too. They outlive a
         // kill on the pid alone, still building and still writing to a tree about to be swept.
         //
         // The environment is given, never inherited. Passing none here hands the worker every
         // credential this process holds, and the worker needs none of them.
-        { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+        {
+          cwd,
+          env: reader === undefined ? env : { ...env, ...READER_ENV },
+          stdio: ['ignore', 'pipe', 'pipe'],
+          detached: true,
+        },
       )
       forwardTermination()
       if (child.pid !== undefined) liveWorkers.add(child.pid)
@@ -1187,7 +1239,8 @@ export function prBody(
     return summary === '' ? linkage : `${linkage}\n\n${summary}`
   }
   // Keep the opening, which is where a summary puts its point, and say where the rest lives.
-  const cut = summary.slice(0, PR_BODY_LIMIT)
+  // A number cut half way could be the number of another issue.
+  const cut = summary.slice(0, PR_BODY_LIMIT).replace(/(?<!\d)\d+$/, '')
   const atSentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'))
   const kept = atSentence > PR_BODY_LIMIT / 2 ? cut.slice(0, atSentence + 1) : cut.trimEnd()
   return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
@@ -1261,14 +1314,14 @@ export interface ExecuteOptions {
  * The markers that carry a label — the two ends of a hunk, and diff3's base. Each is followed
  * by a ref name, so it does not occur in ordinary source, and every file is read for it.
  */
-const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
+export const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
 
 /**
  * The separator, which is the one marker that is also prose: seven equals signs alone on a
  * line is a heading rule. Read only in files git itself reported unmerged, where it cannot
  * plausibly be anything else.
  */
-const SEPARATOR_MARKER = /^={7}$/m
+export const SEPARATOR_MARKER = /^={7}$/m
 
 /**
  * The file a worker writes its revert declarations to, in the run's outbox: a directory outside
@@ -1393,7 +1446,7 @@ export function undone(
  * How one undone path is named in a refusal, in the resolution's commit message and in the
  * run's record.
  */
-const undoneAs = (u: Undone): string =>
+export const undoneAs = (u: Undone): string =>
   u.discards === 'deleted' ? `${u.path}, which the base deleted` : `${u.path} (base blob ${u.discards})`
 
 /**
@@ -1417,21 +1470,17 @@ export function branchFor(role: Role, candidate: Candidate, prefix = 'igor'): st
   return `${prefix}/${role.name}/${candidate.native}-${slug || 'work'}`
 }
 
+/** The runner, the credential and the watching that one model session needs. */
+export type SessionOptions = Pick<
+  ExecuteOptions,
+  'worker' | 'onProgress' | 'progressMs' | 'seatToken' | 'seat' | 'claimStatus' | 'checkpointMs'
+>
+
 /**
- * Runs one claimed item end to end: runs a worker in a fresh tree and publishes what it changed,
- * as a new pull request or, with `options.catchUp`, as a merge resolution on the artifact's own
- * branch. The tree is released whatever happens, including a throw.
+ * Watches one model session, and accounts for it once it has ended. `start` may be called once. The
+ * other functions answer for a session that never started, too.
  */
-export async function execute(
-  provider: TreeProvider,
-  tracker: Tracker,
-  codeHost: CodeHost,
-  candidate: Candidate,
-  role: Role,
-  options: ExecuteOptions = {},
-): Promise<ExecutionResult> {
-  const model = options.model ?? EXECUTION_MODEL
-  const refusals: Refusal[] = []
+export function watchSession(role: Pick<Role, 'name'>, options: SessionOptions) {
   /**
    * Configuration keys this run proved wrong, each added only by the code that enforces the
    * constraint it names — never derived from a message, an exit code or a guess. A set, because
@@ -1456,6 +1505,170 @@ export async function execute(
     const refused = credentialKey !== undefined && minted.has(credentialKey) ? credential : undefined
     return { cures: [...minted], ...(refused === undefined ? {} : { tokenFingerprint: refused }), ...unobserved }
   }
+
+  const stop = new AbortController()
+  const checkpointMs = options.checkpointMs ?? CHECKPOINT_INTERVAL_MS
+  let stopped = false
+  let checking = false
+  // `start` sets both. Set here, they would count the clone that the session waits for, and a slow
+  // one would bring the first look at the claim right after the start.
+  let lastCheck = 0
+  let startedAt = 0
+
+  const observed: WorkerUsage = { assistantTurns: 0, cacheReadTokensPeak: 0 }
+  let session: string | undefined
+
+  // Counted on every event whether or not `onProgress` is set. The count is cheap, and one code
+  // path means a watched run and an unwatched one cannot differ in what they count.
+  const touched = new Set<string>()
+  let edits = 0
+  let doing = 'starting'
+  let lastProgress = 0
+  const progressMs = options.progressMs ?? PROGRESS_INTERVAL_MS
+  const watchProgress = (event: WorkerEvent) => {
+    for (const block of blocksOf(event)) {
+      if (block.type !== 'tool_use' || typeof block.name !== 'string') continue
+      doing = describeTool(block.name, block.input ?? {})
+      const path = (block.input ?? {})['file_path']
+      if (typeof path === 'string') touched.add(path)
+      if (block.name === 'Edit' || block.name === 'Write' || block.name === 'NotebookEdit') edits++
+    }
+    if (options.onProgress === undefined) return
+    const now = Date.now()
+    if (now - lastProgress < progressMs) return
+    lastProgress = now
+    options.onProgress({ doing, elapsedMs: now - startedAt, filesTouched: touched.size, edits })
+  }
+  // Records what a killed run can still be shown to have done: its session id and the usage
+  // the stream reported. Called in `onEvent` ahead of the checkpoint's early return, which
+  // would otherwise skip it on every run with no `claimStatus` to re-read.
+  const observe = (event: WorkerEvent) => {
+    // Read from every event, not only the terminal envelope: a worker killed mid-run never
+    // sends that envelope, and its session log is the one somebody will most want to read.
+    if (typeof event.session_id === 'string' && event.session_id !== '') session = event.session_id
+    if (event.type !== 'assistant') return
+    observed.assistantTurns++
+    const read = usageOf(event)?.['cache_read_input_tokens']
+    if (typeof read === 'number' && read > observed.cacheReadTokensPeak) {
+      observed.cacheReadTokensPeak = read
+    }
+  }
+  /**
+   * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
+   * counted from the stream stands in.
+   */
+  const spend = (output: WorkerOutput = {}) => {
+    const models = spendByModel(output.modelUsage)
+    // Anything but a finite number counts as no cost reported. The envelope arrives
+    // unvalidated, and a cost the record's arithmetic does not expect loses the whole record.
+    const raw = output.total_cost_usd
+    const cost = typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
+    return {
+      ...(cost === undefined
+        ? { costUsd: undefined, usage: { ...observed } }
+        : { costUsd: cost }),
+      ...(models.length === 0 ? {} : { models }),
+      ...(output.stop_reason === undefined ? {} : { stopReason: output.stop_reason }),
+    }
+  }
+
+  /**
+   * The denials and the session id, kept whatever the outcome: both answer questions asked after
+   * a run, not during it.
+   *
+   * `finished` is true where the worker exited zero, which the envelope cannot be asked for.
+   */
+  const trace = (output: WorkerOutput | undefined, finished = false) => {
+    const denials = denialsFrom(output?.permission_denials, role.name)
+    for (const d of denials) if (d.cure !== undefined) minted.add(d.cure)
+    // The 401 check below is deliberately not a `limitSignals` member: a limit and a refused
+    // credential want opposite responses. Read as a limit, an authentication failure would hand
+    // items back to wait for a reset that never comes, and fill `refusals/` with captures.
+    //
+    // "Did not finish" is asked differently on the two paths in, because this decides whether
+    // to stop using a seat rather than what to write down. A non-zero exit has already said the
+    // run did not finish, so an envelope silent about erroring is still a refusal there. A run
+    // that exited zero, and may have published, must state that it errored: minting on silence
+    // would stop a working seat, and every clean probe on it would meet the condition again.
+    const refused = finished ? output?.is_error === true : output?.is_error !== false
+    if (credentialKey !== undefined && output !== undefined && refused && Number(output.api_error_status) === 401) {
+      minted.add(credentialKey)
+    }
+    const id = typeof output?.session_id === 'string' && output.session_id !== '' ? output.session_id : session
+    return {
+      ...(denials.length === 0 ? {} : { denials }),
+      ...(id === undefined ? {} : { session: id }),
+    }
+  }
+
+  /**
+   * The two envelope fields `usageLimit` reads, kept only where it fired or the worker threw.
+   * Its patterns are unverified against a live limit error, and a misclassification can only
+   * be diagnosed where the fields it judged on were written down; on a healthy run they are
+   * noise.
+   */
+  const evidence = (output: WorkerOutput | undefined) => ({
+    ...(output?.api_error_status === undefined || output.api_error_status === null
+      ? {}
+      : { apiErrorStatus: output.api_error_status }),
+    ...(output?.terminal_reason === undefined ? {} : { terminalReason: output.terminal_reason }),
+  })
+
+  // The claim is re-read on worker events, not on a timer, at most once per `checkpointMs`, so a
+  // chatty worker costs no more tracker reads than a quiet one, and never two reads at once. A
+  // read that fails is not a stop.
+  const onEvent = (event: WorkerEvent) => {
+    observe(event)
+    watchProgress(event)
+    if (stopped || checking || options.claimStatus === undefined) return
+    const now = Date.now()
+    if (now - lastCheck < checkpointMs) return
+    lastCheck = now
+    checking = true
+    void options
+      .claimStatus()
+      .then((status) => {
+        // Only a stop cuts the run short. After a loss the worker goes on, because a one-phase run
+        // still leaves its draft to whoever took the item, and that needs the finished work.
+        if (status !== 'stopped') return
+        stopped = true
+        stop.abort()
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        checking = false
+      })
+  }
+
+  /** Starts the session under the chosen seat's credential. */
+  const start = async (input: Omit<WorkerInput, 'env' | 'onEvent' | 'signal'>): Promise<WorkerOutput> => {
+    const env = await workerEnv(options.seatToken, process.env, options.seat)
+    credential = credentialFingerprint(env)
+    asked = true
+    startedAt = lastCheck = Date.now()
+    return (options.worker ?? headlessClaude)({ ...input, env, onEvent, signal: stop.signal })
+  }
+
+  return { minted, cured, spend, trace, evidence, start, stopped: () => stopped }
+}
+
+/**
+ * Runs one claimed item end to end: runs a worker in a fresh tree and publishes what it changed,
+ * as a new pull request or, with `options.catchUp`, as a merge resolution on the artifact's own
+ * branch. The tree is released whatever happens, including a throw.
+ */
+export async function execute(
+  provider: TreeProvider,
+  tracker: Tracker,
+  codeHost: CodeHost,
+  candidate: Candidate,
+  role: Role,
+  options: ExecuteOptions = {},
+): Promise<ExecutionResult> {
+  const model = options.model ?? EXECUTION_MODEL
+  const refusals: Refusal[] = []
+  const session = watchSession(role, options)
+  const { minted, cured, spend, trace, evidence } = session
   const linkage = tracker.linkage(candidate)
   const artifact = options.catchUp
 
@@ -1463,138 +1676,6 @@ export async function execute(
     provider,
     candidate.repo,
     async (tree: WorkingTree) => {
-    const stop = new AbortController()
-    const checkpointMs = options.checkpointMs ?? CHECKPOINT_INTERVAL_MS
-    let stopped = false
-    let checking = false
-    let lastCheck = Date.now()
-
-    const observed: WorkerUsage = { assistantTurns: 0, cacheReadTokensPeak: 0 }
-    let session: string | undefined
-
-    // Counted on every event whether or not `onProgress` is set. The count is cheap, and one code
-    // path means a watched run and an unwatched one cannot differ in what they count.
-    const startedAt = Date.now()
-    const touched = new Set<string>()
-    let edits = 0
-    let doing = 'starting'
-    let lastProgress = 0
-    const progressMs = options.progressMs ?? PROGRESS_INTERVAL_MS
-    const watchProgress = (event: WorkerEvent) => {
-      for (const block of blocksOf(event)) {
-        if (block.type !== 'tool_use' || typeof block.name !== 'string') continue
-        doing = describeTool(block.name, block.input ?? {})
-        const path = (block.input ?? {})['file_path']
-        if (typeof path === 'string') touched.add(path)
-        if (block.name === 'Edit' || block.name === 'Write' || block.name === 'NotebookEdit') edits++
-      }
-      if (options.onProgress === undefined) return
-      const now = Date.now()
-      if (now - lastProgress < progressMs) return
-      lastProgress = now
-      options.onProgress({ doing, elapsedMs: now - startedAt, filesTouched: touched.size, edits })
-    }
-    // Records what a killed run can still be shown to have done: its session id and the usage
-    // the stream reported. Called in `onEvent` ahead of the checkpoint's early return, which
-    // would otherwise skip it on every run with no `claimStatus` to re-read.
-    const observe = (event: WorkerEvent) => {
-      // Read from every event, not only the terminal envelope: a worker killed mid-run never
-      // sends that envelope, and its session log is the one somebody will most want to read.
-      if (typeof event.session_id === 'string' && event.session_id !== '') session = event.session_id
-      if (event.type !== 'assistant') return
-      observed.assistantTurns++
-      const read = usageOf(event)?.['cache_read_input_tokens']
-      if (typeof read === 'number' && read > observed.cacheReadTokensPeak) {
-        observed.cacheReadTokensPeak = read
-      }
-    }
-    /**
-     * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
-     * counted from the stream stands in.
-     */
-    const spend = (output: WorkerOutput = {}) => {
-      const models = spendByModel(output.modelUsage)
-      // Anything but a finite number counts as no cost reported. The envelope arrives
-      // unvalidated, and a cost the record's arithmetic does not expect loses the whole record.
-      const raw = output.total_cost_usd
-      const cost = typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
-      return {
-        ...(cost === undefined
-          ? { costUsd: undefined, usage: { ...observed } }
-          : { costUsd: cost }),
-        ...(models.length === 0 ? {} : { models }),
-        ...(output.stop_reason === undefined ? {} : { stopReason: output.stop_reason }),
-      }
-    }
-
-    /**
-     * The denials and the session id, kept whatever the outcome: both answer questions asked after
-     * a run, not during it.
-     *
-     * `finished` is true where the worker exited zero, which the envelope cannot be asked for.
-     */
-    const trace = (output: WorkerOutput | undefined, finished = false) => {
-      const denials = denialsFrom(output?.permission_denials, role.name)
-      for (const d of denials) if (d.cure !== undefined) minted.add(d.cure)
-      // The 401 check below is deliberately not a `limitSignals` member: a limit and a refused
-      // credential want opposite responses. Read as a limit, an authentication failure would hand
-      // items back to wait for a reset that never comes, and fill `refusals/` with captures.
-      //
-      // "Did not finish" is asked differently on the two paths in, because this decides whether
-      // to stop using a seat rather than what to write down. A non-zero exit has already said the
-      // run did not finish, so an envelope silent about erroring is still a refusal there. A run
-      // that exited zero, and may have published, must state that it errored: minting on silence
-      // would stop a working seat, and every clean probe on it would meet the condition again.
-      const refused = finished ? output?.is_error === true : output?.is_error !== false
-      if (credentialKey !== undefined && output !== undefined && refused && Number(output.api_error_status) === 401) {
-        minted.add(credentialKey)
-      }
-      const id = typeof output?.session_id === 'string' && output.session_id !== '' ? output.session_id : session
-      return {
-        ...(denials.length === 0 ? {} : { denials }),
-        ...(id === undefined ? {} : { session: id }),
-      }
-    }
-
-    /**
-     * The two envelope fields `usageLimit` reads, kept only where it fired or the worker threw.
-     * Its patterns are unverified against a live limit error, and a misclassification can only
-     * be diagnosed where the fields it judged on were written down; on a healthy run they are
-     * noise.
-     */
-    const evidence = (output: WorkerOutput | undefined) => ({
-      ...(output?.api_error_status === undefined || output.api_error_status === null
-        ? {}
-        : { apiErrorStatus: output.api_error_status }),
-      ...(output?.terminal_reason === undefined ? {} : { terminalReason: output.terminal_reason }),
-    })
-
-    // The claim is re-read on worker events, not on a timer, at most once per `checkpointMs`, so a
-    // chatty worker costs no more tracker reads than a quiet one, and never two reads at once. A
-    // read that fails is not a stop.
-    const onEvent = (event: WorkerEvent) => {
-      observe(event)
-      watchProgress(event)
-      if (stopped || checking || options.claimStatus === undefined) return
-      const now = Date.now()
-      if (now - lastCheck < checkpointMs) return
-      lastCheck = now
-      checking = true
-      void options
-        .claimStatus()
-        .then((status) => {
-          // Only a stop cuts the run short. A loss is left to finish, because the draft left
-          // for whoever took the item over is exactly what killing the worker would destroy.
-          if (status !== 'stopped') return
-          stopped = true
-          stop.abort()
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          checking = false
-        })
-    }
-
     // Set only on a catch-up, and kept past the worker: its two commits are the resolution's
     // parents, and its base changes are what the resolution is checked against for reverts.
     let merge: MergeState | undefined
@@ -1633,10 +1714,7 @@ export async function execute(
     let worker: WorkerOutput = {}
     try {
       if (asksAWorker) {
-        const env = await workerEnv(options.seatToken, process.env, options.seat)
-        credential = credentialFingerprint(env)
-        asked = true
-        worker = await (options.worker ?? headlessClaude)({
+        worker = await session.start({
           cwd: tree.path,
           outbox: tree.outbox,
           system: workerSystemPrompt(role, role.allow, options.lore ?? ''),
@@ -1646,15 +1724,12 @@ export async function execute(
               : conflictPrompt(candidate, artifact, tree.outbox, merge.conflicts, merge.baseChanges),
           model,
           limits: { ...DEFAULT_LIMITS, ...options.limits },
-          env,
           allowedTools: role.commands.map((c) => `Bash(${c})`),
-          onEvent,
-          signal: stop.signal,
         })
       }
     } catch (error) {
       // A worker killed at a checkpoint is a stop however it exited, not a failure.
-      if (!stopped) {
+      if (!session.stopped()) {
         // The tree is read even here. A worker can be killed hours into real editing, and the
         // record of a failure that says it changed nothing is a record of the wrong failure.
         const changed = await tree.changes().catch(() => [])
@@ -1734,7 +1809,7 @@ export async function execute(
 
     // Read before anything is decided, not merely before publishing: a stop during a run that
     // changed nothing is still a stop, and owes a receipt rather than a handoff.
-    const status = stopped ? 'stopped' : options.claimStatus === undefined ? 'held' : await options.claimStatus()
+    const status = session.stopped() ? 'stopped' : options.claimStatus === undefined ? 'held' : await options.claimStatus()
     if (status === 'stopped') {
       return {
         outcome: 'refused' as const,
@@ -2210,6 +2285,7 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.kind === undefined ? {} : { kind: result.kind }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },

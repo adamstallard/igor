@@ -84,7 +84,7 @@ const config = {
 const roleOf = (name: string): Role =>
   ({
     name, seat: 'pool:eng', reviewers: [], allow: ['comment', 'draft-pr'], commands: [], instructions: [],
-    settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
+    settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, workflow: 'one-phase', lane: {},
     sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue is:open' }],
   }) as unknown as Role
 
@@ -155,6 +155,7 @@ function world(items: number[]) {
     },
     release: async (c) => { released.push(c.id); labelled.delete(Number(c.native)); return true },
     linkage: () => 'Closes #1',
+    reference: () => 'Answers #1',
   }
   const codeHost: CodeHost = {
     name: 'github',
@@ -775,6 +776,20 @@ describe('what the wiring answers of a run row', () => {
     vi.spyOn(branch.files, 'set').mockImplementation(() => Map.prototype.set.call(branch.files, path, text) as typeof branch.files)
     expect(await wiring.failed(item, '5', 'fleet')).toEqual({ recorded: true })
     expect(w.warnings.join()).toContain('the log does not show its row yet')
+  })
+
+  it('counts runs whose model steps have rows too, and lets them pause nothing but their item', async () => {
+    const w = world([1])
+    const { wiring } = await w.igor()
+    const item = w.candidates()[0]!
+    const counted: (number | undefined)[] = []
+    for (const id of ['1', '2', '3']) {
+      for (const step of [1, 2]) await wiring.record(item, ended({ outcome: 'produced' }), 'fleet', { ...run(`${id}/${step}`), outcome: 'refused' })
+      counted.push((await wiring.failed(item, id, 'fleet', true)).inARow)
+    }
+    expect(counted).toEqual([1, 2, 3])
+    expect([rows().length, failedRows().map((r) => r.cures)]).toEqual([9, [undefined, undefined, undefined]])
+    expect(await wiring.stopped()).toBeUndefined()
   })
 
   it('says so where the row could not be written', async () => {

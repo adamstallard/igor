@@ -36,9 +36,10 @@ export interface Wiring {
   /**
    * The seat this role spends next, or why none. Where a condition stops the role, `exhausted()`
    * is true and `condition` names it; where the item it admits is a condition's probe, `probes`
-   * says which.
+   * says which. `running` asks for a run under way: a condition that stops the role takes no new
+   * item, and lets such a run finish.
    */
-  gate: () => Promise<Gate>
+  gate: (running?: boolean) => Promise<Gate>
   /**
    * The condition that stops this role from taking any item, read from the execution log alone.
    * Asked once per cycle before triage, so a stopped role spends no model call.
@@ -67,12 +68,12 @@ export interface Wiring {
     run?: Pick<ItemRun, 'run' | 'outcome' | 'handoff' | 'cures'>,
   ) => Promise<void>
   /**
-   * Writes the row of a failed run that started no worker, and answers how many runs of the item
-   * have failed in a row. Answers no number, and says so, where the log cannot be read whole or
-   * lacks a run row of the item that this process tried to write: the missing row could be that
-   * of a run that published, and failures before such a run do not count.
+   * Writes the row of a failed run, and answers how many runs of the item have failed in a row.
+   * `worked` says that a model session of the run had started. Answers no number, and says so, where
+   * the log cannot be read whole or lacks a run row of the item that this process tried to write: the
+   * missing row could be that of a run that published, and failures before such a run do not count.
    */
-  failed: (item: Candidate, run: string, seat?: string) => Promise<FailedRun>
+  failed: (item: Candidate, run: string, seat?: string, worked?: boolean) => Promise<FailedRun>
 }
 
 export interface Reporter {
@@ -157,7 +158,7 @@ export async function wire(
     // nothing, which is the side to be wrong on.
     store: { destination, isPublic: config.publicStore === true },
 
-    gate: async () => {
+    gate: async (running = false) => {
       await settled()
       // Seats are read, and their credentials resolved and hashed, before any condition is
       // judged: a seat stopped on one credential and given another clears at once, and only a
@@ -180,7 +181,7 @@ export async function wire(
         return appKeyFor(key)
       })
       const { stop, due } = ownStop(conditions)
-      if (stop !== undefined) {
+      if (stop !== undefined && !running) {
         return { exhausted: () => true, condition: stop, reason: `role "${role.name}" is stopped: ${describeCondition(stop)}` }
       }
       const spend = runsOf(rows)
@@ -193,7 +194,7 @@ export async function wire(
         new Date(now).toISOString(),
         conditions,
       )
-      const probes = [...due, ...(gate.probes ?? [])]
+      const probes = [...(running ? [] : due), ...(gate.probes ?? [])]
       return probes.length === 0 ? gate : { ...gate, probes }
     },
 
@@ -299,12 +300,13 @@ export async function wire(
       pending.delete(written)
     },
 
-    failed: async (item, run, seat) => {
+    failed: async (item, run, seat, worked = false) => {
       const uncounted = (why: string): void =>
         warnOnly(`could not count the failed runs of ${item.id} in a row, so it is not handed back for them`)(why)
       try {
-        // No error text: anyone who can read the repository can read this row. The key goes on the
-        // row alone. On the run's own `cures` it would keep the item from being deferred.
+        // No error text: anyone who can read the repository can read this row. `workerless` is true of
+        // the row even where sessions ran, because each of those has a row of its own. The key goes on
+        // this row alone: on the run's own `cures` it would keep the item from being deferred.
         await appendRun(
           {
             item: item.id,
@@ -314,7 +316,7 @@ export async function wire(
             outcome: 'failed',
             failed: true,
             workerless: true,
-            cures: [failedRunsKey(role.name)],
+            ...(worked ? {} : { cures: [failedRunsKey(role.name)] }),
           },
           `Record a failed run of ${role.name} on ${item.id}`,
         )

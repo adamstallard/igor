@@ -475,3 +475,41 @@ describe('a cycle in the chain of bases', () => {
     expect(() => resolveRole(dir, 'a')).toThrow('role inheritance cycles: a -> b -> c -> b')
   })
 })
+
+describe('workflow', () => {
+  // One-phase is how every role works that says nothing about phases.
+  // @scenario role-config: A role without the key behaves as before
+  it('is one-phase where no level sets it', () => {
+    const resolved = resolveRole(store({ org: ORG, fe: '' }), 'fe')
+    expect(resolved.role.workflow).toBe('one-phase')
+    expect(explainRole(resolved)).toMatch(/^workflow: +one-phase +\[default\]$/m)
+  })
+
+  // @scenario role-config: A role overrides its base
+  it('is taken from the nearest level that sets it', () => {
+    const dir = store({ org: `${ORG}workflow: two-phase\n`, fe: 'workflow: one-phase\n', be: '' })
+    const fe = resolveRole(dir, 'fe')
+    expect(fe.role.workflow).toBe('one-phase')
+    expect(explainRole(fe)).toMatch(/^workflow: +one-phase +\[fe\]$/m)
+    const be = resolveRole(dir, 'be')
+    expect(be.role.workflow).toBe('two-phase')
+    expect(explainRole(be)).toMatch(/^workflow: +two-phase +\[org\]$/m)
+  })
+
+  // @scenario role-config: An unknown workflow is refused
+  it('refuses any other value, naming the key and both values', () => {
+    for (const value of ['spec-first', '', '[two-phase]']) {
+      const dir = store({ org: ORG, fe: `workflow: ${value}\n` })
+      expect(() => resolveRole(dir, 'fe')).toThrow(/fe\.workflow is .* must be one-phase or two-phase/)
+    }
+  })
+
+  // @scenario role-config: A two-phase role that may open no pull request is refused
+  it('refuses two-phase where the effective allow opens no pull request', () => {
+    const dir = store({ org: `${ORG}workflow: two-phase\n`, fe: 'allow: [comment]\n', drafts: 'allow: [draft-pr]\n' })
+    expect(() => resolveRole(dir, 'fe')).toThrow(/allow is \[comment\].*allow must list pr or draft-pr/)
+    expect(resolveRole(dir, 'drafts').role.workflow).toBe('two-phase')
+    expect(resolveRole(store({ solo: 'allow: [pr]\nworkflow: two-phase\n' }), 'solo').role.workflow).toBe('two-phase')
+    expect(() => resolveRole(store({ solo: 'workflow: two-phase\n' }), 'solo')).toThrow(/allow is \[\]/)
+  })
+})
