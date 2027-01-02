@@ -6,7 +6,7 @@ import {
 } from './execute.js'
 import type { HandoffReason } from './handoff.js'
 import { LoopTree, shown, type Author } from './loop-tree.js'
-import { declineReason, type TwoPhaseStart } from './loop.js'
+import type { TwoPhaseStart } from './loop.js'
 import { historyOf, readOpen } from './own-pulls.js'
 import { buildPrompt, catchUpPrompt, revisionPrompt, specificationPrompt } from './phase-prompts.js'
 import {
@@ -15,6 +15,7 @@ import {
 import {
   answerReply, buildHead, buildTitle, composeBody, itemText, leftOpen, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers,
 } from './pull-text.js'
+import { asCode, cut } from './quote.js'
 import type { Role } from './role.js'
 import { finishRun, StepError, type SpecOutcome, type SpecRun, type StepInput, type Work } from './spec-steps.js'
 import { withTree, type GitToken, type TreeProvider, type WorkingTree } from './worktree.js'
@@ -86,7 +87,7 @@ export type PhaseEnd =
   /** No run is due any more, or the pull request was closed or pushed to before this one began. */
   | { end: 'not-due'; why: string }
   /** A person has to look. */
-  | { end: 'handed-back'; kind: 'failure' | 'nothing-to-do'; detail: string; pull?: OwnPull }
+  | { end: 'handed-back'; kind: 'failure' | 'nothing-to-do'; detail: string; said?: string; pull?: OwnPull }
 
 /** What a run is to do, before a tree says which changes it starts from. */
 interface Job {
@@ -167,8 +168,8 @@ export async function runPhase(
     const kind: SpecRun['kind'] = first ? 'first' : job.kind
     const text = itemText(deps.tracker, item)
     const newest = pull ?? job.merged[0]
-    const handBack = (why: 'failure' | 'nothing-to-do', detail: string): PhaseEnd => ({
-      end: 'handed-back', kind: why, detail, ...(newest === undefined ? {} : { pull: newest }),
+    const handBack = (why: 'failure' | 'nothing-to-do', detail: string, said?: string | undefined): PhaseEnd => ({
+      end: 'handed-back', kind: why, detail, ...(said === undefined ? {} : { said }), ...(newest === undefined ? {} : { pull: newest }),
     })
 
     const merge = merging === undefined ? undefined : { ...(await loop.merge(merging.broughtIn)), baseChanges: merging.baseChanges }
@@ -192,7 +193,7 @@ export async function runPhase(
     let message = ''
     // A merge that came out clean after all leaves a worker nothing to decide.
     if (merge === undefined || merge.conflicts.length > 0) {
-      const output = await session(kind, { cwd: tree.path, outbox: tree.outbox, system, prompt })
+      const output = await session(kind, { cwd: tree.path, outbox: tree.outbox, system, prompt }, 'worker')
       message = typeof output.result === 'string' ? output.result : ''
       spent.worked = true
     }
@@ -208,13 +209,12 @@ export async function runPhase(
     const work: Work = { directory: tree.path, outbox: tree.outbox, before, message, ...(merge === undefined ? {} : { merge }) }
     const outcome = await finishRun(loop, run, work, (input: StepInput) =>
       input.step === 'read'
-        ? session('consistency read', { cwd: input.cwd, system: input.system, prompt: input.prompt, reader: input.reader }, true)
-        : session('fix round', { cwd: input.cwd, outbox: input.outbox, system, prompt: input.prompt }, true),
+        ? session('consistency read', { cwd: input.cwd, system: input.system, prompt: input.prompt, reader: input.reader }, 'later')
+        : session('fix round', { cwd: input.cwd, outbox: input.outbox, system, prompt: input.prompt }, 'later'),
     )
     if (outcome.kind === 'up-to-date') return { end: 'not-due', why: `${base} is already on the branch` }
     if (outcome.kind === 'stopped') {
-      const [why, detail] = stoppedFor(outcome, base)
-      return handBack(why, detail)
+      return handBack(...stoppedFor(outcome, base))
     }
 
     // Nothing was pushed until here, and from here nothing waits for a model.
@@ -228,13 +228,14 @@ export async function runPhase(
     const noCode = phase === 'two' && !facts.changesCode && (pull?.paths ?? []).every((path) => path.startsWith('openspec/'))
     const notes = notesOn(facts, others.leftOut, noCode)
     const clean = (words: string): string => (staysOpen ? withoutClosers(words) : words)
-    const body = (): string => composeBody(top, notes, facts.message, item, text, staysOpen, options.store)
+    // Make every text before the push: an error after it would leave a branch with no pull request.
+    const body = composeBody(top, notes, facts.message, item, text, staysOpen, options.store)
     const warnings: string[] = []
 
     if (pull === undefined) {
       const branch = await pulls.freeBranch(item.repo, branchFor(role, item, options.branchPrefix))
       if ((await loop.push(branch, head, undefined)) === 'moved') throw new StepError(`somebody else made the branch ${branch} while it worked`)
-      const opened = await pulls.open({ repo: item.repo, branch, title: clean(title), body: body(), draft: !permits(role, 'pr') })
+      const opened = await pulls.open({ repo: item.repo, branch, title: clean(title), body, draft: !permits(role, 'pr') })
       options.onPublished?.(opened, true)
       await ask(opened, job.merged.flatMap(decidersOf), undefined, warnings)
       return { end: 'published', pull: opened, opened: true, reason: [`opened ${opened.url}`, ...warnings].join('; ') }
@@ -244,18 +245,15 @@ export async function runPhase(
     const seen = await pulls.read(pull).catch(() => pull)
     const now = await pulls.now(pull)
     if (now.state !== 'open') return { end: 'not-due', why: `${pull.url} was ${now.state} while it worked, so it published nothing` }
+    const edit =
+      kind === 'catch-up' ? { body: refreshBody(now.body, top, notes, staysOpen) } : { title: clean(title), body }
+    const reply = due?.kind === 'revision' ? answerReply(pull, due.requests, head, facts.message, staysOpen) : undefined
     if (now.head !== from || (await loop.push(pull.branch, head, from)) === 'moved') {
       throw new StepError(`the branch of ${pull.url} changed while it worked, so it published nothing`)
     }
     options.onPublished?.(pull, false)
-    await pulls.edit(
-      pull,
-      kind === 'catch-up'
-        ? { body: refreshBody(now.body, top, notes, staysOpen) }
-        : { title: clean(title), body: body() },
-    )
-    if (due?.kind === 'revision') {
-      const reply = answerReply(pull, due.requests, head, clean(facts.message))
+    await pulls.edit(pull, edit)
+    if (reply !== undefined) {
       await pulls.comment(pull, reply).catch((error: unknown) => warnings.push(`could not reply to the review: ${why(error)}`))
     }
     await ask(pull, job.merged.flatMap(decidersOf), seen, warnings)
@@ -269,7 +267,7 @@ export async function runPhase(
   async function session(
     name: string,
     input: Pick<WorkerInput, 'cwd' | 'outbox' | 'system' | 'prompt' | 'reader'>,
-    afterWorker = false,
+    kind: 'worker' | 'later',
   ): Promise<WorkerOutput> {
     if (deadline <= Date.now()) throw new StepError(`the time limit of a run passed before its ${name}`)
     let budget = options.budget
@@ -323,8 +321,10 @@ export async function runPhase(
     if (record.costUsd !== undefined) spent.costUsd = (spent.costUsd ?? 0) + record.costUsd
     // Node sets `syscall` to `spawn …` on the error of a process that it could not start.
     if (failure instanceof Error && /^spawn/.test(String((failure as NodeJS.ErrnoException).syscall))) record.workerless = true
-    if (record.workerless !== true) spent.started = true
-    if (afterWorker) record.afterWorker = true
+    if (record.workerless !== true) {
+      spent.started = true
+      record.kind = kind
+    }
     const denied = new Set((record.denials ?? []).map((d) => d.cure))
     for (const cure of record.cures ?? []) {
       spent.cures.add(cure)
@@ -371,19 +371,20 @@ export const budgetReason = (gate: Omit<Gate, 'exhausted' | 'reason'>): Extract<
 })
 
 /** What a person is told of a run whose work cannot be published. */
-function stoppedFor(stop: Extract<SpecOutcome, { kind: 'stopped' }>, base: string): ['failure' | 'nothing-to-do', string] {
-  const about = listed(stop.about)
-  const dropped = stop.dropped.length === 0 ? '' : ` What it changed elsewhere was dropped: ${listed(stop.dropped)}.`
-  const unread = stop.unreadable.length === 0 ? '' : ` These paths could not be read: ${listed(stop.unreadable)}.`
-  const archive = (stop.archive ?? []).map((c) => ` Archiving ${listed([c.name])} failed: ${listed([c.detail])}.`).join('')
-  const said = declineReason(stop.message).replace(/\.$/, '')
+function stoppedFor(stop: Extract<SpecOutcome, { kind: 'stopped' }>, base: string): ['failure' | 'nothing-to-do', string, (string | undefined)?] {
+  const list = (items: readonly string[]): string => listed(items, undefined, 10_000)
+  const about = list(stop.about)
+  const dropped = stop.dropped.length === 0 ? '' : ` What it changed elsewhere was dropped: ${list(stop.dropped)}.`
+  const unread = stop.unreadable.length === 0 ? '' : ` These paths could not be read: ${list(stop.unreadable)}.`
+  const archive = (stop.archive ?? []).map((c) => ` Archiving ${asCode(c.name)} failed: ${asCode(cut(c.detail, 2_000))}.`).join('')
+  const said = stop.message.trim() === '' ? undefined : stop.message
   switch (stop.why) {
     case 'unreadable':
       return ['failure', `its worker left paths that cannot be read: ${about}`]
     case 'no-change':
-      return ['nothing-to-do', `its worker wrote no OpenSpec change. It said: ${said}.${dropped}${unread}`]
+      return ['nothing-to-do', `its worker wrote no OpenSpec change.${dropped}${unread}`, said]
     case 'nothing-to-publish':
-      return ['nothing-to-do', `its worker changed nothing that can be published. It said: ${said}.${dropped}${unread}${archive}`]
+      return ['nothing-to-do', `its worker changed nothing that can be published.${dropped}${unread}${archive}`, said]
     case 'script-errors':
       return ['failure', `spec-check's script still finds errors in the change after a fix round: ${about}`]
     case 'still-conflicts':

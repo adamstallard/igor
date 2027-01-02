@@ -1,4 +1,5 @@
 import type { SpendRecord } from './budget.js'
+import { rowSays } from './rows.js'
 
 /**
  * Failed runs of one item, counted so that an item whose runs keep failing goes back to people.
@@ -31,7 +32,7 @@ export const failedRunsKey = (role: string): string => `role:${role}:runs`
  * The log's order is the order of the runs, except for a late row. That one is compared by `at`.
  */
 export function failedInARow(rows: readonly SpendRecord[], item: string, role: string): number {
-  const runs = rows.filter((row) => row.kind === undefined && row.item === item && row.role === role)
+  const runs = rows.filter((row) => rowSays(row).endsRun && row.item === item && row.role === role)
   const ends = (row: SpendRecord): boolean =>
     row.failed !== true && (row.artifact !== undefined || row.deferred === true)
   const endedSince = (failed: SpendRecord, i: number): boolean =>

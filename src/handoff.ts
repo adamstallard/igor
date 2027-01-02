@@ -3,6 +3,7 @@ import type { Artifact, Candidate, Tracker } from './adapter.js'
 import type { ExecutionResult } from './execute.js'
 import type { Role } from './role.js'
 import type { SeatVerdict } from './budget.js'
+import { cut, quoted, withoutMarks } from './quote.js'
 import { carried } from './worktree.js'
 
 /**
@@ -58,6 +59,10 @@ export type HandoffReason =
   | {
       kind: 'failure'
       detail: string
+      /** Set where `detail` is an error, which can hold a command's output or a model's words. It is shown as code. */
+      quote?: true
+      /** The worker's final message, which the handoff quotes at its end. */
+      said?: string
       cures?: readonly string[]
       /**
        * What happens to the item next, where that is not "nothing until somebody answers". Absent
@@ -71,7 +76,7 @@ export type HandoffReason =
       inARow?: number
     }
   // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
-  | { kind: 'nothing-to-do'; detail: string }
+  | { kind: 'nothing-to-do'; detail: string; said?: string }
 
 export interface Handoff {
   reason: HandoffReason
@@ -108,6 +113,17 @@ function ago(fromIso: string, now: number): string {
   const hours = Math.round(minutes / 60)
   return `${hours} hour${hours === 1 ? '' : 's'} ago`
 }
+
+/**
+ * The most characters a handoff takes from a detail in a sentence, and from a text that it quotes. GitHub
+ * refuses a comment of more than 65,536 characters, and an item whose handoff is refused each time would
+ * never be handed back.
+ */
+const DETAIL_LIMIT = 50_000
+const QUOTE_LIMIT = 4_000
+
+/** A detail as part of a sentence. Nothing that it quotes from a worker can be read back as one of Igor's hidden marks. */
+const sentence = (detail: string): string => cut(withoutMarks(detail), DETAIL_LIMIT).replace(/\.$/, '')
 
 /** Backticked and joined so one key and several read as the same sentence. */
 function keys(cures: readonly string[]): string {
@@ -342,12 +358,14 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
       : reason.kind === 'nothing-to-do'
         ? directed
-          ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`
-          : reason.detail
+          ? `${sentence(reason.detail)}. ${relabel}`
+          : cut(withoutMarks(reason.detail), DETAIL_LIMIT)
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
-          `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
+          'it hit something it could not get past:' +
+          (reason.quote === true ? `\n\n${quoted(reason.detail, QUOTE_LIMIT)}\n\n${tail}` : ` ${sentence(reason.detail)}. ${tail}`)
 
+  const said = 'said' in reason && reason.said !== undefined ? [`\nIts worker said:\n\n${quoted(reason.said, QUOTE_LIMIT)}`] : []
   const mark = after !== undefined && waits ? [`\n${HANDED_BACK_MARKER}`] : []
   const who =
     handoff.suggested.length > 0 ? `${handoff.suggested.join(' or ')} could pick this up.` : ''
@@ -357,7 +375,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const substantive = handoff.done.length > 1 || handoff.artifact !== undefined
   if (!substantive) {
     const nothing = handoff.remaining[0] ?? 'nothing was done'
-    return [`**${role.name}** released this — ${why}.`, '', `Still to do: ${nothing}.`, who, ...mark]
+    return [`**${role.name}** released this — ${why}.`, '', `Still to do: ${nothing}.`, who, ...said, ...mark]
       .filter((l) => l !== '')
       .join('\n')
   }
@@ -372,7 +390,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
     lines.push(`**Partial work:** ${handoff.artifact.url} — continue from it rather than starting over.`)
   }
   if (who !== '') lines.push('', who)
-  lines.push(...mark)
+  lines.push(...said, ...mark)
   return lines.join('\n')
 }
 

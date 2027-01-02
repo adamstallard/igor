@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asCode, asCodeBlock } from '../src/quote.js'
+import { asCode, asCodeBlock, quoted } from '../src/quote.js'
 
 describe('text shown as code', () => {
   // @scenario two-phase-workflow: A path that reads like a mention is shown as a path
@@ -22,4 +22,13 @@ describe('text shown as code', () => {
 
 it('takes text with any number of runs of backticks', () => {
   expect(asCodeBlock('` '.repeat(200_000)).startsWith('```text\n')).toBe(true)
+})
+
+it('a quote takes the room it has, whatever its characters are shown as', () => {
+  const tabs = Array.from({ length: 80 }, (_, n) => `\tsrc/components/invoices/export/file-number-${n}.ts`).join('\n')
+  for (const text of [tabs, 'a\u{1b}bcdefgh'.repeat(500), 'x'.repeat(9000)]) {
+    const shown = quoted(text, 4000)
+    expect([shown.length > 3_500, shown.length <= 4_050]).toEqual([true, true])
+  }
+  expect(quoted(tabs, 0)).toBe('```text\n\n[cut]\n```')
 })

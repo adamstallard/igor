@@ -1,4 +1,6 @@
+import type { SpendRecord } from './budget.js'
 import { gh, GhError } from './gh.js'
+import { rowSays } from './rows.js'
 
 /**
  * Machine output gets a machine venue. State lives on an orphan branch so `main` stays
@@ -192,19 +194,19 @@ export function forgetSettledPartitions(): void {
  * The log without the second copy of any run's row. An append whose answer was lost is made again,
  * so one run can have two rows, and no reader may count it twice.
  */
-function eachRunOnce(log: string): string {
+export function eachRunOnce(log: string): string {
   const seen = new Set<string>()
   return log
     .split('\n')
     .filter((line) => {
       if (!line.includes('"run":')) return true
-      let row: { run?: unknown; kind?: unknown }
+      let row: Pick<SpendRecord, 'kind' | 'workerless'> & { run?: unknown }
       try {
         row = JSON.parse(line) as typeof row
       } catch {
         return true
       }
-      if (typeof row.run !== 'string' || row.kind !== undefined) return true
+      if (typeof row.run !== 'string' || !rowSays(row).ofRun) return true
       if (seen.has(row.run)) return false
       seen.add(row.run)
       return true

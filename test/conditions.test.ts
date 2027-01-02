@@ -376,11 +376,11 @@ describe('iteration 2: probes and the report', () => {
   })
 
   it('clears only the condition of its seat on a clean session from after a run\'s worker', () => {
-    const clean = run(5, [], { afterWorker: true })
+    const clean = run(5, [], { kind: 'later' })
     const seat = [60, 50, 40].map((minutes) => run(minutes, ['seat:fleet:token'], { workerless: true }))
     expect(conditionOf([...seat, clean], 'seat:fleet:token', settings, NOW)).toBeUndefined()
     expect(conditionOf([...opened, clean], 'role:web:commands', settings, NOW)).toBeDefined()
-    const met = [commands(60), commands(50), { ...commands(40), afterWorker: true }]
+    const met = [commands(60), commands(50), { ...commands(40), kind: 'later' as const }]
     expect(conditionOf(met, 'role:web:commands', settings, NOW)).toBeDefined()
   })
 

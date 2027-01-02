@@ -140,7 +140,7 @@ export interface ItemRun {
   surfaceFailed?: true
   /** The id of the run, drawn as it started, which its row in the execution log carries. */
   run?: string
-  /** Set where the run's row is already in the execution log: a failed run's goes in as it ends. */
+  /** Set where the execution log already holds a row of the run. A failed run's row, for one, is written as the run ends. */
   recorded?: true
   /**
    * What the deferral record says of the item, where that is not `reason`. That record can be read
@@ -412,6 +412,8 @@ async function claimAndRun(
       if (!clear) await tracker.report(candidate, stillHeld(role)).catch(() => undefined)
       return {
         ...ended, outcome: verdict.status,
+        // Each session of a two-phase run has put its row in the log.
+        ...(phase !== undefined && phase.sessions > 0 ? { recorded: true as const } : {}),
         spoke: verdict.status === 'stopped' || artifact !== undefined || phase !== undefined || !clear,
       }
     }
@@ -821,11 +823,12 @@ async function runClaimedPhase(
     }
   }
   const detail = done.pull === undefined ? done.detail : `${done.detail.replace(/\.$/, '')}. Its pull request is ${done.pull.url}`
+  const said = done.said === undefined ? {} : { said: done.said }
   // A worker that left nothing to publish may have been refused the command it needed. Changing a
   // setting cures that, so the item is not deferred. Where the worker left errors or conflicts in its
   // files, no setting helps, so the item is deferred to a person.
   const reason: HandoffReason =
-    done.kind === 'nothing-to-do' && cures.length > 0 ? { kind: 'failure', detail, cures } : { kind: done.kind, detail }
+    { ...(done.kind === 'nothing-to-do' && cures.length > 0 ? { kind: 'failure', cures } : { kind: done.kind }), detail, ...said }
   const row = phaseRow(done.kind === 'failure' ? 'failed' : 'nothing-to-do', detail)
   const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, row)
   return { ...ended, outcome: 'handed-off', reason: detail, execution: row, spoke: out.posted, handoff: reason.kind, cures: 'cures' in reason ? cures : [] }
@@ -857,10 +860,11 @@ async function phaseFailed(
   const inARow = counts ? await failed(spent.started) : undefined
   const stopsRetrying = inARow !== undefined && inARow >= FAILED_RUNS_LIMIT
   const detail = budget === undefined ? why(error) : 'its budget ran out after its worker had finished'
+  const quote = budget === undefined ? { quote: true as const } : {}
   const reason: HandoffReason = stopsRetrying
-    ? { kind: 'failure', detail, inARow }
+    ? { kind: 'failure', detail, ...quote, inARow }
     : (budget ?? {
-        kind: 'failure', detail, next: published ? 'published' : 'retry', ...(cures.length === 0 ? {} : { cures }),
+        kind: 'failure', detail, ...quote, next: published ? 'published' : 'retry', ...(cures.length === 0 ? {} : { cures }),
       })
   const row = ran ?? (spent.sessions > 0 ? phaseRow('failed', detail) : undefined)
   const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, row).catch(() => ({ posted: false }))

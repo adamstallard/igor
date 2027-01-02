@@ -983,8 +983,9 @@ the change and those specs.
 #### Scenario: A change that the worker archived is put back
 
 - **WHEN** phase two's worker ticks the last task of the item's change, and archives the change itself
-- **THEN** the change is open again with that task ticked, the specs it edits are as they were before the
-  worker started, and the body names both as put back
+- **THEN** the loop puts the change back with that task ticked, and the specs it edits as they were before
+  the worker started; the loop then archives the change itself if the worker said that every requirement
+  is met, and the body names the change and the specs as put back
 
 #### Scenario: A change that the worker deleted is put back
 

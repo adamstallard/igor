@@ -5,6 +5,7 @@ import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js
 import type { Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
 import { resolveRecentReset } from './reset.js'
+import { rowSays, type RowKind } from './rows.js'
 
 /**
  * Seats, pools, and what an Igor is allowed to spend.
@@ -235,20 +236,21 @@ export interface Usage {
 }
 
 /**
- * A row of `executions.ndjson`.
- *
- * A run carries no `kind`. Every other row does, and is a condition row: something no run shows.
- * Readers that count runs read `loadSpend`, which leaves those out.
+ * A row of `executions.ndjson`. `rows.ts` says what each kind of row tells each reader. Readers that
+ * count what runs spent read `loadSpend`, which leaves out the rows that are not a run's: `probe` and `check`.
  */
 export interface SpendRecord {
   at: string
   /**
+   * Absent on the row of a one-phase run, and on the one for the end of a two-phase run.
+   *
+   * - `worker` and `later`: one model session of a two-phase run, its worker's or a later one's.
    * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
    *   Igor takes one too. `void` marks a probe that ended with no outcome.
-   * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
+   * - `check`: an observation of one condition without working on an item, such as `serve`'s mint
    *   attempt for its App. `met` says whether it met the condition.
    */
-  kind?: 'probe' | 'check'
+  kind?: Exclude<RowKind, 'run' | 'end'>
   seat?: string
   role?: string
   costUsd?: number
@@ -262,13 +264,8 @@ export interface SpendRecord {
   denials?: readonly { cure?: string }[]
   /** On a run whose `cures` include `seat:<id>:credential`: a full hash of the refused credential. */
   tokenFingerprint?: string
-  /** On a run that started no worker: it observes only the conditions it meets. */
+  /** On the row of a run that started no worker, and on the one for the end of a two-phase run. */
   workerless?: boolean
-  /**
-   * On a two-phase run's session after its worker's. It can show that a condition of its role holds,
-   * never that one has cleared.
-   */
-  afterWorker?: boolean
   /**
    * On a run row that landed only after an append of it had failed, so rows of later runs may come
    * before it. Its `at` is still when the run ended.
@@ -1580,8 +1577,8 @@ export async function loadLog(read: (path: string) => Promise<string | undefined
   return parseNdjson<SpendRecord>((await read(EXECUTIONS_PATH)) ?? '')
 }
 
-/** The runs alone. Spend attribution and capacity count runs, and a condition row is not one. */
-export const runsOf = (rows: readonly SpendRecord[]): SpendRecord[] => rows.filter((r) => r.kind === undefined)
+/** The rows of runs alone. Spend attribution and capacity count what runs cost, and a condition row costs nothing. */
+export const runsOf = (rows: readonly SpendRecord[]): SpendRecord[] => rows.filter((row) => rowSays(row).ofRun)
 
 export async function loadSpend(read: (path: string) => Promise<string | undefined>): Promise<SpendRecord[]> {
   return runsOf(await loadLog(read))

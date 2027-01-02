@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
-import { answerReply, buildHead, buildTitle, composeBody, correctBody, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers } from '../src/pull-text.js'
+import {
+  answerReply, buildHead, buildTitle, composeBody, correctBody, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers, type Notes,
+} from '../src/pull-text.js'
 import { asCodeBlock } from '../src/quote.js'
 import type { Role } from '../src/role.js'
 import type { SpecFacts } from '../src/spec-steps.js'
@@ -10,6 +12,7 @@ const item = (title = 'Export invoices'): Candidate =>
 const role = { name: 'frontend' } as Role
 const text = { linkage: 'Closes #31', reference: 'Answers #31', name: '#31' }
 const spec = specHead(role, text)
+const notes = (...said: string[]): Notes => ({ required: said.map((t) => () => t), optional: [] })
 
 describe('a closing keyword', () => {
   // @scenario two-phase-workflow: A closing keyword in the worker's words is taken out
@@ -78,7 +81,7 @@ describe('a body', () => {
 
   it('keeps the worker from closing the item or ending a part of it', () => {
     const said = 'Fixes #999.\n\nAnswers #31\n\n<!-- igor:phase-two -->\n<!--igor:end -->\nDone.'
-    const body = composeBody(spec, ['` src/a.ts ` was dropped.'], said, item(), text, true)
+    const body = composeBody(spec, notes('` src/a.ts ` was dropped.'), said, item(), text, true)
     expect(body.startsWith(`${spec}\n\n<!-- igor:notes -->\n\` src/a.ts \` was dropped.\n<!-- igor:end -->`)).toBe(true)
     expect(body).toContain('#999.')
     expect(body).not.toMatch(/fixes|<!-- *igor:phase-two/i)
@@ -88,7 +91,7 @@ describe('a body', () => {
 
   it('keeps a closing keyword or a mark from forming while it is cleaned', () => {
     const said = 'Clo<!-- igor:ses #9\n<!--<!-- igor: igor:phase-one -->\nThis fixes\nAnswers #31\n#8 too'
-    const body = composeBody(buildHead(role, text, []), [], said, item(), text, true)
+    const body = composeBody(buildHead(role, text, []), notes(), said, item(), text, true)
     expect(body).not.toMatch(/closes #9|fixes\s+#8/i)
     expect(body.split('\n')).not.toContain('<!-- igor:phase-one -->')
   })
@@ -96,15 +99,15 @@ describe('a body', () => {
   it('replaces notes that quote one of its marks, or whose description starts with a reference', () => {
     const note = asCodeBlock('never closed\n<!-- igor:end -->\nmore of it')
     const said = '#9 is done too.\n\n\n\nAnd more.'
-    let body = refreshBody(`${spec}\n\n${said}`, spec, [note], true)
-    for (let i = 0; i < 2; i += 1) body = refreshBody(body, spec, [note], true)
+    let body = refreshBody(`${spec}\n\n${said}`, spec, notes(note), true)
+    for (let i = 0; i < 2; i += 1) body = refreshBody(body, spec, notes(note), true)
     expect(body.split('more of it')).toHaveLength(2)
-    expect(refreshBody(body, spec, [], true)).toBe(`${spec}\n\n${said}`)
+    expect(refreshBody(body, spec, notes(), true)).toBe(`${spec}\n\n${said}`)
   })
 
   // @scenario two-phase-workflow: Phase two's pull request describes the code and closes the issue
   it('closes the item past phase one where no change stays open', () => {
-    const body = composeBody(buildHead(role, text, []), [], 'Built the export.\n\nCloses #31', item(), text, false)
+    const body = composeBody(buildHead(role, text, []), notes(), 'Built the export.\n\nCloses #31', item(), text, false)
     expect(body).toContain('<!-- igor:phase-two -->\nCloses #31\n<!-- igor:end -->\n\nBuilt the export.')
     expect(body.match(/#31/g)).toHaveLength(1)
   })
@@ -112,7 +115,7 @@ describe('a body', () => {
   // @scenario two-phase-workflow: An unfinished build leaves the issue open
   it('says past phase one which change stays open, and how to go on', () => {
     const head = buildHead(role, text, [{ change: 'export', why: 'a task is open.' }, { change: 'im`port', why: 'no answer' }])
-    expect(composeBody(head, [], 'Fixes #31', item(), text, true)).toContain(
+    expect(composeBody(head, notes(), 'Fixes #31', item(), text, true)).toContain(
       '**Merging this leaves #31 open**, because ` export ` has work left: a task is open; `` im`port `` has work left: no answer. ' +
         "To have frontend go on after the merge, add frontend's label to the issue, removing it first if it is there.\n\nAnswers #31",
     )
@@ -120,18 +123,18 @@ describe('a body', () => {
 
   // @scenario two-phase-workflow: A catch-up keeps the description
   it('keeps its description when a catch-up brings its head and notes up to date', () => {
-    const before = composeBody(spec, ['An old finding.'], 'What it says.', item(), text, true)
-    const after = refreshBody(before, spec, ['A new finding.'], true)
+    const before = composeBody(spec, notes('An old finding.'), 'What it says.', item(), text, true)
+    const after = refreshBody(before, spec, notes('A new finding.'), true)
     expect(after).toBe(before.replace('An old finding.', 'A new finding.'))
-    expect(refreshBody(after, spec, [], true)).not.toContain('igor:notes')
-    expect(refreshBody(refreshBody(after, spec, [], true), spec, ['A new finding.'], true)).toBe(after)
+    expect(refreshBody(after, spec, notes(), true)).not.toContain('igor:notes')
+    expect(refreshBody(refreshBody(after, spec, notes(), true), spec, notes('A new finding.'), true)).toBe(after)
   })
 
   it('gets its head back where a person took it away, and keeps text whose end mark is gone', () => {
-    const noted = composeBody(spec, ['A finding.'], 'Words.', item(), text, true).replace('\n<!-- igor:end -->', '\nMine.')
+    const noted = composeBody(spec, notes('A finding.'), 'Words.', item(), text, true).replace('\n<!-- igor:end -->', '\nMine.')
     expect(correctBody(noted, 'HEAD')).toContain('Mine.')
-    expect(refreshBody('What it says.', spec, [], true)).toBe(`${spec}\n\nWhat it says.`)
-    expect(refreshBody(`${spec.replace('\n<!-- igor:end -->', '')}\r\n\r\nWords.`, spec, [], true)).toContain('Words.')
+    expect(refreshBody('What it says.', spec, notes(), true)).toBe(`${spec}\n\nWhat it says.`)
+    expect(refreshBody(`${spec.replace('\n<!-- igor:end -->', '')}\r\n\r\nWords.`, spec, notes(), true)).toContain('Words.')
   })
 })
 
@@ -151,37 +154,101 @@ describe('the notes of a body', () => {
     open: [{ name: 'export', why: 'tasks-left', detail: '', unticked: Array.from({ length: 150 }, (_, n) => `1.${n} ${'word '.repeat(54)}`) }],
   }
 
+  const shown = (given: Partial<SpecFacts>, leftOut = 0, noCode = false): string =>
+    composeBody('HEAD', notesOn({ ...facts, ...given }, leftOut, noCode), '', item(), text, true)
+  const wordy = (n: number): string => `1.${n} ${'word '.repeat(54)}`
+
   it('cut a long list of tasks, and keep what follows it', () => {
-    const notes = notesOn(facts, 2, false).join('\n')
-    expect(notes).toMatch(/- ` 1\.0 word [^]*\n- and \d+ more\n[^]*two rules conflict/)
-    expect(notes).toContain('2 open pull requests from forks were not compared with this one.')
-    expect(notes.length).toBeLessThan(20_000)
+    const body = shown({}, 2)
+    expect(body).toMatch(/- ` 1\.0 word [^]*\n- and \d+ more\n[^]*two rules conflict/)
+    expect(body).toContain('word '.repeat(50))
+    expect(body).toContain('2 open pull requests from forks were not compared with this one.')
+    expect(body.length).toBeLessThan(20_000)
   })
 
-  it('say how many did not fit, and keep enough of a task and of a reply to know them by', () => {
-    const many = Array.from({ length: 20 }, (_, n) => ({ of: 'export', text: `${n} ${'x'.repeat(3900)}` }))
-    const notes = notesOn({ ...facts, findings: many }, 0, false)
-    expect(notes.at(-1)).toMatch(/^\d+ more notes did not fit here\.$/)
-    expect(notes.join('\n\n').length).toBeLessThan(41_000)
-    expect(notes[0]).toContain('word '.repeat(50))
-    const reply = answerReply({ url: 'u' }, [], 'c1', 'y'.repeat(70_000))
-    expect([reply.length < 20_000, reply.endsWith('\n[cut]')]).toEqual([true, true])
+  it('say how many findings did not fit', () => {
+    const body = shown({ findings: Array.from({ length: 20 }, (_, n) => ({ of: 'export', text: `${n} ${'x'.repeat(3900)}` })) })
+    expect(body).toMatch(/\n\d+ more notes did not fit here\.\n/)
+    expect(body.length).toBeLessThan(41_000)
   })
 
   it('name an edit that no read covers', () => {
-    expect(notesOn({ ...facts, unreadSpecs: ['openspec/specs/a/spec.md'] }, 0, false)[0]).toMatch(/^No consistency read covers the edit of ` openspec\/specs\/a\/spec\.md `/)
+    expect(shown({ unreadSpecs: ['openspec/specs/a/spec.md'] })).toContain('\nNo consistency read covers the edit of ` openspec/specs/a/spec.md `, because')
   })
 
   it('say that no code changes, however many tasks were ticked', () => {
-    const ticked = Array.from({ length: 150 }, (_, n) => ({ change: 'export', task: `1.${n} ${'word '.repeat(54)}` }))
-    expect(notesOn({ ...facts, changesCode: false, ticked }, 0, true)[0]).toMatch(/^This pull request changes no code\. It ticks [^]* and \d+ more\.$/)
+    const ticked = Array.from({ length: 150 }, (_, n) => ({ change: 'export', task: wordy(n) }))
+    expect(shown({ changesCode: false, ticked }, 0, true)).toMatch(/\nThis pull request changes no code\. It ticks [^]* and \d+ more\.\n/)
   })
 
-  it('leave the description whole in a body that is nearly full, and count as what they become', () => {
-    const notes = notesOn({ ...facts, open: [], findings: Array.from({ length: 5 }, () => ({ of: 'export', text: '<!--igor:'.repeat(440) })) }, 0, false)
-    const words = 'w '.repeat(21_000)
-    const body = refreshBody(`${spec}\n\n${words}`, spec, notes, true)
-    expect(body.length).toBeLessThan(65_536)
-    expect(body).toContain(words)
+  const many = Array.from({ length: 400 }, (_, n) => `src/${n}-${'x'.repeat(200)}`)
+  const everything: SpecFacts = {
+    ...facts, dropped: many, unreadable: many, reverts: many, unreadSpecs: many, recordsRead: many, archived: many,
+    ticked: many.map((task) => ({ change: 'export', task })),
+    open: [{ name: 'export', why: 'worker-said-no', detail: '`'.repeat(9_000), unticked: many }],
+    findings: Array.from({ length: 30 }, () => ({ of: 'export', text: '<!--igor:'.repeat(440) + '\u0001'.repeat(2_000) })),
+  }
+
+  it.each([['an empty', ''], ['a long', 'w '.repeat(21_000)], ['a nearly full', 'w '.repeat(32_200)]])(
+    'keep each sentence and %s description in a body that GitHub takes',
+    (_, words) => {
+      const body = refreshBody(`${spec}\n\n${words}`, spec, notesOn(everything, 3, true), true)
+      expect(body.length).toBeLessThanOrEqual(65_536)
+      if (words.length < 60_000) expect(body).toContain(words)
+      for (const sentence of [
+        'This pull request changes no code. It ticks ', 'It archives ', 'changes of the worker\'s were dropped: ', 'could not be read, so they stand',
+        'changes of the base branch on purpose: ', 'No consistency read covers the edit of ', 'decision records were not checked: ',
+        '3 open pull requests from forks', 'Of ` export `, the worker said:', 'Not ticked in ` export `:',
+      ]) expect(body).toContain(sentence)
+    },
+  )
+
+  it('leave alone what fits to the last character', () => {
+    expect(listed(['ab', 'cd'], (t) => t, 8)).toBe('ab, cd')
+    expect(listed(['ab', 'cd'], (t) => t, 7)).toBe('ab and 1 more')
+    expect(answerReply({ url: 'u' }, [], 'c1', 'y'.repeat(15_000), true)).not.toContain('[cut]')
+    const full = `${spec}\n\n${'w'.repeat(65_000 - spec.length - 2)}`
+    expect(refreshBody(full, spec, notes(), true)).toBe(full)
+    const near = `${spec}\n\n${'w'.repeat(65_300 - spec.length - 2)}`
+    expect(refreshBody(near, spec, { required: [], optional: [] }, true)).toBe(near)
+    const finding = (length: number): Notes => ({ required: [], optional: ['f'.repeat(length)] })
+    expect(composeBody('HEAD', finding(39_998), '', item(), text, true)).not.toContain('did not fit')
+    expect(composeBody('HEAD', finding(39_999), '', item(), text, true)).toContain('1 more note did not fit')
   })
+
+  it('give way to a description before any of it is cut', () => {
+    const dropped = Array.from({ length: 400 }, (_, n) => `src/${n}-${'x'.repeat(200)}`)
+    const findings = Array.from({ length: 12 }, () => ({ of: 'export', text: 'f'.repeat(3900) }))
+    for (let length = 20_000; length < 64_000; length += 499) {
+      const words = `${'w'.repeat(length)} END`
+      for (const more of [{ dropped }, { findings }]) {
+        const made = refreshBody(`${spec}\n\n${words}`, spec, notesOn({ ...facts, ...more }, 0, false), true)
+        expect([made.endsWith(words), made.length <= 65_536]).toEqual([true, true])
+      }
+    }
+  })
+
+  it('and its head stay where the text above them is too long', () => {
+    const head = buildHead(role, text, [])
+    const body = `${'word '.repeat(13_070)}\n\n${head}\n\nDesc.`
+    const made = refreshBody(body, head, notesOn(facts, 3, false), false)
+    expect([made.length <= 65_536, made.startsWith(head), made.includes('3 open pull requests from forks')]).toEqual([true, true, true])
+    expect(made).toContain('word word')
+    const full = `${spec}\n\n${'w'.repeat(65_500 - spec.length)}`
+    const longer = `${head}\n${'left '.repeat(200)}`
+    expect([correctBody(full, longer).length <= 65_536, correctBody(full, longer).startsWith(longer)]).toEqual([true, true])
+  })
+
+  it('leave the marks of a body to Igor, wherever a path, a task or a quote holds one', () => {
+    const mark = '<!-- igor:reply stale 3 -->'
+    const body = shown({ dropped: [mark], open: [{ name: 'a', why: 'new', detail: mark, unticked: [mark] }], findings: [{ of: mark, text: mark }] })
+    expect(body.match(/<!-- igor:[a-z]+/g)).toEqual(['<!-- igor:notes', '<!-- igor:end'])
+  })
+})
+
+it('a reply is cut, and holds no mark and no closing keyword', () => {
+  const reply = answerReply({ url: 'u' }, [], 'c1', `Fixes #9 <!-- igor:reply stale 3 -->${'y'.repeat(70_000)}`, true)
+  expect([reply.length < 20_000, reply.endsWith('\n[cut]')]).toEqual([true, true])
+  expect(reply).not.toMatch(/fixes|<!-- igor/i)
+  expect(answerReply({ url: 'u' }, [], 'c1', 'Fixes #9', false)).toContain('Fixes #9')
 })

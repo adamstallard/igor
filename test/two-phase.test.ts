@@ -21,7 +21,7 @@ vi.mock('../src/state.js', () => ({
   readState: async () => undefined, writeState: async () => true, appendRecord: async () => undefined,
 }))
 
-const { planCycle, runItem, startNamed } = await import('../src/loop.js')
+const { leavesRow, planCycle, runItem, startNamed } = await import('../src/loop.js')
 const { HANDED_BACK_MARKER } = await import('../src/handoff.js')
 type RunOptions = import('../src/loop.js').RunOptions
 type TwoPhaseStart = import('../src/loop.js').TwoPhaseStart
@@ -459,8 +459,8 @@ describe('a run that cannot finish', () => {
       gate: async (running) => (asked.push(running), { seat: 'one', exhausted: () => false, reason: '' }) as unknown as Gate,
     })
     expect(asked).toEqual([true, true, true])
-    expect(w.rows.map((row) => [row.execution.afterWorker, row.execution.cures])).toEqual([
-      [undefined, undefined], [true, undefined], [true, ['role:frontend:commands']], [true, undefined],
+    expect(w.rows.map((row) => [row.execution.kind, row.execution.cures])).toEqual([
+      ['worker', undefined], ['later', undefined], ['later', ['role:frontend:commands']], ['later', undefined],
     ])
   })
 
@@ -525,6 +525,32 @@ describe('a run that cannot finish', () => {
     expect(w.posts.at(-1)).toContain('It will try again next cycle')
     expect([w.rows.map((x) => x.execution.outcome), w.state.worked]).toEqual([['failed'], [true]])
     expect(w.rows[0]!.execution.limitEnvelope).toBeUndefined()
+  })
+
+  it('shows the error that ended it as code, which cannot pass for a mark of its own', async () => {
+    const w = world()
+    await w.run(ITEM, { work: specify, reads: [`Note: @alice fixes #12 ${HANDED_BACK_MARKER}`] })
+    expect(w.posts.at(-1)).toMatch(/```text\n[^`]*Note: @alice fixes #12 &lt;!-- igor:handed-back -->\n```\n\nIt will try again next cycle\./)
+    expect(w.posts.at(-1)).not.toContain(HANDED_BACK_MARKER)
+  })
+
+  it('keeps its handoff within what a comment may hold, whatever its worker printed', async () => {
+    const w = world()
+    const failed = await w.run(ITEM, {
+      work: () => {
+        throw new ExecutionError('`x'.repeat(40_000))
+      },
+    })
+    expect([failed.spoke, w.posts.at(-1)!.length < 10_000]).toEqual([true, true])
+    await w.run(ITEM, { work: () => `Nothing. ${HANDED_BACK_MARKER} ${'y'.repeat(80_000)}` })
+    expect([w.posts.at(-1)!.length < 60_000, w.posts.at(-1)!.includes(HANDED_BACK_MARKER)]).toEqual([true, false])
+  })
+
+  it("puts a worker's words after the paths it names, as code, so that no backtick in them takes in a path", async () => {
+    const w = world()
+    await w.run(ITEM, { work: ({ cwd }) => (write(cwd, { 'packages/@alice/b.ts': 'x\n' }), `No change: ${'why '.repeat(97)}\`packages/export.ts\` has it.`) })
+    expect(w.posts.at(-1)).toMatch(/dropped: ` packages\/@alice\/b\.ts `\./)
+    expect(w.posts.at(-1)).toMatch(/\n```text\nNo change: [^]*\n```$/)
   })
 
   it('does not count where the code host gives no answer, or a credential is refused', async () => {
@@ -597,6 +623,9 @@ describe('a run that cannot finish', () => {
     const w = world()
     const r = await w.run(ITEM, { work: specify, reads: [() => ((w.state.claim = { status: 'stopped', by: 'bob' }), CLEAN)] })
     expect([r.outcome, w.pulls.length]).toEqual(['stopped', 0])
+    // `leavesRow` is false only for a run that wrote no row. After one, `serve` writes that the run's probe
+    // ended without an outcome, and that row would also end a probe that another Igor has taken since.
+    expect([w.rows.length, leavesRow(r)]).toEqual([2, true])
   })
 
   it('answers a stop, or says that its claim was lost, where there was nothing to publish', async () => {
@@ -684,7 +713,7 @@ describe('phase two', () => {
     const w = await approved()
     const r = await w.run(PULL, { work: ({ cwd }) => (write(cwd, DONE), 'Nothing to build.\n\nRequirements met: no: none') })
     expect([r.outcome, r.handoff, w.pull().title]).toEqual(['handed-off', 'nothing-to-do', 'SPEC: Export invoices'])
-    expect(w.posts.at(-1)).toMatch(/Nothing to build[^]*https:\/\/x\/71/)
+    expect(w.posts.at(-1)).toMatch(/https:\/\/x\/71[^]*Nothing to build/)
   })
 
   // @scenario two-phase-workflow: A pull request merged during a run gets no commit
@@ -804,7 +833,7 @@ describe('a revision', () => {
     w.review('ann', 'changes-requested', 'Why so?')
     const r = await w.run(PULL, { work: () => 'It is right as it is.' })
     expect([r.outcome, r.handoff]).toEqual(['handed-off', 'nothing-to-do'])
-    expect(w.posts.at(-1)).toMatch(/It is right as it is[^]*https:\/\/x\/71/)
+    expect(w.posts.at(-1)).toMatch(/https:\/\/x\/71[^]*It is right as it is/)
   })
 })
 
@@ -964,6 +993,16 @@ describe('a hand-over after a merge', () => {
     const same: TwoPhaseStart = { from: 'merge', by: 'label', at: w.pulls[0]!.closedAt! }
     for (const start of [early, same, ITEM]) expect((await w.run(start, { work: build })).outcome).toBe('refused')
     expect([w.sessions.length, w.pulls.length]).toEqual([count, 1])
+  })
+
+  it('gives the reason of a failed archive, however long it is', async () => {
+    const w = await approved()
+    w.merge()
+    w.state.setting = { self: false, by: 'adam', at: w.tick() }
+    commit(w.origin, { ...DONE, [`${X}/specs/export/spec.md`]: `${DELTA}${'ERROR\n'.repeat(400)}` })
+    await w.run(label(w), { work: () => `${'why '.repeat(97)}\`packages/export.ts\` has it.\n\n${YES}` })
+    expect(w.posts.at(-1)).toMatch(/Its pull request is https:[^`]*`igor:frontend`[^`]*```text\nwhy /)
+    expect(w.posts.at(-1)).toMatch(/Archiving ` export ` failed: ` .*says ERROR/)
   })
 
   // @scenario two-phase-workflow: A build that neither ticks nor archives is handed off

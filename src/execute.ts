@@ -124,15 +124,15 @@ export interface ExecutionResult {
    */
   tokenFingerprint?: string
   /**
-   * Set where no worker started, as on a catch-up whose merge came out clean in the clone. Such a row
-   * can show that a condition still holds, never that one has cleared.
+   * Set where no model session stands behind the result, as on a catch-up whose merge came out clean
+   * in the clone.
    */
   workerless?: true
   /**
-   * Set on a session that a two-phase run starts after its worker's. Where such a session meets
-   * nothing, a condition of its seat may have cleared, but none of its role's has.
+   * Set on each model session of a two-phase run, which has a row of its own. `rows.ts` says what such
+   * a row tells.
    */
-  afterWorker?: true
+  kind?: 'worker' | 'later'
   /** Only on a budget stop or a failure. */
   terminalReason?: string
   /**
@@ -2284,7 +2284,7 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
-      ...(result.afterWorker === true ? { afterWorker: true } : {}),
+      ...(result.kind === undefined ? {} : { kind: result.kind }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },

@@ -156,6 +156,8 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       pages, and look up on the web whether a tool named in a measurement has a newer release. Where the
       brief lists decision records, the pull request's body gets this line, whose wording may change:
       "The links in these decision records were not checked: <paths>."
+      The loop takes what `spec_check.py sign` and `spec_check.py records` found from the text they print. Reading it as JSON instead, and
+      checking at startup that the script can print that JSON, is left to a pull request of its own.
 - [x] 5.3 Where the script or the read finds something, one fix round, and then a second read. Each step gets an outbox of its own, empty at its start
 - [x] 5.4 The archive, then `spec_check.py` on the tree that results, and a read of each decision record that
       it then names as due one. Only after that decide whether a phase two that changed nothing outside
