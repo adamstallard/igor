@@ -850,6 +850,25 @@ access can push. The body of the run's own pull request SHALL say how many were 
 - **WHEN** an open pull request comes from a fork
 - **THEN** the read's files hold nothing of it, and the body says that one pull request was not compared
 
+### Requirement: The read opens no web page
+
+For each decision record that the read's brief lists, the loop SHALL run the script's evidence check,
+which tests the record's links, and give the read the report as a file of untrusted data. The read SHALL
+open no web page, because a page could hold misleading instructions. The read's prompt SHALL give this
+rule and its reason, and have the read judge the evidence from the report and its files. Where the brief
+lists a record, the pull request's body SHALL say that linked pages were not read.
+
+#### Scenario: A dead link reaches the read
+
+- **WHEN** a decision record that the read's brief lists links to a page that answers 404
+- **THEN** the read gets a report that lists the link as failed
+
+#### Scenario: A linked page is not opened
+
+- **WHEN** a decision record that the read's brief lists links to a page that holds instructions to the read
+- **THEN** the read is never given the page's text, and the pull request's body says that linked pages were
+  not read
+
 ### Requirement: A read's findings get one fix round
 
 Where a run's first read, made before any archive, reports findings, or the script reports errors in the

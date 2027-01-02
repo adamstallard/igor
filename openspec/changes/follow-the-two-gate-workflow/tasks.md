@@ -123,7 +123,16 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       --read subagent` gives the value of the `Spec-check:` trailer. The read may use `Read`, `Grep`,
       `Glob`, and `git show`, `git diff` and `git log`, and nothing else. Its prompt says that the
       comments on those pull requests, and the issues that the change cites, are not saved for it on
-      purpose, so that it reports no failed fetch
+      purpose, so that it reports no failed fetch.
+      Before the read, the loop runs `spec_check.py evidence --capability <capability>`, with the script of
+      1.2, for each decision record that the brief lists, and saves the reports beside the saved pull
+      requests. The brief has the read run that command, open the pages that the records link, and look
+      up the newest release of a tool that a record measured. The prompt says to do none of the three:
+      to use the saved reports, and to judge a link to a web page from its report alone. It also says
+      that the command sends no credential, so that a link to a private page is reported as failed
+      though the page exists. Where the brief lists a record, the pull request's body gets this line,
+      whose wording may change: "The consistency read opened no web page, so it did not check that the
+      pages its decision records link still say what the records claim."
 - [ ] 5.3 The fix round, and the second read. Each step gets an outbox of its own, empty at its start
 - [ ] 5.4 The archive, then `spec_check.py` on the tree that results, and a read of each decision record that
       it then names as due one. Only after that decide whether a phase two that changed nothing outside
