@@ -242,10 +242,10 @@ export function parseVerdict(text: string): { inLane: boolean; reason: string } 
   let raw: Record<string, unknown>
   try {
     raw = JSON.parse(match[0]) as Record<string, unknown>
-  } catch {
+  } catch (error) {
     // Don't quote `match[0]`, or the parser's own message, which quotes a few characters around the
     // fault: both hold a piece of the text taken before redaction, which can hold part of a secret.
-    throw new TriageError(`verdict is not JSON: ${redactedStart(text, 200)}`)
+    throw new TriageError(`verdict is not JSON: ${redactedStart(text, 200)}`, undefined, { cause: error })
   }
   if (typeof raw['in_lane'] !== 'boolean') {
     throw new TriageError(`verdict has no boolean in_lane: ${redactedStart(text, 200)}`)

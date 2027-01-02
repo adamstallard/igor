@@ -9,9 +9,10 @@ import { capacityFor, spendInInstance, spentFor, type Observation } from '../src
 import { claimMessage, stopReceipt } from '../src/claiming.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, roleConditions } from '../src/conditions.js'
 import { GitHubTracker } from '../src/github-adapter.js'
-import { dropStopped, findDirected } from '../src/loop.js'
+import { dropStopped } from '../src/loop.js'
 import { redact, stringifyRedacted } from '../src/redact.js'
 import type { Role } from '../src/role.js'
+import { findDirected } from './support/find-directed.js'
 
 /**
  * A value the state branch holds, or a text the Igor posted, was redacted when it was written. A

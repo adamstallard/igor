@@ -38,7 +38,8 @@ describe('items a person handed to this Igor', () => {
 
   it('looks once at an item the tracker returns twice, and never at a closed one', async () => {
     const closed = item(2, { state: 'closed', holders: ['igor:frontend', 'igor:backend'] })
-    const r = await findDirected(tracker([item(1), item(1), closed], () => person), role, ME, holding, { failures: [] })
+    const twice = item(1)
+    const r = await findDirected(tracker([twice, twice, closed], () => person), role, ME, holding, { failures: [] })
     expect(r.directed.map((d) => d.candidate.native)).toEqual(['1'])
     expect(r.waiting).toEqual([])
   })

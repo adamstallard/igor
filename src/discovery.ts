@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
 import { messageOf } from './failure.js'
 import { GhError } from './gh.js'
-import { redact } from './redact.js'
+import { redact, stringifyRedacted } from './redact.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -465,9 +465,10 @@ export async function updateDiscoveryState<T extends { state: DiscoveryState }>(
       const overtaken = error instanceof GhError && OVERTAKEN.includes(error.status)
       if (overtaken && tries < SAVE_TRIES) continue
       // An error does not prove that nothing was written: GitHub's answer can be lost after it made the
-      // write. If the file holds the new state, this succeeded. The caller needs `changed` then,
-      // because the file does not say which candidates were shed.
-      if (!overtaken && JSON.stringify(await readState(repo, STATE_PATH)) === JSON.stringify(changed.state)) return changed
+      // write. So the file is read back, and the write landed if the file holds the new state as `writeState`
+      // stores it, redacted. The caller needs `changed` then, because the file does not say which carried
+      // candidates were given up.
+      if (!overtaken && JSON.stringify(await readState(repo, STATE_PATH)) === stringifyRedacted(changed.state)) return changed
       throw error
     }
   }

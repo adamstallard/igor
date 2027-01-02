@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
 import { GitHubApp, type Fetch } from '../src/app.js'
 import type { ExecutionResult } from '../src/execute.js'
+import { failureOf } from '../src/failure.js'
 import type { CycleReport } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import { rememberSecret } from '../src/redact.js'
@@ -16,7 +17,11 @@ import { githubToken } from './tokens.js'
 const files = new Map<string, string>()
 const sent: string[] = []
 
-class FakeGhError extends Error {}
+class FakeGhError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
 
 vi.mock('../src/gh.js', () => ({
   GhError: FakeGhError,
@@ -34,7 +39,7 @@ vi.mock('../src/gh.js', () => ({
       return { content: { path } }
     }
     const content = files.get(path)
-    if (content === undefined) throw new FakeGhError('404')
+    if (content === undefined) throw new FakeGhError('404', 404)
     return { content: Buffer.from(content, 'utf8').toString('base64'), sha: `sha-${path}` }
   },
 }))
@@ -44,7 +49,7 @@ const { recordExecution } = await import('../src/execute.js')
 const { defer, loadDeferrals, NO_DEFERRALS, saveDeferrals, stillDeferred } = await import('../src/deferred.js')
 const { dropDeferred, recordDecisions } = await import('../src/loop.js')
 const { recordObservation } = await import('../src/capacity.js')
-const { advance, discoverSource, loadDiscoveryState, saveDiscoveryState, EMPTY_STATE } = await import('../src/discovery.js')
+const { advance, discover, loadDiscoveryState, updateDiscoveryState } = await import('../src/discovery.js')
 
 // Assembled at run time, so no token-shaped literal sits in the source for a scanner to flag.
 const GITHUB = githubToken('ghp_')
@@ -162,11 +167,11 @@ describe('no state-branch write carries a credential from an error message', () 
 
   it("a triage decision's failures", async () => {
     const report = {
-      role: 'triage', returned: 1, fresh: 1, coldStart: false,
+      role: 'triage', returned: 1, fresh: 1, carried: 0, coldStart: false,
       skippedUniversal: 0, skippedLane: 0, skippedDeferred: 0, skippedStopped: 0, skippedUnreadable: 0,
       triaged: 0, untriaged: [], skipped: [], verdicts: [], toClaim: [], waiting: [], stopped: [],
       readAt: '2026-10-20T00:00:00.000Z', toCatchUp: [], triageCostUsd: 0, triageCostUnreported: 0,
-      failures: [failure],
+      failures: [failureOf(failure, new Error(failure))],
     } as CycleReport
     await recordDecisions('acme/lore', role, report)
     expectClean()
@@ -234,13 +239,13 @@ describe('state the Igor reads back keeps its keys', () => {
     rememberSecret('acme-quiet-org')
     const source = { tracker: 'github', repo: 'acme-quiet-org/lore', query: 'is:issue' }
     const at = '2026-10-20T00:00:00.000Z'
-    const tracker = { search: async () => [] } as never
-    const first = await discoverSource(tracker, source, EMPTY_STATE, Date.parse(at))
-    expect(first.coldStart).toBe(true)
-    await saveDiscoveryState('acme/lore', advance(EMPTY_STATE, [first]))
+    const trackers = { github: { search: async () => [] } as never }
+    const search = async () => discover(trackers, [source], await loadDiscoveryState('acme/lore'), Date.parse(at))
+    const first = await search()
+    expect(first.results[0]!.coldStart).toBe(true)
+    await updateDiscoveryState('acme/lore', (file) => ({ state: advance(file, first.results) }))
     expect(sentToStateBranch()).not.toContain('acme-quiet-org')
-    const second = await discoverSource(tracker, source, await loadDiscoveryState('acme/lore'), Date.parse(at))
-    expect(second.coldStart).toBe(false)
+    expect((await search()).results[0]!.coldStart).toBe(false)
   })
 
   it('a second handoff of such an item replaces its deferral', () => {

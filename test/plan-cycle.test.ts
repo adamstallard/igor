@@ -285,23 +285,22 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
   })
 })
 
-describe("a failed triage call's message in the cycle's record", () => {
-  // @scenario task-execution: A secret that straddles a cut does not leak its first part
-  it('is redacted before it is cut to the length a failure keeps', async () => {
+describe("a failed triage call's entry in the cycle's record", () => {
+  it("holds nothing of the error's text, which can hold a secret", async () => {
     stored.clear()
     const secret = 'Zk4registered-value-in-a-triage-error'
     rememberSecret(secret)
-    const message = `${'x'.repeat(65)} ${secret} and more`
     const failing: typeof triageBatch = async (cs) => ({
       results: [],
-      failures: cs.map((candidate) => ({ candidate, error: new Error(message) })),
+      failures: cs.map((candidate) => ({ candidate, error: new Error(`overloaded ${secret}`) })),
       costUsd: 0,
       costUnreported: 0,
     })
     const report = await planCycle(deps([candidate(7, 40)], none), role(), {
       now: NOW, identity: 'igor-bot', triage: failing,
     })
-    expect(report.failures).toEqual([`7: ${'x'.repeat(65)} [redacted] and`])
+    expect(report.failures).toHaveLength(1)
+    expect(JSON.stringify(report.failures.map((f) => f.entry))).not.toMatch(/overloaded|Zk4/)
   })
 })
 

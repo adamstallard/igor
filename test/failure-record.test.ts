@@ -162,10 +162,11 @@ describe('what a failure entry on the state branch holds', () => {
     expect(failures).toHaveLength(1)
     expect(failures[0]!.sentence).toBe('could not read the credential of seat "seat-2" before triage')
     expect(failures[0]!.identity).toEqual({ exit: 3 })
-    // The program's failure, then `resolveToken` and `workerEnv`, which each wrapped it.
+    // `raised` is where the token command's failure was created. `readToken` wrapped that failure in an
+    // error of its own, and `workerEnv` wrapped `readToken`'s.
     expect(failures[0]!.origin.raised).toMatch(/src\/budget\.ts:\d+/)
     expect(failures[0]!.origin.rethrown).toEqual([
-      expect.stringMatching(/resolveToken \(src\/budget\.ts:\d+\)$/),
+      expect.stringMatching(/readToken \(src\/budget\.ts:\d+\)$/),
       expect.stringMatching(/workerEnv \(src\/execute\.ts:\d+\)$/),
     ])
     expect(row).not.toContain('hunter2')

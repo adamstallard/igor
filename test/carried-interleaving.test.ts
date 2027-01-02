@@ -48,6 +48,7 @@ vi.mock('../src/gh.js', () => {
 })
 
 const { planCycle } = await import('../src/loop.js')
+const { rememberSecret } = await import('../src/redact.js')
 const { sourceKey, updateDiscoveryState } = await import('../src/discovery.js')
 
 const SOURCES: Source[] = ['label:one', 'label:two'].map((query) => ({ tracker: 'github', repo: 'o/r', query }))
@@ -242,6 +243,14 @@ describe('saving while another role saves', () => {
       shed: (file.carried?.[MINE] ?? []).filter((id) => id === 'github:o/r#1'),
     }))
     expect(saved.shed).toEqual(['github:o/r#1'])
+  })
+
+  it('does so where the write redacted what it saved', async () => {
+    rememberSecret('acme-lost-answer')
+    branch.failWrite = 'landed'
+    const state = { watermarks: {}, carried: { [MINE]: ['github:acme-lost-answer/r#1'] } }
+    expect((await updateDiscoveryState('o/lore', () => ({ state }))).state).toBe(state)
+    expect(now()).toMatchObject({ carried: { [MINE]: ['github:[redacted]/r#1'] } })
   })
 
   it('gives the error where the write did not land', async () => {
