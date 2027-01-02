@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gh, GhError } from '../src/gh.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { gh, ghDated, GhError } from '../src/gh.js'
 import { tempDir } from './tmp.js'
 
 /** A real `gh` on PATH, so what is under test is the pipe rather than a stub's return value. */
@@ -52,9 +52,71 @@ describe('what gh says, read back whole', () => {
     expect((error as GhError).status).toBe(403)
   })
 
+  it("reads GitHub's own time off the headers, and the body after them", async () => {
+    fakeGh('HTTP/2.0 200 OK\r\nContent-Type: application/json\r\nDate: Fri, 25 Dec 2026 08:50:16 GMT\r\n\r\n{"sha":"a"}\n\n')
+    expect(await ghDated(['api', 'repos/o/r/git/ref/heads/main'])).toEqual({
+      body: { sha: 'a' }, date: Date.parse('2026-12-25T08:50:16Z'),
+    })
+  })
+
+  it('gives no time where the headers carry none, whatever the body says', async () => {
+    fakeGh('HTTP/2.0 200 OK\r\nX-Other: 1\r\n\r\n{"a":1,\n"b":"\\ndate: 2026-12-25"}')
+    expect(await ghDated(['api', 'x'])).toEqual({ body: { a: 1, b: '\ndate: 2026-12-25' } })
+  })
+
+  it('refuses an answer that came with no headers', async () => {
+    fakeGh('{"sha":"a"}')
+    await expect(ghDated(['api', 'x'])).rejects.toBeInstanceOf(GhError)
+  })
+
+  it('reads an empty answer as nothing, since a request may succeed with no body', async () => {
+    fakeGh('')
+    expect(await gh(['api', 'x', '--method', 'DELETE'])).toBeNull()
+  })
+
   it('leaves the status unset where gh named none', async () => {
     fakeGh('', { stderr: 'gh: could not resolve host', code: 1 })
     const error = await gh(['api', 'repos/o/r/merges']).catch((e: unknown) => e)
     expect((error as GhError).status).toBeUndefined()
+  })
+})
+
+describe('a gh that exits without reading its input', () => {
+  const uncaught: unknown[] = []
+  const catching = (error: unknown): void => void uncaught.push(error)
+
+  beforeEach(() => void process.on('uncaughtException', catching))
+
+  afterEach(() => {
+    process.off('uncaughtException', catching)
+    uncaught.length = 0
+    vi.unstubAllEnvs()
+  })
+
+  /**
+   * Calls Igor's `gh()` with more input than a pipe holds. The fake `gh` on PATH exits without
+   * reading any of it, so Igor's write fails.
+   */
+  async function unread(): Promise<unknown> {
+    const ended = await gh(['api', 'x', '--input', '-'], 'x'.repeat(4_000_000)).catch((e: unknown) => e)
+    // The write's error can arrive after the call has ended.
+    for (let turn = 0; turn < 10; turn++) await new Promise((r) => setImmediate(r))
+    return ended
+  }
+
+  it('rejects with what gh said, and the broken write does not end Igor', async () => {
+    fakeGh('', { stderr: 'gh: Bad credentials (HTTP 401)', code: 1 })
+    const error = await unread()
+    expect(uncaught).toEqual([])
+    expect(error).toBeInstanceOf(GhError)
+    expect((error as GhError).message).toBe('gh api x failed: gh: Bad credentials (HTTP 401)')
+    expect((error as GhError).status).toBe(401)
+  })
+
+  it('answers with what gh printed when it succeeded, so a write that landed is not repeated', async () => {
+    fakeGh('{"id":1}')
+    const answer = await unread()
+    expect(uncaught).toEqual([])
+    expect(answer).toEqual({ id: 1 })
   })
 })

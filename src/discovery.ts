@@ -152,7 +152,7 @@ export async function discover(
  *
  * Not the same as refusing to move it. Everything older than that item was considered, and
  * making the next cycle reconsider it would cost the model call again for the same answer —
- * while letting the mark pass the item nothing looked at would drop it from the pool, since
+ * while letting the mark pass the item nothing looked at would drop it for good, since
  * nothing is going to touch it and make it fresh again.
  */
 export function heldBelow(

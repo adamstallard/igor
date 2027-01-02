@@ -105,12 +105,32 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
           ),
         )
     })
+    // A gh that exits without reading its input closes the pipe, and the write then fails with
+    // EPIPE. That is not the call's outcome, which the exit code on 'close' reports; unhandled,
+    // it is an uncaught exception that ends the process.
+    child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
   })
 }
 
 export async function gh<T = unknown>(args: readonly string[], input?: string): Promise<T> {
-  const stdout = await ghRaw(args, input)
+  return parsed<T>(await ghRaw(args, input))
+}
+
+/** The body of a `gh api` answer, and the time in its `Date` header where it has one. */
+export async function ghDated<T = unknown>(args: readonly string[]): Promise<{ body: T; date?: number }> {
+  const stdout = await ghRaw([...args, '--include'])
+  // `--include` prints the status line and headers, a blank line, then the body.
+  const blank = /\r?\n\r?\n/.exec(stdout)
+  if (blank === null) throw new GhError(`gh returned no headers: ${stdout.slice(0, 200)}`)
+  const date = Date.parse(/^date:\s*(.+?)\s*$/im.exec(stdout.slice(0, blank.index))?.[1] ?? '')
+  return {
+    body: parsed<T>(stdout.slice(blank.index + blank[0].length)),
+    ...(Number.isFinite(date) ? { date } : {}),
+  }
+}
+
+function parsed<T>(stdout: string): T {
   if (stdout.trim() === '') return null as T
   try {
     return JSON.parse(stdout) as T

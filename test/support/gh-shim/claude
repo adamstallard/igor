@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stands in for claude during the test suite, so no test reaches a model or a
+# Claude account. A test that needs answers puts its own claude ahead of this one.
+printf 'gh-shim: refused: claude\n' >&2
+exit 1

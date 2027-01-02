@@ -26,7 +26,8 @@ vi.mock('../src/state.js', () => ({
   },
 }))
 
-const { planCycle, recordDecisions } = await import('../src/loop.js')
+const { recordDecisions } = await import('../src/loop.js')
+const { planCycle } = await import('./seated.js')
 const { sourceKey, STATE_PATH } = await import('../src/discovery.js')
 const { defer, NO_DEFERRALS, STATE_PATH: DEFERRALS_PATH } = await import('../src/deferred.js')
 const { triageBatch } = await import('../src/triage.js')
@@ -106,7 +107,7 @@ describe('a cycle that could not read the tracker', () => {
     const asked: string[][] = []
     const watch: typeof triageBatch = async (cs) => {
       asked.push(cs.map((c) => c.native))
-      return triage(cs, '', '')
+      return triage(cs, '', '', {})
     }
     const failing = (c: Candidate) => c.native === '4' || c.native === '5'
 
@@ -203,7 +204,7 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
     let seenEnv: NodeJS.ProcessEnv | undefined
     const watch: typeof triageBatch = async (cs, system, model, env) => {
       seenEnv = env
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
 
     await planCycle(deps(items, none), role(), {
@@ -236,6 +237,7 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
     expect(report.triageSeat).toBe('seat-2')
   })
 
+  // @scenario work-triage: A cycle with nothing to triage reads no seat
   it('never calls the gate when a cycle has nothing to triage', async () => {
     stored.clear()
     let calls = 0
@@ -402,7 +404,7 @@ describe('a cycle with no seat to pay for triage', () => {
     } as unknown as Tracker
     const counted: typeof triageBatch = async (cs, system, model) => {
       calls.triaged += 1
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
     return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, calls, counted }
   }
@@ -417,12 +419,15 @@ describe('a cycle with no seat to pay for triage', () => {
       exhausted: () => true,
       blocked: 'spent',
       resetAt: new Date(NOW + 4 * 60 * 60000).toISOString(),
-      reason: 'every seat in the pool is past its reserve',
+      reason: 'every seat serving the role is past its reserve',
       ...over,
     }) as never
 
   const withSeat = () => async () => ({ exhausted: () => false, seat: 'seat-2', reason: 'chosen' }) as never
 
+  // @scenario work-triage: Held seats stop the model stage
+  // @scenario work-triage: The watermark waits for them
+  // @scenario work-triage: An untriaged item is not suppressed
   it('makes no model call, and holds the mark below every candidate it never asked about', async () => {
     // The part a "skip the call" implementation gets wrong. These items were never dropped, so
     // nothing in `skipped` holds them; a mark let past them drops them from the pool for good,
@@ -442,7 +447,7 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(report.untriaged.map((u) => u.candidate.id)).toEqual(items.map((i) => i.id))
     expect(mark()).toBe(new Date(NOW - 50 * 60000 - 1).toISOString())
 
-    // Same items, nobody has touched them, and the pool has capacity again.
+    // Same items, nobody has touched them, and a seat has capacity again.
     const next = watching(items)
     const second = await planCycle(next.d, role(), {
       now: NOW, identity: 'igor-bot', triage: next.counted, gate: withSeat(),
@@ -451,6 +456,7 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(second.toClaim.map((c) => c.candidate.id)).toEqual(items.map((i) => i.id))
   })
 
+  // @scenario work-triage: Untriaged is not decided
   it('records them as untriaged rather than as anything triage decided', async () => {
     stored.clear()
     const first = watching([candidate(7, 40)])
@@ -465,6 +471,7 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(report.untriaged[0]?.reason).toContain('no seat')
   })
 
+  // @scenario work-triage: Nothing is posted to an item nobody claimed
   it('posts nothing to an item nobody claimed', async () => {
     stored.clear()
     const first = watching([candidate(7, 40)])
@@ -474,7 +481,8 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(first.calls.posted).toBe(0)
   })
 
-  it('still reads comments, so a stop arriving while the pool is held is acted on', async () => {
+  // @scenario work-triage: Everything before the model call still runs
+  it('still reads comments, so a stop arriving while the seats are held is acted on', async () => {
     // The boundary is the model call and nothing above it. Comments are fetched per discovered
     // candidate, so an Igor that stopped discovering would stop hearing — exactly while
     // somebody is most likely to be trying to reach it.
@@ -492,6 +500,7 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(report.untriaged.map((u) => u.candidate.id)).toEqual(['github:o/r#8'])
   })
 
+  // @scenario work-triage: Everything before the model call still runs
   it('still reads the reply that answers a handed-back item, and leaves the record alone', async () => {
     stored.clear()
     const quiet = candidate(7, 40)
@@ -511,6 +520,8 @@ describe('a cycle with no seat to pay for triage', () => {
     expect(stored.get(DEFERRALS_PATH)).toEqual(record)
   })
 
+  // @scenario work-triage: Silence is explained
+  // @scenario work-triage: The return time is stated
   it('says how many it left, why, and when capacity returns', async () => {
     stored.clear()
     const first = watching([candidate(7, 40), candidate(8, 20)])
@@ -520,11 +531,12 @@ describe('a cycle with no seat to pay for triage', () => {
     })
 
     expect(report.untriaged).toHaveLength(2)
-    expect(report.heldPool?.blocked).toBe('spent')
-    expect(report.heldPool?.resetAt).toBe(new Date(NOW + 4 * 60 * 60000).toISOString())
+    expect(report.heldSeats?.blocked).toBe('spent')
+    expect(report.heldSeats?.resetAt).toBe(new Date(NOW + 4 * 60 * 60000).toISOString())
   })
 
-  it('tells a pool that could not be used from one that ran out', async () => {
+  // @scenario work-triage: Spent is told apart from unusable
+  it('tells seats that could not be used from seats that ran out', async () => {
     // #49: only `spent` and `share` mean the budget ran out. A reader sent to look at spend for
     // an unreadable seat looks in the wrong place, and no hour brings that one back.
     stored.clear()
@@ -537,11 +549,12 @@ describe('a cycle with no seat to pay for triage', () => {
       gate: held({ blocked: 'credential', resetAt: undefined, passedOver: [{ seat: 'seat-2', verdict: 'credential' }] }),
     })
 
-    expect(report.heldPool?.blocked).toBe('credential')
-    expect(report.heldPool?.resetAt).toBeUndefined()
-    expect(report.heldPool?.passedOver).toEqual([{ seat: 'seat-2', verdict: 'credential' }])
+    expect(report.heldSeats?.blocked).toBe('credential')
+    expect(report.heldSeats?.resetAt).toBeUndefined()
+    expect(report.heldSeats?.passedOver).toEqual([{ seat: 'seat-2', verdict: 'credential' }])
   })
 
+  // @scenario work-triage: Silence is explained
   it('is distinguishable from a cycle that had nothing to triage', async () => {
     stored.clear()
     const empty = watching([])
@@ -552,7 +565,7 @@ describe('a cycle with no seat to pay for triage', () => {
 
     expect(report.triaged).toBe(0)
     expect(report.untriaged).toEqual([])
-    expect(report.heldPool).toBeUndefined()
+    expect(report.heldSeats).toBeUndefined()
   })
 
   it('writes what it could not do into the decision record', async () => {
@@ -564,27 +577,11 @@ describe('a cycle with no seat to pay for triage', () => {
 
     const written = recorded[0]!
     expect(written['untriaged']).toBe(1)
-    expect(written['heldPool']).toMatchObject({ blocked: 'spent' })
+    expect(written['heldSeats']).toMatchObject({ blocked: 'spent' })
     const decisions = written['decisions'] as { item: string; outcome: string; stage: string }[]
     expect(decisions).toEqual([
       { item: 'github:o/r#7', stage: 'model', outcome: 'untriaged', reason: expect.stringContaining('no seat') },
     ])
-  })
-
-  it('triages as before where no seats are declared, which the gate reports as unenforced', async () => {
-    stored.clear()
-    const first = watching([candidate(7, 40)])
-
-    const report = await planCycle(first.d, role(), {
-      now: NOW,
-      identity: 'igor-bot',
-      triage: first.counted,
-      gate: async () => ({ exhausted: () => false, reason: 'no seats configured, so budget is not enforced' }) as never,
-    })
-
-    expect(first.calls.triaged).toBe(1)
-    expect(report.toClaim).toHaveLength(1)
-    expect(report.heldPool).toBeUndefined()
   })
 })
 
@@ -604,15 +601,16 @@ describe('a seat the gate named and nothing could read', () => {
       reason: 'chosen',
     }) as never
 
+  // @scenario work-triage: The reason the call did not happen does not change the handling
   it('holds the mark below candidates no call was ever made about', async () => {
-    // The same permanent loss as a held pool, one branch over: the gate named a seat, the
-    // credential behind it did not resolve, and nothing about these items caused that.
+    // The gate chose a seat and its credential did not resolve. Nothing about these items caused
+    // that, and a mark let past them would lose them for good, as it would where no seat was chosen.
     stored.clear()
     const items = [candidate(7, 50), candidate(8, 20)]
     let calls = 0
     const counted: typeof triageBatch = async (cs, system, model) => {
       calls += 1
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
 
     const report = await planCycle(deps(items, none), role(), {
@@ -625,14 +623,14 @@ describe('a seat the gate named and nothing could read', () => {
     expect(mark()).toBe(new Date(NOW - 50 * 60000 - 1).toISOString())
   })
 
-  it('is not reported as a held pool, which would send the reader to look at spend', async () => {
+  it('is not reported as held seats, which would send the reader to look at spend', async () => {
     stored.clear()
 
     const report = await planCycle(deps([candidate(7, 40)], none), role(), {
       now: NOW, identity: 'igor-bot', triage, gate: unreadable(),
     })
 
-    expect(report.heldPool).toBeUndefined()
+    expect(report.heldSeats).toBeUndefined()
     expect(report.untriaged[0]?.reason).toContain('credential')
   })
 })
@@ -643,22 +641,23 @@ describe('more candidates than one cycle may triage', () => {
     (stored.get(STATE_PATH) as { watermarks: Record<string, { lastSeen: string }> })
       .watermarks[sourceKey(source('o/r'))]?.lastSeen
 
+  // @scenario work-triage: The cap falls on the newest, so the mark still moves
   it('works the backlog a limit at a time instead of dropping its tail', async () => {
     // The cap truncates, and what it truncates was never examined — so a mark let past it drops
-    // those items for good, the same loss a held pool would cause one stage later.
+    // those items for good, the same loss held seats would cause one stage later.
     //
     // The cap has to fall on the newest for that to work, which is why the survivors are
     // ordered. Holding the mark below an arbitrary tail pulls it under items this cycle already
     // decided, and the next cycle triages them again: a full limit of calls every cycle, on a
-    // backlog that never drains. Asserting each candidate is asked about exactly once is what
-    // pins both halves.
+    // backlog that never drains. So each candidate is asked about at least once, or it was dropped,
+    // and at most once, or the mark was held too low.
     stored.clear()
     // Newest first, which is the order a search with no `sort:` qualifier may return.
     const items = Array.from({ length: 15 }, (_, i) => candidate(i + 1, 10 + i * 10))
     const asked: string[][] = []
     const watch: typeof triageBatch = async (cs, system, model) => {
       asked.push(cs.map((c) => c.native))
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
     const d = deps(items, none)
     const run = () => planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage: watch, limit: 10 })
@@ -692,12 +691,13 @@ describe('more candidates than one cycle may triage', () => {
     })
 
     expect(report.skipped).toEqual([])
-    expect(report.heldPool).toBeUndefined()
+    expect(report.heldSeats).toBeUndefined()
     expect(report.untriaged[0]?.reason).toContain('limit')
   })
 })
 
 describe('candidates a mark cannot tell apart', () => {
+  // @scenario work-triage: A tie inside one source is conceded rather than looped on
   it('concedes a tie rather than triaging the same items every cycle', async () => {
     // One bulk edit gives a page of items the same `updatedAt`, and tracker timestamps are
     // coarse enough for that to be exact. A mark cannot sit between two of them, so holding it
@@ -709,7 +709,7 @@ describe('candidates a mark cannot tell apart', () => {
     const asked: string[][] = []
     const watch: typeof triageBatch = async (cs, system, model) => {
       asked.push(cs.map((c) => c.native))
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
     const d = deps(items, none)
     const run = () => planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage: watch, limit: 2 })
@@ -724,12 +724,13 @@ describe('candidates a mark cannot tell apart', () => {
   })
 })
 
-describe('a held pool on a cycle that also hit its cap', () => {
+describe('held seats on a cycle that also hit its cap', () => {
   const source = (repo: string): Source => ({ tracker: 'github', repo, query: 'is:issue' }) as Source
   const mark = () =>
     (stored.get(STATE_PATH) as { watermarks: Record<string, { lastSeen: string }> })
       .watermarks[sourceKey(source('o/r'))]?.lastSeen
 
+  // @scenario work-triage: The reason the call did not happen does not change the handling
   it('holds the mark below every one of them, whichever reason it was', async () => {
     // Nothing was decided at all, so the mark belongs below the oldest candidate in the cycle —
     // not below the oldest of whichever group is looked at first.
@@ -757,6 +758,7 @@ describe('a tie the cap falls on in another source', () => {
     (stored.get(STATE_PATH) as { watermarks: Record<string, { lastSeen: string }> })
       .watermarks[sourceKey(source(repo))]?.lastSeen
 
+  // @scenario work-triage: A verdict in another source concedes nothing
   it('holds the other source below it, since nothing there was decided', async () => {
     // Two candidates bulk-edited into the same second, one per source, and a cap that reaches
     // only the first. A mark cannot sit between two candidates in *one* source sharing an
@@ -779,7 +781,7 @@ describe('a tie the cap falls on in another source', () => {
     const asked: string[] = []
     const watch: typeof triageBatch = async (cs, system, model) => {
       asked.push(...cs.map((c) => c.id))
-      return triage(cs, system, model)
+      return triage(cs, system, model, {})
     }
     const run = () => planCycle(d, two, { now: NOW, identity: 'igor-bot', triage: watch, limit: 1 })
 

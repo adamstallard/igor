@@ -7,8 +7,8 @@ import { ABSOLUTE_CEILING_MS } from '../src/execute.js'
 import { TREE_PREFIX } from '../src/worktree.js'
 import { SWEEP_AFTER_MS, isTreeName, nameRuleFor, sweepAbandonedTrees, sweepable } from '../src/sweep.js'
 import { wire } from '../src/wiring.js'
-import type { Config } from '../src/config.js'
 import type { Role } from '../src/role.js'
+import { seatedConfig } from './seat-store.js'
 
 const HOUR = 60 * 60 * 1000
 
@@ -247,7 +247,6 @@ describe('sweeping a directory', () => {
 })
 
 describe('the wiring both commands build from', () => {
-  const config = { destination: '/nowhere', experts: [], budget: { seats: [], pools: [] } } as unknown as Config
   const role = { name: 'triage' } as unknown as Role
 
   it('sweeps before it hands back anything to run a cycle with', async () => {
@@ -255,7 +254,7 @@ describe('the wiring both commands build from', () => {
     const abandoned = tree(dir, 'igor-tree-eeeeee')
     const { out, said } = recorder()
 
-    const wiring = await wire(config, role, 'o/r', out, { root: dir, now: Date.now() + SWEEP_AFTER_MS + HOUR })
+    const wiring = await wire(seatedConfig(), role, 'o/r', out, { root: dir, now: Date.now() + SWEEP_AFTER_MS + HOUR })
 
     expect(existsSync(abandoned)).toBe(false)
     expect(said.some((l) => l.includes('swept 1 abandoned tree'))).toBe(true)

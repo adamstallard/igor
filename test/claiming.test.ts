@@ -105,6 +105,7 @@ function tracker(
 const opts = { wait: async () => {}, now: () => NOW }
 
 describe('taking a claim', () => {
+  // @scenario work-claiming: Claim confirmed
   it('sets the holder field and announces, then confirms', async () => {
     const { t, log } = tracker({ status: 'held' })
     const r = await takeClaim(t, candidate(), role(), 'igor-bot', opts)
@@ -124,6 +125,18 @@ describe('taking a claim', () => {
     expect(log.reported).toEqual([])
   })
 
+  // @scenario work-claiming: Settle interval configurable
+  it('waits the interval the role sets before it verifies the claim', async () => {
+    for (const settleSeconds of [10, 45]) {
+      const waits: number[] = []
+      const { t } = tracker({ status: 'held' })
+      const wait = async (ms: number) => void waits.push(ms)
+      await takeClaim(t, candidate(), role({ settleSeconds }), 'igor-bot', { ...opts, wait })
+      expect(waits).toEqual([settleSeconds * 1000])
+    }
+  })
+
+  // @scenario work-claiming: Claim lost to an earlier writer
   it('stands down and releases when someone claimed first', async () => {
     const { t, log } = tracker({ status: 'lost', by: 'alice' })
     const r = await takeClaim(t, candidate(), role(), 'igor-bot', opts)
@@ -624,6 +637,7 @@ describe('an item a person handed to this Igor', () => {
 })
 
 describe('losing on a holder field that holds one value', () => {
+  // @scenario work-claiming: Losing Igor leaves a single-valued field alone
   it("replies and changes nothing, since the field names the winner", async () => {
     const { t, log } = tracker({ status: 'lost', by: 'other-agent' }, { holds: 'single' })
     const r = await takeClaim(t, candidate(), role(), 'igor-bot', opts)
@@ -632,6 +646,7 @@ describe('losing on a holder field that holds one value', () => {
     expect(log.reported.at(-1)).toBe(handingBack(role()))
   })
 
+  // @scenario work-claiming: Losing Igor removes itself from a list
   it('removes only its own entry on a list', async () => {
     const { t, log } = tracker({ status: 'lost', by: 'other-igor[bot]' })
     await takeClaim(t, candidate(), role(), 'igor-bot', opts)

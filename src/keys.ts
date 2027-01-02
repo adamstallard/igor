@@ -2,9 +2,8 @@
  * One rule for every configuration parser here: a key nobody reads is refused by name.
  *
  * A key a parser does not know is a key it drops in silence, leaving a file that reads as
- * configured and behaves as though it were not: a misspelt `capacity_estimate` reports
- * NO_CAPACITY_FIGURE over a figure that is on the page, and a misspelt `seats` enforces no
- * budget at all. The refusal names the offending key and the accepted ones, because the fix is
+ * configured and behaves as though it were not: a misspelt `reserve` holds nothing back on a
+ * seat whose file says it does, and a misspelt `seats` enforces no budget at all. The refusal names the offending key and the accepted ones, because the fix is
  * a spelling and the reader is looking at the file.
  */
 export function keyCheck(Failure: new (message: string) => Error) {

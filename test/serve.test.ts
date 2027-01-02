@@ -1,7 +1,8 @@
+import { serve } from './seated.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   Artifact,
   Candidate,
@@ -16,10 +17,21 @@ import type { Gate } from '../src/budget.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
-import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
+import { untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+
+// The loop keeps its state on a branch of its destination, `o/lore` in `deps` below, and reads
+// and writes it over `gh api`. Each call fails here with the 404 GitHub gives for a repository that
+// does not exist. Unmocked, each would start a process, which test/support/no-spawning.ts forbids.
+vi.mock('../src/gh.js', async (actual) => {
+  const real = await actual<typeof import('../src/gh.js')>()
+  const missing = async (args: readonly string[]): Promise<never> => {
+    throw new real.GhError(`gh ${args.slice(0, 2).join(' ')} failed: gh: Not Found (HTTP 404)`, 404)
+  }
+  return { ...real, ghRaw: missing, gh: missing, ghPaginated: missing, ghGraphql: missing }
+})
 
 /**
  * Fixture times, counted back from when the suite runs. Discovery reads `updatedAt` against the
@@ -227,6 +239,15 @@ describe('the loop keeps going', () => {
   })
 })
 
+describe('seat probes are started every cycle', () => {
+  it('asks for the seat probes before each cycle\'s plan, work or none', async () => {
+    const { d } = deps([])
+    let asked = 0
+    await serve(d, role(), 'igor-bot', { ...base, maxCycles: 3, probeSeats: async () => void (asked += 1) })
+    expect(asked).toBe(3)
+  })
+})
+
 describe('shutdown does not abandon what it holds', () => {
   it('stops before starting the next cycle', async () => {
     const { d, searches } = deps([])
@@ -298,7 +319,7 @@ describe('the budget stops the cycle, not the process', () => {
     const planned = events.find((e) => e.kind === 'planned')
     if (planned?.kind !== 'planned') throw new Error('the cycle produced no plan')
     expect(planned.report.untriaged).toHaveLength(1)
-    expect(planned.report.heldPool).toBeDefined()
+    expect(planned.report.heldSeats).toBeDefined()
     expect(planned.report.triaged).toBe(0)
     expect(events.some((e) => e.kind === 'working')).toBe(false)
     expect(s.worked).toBe(0)
@@ -619,6 +640,20 @@ describe('a surface credential refused while serving', () => {
     expect(s.worked).toBe(1)
     expect(events.filter((e) => e.kind === 'credential-refused')).toHaveLength(1)
   })
+
+  it('does not come back to an item it passed over once the credential is refused', async () => {
+    // Both items were in work when a condition opened. The gate declines each until the end of the
+    // cycle, when it is asked again about the first as the only item.
+    const gate = async (_?: string, only = false): Promise<Gate> => (only ? open : { ...shut, notThisItem: true })
+    const worked = async (...answers: (true | string)[]) => {
+      const { events, onEvent } = collect()
+      const credential = async () => answers.shift() ?? true
+      await serve(deps([rotting(7), rotting(8)]).d, role(), 'igor-bot', { ...base, maxCycles: 1, onEvent, credential, gate })
+      return events.filter((e) => e.kind === 'working').length
+    }
+    expect(await worked(true, true, 'refused')).toBe(0)
+    expect(await worked()).toBe(1)
+  })
 })
 
 describe('items a person hands to this Igor by label', () => {
@@ -794,21 +829,30 @@ describe('a stop said while the cycle works another item', () => {
       report: async (c: Candidate, m: string) => { say(c.id, 'igor-bot', m) },
     })
     const { events, onEvent } = collect()
-    await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
-      ...base,
-      maxCycles: 1,
-      onEvent,
-      // While item 1 is worked, somebody stops item 2, and the claim on item 2 comes later than
-      // its own settle window reaches back.
-      worker: async () => {
-        if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
-          say('github:o/r#2', 'bob', 'stop')
-          // Longer than the checkpoint's one-second look back, so only the claim's scan can see it.
-          await new Promise((r) => setTimeout(r, 1500))
-        }
-        return { result: 'no change needed', total_cost_usd: 0 }
-      },
-    })
+    // Only the clock is faked, so the loop's own awaits run as they do in production while the
+    // worker moves time on.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    try {
+      await serve(d, role({ settleSeconds: 0 }), 'igor-bot', {
+        ...base,
+        maxCycles: 1,
+        onEvent,
+        // While item 1 is worked, bob stops item 2. The claim on item 2 comes after that, and only
+        // the comments the claim reads can show it the stop.
+        worker: async () => {
+          if (!(comments['github:o/r#2'] ?? []).some((m) => m.user.login === 'bob')) {
+            say('github:o/r#2', 'bob', 'stop')
+            // A stop re-read after the claim looks back one second before the claim was made.
+            // Moving the clock 1.5s puts bob's stop out of that reach, so only the claim's own
+            // read of the comments can see it.
+            vi.setSystemTime(Date.now() + 1500)
+          }
+          return { result: 'no change needed', total_cost_usd: 0 }
+        },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     for (const e of events) if (e.kind === 'worked') outcomes[e.item.id] = e.run.outcome
     expect(outcomes['github:o/r#2']).toBe('stopped')
     expect((comments['github:o/r#2'] ?? []).some((m) => m.body.includes("stopped at bob's request"))).toBe(true)
@@ -825,8 +869,9 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
       ...base,
       maxCycles: 1,
       gate: async () => probing,
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
       worker: async () => {
         said.push('worked')
@@ -843,11 +888,12 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
       ...base,
       maxCycles: 1,
       gate: async () => probing,
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
     })
-    expect(said).toEqual(['taken role:triage:commands', 'void role:triage:commands'])
+    expect(said).toEqual(['taken role:triage:commands', 'released'])
   })
 
   it('takes no further item once a condition stops the role mid-cycle, and says which', async () => {
@@ -865,6 +911,44 @@ describe('a condition whose cooldown has passed lets exactly one item through', 
 })
 
 describe('iteration 3: a probe that never reached its run', () => {
+  it('passes over an item another Igor won the probe from, and goes on to the next', async () => {
+    const { d } = deps([issue(1), issue(2)])
+    const { events, onEvent } = collect()
+    let bids = 0
+    await serve(d, role(), 'igor-bot', {
+      ...base,
+      maxCycles: 1,
+      onEvent,
+      gate: async () => ({ ...open, probes: ['role:triage:commands'] }),
+      take: async () => (++bids === 1 ? undefined : { probes: ['p'], release: async () => {} }),
+      worker: async () => ({ result: 'no change needed', total_cost_usd: 0 }),
+    })
+    expect(events.flatMap((e) => (e.kind === 'working' ? [e.item.id] : []))).toEqual(['github:o/r#2'])
+  })
+
+  it('begins no item where a shutdown was asked for while it bid, and ends its probe row', async () => {
+    const said: string[] = []
+    const { d } = deps([issue(1)])
+    let stop = () => {}
+    const until = new Promise<void>((resolve) => {
+      stop = resolve
+    })
+    const { events, onEvent } = collect()
+    await serve(d, role(), 'igor-bot', {
+      ...base,
+      until,
+      onEvent,
+      gate: async () => ({ ...open, probes: ['role:triage:commands'] }),
+      take: async () => {
+        stop()
+        await until
+        return { probes: ['p'], release: async () => void said.push('released') }
+      },
+    })
+    expect(said).toEqual(['released'])
+    expect(events.filter((e) => e.kind === 'working')).toEqual([])
+  })
+
   it('leaves no probe row standing where the lore could not be read', async () => {
     const said: string[] = []
     const { d } = deps([issue(1)])
@@ -875,10 +959,11 @@ describe('iteration 3: a probe that never reached its run', () => {
       loreFor: () => {
         throw new Error('malformed entry')
       },
-      probe: async (keys, outcome) => {
-        said.push(`${outcome} ${keys.join(',')}`)
+      take: async (keys) => {
+        said.push(`taken ${keys.join(',')}`)
+        return { probes: ['p'], release: async () => void said.push('released') }
       },
     })
-    expect(said).not.toEqual(['taken role:triage:commands'])
+    expect(said).toEqual([])
   })
 })

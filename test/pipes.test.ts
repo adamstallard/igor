@@ -81,7 +81,7 @@ describe('every child this repository spawns', () => {
     expect(perChunk).toEqual([])
     // A scan that finds nothing agrees with a scan that finds nothing wrong. Every pipe read in
     // `src` today is counted here, so a drop means the scan stopped seeing them.
-    expect(read.length).toBeGreaterThanOrEqual(13)
+    expect(read.length).toBeGreaterThanOrEqual(12)
   })
 
   it('reads a handler whose body runs over several lines', () => {

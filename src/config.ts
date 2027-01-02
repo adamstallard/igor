@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, existsSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { readFileSync, existsSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parse as parseYaml } from 'yaml'
-import { parseOrgBudget, type OrgBudget } from './budget.js'
+import { parse as parseYaml, YAMLParseError } from 'yaml'
+import { BudgetError, localBudget, type OrgBudget } from './budget.js'
 import { CONDITION_DEFAULTS, COUNTED_NOT_GRADED, type ConditionSettings } from './conditions.js'
 import { keyCheck } from './keys.js'
+import { withoutPrivateKeys } from './printable.js'
+import { listRoles, ORG_ROLE } from './role.js'
+import { readSeatFiles, unknownRoleLines } from './seat-file.js'
 
 export const DEFAULT_CONFIG_FILENAME = 'igor.config.yaml'
 export const EXAMPLE_CONFIG_FILENAME = 'igor.config.example.yaml'
@@ -22,8 +25,10 @@ export interface Config {
    * without a network call; looked up when absent.
    */
   publicStore?: boolean
-  /** Seats and pools an Igor may spend from. Absent means budget is not being enforced. */
+  /** The seats an Igor may spend, from the files under `seats/`. Without one, Igor spends nothing. */
   budget: OrgBudget
+  /** Absolute path to the private key that decrypts lent seats' tokens. */
+  seatKey?: string
   /**
    * When a condition stops its scope, and how long before one item may probe it. One setting for
    * every condition and every Igor, because a condition is shared: several Igors meeting one cure
@@ -32,12 +37,17 @@ export interface Config {
   conditions: ConditionSettings
 }
 
-export class ConfigError extends Error {}
+/** A refusal of the configuration. Many messages quote the file, where somebody may have pasted a private key, so a message hides every private key in it. */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(withoutPrivateKeys(message))
+  }
+}
 
 const refuseUnknownKeys = keyCheck(ConfigError)
 
 /** Every key this file may name. Anything else is refused by name — see `keyCheck`. */
-const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'budget', 'conditions']
+const CONFIG_KEYS = ['destination', 'reviewers', 'experts', 'publicStore', 'seatKey', 'conditions']
 
 const CONDITION_KEYS = ['threshold', 'cooldown_minutes', 'max_cooldown_minutes']
 
@@ -73,6 +83,56 @@ function parseConditions(raw: unknown): ConditionSettings {
   return { threshold, cooldownMs, maxCooldownMs }
 }
 
+/** A path with its links followed, through its nearest ancestor that exists. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    const parent = dirname(path)
+    return parent === path ? path : join(realPath(parent), basename(path))
+  }
+}
+
+/** The key's path, refused inside the lore checkout, whether by its spelling or through a link. */
+function parseSeatKey(raw: unknown, configDir: string, destination: string): string | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new ConfigError('seatKey must be a path: the private key that lent seats are encrypted to')
+  }
+  // Checked before the value is used as a path, because a private key taken for a path gets a refusal about the wrong thing, or none.
+  if (withoutPrivateKeys(raw) !== raw) {
+    throw new ConfigError(
+      'seatKey holds a private key, and must be the path of the file that holds one. Treat the pasted key as ' +
+        'leaked: make a new pair, as "If the key leaks" in docs/deployment.md says.',
+    )
+  }
+  const path = resolve(configDir, raw)
+  if (isInside(path, destination) || isInside(realPath(path), realPath(destination))) {
+    throw new ConfigError(
+      `seatKey ${path} is inside the lore repository. The private key must live outside it: a file inside the ` +
+        'repository can be committed, and everyone who can read the repository could then read the key.',
+    )
+  }
+  return path
+}
+
+/**
+ * What is wrong with the configuration without failing it: each malformed seat file, each listed
+ * role with no role file, and each seat whose token is encrypted where no key is named to decrypt it.
+ */
+export function configFindings(config: Config): string[] {
+  const { seats, faults } = config.budget
+  return [
+    ...faults.map((f) => f.refusal),
+    ...[...seats, ...faults].flatMap(unknownRoleLines),
+    ...(config.seatKey === undefined
+      ? seats
+          .filter((s) => s.encryptedToken !== undefined)
+          .map((s) => `seats/${s.id}.yaml carries an encrypted token, and igor.config.yaml names no seatKey to decrypt it with.`)
+      : []),
+  ]
+}
+
 /** The root of the Igor installation — lore must never be written inside it. */
 export function igorRoot(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -88,7 +148,8 @@ function requireStringArray(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
     throw new ConfigError(`${field} must be a list of names`)
   }
-  return value as string[]
+  // A private key pasted here as a name is hidden, because Igor prints these names and sends them to GitHub.
+  return (value as string[]).map(withoutPrivateKeys)
 }
 
 /**
@@ -195,6 +256,11 @@ function storePrefix(dir: string): string {
   return lines.slice(2).join('\n')
 }
 
+/** The seats declared under a lore checkout's `seats/`. */
+export function readSeats(destination: string): OrgBudget {
+  return readSeatFiles(destination, listRoles(destination).filter((role) => role !== ORG_ROLE), ORG_ROLE)
+}
+
 export function resolveConfig(raw: unknown, configDir: string): Config {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new ConfigError('config must be a mapping')
@@ -224,9 +290,11 @@ export function resolveConfig(raw: unknown, configDir: string): Config {
     throw new ConfigError('publicStore must be true or false')
   }
 
+  const seatKey = parseSeatKey(data['seatKey'], configDir, destination)
   return {
     destination,
-    budget: parseOrgBudget(data['budget']),
+    budget: readSeats(destination),
+    ...(seatKey === undefined ? {} : { seatKey }),
     conditions: parseConditions(data['conditions']),
     reviewers: requireStringArray(data['reviewers'], 'reviewers'),
     experts: requireStringArray(data['experts'], 'experts'),
@@ -276,7 +344,7 @@ export function loadConfig(configPath?: string): Config {
     throw new ConfigError(`no config at ${path}`)
   }
 
-  const config = resolveConfig(parseYaml(readFileSync(path, 'utf8')), dirname(path))
+  const config = resolveConfig(yamlIn(path), dirname(path))
 
   // After `resolveConfig`, so the refusals it makes from the path alone — a missing destination,
   // one inside the Igor installation — are answered without shelling out, and the git question is
@@ -293,4 +361,41 @@ export function loadConfig(configPath?: string): Config {
   }
 
   return config
+}
+
+/** The file's YAML. The library's errors and warnings quote the file. So its warnings are turned off, and a refusal gives the line number and only the first line of the error, which comes before the quoted text. */
+function yamlIn(path: string): unknown {
+  const text = readFileSync(path, 'utf8')
+  try {
+    return parseYaml(text, { logLevel: 'error' })
+  } catch (error) {
+    const line = error instanceof YAMLParseError ? error.linePos?.[0].line : undefined
+    const reason = (error as Error).message.split('\n')[0]!.replace(/ at line \d+, column \d+:?$/, '')
+    throw new ConfigError(`${path} is not valid YAML${line === undefined ? '' : ` at line ${line}`}: ${reason}`)
+  }
+}
+
+function canRead(path: string): boolean {
+  try {
+    readFileSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What `igor run` spends, in place of the seats the configuration declares: the token in its own
+ * variable. It refuses where it can read the key that decrypts lent seats' tokens, because its
+ * worker runs as the same user and could then read every lent token.
+ */
+export function localConfig(config: Config, env: NodeJS.ProcessEnv): Config {
+  const { seatKey } = config
+  if (seatKey !== undefined && canRead(seatKey)) {
+    throw new BudgetError(
+      `igor run can read the seat key at ${seatKey}, and its worker runs as the same user, so it could read every ` +
+        `lent token. Run igor run as a user that cannot read ${seatKey}.`,
+    )
+  }
+  return { ...config, budget: localBudget(env) }
 }

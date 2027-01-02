@@ -1,21 +1,20 @@
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { tempDir } from './tmp.js'
 import {
+  type Gate,
   budgetGate,
   BudgetError,
   chooseSeat,
-  parseOrgBudget,
+  lineFor,
   parseUsage,
   readAllSeats,
   hasSubscription,
   readUsage,
-  NO_CAPACITY_FIGURE,
   describeWindow,
   renderBudget,
-  type WindowState,
+  roleReserves,
   resolveToken,
+  seatsServing,
+  type WindowState,
   percent,
   roleSharePercent,
   seatStatus,
@@ -28,8 +27,8 @@ import {
   type Window,
   type WindowReport,
 } from '../src/budget.js'
-import { boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
-import { composeHandoff } from '../src/handoff.js'
+import { WINDOW_LENGTH, boundsForSeats, type Observation, type SeatBounds } from '../src/capacity.js'
+import { composeHandoff, noCapacity } from '../src/handoff.js'
 import type { Role } from '../src/role.js'
 
 /** Exactly what `claude -p '/usage'` returns. */
@@ -45,7 +44,13 @@ Approximate, based on local sessions on this machine — does not include other 
 Last 24h · 1073 requests · 29 sessions
   100% of your usage came from subagent-heavy sessions`
 
-const seat = (over: Partial<Seat> = {}): Seat => ({ id: 'adam', owner: 'adam@x.com', reserve: 0.5, ...over })
+/** The roles these tests ask for a seat. Every seat here serves all of them. */
+const ROLES = ['triage', 'r', 'docs', 'dev', 'greedy', 'a', 'b', 'c']
+const seat = (over: Partial<Seat> = {}): Seat => ({ id: 'adam', owner: 'adam', reserve: 0.5, roles: ROLES, tokenEnv: 'T', ...over })
+/** The choice where every seat that was read serves the role. */
+const chooseFrom = (readings: readonly SeatUsage[], ...rest: Tail<Parameters<typeof chooseSeat>>): Choice =>
+  chooseSeat({ seats: readings.map((r) => r.seat), faults: [] }, readings, ...rest)
+type Tail<T extends unknown[]> = T extends [unknown, unknown, ...infer Rest] ? Rest : never
 const usage = (session: number, week = 0): Usage => ({
   session: { percentUsed: session },
   week: { percentUsed: week },
@@ -102,6 +107,7 @@ describe('whether a credential can have a window at all', () => {
 })
 
 describe('a seat is read through its own credential', () => {
+  // @scenario seat-budget: A seat is read through its own credential
   it('passes the seat token to the child rather than the ambient login', async () => {
     let seen: string | undefined
     await readUsage(seat({ tokenEnv: 'SEAT_ONE' }), { SEAT_ONE: 'tok-abc' }, async (env) => {
@@ -111,60 +117,11 @@ describe('a seat is read through its own credential', () => {
     expect(seen).toBe('tok-abc')
   })
 
+  // @scenario seat-budget: A missing token is refused, not substituted
   it('refuses when the named variable is unset, rather than falling back', async () => {
     // Falling back would read one seat and record it as another — the whole failure this
     // approach removes.
     await expect(readUsage(seat({ tokenEnv: 'MISSING' }), {}, async () => REAL)).rejects.toThrow(/is not set/)
-  })
-
-  it('uses the ambient login when a seat names no token', async () => {
-    let seen: string | undefined = 'unset'
-    await readUsage(seat(), {}, async (env) => {
-      seen = env['CLAUDE_CODE_OAUTH_TOKEN']
-      return REAL
-    })
-    expect(seen).toBeUndefined()
-  })
-
-  it('reads the token from a file when the seat names token_file', async () => {
-    const path = join(tempDir('igor-test-token-'), 'token')
-    writeFileSync(path, 'tok-from-file\n')
-    let seen: string | undefined
-    await readUsage(seat({ tokenFile: path }), {}, async (env) => {
-      seen = env['CLAUDE_CODE_OAUTH_TOKEN']
-      return REAL
-    })
-    expect(seen).toBe('tok-from-file')
-  })
-
-  it('refuses when token_file cannot be read', async () => {
-    await expect(
-      readUsage(seat({ tokenFile: '/nonexistent/igor-token' }), {}, async () => REAL),
-    ).rejects.toThrow(/could not be read/)
-  })
-
-  it('runs token_command and takes its trimmed stdout', async () => {
-    let seen: string | undefined
-    await readUsage(seat({ tokenCommand: 'printf tok-from-cmd' }), {}, async (env) => {
-      seen = env['CLAUDE_CODE_OAUTH_TOKEN']
-      return REAL
-    })
-    expect(seen).toBe('tok-from-cmd')
-  })
-
-  it('refuses when token_command fails', async () => {
-    await expect(readUsage(seat({ tokenCommand: 'exit 1' }), {}, async () => REAL)).rejects.toThrow(/failed/)
-  })
-
-  it('refuses when token_command prints nothing', async () => {
-    await expect(readUsage(seat({ tokenCommand: 'true' }), {}, async () => REAL)).rejects.toThrow(/printed nothing/)
-  })
-
-  it('refuses a token_command that hangs, rather than waiting on it forever', async () => {
-    // A short timeout stands in for the real one, so the test does not wait 10s on a command
-    // that is never going to answer — `pass`/`op` blocked on an interactive prompt is exactly
-    // this shape.
-    await expect(resolveToken({ tokenCommand: 'sleep 0.2' }, {}, 50)).rejects.toThrow(/timed out/)
   })
 
   it('names the credential when it carries no subscription, rather than blaming the parser', async () => {
@@ -181,7 +138,7 @@ describe('a seat is read through its own credential', () => {
   it('keeps the parse error when the credential does have a subscription', async () => {
     // Then the output changed shape, which is a different problem and wants its own text.
     await expect(
-      readUsage(seat(), {}, async () => 'something else entirely', async () => ({
+      readUsage(seat(), { T: 'tok' }, async () => 'something else entirely', async () => ({
         authMethod: 'claude.ai',
         subscriptionType: 'team',
       })),
@@ -191,23 +148,24 @@ describe('a seat is read through its own credential', () => {
   it('keeps the parse error when the credential cannot be described at all', async () => {
     // A diagnosis that fails leaves the original standing; it never replaces it with a guess.
     await expect(
-      readUsage(seat(), {}, async () => 'something else entirely', async () => undefined),
+      readUsage(seat(), { T: 'tok' }, async () => 'something else entirely', async () => undefined),
     ).rejects.toThrow(/no usage figures in output/)
   })
 
   it('does not ask about the credential when the reading parsed', async () => {
     let asked = false
-    await readUsage(seat(), {}, async () => REAL, async () => {
+    await readUsage(seat(), { T: 'tok' }, async () => REAL, async () => {
       asked = true
       return undefined
     })
     expect(asked).toBe(false)
   })
 
+  // @scenario seat-budget: One unreadable seat does not blind the rest
   it('one unreadable seat does not blind the others', async () => {
     const readings = await readAllSeats(
       [seat({ id: 'good' }), seat({ id: 'bad', tokenEnv: 'NOPE' })],
-      {},
+      { T: 'tok' },
       async () => REAL,
     )
     expect(readings[0]?.usage?.session.percentUsed).toBe(17)
@@ -225,7 +183,7 @@ describe('headroom is percent, straight from the reading', () => {
   })
 
   it('gives a dedicated seat the whole limit', () => {
-    expect(seatStatus(seat({ dedicated: true, reserve: 0 }), usage(17), 'session').headroomPercent).toBe(83)
+    expect(seatStatus(seat({ reserve: 0 }), usage(17), 'session').headroomPercent).toBe(83)
   })
 
   it('reports none rather than a negative once past the floor', () => {
@@ -234,7 +192,6 @@ describe('headroom is percent, straight from the reading', () => {
 })
 
 describe('a seat sitting exactly on its reserve', () => {
-  const pool = { id: 'eng', seats: ['adam'] }
   const role = { name: 'triage' }
   const readings = (reserve: number, used: number): SeatUsage[] => [
     { seat: seat({ reserve }), usage: usage(used, 0) },
@@ -248,7 +205,7 @@ describe('a seat sitting exactly on its reserve', () => {
     [0.58, 42],
   ] as const) {
     it(`is not chosen at a ${reserve} reserve and ${used}% used`, () => {
-      expect(chooseSeat(pool, readings(reserve, used), [], role).seat).toBeUndefined()
+      expect(chooseFrom(readings(reserve, used), [], role).seat).toBeUndefined()
     })
 
     it(`prints no headroom at a ${reserve} reserve and ${used}% used`, () => {
@@ -261,23 +218,22 @@ describe('a seat sitting exactly on its reserve', () => {
     })
   }
 
-  it('moves the handoff hour to the week’s once its week is at the reserve too', () => {
-    // The gate has a second at-reserve test, in the reset race. A seat shut on one window
-    // states that window's hour and shut on both states the later, so a week sitting on noise
-    // instead of on nothing moves the answer off the session's hour and onto the week's.
-    // Asserting both arms is the point: with the week's the later, the same answer either way
-    // would mean nothing here was testing the week at all.
+  it('states the later of two shut windows\' hours, the line\'s crossing where the line shut one', () => {
+    // The session is refused until 15:00Z. Half the week is left, so at a reserve of 0.57 the
+    // week's line is 71.5% and a reading of 80% holds the seat until the line reaches it, which
+    // is a day on and so the later of the two. At a reserve of 0.2 the line is 90%, and only the
+    // session holds the seat.
     const shutOn = (reserve: number) => {
       const s = seat({ reserve })
       return budgetGate(
-        { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-        { name: 'triage', seat: 'pool:p' },
+        { seats: [s], faults: [] },
+        { name: 'triage' },
         [
           {
             seat: s,
             usage: {
-              session: { percentUsed: 100, resetsAt: 'Sep 25 at 4pm (America/Los_Angeles)' },
-              week: { percentUsed: 43, resetsAt: 'Sep 25 at 8pm (America/Los_Angeles)' },
+              session: { percentUsed: 100, resetsAt: 'Sep 13 at 8am (America/Los_Angeles)' },
+              week: { percentUsed: 80, resetsAt: 'Sep 16 at 6pm (America/Los_Angeles)' },
               perModel: [],
             },
           },
@@ -287,19 +243,212 @@ describe('a seat sitting exactly on its reserve', () => {
         '2026-09-13T13:00:00.000Z',
       )
     }
-    // 100 − 57 − 43 is zero, so the week holds the seat too and its 8pm is the later of the two.
-    expect(shutOn(0.57).resetAt).toBe('Sep 25 at 8pm (America/Los_Angeles)')
-    // A point of headroom and only the session holds it.
-    expect(shutOn(0.56).resetAt).toBe('Sep 25 at 4pm (America/Los_Angeles)')
-    // Both are hours the provider stated, so neither answer is hedged.
-    expect(shutOn(0.57).resetApproximate).toBeUndefined()
+    const crossing = Date.parse('2026-09-17T01:00:00.000Z') - (0.2 / 0.57) * 7 * 24 * 3_600_000
+    expect(Date.parse(shutOn(0.57).resetAt!)).toBeCloseTo(crossing, -1)
+    expect(shutOn(0.57).resetApproximate).toBe(true)
+    expect(shutOn(0.57).blocked).toBe('spent')
+    // The session's hour is the provider's own, so it is not hedged.
+    expect(shutOn(0.2).resetAt).toBe('Sep 13 at 8am (America/Los_Angeles)')
+    expect(shutOn(0.2).resetApproximate).toBeUndefined()
+  })
+
+  it('hedges the hour where a stated reset and a line\'s crossing fall on the same instant', () => {
+    // The session is refused until 13:00Z. The week resets at 01:00Z on the 17th, and at a
+    // reserve of 0.5 its line reaches a reading of 75% when half the week is left, also 13:00Z
+    // on the 13th. The seat is back then only if the crossing holds, so the hour is approximate.
+    const s = seat({ reserve: 0.5 })
+    const g = budgetGate(
+      { seats: [s], faults: [] },
+      { name: 'triage' },
+      [{ seat: s, usage: {
+        session: { percentUsed: 100, resetsAt: 'Sep 13 at 6am (America/Los_Angeles)' },
+        week: { percentUsed: 75, resetsAt: 'Sep 16 at 6pm (America/Los_Angeles)' },
+        perModel: [],
+      } }],
+      [],
+      new Map(),
+      '2026-09-13T12:00:00.000Z',
+    )
+    expect(g.resetAt).toBe('2026-09-13T13:00:00.000Z')
+    expect(g.resetApproximate).toBe(true)
+  })
+
+  const liveGate = (s: Seat, session: Usage['session'], week: Usage['week'], now: string) =>
+    budgetGate(
+      { seats: [s], faults: [] },
+      { name: 'triage' },
+      [{ seat: s, usage: { session, week, perModel: [] } }],
+      [],
+      new Map(),
+      now,
+    )
+
+  // @scenario seat-budget: A crossing in either window hedges the hour
+  it('hedges a stated reset that is the later hour, where the other window is shut at a crossing', () => {
+    // Two of the session's five hours are left, so its line is 80% and reaches a reading of 95%
+    // at 14:30Z. The week is refused until the 17th, which is the later hour.
+    const g = liveGate(
+      seat({ reserve: 0.5 }),
+      { percentUsed: 95, resetsAt: 'Sep 13 at 8am (America/Los_Angeles)' },
+      { percentUsed: 100, resetsAt: 'Sep 16 at 6pm (America/Los_Angeles)' },
+      '2026-09-13T13:00:00.000Z',
+    )
+    expect(g.resetAt).toBe('Sep 16 at 6pm (America/Los_Angeles)')
+    expect(g.resetApproximate).toBe(true)
+    // The seat is named for the refused window, not for the one its line holds.
+    expect(g.blocked).toBe('spent')
+  })
+
+  // @scenario seat-budget: A reading with no resolved reset is stated at its expiry
+  it('states a week length from now for a seat read live and held on a reset that does not resolve', () => {
+    const now = '2026-09-13T13:00:00.000Z'
+    const held = (resetsAt?: string) =>
+      liveGate(
+        seat({ reserve: 0.3 }),
+        { percentUsed: 10, resetsAt: 'Sep 13 at 8am (America/Los_Angeles)' },
+        { percentUsed: 95, ...(resetsAt === undefined ? {} : { resetsAt }) },
+        now,
+      )
+    for (const g of [held('tomorrow morning'), held()]) {
+      expect(g.blocked).toBe('holding')
+      expect(g.resetAt).toBe('2026-09-20T13:00:00.000Z')
+      expect(g.resetApproximate).toBe(true)
+    }
+  })
+
+  // @scenario seat-budget: Reporting says when the line passes the reading
+  it('says in the report that a seat read live is holding back, and when its line passes the reading', () => {
+    // 30% of the week is left, so a reserve of 0.3 puts the line at 91%. It reaches 94% when
+    // 20% of the week is left.
+    const s = seat({ reserve: 0.3 })
+    const text = renderBudget(
+      [{ seat: s, usage: {
+        session: { percentUsed: 10, resetsAt: 'Dec 25 at 4pm (UTC)' },
+        week: { percentUsed: 94, resetsAt: 'Dec 27 at 2:24pm (UTC)' },
+        perModel: [],
+      } }],
+      new Map(),
+      [],
+      [],
+      '2026-12-25T12:00:00.000Z',
+    )
+    expect(text).toContain('holding back — read live, at or past its line of 91%; the line passes it around 2026-12-26T04:48:00.000Z')
+    expect(text).toContain('within its line — read live, ')
+    // A window at exactly 100% is spent, not holding back.
+    const full = renderBudget(
+      [{ seat: s, usage: { session: { percentUsed: 100 }, week: { percentUsed: 10 }, perModel: [] } }],
+      new Map(), [], [], '2026-12-25T12:00:00.000Z',
+    )
+    expect(full).toContain('spent — read live')
+    expect(full).not.toContain('holding back')
+  })
+
+  // @scenario seat-budget: Reporting names an instant for each role's line
+  it('names in the report, for each role\'s line, when that line passes the reading', () => {
+    // A line is 100% less the reserve times the share of the week still left, so it rises as
+    // the week runs out. With 30% left, the seat's reserve of 0.3 puts its line at 91%, and
+    // the line reaches the reading of 94% when 20% is left. A role's reserve of 0.6 puts its
+    // line at 82%, and that line reaches 94% when 10% is left.
+    const s = seat({ reserve: 0.3 })
+    const roles = roleReserves({ seats: [{ ...s, roles: ['frontend', 'generalist'] }], faults: [] }, [
+      { name: 'frontend', reserve: 0.6 },
+      { name: 'generalist' },
+    ])
+    const now = '2026-12-25T12:00:00.000Z'
+    const reset = '2026-12-27T14:24:00.000Z'
+    const live = renderBudget(
+      [{ seat: s, usage: { session: { percentUsed: 10 }, week: { percentUsed: 94, resetsAt: 'Dec 27 at 2:24pm (UTC)' }, perModel: [] } }],
+      new Map(), [], [], now, [], roles,
+    )
+    const week: Observation = { at: '2026-12-25T11:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 94, resetsAt: reset, source: 'stream' }
+    const logged = renderBudget(
+      [{ seat: s, error: 'no subscription', unmeasured: true }],
+      boundsForSeats([week], [], [s], now), [week], [], now, [], roles,
+    )
+    // The seat's own row carries Igor's spend in the week. A role's row does not repeat it.
+    const spent = renderBudget(
+      [{ seat: s, error: 'no subscription', unmeasured: true }],
+      boundsForSeats([week], [{ seat: 'adam', costUsd: 4, at: '2026-12-25T10:00:00.000Z' }], [s], now), [week], [], now, [], roles,
+    ).split('\n').filter((l) => l.includes(' week '))
+    expect(spent[0]).toContain('Igors have spent $4.00 in the current week')
+    expect(spent[1]).toContain('role "frontend": holding back')
+    expect(spent[1]).not.toContain('Igors have spent')
+    for (const text of [live, logged]) {
+      const rows = text.split('\n').filter((l) => l.includes(' week '))
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toMatch(/^adam .* 30% .*at or past its line of 91%; the line passes it around 2026-12-26T04:48:00.000Z/)
+      expect(rows[1]).toMatch(/^ .* 60% .*role "frontend": holding back — .*at or past its line of 82%; the line passes it around 2026-12-26T21:36:00.000Z/)
+    }
+  })
+
+  // @scenario seat-budget: A role's own line is shown
+  it('shows beside a seat\'s line the line of each role that draws on it with a larger reserve', () => {
+    // Half the week is left at noon on the 25th, so a reserve of 0.3 puts the line at 85%.
+    const a = seat({ id: 'a', reserve: 0, roles: ['frontend', 'backend', 'careful', 'generalist'] })
+    const b = seat({ id: 'b', reserve: 0.5, roles: ['ops', 'level'] })
+    const org = { seats: [a, b], faults: [] }
+    const roles = roleReserves(org, [
+      { name: 'frontend', reserve: 0.3 },
+      { name: 'backend', reserve: 0.3, seat: 'a' },
+      { name: 'ops', reserve: 0.3, seat: 'b' },
+      { name: 'level', reserve: 0.5, seat: 'b' },
+      { name: 'careful', reserve: 0.6, seat: 'a' },
+      { name: 'generalist' },
+      { name: 'lost', reserve: 0.9 },
+    ])
+    const now = '2026-12-25T12:00:00.000Z'
+    const usage = { session: { percentUsed: 10 }, week: { percentUsed: 40, resetsAt: 'Dec 29 at 12am (UTC)' }, perModel: [] }
+    const text = renderBudget([{ seat: a, usage }, { seat: b, usage }], new Map(), [], [], now, [], roles)
+    const week = text.split('\n').filter((l) => l.includes(' week '))
+    // Seat `a` at 0: its own line of 100%, then the line of the two roles that
+    // reserve 0.3. They are `backend`, which names the seat, and `frontend`, which the seat's file lists.
+    expect(week[0]).toMatch(/^a .* 0% .*below its line of 100%/)
+    expect(week[1]).toMatch(/^ .* 30% .*roles "frontend", "backend": within its line — read live, 45% below its line of 85%/)
+    // A second reserve on the same seat gets its own row, after the smaller one: a line of 70%.
+    expect(week[2]).toMatch(/^ .* 60% .*role "careful": within its line — read live, 30% below its line of 70%/)
+    // Seat `b` at 0.5 holds back as much as any role drawing on it does, so only its own line
+    // is shown.
+    expect(week[3]).toMatch(/^b .* 50% /)
+    expect(week).toHaveLength(4)
+    expect(text).not.toContain('lost')
+    // Given no roles, the report is the seats' rows alone.
+    expect(renderBudget([{ seat: a, usage }], new Map(), [], [], now).split('\n').filter((l) => l.includes(' week '))).toHaveLength(1)
+  })
+
+  it('names the roles each seat file lists, a malformed or unused seat\'s included', () => {
+    const a = seat({ id: 'a', roles: ['frontend', 'backend'] })
+    const text = renderBudget([{ seat: a, error: 'token missing' }, { seat: seat({ id: 'b', roles: [] }), error: 'token missing' }],
+      new Map(), [], [], '2026-12-25T12:00:00.000Z', [], [], {
+        faults: [
+          { file: 'seats/c.yaml', id: 'c', roles: ['ops'], refusal: 'seats/c.yaml names no token' },
+          { file: 'seats/d.yaml', id: 'd', refusal: 'seats/d.yaml is not valid YAML' },
+          { file: 'seats/E.yaml', refusal: 'seats/E.yaml: a bad id' },
+        ],
+        unused: [seat({ id: 'f', roles: ['docs'] })],
+      })
+    expect(text.split(/^(?=seat  .*roles its file lists$)/m)[1]!.split('\n').map((l) => l.replace(/ {2,}/, ' '))).toEqual([
+      'seat roles its file lists', 'a frontend, backend', 'b none', 'c ops', 'd not known: see its line above', 'f docs', '',
+    ])
+    const nameless = renderBudget([], new Map(), [], [], '2026-12-25T12:00:00.000Z', [], [],
+      { faults: [{ file: 'seats/E.yaml', refusal: 'seats/E.yaml: a bad id' }] })
+    expect(nameless).not.toContain('roles its file lists')
+  })
+
+  it('shows a role\'s line on a seat nothing has read, which that role\'s Igor passes over', () => {
+    const a = seat({ id: 'a', reserve: 0, roles: ['frontend'] })
+    const roles = roleReserves({ seats: [a], faults: [] }, [{ name: 'frontend', reserve: 0.3, seat: 'a' }])
+    const text = renderBudget([{ seat: a, error: 'no subscription', unmeasured: true }], new Map(), [], [], '2026-12-25T12:00:00.000Z', [], roles)
+    const week = text.split('\n').filter((l) => l.includes(' week '))
+    expect(week[0]).toContain('It carries no reserve, so work starts on it')
+    expect(week[1]).toContain('role "frontend": unread')
+    expect(week[1]).toContain('Passed over while a 30% reserve stands against it')
   })
 
   /** Both sides of the pairing at once: the gate spends a seat exactly when its row shows
    *  something to spend. Passing it means the two agree; which of them moved does not matter. */
   const agrees = (reserve: number, used: number): void => {
     const status = seatStatus(seat({ reserve }), usage(used, 0), 'session')
-    const chosen = chooseSeat(pool, readings(reserve, used), [], role).seat !== undefined
+    const chosen = chooseFrom(readings(reserve, used), [], role).seat !== undefined
     expect(chosen, `${reserve} / ${used}%`).toBe(percent(status.headroomPercent) !== '0%')
   }
 
@@ -334,217 +483,217 @@ describe('a seat sitting exactly on its reserve', () => {
   })
 })
 
-describe('a seat sitting exactly on its dollar bound', () => {
-  const pool = { id: 'eng', seats: ['adam'] }
+describe('a seat nothing can read live, exactly on its line', () => {
   const role = { name: 'triage' }
-  /** The #30 seat, and the only way in: `derivedWindow` is reached where a credential answered
-   *  and reported no window, so the dollar bound is judged on nothing else. */
+  const NOW = '2026-09-13T13:00:00.000Z'
+  /** A seat whose credential answered and reported no window: the only way to `derivedWindow`. */
   const unreadable = (s: Seat): SeatUsage => ({
     seat: s,
     error: 'seat "adam" is authenticated as oauth_token but its credential carries no subscription',
     unmeasured: true,
   })
-  const observed = (window: Window): Observation => ({
-    at: '2026-09-13T12:00:00.000Z',
-    seat: 'adam',
-    window,
-    percentUsed: 50,
-    resetsAt: '2026-09-13T14:00:00.000Z',
-    source: 'usage',
-  })
-  /** Built by hand rather than derived through `boundsForSeats`: the sweeps below walk thousands
-   *  of points, and manufacturing spend records for each of them measures the same arithmetic
-   *  twice. The week is left with room on purpose, or it blocks before the session is asked. */
-  const bounds = (capacityUsd: number, spentUsd: number): SeatBounds =>
-    new Map([
+  /** A session reading whose reset does not resolve, so the whole reserve is held and the line
+   *  is `1 − r`. The week is read at 0%, so that it never blocks the seat and the session alone
+   *  decides. */
+  const bounds = (s: Seat, percentUsed: number): SeatBounds =>
+    boundsForSeats(
       [
-        'adam',
-        {
-          session: { capacity: { capacityUsd, spentUsd, basis: 'observed' as const, from: observed('session') } },
-          week: {
-            capacity: { capacityUsd: 10_000, spentUsd: 0, basis: 'observed' as const, from: observed('week') },
-          },
-        },
+        { at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'session', percentUsed, resetsPhrase: 'soon', source: 'stream' },
+        { at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 0, resetsPhrase: 'soon', source: 'stream' },
       ],
-    ])
-  const choose = (reserve: number, capacityUsd: number, spentUsd: number): Choice =>
-    chooseSeat(pool, [unreadable(seat({ reserve }))], [], role, bounds(capacityUsd, spentUsd))
-  const row = (reserve: number, capacityUsd: number, spentUsd: number): WindowReport =>
-    describeWindow(seat({ reserve }), 'session', bounds(capacityUsd, spentUsd).get('adam')?.session)
-
-  it('is not chosen at a 0.08 reserve, $20.00 capacity and $18.40 spent', () => {
-    // `0.92 * 20` is 18.400000000000002, so the bound has 3.55e-15 of itself left.
-    expect(choose(0.08, 20, 18.4).seat).toBeUndefined()
-  })
-
-  it('prints that seat as at its bound, not as bounded with nothing left', () => {
-    const d = row(0.08, 20, 18.4)
-    expect(d.state).toBe('at-bound')
-    expect(d.usable).toBe(false)
-    expect(d.headroom).toBe('$0.00')
-  })
-
-  /** Both sides of the pairing at once: the gate spends a seat exactly when its row shows
-   *  something to spend, and the sentence it is handed over with reads off that same row.
-   *  Passing it means the three agree; which of them moved does not matter. */
-  const agrees = (reserve: number, capacityUsd: number, spentUsd: number): void => {
-    const label = `${reserve} reserve / $${capacityUsd} capacity / $${spentUsd} spent`
-    const d = row(reserve, capacityUsd, spentUsd)
-    const c = choose(reserve, capacityUsd, spentUsd)
-    const chosen = c.seat !== undefined
-    expect(chosen, label).toBe(d.headroom !== '$0.00')
-    expect(d.usable, label).toBe(chosen)
-    if (chosen) expect(c.reason, label).toBe(`adam has ${d.headroom} of its session bound left`)
+      [],
+      [s],
+      NOW,
+    )
+  /** Both sides of the pairing at once: the gate starts work on a seat exactly when its row
+   *  shows headroom, and where the gate passes the seat over, the row's state is the gate's
+   *  verdict. */
+  const agrees = (reserve: number, used: number): void => {
+    const s = seat({ reserve })
+    const b = bounds(s, used)
+    const row = describeWindow(s, 'session', b.get('adam')?.session)
+    const choice = chooseFrom([unreadable(s)], [], role, b)
+    expect(choice.seat !== undefined, `${reserve} / ${used}%`).toBe(row.headroom !== '0%')
+    expect(row.usable, `${reserve} / ${used}%`).toBe(choice.seat !== undefined)
+    if (choice.seat === undefined) expect(row.state).toBe(choice.considered[0]?.verdict)
   }
 
-  it('agrees with its row on either side of the bound, down to what a column can print', () => {
-    // A tenth of a cent does not print, so it is not headroom; half a cent rounds up and is.
-    // The gate is asked at both, at every reserve a config can hold, against capacities from
-    // under a dollar to the four figures a declared weekly one reaches.
+  it('agrees with its row across every reserve a config can hold', () => {
     for (let r = 0; r < 100; r++) {
-      const reserve = r / 100
-      for (const capacityUsd of [0.75, 5, 16.6, 20, 37.5, 100, 3000]) {
-        const boundary = (1 - reserve) * capacityUsd
-        for (const off of [-1, -0.01, -0.005, -0.001, 0, 0.001, 0.005, 0.01, 1]) {
-          const spentUsd = Number((boundary + off).toFixed(3))
-          if (spentUsd < 0) continue
-          agrees(reserve, capacityUsd, spentUsd)
-        }
+      for (let u = 0; u <= 100; u += 5) agrees(r / 100, u)
+      agrees(r / 100, 100 - r)
+    }
+  })
+
+  it('agrees with its row on either side of the line, down to what a row can print', () => {
+    for (let r = 0; r < 1000; r += 7) {
+      const reserve = r / 1000
+      for (const off of [-0.1, -0.001, -0.0001, 0, 0.0001, 0.001, 0.1]) {
+        const used = Number((100 - reserve * 100 + off).toFixed(4))
+        if (used < 0 || used > 100) continue
+        agrees(reserve, used)
       }
     }
   })
 
-  it('agrees with its row wherever the bound lands on noise rather than on nothing', () => {
-    // `(1 - reserve) * capacity` is a binary multiply: where the exact bound is a whole number
-    // of cents and Igors have spent exactly that, the remainder is a few ulps above zero rather
-    // than zero. These are every two-decimal capacity to $20.00 that does it, the issue's $20
-    // at a 0.08 reserve among them — and unlike the percent path they are not the whole class,
-    // since a genuine remainder under half a cent prints as `$0.00` too.
-    let noise = 0
-    for (let r = 0; r < 100; r++) {
-      const reserve = r / 100
-      for (let capCents = 1; capCents <= 2000; capCents++) {
-        const hundredthsOfACent = (100 - r) * capCents
-        if (hundredthsOfACent % 100 !== 0) continue
-        const capacityUsd = capCents / 100
-        const spentUsd = hundredthsOfACent / 10_000
-        if ((1 - reserve) * capacityUsd - spentUsd <= 0) continue
-        noise++
-        agrees(reserve, capacityUsd, spentUsd)
-      }
-    }
-    expect(noise).toBe(1669)
+  it('prints a seat on its line as holding back, with no headroom', () => {
+    const s = seat({ reserve: 0.45 })
+    const row = describeWindow(s, 'session', bounds(s, 55).get('adam')?.session)
+    expect(row).toMatchObject({ state: 'holding', usable: false, used: '55%', headroom: '0%' })
+    expect(row.note).toContain('holding back — 55% used at 2026-09-13T12:00:00.000Z (rate-limit event), at or past its line of 55%')
   })
 
-  it('still chooses a seat whose bound has a printable cent left', () => {
-    // The failure worth more than the bug: rounding the gate must not take a working seat out
-    // of rotation. One cent is the smallest headroom the column can state, so it is the
-    // smallest the gate has to honour.
-    const c = choose(0.08, 20, 18.39)
-    expect(c.seat?.id).toBe('adam')
-    expect(c.reason).toBe('adam has $0.01 of its session bound left')
-  })
-
-  it('names the bound in a refusal whose remainder only looked like headroom', () => {
-    // `overBound` does not only block. Where the window is refused as well, it composes the
-    // sentence and picks the later of the two hours, so a remainder of 3.55e-15 used to leave
-    // the refusal silent about a bound that was in fact reached, and stating the earlier hour.
-    const REFUSED_AT = '2026-09-13T13:00:00.000Z'
-    const bound = {
-      capacity: { capacityUsd: 20, spentUsd: 18.4, basis: 'observed' as const, from: observed('session') },
-      spent: {
-        from: { ...observed('session'), at: REFUSED_AT, percentUsed: 100, source: 'limit' as const },
-        resetsAt: '2026-09-13T14:00:00.000Z',
-        estimated: false,
-      },
-      resetsAt: '2026-09-13T16:00:00.000Z',
-    }
-    const bs: SeatBounds = new Map([['adam', { session: bound }]])
-    const c = chooseSeat(pool, [unreadable(seat({ reserve: 0.08 }))], [], role, bs)
-    expect(c.considered[0]?.why).toMatch(/Igors have spent \$18\.40 of the session's \$18\.40 bound/)
-    expect(describeWindow(seat({ reserve: 0.08 }), 'session', bound).resets).toBe('2026-09-13T16:00:00.000Z')
-  })
-
-  it('hands the pool off on the instance hour, where it used to spend the seat', () => {
-    // The second reader of the gate's answer: `derivedReset` races `derivedWindow`'s hour to
-    // pick the one a handoff states. A bound sitting on noise contributed none, because the
-    // window was not blocked at all — the seat ran, and the pool never handed off.
-    const s = seat({ reserve: 0.08 })
-    const bs: SeatBounds = new Map([
-      [
-        'adam',
-        {
-          session: {
-            capacity: { capacityUsd: 20, spentUsd: 18.4, basis: 'observed' as const, from: observed('session') },
-            resetsAt: '2026-09-13T14:00:00.000Z',
-          },
-          week: {
-            capacity: { capacityUsd: 10_000, spentUsd: 0, basis: 'observed' as const, from: observed('week') },
-          },
-        },
-      ],
-    ])
-    const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
-      [unreadable(s)],
-      [],
-      bs,
-      '2026-09-13T13:00:00.000Z',
-    )
+  it('hands the role off on the hour the reading expires, where its reset did not resolve', () => {
+    const s = seat({ reserve: 0.45 })
+    const g = budgetGate({ seats: [s], faults: [] }, { name: 'triage' },
+      [unreadable(s)], [], bounds(s, 55), NOW)
     expect(g.exhausted()).toBe(true)
-    expect(g.blocked).toBe('spent')
-    expect(g.resetAt).toBe('2026-09-13T14:00:00.000Z')
+    expect(g.blocked).toBe('holding')
+    expect(g.resetAt).toBe('2026-09-13T17:00:00.000Z')
+    expect(g.resetApproximate).toBe(true)
   })
 })
 
-describe('pool order is the allocation mechanism', () => {
-  const readings = (a: number, b: number): SeatUsage[] => [
-    { seat: seat({ id: 'igor-1', dedicated: true, reserve: 0 }), usage: usage(a, a) },
-    { seat: seat({ id: 'adam', reserve: 0.5 }), usage: usage(b, b) },
-  ]
-  const pool = { id: 'eng', seats: ['igor-1', 'adam'] }
+describe('a role draws on the seat with the most headroom', () => {
+  const NOW = '2026-09-13T12:00:00.000Z'
   const role = { name: 'triage' }
+  /** A seat read live. The week's reset is given as days from `NOW`, or left out. */
+  const read = (id: string, session: number, week: number, over: { reserve?: number; weekDays?: number } = {}): SeatUsage => ({
+    seat: seat({ id, reserve: over.reserve ?? 0 }),
+    usage: {
+      session: { percentUsed: session },
+      week: {
+        percentUsed: week,
+        ...(over.weekDays === undefined
+          ? {}
+          : { resetsAt: new Date(Date.parse(NOW) + over.weekDays * 86_400_000).toISOString() }),
+      },
+      perModel: [],
+    },
+  })
+  const choose = (...readings: SeatUsage[]) => chooseFrom(readings, [], role, new Map(), [], NOW)
 
-  it('drains dedicated capacity before a person’s', () => {
-    expect(chooseSeat(pool, readings(10, 10), [], role).seat?.id).toBe('igor-1')
+  // @scenario seat-budget: A seat at reserve 0 is drawn on before a reserved one
+  it('chooses a seat at reserve 0 over a reserved one read the same', () => {
+    const c = choose(read('adam', 40, 40, { reserve: 0.5, weekDays: 6 }), read('fleet', 40, 40, { weekDays: 6 }))
+    expect(c.seat?.id).toBe('fleet')
   })
 
+  // @scenario seat-budget: Load spreads across seats at reserve 0
+  it('chooses the seat read lower, wherever it stands in the list, and names the runner-up', () => {
+    const [a, b] = [read('a', 70, 70), read('b', 30, 30)]
+    for (const c of [choose(a, b), choose(b, a)]) {
+      expect(c.seat?.id).toBe('b')
+      expect(c.reason).toBe('b has 70 points of headroom, the most of the seats serving triage (next: a, 30)')
+      expect(c.considered).toMatchObject([
+        { seat: 'a', verdict: 'outranked', why: 'has 30 points of headroom' }, { seat: 'b', verdict: 'chosen' },
+      ])
+    }
+  })
+
+  // @scenario seat-budget: The tighter window decides a seat's headroom
+  it('takes a seat\'s headroom from its tighter window', () => {
+    // `a` has 60 points in its week and 10 in its session. `b` has 11 in each, so `b` has more.
+    expect(choose(read('a', 90, 40)).reason).toBe('a has 10 points of headroom, and is the only seat triage can draw on now')
+    expect(choose(read('a', 90, 40), read('b', 89, 89)).seat?.id).toBe('b')
+  })
+
+  // @scenario seat-budget: The sooner reset breaks a tie
+  it('breaks a tie by the week that resets sooner', () => {
+    const c = choose(read('a', 40, 40, { weekDays: 5 }), read('b', 40, 40, { weekDays: 1 }))
+    expect(c.seat?.id).toBe('b')
+    expect(c.reason).toBe("b and a both have 60 points of headroom; b's week resets sooner")
+  })
+
+  // @scenario seat-budget: A seat with no known week reset comes last in a tie
+  it('puts a seat with no known week reset after one with a reset', () => {
+    const c = choose(read('a', 40, 40), read('b', 40, 40, { weekDays: 5 }))
+    expect(c.seat?.id).toBe('b')
+    expect(c.reason).toBe("b and a both have 60 points of headroom; only b's week has a known reset")
+  })
+
+  // @scenario seat-budget: Seats still tied go in id order
+  it('goes in id order where nothing else separates two seats', () => {
+    const tied = "alpha and beta both have 60 points of headroom, and neither's week is known to reset sooner; alpha comes first by id"
+    for (const weekDays of [undefined, 3]) {
+      const over = weekDays === undefined ? {} : { weekDays }
+      const c = choose(read('beta', 40, 40, over), read('alpha', 40, 40, over))
+      expect(c.seat?.id).toBe('alpha')
+      expect(c.reason).toBe(tied)
+    }
+  })
+
+  // @scenario seat-budget: An unread seat at reserve 0 is drawn on
+  it('counts a window nothing has read as 0% used, on a seat at reserve 0', () => {
+    const fresh: SeatUsage = { seat: seat({ id: 'new', reserve: 0 }), error: 'no subscription', unmeasured: true }
+    const c = choose(read('a', 50, 50), fresh)
+    expect(c.seat?.id).toBe('new')
+    expect(c.reason).toBe('new has 100 points of headroom, the most of the seats serving triage (next: a, 50)')
+  })
+
+  // @scenario seat-budget: A seat with no session window is ranked on its week alone
+  it('ranks a seat with no session window on its week alone', () => {
+    // Half the week is left, so a reserve of 0.2 puts its line at 90%.
+    const s = seat({ id: 'weekly', reserve: 0.2 })
+    const week: Observation = {
+      at: '2026-09-13T11:00:00.000Z', seat: 'weekly', window: 'week', percentUsed: 20,
+      resetsAt: '2026-09-17T00:00:00.000Z', source: 'stream', noSession: true,
+    }
+    const c = chooseFrom([{ seat: s, error: 'no subscription', unmeasured: true }], [], role, boundsForSeats([week], [], [s], NOW), [], NOW)
+    expect(c.reason).toBe('weekly has 70 points of headroom, and is the only seat triage can draw on now')
+  })
+
+  // @scenario seat-budget: A spent seat is passed over
+  // @scenario seat-budget: A seat without headroom is passed over, not waited on
   it('passes over a spent seat rather than stopping', () => {
-    const c = chooseSeat(pool, readings(100, 10), [], role)
-    expect(c.seat?.id).toBe('adam')
-    expect(c.considered[0]?.why).toMatch(/session is 100% used/)
+    const readings = [read('a', 100, 100), read('b', 10, 10)]
+    const c = choose(...readings)
+    expect(c.seat?.id).toBe('b')
+    expect(c.considered[0]).toMatchObject({ seat: 'a', verdict: 'spent', why: expect.stringMatching(/session is 100% used/) })
+    const g = budgetGate({ seats: readings.map((r) => r.seat), faults: [] }, role, readings, [])
+    expect(g.exhausted()).toBe(false)
+    expect(g.condition).toBeUndefined()
   })
 
-  it('reports none when the whole pool is spent', () => {
-    expect(chooseSeat(pool, readings(100, 100), [], role).seat).toBeUndefined()
+  it('chooses none where every seat is spent', () => {
+    const c = choose(read('a', 100, 100), read('b', 100, 100))
+    expect(c.seat).toBeUndefined()
+    expect(c.reason).toBe('no seat serving role "triage" has headroom')
   })
 
   it('blocks on the week even when the session is quiet', () => {
     // The session bites first and the week bites longest; either alone misses the other.
-    const mixed: SeatUsage[] = [
-      { seat: seat({ id: 'igor-1', dedicated: true, reserve: 0 }), usage: { session: { percentUsed: 5 }, week: { percentUsed: 100 }, perModel: [] } },
-    ]
-    const c = chooseSeat({ id: 'eng', seats: ['igor-1'] }, mixed, [], role)
+    const c = choose(read('a', 5, 100))
     expect(c.seat).toBeUndefined()
     expect(c.considered[0]?.why).toMatch(/week is 100% used/)
   })
 
   it('skips a seat it could not read rather than assuming it is free', () => {
-    // A seat whose credential answered and carries no subscription is bounded by observation
-    // instead — see the derived-bound suite. This one's credential is in doubt, so no record
-    // makes it safe to spend.
-    const broken: SeatUsage[] = [{ seat: seat({ id: 'igor-1', reserve: 0.5 }), error: 'token missing' }]
-    const c = chooseSeat({ id: 'eng', seats: ['igor-1'] }, broken, [], role)
+    // A seat whose credential answered and carries no subscription is judged on the log instead.
+    // This one's credential is in doubt, so no record makes it safe to spend.
+    const c = choose({ seat: seat({ id: 'igor-1', reserve: 0.5 }), error: 'token refused' })
     expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toBe('token missing')
+    expect(c.considered[0]?.why).toBe('token refused')
+  })
+
+  // @scenario seat-budget: A seat with a token is chosen over a less used seat with no token
+  it('draws on a seat whose token is missing only after every seat that has one', () => {
+    const missing: SeatUsage = { ...read('a', 0, 0), tokenless: true }
+    const c = choose(missing, read('b', 90, 90))
+    expect(c.seat?.id).toBe('b')
+    expect(c.reason).toBe(
+      'b has 10 points of headroom. The next seat, a, has 100 points and no token, and a seat with no token ranks below every seat with one, whatever its headroom',
+    )
+    expect(choose(missing).seat?.id).toBe('a')
   })
 })
 
 describe('budget_share is a ceiling, not a reservation', () => {
-  const readings: SeatUsage[] = [{ seat: seat({ id: 'igor-1', dedicated: true, reserve: 0 }), usage: usage(50, 50) }]
-  const pool = { id: 'p', seats: ['igor-1'] }
+  const readings: SeatUsage[] = [{ seat: seat({ id: 'igor-1', reserve: 0 }), usage: usage(50, 50) }]
+  /** An hour after 12:00Z, the time the `spend` helper stamps on its records. */
+  const AT = '2026-09-13T13:00:00.000Z'
 
+  // @scenario seat-budget: A role's share derived from its spend
   it('apportions the limit by each role’s share of recorded spend', () => {
     // Half of Igor's spend is half of Igor's share of the limit: 50% used, so 25 points.
     const records = [spend('igor-1', 5, 'triage'), spend('igor-1', 5, 'docs')]
@@ -553,43 +702,246 @@ describe('budget_share is a ceiling, not a reservation', () => {
 
   it('stops a role at its ceiling while the seat still has room', () => {
     const records = [spend('igor-1', 9, 'triage'), spend('igor-1', 1, 'docs')]
-    const c = chooseSeat(pool, readings, records, { name: 'triage', budgetShare: 0.4 })
+    const c = chooseFrom(readings, records, { name: 'triage', budgetShare: 0.4 }, new Map(), [], AT)
     expect(c.seat).toBeUndefined()
     expect(c.considered[0]?.why).toMatch(/at its 0.4 ceiling/)
   })
 
-  it('lets another role use what the first is not', () => {
-    const records = [spend('igor-1', 9, 'triage'), spend('igor-1', 1, 'docs')]
-    expect(chooseSeat(pool, readings, records, { name: 'docs', budgetShare: 0.4 }).seat?.id).toBe('igor-1')
+  it('stops a role exactly at its ceiling on a seat read live', () => {
+    // Four fifths of Igor's spend on a window 50% used is 40 points, and the ceiling is 40.
+    const records = [spend('igor-1', 8, 'triage'), spend('igor-1', 2, 'docs')]
+    const c = chooseFrom(readings, records, { name: 'triage', budgetShare: 0.4 }, new Map(), [], AT)
+    expect(c.seat).toBeUndefined()
+    expect(c.considered[0]).toMatchObject({ verdict: 'share' })
   })
 
+  // @scenario seat-budget: Unused capacity is available to another role
+  it('lets another role use what the first is not', () => {
+    const records = [spend('igor-1', 9, 'triage'), spend('igor-1', 1, 'docs')]
+    expect(chooseFrom(readings, records, { name: 'docs', budgetShare: 0.4 }).seat?.id).toBe('igor-1')
+  })
+
+  // @scenario seat-budget: Ceilings need not sum to one
   it('allows several roles to declare the same ceiling', () => {
     for (const name of ['a', 'b', 'c']) {
-      expect(chooseSeat(pool, readings, [], { name, budgetShare: 0.4 }).seat?.id).toBe('igor-1')
+      expect(chooseFrom(readings, [], { name, budgetShare: 0.4 }).seat?.id).toBe('igor-1')
     }
   })
 
+  // The role's ceiling of 1 never binds here. The seat's reserve line stops the role first, whatever its ceiling.
+  // @scenario seat-budget: A busy role cannot starve the seat's owner
   it('cannot reach past the seat’s reserve however generous it is', () => {
     const shared: SeatUsage[] = [{ seat: seat({ id: 'adam', reserve: 0.9 }), usage: usage(15, 15) }]
-    const c = chooseSeat({ id: 'p', seats: ['adam'] }, shared, [], { name: 'greedy', budgetShare: 1 })
+    const c = chooseFrom(shared, [], { name: 'greedy', budgetShare: 1 })
     expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toMatch(/past its 90% reserve/)
+    expect(c.considered[0]?.why).toMatch(/at or past its line of 10%/)
+    expect(c.considered[0]?.verdict).toBe('holding')
   })
 
+  const unreadable = (s: Seat): SeatUsage => ({ seat: s, error: 'carries no subscription', unmeasured: true })
+  const weekRead = (over: Partial<Observation> = {}): Observation => ({
+    at: '2026-09-13T12:30:00.000Z', seat: 'adam', window: 'week', percentUsed: 60, resetsAt: '2026-09-18T00:00:00.000Z',
+    source: 'stream', noSession: true, ...over,
+  })
+  const shared = seat({ id: 'adam', reserve: 0 })
+  const derived = (rows: Observation[], records: SpendRecord[], share = 0.3) =>
+    chooseFrom([unreadable(shared)], records, { name: 'triage', budgetShare: share },
+      boundsForSeats(rows, records, [shared], AT))
+
+  describe('the hour a handoff gives for a role at its ceiling', () => {
+    const SESSION = '2026-09-13T15:00:00.000Z'
+    const WEEK = '2026-09-18T00:00:00.000Z'
+    const all = (...ids: string[]) => ids.map((id) => spend(id, 5, 'triage'))
+    const live = (id: string, over: { session?: number; week?: number; resets?: string; weekResets?: string; reserve?: number } = {}): SeatUsage => ({
+      seat: seat({ id, reserve: over.reserve ?? 0 }),
+      usage: {
+        session: { percentUsed: over.session ?? 10, resetsAt: over.resets ?? SESSION },
+        week: { percentUsed: over.week ?? 10, resetsAt: over.weekResets ?? WEEK }, perModel: [],
+      },
+    })
+    const ask = (readings: SeatUsage[], records: SpendRecord[], rows: Observation[] = []) => {
+      const seats = readings.map((r) => r.seat)
+      return budgetGate({ seats, faults: [] }, { name: 'triage', budgetShare: 0.3 }, readings, records, boundsForSeats(rows, records, seats, AT), AT)
+    }
+    const words = (g: Gate) => noCapacity(g, Date.parse(AT))
+
+    // @scenario graceful-handoff: Reset time included
+    // @scenario seat-budget: A role at its share of the week is back at the week's reset
+    it('is the reset of the window that puts it there', () => {
+      const g = ask([live('a', { week: 60 })], all('a'))
+      expect(g).toMatchObject({ blocked: 'share', resetAt: WEEK })
+      expect(g.resetApproximate).toBeUndefined()
+      expect(words(g)).toContain('at its own share of every seat it could draw on (a), back at 2026-09-18 00:00 UTC')
+      expect(ask([live('a', { session: 60 })], all('a')).resetAt).toBe(SESSION)
+      expect(ask([unreadable(shared)], all('adam'), [weekRead()]).resetAt).toBe(WEEK)
+    })
+
+    it('is the later reset where both windows put it there', () => {
+      expect(ask([live('a', { session: 60, week: 60 })], all('a')).resetAt).toBe(WEEK)
+    })
+
+    // @scenario seat-budget: A seat is not back while the role is still at its share
+    it('is not the hour another window gives the seat back while the ceiling still stands', () => {
+      // The session returns at 15:00, and the role is at its ceiling for the week until Friday.
+      expect(ask([live('a', { session: 100, week: 60 })], all('a'))).toMatchObject({ blocked: 'spent', resetAt: WEEK })
+      const session = { ...weekRead(), window: 'session' as const, percentUsed: 100, resetsAt: SESSION, source: 'limit' as const }
+      const { noSession: _none, ...week } = weekRead()
+      expect(ask([unreadable(shared)], all('adam'), [week, session])).toMatchObject({ blocked: 'spent', resetAt: WEEK })
+      // Two hours of the five are left, so the line is at 80% now. It rises to the reading of 90% at 14:00,
+      // and the ceiling for the same window ends at its reset, at 15:00.
+      const g = ask([live('a', { session: 90, reserve: 0.5 })], all('a'))
+      expect(g).toMatchObject({ blocked: 'holding', resetAt: SESSION })
+      expect(g.resetApproximate).toBeUndefined()
+    })
+
+    it('is the earliest hour at which any one seat lets the role work', () => {
+      // The earliest reset is the session of `a`, at 14:00, but `a` is at the week's ceiling until Friday.
+      const a = live('a', { session: 60, resets: '2026-09-13T14:00:00.000Z', week: 60 })
+      const b = live('b', { week: 60, weekResets: '2026-09-15T00:00:00.000Z' })
+      expect(ask([a, b], all('a', 'b')).resetAt).toBe('2026-09-15T00:00:00.000Z')
+      const spent = live('c', { session: 100, resets: '2026-09-13T16:00:00.000Z' })
+      expect(ask([a, b, spent], all('a', 'b')).resetAt).toBe('2026-09-13T16:00:00.000Z')
+      const unread: SeatUsage = { seat: seat({ id: 'd', reserve: 0 }), error: '/usage failed' }
+      expect(words(ask([b, unread], all('b')))).toContain("d's usage could not be read. One is back at 2026-09-15 00:00 UTC")
+    })
+
+    // @scenario seat-budget: A share with no resolved reset gives no hour
+    it('is not known where the reset is not', () => {
+      const unresolved = { ...weekRead(), resetsPhrase: 'garbage' }
+      delete (unresolved as Partial<Observation>).resetsAt
+      for (const g of [ask([{ ...live('adam'), usage: usage(10, 60) }], all('adam')), ask([unreadable(shared)], all('adam'), [unresolved])]) {
+        expect(g.blocked).toBe('share')
+        expect(g.resetAt).toBeUndefined()
+        expect(words(g)).toMatch(/\(adam\), and when it may start work again is not known$/)
+      }
+    })
+
+    it('is stated in the provider\'s words, and not where they name no instant', () => {
+      expect(ask([live('a', { week: 60, weekResets: 'Sep 18 at 12am (UTC)' })], all('a')).resetAt).toBe('Sep 18 at 12am (UTC)')
+      expect(ask([live('a', { week: 60, weekResets: 'Friday 9am' })], all('a'))).toMatchObject({ blocked: 'share' })
+      expect(ask([live('a', { week: 60, weekResets: 'Friday 9am' })], all('a')).resetAt).toBeUndefined()
+    })
+
+    it('keeps the hour the reserve line gives where the ceiling\'s reset is not known', () => {
+      // Where a live reading names no reset, its session is assumed to end five hours from now, at 18:00.
+      const reading = { ...live('a', { reserve: 0.5 }), usage: { session: { percentUsed: 60 }, week: { percentUsed: 10, resetsAt: WEEK }, perModel: [] } }
+      expect(ask([reading], all('a'))).toMatchObject({ blocked: 'holding', resetAt: '2026-09-13T18:00:00.000Z', resetApproximate: true })
+    })
+
+    it('is not given for a seat that waits for a reading', () => {
+      const s = seat({ id: 'adam', reserve: 0.1 })
+      const { noSession: _none, ...week } = weekRead()
+      const g = ask([unreadable(s)], all('adam'), [week])
+      expect(g.blocked).toBe('unread')
+      expect(g.resetAt).toBeUndefined()
+    })
+
+    it('is the exact one of two hours at the same instant, whichever seat comes first', () => {
+      // On the held seat the line rises to the reading at 14:00, an estimate. On the capped seat the role is
+      // at its ceiling until a stated reset at 14:00. Each of the two comes first once.
+      const held = (id: string) => live(id, { session: 90, reserve: 0.5 })
+      const capped = (id: string) => live(id, { session: 60, resets: '2026-09-13T14:00:00.000Z' })
+      for (const [pair, paid] of [[[held('a'), capped('b')], 'b'], [[capped('a'), held('b')], 'a']] as const) {
+        const g = ask([...pair], all(paid))
+        expect(Date.parse(g.resetAt!)).toBe(Date.parse('2026-09-13T14:00:00.000Z'))
+        expect(g.resetApproximate).toBeUndefined()
+      }
+    })
+
+    it('is another seat\'s own words where the first seat has no hour', () => {
+      const noHour = { ...live('a'), usage: usage(10, 60) }
+      expect(ask([noHour, live('b', { week: 100, weekResets: 'Friday 9am' })], all('a')).resetAt).toBe('Friday 9am')
+    })
+
+    // @scenario seat-budget: No hour is stated where only the session's is known
+    it('is not the session\'s hour where the week gives the ceiling no reset', () => {
+      const reading = { ...live('a'), usage: { session: { percentUsed: 100, resetsAt: '2026-09-13T15:00:00.000Z' }, week: { percentUsed: 60 }, perModel: [] } }
+      const g = ask([reading], all('a'))
+      expect(g.resetAt).toBeUndefined()
+      expect(words(g)).toContain('not known')
+    })
+
+    // @scenario seat-budget: The week's hour is approximate where the session's is not known
+    it('hedges the week\'s reset where the session gives the ceiling no reset', () => {
+      const reading = { ...live('a'), usage: { session: { percentUsed: 60 }, week: { percentUsed: 60, resetsAt: WEEK }, perModel: [] } }
+      expect(ask([reading], all('a'))).toMatchObject({ resetAt: WEEK, resetApproximate: true })
+    })
+  })
+
+  // @scenario seat-budget: A share is measured against the reading
+  it('measures a share against the reading, on a seat with no capacity figure', () => {
+    // Half of Igor's spend on a week read at 60% is 30 points, which is the ceiling.
+    const records = [spend('adam', 5, 'triage'), spend('adam', 5, 'docs')]
+    expect(boundsForSeats([weekRead()], [], [shared], AT).get('adam')?.week?.capacity).toBeUndefined()
+    const c = derived([weekRead()], records)
+    expect(c.seat).toBeUndefined()
+    expect(c.considered[0]).toMatchObject({ verdict: 'share', why: 'role "triage" is at its 0.3 ceiling for the week' })
+    expect(derived([weekRead({ percentUsed: 59 })], records).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: Spend from an earlier window does not count toward the ceiling
+  it('counts none of the cost recorded before the window the reading is of', () => {
+    const lastWeek: SpendRecord = { seat: 'adam', costUsd: 50, at: '2026-09-10T23:59:59.000Z', role: 'triage' }
+    const thisWeek: SpendRecord = { seat: 'adam', costUsd: 1, at: '2026-09-11T00:00:01.000Z', role: 'docs' }
+    expect(derived([weekRead()], [lastWeek, thisWeek]).seat?.id).toBe('adam')
+    expect(derived([weekRead()], [{ ...lastWeek, at: '2026-09-11T00:00:01.000Z' }, thisWeek]).seat).toBeUndefined()
+  })
+
+  // @scenario seat-budget: An unresolved reset counts one window length back from the reading
+  it('counts the window length before the reading where its reset does not resolve', () => {
+    const { resetsAt: _, ...unresolved } = weekRead({ resetsPhrase: 'soon' })
+    const inside: SpendRecord = { seat: 'adam', costUsd: 5, at: '2026-09-06T12:30:01.000Z', role: 'triage' }
+    const before: SpendRecord = { seat: 'adam', costUsd: 5, at: '2026-09-06T12:30:00.000Z', role: 'triage' }
+    expect(derived([unresolved], [inside]).seat).toBeUndefined()
+    expect(derived([unresolved], [before]).seat?.id).toBe('adam')
+  })
+
+  // The record is the spend log. Spend is recorded here, and no reading of the window.
+  // @scenario seat-budget: A window with no reading gives the ceiling nothing to measure
+  // @scenario seat-budget: The record does not decide exhaustion
+  it('judges nothing for a window nothing has read', () => {
+    const records = [spend('adam', 5, 'triage')]
+    const c = derived([], records)
+    expect(c.seat?.id).toBe('adam')
+    expect(c.reason).toBe('adam has 100 points of headroom, and is the only seat triage can draw on now')
+  })
+
+  it('counts only the current window\'s cost on a seat read live, too', () => {
+    const live: SeatUsage[] = [{
+      seat: shared,
+      usage: { session: { percentUsed: 0 }, week: { percentUsed: 60, resetsAt: 'Sep 17 at 5pm (America/Los_Angeles)' }, perModel: [] },
+    }]
+    const choose = (at: string) =>
+      chooseFrom(live, [{ seat: 'adam', costUsd: 5, at, role: 'triage' }],
+        { name: 'triage', budgetShare: 0.3 }, new Map(), [], AT)
+    expect(choose('2026-09-11T00:00:01.000Z').seat).toBeUndefined()
+    expect(choose('2026-09-10T23:59:59.000Z').seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: No recorded spend attributes nothing
   it('attributes nothing when no spend is recorded yet', () => {
     expect(roleSharePercent([], 'igor-1', 'triage', 50)).toBe(0)
   })
 })
 
 describe('the gate the loop consumes', () => {
-  const org = { seats: [seat({ id: 'igor-1', dedicated: true, reserve: 0 })], pools: [{ id: 'eng', seats: ['igor-1'] }] }
+  const org = { seats: [seat({ id: 'igor-1', reserve: 0 })], faults: [] }
 
-  it('does not read as exhausted when no seats are configured', () => {
-    expect(budgetGate({ seats: [], pools: [] }, { name: 'r' }, [], []).exhausted()).toBe(false)
+  // @scenario work-triage: Seats that could not be used at all are refused on the same terms
+  // @scenario seat-budget: No seat, no spend
+  it('names no seat, and calls none spent, where no seat serves the role', () => {
+    const g = budgetGate({ seats: [], faults: [] }, { name: 'r' }, [], [])
+    expect(g.exhausted()).toBe(true)
+    expect(g.seat).toBeUndefined()
+    expect(g.token).toBeUndefined()
+    expect(g.blocked).toBe('absent')
+    expect(g.reason).toBe('no seat serves role "r"')
   })
 
+  // One seat below the role's line is all the role needs: the gate is then not exhausted.
+  // @scenario seat-budget: One admitted seat is enough
   it('passes when there is room, naming the seat that pays', () => {
-    const g = budgetGate(org, { name: 'r', seat: 'pool:eng' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
+    const g = budgetGate(org, { name: 'r' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
     expect(g.exhausted()).toBe(false)
     expect(g.seat).toBe('igor-1')
   })
@@ -605,32 +957,39 @@ describe('the gate the loop consumes', () => {
         perModel: [],
       } },
     ]
-    const g = budgetGate(org, { name: 'r', seat: 'pool:eng' }, full, [])
+    const g = budgetGate(org, { name: 'r' }, full, [])
     expect(g.exhausted()).toBe(true)
     expect(g.resetAt).toBe('Friday 9am')
   })
 
-  it('honours a role pinned to one seat rather than a pool', () => {
-    const g = budgetGate(org, { name: 'r', seat: 'igor-1' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
-    expect(g.seat).toBe('igor-1')
-  })
-
-  it('refuses a name nothing declares rather than substituting the first pool', () => {
-    const g = budgetGate(org, { name: 'r', seat: 'igor-2' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
+  // @scenario seat-budget: A role draws on every seat that lists it
+  it('draws on every seat whose file lists the role, and on no other', () => {
+    const [fleet, adam, sarah] = [
+      seat({ id: 'fleet-1', roles: ['generalist'] }), seat({ roles: ['generalist'] }), seat({ id: 'sarah', roles: ['docs'] }),
+    ]
+    const { seats } = seatsServing({ seats: [fleet, adam, sarah], faults: [] }, { name: 'generalist' })
+    expect(seats.map((s) => s.id)).toEqual(['fleet-1', 'adam'])
+    // With no other seat to use, a seat that has room but does not list the role is still not used.
+    const g = budgetGate({ seats: [sarah], faults: [] }, { name: 'generalist' }, [{ seat: sarah, usage: usage(1, 1) }], [])
     expect(g.exhausted()).toBe(true)
-    expect(g.seat).toBeUndefined()
-    expect(g.reason).toMatch(/names "igor-2", which is not declared/)
   })
 
-  it('still falls to the first declared pool for a role that names nothing', () => {
-    const g = budgetGate(org, { name: 'r' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
-    expect(g.seat).toBe('igor-1')
+  // @scenario seat-budget: A role naming one seat draws on it alone
+  it('draws on the one seat a role names, though others list the role and have more headroom', () => {
+    const [fleet, adam] = [seat({ id: 'fleet-1', reserve: 0 }), seat({ reserve: 0 })]
+    const readings = [{ seat: fleet, usage: usage(90, 90) }, { seat: adam, usage: usage(1, 1) }]
+    const role = { name: 'r', seat: 'fleet-1' }
+    expect(budgetGate({ seats: [fleet, adam], faults: [] }, role, readings, []).seat).toBe('fleet-1')
+    const spent = budgetGate({ seats: [fleet, adam], faults: [] }, role, [{ seat: fleet, usage: usage(100, 90) }, readings[1]!], [])
+    expect(spent.exhausted()).toBe(true)
+    expect(spent.passedOver).toEqual([{ seat: 'fleet-1', verdict: 'spent' }])
   })
 })
 
 describe('reporting', () => {
+  // @scenario seat-budget: Per-model limit surfaced
   it('shows both windows and any per-model limit', () => {
-    const out = renderBudget([{ seat: seat({ id: 'igor-1', dedicated: true, reserve: 0 }), usage: parseUsage(REAL) }])
+    const out = renderBudget([{ seat: seat({ id: 'igor-1', reserve: 0 }), usage: parseUsage(REAL) }])
     expect(out).toMatch(/session\s+17%/)
     expect(out).toMatch(/week\s+12%/)
     expect(out).toMatch(/wk:Fable/)
@@ -645,21 +1004,21 @@ describe('an operator can tell the states apart from the report alone', () => {
   const NOW = '2026-09-13T13:00:00.000Z'
   const at = '2026-09-13T12:00:00.000Z'
   const obs = (over: Partial<Observation>): Observation =>
-    ({ at, seat: 'x', window: 'session', percentUsed: 50, resetsAt: '2026-09-13T14:00:00.000Z', source: 'usage', ...over })
+    ({ at, seat: 'x', window: 'session', percentUsed: 50, resetsAt: '2026-09-13T14:00:00.000Z', source: 'stream', ...over })
   const paid = (seatId: string, usd: number, when = '2026-09-13T11:00:00.000Z'): SpendRecord =>
     ({ seat: seatId, costUsd: usd, at: when })
   const unmeasurable = (s: Seat): SeatUsage =>
     ({ seat: s, unmeasured: true, error: `seat "${s.id}" carries no subscription.` })
 
   const seats: Seat[] = [
-    { id: 'live', reserve: 0, dedicated: true, tokenEnv: 'T' },
-    { id: 'badtoken', reserve: 0.5, tokenEnv: 'GONE' },
-    { id: 'virgin', reserve: 0.5, tokenEnv: 'T' },
-    { id: 'freewheel', reserve: 0, tokenEnv: 'T' },
-    { id: 'uncalibrated', reserve: 0.5, tokenEnv: 'T' },
-    { id: 'calibrated', reserve: 0.25, tokenEnv: 'T' },
-    { id: 'declared', reserve: 0.25, tokenEnv: 'T', capacityEstimate: { session: 40 } },
-    { id: 'refused', reserve: 0.1, tokenEnv: 'T' },
+    seat({ id: 'live', reserve: 0, tokenEnv: 'T' }),
+    seat({ id: 'badtoken', reserve: 0.5, tokenEnv: 'GONE' }),
+    seat({ id: 'virgin', reserve: 0.5, tokenEnv: 'T' }),
+    seat({ id: 'freewheel', reserve: 0, tokenEnv: 'T' }),
+    seat({ id: 'uncalibrated', reserve: 0.5, tokenEnv: 'T' }),
+    seat({ id: 'calibrated', reserve: 0.25, tokenEnv: 'T' }),
+    seat({ id: 'refused', reserve: 0.1, tokenEnv: 'T' }),
+    seat({ id: 'holding', reserve: 0.5, tokenEnv: 'T' }),
   ]
   const observations: Observation[] = [
     // Read three times and still uncalibrated: 0% divides into nothing, and the 6% row has no
@@ -669,8 +1028,10 @@ describe('an operator can tell the states apart from the report alone', () => {
     obs({ seat: 'uncalibrated', window: 'week', percentUsed: 0, resetsAt: '2026-09-18T16:00:00.000Z', model: 'Fable' }),
     obs({ seat: 'calibrated', window: 'session', percentUsed: 50 }),
     obs({ seat: 'refused', window: 'session', percentUsed: 100, source: 'limit' }),
+    // An hour of the session's five is left, so a reserve of 0.5 puts its line at 90%.
+    obs({ seat: 'holding', window: 'session', percentUsed: 95, source: 'stream' }),
   ]
-  const records = [paid('calibrated', 10), paid('declared', 31, at)]
+  const records = [paid('calibrated', 10)]
   const bounds = boundsForSeats(observations, records, seats, NOW)
   const readings: SeatUsage[] = [
     { seat: seats[0]!, usage: parseUsage(REAL) },
@@ -695,60 +1056,75 @@ describe('an operator can tell the states apart from the report alone', () => {
     expect(rows('badtoken')).not.toContain('no headroom')
   })
 
-  it('tells a seat nobody has ever observed from one that is broken', () => {
-    expect(rows('virgin')).toContain('the session has never been observed')
-    expect(rows('virgin')).toContain('igor observe virgin')
+  // The report's word for a seat with no observation is `unread`.
+  // @scenario seat-budget: An unmeasured seat reads as unmeasured
+  it('tells a seat nothing has read from one that is broken, or spent', () => {
+    expect(rows('virgin')).toContain('unread — nothing has read the session')
+    expect(rows('virgin')).toContain('Passed over while a 50% reserve stands against it, until a run or a seat probe reads it')
     expect(rows('virgin')).not.toContain('unreadable')
+    expect(rows('virgin')).not.toContain('spent')
   })
 
-  it('says an unreserved uncalibrated seat runs anyway, rather than reading as passed over', () => {
-    expect(rows('freewheel')).toContain('never been observed')
-    expect(rows('freewheel')).toContain('runs uncalibrated')
+  it('says an unreserved seat nothing has read is worked on anyway, rather than reading as passed over', () => {
+    expect(rows('freewheel')).toContain('nothing has read the session')
+    expect(rows('freewheel')).toContain("It carries no reserve, so work starts on it and the provider's refusal is what stops it")
     expect(rows('freewheel')).not.toContain('Passed over')
   })
 
-  it('tells a seat observed and still uncalibrated from one never observed — the live #38 report', () => {
-    // The whole test of the change. Before it, this seat printed one line saying its credential
-    // carries no subscription and nothing else, and read as broken when it is merely unbounded.
+  it('shows a seat read and below its lines as within them, with no capacity figure needed', () => {
     const text = rows('uncalibrated')
-    expect(text).toContain('observed 0% used at 2026-09-13T12:00:00.000Z (usage)')
-    expect(text).toContain('observed 6% used at 2026-09-13T12:00:00.000Z (usage)')
-    expect(text).toContain('a window 0% used divides into no capacity')
-    expect(text).toContain('no Igor spend is recorded inside the instance it observed')
-    expect(text).not.toContain('never been observed')
-    expect(text).not.toContain('unreadable')
-    // And the remedy is the one that would work: another reading changes nothing here.
-    expect(text).toContain('declaring a capacity_estimate')
-    expect(text).not.toContain('igor observe')
+    // The seat reserves half. An hour of the session is left, so its line is 90%. Of the week,
+    // 123 of 168 hours are.
+    expect(text).toContain('within its line — 0% used at 2026-09-13T12:00:00.000Z (rate-limit event), 90% below its line of 90%')
+    expect(text).toContain('within its line — 6% used at 2026-09-13T12:00:00.000Z (rate-limit event)')
+    expect(text).not.toContain('unread')
+    expect(text).not.toContain('capacity')
     // The per-model row it wrote is shown too, rather than disappearing off the derived path.
     expect(out).toContain('wk:Fable')
   })
 
-  it('shows Igor spend on a window nothing bounds, a window with no figure still having cost', () => {
-    // §5.1 asks for Igor spend on every window, not only on the ones a division succeeded for.
-    // A reset the provider named places the instance even where no capacity came of it.
-    const s: Seat = { id: 'observed-unbounded', reserve: 0.5, tokenEnv: 'T' }
+  it('shows Igor spend on a window with no capacity figure', () => {
+    const s: Seat = seat({ id: 'observed-unbounded', reserve: 0.5, tokenEnv: 'T' })
     const o = obs({ seat: s.id, window: 'session', percentUsed: 0, resetsAt: '2026-09-13T14:00:00.000Z' })
     const b = boundsForSeats([o], [paid(s.id, 4, '2026-09-13T12:30:00.000Z')], [s], NOW)
-    expect(b.get(s.id)?.session?.noFigure?.spentUsd).toBe(4)
-    const text = renderBudget([unmeasurable(s)], b, [o])
-    expect(text).toContain('$4.00')
-    expect(text).toContain('divides into no capacity')
+    expect(b.get(s.id)?.session?.capacity).toBeUndefined()
+    expect(renderBudget([unmeasurable(s)], b, [o])).toContain('Igors have spent $4.00 in the current session')
   })
 
-  it('keeps the columns aligned when a capacity runs to four figures', () => {
-    // Adam's own config declares a $3000 week, so this is the report he gets, not a hypothetical
-    // one. `padStart` does not truncate: `$3000.00` in a five-wide column pushed reserve,
-    // headroom and the state prose three columns right on that row and nowhere else.
-    const s: Seat = { id: 'big', reserve: 0.5, tokenEnv: 'T', capacityEstimate: { week: 3000 } }
-    const text = renderBudget([unmeasurable(s)], boundsForSeats([], [paid(s.id, 1200, at)], [s], NOW), [])
+  it('says Igors have spent nothing in a window that has a capacity figure and no spend', () => {
+    const s: Seat = seat({ id: 'idle', reserve: 0.5, tokenEnv: 'T' })
+    // The figure comes from a reading of the week that ended on the 11th and the spend that
+    // reading saw. No spend is recorded in the week `NOW`, the 13th, is in.
+    const o = obs({ seat: s.id, window: 'week', percentUsed: 10, at: '2026-09-08T12:00:00.000Z', resetsAt: '2026-09-11T00:00:00.000Z' })
+    const bound = boundsForSeats([o], [paid(s.id, 4, '2026-09-07T12:00:00.000Z')], [s], NOW).get(s.id)?.week
+    expect(bound?.capacity?.capacityUsd).toBe(40)
+    const d = describeWindow(s, 'week', bound)
+    expect(d.note).toContain('Igors have spent $0.00 in the current week')
+  })
+
+  it('does not call the row a capacity figure came from the window\'s last reading', () => {
+    // The figure came from the reading at 40%. A refusal a day later, itself expired, is newer.
+    const s: Seat = seat({ id: 'stale', reserve: 0.5, tokenEnv: 'T' })
+    const read = obs({ seat: s.id, window: 'week', percentUsed: 40, at: '2026-09-01T12:00:00.000Z', resetsAt: '2026-09-05T12:00:00.000Z', source: 'stream' })
+    const { resetsAt: _none, ...refused } = obs({ seat: s.id, window: 'week', percentUsed: 100, at: '2026-09-02T12:00:00.000Z', source: 'limit', resetsPhrase: 'soon' })
+    const bound = boundsForSeats([read, refused], [paid(s.id, 4, '2026-09-01T10:00:00.000Z')], [s], NOW).get(s.id)?.week
+    const d = describeWindow(s, 'week', bound)
+    expect(d.state).toBe('unread')
+    expect(d.note).not.toContain('last reading, 40% used')
+    expect(d.note).toContain('nothing has read the week since it last reset')
+  })
+
+  it('keeps the columns aligned on a reading printed to four decimals', () => {
+    const s: Seat = seat({ id: 'big', reserve: 0.5, tokenEnv: 'T' })
+    // The reset does not resolve, so the line is 50%.
+    const o: Observation = { at, seat: 'big', window: 'week', percentUsed: 12.3456, resetsPhrase: 'soon', source: 'stream' }
+    const text = renderBudget([unmeasurable(s)], boundsForSeats([o], [paid(s.id, 1200, at)], [s], NOW), [o])
     const lines = text.split('\n')
     const header = lines[0]!
     const week = lines.find((l) => l.startsWith('big') && l.includes('week'))!
-    expect(week).toContain('$1200.00')
     // Right-aligned columns end where their heading ends, on every row and whatever is in them.
     for (const column of ['used', 'reserve', 'headroom'] as const) {
-      const cell = { used: '$1200.00', reserve: '50%', headroom: '$300.00' }[column]
+      const cell = { used: '12.3456%', reserve: '50%', headroom: '37.6544%' }[column]
       expect(week.indexOf(cell) + cell.length, column).toBe(header.indexOf(column) + column.length)
     }
   })
@@ -756,57 +1132,63 @@ describe('an operator can tell the states apart from the report alone', () => {
   it('prints a reserve as a percentage rather than as the noise of a binary multiply', () => {
     // 0.29 * 100 is 28.999999999999996, and 100 minus that carries the noise on into headroom.
     // In a report whose job is to be believed, that reads as an arithmetic bug.
-    const s: Seat = { id: 'noisy', reserve: 0.29, tokenEnv: 'T' }
+    const s: Seat = seat({ id: 'noisy', reserve: 0.29, tokenEnv: 'T' })
     for (const text of [renderBudget([unmeasurable(s)]), renderBudget([{ seat: s, usage: parseUsage(REAL) }])]) {
       expect(text).toContain('29%')
       expect(text).not.toMatch(/\d\.\d{6,}/)
     }
   })
 
-  it('says what a spent window’s dollars rest on where no capacity figure exists', () => {
-    // §5.1 again: the amount is Igor spend inside the current instance, and a row that prints it
-    // beside a refusal and says nothing about it leaves the reader to guess what it is a share
-    // of. A refusal on the first run of an instance leaves nothing to divide, so this is the
-    // ordinary shape of a spent window, not a corner.
+  it('shows a refused window as spent, on the refusal it rests on, named once', () => {
     const d = describeWindow(seats.find((s) => s.id === 'refused')!, 'session', bounds.get('refused')?.session)
-    expect(d.state).toBe('spent')
-    expect(d.used).toBe('$0.00')
-    expect(d.note).toContain('the $0.00 is Igor spend inside the current instance')
-    expect(d.note).toContain('no capacity figure bounds')
-    expect(d.note).toContain('there is nothing to divide')
-    // `spentFor` and `whyNoFigure` settled on the same reading here, and naming it twice in one
-    // sentence reads as two observations.
+    expect(d).toMatchObject({ state: 'spent', usable: false, used: '100%', headroom: '0%', resets: '2026-09-13T14:00:00.000Z' })
+    expect(d.note).toContain('spent — 100% used at 2026-09-13T12:00:00.000Z (limit); it resets at 2026-09-13T14:00:00.000Z')
     expect(d.note.match(/100% used at/g)).toHaveLength(1)
   })
 
-  it('shows a derived headroom figure with the observation it rests on and that observation’s time', () => {
-    // §5.1: "Headroom derived from a limit error an hour ago and headroom derived from a
-    // month-old reading are not the same claim." A number alone cannot be judged.
+  // @scenario seat-budget: Headroom legible per window
+  // @scenario seat-budget: A capacity figure is information
+  it('shows the reading, the reserve, the headroom to the line, the reset, Igor spend and the capacity figure', () => {
     const text = rows('calibrated')
-    expect(text).toContain('$20.00 capacity observed')
-    expect(text).toContain('from 50% used at 2026-09-13T12:00:00.000Z (usage)')
-    expect(text).toMatch(/\$10\.00\s+25%\s+\$5\.00/)
+    // An hour of the session is left, so a reserve of 0.25 puts its line at 95%.
+    expect(text).toMatch(/50%\s+25%\s+45%\s+2026-09-13T14:00:00\.000Z/)
+    expect(text).toContain('within its line — 50% used at 2026-09-13T12:00:00.000Z (rate-limit event), 45% below its line of 95%')
+    expect(text).toContain('Igors have spent $10.00 in the current session')
+    expect(text).toContain('$20.00 capacity observed, from 50% used at 2026-09-13T12:00:00.000Z (rate-limit event)')
   })
 
-  it('says a declared figure is declared, so an assumption is never read as a measurement', () => {
-    expect(rows('declared')).toContain('capacity declared, no observation having yielded one')
-    expect(rows('declared')).not.toContain('capacity observed')
-    // And it is at its bound, which is a different thing again from having no figure.
-    expect(rows('declared')).toContain('at its bound')
-  })
-
-  it('tells a spent seat from an uncalibrated one, and says when it is back', () => {
+  it('tells a spent window from an unread one on the same seat, and says when it is back', () => {
     const text = rows('refused')
-    expect(text).toContain('spent — observed 100% used at 2026-09-13T12:00:00.000Z (limit)')
-    expect(text).toContain('back at 2026-09-13T14:00:00.000Z')
-    // Its week is a different state on the same seat, and says so rather than inheriting this.
-    expect(text).toContain('the week has never been observed')
+    expect(text).toContain('spent — 100% used at 2026-09-13T12:00:00.000Z (limit); it resets at 2026-09-13T14:00:00.000Z')
+    expect(text).toContain('nothing has read the week')
+  })
+
+  it('says a seat at or past its line is holding back, and when the line passes its reading', () => {
+    const text = rows('holding')
+    expect(text).toContain('holding back — 95% used at 2026-09-13T12:00:00.000Z (rate-limit event), at or past its line of 90%')
+    // The line reaches 95% when half an hour of the session is left.
+    expect(text).toContain('the line passes it around 2026-09-13T13:30:00.000Z')
+    expect(text).not.toContain('spent —')
+  })
+
+  // @scenario seat-budget: A seat whose readings have all reset reads as unread
+  it('shows a reading past its reset as saying nothing of the present', () => {
+    const later = '2026-09-13T14:00:00.000Z'
+    const d = (id: string) =>
+      describeWindow(seats.find((s) => s.id === id)!, 'session', boundsForSeats(observations, records, seats, later).get(id)?.session)
+    expect(d('holding')).toMatchObject({ state: 'unread', usable: false })
+    expect(d('holding')).not.toHaveProperty('used')
+    expect(d('holding').note).toContain(
+      "unread — the session's last reading, 95% used at 2026-09-13T12:00:00.000Z (rate-limit event), has passed its reset " +
+        'and says nothing of the present',
+    )
+    expect(d('refused').state).toBe('unread')
+    expect(d('refused').note).not.toContain('spent —')
   })
 
   it('gives every state a line no other state could have produced', () => {
-    // The property 5.3 asks for, asserted rather than eyeballed. Two states whose sentences
-    // differ only in a number are not told apart by a reader, so the shapes are compared with
-    // the numbers and instants taken out.
+    // Two states whose sentences differ only in a number are not told apart by a reader, so the
+    // shapes are compared with the numbers and instants taken out.
     const shapes = new Map<string, WindowState>()
     for (const s of seats.slice(2)) {
       for (const w of ['session', 'week'] as const) {
@@ -820,201 +1202,165 @@ describe('an operator can tell the states apart from the report alone', () => {
         shapes.set(shape, d.state)
       }
     }
-    expect(new Set(shapes.values())).toEqual(
-      new Set<WindowState>(['unobserved', 'unmeasured', 'bounded', 'at-bound', 'spent']),
-    )
+    expect(new Set(shapes.values())).toEqual(new Set<WindowState>(['unread', 'within', 'holding', 'spent']))
   })
 
   it('classifies each seat as the state it is in, and not as a neighbouring one', () => {
     const state = (id: string, w: 'session' | 'week'): WindowState | undefined =>
       describeWindow(seats.find((s) => s.id === id)!, w, bounds.get(id)?.[w]).state
-    expect(state('virgin', 'session')).toBe('unobserved')
-    expect(state('freewheel', 'session')).toBe('unobserved')
-    expect(state('uncalibrated', 'session')).toBe('unmeasured')
-    expect(state('uncalibrated', 'week')).toBe('unmeasured')
-    expect(state('calibrated', 'session')).toBe('bounded')
-    expect(state('declared', 'session')).toBe('at-bound')
+    expect(state('virgin', 'session')).toBe('unread')
+    expect(state('freewheel', 'session')).toBe('unread')
+    expect(state('uncalibrated', 'session')).toBe('within')
+    expect(state('uncalibrated', 'week')).toBe('within')
+    expect(state('calibrated', 'session')).toBe('within')
     expect(state('refused', 'session')).toBe('spent')
-    // Never observed and observed-but-unbounded are one verdict and two states: both are
-    // passed over, and they are fixed by different people doing different things.
+    expect(state('holding', 'session')).toBe('holding')
+    // Unread on a reserved seat and on an unreserved one are one state and two answers: the
+    // first is passed over, the second is worked on.
     expect(describeWindow(seats[2]!, 'session', undefined).usable).toBe(false)
+    expect(describeWindow(seats[2]!, 'session', undefined).note).not.toContain('undefined')
     expect(describeWindow(seats[3]!, 'session', undefined).usable).toBe(true)
   })
 
-  it('keeps the credential fault beside the derived rows rather than instead of them', () => {
-    // A seat bounded by observation still has a credential nothing can read, and the two are
-    // both true at once: the window rows carry the headroom, the fault gets a line of its own.
-    expect(out).toContain('carries no subscription')
+  it('shows the derived rows of a seat with a reading, with no line saying nothing reports its windows', () => {
     expect(rows('calibrated')).toContain('$20.00 capacity observed')
+    expect(out).not.toContain('seat "calibrated" has no unexpired reading')
+    expect(out).not.toContain('carries no subscription')
   })
 })
 
-describe('parsing org budget config', () => {
-  it('reads seats and pools', () => {
-    const b = parseOrgBudget({
-      seats: [{ id: 'igor-1', dedicated: true }, { id: 'adam', owner: 'a@x', reserve: 0.5, token_env: 'T' }],
-      pools: [{ id: 'eng', seats: ['igor-1', 'adam'] }],
-    })
-    expect(b.seats[0]).toEqual({ id: 'igor-1', dedicated: true, reserve: 0 })
-    expect(b.seats[1]?.tokenEnv).toBe('T')
+describe('the report says what a seat\'s events showed', () => {
+  const NOW = '2026-09-27T15:00:00.000Z'
+  const AT = '2026-09-27T14:02:11.000Z'
+  const adam: Seat = seat({ id: 'adam', reserve: 0.2, tokenEnv: 'T' })
+  const sam: Seat = seat({ id: 'sam', reserve: 0.2, tokenEnv: 'T' })
+  const unmeasurable = (s: Seat): SeatUsage => ({ seat: s, unmeasured: true, error: `seat "${s.id}" carries no subscription.` })
+  const obs = (over: Partial<Observation>): Observation => ({
+    at: AT, seat: 'adam', window: 'week', percentUsed: 86, resetsAt: '2026-10-02T23:00:00.000Z', source: 'stream', ...over,
+  })
+  const session = (over: Partial<Observation> = {}) => obs({ window: 'session', percentUsed: 10, resetsAt: '2026-09-27T18:00:00.000Z', ...over })
+  const report = (rows: Observation[], now = NOW, readings: SeatUsage[] = [unmeasurable(adam), unmeasurable(sam)]) => {
+    const spend: SpendRecord[] = [{ seat: 'adam', costUsd: 17.2, at: '2026-09-27T10:00:00.000Z' }]
+    return renderBudget(readings, boundsForSeats(rows, spend, [adam, sam], now), rows)
+  }
+  const WARNING = '!  the provider warned at 2026-09-27T14:02:11.000Z that seat "adam" is past 75% of its week'
+  const UNREAD = (id: string) =>
+    `!  seat "${id}" has no unexpired reading: /usage reports no window to its token, and no worker run or probe ` +
+    'has read a window of it since that window last reset'
+
+  it('names the route of a figure derived from a stream row, and of one from a refusal', () => {
+    expect(report([obs({})])).toContain('$20.00 capacity observed, from 86% used at 2026-09-27T14:02:11.000Z (rate-limit event)')
+    expect(report([obs({ source: 'limit' })])).toContain('from 86% used at 2026-09-27T14:02:11.000Z (limit)')
+    expect(report([obs({ source: 'limit' })])).not.toContain('rate-limit event')
   })
 
-  it('reads token_file and token_command alongside token_env', () => {
-    const b = parseOrgBudget({
-      seats: [
-        { id: 'file', reserve: 0, token_file: '/run/secrets/igor-file' },
-        { id: 'cmd', reserve: 0, token_command: 'pass show igor/seat' },
-      ],
-    })
-    expect(b.seats[0]?.tokenFile).toBe('/run/secrets/igor-file')
-    expect(b.seats[1]?.tokenCommand).toBe('pass show igor/seat')
+  // @scenario seat-budget: A warning is shown
+  it('shows the provider\'s warning under the seat whose newest reading carries it', () => {
+    const out = report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 }), session()])
+    expect(out).toContain(WARNING)
+    expect(out.split('\n').filter((l) => l.includes('the provider warned'))).toHaveLength(1)
   })
 
-  it('rejects a seat naming more than one token source', () => {
-    expect(() =>
-      parseOrgBudget({ seats: [{ id: 'x', reserve: 0, token_env: 'T', token_file: '/f' }] }),
-    ).toThrow(/only one of token_env, token_file, token_command/)
-  })
-
-  it('rejects a pool naming a seat that does not exist', () => {
-    expect(() => parseOrgBudget({ seats: [], pools: [{ id: 'eng', seats: ['ghost'] }] })).toThrow(/not declared/)
-  })
-
-  it('rejects a reserve on a dedicated seat', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', dedicated: true, reserve: 0.5 }] })).toThrow(/nobody is there/)
-  })
-
-  it('reads a declared capacity estimate per window as a starting figure', () => {
-    const b = parseOrgBudget({ seats: [{ id: 'adam', reserve: 0.5, capacity_estimate: { session: 12, week: 250 } }] })
-    expect(b.seats[0]?.capacityEstimate).toStrictEqual({ session: 12, week: 250 })
-  })
-
-  it('takes a seat declaring one window and not the other', () => {
-    const b = parseOrgBudget({ seats: [{ id: 'adam', reserve: 0.5, capacity_estimate: { week: 250 } }] })
-    expect(b.seats[0]).toStrictEqual({ id: 'adam', reserve: 0.5, capacityEstimate: { week: 250 } })
-  })
-
-  it('leaves the estimate unset on a seat that declares none', () => {
-    const b = parseOrgBudget({ seats: [{ id: 'adam', reserve: 0.5 }] })
-    expect(b.seats[0]).toStrictEqual({ id: 'adam', reserve: 0.5 })
-  })
-
-  it('rejects an estimate that names no window, rather than spending it as both', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: 250 }] })).toThrow(
-      /seat "x"\.capacity_estimate must name a window: session, week/,
-    )
-    // `capacity_estimate:` with nothing under it, which YAML reads as null.
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: null }] })).toThrow(/must name a window/)
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: {} }] })).toThrow(
-      /seat "x"\.capacity_estimate names no window/,
+  it('shows a warning that came with no threshold without inventing one', () => {
+    expect(report([obs({ status: 'allowed_warning' })])).toContain(
+      '!  the provider warned at 2026-09-27T14:02:11.000Z that seat "adam" has passed a warning threshold of its week',
     )
   })
 
-  it('rejects an estimate naming something that is not a window', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: { weekly: 250 } }] })).toThrow(
-      /seat "x"\.capacity_estimate names "weekly", which is not a window/,
-    )
+  it('shows no warning for a reading that carries none, one a newer reading replaced, or one that has reset', () => {
+    const warned = obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })
+    expect(report([obs({ status: 'allowed', surpassedThreshold: 0.75 })])).not.toContain('the provider warned')
+    expect(report([obs({ status: 'allowed' })]).trimEnd().split('\n')).not.toContain('')
+    expect(report([warned, obs({ at: '2026-09-27T14:30:00.000Z', status: 'allowed' })])).not.toContain('the provider warned')
+    expect(report([warned], '2026-10-02T23:00:00.000Z')).not.toContain('the provider warned')
   })
 
-  it('rejects a declared estimate that is not a positive number of dollars', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: { session: 0 } }] })).toThrow(
-      /seat "x"\.capacity_estimate\.session must be a positive number of dollars/,
-    )
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: { week: -1 } }] })).toThrow(
-      /\.capacity_estimate\.week must be/,
-    )
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity_estimate: { week: '250' } }] })).toThrow(
-      /\.capacity_estimate\.week must be/,
-    )
+  it('shows the warning under a seat whose usage was read live, too', () => {
+    const live: SeatUsage[] = [{ seat: adam, usage: parseUsage(REAL) }]
+    expect(report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })], NOW, live)).toContain(WARNING)
   })
 
-  it('refuses a seat key it does not know, rather than dropping it in silence', () => {
-    // The retired spelling is the case that matters: dropped in silence it leaves a reserved
-    // seat with no figure, passed over, and a config that looks right.
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity: { week: 250 } }] })).toThrow(
-      /seat "x" names "capacity", which is not a seat key/,
-    )
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', reserv: 0.5 }] })).toThrow(/names "reserv"/)
-    // Named in full, so the message says what was meant instead without guessing at it.
-    expect(() => parseOrgBudget({ seats: [{ id: 'x', capacity: 1 }] })).toThrow(/capacity_estimate/)
+  it('says a seat nothing has read has no reading, and says it of no seat with one', () => {
+    const out = report([obs({})])
+    expect(out).toContain(UNREAD('sam'))
+    expect(out).not.toContain(UNREAD('adam'))
+    expect(out).not.toContain('carries no subscription')
   })
 
-  it('takes every seat key it documents', () => {
-    const every = {
-      id: 'x',
-      owner: 'adamstallard',
-      reserve: 0.5,
-      capacity_estimate: { session: 12 },
-      token_command: 'pass show igor/x',
-    }
-    expect(() => parseOrgBudget({ seats: [every] })).not.toThrow()
-    expect(() => parseOrgBudget({ seats: [{ id: 'y', dedicated: true, token_env: 'T' }] })).not.toThrow()
-    expect(() => parseOrgBudget({ seats: [{ id: 'z', token_file: '/tmp/t' }] })).not.toThrow()
+  it('says so again once every reading of the seat has reset', () => {
+    expect(report([session()], '2026-09-27T17:59:59.000Z')).not.toContain(UNREAD('adam'))
+    expect(report([session()], '2026-09-27T18:00:00.000Z')).toContain(UNREAD('adam'))
   })
 
-  it('refuses a budget key it does not know', () => {
-    expect(() => parseOrgBudget({ seat: [{ id: 'x' }] })).toThrow(
-      /budget names "seat", which is not a budget key: seats, pools/,
-    )
+  it('counts a refusal read from an envelope as a reading of the seat', () => {
+    expect(report([session({ percentUsed: 100, source: 'limit' })])).not.toContain(UNREAD('adam'))
   })
 
-  it('refuses a seats list that is not one, rather than enforcing nothing', () => {
-    // One level up from the seat key, and the worst of the family: read as empty, a misspelt
-    // or malformed `seats:` leaves every ceiling gone and nothing saying so.
-    expect(() => parseOrgBudget({ seats: { id: 'x' } })).toThrow(/budget\.seats must be a list/)
-    expect(() => parseOrgBudget({ seats: null })).toThrow(/budget\.seats must be a list/)
-    expect(() => parseOrgBudget({ pools: 'engineering' })).toThrow(/budget\.pools must be a list/)
+  // @scenario seat-budget: A seat with no session window is not reported as unread
+  it('says a seat has no session window, with no figure, and does not call the session unread', () => {
+    const out = report([obs({ noSession: true })])
+    const row = out.split('\n').find((l) => l.startsWith('adam') && l.includes('session'))
+    expect(row).toMatch(/^adam\s+session\s+—\s+—\s+—\s+—\s+no session window — the provider reports only a week for this seat$/)
+    expect(out.split('\n').filter((l) => l.includes('no session window'))).toHaveLength(1)
+    expect(out.split('\n').filter((l) => l.startsWith('adam') && l.includes('session'))).toHaveLength(1)
+    expect(out.split('\n').find((l) => l.startsWith('sam') && l.includes('session'))).toContain('nothing has read the session')
   })
 
-  it('names a misspelt id key rather than reporting the id absent', () => {
-    // The same order the config level keeps: "each seat needs an id" over a line reading
-    // `- di: adam` sends somebody looking for a key they can see. Positional until the id is
-    // known to be readable, because `seat "undefined"` names nothing.
-    expect(() => parseOrgBudget({ seats: [{ di: 'adam', reserve: 0.5 }] })).toThrow(
-      /budget\.seats\[0\] names "di", which is not a seat key/,
-    )
-    expect(() => parseOrgBudget({ seats: [{ id: 'a' }], pools: [{ ip: 'eng', seats: ['a'] }] })).toThrow(
-      /budget\.pools\[0\] names "ip", which is not a pool key/,
-    )
-    // An id that is simply missing still says so.
-    expect(() => parseOrgBudget({ seats: [{ reserve: 0.5 }] })).toThrow(/each seat needs an id/)
+  it('shows the warning under a seat whose usage could not be read at all', () => {
+    const failed: SeatUsage[] = [{ seat: adam, error: 'claude /usage timed out after 30s', fingerprint: 'abc' }]
+    const out = report([obs({ status: 'allowed_warning', surpassedThreshold: 0.75 })], NOW, failed)
+    expect(out).toContain('credential unreadable')
+    expect(out).toContain(WARNING)
   })
 
-  it('refuses a seat or a pool written as a list, rather than naming its indices as keys', () => {
-    expect(() => parseOrgBudget({ seats: [['adam', 0.5]] })).toThrow(/each seat must be a mapping/)
-    expect(() => parseOrgBudget({ seats: [{ id: 'a' }], pools: [['a']] })).toThrow(
-      /each pool must be a mapping/,
-    )
+  // @scenario seat-budget: A later refusal still holds the seat
+  // @scenario seat-budget: A role can spend a seat with no session window
+  it('agrees with the gate, which judges a seat with no session window on its week alone', () => {
+    // First a seat the log says has no session window: chosen on its week. Then the same seat
+    // with a session window nothing has read: passed over as unread. Last, a refused session,
+    // which shuts the seat though an older row said it has no session window.
+    const reserved: Seat = { ...adam }
+    const choose = (rows: Observation[]) =>
+      chooseFrom([unmeasurable(reserved)], [], { name: 'triage' },
+        boundsForSeats(rows, [], [reserved], NOW))
+    expect(choose([obs({ percentUsed: 10, noSession: true })]).seat?.id).toBe('adam')
+    expect(choose([obs({ percentUsed: 10, noSession: false })]).seat).toBeUndefined()
+    const refused = session({ at: '2026-09-27T14:30:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(choose([obs({ percentUsed: 10, noSession: true }), refused]).seat).toBeUndefined()
   })
 
-  it('refuses a pool key it does not know', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x' }], pools: [{ id: 'p', seat: ['x'] }] })).toThrow(
-      /pool "p" names "seat", which is not a pool key: id, seats/,
-    )
+  // @scenario seat-budget: A reserved seat with no session window is drawn on
+  it('gives the week\'s figure as the reason a seat with no session window was chosen', () => {
+    const reserved: Seat = { ...adam }
+    const choice = chooseFrom([unmeasurable(reserved)], [], { name: 'triage' },
+      boundsForSeats([obs({ percentUsed: 10, noSession: true })], [], [reserved], NOW))
+    // Of the week, 128 of 168 hours are left, so a reserve of 0.2 puts its line at 84.7619%.
+    expect(choice.reason).toBe('adam has 74.7619 points of headroom, and is the only seat triage can draw on now')
   })
 
-  it('refuses a pool whose seats are not a list, rather than reading it as an empty pool', () => {
-    expect(() => parseOrgBudget({ seats: [{ id: 'x' }], pools: [{ id: 'p', seats: 'x' }] })).toThrow(
-      /pool "p"\.seats must be a list/,
-    )
+  it('measures a role\'s share on the week alone where the seat has no session window', () => {
+    const spend: SpendRecord[] = [{ seat: 'adam', role: 'dev', costUsd: 6, at: '2026-09-27T14:30:00.000Z' }]
+    const choose = (budgetShare: number) =>
+      chooseFrom([unmeasurable(adam)], spend, { name: 'dev', budgetShare },
+        boundsForSeats([obs({ percentUsed: 10, noSession: true })], spend, [adam], NOW))
+    expect(choose(0.5).seat?.id).toBe('adam')
+    expect(choose(0.1).considered[0]).toMatchObject({ verdict: 'share', why: 'role "dev" is at its 0.1 ceiling for the week' })
   })
 
-  it('treats absent budget config as no seats rather than an error', () => {
-    // The discrimination the refusals must not swallow: no budget declared is the documented
-    // way to run unenforced, and only a budget that is declared and misspelt fails.
-    expect(parseOrgBudget(undefined)).toEqual({ seats: [], pools: [] })
-    expect(parseOrgBudget(null)).toEqual({ seats: [], pools: [] })
-    expect(parseOrgBudget({})).toEqual({ seats: [], pools: [] })
-    expect(parseOrgBudget({ seats: [{ id: 'x' }] }).pools).toEqual([])
+  it('shows a refusal of the session taken after the event that showed none as the reading it is', () => {
+    const refusal = session({ at: '2026-09-27T14:30:00.000Z', percentUsed: 100, source: 'limit' })
+    const out = report([obs({ noSession: true }), refusal])
+    expect(out).not.toContain('no session window')
+    expect(out.split('\n').find((l) => l.startsWith('adam') && l.includes('session'))).toContain('100% used')
   })
 })
 
-describe('a pool nobody could read is not a pool that ran out', () => {
+describe('seats nobody could read are not seats that ran out', () => {
   // #49: `kind: 'budget'` said "the budget is used up" for every way of reaching no seat. It
   // is true of one of them. The rest send their reader to look at spend when the fix is a
   // credential nobody can resolve or a reading nobody has taken.
-  const org = (seats: Seat[]): OrgBudget => ({ seats, pools: [{ id: 'eng', seats: seats.map((s) => s.id) }] })
-  const role = { name: 'triage', seat: 'pool:eng' }
+  const org = (seats: Seat[]): OrgBudget => ({ seats, faults: [] })
+  const role = { name: 'triage' }
 
   it('says the credential is what stopped it, not the money', () => {
     const s = seat({ id: 'adam', reserve: 0 })
@@ -1025,16 +1371,16 @@ describe('a pool nobody could read is not a pool that ran out', () => {
     expect(g.reason).not.toContain('has headroom')
   })
 
-  it('says a reserved seat with nothing to bound it is uncalibrated, not spent', () => {
+  it('says a reserved seat nothing has read is unread, not spent', () => {
     const s = seat({ id: 'adam', reserve: 0.5 })
     const g = budgetGate(org([s]), role, [{ seat: s, unmeasured: true, error: 'no subscription' }], [])
-    expect(g.blocked).toBe('no-figure')
-    expect(g.passedOver).toEqual([{ seat: 'adam', verdict: 'no-figure' }])
+    expect(g.blocked).toBe('unread')
+    expect(g.passedOver).toEqual([{ seat: 'adam', verdict: 'unread' }])
   })
 
-  it('still calls a spent pool spent, whatever else is also wrong with it', () => {
-    // One seat that really ran out makes "the budget is used up" a true sentence about the
-    // pool, so the verdict it always had is the one it keeps.
+  it('still calls the seats spent where one is, whatever else is wrong with the rest, and names each seat\'s own reason', () => {
+    // One seat that really ran out gives the role's seats the verdict `spent`. The reason names each
+    // seat, because "no seat has headroom" is not true of the seat nobody could read.
     const bad = seat({ id: 'badtoken', reserve: 0 })
     const done = seat({ id: 'full', reserve: 0 })
     const g = budgetGate(
@@ -1044,13 +1390,13 @@ describe('a pool nobody could read is not a pool that ran out', () => {
       [],
     )
     expect(g.blocked).toBe('spent')
-    // Every passed-over seat, not only the one that won: a sentence about the pool has to be
-    // true of each of them.
+    // Every passed-over seat, not only the one whose verdict `blocked` gives: a sentence about the
+    // seats has to be true of each of them.
     expect(g.passedOver).toEqual([
       { seat: 'badtoken', verdict: 'credential' },
       { seat: 'full', verdict: 'spent' },
     ])
-    expect(g.reason).toBe('no seat in "eng" has headroom')
+    expect(g.reason).toMatch(/^no seat serving role "triage" could be used: badtoken — .*token missing.*; full — /)
   })
 
   it('leaves a gate that chose a seat carrying no verdict at all', () => {
@@ -1059,59 +1405,26 @@ describe('a pool nobody could read is not a pool that ran out', () => {
     expect(g.exhausted()).toBe(false)
     expect(g.blocked).toBeUndefined()
   })
+})
 
-  it('calls an empty pool a configuration fault too, there never having been anything to spend', () => {
-    const g = budgetGate({ seats: [], pools: [{ id: 'eng', seats: [] }] }, role, [], [])
-    // No seats at all is the unenforced case and must stay that; an empty *pool* is not.
-    const g2 = budgetGate({ seats: [seat({ id: 'other' })], pools: [{ id: 'eng', seats: [] }] }, role, [], [])
-    expect(g.exhausted()).toBe(false)
-    expect(g2.exhausted()).toBe(true)
-    expect(g2.blocked).toBe('absent')
-    expect(g2.reason).toContain('declares no seats')
+describe('the gate hands over the token of the seat it chose', () => {
+  it('names the variable of a seat that takes its token from one', () => {
+    const s = seat({ id: 'igor-1', tokenEnv: 'IGOR_SEAT_IGOR_1' })
+    const g = budgetGate({ seats: [s], faults: [] }, { name: 'triage' }, [{ seat: s, usage: usage(10, 10) }], [])
+    expect(g.token).toEqual({ tokenEnv: 'IGOR_SEAT_IGOR_1' })
   })
 
-  it('calls a role naming a pool nothing declares a configuration fault, not a spent budget', () => {
-    const s = seat({ id: 'adam', reserve: 0 })
-    const g = budgetGate(org([s]), { name: 'triage', seat: 'pool:nope' }, [{ seat: s, usage: usage(1, 1) }], [])
-    expect(g.exhausted()).toBe(true)
-    expect(g.blocked).toBe('absent')
+  it('carries the decrypted token of a lent seat, and not its ciphertext', () => {
+    const { tokenEnv: _, ...rest } = seat({ id: 'bob', encryptedToken: 'CIPHERTEXT', held: () => 'tok-bob' })
+    const g = budgetGate({ seats: [rest], faults: [] }, { name: 'triage' }, [{ seat: rest, usage: usage(10, 10) }], [])
+    expect(resolveToken(g.token!, {})).toBe('tok-bob')
+    expect(g.token).not.toHaveProperty('encryptedToken')
   })
 })
 
-describe('the gate names the source the chosen seat pays from', () => {
-  it('carries the seat token variable beside the seat id', () => {
-    const org: OrgBudget = {
-      seats: [
-        { id: 'igor-1', tokenEnv: 'IGOR_SEAT_1', reserve: 0 },
-        { id: 'adam', tokenEnv: 'IGOR_SEAT_ADAM', reserve: 0 },
-      ],
-      pools: [{ id: 'eng', seats: ['igor-1', 'adam'] }],
-    }
-    const readings: SeatUsage[] = org.seats.map((seat) => ({ seat, usage: usage(10, 10) }))
-    expect(budgetGate(org, { name: 'triage', seat: 'eng' }, readings, []).token?.tokenEnv).toBe('IGOR_SEAT_1')
-  })
-
-  it('carries a token_file or token_command just as well', () => {
-    const org: OrgBudget = {
-      seats: [{ id: 'igor-1', tokenFile: '/run/secrets/igor', reserve: 0 }],
-      pools: [{ id: 'eng', seats: ['igor-1'] }],
-    }
-    const gate = budgetGate(org, { name: 'triage', seat: 'eng' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
-    expect(gate.token).toEqual({ tokenFile: '/run/secrets/igor' })
-  })
-
-  it('names nothing where the chosen seat declares no source', () => {
-    const org: OrgBudget = { seats: [{ id: 'igor-1', reserve: 0 }], pools: [{ id: 'eng', seats: ['igor-1'] }] }
-    const gate = budgetGate(org, { name: 'triage', seat: 'eng' }, [{ seat: org.seats[0]!, usage: usage(10, 10) }], [])
-    expect(gate.token?.tokenEnv).toBeUndefined()
-    expect(gate.token?.tokenFile).toBeUndefined()
-    expect(gate.token?.tokenCommand).toBeUndefined()
-  })
-})
-
-describe('a seat nothing can read is bounded by observation and record', () => {
-  // One session instance, 09:00 → 14:00, observed half gone at 12:00. Ten dollars of Igor
-  // spend inside it by then, so the capacity that implies is $20.
+describe('a seat nothing can read live is judged on its readings and its line', () => {
+  // One session instance, 09:00 → 14:00, read half gone at 12:00. An hour of it is left at
+  // 13:00, so a reserve of `r` puts the session's line at `1 − r × 0.2`.
   const RESET = '2026-09-13T14:00:00.000Z'
   const OBSERVED_AT = '2026-09-13T12:00:00.000Z'
   const NOW = '2026-09-13T13:00:00.000Z'
@@ -1122,7 +1435,7 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     window: 'session',
     percentUsed: 50,
     resetsAt: RESET,
-    source: 'usage',
+    source: 'stream',
     ...over,
   })
   /** Generous on purpose: these cases are about the session, and a blocked week would hide it. */
@@ -1132,7 +1445,7 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     window: 'week',
     percentUsed: 5,
     resetsAt: '2026-09-18T00:00:00.000Z',
-    source: 'usage',
+    source: 'stream',
   })
   const paid = (at: string, usd: number, role?: string, seatId = 'adam'): SpendRecord => ({
     seat: seatId,
@@ -1151,50 +1464,91 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     s: Seat,
     obs: Observation[],
     records: SpendRecord[],
-    role: { name: string; budgetShare?: number } = { name: 'triage' },
+    role: { name: string; budgetShare?: number; reserve?: number } = { name: 'triage' },
+    now = NOW,
   ) =>
-    chooseSeat({ id: 'p', seats: [s.id] }, [unreadable(s)], records, role, boundsForSeats(obs, records, [s], NOW))
+    chooseFrom([unreadable(s)], records, role, boundsForSeats(obs, records, [s], now))
 
-  it('stops the seat at (1 − reserve) × capacity with the owner never observed', () => {
-    // Capacity $20, reserve a quarter of it, so Igors may have $15 and have taken $16.
-    const s = seat({ reserve: 0.25 })
-    const records = [paid('2026-09-13T11:00:00.000Z', 10), paid('2026-09-13T12:30:00.000Z', 6)]
-    const c = choose(s, [sessionObs(), weekObs()], records)
-    expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toMatch(/spent \$16\.00 of the session's \$15\.00 bound/)
-  })
-
-  it('leaves the seat usable while the bound has room, and says how much', () => {
-    const s = seat({ reserve: 0.25 })
-    const c = choose(s, [sessionObs(), weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
+  // @scenario seat-budget: A seat with readings needs no capacity figure
+  it('chooses a reserved seat whose readings are below their lines, with no capacity figure', () => {
+    const s = seat({ reserve: 0.5 })
+    const obs = [sessionObs({ percentUsed: 20 }), weekObs()]
+    expect(boundsForSeats(obs, [], [s], NOW).get('adam')?.session?.capacity).toBeUndefined()
+    const c = choose(s, obs, [])
     expect(c.seat?.id).toBe('adam')
-    expect(c.reason).toBe('adam has $5.00 of its session bound left')
+    // The session is 70 points below its line of 90%. Of the week, 107 of 168 hours are left, so
+    // its line is 68.1548%, and its reading of 5% is 63.1548 points below that, the smaller gap.
+    expect(c.reason).toBe('adam has 63.1548 points of headroom, and is the only seat triage can draw on now')
   })
 
-  it('does not let spend after the observation inflate the capacity it is measured against', () => {
-    // The trap: recompute the capacity over the same interval the bound sums and the spend
-    // cancels out of `spend ≥ (1 − reserve) × capacity`, so no amount of spending ever crosses
-    // it. The numerator stops at the observation; the bound's sum runs to now.
-    const s = seat({ reserve: 0.25 })
-    const before = [paid('2026-09-13T11:00:00.000Z', 10)]
-    const after = [...before, paid('2026-09-13T12:30:00.000Z', 6)]
-    const bounds = boundsForSeats([sessionObs(), weekObs()], after, [s], NOW)
-    expect(bounds.get('adam')?.session?.capacity?.capacityUsd).toBe(20)
-    expect(bounds.get('adam')?.session?.capacity?.spentUsd).toBe(16)
-    expect(choose(s, [sessionObs(), weekObs()], before).seat?.id).toBe('adam')
-    expect(choose(s, [sessionObs(), weekObs()], after).seat).toBeUndefined()
+  // @scenario seat-budget: Just after a reset the whole reserve is held
+  it('passes over a seat whose reading is at or past its line', () => {
+    // The session has just reset and nothing of its reserve is released: the line is 70%.
+    const s = seat({ reserve: 0.3 })
+    const fresh = sessionObs({ percentUsed: 72, at: '2026-09-13T13:00:00.000Z', resetsAt: '2026-09-13T18:00:00.000Z' })
+    const c = choose(s, [fresh, weekObs()], [])
+    expect(c.seat).toBeUndefined()
+    expect(c.considered[0]).toMatchObject({ verdict: 'holding' })
+    expect(c.considered[0]?.why).toBe('its session was 72% used when observed at 2026-09-13T13:00:00.000Z, at or past its line of 70%')
+    expect(choose(s, [{ ...fresh, percentUsed: 69 }, weekObs()], []).seat?.id).toBe('adam')
   })
 
-  it('sums two Igors against one bound and gives neither the whole of it', () => {
-    const s = seat({ reserve: 0.25 })
-    const obs = [sessionObs(), weekObs()]
-    const triageOnly = [paid('2026-09-13T11:00:00.000Z', 10, 'triage')]
-    const both = [...triageOnly, paid('2026-09-13T12:30:00.000Z', 6, 'docs')]
-    // $15 is there for either of them while the other has not taken it.
-    expect(choose(s, obs, triageOnly, { name: 'docs' }).seat?.id).toBe('adam')
-    // Once both have spent, the same $15 is gone for both, not $15 each.
-    expect(choose(s, obs, both, { name: 'docs' }).seat).toBeUndefined()
-    expect(choose(s, obs, both, { name: 'triage' }).seat).toBeUndefined()
+  // @scenario seat-budget: The reserve is released toward the reset
+  // @scenario seat-budget: Work may start once the line has risen past the reading
+  it('starts work on unchanged readings once the line has risen past them, with no probe made', () => {
+    // A week read at 90% against a reserve of 0.3: the line is 85% with half the week left and
+    // 97% with a tenth of it left.
+    const s = seat({ reserve: 0.3 })
+    const week: Observation = { ...weekObs(), percentUsed: 90, resetsAt: '2026-09-20T00:00:00.000Z', noSession: true, source: 'stream' }
+    const half = choose(s, [week], [], { name: 'triage' }, '2026-09-16T12:00:00.000Z')
+    expect(half.seat).toBeUndefined()
+    expect(half.considered[0]?.why).toContain('at or past its line of 85%')
+    expect(choose(s, [week], [], { name: 'triage' }, '2026-09-19T07:12:00.000Z').seat?.id).toBe('adam')
+  })
+
+  // The reserve is held as a line: the share of the remaining window that is left for the seat's owner, the person these scenarios call human.
+  // @scenario seat-budget: Igor stops at the reserve
+  // @scenario seat-budget: A seat with no session window is held by its week
+  // @scenario seat-budget: Human capacity preserved
+  it('stops at the line: a week read at 85% with half of it left and a reserve of 0.3', () => {
+    const s = seat({ reserve: 0.3 })
+    const week: Observation = { ...weekObs(), percentUsed: 85, resetsAt: '2026-09-20T00:00:00.000Z', noSession: true, source: 'stream' }
+    expect(choose(s, [week], [], { name: 'triage' }, '2026-09-16T12:00:00.000Z').seat).toBeUndefined()
+  })
+
+  // @scenario seat-budget: Both windows must pass
+  it('needs both windows\' readings below their lines', () => {
+    const s = seat({ reserve: 0.5 })
+    const fullWeek: Observation = { ...weekObs(), percentUsed: 70 }
+    // Of the week, 107 of 168 hours are left, so its line is 68.2%.
+    const c = choose(s, [sessionObs({ percentUsed: 20 }), fullWeek], [])
+    expect(c.seat).toBeUndefined()
+    expect(c.considered[0]?.why).toContain('its week was 70% used')
+  })
+
+  // The floor is the reserve line. It is judged on the whole seat's reading, which counts the owner's use without saying whose it is, so Igor's own spend records change no verdict.
+  // @scenario seat-budget: A capacity figure decides nothing
+  // @scenario seat-budget: The floor holds without observing the owner
+  it('reaches the same verdict with a capacity figure as without one', () => {
+    const records = [paid('2026-09-13T11:00:00.000Z', 16)]
+    for (const percentUsed of [20, 95]) {
+      for (const reserve of [0, 0.25, 0.5]) {
+        const bare = seat({ reserve })
+        const obs = [sessionObs({ percentUsed }), weekObs()]
+        const verdicts = [choose(bare, obs, []), choose(bare, obs, records)].map(
+          (c) => c.considered[0]?.verdict,
+        )
+        expect(new Set(verdicts).size, `${percentUsed}% at ${reserve}`).toBe(1)
+      }
+    }
+  })
+
+  it('leaves spend recorded after a reading out of every decision', () => {
+    // The reading is what the provider said at 12:00. What Igors spent after it is in no figure
+    // the gate reads.
+    const s = seat({ reserve: 0.5 })
+    const obs = [sessionObs({ percentUsed: 20 }), weekObs()]
+    expect(choose(s, obs, [paid('2026-09-13T12:30:00.000Z', 99)]).seat?.id).toBe('adam')
   })
 
   it('counts only the current instance, not spend that has already reset', () => {
@@ -1205,6 +1559,10 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     expect(c.seat?.id).toBe('adam')
   })
 
+  // The seat's credential has no subscription, so no live read gives its usage. The seat is neither
+  // taken to be unused nor passed over for that: it is judged on its logged readings against its line.
+  // @scenario seat-budget: An unreadable seat is not treated as free
+  // @scenario seat-budget: A seat that answers without a window is judged on its readings
   it('does not pass a seat over on the unreadable ground alone', () => {
     const s = seat({ reserve: 0.25 })
     const c = choose(s, [sessionObs(), weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
@@ -1212,45 +1570,141 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     expect(c.considered.some((x) => /token/.test(x.why))).toBe(false)
   })
 
-  it('passes a reserved seat over where no capacity figure exists, in words of its own', () => {
-    const c = choose(seat({ reserve: 0.5 }), [], [])
+  // @scenario seat-budget: A reserved seat is not spent from on a guess
+  it('passes a reserved seat over where nothing has read a window, in words of its own', () => {
+    const s = seat({ reserve: 0.5 })
+    const c = choose(s, [sessionObs({ percentUsed: 20 })], [])
     expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toContain(NO_CAPACITY_FIGURE)
-    // "never observed" and "bad token" are fixed by different people, so they read differently.
-    expect(c.considered[0]?.why).not.toContain('IGOR_SEAT_ADAM')
-    expect(c.considered[0]?.why).not.toBe(unreadable(seat()).error)
+    expect(c.considered[0]).toMatchObject({ verdict: 'unread' })
+    expect(c.considered[0]?.why).toBe('nothing has read its week since that window last reset, and a 50% reserve stands against it')
+    // Not the wording of the credential error: the reader must not go and fix a token.
+    expect(c.considered[0]?.why).not.toContain('subscription')
   })
 
-  it('tells a reserved seat observed and still unbounded from one never observed', () => {
-    // Both are passed over for the same verdict and they are not the same news. One wants a
-    // reading taken; the other has had three and wants spend inside an instance, or a declared
-    // capacity. Sending its owner to `igor observe` is sending them to repeat themselves.
-    const s = seat({ reserve: 0.25 })
-    const c = choose(s, [sessionObs({ percentUsed: 0 }), weekObs()], [])
-    expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toContain(NO_CAPACITY_FIGURE)
-    expect(c.considered[0]?.why).toContain(`observed at ${OBSERVED_AT}`)
-    expect(c.considered[0]?.why).not.toContain('never been observed')
-    expect(c.considered[0]?.verdict).toBe('no-figure')
+  it('passes a reserved seat over once its readings have reset', () => {
+    const s = seat({ reserve: 0.5 })
+    const obs = [sessionObs({ percentUsed: 20 }), weekObs()]
+    expect(choose(s, obs, []).seat?.id).toBe('adam')
+    const after = choose(s, obs, [], { name: 'triage' }, RESET)
+    expect(after.considered[0]).toMatchObject({ verdict: 'unread' })
+    expect(after.considered[0]?.why).toContain('nothing has read its session')
   })
 
-  it('runs a seat with no reserve and no figure at all, uncalibrated', () => {
-    const c = choose(seat({ id: 'adam', dedicated: true, reserve: 0 }), [], [])
+  // The scenario's seat is any seat at reserve 0 that nothing has read, whether or not it is declared dedicated.
+  // @scenario seat-budget: A dedicated seat runs uncalibrated
+  // @scenario seat-budget: A role can spend an unread seat with no reserve
+  it('starts work on a seat with no reserve that nothing has read', () => {
+    const c = choose(seat({ reserve: 0 }), [], [])
     expect(c.seat?.id).toBe('adam')
-    expect(c.reason).toMatch(/uncalibrated/)
+    expect(c.reason).toBe('adam has 100 points of headroom, and is the only seat triage can draw on now')
   })
 
-  it('blocks on a window it cannot bound even when the other one is calibrated', () => {
-    // Two limits exist because they are not proportional: a session figure says nothing about
-    // the week, and a reserve over an unknown week bounds nothing.
-    const s = seat({ reserve: 0.25 })
-    const c = choose(s, [sessionObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
-    expect(c.seat).toBeUndefined()
-    expect(c.considered[0]?.why).toContain('its week has never been observed')
+  // @scenario seat-budget: A role's reserve needs a reading even on a reserve-0 seat
+  it('passes a reserve-0 seat over for a role that declares a reserve, until something reads it', () => {
+    const s = seat({ reserve: 0 })
+    expect(choose(s, [], [], { name: 'cautious', reserve: 0.3 }).considered[0]).toMatchObject({ verdict: 'unread' })
+    expect(choose(s, [], [], { name: 'triage' }).seat?.id).toBe('adam')
+    expect(choose(s, [sessionObs({ percentUsed: 20 }), weekObs()], [], { name: 'cautious', reserve: 0.3 }).seat?.id).toBe('adam')
+  })
+
+  // The lender in the scenario's name is the seat's owner, whose reserve is the seat's own.
+  // @scenario seat-budget: A role cannot lower a lender's reserve
+  it('takes the larger of the seat\'s reserve and the role\'s as the line\'s reserve', () => {
+    // The session's line is 90% at a reserve of 0.5 and 96% at 0.2.
+    const obs = [sessionObs({ percentUsed: 93 }), weekObs()]
+    expect(choose(seat({ reserve: 0.2 }), obs, []).seat?.id).toBe('adam')
+    expect(choose(seat({ reserve: 0.2 }), obs, [], { name: 'cautious', reserve: 0.5 }).seat).toBeUndefined()
+    expect(choose(seat({ reserve: 0.5 }), obs, [], { name: 'bold', reserve: 0.2 }).seat).toBeUndefined()
+  })
+
+  // @scenario seat-budget: A higher-reserve role yields to a lower one
+  it('holds a role with a reserve back from a reading that a role with none may still spend', () => {
+    // Half the week is left at 13:00, so `frontend`'s line is 85% and `generalist`'s is 100%.
+    const s = seat({ reserve: 0 })
+    const week: Observation = { ...weekObs(), percentUsed: 88, resetsAt: '2026-09-17T01:00:00.000Z' }
+    const obs = [sessionObs({ percentUsed: 5 }), week]
+    const frontend = choose(s, obs, [], { name: 'frontend', reserve: 0.3 })
+    expect(frontend.seat).toBeUndefined()
+    expect(frontend.considered[0]).toMatchObject({ verdict: 'holding' })
+    expect(frontend.considered[0]?.why).toContain('85%')
+    expect(choose(s, obs, [], { name: 'generalist' }).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: One reserve for every seat the role draws on
+  it('judges every seat a role draws on against a line that uses at least the role\'s reserve', () => {
+    // Half the week is left, so a reserve of 0.3 puts the line at 85% and one of 0.5 at 75%.
+    const seats = [seat({ id: 'a', reserve: 0 }), seat({ id: 'b', reserve: 0.1 }), seat({ id: 'c', reserve: 0.5 })]
+    const obs = (week: number) =>
+      seats.flatMap((x) => [
+        sessionObs({ seat: x.id, percentUsed: 5 }),
+        { ...weekObs(x.id), percentUsed: week, resetsAt: '2026-09-17T01:00:00.000Z' },
+      ])
+    const considered = (week: number, role: { name: string; reserve?: number }) =>
+      chooseFrom(seats.map(unreadable), [], role, boundsForSeats(obs(week), [], seats, NOW))
+        .considered.map((x) => x.verdict)
+    expect(considered(86, { name: 'frontend', reserve: 0.3 })).toEqual(['holding', 'holding', 'holding'])
+    // The seat at reserve 0 has the higher line, so it has the most headroom and is chosen. The
+    // third seat's line is below the reading.
+    expect(considered(86, { name: 'generalist' })).toEqual(['chosen', 'outranked', 'holding'])
+    expect(considered(80, { name: 'frontend', reserve: 0.3 })[0]).toBe('chosen')
+  })
+
+  // @scenario seat-budget: A warning changes no gate decision
+  it('reaches the same decision on a reading the provider sent with a warning as on one without', () => {
+    const s = seat({ reserve: 0.5 })
+    const decided = (percentUsed: number, warned: boolean) => {
+      const c = choose(s, [
+        sessionObs({ percentUsed, ...(warned ? { status: 'allowed_warning', surpassedThreshold: 0.75 } : { status: 'allowed' }) }),
+        weekObs(),
+      ], [])
+      return { seat: c.seat?.id, reason: c.reason, verdict: c.considered[0]?.verdict }
+    }
+    // The session's line is 90%. Below the line work starts on the reading, warned or not. At
+    // the line it starts on neither reading.
+    expect(decided(80, true)).toEqual(decided(80, false))
+    expect(decided(80, true).seat).toBe('adam')
+    expect(decided(90, true)).toEqual(decided(90, false))
+    expect(decided(90, true).verdict).toBe('holding')
+  })
+
+  // @scenario seat-budget: At reserve 0 the line is the whole window
+  it('starts work at 99% on a seat with no reserve, and holds it only at 100%', () => {
+    const s = seat({ reserve: 0 })
+    const at = (session: number, week: number) =>
+      choose(s, [sessionObs({ percentUsed: session }), { ...weekObs(), percentUsed: week }], [])
+    expect(at(99, 99).seat?.id).toBe('adam')
+    expect(at(100, 99).seat).toBeUndefined()
+    expect(at(100, 99).considered[0]?.verdict).toBe('spent')
+    expect(at(99, 100).considered[0]?.verdict).toBe('spent')
+  })
+
+  // @scenario seat-budget: At reserve 1 the line is the elapsed fraction
+  it('starts work on a seat with a reserve of 1 only while its reading is below the elapsed share of the window', () => {
+    // At 13:00, 40% of this week has elapsed and 60% is left, so the week's line is 40%. The
+    // session's line is 80%, and its reading is well below that.
+    const s = seat({ reserve: 1 })
+    const at = (week: number) =>
+      choose(s, [sessionObs({ percentUsed: 5 }), { ...weekObs(), percentUsed: week, resetsAt: '2026-09-17T17:48:00.000Z' }], [])
+    expect(at(39).seat?.id).toBe('adam')
+    expect(at(40).seat).toBeUndefined()
+    expect(at(40).considered[0]?.verdict).toBe('holding')
+  })
+
+  // The bound is the seat's reading against its line.
+  // @scenario seat-budget: Several Igors share one bound
+  it('judges every Igor that draws on a seat on the same reading, whoever spent what', () => {
+    const s = seat({ reserve: 0.5 })
+    // Two roles' Igors spent very different amounts. Neither amount enters the decision.
+    const records = [paid('2026-09-13T11:00:00.000Z', 40, 'frontend'), paid('2026-09-13T11:10:00.000Z', 1, 'backend')]
+    const verdict = (role: string, percentUsed: number) =>
+      choose(s, [sessionObs({ percentUsed }), weekObs()], records, { name: role }).considered[0]?.verdict
+    // The session's line is 90%.
+    expect([verdict('frontend', 89), verdict('backend', 89)]).toEqual(['chosen', 'chosen'])
+    expect([verdict('frontend', 90), verdict('backend', 90)]).toEqual(['holding', 'holding'])
   })
 
   it('lets an unreserved seat run on one window and no figure for the other', () => {
-    const s = seat({ id: 'adam', dedicated: true, reserve: 0 })
+    const s = seat({ id: 'adam', reserve: 0 })
     const c = choose(s, [sessionObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
     expect(c.seat?.id).toBe('adam')
   })
@@ -1266,15 +1720,16 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     expect(choose(s, obs, records, { name: 'docs', budgetShare: 0.4 }).seat?.id).toBe('adam')
   })
 
-  it('is never the pool’s fallback once the dedicated seats are spent', () => {
-    const fleet = seat({ id: 'fleet-1', dedicated: true, reserve: 0 })
+  // @scenario seat-budget: A reserved seat with an unread window is not drawn on
+  it('is not drawn on unread once the seats at reserve 0 are spent', () => {
+    const fleet = seat({ id: 'fleet-1', reserve: 0 })
     const adam = seat({ reserve: 0.5 })
     const readings: SeatUsage[] = [{ seat: fleet, usage: usage(100, 100) }, unreadable(adam)]
-    const c = chooseSeat({ id: 'eng', seats: ['fleet-1', 'adam'] }, readings, [], { name: 'triage' })
+    const c = chooseFrom(readings, [], { name: 'triage' })
     expect(c.seat).toBeUndefined()
-    expect(c.considered[1]?.why).toContain(NO_CAPACITY_FIGURE)
-    const gate = budgetGate({ seats: [fleet, adam], pools: [{ id: 'eng', seats: ['fleet-1', 'adam'] }] },
-      { name: 'triage', seat: 'pool:eng' }, readings, [])
+    expect(c.considered).toMatchObject([{ seat: 'adam', verdict: 'unread' }, { seat: 'fleet-1', verdict: 'spent' }])
+    const gate = budgetGate({ seats: [fleet, adam], faults: [] },
+      { name: 'triage' }, readings, [])
     expect(gate.exhausted()).toBe(true)
   })
 
@@ -1289,7 +1744,7 @@ describe('a seat nothing can read is bounded by observation and record', () => {
       ['the provider rejected it', seat({ reserve: 0.25 })],
     ] as const) {
       const readings: SeatUsage[] = [{ seat: s, error: why }]
-      const c = chooseSeat({ id: 'p', seats: ['adam'] }, readings, records, { name: 'triage' },
+      const c = chooseFrom(readings, records, { name: 'triage' },
         boundsForSeats(obs, records, [s], NOW))
       expect(c.seat, why).toBeUndefined()
       expect(c.considered[0]?.why).toBe(why)
@@ -1300,26 +1755,97 @@ describe('a seat nothing can read is bounded by observation and record', () => {
     // The join: only the first is marked, and only the marked one reaches the bounded path.
     const noSubscription = await readAllSeats(
       [seat({ id: 'no-sub', reserve: 0 })],
-      {},
+      { T: 'tok' },
       async () => 'Total cost: $1.23',
       async () => ({ authMethod: 'oauth_token' }),
     )
     expect(noSubscription[0]?.unmeasured).toBe(true)
 
+    const failed = await readAllSeats([seat({ id: 'broken', reserve: 0 })], { T: 'tok' }, async () => Promise.reject(new Error('/usage failed')))
+    expect(failed[0]?.error).toMatch(/usage failed/)
+    expect(failed[0]?.unmeasured).toBeUndefined()
+
+    // A missing token leaves the seat to be judged on the log, unlike the failed read above, and marks
+    // the seat as having no token.
     const noToken = await readAllSeats([seat({ id: 'no-token', reserve: 0, tokenEnv: 'NOPE' })], {}, async () => REAL)
     expect(noToken[0]?.error).toMatch(/is not set/)
-    expect(noToken[0]?.unmeasured).toBeUndefined()
+    expect(noToken[0]).toMatchObject({ unmeasured: true, tokenless: true })
+  })
+
+  describe('a seat whose readings in the log are below its lines, where the live read fails', () => {
+    /** Seat `bad`, whose token comes from `source`, beside seat `good`, which is read live. `run` stands in
+     *  for the `/usage` call on `bad`. */
+    const readBad = async (source: Partial<Seat>, run: () => Promise<string>) => {
+      const { tokenEnv: _, ...bare } = seat({ id: 'bad', reserve: 0 })
+      const bad: Seat = { ...bare, ...source }
+      const good = seat({ id: 'good', reserve: 0, tokenEnv: 'GOOD' })
+      // The ambient login is a trap: were it used in place of a missing token, `bad` would get a reading
+      // and its test would fail.
+      const env = { CLAUDE_CODE_OAUTH_TOKEN: 'ambient', EMPTY: '', SET: 'tok', GOOD: 'good' }
+      const readings = await readAllSeats([bad, good], env, (e) => (e['CLAUDE_CODE_OAUTH_TOKEN'] === 'good' ? Promise.resolve(REAL) : run()))
+      return { readings, bounds: boundsForSeats([sessionObs({ seat: 'bad' }), weekObs('bad')], [], [bad, good], NOW) }
+    }
+    const cases: [string, Partial<Seat>, () => Promise<string>, RegExp, string][] = [
+      // @scenario seat-budget: A token source that cannot be read keeps its seat out
+      ['its ciphertext cannot be decrypted', { encryptedToken: 'C', held: () => { throw new Error('could not be decrypted') } }, async () => REAL, /could not be decrypted/, 'decrypt'],
+      // @scenario seat-budget: A live read that fails keeps its seat out
+      ['`/usage` fails with a token in hand', { tokenEnv: 'SET' }, async () => Promise.reject(new BudgetError('claude exited 1')), /claude exited 1/, 'credential'],
+    ]
+    it.each(cases)('is passed over and reported where %s, and the next seat is used', async (_, source, run, why, verdict) => {
+      const { readings, bounds } = await readBad(source, run)
+      const c = chooseFrom(readings, [], { name: 'triage' }, bounds, [], NOW)
+      expect(c.considered[0]).toMatchObject({ seat: 'bad', verdict })
+      expect(c.considered[0]?.why).toMatch(why)
+      expect(c.seat?.id).toBe('good')
+      expect(renderBudget(readings, bounds, [], [], NOW)).toMatch(/^bad +— +credential unreadable, so the seat is passed over/m)
+    })
+
+    // The live read is refused. The seat itself can still be chosen, on its logged readings.
+    // @scenario seat-budget: A missing token is refused, not substituted
+    it.each([['unset', 'NOPE', /NOPE, which is not set/], ['empty', 'EMPTY', /EMPTY, which is empty/]])(
+      'is reported and read with no other credential where its token variable is %s', async (_, tokenEnv, why) => {
+        const { readings, bounds } = await readBad({ tokenEnv }, async () => REAL)
+        expect(readings[0]?.usage).toBeUndefined()
+        expect(readings[0]?.error).toMatch(why)
+        expect(renderBudget(readings, bounds, [], [], NOW)).toMatch(why)
+        expect(chooseFrom(readings, [], { name: 'triage' }, bounds, [], NOW).seat?.id).toBe('good')
+        // The logged readings of `bad` are below its lines, so `bad` is chosen where no other seat serves the role.
+        expect(chooseFrom(readings.slice(0, 1), [], { name: 'triage' }, bounds, [], NOW).seat?.id).toBe('bad')
+      },
+    )
+  })
+
+  describe('a seat with no token', () => {
+    const chosen = (obs: Observation[], reserve = 0, role: { name: string; reserve?: number } = { name: 'triage' }) => {
+      const s = seat({ reserve })
+      return chooseFrom([{ seat: s, error: 'not set', unmeasured: true, tokenless: true }], [], role, boundsForSeats(obs, [], [s], NOW), [], NOW)
+    }
+
+    // @scenario seat-budget: A seat with no token is held at its line
+    it('is held at its line by a recorded reading', () => {
+      // An hour of the session's five is left, so a reserve of 0.5 puts its line at 1 − 0.5 × 0.2, or 90%.
+      expect(chosen([sessionObs({ percentUsed: 90 }), weekObs()], 0.5).considered[0]?.verdict).toBe('holding')
+      expect(chosen([sessionObs({ percentUsed: 89 }), weekObs()], 0.5).seat?.id).toBe('adam')
+    })
+
+    // Both the seat's reserve and the role's have to be 0.
+    // @scenario seat-budget: A seat with neither token nor reading needs a reserve of 0
+    it('with no reading is drawn on only where neither it nor the role declares a reserve', () => {
+      expect(chosen([]).seat?.id).toBe('adam')
+      expect(chosen([], 0.5).considered[0]?.verdict).toBe('unread')
+      expect(chosen([], 0, { name: 'triage', reserve: 0.3 }).considered[0]?.verdict).toBe('unread')
+    })
   })
 
   it('leaves a seat that could be read judged on its reading alone', () => {
-    // The live path is above the branch and the derived figures must not reach it: this seat
-    // is 17% used against a 50% reserve, and no dollar bound says otherwise.
+    // The log's readings must not reach a seat that was read live: this seat is read live at
+    // 17% against a line of 50%, whatever the log holds.
     const s = seat({ reserve: 0.5 })
     const records = [paid('2026-09-13T11:00:00.000Z', 10), paid('2026-09-13T12:30:00.000Z', 99)]
     const bounds = boundsForSeats([sessionObs(), weekObs()], records, [s], NOW)
-    const c = chooseSeat({ id: 'p', seats: ['adam'] }, [{ seat: s, usage: usage(17, 17) }], records, { name: 'triage' }, bounds)
+    const c = chooseFrom([{ seat: s, usage: usage(17, 17) }], records, { name: 'triage' }, bounds)
     expect(c.seat?.id).toBe('adam')
-    expect(c.reason).toBe('adam has 33% of the session left')
+    expect(c.reason).toBe('adam has 33 points of headroom, and is the only seat triage can draw on now')
   })
 })
 
@@ -1328,22 +1854,24 @@ describe('a seat the provider refused is spent until it resets', () => {
   const RESET = '2026-09-13T14:00:00.000Z'
   const NOW = '2026-09-13T13:00:00.000Z'
 
-  const seat = (over: Partial<Seat> = {}): Seat => ({ id: 'adam', owner: 'adam', reserve: 0, ...over })
+  const seat = (over: Partial<Seat> = {}): Seat => ({ id: 'adam', owner: 'adam', reserve: 0, roles: ROLES, tokenEnv: 'T', ...over })
   const unreadable = (s: Seat): SeatUsage => ({ seat: s, error: 'its credential carries no subscription', unmeasured: true })
   const paid = (at: string, usd: number): SpendRecord => ({ seat: 'adam', costUsd: usd, at })
   const refusal = (over: Partial<Observation> = {}): Observation => ({
     at: REFUSED_AT, seat: 'adam', window: 'session', percentUsed: 100, resetsAt: RESET, source: 'limit', ...over,
   })
   const weekObs = (): Observation => ({
-    at: REFUSED_AT, seat: 'adam', window: 'week', percentUsed: 5, resetsAt: '2026-09-18T00:00:00.000Z', source: 'usage',
+    at: REFUSED_AT, seat: 'adam', window: 'week', percentUsed: 5, resetsAt: '2026-09-18T00:00:00.000Z', source: 'stream',
   })
   const choose = (s: Seat, obs: Observation[], records: SpendRecord[], now = NOW) =>
-    chooseSeat({ id: 'p', seats: [s.id] }, [unreadable(s)], records, { name: 'triage' },
+    chooseFrom([unreadable(s)], records, { name: 'triage' },
       boundsForSeats(obs, records, [s], now))
   const gate = (s: Seat, obs: Observation[], records: SpendRecord[], now = NOW) =>
-    budgetGate({ seats: [s], pools: [{ id: 'p', seats: [s.id] }] }, { name: 'triage', seat: 'pool:p' },
+    budgetGate({ seats: [s], faults: [] }, { name: 'triage' },
       [unreadable(s)], records, boundsForSeats(obs, records, [s], now), now)
 
+  // The refusal is the seat's first reading, and it shuts the window it is counted against.
+  // @scenario seat-budget: The first refusal calibrates it
   it('passes over a seat refused a minute ago, with nothing in the instance to divide', () => {
     // The refused run recorded no cost, so the derived arithmetic has no capacity to compare
     // against and the seat reads as one nobody has ever measured. Without the scan it is
@@ -1357,17 +1885,136 @@ describe('a seat the provider refused is spent until it resets', () => {
   it('tells a reserved seat that was refused from one never observed at all', () => {
     // Both were passed over; only one of them is waiting on a reading.
     const c = choose(seat({ reserve: 0.25 }), [refusal(), weekObs()], [])
-    expect(c.considered[0]?.why).not.toContain(NO_CAPACITY_FIGURE)
+    expect(c.considered[0]?.why).not.toContain('nothing has read')
     expect(c.considered[0]?.why).toContain('100% used when observed')
+    expect(c.considered[0]?.why).toContain(`does not reset until ${RESET}`)
+    // A refusal that named no reset says so, and names the latest it can stand until.
+    const { resetsAt: _none, ...unnamed } = refusal()
+    const d = choose(seat({ reserve: 0.25 }), [unnamed, weekObs()], [])
+    expect(d.considered[0]?.why).toContain('the provider named no reset, so it stands until 2026-09-13T17:00:00.000Z at the latest')
   })
 
-  it('is not talked round by a later reading of the same unrefreshed window', () => {
-    // Newest-wins settles which capacity figure to believe. It does not settle whether the
-    // provider refused, which is not an estimate and did not stop being true.
+  it('takes no hour from the log for a seat whose credential is in doubt, or one read live', () => {
+    // The log has a session reading of 95% for each seat, and each keeps a reserve of 50%, so the log
+    // alone would hold both back until the session resets. The gate goes by this cycle's reading
+    // instead. For `a` that reading failed, because its credential did not resolve. For `b` it
+    // succeeded, and the role had used its `budgetShare`, for which the gate works out no hour.
+    const a = seat({ id: 'a', reserve: 0.5 })
+    const b = seat({ id: 'b', reserve: 0.5 })
+    const rows: Observation[] = ['a', 'b'].flatMap((id) => [
+      { ...refusal(), seat: id, percentUsed: 95, source: 'stream' as const },
+      { ...weekObs(), seat: id },
+    ])
+    const g = budgetGate(
+      { seats: [a, b], faults: [] },
+      { name: 'triage', budgetShare: 0.05 },
+      [{ seat: a, error: 'seat "a" names $GONE, which is not set' }, { seat: b, usage: usage(10, 10) }],
+      [{ seat: 'b', costUsd: 1, at: NOW, role: 'triage' }],
+      boundsForSeats(rows, [], [a, b], NOW),
+      NOW,
+    )
+    expect(g.exhausted()).toBe(true)
+    expect(g.passedOver).toEqual([{ seat: 'a', verdict: 'credential' }, { seat: 'b', verdict: 'share' }])
+    expect(g.resetAt).toBeUndefined()
+  })
+
+  it('states another seat\'s hour where the first seat\'s week places no return, and the stated one on a tie', () => {
+    // `a` is refused in its session and nothing has read its week, so it is off the clock. `b`
+    // is refused until 14:00, and that is the role's hour.
+    const a = seat({ id: 'a', reserve: 0.5 })
+    const b = seat({ id: 'b', reserve: 0.5 })
+    const c = seat({ id: 'c', reserve: 0.5 })
+    const gateOver = (seats: Seat[], obs: Observation[]) =>
+      budgetGate({ seats, faults: [] }, { name: 'triage' },
+        seats.map(unreadable), [], boundsForSeats(obs, [], seats, NOW), NOW)
+    const g = gateOver([a, b], [{ ...refusal(), seat: 'a', resetsAt: '2026-09-13T13:30:00.000Z' }, { ...refusal(), seat: 'b' }, { ...weekObs(), seat: 'b' }])
+    expect(g.resetAt).toBe(RESET)
+    expect(g.resetApproximate).toBeUndefined()
+    // `c`'s line passes its reading of 95% at 13:30, an estimate. `b` is refused until 13:30, as
+    // the provider stated. One hour, and the stated reset fixes it, whichever seat comes first.
+    const rows: Observation[] = [
+      { ...refusal(), seat: 'c', percentUsed: 95, source: 'stream' }, { ...weekObs(), seat: 'c' },
+      { ...refusal(), seat: 'b', resetsAt: '2026-09-13T13:30:00.000Z' }, { ...weekObs(), seat: 'b' },
+    ]
+    for (const order of [[c, b], [b, c]]) {
+      const tied = gateOver(order, rows)
+      expect(tied.resetAt).toBe('2026-09-13T13:30:00.000Z')
+      expect(tied.resetApproximate).toBeUndefined()
+    }
+  })
+
+  it('states the crossing of the role\'s line where the role reserves more than the seat', () => {
+    // The seat reserves nothing and the role half. An hour of the session is left, so the
+    // role's line is 90%, and it reaches a reading of 95% when half an hour is left.
+    const s = seat({ reserve: 0 })
+    const read: Observation = { ...refusal(), percentUsed: 95, source: 'stream' }
+    const g = budgetGate({ seats: [s], faults: [] }, { name: 'triage', reserve: 0.5 },
+      [unreadable(s)], [], boundsForSeats([read, weekObs()], [], [s], NOW), NOW)
+    expect(g.blocked).toBe('holding')
+    expect(g.resetAt).toBe('2026-09-13T13:30:00.000Z')
+    expect(g.resetApproximate).toBe(true)
+  })
+
+  // @scenario seat-budget: A newer, lower reading governs
+  it('is replaced by a later, lower reading of the same instance of the window', () => {
     const later: Observation = {
-      at: '2026-09-13T12:01:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'usage',
+      at: '2026-09-13T12:01:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'stream',
     }
     const c = choose(seat(), [refusal(), later, weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
+    expect(c.seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A newer reading at or past the line reopens nothing
+  it('stays shut on a later reading of the same instance that is at or past the line', () => {
+    // Two hours of the five are left at noon, so a reserve of 0.5 puts the session's line at 80%.
+    const noon = '2026-09-13T12:00:00.000Z'
+    const held = seat({ reserve: 0.5 })
+    const refused = refusal({ at: '2026-09-13T11:30:00.000Z' })
+    const later = (percentUsed: number): Observation => ({
+      at: '2026-09-13T11:45:00.000Z', seat: 'adam', window: 'session', percentUsed, resetsAt: RESET, source: 'stream',
+    })
+    const past = choose(held, [refused, later(90), weekObs()], [], noon)
+    expect(past.seat).toBeUndefined()
+    expect(past.considered[0]).toMatchObject({ verdict: 'holding' })
+    expect(past.considered[0]?.why).toContain('90% used when observed at 2026-09-13T11:45:00.000Z, at or past its line of 80%')
+    expect(choose(held, [refused, later(80), weekObs()], [], noon).seat).toBeUndefined()
+    expect(choose(held, [refused, later(79), weekObs()], [], noon).seat?.id).toBe('adam')
+  })
+
+  it.each([0.3, 0.45, 0.58, 0.7, 0.99])('holds a seat whose reading is exactly on a line of 1 − %s', (reserve) => {
+    // The reset does not resolve, so the whole reserve is held and the line is 1 − r.
+    const held = seat({ reserve })
+    const week = (percentUsed: number): Observation => ({
+      at: REFUSED_AT, seat: 'adam', window: 'week', percentUsed, resetsPhrase: 'garbage', source: 'stream',
+    })
+    const session: Observation = { at: REFUSED_AT, seat: 'adam', window: 'session', percentUsed: 0, resetsAt: RESET, source: 'stream' }
+    const on = 100 - 100 * reserve
+    expect(choose(held, [session, week(on)], []).seat).toBeUndefined()
+    expect(choose(held, [session, week(on - 0.5)], []).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A newer, lower reading reopens a refused window
+  it('reopens a refused week on a later reading below its line', () => {
+    // `choose` judges at 13:00, when half this week is left, so a reserve of 0.3 puts its line at 85%.
+    const reset = '2026-09-17T01:00:00.000Z'
+    const held = seat({ reserve: 0.3 })
+    const week = (over: Partial<Observation>): Observation => ({
+      at: '2026-09-13T09:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 100, resetsAt: reset, source: 'limit', ...over,
+    })
+    const session: Observation = {
+      at: '2026-09-13T11:00:00.000Z', seat: 'adam', window: 'session', percentUsed: 1, resetsAt: '2026-09-13T16:00:00.000Z', source: 'stream',
+    }
+    expect(choose(held, [week({}), session], []).seat).toBeUndefined()
+    const probed = week({ at: '2026-09-13T11:00:00.000Z', percentUsed: 2, source: 'stream' })
+    expect(choose(held, [week({}), session, probed], []).seat?.id).toBe('adam')
+  })
+
+  // @scenario seat-budget: A reading from before a refusal does not lift it
+  it('is not replaced by a lower reading taken before it and recorded after it', () => {
+    const earlier: Observation = {
+      at: '2026-09-13T11:59:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, resetsAt: RESET, source: 'stream',
+    }
+    const c = choose(seat(), [refusal(), earlier, weekObs()], [paid('2026-09-13T11:00:00.000Z', 10)])
     expect(c.seat).toBeUndefined()
   })
 
@@ -1380,6 +2027,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(choose(seat(), [noReset(), weekObs()], [], '2026-09-13T17:00:00.000Z').seat?.id).toBe('adam')
   })
 
+  // @scenario seat-budget: A refusal is the reading until its reset
   it('lets the seat run again on the next cycle, with nothing having been run to clear it', () => {
     // One log, two cycles, and only `now` differs between them. An expiry computed anywhere
     // but at the moment of the comparison survives the first of these and fails the second.
@@ -1388,6 +2036,18 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(choose(seat(), obs, [], RESET).seat?.id).toBe('adam')
   })
 
+  it('holds an unreserved seat a hair under 100% until its reset, having no crossing to state', () => {
+    // The reading rounds onto a line of 100%. Nothing is reserved, so the line never moves.
+    const read: Observation = { ...refusal(), percentUsed: 99.9999999, source: 'stream' }
+    const g = gate(seat({ reserve: 0 }), [read, weekObs()], [])
+    expect(g.blocked).toBe('holding')
+    expect(g.resetAt).toBe(RESET)
+    expect(g.resetApproximate).toBeUndefined()
+  })
+
+  // The gate's `resetAt` is the hour the handoff states.
+  // @scenario seat-budget: A refused window still returns at its reset
+  // @scenario seat-budget: The reset time reaches the handoff
   it('states the reset recorded with the observation when it hands off', () => {
     const g = gate(seat(), [refusal(), weekObs()], [])
     expect(g.exhausted()).toBe(true)
@@ -1395,6 +2055,8 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(g.resetApproximate).toBeUndefined()
   })
 
+  // A cadence ceiling is the refusal's time plus one window length, which stands in where the refusal named no reset.
+  // @scenario seat-budget: A cadence ceiling is still approximate
   it('states the cadence ceiling, marked as one, where the provider named no reset', () => {
     const { resetsAt, ...noReset } = refusal()
     const g = gate(seat(), [noReset, weekObs()], [])
@@ -1402,6 +2064,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(g.resetApproximate).toBe(true)
   })
 
+  // @scenario seat-budget: The later hour is stated for a seat that could not be read
   it('states the later reset where both windows are shut, not the first one to open', () => {
     // A seat back in the session at 14:00 and in the week on Friday is back on Friday.
     const weekRefusal: Observation = { ...refusal(), window: 'week', resetsAt: '2026-09-18T00:00:00.000Z' }
@@ -1413,8 +2076,8 @@ describe('a seat the provider refused is spent until it resets', () => {
     const sam = seat({ id: 'sam', owner: 'sam' })
     const samRefusal: Observation = { ...refusal(), seat: 'sam', resetsAt: '2026-09-13T13:30:00.000Z' }
     const g = budgetGate(
-      { seats: [adam, sam], pools: [{ id: 'p', seats: ['adam', 'sam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [adam, sam], faults: [] },
+      { name: 'triage' },
       [unreadable(adam), unreadable(sam)],
       [],
       boundsForSeats([refusal(), weekObs(), samRefusal], [], [adam, sam], NOW),
@@ -1423,55 +2086,54 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(g.resetAt).toBe('2026-09-13T13:30:00.000Z')
   })
 
-  it('states the current instance’s reset for a seat stopped by the derived bound', () => {
-    // Nothing refused this seat: it reached `(1 − reserve) × capacity`. The reset was already
-    // computed and was reaching nobody, so the handoff said only that it had stopped.
-    const s = seat({ reserve: 0.25 })
-    const observed: Observation = { ...refusal(), percentUsed: 50, source: 'usage' }
-    const records = [paid('2026-09-13T11:00:00.000Z', 10), paid('2026-09-13T12:30:00.000Z', 6)]
-    expect(choose(s, [observed, weekObs()], records).considered[0]?.why).toMatch(
-      /spent \$16\.00 of the session's \$15\.00 bound/,
-    )
-    const g = gate(s, [observed, weekObs()], records)
+  // @scenario seat-budget: A reserve line's crossing is stated, and hedged
+  // @scenario graceful-handoff: A window the line shut states its crossing
+  // @scenario seat-budget: Seats at their lines leave none to spend
+  it('states the hour the line passes the reading for a seat its line shut, marked approximate', () => {
+    // An hour of the session is left, so a reserve of 0.5 puts its line at 90%. It reaches a
+    // reading of 95% when half an hour is left.
+    const s = seat({ reserve: 0.5 })
+    const read: Observation = { ...refusal(), percentUsed: 95, source: 'stream' }
+    const g = gate(s, [read, weekObs()], [])
     expect(g.exhausted()).toBe(true)
-    expect(g.resetAt).toBe(RESET)
-    expect(g.resetApproximate).toBeUndefined()
-  })
-
-  it('says nothing about a return for a seat that is not waiting on one', () => {
-    // A seat with no capacity figure is waiting on a reading, not on a clock, and a handoff
-    // that named an hour would be inventing one.
-    const g = gate(seat({ reserve: 0.5 }), [], [])
-    expect(g.exhausted()).toBe(true)
-    expect(g.resetAt).toBeUndefined()
-  })
-
-  it('states the reset of what is actually blocking, not of a later instance', () => {
-    // Two refusals in a row, the first with nothing spent after it: the capacity still comes
-    // from the older one, whose instance has been stepped forward past the live refusal's
-    // reset. The seat is released when the refusal expires, so that is the hour to state.
-    const first = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:30:00.000Z' })
-    const second = refusal({ at: '2026-09-13T13:35:00.000Z', resetsAt: '2026-09-13T15:00:00.000Z' })
-    const records = [paid('2026-09-13T08:45:00.000Z', 10)]
-    const at14 = '2026-09-13T14:00:00.000Z'
-    expect(gate(seat(), [first, second, weekObs()], records, at14).resetAt).toBe('2026-09-13T15:00:00.000Z')
-    // And the seat really is back then, which is what makes the later hour a false promise.
-    expect(choose(seat(), [first, second, weekObs()], records, '2026-09-13T15:00:01.000Z').seat?.id).toBe('adam')
-  })
-
-  it('keeps a cadence ceiling marked as one when an older instance reaches further out', () => {
-    const first = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:30:00.000Z' })
-    const { resetsAt, ...second } = refusal({ at: '2026-09-13T12:00:00.000Z' })
-    const records = [paid('2026-09-13T08:45:00.000Z', 10)]
-    const g = gate(seat(), [first, second, weekObs()], records, '2026-09-13T14:00:00.000Z')
-    expect(g.resetAt).toBe('2026-09-13T17:00:00.000Z')
+    expect(g.blocked).toBe('holding')
+    expect(g.resetAt).toBe('2026-09-13T13:30:00.000Z')
     expect(g.resetApproximate).toBe(true)
   })
 
-  it('does not let a readable seat that is not out of headroom answer for the pool', () => {
+  it('states the later hour where a refusal shuts one window and the line the other', () => {
+    // The session is refused until 14:00. The week, read at 80% with 107 of its 168 hours left,
+    // is past a line of 68.2%, which reaches 80% when 67.2 hours are left: 04:48 on the 15th.
+    const s = seat({ reserve: 0.5 })
+    const week: Observation = { ...weekObs(), percentUsed: 80, source: 'stream' }
+    const g = gate(s, [refusal(), week], [])
+    expect(g.resetAt).toBe('2026-09-15T04:48:00.000Z')
+    expect(g.resetApproximate).toBe(true)
+    // And the refusal's own reset where that is the later of the two, still approximate: which
+    // of the two is later rests on the crossing.
+    const late = refusal({ resetsAt: '2026-09-15T05:00:00.000Z', window: 'week' })
+    const session: Observation = { ...refusal(), percentUsed: 95, source: 'stream' }
+    const other = gate(s, [late, session], [])
+    expect(other.resetAt).toBe('2026-09-15T05:00:00.000Z')
+    expect(other.resetApproximate).toBe(true)
+    expect(other.blocked).toBe('spent')
+  })
+
+  it('names a seat whose week is refused as spent, though nothing has read its session since', () => {
+    // Reading the session would not open the seat, so it is not passed over as unread. The
+    // week's reset is stated, approximate because the session places no return.
+    const week = refusal({ resetsAt: '2026-09-15T05:00:00.000Z', window: 'week' })
+    const g = gate(seat({ reserve: 0.5 }), [week], [])
+    expect(g.blocked).toBe('spent')
+    expect(g.passedOver).toEqual([{ seat: 'adam', verdict: 'spent' }])
+    expect(g.resetAt).toBe('2026-09-15T05:00:00.000Z')
+    expect(g.resetApproximate).toBe(true)
+  })
+
+  it('does not let a readable seat that is not out of headroom answer for the role', () => {
     // A seat passed over for a role's own ceiling is not waiting on a reset, and its reading's
-    // reset phrase is not an answer to when the pool is back. The instant the refused seat is
-    // waiting on was in `bounds` and was being thrown away.
+    // reset phrase is not an answer to when the role is back. So the role's return is
+    // the instant that `bounds` holds for the refused seat.
     const fleet = seat({ id: 'fleet-1', owner: 'fleet' })
     const adam = seat()
     const readings: SeatUsage[] = [
@@ -1481,11 +2143,12 @@ describe('a seat the provider refused is spent until it resets', () => {
     const fleetRefusal: Observation = { ...refusal(), seat: 'fleet-1', at: '2026-09-13T11:00:00.000Z', resetsAt: '2026-09-13T12:00:00.000Z' }
     const now = '2026-09-13T11:30:00.000Z'
     const g = budgetGate(
-      { seats: [fleet, adam], pools: [{ id: 'p', seats: ['fleet-1', 'adam'] }] },
-      { name: 'triage', seat: 'pool:p', budgetShare: 0.05 },
+      { seats: [fleet, adam], faults: [] },
+      { name: 'triage', budgetShare: 0.05 },
       readings,
       [{ seat: 'adam', costUsd: 5, at: '2026-09-13T11:00:00.000Z', role: 'triage' }],
       boundsForSeats([fleetRefusal], [], [fleet, adam], now),
+      now,
     )
     expect(g.exhausted()).toBe(true)
     expect(g.resetAt).toBe('2026-09-13T12:00:00.000Z')
@@ -1495,84 +2158,44 @@ describe('a seat the provider refused is spent until it resets', () => {
     // Late in the week the session is fine and the week is gone. Both resets are in the same
     // reading; naming the session's puts the return days early.
     const s = seat({ reserve: 0.2 })
-    const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
-      [{ seat: s, usage: {
-        session: { percentUsed: 10, resetsAt: 'Sep 13 at 8pm (America/Los_Angeles)' },
-        week: { percentUsed: 80, resetsAt: 'Sep 20 at 9am (America/Los_Angeles)' },
-        perModel: [],
-      } }],
-      [],
-    )
-    expect(g.exhausted()).toBe(true)
-    expect(g.resetAt).toBe('Sep 20 at 9am (America/Los_Angeles)')
-  })
-
-  // The boundary the bound sums inside is tiled from the reset the provider last named, and
-  // never from whichever row the spend log happens to make divisible.
-  describe('the instance is anchored by the provider, not by the spend log', () => {
-    const placed = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:40:00.000Z' })
-    const later = refusal({ at: '2026-09-13T13:35:00.000Z', resetsAt: '2026-09-13T15:00:00.000Z' })
-    const obs = [placed, later]
-    const base = [paid('2026-09-13T08:45:00.000Z', 10), paid('2026-09-13T13:45:00.000Z', 30)]
-    // One dollar, 95 minutes before the last reading, in an instance nobody is asking about.
-    const andOneMore = [...base, paid('2026-09-13T13:00:00.000Z', 1)]
-
-    it('states the same return whether or not an unrelated dollar landed earlier', () => {
-      const at14 = '2026-09-13T14:00:00.000Z'
-      expect(gate(seat(), obs, base, at14).resetAt).toBe('2026-09-13T15:00:00.000Z')
-      expect(gate(seat(), obs, andOneMore, at14).resetAt).toBe('2026-09-13T15:00:00.000Z')
-    })
-
-    it('never brings the seat back sooner for having spent more on it', () => {
-      // A bound spending relaxes is not a bound. More spend may hold a seat longer; it may
-      // never hand it back earlier.
-      for (const records of [base, andOneMore]) {
-        expect(choose(seat(), obs, records, '2026-09-13T14:59:59.999Z').seat).toBeUndefined()
-        expect(choose(seat(), obs, records, '2026-09-13T15:00:01.000Z').seat?.id).toBe('adam')
-      }
-    })
-  })
-
-  it('does not promise the refusal’s hour where the sum is still over its bound then', () => {
-    // The refusal holding the seat named no reset, so it is held for a cadence — to 15:00 —
-    // while the instance the sum is taken over runs to 18:40. The window is open when the later
-    // of the two clears, and stating the earlier one is a return the seat does not keep.
-    const placed = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:40:00.000Z' })
-    const { resetsAt, ...unplaced } = refusal({ at: '2026-09-13T10:00:00.000Z' })
-    // A run already in flight when the seat was last passed lands after both observations.
-    const records = [paid('2026-09-13T08:45:00.000Z', 10), paid('2026-09-13T13:45:00.000Z', 30)]
-    const at14 = '2026-09-13T14:00:00.000Z'
-    expect(gate(seat(), [placed, unplaced], records, at14).resetAt).toBe('2026-09-13T18:40:00.000Z')
-    // The seat really is still shut at the hour the refusal expires, which is what makes it one.
-    expect(choose(seat(), [placed, unplaced], records, '2026-09-13T15:00:01.000Z').seat).toBeUndefined()
-  })
-
-  it('says nothing rather than promise an hour a rolling bound cannot keep', () => {
-    // Nothing this seat has been observed for named a reset, so there is no boundary to tile
-    // from and its sum clears at a moment nothing here can name. The refusal's own hour — a
-    // cadence ceiling — is not an answer for a seat the arithmetic will still be holding.
-    const s = seat({ capacityEstimate: { session: 10 } })
-    const { resetsAt, ...unplaced } = refusal({ at: '2026-09-13T12:00:00.000Z' })
-    const records = [paid('2026-09-13T12:50:00.000Z', 12)]
-    const g = gate(s, [unplaced], records, '2026-09-13T13:00:00.000Z')
-    expect(g.exhausted()).toBe(true)
-    expect(g.resetAt).toBeUndefined()
+    const live = (week: number) =>
+      budgetGate(
+        { seats: [s], faults: [] },
+        { name: 'triage' },
+        [{ seat: s, usage: {
+          session: { percentUsed: 10, resetsAt: 'Sep 13 at 8pm (America/Los_Angeles)' },
+          week: { percentUsed: week, resetsAt: 'Sep 16 at 6pm (America/Los_Angeles)' },
+          perModel: [],
+        } }],
+        [],
+        new Map(),
+        '2026-09-13T13:00:00.000Z',
+      )
+    const refused = live(100)
+    expect(refused.exhausted()).toBe(true)
+    expect(refused.blocked).toBe('spent')
+    expect(refused.resetAt).toBe('Sep 16 at 6pm (America/Los_Angeles)')
+    expect(refused.resetApproximate).toBeUndefined()
+    // Half the week is left, so the line is 90%. It reaches a reading of 95% when a quarter of
+    // the week is left, 42 hours before the reset.
+    const held = live(95)
+    expect(held.blocked).toBe('holding')
+    expect(held.resetAt).toBe('2026-09-15T07:00:00.000Z')
+    expect(held.resetApproximate).toBe(true)
   })
 
   it('leaves the seat whose return nothing knows out of the earliest-reset race', () => {
-    // Earliest across the pool is what makes an unknowable return dangerous: contributed as the
-    // refusal's own hour it wins the race, and the pool is then promised the one seat whose
-    // hour means nothing over a pool-mate whose hour is real.
-    const rolling = seat({ capacityEstimate: { session: 10 } })
+    // The role is back on its earliest seat. Were a seat whose return is unknown given the hour of
+    // its refusal, that hour would be the earliest, and the role would be promised it in place of
+    // another seat's real one.
+    const rolling = seat({})
     const clocked = seat({ id: 'sam', owner: 'sam' })
     const records = [paid('2026-09-13T12:50:00.000Z', 12)]
     // Nothing has ever named a reset for `adam`, so its bound has no boundary to clear at.
     const { resetsAt, ...unplaced } = refusal()
     const g = budgetGate(
-      { seats: [rolling, clocked], pools: [{ id: 'p', seats: ['adam', 'sam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [rolling, clocked], faults: [] },
+      { name: 'triage' },
       [unreadable(rolling), unreadable(clocked)],
       records,
       boundsForSeats(
@@ -1587,18 +2210,18 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(g.resetAt).toBe(RESET)
   })
 
-  it('does not answer for this pool with a seat outside it', () => {
+  it('does not answer for the role with a seat that does not serve it', () => {
     // The reset belongs to whichever seat carries it, and a readable seat elsewhere in the
-    // configuration says nothing about when this pool is back.
+    // configuration says nothing about when this role is back.
     const adam = seat()
-    const other = seat({ id: 'fleet-1', owner: 'fleet' })
+    const other = seat({ id: 'fleet-1', owner: 'fleet', roles: ['docs'] })
     const readings: SeatUsage[] = [
       unreadable(adam),
       { seat: other, usage: { session: { percentUsed: 100, resetsAt: '8pm' }, week: { percentUsed: 100 }, perModel: [] } },
     ]
     const g = budgetGate(
-      { seats: [adam, other], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [adam, other], faults: [] },
+      { name: 'triage' },
       readings,
       [],
       boundsForSeats([refusal(), weekObs()], [], [adam], NOW),
@@ -1611,8 +2234,8 @@ describe('a seat the provider refused is spent until it resets', () => {
     // return. Stating it promises a seat back within the hour that the week holds for days.
     const s = seat()
     const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, usage: {
         session: { percentUsed: 100, resetsAt: 'Sep 13 at 2pm (America/Los_Angeles)' },
         week: { percentUsed: 100 },
@@ -1630,8 +2253,8 @@ describe('a seat the provider refused is spent until it resets', () => {
   const bothShut = (sessionReset: string, weekReset: string) => {
     const s = seat()
     return budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, usage: {
         session: { percentUsed: 100, resetsAt: sessionReset },
         week: { percentUsed: 100, resetsAt: weekReset },
@@ -1643,6 +2266,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     )
   }
 
+  // @scenario seat-budget: The later hour is stated for a seat that could be read
   it('states the session’s hour where the session is the later of two shut windows', () => {
     // Inside the last session of a week instance the session is the later, and the week's
     // hour passes with the seat still held. The week is the later everywhere else, which is
@@ -1654,12 +2278,14 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(g.resetApproximate).toBeUndefined()
   })
 
+  // @scenario seat-budget: A compared pair of stated hours is exact
   it('states the week’s hour where the week is the later, rather than swapping the preference', () => {
     const g = bothShut('Sep 13 at 5pm (America/Los_Angeles)', 'Sep 18 at 4pm (America/Los_Angeles)')
     expect(g.resetAt).toBe('Sep 18 at 4pm (America/Los_Angeles)')
     expect(g.resetApproximate).toBeUndefined()
   })
 
+  // @scenario seat-budget: A return that cannot be placed is not ordered against
   it('leaves the week’s hour standing, hedged, where the session’s phrase places nowhere', () => {
     // `"next Friday morning"` is not a moment, so there is nothing to order the week against
     // and the rules already governing an unplaceable return decide it — deliberately
@@ -1675,6 +2301,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     expect(w.resetApproximate).toBe(true)
   })
 
+  // @scenario seat-budget: Both paths answer alike
   it('states the same hour for a seat that was read and one derived from the same two returns', () => {
     // The rule is about the seat, not about how its figures were reached. Same two returns,
     // one seat judged on its own reading and one on what was observed and recorded: one
@@ -1697,10 +2324,11 @@ describe('a seat the provider refused is spent until it resets', () => {
     }
   })
 
-  it('states the pool’s earliest hour once each seat states the later of its own two', () => {
-    // Per seat the later of its two shut windows, across the pool the earliest of those. The
-    // pool is not back at 16:00 or 17:00: each of those is one window of a seat the other
-    // window still holds.
+  // @scenario seat-budget: The role is still back on its earliest seat
+  it('states the role’s earliest hour once each seat states the later of its own two', () => {
+    // Per seat the later of its two shut windows, across the seats the earliest of those. The
+    // role is not back at 16:00 or 17:00: at each of those hours one
+    // window of a seat resets while the seat's other window is still shut.
     const adam = seat()
     const sam = seat({ id: 'sam', owner: 'sam' })
     const shutBoth = (s: Seat, sessionReset: string, weekReset: string): SeatUsage => ({
@@ -1712,8 +2340,8 @@ describe('a seat the provider refused is spent until it resets', () => {
       },
     })
     const g = budgetGate(
-      { seats: [adam, sam], pools: [{ id: 'p', seats: ['adam', 'sam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [adam, sam], faults: [] },
+      { name: 'triage' },
       [
         shutBoth(adam, '2026-09-13T20:00:00.000Z', '2026-09-13T17:00:00.000Z'),
         shutBoth(sam, '2026-09-13T16:00:00.000Z', '2026-09-13T18:00:00.000Z'),
@@ -1729,8 +2357,8 @@ describe('a seat the provider refused is spent until it resets', () => {
   it('states a stated hour flatly where one window shut the seat on its own', () => {
     const s = seat()
     const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, usage: {
         session: { percentUsed: 100, resetsAt: 'Sep 13 at 8pm (America/Los_Angeles)' },
         week: { percentUsed: 10 },
@@ -1747,8 +2375,8 @@ describe('a seat the provider refused is spent until it resets', () => {
     // hour to fall back on. An hour invented here is one no reading gave.
     const s = seat()
     const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, usage: { session: { percentUsed: 100 }, week: { percentUsed: 10 }, perModel: [] } }],
       [],
       new Map(),
@@ -1760,15 +2388,15 @@ describe('a seat the provider refused is spent until it resets', () => {
   })
 
   // The first seat back is the first Igor back, whichever seat it is and however its hour was
-  // arrived at. Pinned in both directions: a rule that always prefers one kind of figure states
-  // a return the pool does not keep on exactly the inputs the other kind gets right.
-  describe('the pool is back on the earliest hour any of its seats has', () => {
+  // arrived at. Pinned both ways round, with the live reading's hour the earlier and with the
+  // logged one's: a rule that always prefers either kind is wrong in one of the two.
+  describe('a role is back on the earliest hour any of its seats has', () => {
     const refused = seat()
     const readable = seat({ id: 'sam', owner: 'sam' })
     const bothShut = (weekReset: string) =>
       budgetGate(
-        { seats: [readable, refused], pools: [{ id: 'p', seats: ['sam', 'adam'] }] },
-        { name: 'triage', seat: 'pool:p' },
+        { seats: [readable, refused], faults: [] },
+        { name: 'triage' },
         [
           { seat: readable, usage: {
             session: { percentUsed: 10 },
@@ -1782,9 +2410,9 @@ describe('a seat the provider refused is spent until it resets', () => {
         NOW,
       )
 
-    it('states the derived pool-mate’s hour where the reading is days out', () => {
+    it('states the derived seat’s hour where the reading is days out', () => {
       // The reading is this cycle's truth about `sam`, and says nothing about `adam`, who is
-      // back within the hour. Answering `sam`'s Friday leaves the pool idle for five days.
+      // back within the hour. Answering `sam`'s Friday leaves the role idle for five days.
       const g = bothShut('Sep 18 at 9am (America/Los_Angeles)')
       expect(g.exhausted()).toBe(true)
       expect(g.resetAt).toBe(RESET)
@@ -1799,7 +2427,7 @@ describe('a seat the provider refused is spent until it resets', () => {
 
     it('takes the seat whose stated hour has just gone by over one still hours out', () => {
       // A reading is a snapshot taken before the gate runs, so the hour it names can already
-      // have passed — that seat is back now and is the pool's answer. Reading the phrase from
+      // have passed — that seat is back now and is the role's answer. Reading the phrase from
       // `now` forward makes it next year's date instead, and the seat that is back loses every
       // race it should win.
       const back = seat({ id: 'sam', owner: 'sam' })
@@ -1809,8 +2437,8 @@ describe('a seat the provider refused is spent until it resets', () => {
         usage: { session: { percentUsed: 10 }, week: { percentUsed: 100, resetsAt }, perModel: [] },
       })
       const g = budgetGate(
-        { seats: [back, out], pools: [{ id: 'p', seats: ['sam', 'adam'] }] },
-        { name: 'triage', seat: 'pool:p' },
+        { seats: [back, out], faults: [] },
+        { name: 'triage' },
         // 5:30am Pacific is 12:30Z, half an hour before `now`; 9am the next day is 16:00Z.
         [shutWeek(back, 'Sep 13 at 5:30am (America/Los_Angeles)'), shutWeek(out, 'Sep 14 at 9am (America/Los_Angeles)')],
         [],
@@ -1830,6 +2458,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     })
   })
 
+  // @scenario seat-budget: An unstated return still hedges the hour
   it('states a shut week’s hour though the session that also shut the seat named none', () => {
     // The seat returns on the later of its two shut windows, but only one of them named an
     // hour, so there is nothing to compare and the week's stands. It rests on the session's
@@ -1838,8 +2467,8 @@ describe('a seat the provider refused is spent until it resets', () => {
     // which is why it is hedged. Dropping it answers "not known" for an hour the reading gave.
     const s = seat()
     const g = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, usage: {
         session: { percentUsed: 100 },
         week: { percentUsed: 100, resetsAt: 'Sep 18 at 4pm (America/Los_Angeles)' },
@@ -1855,7 +2484,7 @@ describe('a seat the provider refused is spent until it resets', () => {
     // The live figure is this cycle's; the observation is a snapshot of some earlier one.
     const s = seat()
     const bounds = boundsForSeats([refusal(), weekObs()], [], [s], NOW)
-    const c = chooseSeat({ id: 'p', seats: ['adam'] }, [{ seat: s, usage: usage(17, 17) }], [], { name: 'triage' }, bounds)
+    const c = chooseFrom([{ seat: s, usage: usage(17, 17) }], [], { name: 'triage' }, bounds)
     expect(c.seat?.id).toBe('adam')
   })
 })
@@ -1864,19 +2493,21 @@ describe('regression: what the hunt on §5 found', () => {
   const NOW = '2026-09-13T13:00:00.000Z'
   const obs = (over: Partial<Observation>): Observation =>
     ({ at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'session', percentUsed: 50,
-       resetsAt: '2026-09-13T14:00:00.000Z', source: 'usage', ...over })
+       resetsAt: '2026-09-13T14:00:00.000Z', source: 'stream', ...over })
 
-  it('does not say nothing was spent about a pool holding a seat that was read and spent', () => {
+  it('does not say nothing was spent of seats one of which was read and spent', () => {
     // One seat's token did not resolve; the other was read fine and was passed over for the
     // role's own ceiling. "No seat's usage could be read" is false of the second, and so is
     // "nothing was spent" — it is the ceiling on Igor spend that stopped it.
-    const a: Seat = { id: 'a', reserve: 0, tokenEnv: 'GONE' }
-    const b: Seat = { id: 'b', reserve: 0, tokenEnv: 'T' }
+    const a: Seat = seat({ id: 'a', reserve: 0, tokenEnv: 'GONE' })
+    const b: Seat = seat({ id: 'b', reserve: 0, tokenEnv: 'T' })
     const g = budgetGate(
-      { seats: [a, b], pools: [{ id: 'p', seats: ['a', 'b'] }] },
-      { name: 'triage', seat: 'pool:p', budgetShare: 0.05 },
+      { seats: [a, b], faults: [] },
+      { name: 'triage', budgetShare: 0.05 },
       [{ seat: a, error: 'seat "a" names $GONE, which is not set' }, { seat: b, usage: usage(10, 10) }],
       [{ seat: 'b', costUsd: 1, at: NOW, role: 'triage' }],
+      new Map(),
+      NOW,
     )
     expect(g.exhausted()).toBe(true)
     const text = composeHandoff({ name: 'triage', reviewers: [] } as unknown as Role, { id: 'x' } as never, {
@@ -1891,63 +2522,90 @@ describe('regression: what the hunt on §5 found', () => {
     expect(text).toContain("a's usage could not be read")
   })
 
-  it('states the same return in the table as the gate does, where two things hold the window', () => {
-    // `derivedWindow` takes the later of the refusal's hour and the instance's, because the
-    // seat is back only once both clear. A table naming the earlier one promises a return the
-    // command's own pool line, printed directly beneath it, will not honour.
-    const s: Seat = { id: 'adam', reserve: 0, tokenEnv: 'T' }
-    const { resetsAt: _dropped, ...refusal } = obs({
-      percentUsed: 100, source: 'limit', at: '2026-09-13T11:00:00.000Z', resetsPhrase: 'later',
-    })
-    const reading = obs({ percentUsed: 30, at: '2026-09-13T11:40:00.000Z', resetsAt: '2026-09-13T16:30:00.000Z' })
-    const records = [
-      { seat: 'adam', costUsd: 3, at: '2026-09-13T11:35:00.000Z' },
-      { seat: 'adam', costUsd: 12, at: '2026-09-13T11:50:00.000Z' },
-    ]
-    const bounds = boundsForSeats([refusal, reading], records, [s], '2026-09-13T12:00:00.000Z')
+  it('states the same return in the table as the gate does, for a seat its line holds back', () => {
+    // `igor budget` prints its table of seats and, beneath the table, the gate's answer for
+    // each role. A table naming another hour than that answer would promise a return the gate
+    // does not honour.
+    const s: Seat = seat({ id: 'adam', reserve: 0.5, tokenEnv: 'T' })
+    const rows = [obs({ percentUsed: 95, source: 'stream' }), obs({ window: 'week', percentUsed: 1, resetsAt: '2026-09-18T00:00:00.000Z' })]
+    const bounds = boundsForSeats(rows, [], [s], NOW)
     const gate = budgetGate(
-      { seats: [s], pools: [{ id: 'p', seats: ['adam'] }] },
-      { name: 'triage', seat: 'pool:p' },
+      { seats: [s], faults: [] },
+      { name: 'triage' },
       [{ seat: s, unmeasured: true, error: 'no subscription' }],
-      records, bounds, '2026-09-13T12:00:00.000Z',
+      [], bounds, NOW,
     )
     const d = describeWindow(s, 'session', bounds.get('adam')?.session)
-    expect(gate.resetAt).toBe('2026-09-13T16:30:00.000Z')
-    expect(d.resets).toBe(gate.resetAt)
-    // And the bound it has passed is named, not only the refusal: the columns are dollars here.
-    expect(d.note).toContain('$15.00')
+    expect(gate.resetAt).toBe('2026-09-13T13:30:00.000Z')
+    expect(d.note).toContain(`the line passes it around ${gate.resetAt}`)
   })
 
   it('shows the spend a refused window carries even where no capacity came of it', () => {
-    // A refusal on the first run of an instance derives no capacity — there was nothing in the
-    // observed span to divide — so `spent` arrives beside `noFigure`, and the dollars are on
-    // the second. §5.1 asks for Igor spend on every window, this one included.
-    const s: Seat = { id: 'adam', reserve: 0.5, tokenEnv: 'T' }
+    // A refusal on the first run of an instance derives no capacity, since there was nothing in
+    // the observed span to divide. The report still says what Igors spent in the window.
+    const s: Seat = seat({ id: 'adam', reserve: 0.5, tokenEnv: 'T' })
     const refusal = obs({ percentUsed: 100, source: 'limit', at: '2026-09-13T09:00:00.000Z',
                           resetsAt: '2026-09-13T13:00:00.000Z' })
     const records = [{ seat: 'adam', costUsd: 7, at: '2026-09-13T10:00:00.000Z' }]
     const bounds = boundsForSeats([refusal], records, [s], '2026-09-13T12:00:00.000Z')
     const d = describeWindow(s, 'session', bounds.get('adam')?.session)
     expect(d.state).toBe('spent')
-    expect(bounds.get('adam')?.session?.noFigure?.spentUsd).toBe(7)
-    expect(d.used).toBe('$7.00')
+    expect(d.used).toBe('100%')
+    expect(bounds.get('adam')?.session?.capacity).toBeUndefined()
+    expect(d.note).toContain('Igors have spent $7.00 in the current session')
   })
 
-  it('does not deny placing an instance on a row that prints spend counted inside one', () => {
-    // The newest observation's reset did not resolve, so it places nothing — but an older one
-    // did, and the spend figure beside the sentence was summed inside the instance it placed.
-    const s: Seat = { id: 'adam', reserve: 0.5, tokenEnv: 'T' }
+  // @scenario seat-budget: Reporting says when a reading with no resolved reset expires
+  it('names the hour a reading expires where it holds the seat and its reset did not resolve', () => {
+    // The newest reading's reset did not resolve, so the whole reserve is held: the line is 50%
+    // and stays there until the reading expires, five hours after it was taken.
+    const s: Seat = seat({ id: 'adam', reserve: 0.5, tokenEnv: 'T' })
     const placed = obs({ percentUsed: 40, at: '2026-09-13T11:00:00.000Z', resetsAt: '2026-09-13T16:30:00.000Z' })
     const { resetsAt: _unresolved, ...unplaced } = obs({
       percentUsed: 50, at: '2026-09-13T12:00:00.000Z', resetsPhrase: '9pm',
     })
-    const records = [{ seat: 'adam', costUsd: 7, at: '2026-09-13T12:00:00.000Z' }]
-    const bounds = boundsForSeats([placed, unplaced], records, [s], '2026-09-13T12:30:00.000Z')
+    const bounds = boundsForSeats([placed, unplaced], [], [s], '2026-09-13T12:30:00.000Z')
     const d = describeWindow(s, 'session', bounds.get('adam')?.session)
-    expect(d.used).toBe('$7.00')
-    expect(d.note).not.toContain('nothing places the instance')
-    // An instance was placed, so the row can say when it ends rather than printing a dash.
-    expect(d.resets).toBe('2026-09-13T16:30:00.000Z')
+    expect(d).toMatchObject({ state: 'holding', used: '50%' })
+    // The expiry is not printed as the provider's reset.
+    expect(d.resets).toBeUndefined()
+    const below = describeWindow({ ...s, reserve: 0.2 }, 'session', bounds.get('adam')?.session)
+    expect(below.state).toBe('within')
+    expect(below.resets).toBeUndefined()
+    expect(below.note).toContain('no reset of it resolved, and the reading expires at 2026-09-13T17:00:00.000Z')
+    expect(d.note).toContain('at or past its line of 50%; the reading expires at 2026-09-13T17:00:00.000Z')
+  })
+})
+
+describe('a window\'s reserve line', () => {
+  const RESET = '2026-09-20T00:00:00.000Z'
+  const WEEK = WINDOW_LENGTH.week
+  /** The line, in whole percent, with `left` of the week still ahead of its reset. */
+  const line = (r: number, left: number) =>
+    Math.round(lineFor(r, RESET, WEEK, new Date(Date.parse(RESET) - left * 7 * 24 * 3_600_000).toISOString()) * 100)
+
+  it.each([
+    [0, [100, 100, 100, 100, 100]],
+    [0.3, [70, 74, 85, 97, 100]],
+    [0.5, [50, 57, 75, 95, 100]],
+    [1, [0, 14, 50, 90, 100]],
+  ] as const)('releases a reserve of %s toward the reset', (r, expected) => {
+    expect([1, 6 / 7, 0.5, 0.1, 0].map((left) => line(r, left))).toEqual(expected)
   })
 
+  it('holds the whole reserve before the window began, and none after its reset', () => {
+    expect(line(0.3, 1.5)).toBe(70)
+    expect(line(0.3, -0.5)).toBe(100)
+  })
+
+  // @scenario seat-budget: An unresolved reset holds the whole reserve
+  it('holds the whole reserve where the reset is absent or does not resolve', () => {
+    const now = '2026-09-19T23:00:00.000Z'
+    expect(lineFor(0.3, undefined, WEEK, now)).toBeCloseTo(0.7)
+    expect(lineFor(0.3, 'soon', WEEK, now)).toBeCloseTo(0.7)
+  })
+
+  it('goes by the length of the window it is given', () => {
+    expect(lineFor(1, '2026-09-13T14:00:00.000Z', WINDOW_LENGTH.session, '2026-09-13T13:00:00.000Z')).toBeCloseTo(0.8)
+  })
 })

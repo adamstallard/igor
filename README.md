@@ -81,7 +81,13 @@ a server, which is the better long-term arrangement and a different document:
 [`docs/deployment.md`](docs/deployment.md). Nothing here is wasted when you move, because the
 configuration is the same and only where the credentials live changes.
 
-Igor is not on npm yet, so it is built from a clone and linked onto your path:
+Igor installs from npm as `igor-agent`, and the command it puts on your path is `igor`:
+
+```bash
+npm install -g igor-agent
+```
+
+`npm uninstall -g igor-agent` removes it. To run it from a clone instead:
 
 ```bash
 git clone https://github.com/adamstallard/igor.git
@@ -91,9 +97,14 @@ npm run build
 npm link          # puts `igor` on your PATH
 ```
 
-`npm unlink -g igor-lore` removes it — npm knows the package by its name, not by the command
+`npm unlink -g igor-agent` removes that link. npm knows the package by its name, not by the command
 it installs. Without linking, `npm run igor -- <command>` from the clone does the same thing
 and needs no build.
+
+The steps above are all you need to try Igor. For working on Igor itself, `.devcontainer/`
+opens the clone in a container with node, git, `gh` and `claude` at the versions CI tests
+against. [Docker](docs/deployment.md#docker) in the deployment guide covers that image, and
+running an Igor in it.
 
 Every command below assumes `igor` is on your path, and that you are running it inside the
 lore repository it works from. Igor finds its configuration by walking up from the working
@@ -122,21 +133,22 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    igor init
    ```
 
-   It writes four files at the root of the repository you are standing in: `igor.config.yaml`
+   It writes five files into the repository you are standing in: `igor.config.yaml`
    with `destination: .`; `roles/org.yaml`, the action space every role inherits and the one
-   file nobody should be writing from nothing; a `roles/maintenance.yaml` stub; and
-   `.github/workflows/reconcile-on-merge.yml`. A file already there is named and left exactly
-   as it is while the rest are still written, so running it again after adding a role is safe
-   and adds only what is missing.
+   file nobody should be writing from nothing; a `roles/maintenance.yaml` stub; and two workflows,
+   `.github/workflows/reconcile-on-merge.yml` and `.github/workflows/seat-notice.yml`, which tells
+   a seat's owner about a pull request that changes their seat file. A file already there is named
+   and left exactly as it is while the rest are still written, so running it again after adding a
+   role is safe and adds only what is missing.
 
-   Then fill in what only you know, which it names on the way out: `reviewers`, `experts` and
-   a seat in `igor.config.yaml`, and `sources` in the role. Commit the lot — who reviews, who
-   counts as an expert and whose subscription pays are shared decisions, and uncommitted they
-   drift between whoever runs the tool until an entry scores differently depending on whose
-   machine computed it. Nothing in the file is secret: `token_env` names a variable rather
-   than holding a token.
+   Then fill in what only you know, which it names on the way out: `reviewers` and `experts` in
+   `igor.config.yaml`, a seat file under `seats/`, and `sources` in `roles/maintenance.yaml`. Commit
+   the lot — who reviews, who counts as an expert and whose subscription pays are shared decisions,
+   and uncommitted they drift between whoever runs the tool until an entry scores differently
+   depending on whose machine computed it. None of these files holds a secret: in the seat file,
+   `token_env` names a variable rather than holding a token.
 
-   **The workflow is what makes promotion not depend on remembering.** Without it, promotion
+   **`reconcile-on-merge.yml` makes promotion not depend on remembering.** Without it, promotion
    waits for someone with Igor installed to run `reconcile`, so a teammate can merge lore that
    then silently never fires. The job runs the same `reconcile` you would run locally, so it
    promotes what merged and records what a reviewer deleted — run `reconcile` yourself on a
@@ -183,57 +195,54 @@ repository.
    [Giving an Igor its GitHub App](docs/deployment.md#giving-an-igor-its-github-app) has the
    steps. An Igor that cannot act as its App refuses to start and names what is missing.
 
-2. **Declare a seat and set its token.** A seat is a Claude subscription — trying this out,
-   it is yours. In `igor.config.yaml`:
+2. **Declare a seat and set its token.** A seat is a Claude subscription. Trying this out, it is
+   yours. Add `seats/me.yaml` to the lore repository:
 
-   ```yaml igor:config
-   budget:
-     seats:
-       - id: me
-         owner: yourhandle
-         reserve: 0.5
-         token_command: security find-generic-password -a "$USER" -s igor-seat-me -w
+   ```yaml igor:seat
+   owner: yourhandle
+   reserve: 0.5
+   roles: [maintenance]
+   token_env: IGOR_SEAT_ME
    ```
 
-   Then `seat: me` on the role. Once any seat is declared every role must name one, and a role
-   that does not fails at load rather than defaulting to a seat nobody chose for it. `reserve:
-   0.5` keeps half your window for you. [Budgets](#budgets) covers which seats each role may use, and shares.
+   `roles` lists the roles the seat pays for, and every role needs a seat that lists it. `reserve:
+   0.5` holds back half of whatever is left of each window for you, and [Budgets](#budgets) says
+   how. `token_env` names the variable that holds the token, so the file is safe to commit. The name is
+   always `IGOR_SEAT_` plus the seat's id, the filename without `.yaml`, in capitals with `_` for each
+   hyphen.
 
-   A seat names *where* its token is, never the token itself, which is why the config stays
-   safe to commit. `token_command` runs something and takes its stdout, `token_env` names a
-   variable, `token_file` a path — never more than one. Igor reads whichever it names at the
-   moment it runs and keeps nothing, so being signed in to `claude` yourself is not enough on
-   its own.
+   Being signed in to `claude` is not enough, since Igor spends only tokens it is given. Create one
+   and keep it in your keychain:
 
    ```sh
    claude setup-token                                            # approve in the browser
    security add-generic-password -a "$USER" -s igor-seat-me -w   # prompts twice, echoes neither
    ```
 
-   That is the whole setup: the config above reads that entry when it needs it. `secret-tool`,
-   `pass` and `op read` substitute for `security` where there is no macOS keychain.
+   Then have a shell function put it in the environment of each `igor` process. `igor serve` reads
+   the seat's variable. `igor run` reads no seat file, and uses the token in `IGOR_RUN_TOKEN`. Here
+   both are the same token, so both spend your one subscription:
 
-   `token_env` is the alternative, and on a laptop it costs a shell function to put the value
-   somewhere igor can see — which is why `token_command` is the one to reach for here. Under a
-   service `token_env` earns its place, because the unit supplies the variable. Exporting the
-   token from a profile is the obvious thing and the wrong one either way: it puts a year-long
-   credential in the environment of every process you start, a package manager's install
-   scripts included. [Keeping the token out of your
-   shells](docs/deployment.md#keeping-the-token-out-of-your-shells) has that comparison and the
-   fallback for a machine with no secret store at all.
+   ```sh
+   igor() {
+     local token
+     token="$(security find-generic-password -a "$USER" -s igor-seat-me -w)"
+     IGOR_SEAT_ME="$token" IGOR_RUN_TOKEN="$token" command igor "$@"
+   }
+   ```
 
-   **Do not set `CLAUDE_CODE_OAUTH_TOKEN` yourself.** That is the variable `claude` reads, so
-   it authenticates everything igor spawns rather than the one seat you meant — including
-   `igor observe`, which has to use your own login precisely because a seat token cannot report
-   a window. Name the token in the config and let igor decide what sees it.
+   `secret-tool`, `pass` and `op read` substitute for `security` where there is no macOS keychain.
+   Exporting the token from a profile is the obvious thing and the wrong one: it puts a year-long
+   credential in the environment of every process you start, a package manager's install scripts
+   included.
 
-   A token placed in a service's environment stays there for the unit's whole lifetime, so
-   `igor serve` under launchd or systemd wants more than a laptop does: an `EnvironmentFile=`
-   supplying `token_env`, or — better, where systemd is available — `token_file` naming what
-   `LoadCredential=` decrypts, which never touches an environment at all.
-   [`deployment.md`](docs/deployment.md#adding-a-seat-somebody-has-given-you) has that, the
-   naming convention for several seats, and why not `~/.zshrc` directly. Where the
-   subscription is somebody else's, [`docs/seats.md`](docs/seats.md) is the page to send them.
+   **Do not set `CLAUDE_CODE_OAUTH_TOKEN` yourself.** `claude` reads that variable, so a `claude`
+   that inherits it could spend that token instead of the seat's.
+
+   On a server the variable goes in the service's environment file:
+   [Declaring a seat by hand](docs/deployment.md#declaring-a-seat-by-hand). Somebody else lends you
+   their subscription with `igor seat add`, and [`docs/seats.md`](docs/seats.md) is the page to send
+   them.
 
 3. **Check it.**
 
@@ -242,6 +251,9 @@ repository.
    igor budget                # every seat, and what state each one is in
    igor run <role> --plan     # what it would claim, claiming nothing
    ```
+
+   `igor run` needs `IGOR_RUN_TOKEN` set to a token from `claude setup-token`, which the function
+   above does. It reads no seat file, so the `reserve` in one does not limit it.
 
    That run claims nothing, posts nothing, and writes nothing: the discovery watermark stays
    where it was, so looking at the backlog does not consume it. It is not free: triage is a
@@ -314,9 +326,10 @@ rejection is undone the same way it was made, by removing a file in a pull reque
 
 A role is a YAML file under `roles/` in your lore repository, and the filename is its name.
 It declares `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`, `commands`,
-`budget_share` and `reviewers`. Roles compose, and a role may narrow what it
-inherits but never widen it — `igor role explain <name>` prints the effective merge with the
-level each value came from.
+`budget_share`, `reserve` (see
+[the reserve as a line](#the-reserve-as-a-line-that-moves-toward-the-reset)) and `reviewers`.
+Roles compose, and a role may narrow what it inherits but never widen it — `igor role explain
+<name>` prints the effective merge with the level each value came from.
 
 `roles/org.yaml` is the base every other role inherits without saying so, and it is where the
 action space is decided for the whole team. `igor init` writes it with the git entries filled
@@ -345,7 +358,6 @@ A role beside it names where to look and narrows the rest:
 
 ```yaml igor:role
 # roles/frontend.yaml
-seat: pool:engineering
 sources:
   - tracker: github
     repo: org/web
@@ -397,77 +409,156 @@ fixtures in — is what would make that refusal worth building.
 
 ## Budgets
 
-An Igor spends a Claude subscription seat. Where that seat's own token yields a reading it is
-asked how much is left, whenever the answer matters. Where it does not — a `claude setup-token`
-credential resolves no subscription, so the provider reports no windows against it — the seat is
-bounded instead by observations recorded of it and spend recorded against it. Either way there
-is nothing to submit, nothing to keep up to date, and no way to read one seat and charge
-another.
+An Igor spends a Claude subscription seat. Where that seat's own token yields a `/usage` reading
+it is asked how full each window is, whenever the answer matters. Where it does not — `/usage`
+reports no windows to a `claude setup-token` credential — the provider still reports them
+in the output stream of every worker run spent with the seat, and Igor records that reading. A seat
+nothing has run on yet is read by one minimal call on the server that runs the Igors, with the
+seat's own token. Either way there is nothing to submit, nothing to keep up to date, and no way
+to read one seat and charge another.
+
+`igor budget` prints a row for each window of each seat, then the roles listed in each seat's file
+(see [Configuring seats](#configuring-seats)). A window's *line* is how full the seat
+may be before Igors start no new work on it, and every percentage is in points of the window:
 
 ```
 $ igor budget
 seat             window        used  reserve  headroom  resets
-fleet-1          session        17%       0%       83%  Sep 13 at 8pm (America/Los_Angeles)  read live
-fleet-1          week           12%       0%       88%  Sep 18 at 4pm (America/Los_Angeles)  read live
-                 wk:Fable        0%
-adam             session      $1.20      50%     $8.80  2026-09-19T09:19:00.000Z  within its bound — $8.80 left of $10.00; $20.00 capacity observed, from 6% used at 2026-09-19T04:28:55.803Z (usage)
-adam             week             —      50%         —  2026-09-25T22:59:00.000Z  no capacity figure — the week has never been observed, and none is declared. Passed over while a 50% reserve stands against it: run `igor observe adam` on the owner's machine, or declare a capacity_estimate
-                 !  seat "adam" carries no subscription, so no window is reported against it. The rows above are derived, not read.
-
-pool engineering: fleet-1 has 83% of the session left
+adam             session         6%      50%       69%  2026-09-19T09:19:00.000Z  within its line — 6% used at 2026-09-19T04:28:55.803Z (rate-limit event), 69% below its line of 75%; Igors have spent $0.00 in the current session
+adam             week           55%      50%        0%  2026-09-25T22:59:00.000Z  holding back — 55% used at 2026-09-19T04:28:55.803Z (rate-limit event), at or past its line of 52.3313%; the line passes it around 2026-09-19T15:47:00.000Z; Igors have spent $0.00 in the current week
+fleet-1          session        17%       0%       83%  2026-09-19T08:00:00.000Z  within its line — 17% used at 2026-09-19T06:41:12.000Z (rate-limit event), 83% below its line of 100%; Igors have spent $0.00 in the current session
+fleet-1          week           12%       0%       88%  2026-09-24T16:00:00.000Z  within its line — 12% used at 2026-09-19T06:41:12.000Z (rate-limit event), 88% below its line of 100%; Igors have spent $0.00 in the current week
+seat             roles its file lists
+adam             generalist
+fleet-1          frontend, generalist
 ```
 
-- **used** — how much of that window is gone. A seat the provider reports windows for is read
-  live, in percent; a seat it does not is measured in dollars of Igor spend instead.
-- **reserve** — the share of a seat Igors will not touch, so you never sit down to find your
-  capacity spent. Dedicated seats reserve nothing.
-- **headroom** — what is left after the reserve. A seat is usable only when **both** windows
-  have some: the session limit bites first, the weekly one bites longest.
-- **wk:** rows — per-model weekly limits. Igor does not enforce these, and shows them so that a
-  fleet concentrated on one model does not exhaust a limit nothing reported.
-- **the tail of each row** — what state that window is in, and what the figure rests on. A
-  credential that cannot be read, a window nobody has observed, a window observed and still
-  unbounded, a bound with room in it, a bound reached, and a window the provider refused are
-  six different things, fixed by different people: one is a token, one is `igor observe` on the
-  owner's machine, one is a declared `capacity_estimate`, and one is waiting. A derived figure carries
-  the observation it came from and when that observation was taken, because headroom derived
-  from a limit error an hour ago and headroom derived from a month-old reading are not the same
-  claim.
+Each window's row ends with a note. `rate-limit event` names the reading's source: the provider's report in
+a worker run's output stream. The note states the window's line as it stands now. The line is
+100% less the reserve's share of the time left, so adam's session, with half of its five hours
+left and a reserve of 50%, has a line of 75%. *The line passes it* gives the hour the rising line
+passes the 55% reading, and from then Igors start work on that seat again. The readings count
+every use of the seat. This example was printed from a log of readings with an empty spend
+record, so each note says Igors have spent $0.00.
+
+- **used** — the seat's most recent reading of that window, everything its owner uses included.
+  A seat whose token `/usage` answers with windows is read live; any other seat shows the last
+  reading a worker run or the server's probe reported, which stands until a newer one or
+  the window's reset.
+- **reserve** — what Igors leave for the seat's owner, so you never sit down to find your
+  capacity spent: a share of the window still to come
+  ([below](#the-reserve-as-a-line-that-moves-toward-the-reset)). A seat that declares none
+  reserves nothing.
+- **headroom** — the gap between the reading and the window's line. The line is how full the seat
+  may be before an Igor starts no new work on it. It rises to 100% at the reset, and the note at
+  the end of the row gives its percentage. A seat is usable only when **both**
+  windows have some: the session limit bites first, the weekly one bites longest. A seat on an
+  account with no five-hour limit has no session window, and only its week counts.
+- **wk:** rows — extra rows, one for each model that has a weekly limit of its own, shown for a seat
+  read live. They are for
+  information only, and Igor does not enforce them: they show a fleet that runs mostly on one model
+  how close it is to that model's limit.
+- **rows with no seat name** — a role may declare a reserve larger than the seat's own. Each such
+  role that draws on the seat gets a row under the window, showing the same reading against that
+  role's line, and the row's note starts with the role's name. Roles that declare the same
+  reserve share one row, whose note names each of them.
+- **the tail of each row** — what state that window is in, and what the reading rests on. A
+  credential that cannot be read wants its token fixed. A window nothing has read wants a reading,
+  which the next worker run or the server's probe takes. A window the provider refused wants its
+  reset. A window below its line, or a seat holding back at it, needs nothing from you. The server
+  probes a refused seat, and one holding back, at most once an hour, in case the provider reset
+  its usage early. It makes no probe while the seat is spending extra usage, the paid use past the
+  subscription's limit, because the probe could cost money. A probe that brings back
+  neither a reading nor a refusal has told Igor nothing, so the server waits five hours before
+  probing that seat again and does not repeat the call each hour. A reading that was recorded, as
+  opposed to read live, carries its source and when it was taken, because a reading from an hour ago and one
+  from a day ago are not the same claim. A capacity in dollars, where one has been derived, is
+  shown there as information and decides nothing.
+
+### The reserve as a line that moves toward the reset
+
+**At any moment, an Igor leaves `reserve` × the part of the window still to come.** It starts new
+work on a seat only while the provider's reading of that seat, everything its owner uses included,
+is below `1 − reserve × remaining`, in both windows. At `0.5` that leaves half the window just after
+a reset, a quarter halfway through, and nothing at the reset itself, when anything unused is lost
+anyway:
+
+| reserve | just after a reset | a day into a week | halfway | 10% left | at the reset |
+|---|---|---|---|---|---|
+| 0 | 100% | 100% | 100% | 100% | 100% |
+| 0.3 | 70% | 74% | 85% | 97% | 100% |
+| 0.5 | 50% | 57% | 75% | 95% | 100% |
+| 1 | 0% | 14% | 50% | 90% | 100% |
+
+It needs no figure for what the owner has used and no figure in dollars for the window. An owner who
+uses less leaves the Igor more, and one who uses more leaves it less. It assumes the owner's use is
+spread across the window, since the reserve is a share of the time still to come; an owner who finds
+the Igor takes too much, or who uses the seat late in the window, raises the reserve. The readings
+come from the provider in each run's output: one with the run's first call and, as far as one
+measured run shows, another each time the seat's usage rises by a whole percent. An item already
+running when the seat reaches the line finishes, so each worker can pass the line by about one run. A
+seat with a reserve that nothing has read is not drawn on until the server reads it, and `igor
+budget` says that is why it is idle. No capacity figure in dollars decides anything. A role's
+`budget_share` is a ceiling on the role's part of the reading. That part is the reading multiplied
+by the role's share of the cost Igor recorded for its own runs on the seat in that window, so
+recorded dollars count only as a ratio. The owner's use has no recorded cost, and is spread over
+the roles in the same proportion.
+
+**On a seat that only Igors use, a reserve is pacing.** It holds capacity back for work that arrives later in
+the window, and at `1` Igors spend the window no faster than an even pace. A seat with no `reserve` has `0`, which lets Igors fill the
+whole window, because spending early is not waste when the work is there.
+
+**A role may hold back more than its seat, never less.** A role's own `reserve` applies to every
+seat it draws on, and the larger of the seat's and the role's governs. With `frontend` at `0.3` and
+`generalist` at none on the same seat, `frontend` stops at its line and `generalist` takes what is
+left above it. A child role may raise the reserve it inherits, never lower it. That is a priority,
+not a guaranteed share: a `generalist` that always has work can crowd `frontend` out for most of a
+window, and the remedies are a seat only `frontend` may use, or more seats.
 
 ### Configuring seats
 
-```yaml igor:config
-budget:
-  seats:
-    - {id: fleet-1, dedicated: true, token_env: IGOR_SEAT_FLEET_1}
-    - {id: adam, owner: adam@example.com, reserve: 0.5, token_env: IGOR_SEAT_ADAM}
-  pools:
-    - {id: engineering, seats: [fleet-1, adam]}
+Each seat is one file under `seats/` in the lore repository, and the filename is the seat's id. A
+seat bought for the team, `seats/fleet-1.yaml`:
+
+```yaml igor:seat
+roles: [frontend, generalist]
+token_env: IGOR_SEAT_FLEET_1
 ```
 
-A seat is a Claude subscription, not an Igor: several Igors may use one, and one may use
-several. `token_env` names the environment variable holding that seat's token —
-the name, never the value, so the config is safe to commit. `token_file` (a path) and
-`token_command` (something to run and take stdout) name a token the same indirect way; a seat
-may set exactly one of the three. Obtaining a token and installing it is
-[`docs/deployment.md`](docs/deployment.md#adding-a-seat-somebody-has-given-you), and
+A person's own seat, lent with `igor seat add`, `seats/bob.yaml`:
+
+```yaml igor:seat
+owner: bob
+reserve: 0.5
+roles: [generalist]
+encrypted_token: YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB...
+```
+
+A seat is a Claude subscription, not an Igor: several Igors may use one, and one may use several.
+`owner` is the GitHub login of whoever lent it, and is left out where nobody did. `roles` lists the
+roles that may draw on it. A file names its token in exactly one of two ways.
+`encrypted_token` holds a lent token, encrypted so that only the server can read it. This release's
+`igor serve` leaves such a seat unused, because its workers could read the server's key
+([#175](https://github.com/adamstallard/igor/issues/175)). `token_env`
+names the variable in the server's environment that holds a token the operator keeps, and must be
+`IGOR_SEAT_` plus the seat's id in capitals, with `_` for each hyphen. Igor never uses a stored Claude login.
+[`docs/deployment.md`](docs/deployment.md#declaring-a-seat-by-hand) says how to set both up, and
 [`docs/seats.md`](docs/seats.md) is the page to send whoever's subscription it is.
 
-A role's `seat` names either a single seat, for an Igor that must use only that one, or an
-ordered group of seats from `pools:`, for one that may use any of them. Either may be written
-`pool:engineering`; the prefix reads better and is not what decides which is looked up. (#148
-replaces `pools:` with a file per seat that names the roles it serves.) Where seats are
-declared, every role must name one — by omission or by typo, an Igor would otherwise spend
-from the first group declared, which nobody chose for it and which may be a person's. Both
-fail at load. Declare no seats at all and budget is not enforced, and roles need not name one.
+**Every role needs a seat.** One that no seat file lists is refused at load, except by `igor run`. A role that must use
+one seat alone says `seat: <id>` in its own file under `roles/`, and that seat's file must list the
+role.
 
-**Order within a group decides which seat is used.** An Igor takes the first seat with
-headroom, so listing dedicated seats first means personal capacity is only ever used once the
-dedicated seats are spent.
+**An Igor takes the seat with the most headroom** of those it can use now, going by whichever of a
+seat's windows has less. A reserve lowers a seat's
+line and so its headroom, so between two equally used seats the one with the smaller reserve is
+spent first. A tie goes to the seat whose week resets sooner.
 
 A role's `budget_share` is a **ceiling**, not a reservation: several roles may declare the same
 one, an idle role holds nothing back, and adding an Igor requires editing no other role. Each
 seat's reserve is enforced separately, so no ceiling however generous reaches a person's floor.
+A role's own `reserve` is the other way to rank roles on a shared seat, as the line
+[above](#the-reserve-as-a-line-that-moves-toward-the-reset) describes.
 
 ## What it costs, and what the numbers actually were
 

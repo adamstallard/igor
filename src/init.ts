@@ -15,6 +15,9 @@ export class InitError extends Error {}
 /** The destination's single on-push job, named for what it runs. */
 export const WORKFLOW_FILE = 'reconcile-on-merge.yml'
 
+/** The workflow that mentions a seat's owner on a pull request that changes their seat file. */
+export const SEAT_NOTICE_FILE = 'seat-notice.yml'
+
 /** The org-level base every role inherits, shipped so the action space is not guessed at. */
 export const ORG_TEMPLATE = 'org.yaml'
 
@@ -22,11 +25,11 @@ export const ORG_TEMPLATE = 'org.yaml'
 export const STUB_ROLE = 'maintenance'
 
 /**
- * What `init` writes, each nameable so that one can be replaced by itself. Only the workflow
- * goes stale — Igor owns it and it changes when Igor does — but a name per file is what keeps
+ * What `init` writes, each nameable so that one can be replaced by itself. Only the workflows
+ * go stale — Igor owns them and they change when Igor does — but a name per file is what keeps
  * `--force` from meaning "all of them".
  */
-export const INIT_TARGETS = ['config', 'org-role', 'role-stub', 'workflow'] as const
+export const INIT_TARGETS = ['config', 'org-role', 'role-stub', 'workflow', 'seat-notice'] as const
 export type InitTarget = (typeof INIT_TARGETS)[number]
 
 export interface InitOutcome {
@@ -55,9 +58,9 @@ const ROLE_STUB = `# One Igor: where it looks for work, and how it narrows what 
 #     repo: <owner>/<repo>
 #     query: "is:issue is:open label:ai"
 
-# Which declared seat pays for the reasoning. Required once budget.seats is declared in
-# ${DEFAULT_CONFIG_FILENAME}; until then this Igor runs unmetered.
-# seat: <seat id, or pool:<pool id>>
+# The seats whose files under seats/ list this role pay for its reasoning. To draw on
+# one of them alone, name it here.
+# seat: <seat id>
 
 # Narrow what ${ORG_ROLE}.yaml grants. A role may drop an action or a command it inherits
 # and may never add one, and a lane it declares is AND-ed with the one above.
@@ -134,15 +137,14 @@ function repositoryRoot(from: string): string {
 }
 
 /**
- * Blocks the example fills in with values, which a repository being set up must not inherit from
- * it. A name nobody chose is worse than a blank somebody has to fill: `reviewers` and `experts`
- * would load as though the team had picked them, and a declared seat makes every role that names
- * none refuse to load — so what arrives is a config that fails on a name the operator never typed.
+ * Blocks igor.config.example.yaml fills in with values, which a repository being set up must not
+ * inherit from it. A name nobody chose is worse than a blank somebody has to fill: `reviewers` and `experts`
+ * would load as though the team had picked them.
  */
-const UNCHOSEN = ['reviewers', 'experts', 'budget'] as const
+const UNCHOSEN = ['reviewers', 'experts'] as const
 
 /** What replaces a block's values, so the shape is there and the value is plainly missing. */
-const PLACEHOLDERS: Partial<Record<(typeof UNCHOSEN)[number], string[]>> = {
+const PLACEHOLDERS: Record<(typeof UNCHOSEN)[number], string[]> = {
   reviewers: ['  - <a github login>'],
   experts: ['  - <a github login>'],
 }
@@ -168,22 +170,14 @@ export function scaffoldConfig(example: string): string {
     }
     found.push(key)
 
-    // The block is the key line and everything indented under it. A blank line inside it is
-    // part of it; the blank lines that trail it belong to the file, which is why they are given
-    // back rather than commented.
-    const block: string[] = [lines[i] as string]
+    // The block is the key line and everything indented under it, blank lines inside it included.
+    // The blank lines that trail it belong to the file, and stay.
     let end = i + 1
-    for (; end < lines.length && (lines[end] === '' || /^\s/.test(lines[end] as string)); end++) {
-      block.push(lines[end] as string)
-    }
-    while (block.length > 1 && block[block.length - 1] === '') {
-      block.pop()
-      end--
-    }
+    while (end < lines.length && (lines[end] === '' || /^\s/.test(lines[end] as string))) end++
+    while (lines[end - 1] === '') end--
 
     const placeholder = PLACEHOLDERS[key as (typeof UNCHOSEN)[number]]
-    const body = placeholder === undefined ? block : [`${key}:`, ...placeholder]
-    out.push(...body.map((line) => (line === '' ? '#' : `# ${line}`)))
+    out.push(...[`${key}:`, ...placeholder].map((line) => `# ${line}`))
     i = end - 1
   }
 
@@ -221,6 +215,7 @@ function plan(root: string): Writeable[] {
   const orgRole = join(root, ROLES_DIR, `${ORG_ROLE}.yaml`)
   const stub = join(root, ROLES_DIR, `${STUB_ROLE}.yaml`)
   const workflow = join(root, '.github', 'workflows', WORKFLOW_FILE)
+  const seatNotice = join(root, '.github', 'workflows', SEAT_NOTICE_FILE)
   return [
     {
       target: 'config',
@@ -233,6 +228,7 @@ function plan(root: string): Writeable[] {
     { target: 'org-role', path: orgRole, write: copy(shipped(ORG_TEMPLATE), orgRole) },
     { target: 'role-stub', path: stub, write: put(() => ROLE_STUB, stub) },
     { target: 'workflow', path: workflow, write: copy(shipped(WORKFLOW_FILE), workflow) },
+    { target: 'seat-notice', path: seatNotice, write: copy(shipped(SEAT_NOTICE_FILE), seatNotice) },
   ]
 }
 
@@ -244,7 +240,7 @@ function forced(force: readonly string[] | boolean | undefined): InitTarget[] {
     throw new InitError(
       `--force overwrites the targets you name, and names none.\n` +
         `Name one or more of: ${INIT_TARGETS.join(', ')}.\n` +
-        `Overwriting all four at once is starting over, which is a deletion and a plain run; ` +
+        `Overwriting all of them at once is starting over, which is a deletion and a plain run; ` +
         `filling in what is missing is what a plain run already does.`,
     )
   }
@@ -270,9 +266,9 @@ export function initialize(
   from: string,
   opts: { force?: readonly string[] | boolean; config?: string } = {},
 ): InitResult {
-  // Every other command takes `--config` to work a store it is not standing in. init has none to
-  // read — it writes one, at the root of the repository it is in — so the flag cannot be
-  // honoured, and ignoring it puts four files somewhere the caller did not name. An ambient
+  // Every other command takes `--config` to work a store it is not standing in. init reads no
+  // config — it writes one, at the root of the repository it is in — so the flag cannot be
+  // honoured, and ignoring it puts files somewhere the caller did not name. An ambient
   // IGOR_CONFIG is left alone: it is the environment, not an instruction about this run.
   if (opts.config !== undefined) {
     throw new InitError(
@@ -322,20 +318,24 @@ export function renderInit(result: InitResult): string {
   )
   const config = join(result.root, DEFAULT_CONFIG_FILENAME)
   const stub = join(result.root, ROLES_DIR, `${STUB_ROLE}.yaml`)
+  const seats = join(result.root, 'seats')
 
   lines.push(
     '',
-    'Four values are nobody\'s to guess but yours, and this is not a runnable Igor until',
-    'each of them is filled in:',
+    'These values are nobody\'s to guess but yours, and this is not a runnable Igor until',
+    'reviewers, experts, a seat file and sources are filled in. The last two are for lent seats only:',
     `  reviewers, experts   ${config}`,
     '                       who may approve an entry, and whose provenance outweighs a drive-by',
-    `  budget.seats         ${config}`,
-    '                       the seat that pays for the reasoning, and where its token is read',
-    '                       from — token_env, token_file or token_command, exactly one',
+    `  seats/<id>.yaml      ${seats}`,
+    '                       the seat that pays for the reasoning: the roles it serves, its reserve, and',
+    '                       its token, as token_env or encrypted_token',
     `  sources              ${stub}`,
     '                       the tracker query this Igor looks for work with',
-    `  seat                 ${stub}`,
-    '                       which declared seat this Igor spends, once seats are declared',
+    `  seats/recipient.txt  ${seats}`,
+    '                       the public key that encrypts a lent seat\'s token, once somebody',
+    '                       lends one',
+    `  seatKey              ${config}`,
+    '                       where the server keeps the private key that decrypts lent seats\' tokens',
     '',
     'Two steps are not files, and init does not touch repository settings:',
     '  - Branch protection on the default branch: require a pull request before merging, and',

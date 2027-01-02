@@ -1,22 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
-import type { Config } from '../src/config.js'
 import type { ExecutionResult } from '../src/execute.js'
 import type { Role } from '../src/role.js'
 import type { SeatUsage, SpendRecord } from '../src/budget.js'
-import { CONDITION_DEFAULTS } from '../src/conditions.js'
+import { CONDITION_DEFAULTS, cureFor } from '../src/conditions.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /** The execution log, in memory: appends land here, stamped as `appendRecord` stamps them. */
-const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], delayMs: 0, writable: true }))
+const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], delayMs: 0, writable: true, offsetMs: 0 }))
 vi.mock('../src/state.js', async (actual) => ({
   ...(await actual<typeof import('../src/state.js')>()),
   appendRecord: async (_repo: string, path: string, record: Record<string, unknown>) => {
     if (!log.writable) throw new Error('no state branch')
     if (log.delayMs > 0) await new Promise((r) => setTimeout(r, log.delayMs))
-    if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), ...record })
+    if (path === 'executions.ndjson') log.rows.push({ at: new Date().toISOString(), id: `row-${log.rows.length}`, ...record })
   },
   writeState: async () => true,
+  clockOffset: async () => log.offsetMs,
   readLog: async (_destination: string, path: string) =>
     path === 'executions.ndjson' ? log.rows.map((r) => JSON.stringify(r)).join('\n') : '',
 }))
@@ -34,24 +35,20 @@ vi.mock('../src/budget.js', async (actual) => ({
 }))
 
 const { wire } = await import('../src/wiring.js')
-const { credentialFingerprint, fingerprintToken } = await import('../src/budget.js')
+const { fingerprintToken, localBudget } = await import('../src/budget.js')
 
-const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
-const B = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-b' })!
+const A = fingerprintToken('token-a')
+const B = fingerprintToken('token-b')
 
-const config = {
-  destination: '/nowhere',
-  experts: [],
-  budget: { seats: [{ id: 'fleet', reserve: 0, tokenEnv: 'T' }], pools: [{ id: 'eng', seats: ['fleet'] }] },
-  conditions: CONDITION_DEFAULTS,
-} as unknown as Config
-const role = { name: 'web', seat: 'pool:eng' } as unknown as Role
+const config = () => seatedConfig([{ id: 'fleet', reserve: 0, roles: ['web'] }])
+const role = { name: 'web' } as unknown as Role
 const quiet = { say: () => {}, warn: () => {} }
-const wiring = () => wire(config, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
+const wiring = () => wire(config(), role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
 
 /** A row as old as `minutes`, stamped from the real clock, since the gate reads the real clock. */
 const row = (minutes: number, over: Partial<SpendRecord>): Record<string, unknown> => ({
   at: new Date(Date.now() - minutes * 60_000).toISOString(),
+  id: `fixture-${minutes}`,
   ...over,
 })
 const refusedOn = (fingerprint: string) => [3, 2, 1].map((m) =>
@@ -63,6 +60,7 @@ beforeEach(() => {
   log.rows.length = 0
   log.delayMs = 0
   log.writable = true
+  log.offsetMs = 0
   seats.fingerprint = A
 })
 
@@ -71,7 +69,7 @@ describe("the gate resolves each seat's credential before it declines the seat",
     log.rows.push(...refusedOn(A))
     const gate = await (await wiring()).gate()
     expect(gate.exhausted()).toBe(true)
-    expect(gate.blocked).toBe('rejected')
+    expect(gate.condition?.key).toBe('seat:fleet:credential')
   })
 
   it('chooses a seat stopped on token A once token B resolves, with no probe taken', async () => {
@@ -84,7 +82,50 @@ describe("the gate resolves each seat's credential before it declines the seat",
   })
 })
 
+describe('a seat refused past its cooldown, whose file cannot be used', () => {
+  // Neither waiting for another item nor setting the clock right frees such a seat.
+  it.each([['item in work when it opened', 0], ["machine whose clock is an hour off", 3_600_000]])('is held by its file, whatever the %s', async (_, offsetMs) => {
+    const warned: string[] = []
+    const w = await wire(config(), role, 'o/state', { say: () => {}, warn: (line) => warned.push(line) }, { root: tempDir('igor-condition-wiring-') })
+    log.rows.push(...[90, 80, 70].map((m) => row(m, { role: 'web', seat: 'fleet', item: 'github:o/r#1', cures: ['seat:fleet:credential'], tokenFingerprint: A })))
+    log.rows.push(row(1, { kind: 'check', key: 'seat:fleet:file', role: 'web', met: true, report: 'seats/fleet.yaml is malformed.' }))
+    log.offsetMs = offsetMs
+    const gate = await w.gate('github:o/r#1')
+    expect(gate.reason).toContain("no item can probe it until Igor can use the seat's file")
+    expect(gate.reason).not.toMatch(/in work when it opened|clock/)
+    expect(gate.notThisItem).toBeUndefined()
+    await w.stopped()
+    expect(warned).toEqual([])
+  })
+})
+
+describe('a seat refused past its cooldown, on a machine whose clock is off', () => {
+  // @scenario stuck-conditions: A clock that is off keeps out a seat whose cooldown has passed
+  it('is kept out, and the reason names the clock', async () => {
+    log.rows.push(...[90, 80, 70].map((m) => row(m, { role: 'web', seat: 'fleet', item: 'github:o/r#1', cures: ['seat:fleet:credential'], tokenFingerprint: A })))
+    expect((await (await wiring()).gate()).seat).toBe('fleet')
+    log.offsetMs = 3_600_000
+    const gate = await (await wiring()).gate()
+    expect(gate.seat).toBeUndefined()
+    expect(gate.condition?.key).toBe('seat:fleet:credential')
+    expect(gate.reason).toContain("this machine's clock is too far off to take its probe")
+  })
+})
+
+describe("a refused run token under `igor run`", () => {
+  it('is tested when its cooldown ends, since its seat is never probed', async () => {
+    const budget = localBudget({ IGOR_RUN_TOKEN: 'token-a' })
+    const id = budget.seats[0]!.id
+    log.rows.push(...[3, 2, 1].map((m) => row(m, { role: 'web', seat: id, cures: [`seat:${id}:credential`], tokenFingerprint: A })))
+    const gate = await (await wire({ ...config(), budget }, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })).gate()
+    expect(gate.reason).toContain('ne item is let through at')
+    expect(gate.reason).not.toContain('seat probe')
+  })
+})
+
 describe("a role's own condition", () => {
+  // @scenario stuck-conditions: A recurring condition stops the scope
+  // @scenario stuck-conditions: The stop names its cure
   it('stops the role before triage and at the gate, naming the key', async () => {
     log.rows.push(...commandsRefused([3, 2, 1]))
     const w = await wiring()
@@ -93,21 +134,7 @@ describe("a role's own condition", () => {
     expect(gate.exhausted()).toBe(true)
     expect(gate.condition?.key).toBe('role:web:commands')
     expect(gate.reason).toContain('`role:web:commands`')
-  })
-
-  it('admits one item as the probe once the cooldown passes, and no second while it runs', async () => {
-    log.rows.push(...commandsRefused([60, 50, 40]))
-    const w = await wiring()
-    const first = await w.gate()
-    expect(first.probes).toEqual(['role:web:commands'])
-
-    await w.probe(first.probes!, 'taken', 'github:o/r#1')
-    const second = await w.gate()
-    expect(second.exhausted()).toBe(true)
-    expect(second.condition?.state).toBe('probing')
-
-    await w.probe(first.probes!, 'void', 'github:o/r#1')
-    expect((await w.gate()).probes).toEqual(['role:web:commands'])
+    expect(gate.reason).toContain(cureFor('role:web:commands'))
   })
 
   it('reads the outcome of a run still being recorded before deciding the next item', async () => {

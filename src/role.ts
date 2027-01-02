@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import { poolFor, type OrgBudget } from './budget.js'
+import { seatsServing, type OrgBudget } from './budget.js'
 import { credentialProblem } from './app.js'
 import { keyCheck } from './keys.js'
 import { COUNTED_NOT_GRADED } from './conditions.js'
+import { printable } from './printable.js'
+import { unknownRoleLines } from './seat-file.js'
 import type { Config } from './config.js'
 
 export const ROLES_DIR = 'roles'
@@ -62,6 +64,10 @@ export interface Role {
   /** Commands the worker may run, as `--allowed-tools` patterns without the `Bash(…)`. */
   commands: string[]
   budgetShare?: number
+  /** The reserve this role's Igor leaves unspent on every seat it draws on, a fraction from 0
+   *  to 1 as a seat's `reserve` is. The gate draws the seat's line for this role with the larger
+   *  of this and the seat's own reserve. */
+  reserve?: number
   reviewers: string[]
   settleSeconds: number
   cooldownMinutes: number
@@ -95,6 +101,7 @@ const ROLE_KEYS = [
   'allow',
   'commands',
   'budget_share',
+  'reserve',
   'reviewers',
   'settle_seconds',
   'cooldown_minutes',
@@ -132,7 +139,7 @@ export function readRoleFile(dir: string, name: string): Record<string, unknown>
     const available = listRoles(dir)
     throw new RoleError(
       `no role "${name}" at ${file}` +
-        (available.length > 0 ? `\nRoles here: ${available.join(', ')}` : ''),
+        (available.length > 0 ? `\nRoles here: ${available.map(printable).join(', ')}` : ''),
     )
   }
   const raw = parseYaml(readFileSync(file, 'utf8')) as unknown
@@ -288,17 +295,20 @@ interface Capabilities {
   commands?: string[]
   lane: Lane
   budgetShare?: number
+  reserve?: number
   allowFrom: string[]
   commandsFrom: string[]
   laneFrom: string[]
   shareFrom: string[]
+  reserveFrom: string[]
 }
 
 /**
  * Resolves permissions and lane down the role's chain of bases. Each level may only narrow:
  * `allow` and `commands`, where a level sets them, replace what it inherits with a subset of it,
  * and are inherited unchanged where it does not; each level's lane is conjoined with the lane
- * above it; `budget_share` may only fall.
+ * above it; `budget_share` may only fall. `reserve` narrows by rising: a larger reserve lets the
+ * role spend less, so a level may raise it and may not lower it.
  */
 function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabilities {
   if (seen.includes(name)) {
@@ -316,6 +326,8 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
   const commandsFrom: string[] = []
   const laneFrom: string[] = []
   const shareFrom: string[] = []
+  let reserve: number | undefined
+  const reserveFrom: string[] = []
 
   for (const parent of inherited) {
     if (parent.allow !== undefined) {
@@ -331,6 +343,10 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     if (parent.budgetShare !== undefined) {
       budgetShare = parent.budgetShare
       shareFrom.push(...parent.shareFrom)
+    }
+    if (parent.reserve !== undefined) {
+      reserve = parent.reserve
+      reserveFrom.push(...parent.reserveFrom)
     }
   }
 
@@ -403,15 +419,33 @@ function capabilitiesOf(dir: string, name: string, seen: string[] = []): Capabil
     shareFrom.push(name)
   }
 
+  const ownReserve = raw['reserve']
+  if (ownReserve !== undefined) {
+    if (typeof ownReserve !== 'number' || !(ownReserve >= 0 && ownReserve <= 1)) {
+      throw new RoleError(`${name}.reserve must be a number from 0 to 1`)
+    }
+    if (reserve !== undefined && ownReserve < reserve) {
+      throw new RoleError(
+        `role "${name}" lowers reserve to ${ownReserve}, below the ${reserve} it inherits from ` +
+          `"${reserveFrom.join(', ')}"`,
+      )
+    }
+    reserve = ownReserve
+    reserveFrom.length = 0
+    reserveFrom.push(name)
+  }
+
   return {
     ...(allow === undefined ? {} : { allow }),
     ...(commands === undefined ? {} : { commands }),
     lane: lane ?? {},
     ...(budgetShare === undefined ? {} : { budgetShare }),
+    ...(reserve === undefined ? {} : { reserve }),
     allowFrom: [...new Set(allowFrom)],
     commandsFrom: [...new Set(commandsFrom)],
     laneFrom: [...new Set(laneFrom)],
     shareFrom: [...new Set(shareFrom)],
+    reserveFrom: [...new Set(reserveFrom)],
   }
 }
 
@@ -433,6 +467,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
   if (caps.commandsFrom.length) from['commands'] = caps.commandsFrom.join(', ')
   if (caps.laneFrom.length) from['lane'] = caps.laneFrom.join(', ')
   if (caps.shareFrom.length) from['budget_share'] = caps.shareFrom.join(', ')
+  if (caps.reserveFrom.length) from['reserve'] = caps.reserveFrom.join(', ')
 
   const instructions: string[] = []
   let sources: Source[] = []
@@ -502,6 +537,7 @@ export function resolveRole(dir: string, name: string): ResolvedRole {
       allow: effectiveAllow,
       commands: caps.commands ?? [],
       ...(budgetShare === undefined ? {} : { budgetShare }),
+      ...(caps.reserve === undefined ? {} : { reserve: caps.reserve }),
       reviewers,
       settleSeconds,
       cooldownMinutes,
@@ -521,37 +557,44 @@ export function rolesFrom(config: Config): string[] {
 }
 
 /**
- * Refuses a role whose seat nothing declares. An unresolvable name left to run time can only
- * be substituted, and the substitute charges a role written for its own seat to whatever pool
- * is declared first — possibly a person's.
+ * Refuses a role with no seat to spend. Such a role could make no model call, so its Igor would
+ * run and do nothing.
  *
- * No seats declared means budget is not enforced, the same condition `budgetGate` reads, so
- * there is no configuration where one of the two acts and the other does not.
+ * A malformed seat file refuses no role that it may be meant for: that role loads, and hands off
+ * naming the file's condition until somebody fixes it.
  */
-function checkSeat({ role, from }: ResolvedRole, budget: OrgBudget): void {
-  if (budget.seats.length === 0) return
-
-  const declared = [
-    `seats: ${budget.seats.map((s) => s.id).join(', ') || '(none)'}`,
-    `pools: ${budget.pools.map((p) => p.id).join(', ') || '(none)'}`,
-  ]
-
-  // Naming nothing reached the same place a typo did: the first pool declared, whatever that
-  // happens to be. Where budget is enforced at all, which seat a role spends from is not
-  // something to arrive at by omission.
-  if (role.seat === undefined) {
+function checkSeat({ role }: ResolvedRole, budget: OrgBudget): void {
+  // The one seat of `igor run` serves any role.
+  if (budget.local === true) return
+  const { seats, faults, unread } = seatsServing(budget, role)
+  const { seat } = role
+  const lent = (budget.unused ?? []).filter((s) => s.roles.includes(role.name) && (seat === undefined || s.id === seat))
+  if (seats.length + faults.length + unread.length > 0) return
+  // A misspelt name in a seat file can be why no seat serves the role.
+  const misspelt = [...budget.seats, ...(budget.unused ?? []), ...budget.faults]
+    .filter((s) => seat === undefined || s.id === seat)
+    .flatMap(unknownRoleLines)
+    .map((line) => ` ${line}`)
+    .join('')
+  if (seat !== undefined && lent.length === 0) {
+    const declared = [...budget.seats, ...(budget.unused ?? [])].map((s) => s.id).sort()
     throw new RoleError(
-      `role "${role.name}" names no seat, and one is required where seats are declared. ` +
-        `Set "seat:" on the role or on a level it inherits from. Declared ${declared.join('; ')}`,
+      declared.includes(seat)
+        ? `role "${role.name}" names seat "${seat}", and seats/${seat}.yaml does not list it. ` +
+            `The seat's holder lists the roles it serves in that file.${misspelt}`
+        : `role "${role.name}" names seat "${seat}", which has no seat file. Seats: ${declared.join(', ') || '(none)'}`,
     )
   }
-  if (poolFor(budget, role.seat) !== undefined) return
-
-  const level = from['seat']
+  if (lent.length > 0) {
+    throw new RoleError(
+      `role "${role.name}" is served by no seat this igor serve can use: its seats are lent, and this version of igor ` +
+        'serve has no worker users, so it decrypts no lent seat. Until you install a version that has them, declare a ' +
+        'seat by token_env: docs/deployment.md, "Declaring a seat by hand".',
+    )
+  }
   throw new RoleError(
-    `role "${role.name}" names seat "${role.seat}"` +
-      (level !== undefined && level !== role.name ? `, inherited from ${level}` : '') +
-      `, which is not declared. Declared ${declared.join('; ')}`,
+    `role "${role.name}" is served by no seat. A seat serves a role when its file under seats/ lists the role in ` +
+      `\`roles\`. With no lender, declare one from your own token: docs/deployment.md, "Declaring a seat by hand".${misspelt}`,
   )
 }
 
@@ -588,12 +631,29 @@ function checkClaimingTracker({ role }: ResolvedRole, dir: string): void {
     }
   }
   if (claimedOn.size > 1) {
-    const which = [...claimedOn].map(([tracker, roles]) => `${tracker} (${roles.join(', ')})`)
+    const which = [...claimedOn].map(([tracker, roles]) => `${tracker} (${roles.map(printable).join(', ')})`)
     throw new RoleError(
       `this organization's roles claim on more than one tracker: ${which.join('; ')}. An Igor ` +
         `cannot see a claim held on a tracker it does not read, so all of them claim on one`,
     )
   }
+}
+
+/**
+ * Every role an Igor can run as, for a report that covers them all: each role file that loads.
+ * A role no seat serves does not load, so the org base, which no seat may list, is never among them.
+ *
+ * A role file that does not load, for any reason, is left out without an error. The command
+ * that runs that role reports it, and a report about seats must still print.
+ */
+export function runnableRoles(config: Config): Role[] {
+  return listRoles(config.destination).flatMap((name) => {
+    try {
+      return [loadRole(config, name).role]
+    } catch {
+      return []
+    }
+  })
 }
 
 export function loadRole(config: Config, name: string): ResolvedRole {
@@ -611,13 +671,30 @@ export function loadRole(config: Config, name: string): ResolvedRole {
   return resolved
 }
 
+/** The seats a role draws on, each with the file that lists it. */
+function drawsOn(budget: OrgBudget, role: Role): string[] {
+  const { seats, faults, unread } = seatsServing(budget, role)
+  const lent = (budget.unused ?? []).filter((s) => s.roles.includes(role.name) && (role.seat === undefined || s.id === role.seat))
+  const lines = [
+    ...seats.map((s) => `${s.id}  [seats/${s.id}.yaml]`),
+    ...lent.map((s) => `${s.id}  [seats/${s.id}.yaml]  not used: it is lent, and this version of igor serve has no worker users`),
+    ...faults.map((f) => `${f.id ?? ''}  [${f.file}]  not used: the file is malformed`),
+    ...unread.map((f) => `?  [${f.file}]  the file is malformed, and may be meant for this role`),
+  ]
+  return (lines.length === 0 ? ['(none)'] : lines).map((line, n) => `${(n === 0 ? 'draws on:' : '').padEnd(15)}${line}`)
+}
+
 /**
  * Renders the effective role with the level each value came from — the point of `explain`.
  *
  * It also says which GitHub App the role acts as and whether `env` holds that App's
  * credentials, naming what is missing. It reads no key and mints no token.
  */
-export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv = process.env): string {
+export function explainRole(
+  { role, from }: ResolvedRole,
+  env: NodeJS.ProcessEnv = process.env,
+  budget: OrgBudget = { seats: [], faults: [] },
+): string {
   const at = (key: string) => (from[key] ? `  [${from[key]}]` : '  [default]')
   const problem = credentialProblem(role.name, env)
   const lines = [
@@ -626,10 +703,12 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
     '',
     `github app:    ${role.name}  [the role's name]`,
     `credentials:   ${problem === undefined ? 'in the environment' : problem}`,
-    `seat:          ${role.seat ?? '(none)'}${at('seat')}`,
+    `seat:          ${role.seat ?? '(any that lists the role)'}${at('seat')}`,
+    ...drawsOn(budget, role),
     `allow:         ${role.allow.join(', ') || '(none)'}${at('allow')}`,
     `commands:      ${role.commands.join(', ') || '(none)'}${at('commands')}`,
     `budget_share:  ${role.budgetShare ?? '(unset)'}${at('budget_share')}`,
+    `reserve:       ${role.reserve ?? '(unset)'}${at('reserve')}`,
     `reviewers:     ${role.reviewers.join(', ') || '(none)'}${at('reviewers')}`,
     `settle:        ${role.settleSeconds}s${at('settle_seconds')}`,
     `cooldown:      ${role.cooldownMinutes}m${at('cooldown_minutes')}`,
@@ -656,5 +735,5 @@ export function explainRole({ role, from }: ResolvedRole, env: NodeJS.ProcessEnv
       for (const line of block.split('\n')) lines.push(`  ${line}`)
     }
   }
-  return lines.join('\n')
+  return lines.map(printable).join('\n')
 }

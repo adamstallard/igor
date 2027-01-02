@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdtempSync, writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,16 +17,13 @@ import type {
 import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
-  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
-  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
-  TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
-  describeCommand, refusalPath, declarations, DECLARATION_FILE,
-  type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
+  ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage, TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt, describeCommand, refusalPath, declarations, DECLARATION_FILE, recordReading, runReading, type ExecutionResult, type Progress, type RunSpend, type WorkerEvent, type WorkerOutput, type WorkerRunner,
 } from '../src/execute.js'
-import { CAPACITY_PATH } from '../src/capacity.js'
-import { credentialFingerprint } from '../src/budget.js'
+import { boundsForSeats, CAPACITY_PATH, type Observation } from '../src/capacity.js'
+import { chooseSeat, fingerprintToken } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+import { execute } from './seated.js'
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
 const OUTBOX = '/tmp/igor-outbox-test'
@@ -577,21 +574,34 @@ const wordy = () => 'First sentence here. '.repeat(80)
 /** A worker that finishes, having said more than a pull request body will hold. */
 const verbose: WorkerRunner = async () => ({ result: wordy(), total_cost_usd: 0.03 })
 
+/**
+ * Yields between a fake worker's events. With `checkpointMs: 0`, `execute` re-reads the claim on
+ * each event, and that read and what follows it are promise callbacks. Every one of them runs
+ * before the next macrotask, so a single `setImmediate` lets the read settle before the worker
+ * goes on, whatever the load on the machine.
+ */
+const nextTurn = () => new Promise((r) => setImmediate(r))
+
+/** Settles when the run is aborted, which is how a worker learns it was killed. */
+const aborted = (signal: AbortSignal | undefined) =>
+  new Promise<void>((r) => {
+    if (signal?.aborted === true) return r()
+    signal?.addEventListener('abort', () => r(), { once: true })
+  })
+
 /** Emits assistant turns carrying usage, then waits to be killed. */
 function spendingWorker(turns: number): WorkerRunner {
   return async ({ onEvent, signal }) => {
     for (let turn = 1; turn <= turns; turn++) {
-      await new Promise((r) => setTimeout(r, 1))
+      await nextTurn()
       if (signal?.aborted) return {}
       onEvent?.({
         type: 'assistant',
         message: { usage: { output_tokens: 3, cache_read_input_tokens: turn * 1000 } },
       } as unknown as WorkerEvent)
     }
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 1))
-      if (signal?.aborted) return {}
-    }
+    await aborted(signal)
+    return {}
   }
 }
 
@@ -726,6 +736,60 @@ describe('a run killed mid-flight is not recorded as free', () => {
   })
 })
 
+// @scenario stuck-conditions: A worker that gives up before the model answers counts as nothing
+// `src/conditions.ts` counts a run whose row says `unanswered` as nothing, so these tests check exactly
+// when `execute` sets that field.
+describe('a run whose worker the model never answered is marked so', () => {
+  beforeEach(() => {
+    ledger.records.length = 0
+    ledger.files.length = 0
+  })
+
+  const says = (message: object) => ({ type: 'assistant', message }) as unknown as WorkerEvent
+  const SYNTHETIC = says({ model: '<synthetic>', content: [{ type: 'text', text: 'API Error' }] })
+  const OFFLINE = { is_error: true, terminal_reason: 'api_error', result: 'API Error', total_cost_usd: 0, modelUsage: {} }
+  const recorded = async (event: WorkerEvent | undefined, envelope: WorkerOutput | undefined) => {
+    const { item, result } = await run({}, {
+      worker: async ({ onEvent }) => {
+        if (event !== undefined) onEvent?.(event)
+        throw new ExecutionError('worker exited 1', envelope)
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result)
+    return ledger.records[0]!
+  }
+
+  it.each([
+    ['it printed nothing and left no final event', undefined, undefined],
+    ['its only message is one `claude` wrote itself', SYNTHETIC, undefined],
+    ['its final event reports no model and no cost', SYNTHETIC, OFFLINE],
+  ])('where %s', async (_, event, envelope) => {
+    expect(await recorded(event, envelope)).toMatchObject({ outcome: 'failed', unanswered: true })
+  })
+
+  it('counts no turn for a message `claude` wrote itself', async () => {
+    expect((await recorded(SYNTHETIC, undefined))['usage']).toEqual({ assistantTurns: 0, cacheReadTokensPeak: 0 })
+  })
+
+  it.each([
+    ['the model sent a message', says({ model: 'claude-opus-5-6' }), OFFLINE],
+    ['a message names no model', says({}), undefined],
+    ['the final event names a model', undefined, { ...OFFLINE, modelUsage: { 'claude-opus-5-6': {} } }],
+    ['the final event reports a cost', undefined, { ...OFFLINE, total_cost_usd: 0.01 }],
+  ])('but not where %s', async (_, event, envelope) => {
+    expect(await recorded(event, envelope)).not.toHaveProperty('unanswered')
+  })
+
+  it('tells the caller as soon as such a worker returns, and not of one the model answered', async () => {
+    let told = 0
+    const onSpend = (spend: RunSpend) => void (told += spend.unanswered === true ? 1 : 0)
+    await run({}, { worker: async () => OFFLINE, onSpend })
+    expect(told).toBe(1)
+    await run({}, { worker: async () => ({ result: 'Fixed it.', total_cost_usd: 0.02 }), onSpend })
+    expect(told).toBe(1)
+  })
+})
+
 describe('which pull request is preferred is stated rather than inferred', () => {
   it('prefers a draft where a role permits both', async () => {
     // Only reversible artifacts are produced: a draft is an offer, unmergeable by accident.
@@ -834,7 +898,7 @@ function streamingWorker(events: number) {
   const ran = { events: 0, aborted: false }
   const worker: WorkerRunner = async ({ onEvent, signal }) => {
     for (let i = 0; i < events; i++) {
-      await new Promise((r) => setTimeout(r, 1))
+      await nextTurn()
       if (signal?.aborted) {
         ran.aborted = true
         return {}
@@ -842,7 +906,7 @@ function streamingWorker(events: number) {
       ran.events++
       onEvent?.({ type: 'assistant' })
     }
-    await new Promise((r) => setTimeout(r, 1))
+    await nextTurn()
     if (signal?.aborted) {
       ran.aborted = true
       return {}
@@ -1155,7 +1219,11 @@ function stubCommand(body: string): string {
 /** Enough for the stub's `#!/usr/bin/env node` to resolve, and nothing more. */
 const stubPath = (): NodeJS.ProcessEnv => ({ PATH: process.env['PATH'] ?? '' })
 
-function runStub(body: string, limits: { toolMs: number; modelMs: number; ceilingMs: number }) {
+function runStub(
+  body: string,
+  limits: { toolMs: number; modelMs: number; ceilingMs: number },
+  onEvent?: (event: WorkerEvent) => void,
+) {
   return claudeWorker(stubCommand(body))({
     cwd: tempDir('igor-test-cwd-'),
     system: 'be useful',
@@ -1163,73 +1231,125 @@ function runStub(body: string, limits: { toolMs: number; modelMs: number; ceilin
     model: 'claude-sonnet-5',
     limits,
     env: stubPath(),
+    ...(onEvent === undefined ? {} : { onEvent }),
   })
+}
+
+/**
+ * Puts the watchdog's timers under the test's control while the stub stays a real process. A
+ * silence window (`modelMs` or `toolMs`) or the ceiling then elapses only when the test advances
+ * the faked clock. The tests advance it from `onEvent`, which runs as each event arrives, so a
+ * window is measured from that event however long a loaded machine takes to start the stub.
+ */
+function watchdogOnTestClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 }
 
 const busy = { toolMs: 60_000, modelMs: 60_000, ceilingMs: 60_000 }
 
+/**
+ * Whether the run has settled by now. A watchdog kill settles it immediately, and the handlers
+ * on a settled promise all run before the next macrotask. So a kill that has happened is always
+ * seen, however loaded the machine is.
+ */
+function ended(run: Promise<unknown>): Promise<boolean> {
+  return Promise.race([
+    run.then(() => true, () => true),
+    new Promise<boolean>((r) => setImmediate(() => r(false))),
+  ])
+}
+
 describe('the watchdog is wired to the worker stream', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('lets a steadily-emitting worker run well past the window', async () => {
-    // Twelve turns at 200ms is 2.4s of work under a 1.5s window. A wall clock kills this.
+    // The callback advances the clock a second per event: twelve events are 12s of work under a
+    // 1.5s silence window. A limit on total duration rather than on silence would kill this.
+    watchdogOnTestClock()
     const out = await runStub(
-      `let turns = 0
-       const t = setInterval(() => {
-         emit({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
-         if (++turns === 12) {
-           clearInterval(t)
-           emit({ type: 'result', result: 'done', total_cost_usd: 0.01 })
-         }
-       }, 200)`,
+      `for (let turn = 0; turn < 12; turn++) emit({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
+       emit({ type: 'result', result: 'done', total_cost_usd: 0.01 })`,
       { ...busy, modelMs: 1_500, toolMs: 1_500 },
+      () => vi.advanceTimersByTime(1_000),
     )
     expect(out.result).toBe('done')
     expect(out.total_cost_usd).toBe(0.01)
   })
 
   it('kills a worker whose model has gone quiet', async () => {
+    watchdogOnTestClock()
     await expect(
-      runStub(`emit({ type: 'system', subtype: 'init' }); setInterval(() => {}, 10_000)`, {
-        ...busy,
-        modelMs: 1_000,
-      }),
+      runStub(
+        `emit({ type: 'system', subtype: 'init' }); setInterval(() => {}, 10_000)`,
+        { ...busy, modelMs: 1_000 },
+        () => vi.advanceTimersByTime(1_000),
+      ),
     ).rejects.toThrow('worker produced nothing for 1s and was killed')
   })
 
   it('waits out a tool the worker dispatched, then kills on the tool window', async () => {
-    const started = Date.now()
-    await expect(
-      runStub(
-        `emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
-         setInterval(() => {}, 10_000)`,
-        { ...busy, modelMs: 300, toolMs: 2_000 },
-      ),
-    ).rejects.toThrow('worker produced nothing for 2s while a tool ran and was killed')
-    expect(Date.now() - started).toBeGreaterThan(1_500)
+    watchdogOnTestClock()
+    let dispatched = () => {}
+    const toolRunning = new Promise<void>((r) => (dispatched = r))
+    const run = runStub(
+      `emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+       setInterval(() => {}, 10_000)`,
+      { ...busy, modelMs: 300, toolMs: 2_000 },
+      () => {
+        // Far past the model window, and still short of the tool's.
+        vi.advanceTimersByTime(1_999)
+        dispatched()
+      },
+    )
+    await toolRunning
+    expect(await ended(run)).toBe(false)
+
+    vi.advanceTimersByTime(1)
+    await expect(run).rejects.toThrow('worker produced nothing for 2s while a tool ran and was killed')
   })
 
   it('does not count output that is not an event as progress', async () => {
     // A worker spewing warnings has still stopped working, and must not live forever on them.
-    await expect(
-      runStub(`setInterval(() => process.stdout.write('npm warn deprecated\\n'), 50)`, {
-        ...busy,
-        modelMs: 1_000,
-      }),
-    ).rejects.toThrow('worker produced nothing for 1s and was killed')
+    watchdogOnTestClock()
+    let arrived = () => {}
+    const warned = new Promise<void>((r) => (arrived = r))
+    const run = runStub(
+      // One write, so both lines arrive in one chunk. The runner reads a whole chunk before any
+      // awaiting code resumes, so the warning has been read once `await warned` returns.
+      `process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init' }) + '\\nnpm warn deprecated\\n')
+       setInterval(() => {}, 10_000)`,
+      { ...busy, modelMs: 1_000 },
+      () => {
+        vi.advanceTimersByTime(600)
+        arrived()
+      },
+    )
+    await warned
+    // The rest of the window that the event opened. Had the warning opened a new one, the run
+    // would still be going.
+    vi.advanceTimersByTime(400)
+    expect(await ended(run)).toBe(true)
+    await expect(run).rejects.toThrow('worker produced nothing for 1s and was killed')
   })
 
   it('kills a live worker at the ceiling', async () => {
+    watchdogOnTestClock()
     await expect(
-      runStub(`setInterval(() => emit({ type: 'assistant' }), 25)`, { ...busy, ceilingMs: 1_000 }),
+      runStub(`setInterval(() => emit({ type: 'assistant' }), 25)`, { ...busy, ceilingMs: 1_000 }, () =>
+        vi.advanceTimersByTime(100),
+      ),
     ).rejects.toThrow('worker ran 1s without finishing and was killed')
   })
 
   it('keeps the result of a finished run whose process will not exit', async () => {
     // The run is over once the result lands. A process still holding the pipe open is worth
     // killing and is not worth the transcript and the cost it already reported.
+    watchdogOnTestClock()
     const out = await runStub(
       `emit({ type: 'result', result: 'I fixed the bug', total_cost_usd: 0.42 })
        setInterval(() => {}, 10_000)`,
       { ...busy, modelMs: 700 },
+      () => vi.advanceTimersByTime(700),
     )
     expect(out.result).toBe('I fixed the bug')
     expect(out.total_cost_usd).toBe(0.42)
@@ -1259,43 +1379,92 @@ describe('a worker killed for a limit still says what it changed', () => {
   })
 })
 
-/** A worker that spawns a tool subprocess, the shape every real kill lands on. */
-function withGrandchild(markers: { started: string; late: string }, delayMs: number): string {
-  const fs = "require('node:fs')"
-  const grandchild =
-    `${fs}.writeFileSync(${JSON.stringify(markers.started)}, 'x');` +
-    `setTimeout(() => ${fs}.writeFileSync(${JSON.stringify(markers.late)}, 'x'), ${delayMs})`
+/**
+ * A worker that spawns a tool subprocess, the shape every real kill lands on. The subprocess
+ * reports its pid once it runs. The worker then writes its own pid and that one to `started`,
+ * and only after that emits the `tool_use` event, so the kill always lands on a subprocess that
+ * is running.
+ */
+function withGrandchild(started: string): string {
+  const grandchild = `process.stdout.write(String(process.pid)); setInterval(() => {}, 10_000)`
   return `import('node:child_process').then(({ spawn }) => {
-            spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' })
-            emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+            const tool = spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: ['ignore', 'pipe', 'ignore'] })
+            tool.stdout.once('data', (pid) => {
+              require('node:fs').writeFileSync(${JSON.stringify(started)}, process.pid + ' ' + pid)
+              emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash' }] } })
+            })
             setInterval(() => {}, 10_000)
           })`
 }
 
-const settle = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/**
+ * Settles once the process is gone. It never settles for a process the kill missed, so the
+ * test's own timeout is what fails that case.
+ */
+async function exited(pid: number): Promise<void> {
+  for (;;) {
+    try {
+      process.kill(pid, 0)
+    } catch {
+      return
+    }
+    await new Promise((r) => setTimeout(r, 10))
+  }
+}
+
+/** The pids the worker recorded: its own, then the one its tool subprocess reported. */
+const pids = (started: string): { worker: number; tool: number } => {
+  const [worker, tool] = readFileSync(started, 'utf8').split(' ').map(Number)
+  return { worker: worker!, tool: tool! }
+}
+
+/** The pid the tool subprocess reported, which also proves it was running. */
+const toolPid = (started: string): number => pids(started).tool
 
 describe('a kill reaches what the worker spawned', () => {
+  const markers: string[] = []
+  /**
+   * Where the stub records its own pid and its subprocess's, remembered so `afterEach` can kill
+   * their group.
+   */
+  const marker = (): string => {
+    const started = join(tempDir('igor-test-tree-'), 'started')
+    markers.push(started)
+    return started
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    // Neither the worker nor its subprocess exits by itself, so a kill that misses them fails
+    // the test only at its timeout. Their group is killed here, so a failing run leaves no
+    // process behind.
+    for (const started of markers.splice(0)) {
+      if (!existsSync(started)) continue
+      try {
+        process.kill(-pids(started).worker, 'SIGKILL')
+      } catch {
+        // Already gone, which is what a passing test leaves.
+      }
+    }
+  })
+
   it('kills the tool subprocess with the worker on the watchdog path', async () => {
-    const dir = tempDir('igor-test-tree-')
-    const markers = { started: join(dir, 'started'), late: join(dir, 'late') }
+    const started = marker()
 
-    await expect(runStub(withGrandchild(markers, 1_200), { ...busy, toolMs: 500 })).rejects.toThrow(
-      'while a tool ran and was killed',
-    )
-    await settle(2_000)
+    watchdogOnTestClock()
+    await expect(
+      runStub(withGrandchild(started), { ...busy, toolMs: 500 }, () => vi.advanceTimersByTime(500)),
+    ).rejects.toThrow('while a tool ran and was killed')
+    vi.useRealTimers()
 
-    // The first marker proves the subprocess was running when the kill landed. Without it, the
-    // second one's absence would also be satisfied by a grandchild that never started.
-    expect(existsSync(markers.started)).toBe(true)
-    expect(existsSync(markers.late)).toBe(false)
+    await exited(toolPid(started))
   })
 
   it('kills the tool subprocess when the run is aborted', async () => {
-    const dir = tempDir('igor-test-tree-')
-    const markers = { started: join(dir, 'started'), late: join(dir, 'late') }
+    const started = marker()
     const stop = new AbortController()
 
-    const run = claudeWorker(stubCommand(withGrandchild(markers, 1_200)))({
+    const run = claudeWorker(stubCommand(withGrandchild(started)))({
       cwd: tempDir('igor-test-cwd-'),
       system: 'be useful',
       prompt: 'work this item',
@@ -1303,14 +1472,11 @@ describe('a kill reaches what the worker spawned', () => {
       limits: busy,
       env: stubPath(),
       signal: stop.signal,
+      onEvent: () => stop.abort(),
     })
-    await settle(500)
-    stop.abort()
     await run
-    await settle(1_500)
 
-    expect(existsSync(markers.started)).toBe(true)
-    expect(existsSync(markers.late)).toBe(false)
+    await exited(toolPid(started))
   })
 
   it('does not fail cleanup when the worker has already exited', async () => {
@@ -1347,6 +1513,8 @@ const REPORT_ARGV = `emit({ type: 'result', result: JSON.stringify(process.argv.
 describe('the worker is given an environment rather than inheriting one', () => {
   afterEach(() => vi.unstubAllEnvs())
 
+  // @scenario task-execution: The surface credential is absent
+  // @scenario task-execution: No credential for any surface the Igor acts on reaches the worker
   it('hands the worker no credential but the seat it spends', async () => {
     vi.stubEnv('GH_TOKEN', 'gh-secret')
     vi.stubEnv('IGOR_SEAT_1', 'seat-one-token')
@@ -1364,8 +1532,10 @@ describe('the worker is given an environment rather than inheriting one', () => 
     expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('seat-one-token')
   })
 
+  // @scenario task-execution: A toolchain still runs
+  // @scenario task-execution: Nothing beyond a toolchain's needs is passed
   it('passes what a toolchain needs to reach the network', async () => {
-    const env = await workerEnv(undefined, {
+    const env = await workerEnv({ held: () => 'tok' }, {
       PATH: '/usr/bin',
       HOME: '/home/igor',
       HTTPS_PROXY: 'http://proxy:3128',
@@ -1379,32 +1549,28 @@ describe('the worker is given an environment rather than inheriting one', () => 
       HTTPS_PROXY: 'http://proxy:3128',
       NO_PROXY: 'localhost',
       NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
+      CLAUDE_CODE_OAUTH_TOKEN: 'tok',
     })
   })
 
-  it('refuses a seat whose token variable is not set, rather than spawning without one', async () => {
-    await expect(workerEnv({ tokenEnv: 'IGOR_SEAT_9' }, { PATH: '/usr/bin' })).rejects.toThrow(/IGOR_SEAT_9/)
+  // @scenario task-execution: A proxy URL's user info reaches the worker
+  it("passes the user info in the host's proxy URL, and no other credential", async () => {
+    const HTTPS_PROXY = 'http://alice:s3cretpass@proxy.internal:3128'
+    const env = await workerEnv({ held: () => 'tok' }, { PATH: '/usr/bin', HTTPS_PROXY, GH_TOKEN: 'gh-secret', IGOR_SEAT_1: 'other' })
+    expect(env).toEqual({ PATH: '/usr/bin', HTTPS_PROXY, CLAUDE_CODE_OAUTH_TOKEN: 'tok' })
   })
 
-  it('reads the token from a file or a command just as well', async () => {
-    const path = join(tempDir('igor-test-token-'), 'token')
-    writeFileSync(path, 'tok-from-file')
-    const env = await workerEnv({ tokenFile: path }, { PATH: '/usr/bin' })
-    expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('tok-from-file')
-
-    const cmd = await workerEnv({ tokenCommand: 'printf tok-from-cmd' }, { PATH: '/usr/bin' })
-    expect(cmd['CLAUDE_CODE_OAUTH_TOKEN']).toBe('tok-from-cmd')
-  })
-
-  it('leaves the worker on the ambient login where no seat names a token', async () => {
-    const env = await workerEnv(undefined, { PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'ambient' })
-    expect(env['CLAUDE_CODE_OAUTH_TOKEN']).toBe('ambient')
-  })
-
-  it("records the failure on the item when the seat's token is missing", async () => {
-    const run = await reportingWorker(REPORT_ENV, { seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' } })
+  it.each([
+    // @scenario task-execution: A seat whose token variable is unset fails loudly
+    ['not set', undefined],
+    // @scenario task-execution: A seat whose token variable is empty fails loudly
+    ['empty', ''],
+  ])("records the failure on the item, naming the seat and its variable, where the variable is %s", async (state, value) => {
+    vi.stubEnv('IGOR_SEAT_ABSENT', value)
+    const run = await reportingWorker(REPORT_ENV, { seat: 'absent', seatToken: { tokenEnv: 'IGOR_SEAT_ABSENT' } })
     expect(run.outcome).toBe('failed')
-    expect(run.reason).toMatch(/IGOR_SEAT_ABSENT/)
+    expect(run.reason).toContain('"absent"')
+    expect(run.reason).toMatch(new RegExp(`IGOR_SEAT_ABSENT.*${state}`))
     // The stub reports whenever it runs, so silence is how "no worker was spawned" is visible.
     expect(run.transcript).toBe('')
   })
@@ -1493,6 +1659,51 @@ emit({ type: 'result', result: 'Looked, found nothing to change.', total_cost_us
     const record = ledger.records[0] ?? {}
     expect('costUsd' in record).toBe(false)
     expect(record['usage']).toEqual({ assistantTurns: 1, cacheReadTokensPeak: 2048 })
+  })
+})
+
+describe('a result that a crashed worker sent with its cost zeroed', () => {
+  const ANSWER = `emit({ type: 'assistant', message: { content: [{ type: 'text' }], usage: { cache_read_input_tokens: 2048 } } })`
+  const PRICED = `emit({ type: 'result', result: 'Fixed.', total_cost_usd: 0.42, modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 5, costUSD: 0.42 } } })`
+  const zeroed = (usage: string) =>
+    `emit({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'crashed', total_cost_usd: 0, modelUsage: ${usage} })`
+
+  // @scenario seat-budget: A zeroed last result keeps the cost an earlier one reported
+  it.each(['{}', "{ 'claude-x': { inputTokens: 0, outputTokens: 0, costUSD: 0 } }"])(
+    'keeps the cost and models of the result before it, and its own error: %s',
+    async (usage) => {
+      const result = await reportingWorker(`${ANSWER}\n${PRICED}\n${zeroed(usage)}\n${zeroed(usage)}\nprocess.exitCode = 1`)
+      expect(result).toMatchObject({ outcome: 'failed', costUsd: 0.42, models: [{ model: 'claude-x', costUsd: 0.42 }] })
+      expect(result.reason).toContain('crashed')
+    },
+  )
+
+  it('takes the last result that reports a cost, since each is a running total', async () => {
+    const result = await reportingWorker(
+      `${ANSWER}\n${PRICED}\nemit({ type: 'result', result: 'More.', total_cost_usd: 0.5, modelUsage: { 'claude-x': { inputTokens: 12, outputTokens: 6, costUSD: 0.5 } } })`,
+    )
+    expect(result).toMatchObject({ costUsd: 0.5, models: [{ inputTokens: 12 }] })
+  })
+
+  // @scenario seat-budget: A run whose only cost is zeroed is recorded with no cost
+  it('records no cost, and not a free run, where no result reported one', async () => {
+    const result = await reportingWorker(`${ANSWER}\n${zeroed('{}')}\nprocess.exitCode = 1`)
+    expect(result.costUsd).toBeUndefined()
+    expect(result.usage).toEqual({ assistantTurns: 1, cacheReadTokensPeak: 2048 })
+    const zeroModels = await reportingWorker(`${ANSWER}\n${zeroed("{ 'claude-x': { inputTokens: 0, costUSD: 0 } }")}\nprocess.exitCode = 1`)
+    expect(zeroModels).not.toHaveProperty('models')
+  })
+
+  it('keeps a cost of zero where the model never answered, since such a run was free', async () => {
+    const result = await reportingWorker(`${zeroed('{}')}\nprocess.exitCode = 1`)
+    expect(result).toMatchObject({ costUsd: 0, unanswered: true })
+  })
+
+  it('keeps a cost of zero where the tokens say the model is free', async () => {
+    const result = await reportingWorker(
+      `${ANSWER}\nemit({ type: 'result', result: 'Done.', total_cost_usd: 0, modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 5, costUSD: 0 } } })`,
+    )
+    expect(result.costUsd).toBe(0)
   })
 })
 
@@ -1767,6 +1978,20 @@ describe('a seat with no capacity left is not a crash', () => {
     // the very message releasing the item. Saying nothing is the honest answer.
     const past = Math.floor(Date.now() / 1000) - 600
     expect(usageLimit({ is_error: true, result: `Claude AI usage limit reached|${past}` })).toEqual({})
+  })
+
+  it('keeps a reset time only between now and the length of the longest window', () => {
+    const now = Date.parse('2026-12-29T10:00:00.000Z')
+    const reset = (resetsAt: string) => usageLimit({ api_error_status: 429, rate_limit_info: { resetsAt } }, now)
+
+    // Where this host's clock runs behind the provider's, a real weekly reset can look a little
+    // over seven days away, so up to a minute over is kept.
+    expect(reset('2027-01-05T10:00:00.000Z')).toEqual({ resetsAt: '2027-01-05T10:00:00.000Z' })
+    expect(reset('2027-01-05T10:01:00.000Z')).toEqual({ resetsAt: '2027-01-05T10:01:00.000Z' })
+    expect(reset('2027-01-05T10:01:00.001Z')).toEqual({})
+    // The near end: a reset at this very moment has already come.
+    expect(reset('2026-12-29T10:00:00.000Z')).toEqual({})
+    expect(reset('2026-12-29T10:00:00.001Z')).toEqual({ resetsAt: '2026-12-29T10:00:00.001Z' })
   })
 
   it('reports an ordinary failure as one where the envelope is ambiguous', () => {
@@ -2062,8 +2287,8 @@ describe('what the sandbox refused, and the configuration that would permit it',
   })
 
   it('keeps the evidence of a seat stop that came back with the exit code', async () => {
-    // The path `usageLimit` is least verified on, and the one the ledger most needs to carry:
-    // a limit reported alongside a non-zero exit, where nothing else says what it read.
+    // A limit reported alongside a non-zero exit. The ledger row holds two of the envelope
+    // fields that `usageLimit` judged on, so a wrong verdict can be seen from the row itself.
     const { provider } = fakeProvider(edited)
     const { host } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -2093,8 +2318,9 @@ describe('what the sandbox refused, and the configuration that would permit it',
   })
 
   it('keeps what a budget stop was classified on, and leaves a healthy run alone', async () => {
-    // `usageLimit` reads these and drops them, and its patterns are unverified against a live
-    // limit error — so a misclassification is only diagnosable where they were written down.
+    // `usageLimit` reads `api_error_status` and `terminal_reason` and drops them, and most of
+    // its patterns have matched no captured refusal, so a misclassification is only
+    // diagnosable where they were written down.
     const { provider } = fakeProvider([])
     const { host } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -2237,6 +2463,7 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     ...over,
   })
 
+  // @scenario seat-budget: A limit error becomes an observation at 100%
   it('records one observation at 100% for the seat the run spent', async () => {
     const before = Date.now()
     await recordExecution('acme/lore', candidate(), role(), stop({ resetsAt: RESET }), 'fleet-1')
@@ -2320,6 +2547,8 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     expect(observations()).toHaveLength(1)
   })
 
+  // @scenario seat-budget: A reset more than five hours away is the week's
+  // @scenario seat-budget: A reset within five hours is taken for the session's
   it('reads a reset no session could reach as the weekly window', async () => {
     // Five hours is the whole of a session, so a reset beyond it belongs to the other cap.
     expect(limitWindow('2026-09-17T21:59:00.000Z', NOW)).toBe('session')
@@ -2327,9 +2556,58 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
     expect(limitWindow('2026-09-24T17:00:00.000Z', NOW)).toBe('week')
   })
 
+  // @scenario seat-budget: A refusal with no readable reset is taken for the session's
   it('reads an absent or unusable reset as the session, which is the low estimate', async () => {
     expect(limitWindow(undefined, NOW)).toBe('session')
     expect(limitWindow('whenever', NOW)).toBe('session')
+  })
+
+  // @scenario seat-budget: A reset months away is not recorded
+  it('records no reset, and the session, where the text quotes a date months away', async () => {
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const quoted = new Date(Date.now() + 60 * 24 * HOUR).toISOString()
+
+    const r = await execute(provider, t, host, item, role(), {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1', {
+          is_error: true,
+          result: `The item says "usage limit reached, closed until ${quoted}"`,
+        })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), r, 'fleet-1')
+
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+    ])
+  })
+
+  // @scenario seat-budget: A window named in the envelope is not used
+  it('takes the window from the reset where the envelope names the other one', async () => {
+    const { provider } = fakeProvider([])
+    const { host } = fakeCodeHost()
+    const { t } = fakeTracker()
+    const item = candidate()
+    const resetsAt = Math.floor((Date.now() + 2 * HOUR) / 1000)
+
+    const r = await execute(provider, t, host, item, role(), {
+      worker: async () => {
+        throw new ExecutionError('worker exited 1', {
+          is_error: true,
+          result: 'You have reached your weekly usage limit',
+          api_error_status: 429,
+          rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt },
+        })
+      },
+    })
+    await recordExecution('acme/lore', item, role(), r, 'fleet-1')
+
+    expect(observations()).toMatchObject([
+      { window: 'session', percentUsed: 100, resetsAt: new Date(resetsAt * 1000).toISOString(), source: 'limit' },
+    ])
   })
 
   it('leaves the transcript written when the capacity log is the write that fails', async () => {
@@ -2348,15 +2626,18 @@ describe('a refusal is an observation, and the only one a dedicated seat can pro
 })
 
 /**
- * Nobody has seen what this provider returns when it refuses a run for a spent window, and
- * `usageLimit` kept the verdict and dropped the evidence. What is asserted here is that the
- * first real one writes itself down whole — the patterns it will be read against do not exist
- * yet, so anything this suite summarised would be summarising to a guess.
+ * `usageLimit` keeps the verdict and drops the evidence. What is asserted here is that
+ * `recordExecution` writes a refusal's whole envelope to `refusals/`. The only refusal captured is of
+ * a call turned away at its start because the five-hour window was used up, so which fields of any
+ * other refusal matter is not known.
  */
 describe('a refusal leaves the envelope behind, not only the verdict', () => {
   const RESET = new Date(Date.now() + HOUR).toISOString()
 
-  /** A 429 as the CLI is believed to report one, plus a field `WorkerOutput` does not model. */
+  /**
+   * A made-up 429 that names its limit in four of the fields `limitSignals` reads, plus a field
+   * `WorkerOutput` does not model.
+   */
   const REFUSED = {
     is_error: true,
     result: 'Claude AI usage limit reached. Your limit will reset at Sep 18 at 4pm (America/Los_Angeles).',
@@ -2478,9 +2759,9 @@ describe('a refusal leaves the envelope behind, not only the verdict', () => {
 
   it('captures a refusal the worker met after it had already edited files', async () => {
     // The diff is why this is not a budget stop: work that reached the tree is published
-    // rather than thrown away over a limit, so the run is `produced` — and the envelope used
-    // to leave with the process. A seat running out is likeliest once a worker is well into an
-    // item, which makes this the path the first real refusal most probably arrives on.
+    // rather than thrown away over a limit, so the run is `produced`. Its envelope must be captured
+    // all the same: it is lost once the worker process exits. A refusal midway through a
+    // run takes this path wherever the worker had already edited files.
     const { provider } = fakeProvider(edited)
     const { host, seen } = fakeCodeHost()
     const { t } = fakeTracker()
@@ -2671,9 +2952,9 @@ describe('a refusal leaves the envelope behind, not only the verdict', () => {
 
   it('leaves the refused run\'s own spend inside the span the observation vouches for', async () => {
     // `spendInInstance` is half-open at the observation's `at`, so a ledger row stamped at or
-    // after it is not counted — and the run the refusal stopped is the spend that matters most.
-    // Stamp the observation before that row and a refusal on a seat with a declared capacity
-    // divides nothing, finds no figure, and leaves the optimistic declaration standing.
+    // after it is not counted. On a seat with no other spend, the run the refusal stopped is the
+    // only spend there is to divide: were the observation stamped before that row, the refusal
+    // would divide nothing and yield no capacity figure.
     const start = Date.parse('2026-09-17T17:00:00.000Z')
     vi.useFakeTimers()
     vi.setSystemTime(start)
@@ -2915,13 +3196,15 @@ describe('a credential the provider refuses names itself, and names which creden
   const row = () => (ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0] ?? {})
   const captures = () => ledger.documents.filter((_, i) => (ledger.files[i] ?? '').startsWith('refusals/'))
 
+  // @scenario stuck-conditions: A refused credential is named where it is refused
+  // @scenario stuck-conditions: The published record discloses no credential
   it('mints the seat key off the provider’s own field, with the credential hashed beside it', async () => {
     const result = await ran(CREDENTIALS)
 
     expect(result.cures).toContain('seat:fleet-1:credential')
-    expect(result.tokenFingerprint).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(result.tokenFingerprint).toBe(fingerprintToken(TOKEN))
     expect(row()['cures']).toContain('seat:fleet-1:credential')
-    expect(row()['tokenFingerprint']).toBe(credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN }))
+    expect(row()['tokenFingerprint']).toBe(fingerprintToken(TOKEN))
     // A hash, and never the credential or any part of it: this row is committed to the
     // destination, where a prefix of a secret is a prefix an attacker no longer has to guess.
     expect(JSON.stringify(row())).not.toContain(TOKEN)
@@ -3005,29 +3288,6 @@ describe('a credential the provider refuses names itself, and names which creden
     expect(result.tokenFingerprint).toBeUndefined()
   })
 
-  it('names the credential even where the seat names no token source and runs on the ambient one', async () => {
-    // `workerEnv` forwards the ambient login for such a seat, so the run is attributable, and a
-    // refusal row carrying no hash is one no condition can count. Such a seat would then burn an
-    // item on its refused credential every cycle (#56), for the whole configuration that
-    // forwarding exists to support.
-    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'ambient-one')
-    const { provider } = fakeProvider([])
-    const { host } = fakeCodeHost()
-    const { t } = fakeTracker()
-    const item = candidate()
-    const result = await execute(provider, t, host, item, role(), {
-      seat: 'fleet-1',
-      worker: async () => {
-        throw new ExecutionError('worker exited 1', CREDENTIALS)
-      },
-    })
-    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
-
-    expect(result.cures).toContain('seat:fleet-1:credential')
-    expect(row()['tokenFingerprint']).toMatch(/^[0-9a-f]{64}$/)
-    expect(JSON.stringify(row())).not.toContain('ambient-one')
-  })
-
   it('publishes the fingerprint only beside the key that reads it', async () => {
     // Every other row would carry a digest nothing looks at, on a log committed to a repository.
     const { provider } = fakeProvider(edited)
@@ -3058,7 +3318,7 @@ describe('a run that asked no worker observed no condition', () => {
 
   it('neither counts toward nor clears a seat condition it never presented a credential to', async () => {
     const { conditionOf, CONDITION_DEFAULTS } = await import('../src/conditions.js')
-    const A = credentialFingerprint({ CLAUDE_CODE_OAUTH_TOKEN: 'token-a' })!
+    const A = fingerprintToken('token-a')
     const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
     const refusal = (minutes: number) => ({
       at: at(minutes), role: 'triage', seat: 'fleet', cures: ['seat:fleet:credential'], tokenFingerprint: A,
@@ -3083,8 +3343,506 @@ describe('a run that asked no worker observed no condition', () => {
     const result = await execute(provider, t, host, item, role(), { seat: 'fleet', catchUp: artifact })
     await recordExecution('acme/lore', item, role(), result, 'fleet')
     const workerless = ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0]!
+    expect(workerless).toMatchObject({ workerless: true })
+    expect(workerless).not.toHaveProperty('unanswered')
 
     const rows = [refusal(3), refusal(2), { at: at(1.5), ...workerless }, refusal(1)] as never
     expect(conditionOf(rows, 'seat:fleet:credential', CONDITION_DEFAULTS, Date.now(), A)?.count).toBe(3)
+  })
+})
+
+describe('a run records what its rate-limit event says of the seat', () => {
+  const SESSION_RESET = 1790569200
+  const WEEK_RESET = 1790982000
+  const iso = (epochSeconds: number): string => new Date(epochSeconds * 1000).toISOString()
+  /** When the event reached the runner. Every run here is recorded later, so a row timed at this instant was timed at arrival. */
+  const ARRIVED = '2026-09-27T10:00:00.000Z'
+
+  /** The event `docs/architecture.md` §6.3.3 quotes, with `over` laid on its `rate_limit_info`. */
+  const event = (over: Record<string, unknown> = {}) => ({
+    type: 'rate_limit_event',
+    rate_limit_info: {
+      status: 'allowed_warning',
+      resetsAt: WEEK_RESET,
+      rateLimitType: 'seven_day',
+      utilization: 0.86,
+      isUsingOverage: false,
+      surpassedThreshold: 0.75,
+      unifiedWindows: {
+        five_hour: { utilization: 0.07, resetsAt: SESSION_RESET },
+        seven_day: { utilization: 0.86, resetsAt: WEEK_RESET },
+      },
+      ...over,
+    },
+  })
+  /** The provider turning the run away for its week, as the stream says it. */
+  const rejected = (over: Record<string, unknown> = {}) =>
+    event({
+      status: 'rejected',
+      utilization: 1,
+      unifiedWindows: {
+        five_hour: { utilization: 0.07, resetsAt: SESSION_RESET },
+        seven_day: { utilization: 1, resetsAt: WEEK_RESET },
+      },
+      ...over,
+    })
+  /** An envelope `usageLimit` reads as a refusal. */
+  const LIMIT: WorkerOutput = { is_error: true, api_error_status: 429, result: 'Claude AI usage limit reached' }
+
+  beforeEach(() => {
+    ledger.records.length = 0
+    ledger.paths.length = 0
+    ledger.files.length = 0
+    ledger.documents.length = 0
+    ledger.unwritable = undefined
+  })
+
+  const observations = () => ledger.records.filter((_, i) => ledger.paths[i] === CAPACITY_PATH)
+
+  /** A worker whose stream carries `events`, each arriving at `ARRIVED`, before it ends as `end` says. */
+  const streaming =
+    (events: readonly unknown[], end: WorkerOutput | Error = { result: 'Fixed it.', total_cost_usd: 0.02, is_error: false }): WorkerRunner =>
+    async ({ onRateLimit }) => {
+      for (const e of events) onRateLimit?.(e as WorkerEvent, ARRIVED)
+      if (end instanceof Error) throw end
+      return end
+    }
+
+  /** Runs one item on `worker` and records the run against seat `fleet-1`. */
+  const recorded = async (worker: WorkerRunner) => {
+    const { item, result } = await run({}, { worker })
+    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+    return result
+  }
+
+  // The mark is the row's `named: true`.
+  // Each row below carries the event's fullness and reset, with source `stream`.
+  // @scenario seat-budget: A run's event becomes an observation per window
+  // @scenario seat-budget: A stream reading carries its arrival instant
+  // @scenario seat-budget: The warning and its threshold are kept
+  // @scenario seat-budget: Only the row of the window the event names is marked
+  // @scenario seat-budget: A reading becomes an observation
+  it('appends a row per window against the seat the run was charged to, timed when the event arrived', async () => {
+    await recorded(streaming([event()]))
+
+    expect(observations()).toEqual([
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'session', percentUsed: 7, resetsAt: iso(SESSION_RESET),
+        source: 'stream', isUsingOverage: false,
+      },
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'week', percentUsed: 86, resetsAt: iso(WEEK_RESET),
+        source: 'stream', named: true, status: 'allowed_warning', surpassedThreshold: 0.75, isUsingOverage: false,
+        noSession: false,
+      },
+    ])
+  })
+
+  it('appends the rows after the run row and the transcript, the session row first', async () => {
+    await recorded(streaming([event()]))
+    expect(ledger.paths).toEqual(['executions.ndjson', CAPACITY_PATH, CAPACITY_PATH])
+    expect(ledger.records[0]).not.toHaveProperty('reading')
+  })
+
+  // @scenario seat-budget: Overage is kept
+  it.each([[true], [false]])('carries an overage flag of %s on every row', async (isUsingOverage) => {
+    await recorded(streaming([event({ isUsingOverage })]))
+    expect(observations().map((o) => o['isUsingOverage'])).toEqual([isUsingOverage, isUsingOverage])
+  })
+
+  it('records that the event showed no session window on the week row', async () => {
+    await recorded(streaming([event({ unifiedWindows: { seven_day: { utilization: 0.86, resetsAt: WEEK_RESET } } })]))
+    expect(observations()).toEqual([expect.objectContaining({ window: 'week', noSession: true })])
+  })
+
+  // @scenario seat-budget: Several events, one reading
+  it('records only the last of several events', async () => {
+    const earlier = event({ unifiedWindows: { five_hour: { utilization: 0.01 }, seven_day: { utilization: 0.5 } } })
+    await recorded(streaming([earlier, event()]))
+    expect(observations().map((o) => o['percentUsed'])).toEqual([7, 86])
+  })
+
+  // @scenario seat-budget: An unknown window is not guessed
+  it('records no row for a window that is neither the five-hour nor the seven-day one', async () => {
+    const unified = { seven_day_overage_included: { utilization: 0.4, resetsAt: WEEK_RESET } }
+    await recorded(streaming([event({ rateLimitType: 'seven_day_overage_included', unifiedWindows: unified })]))
+    expect(observations()).toEqual([])
+  })
+
+  // @scenario seat-budget: No event, no observation
+  it('records no observation, and the run as ever, where the stream carried no event', async () => {
+    const result = await recorded(streaming([]))
+    expect(result).not.toHaveProperty('reading')
+    expect(observations()).toEqual([])
+    expect(ledger.paths).toEqual(['executions.ndjson'])
+  })
+
+  // @scenario seat-budget: A malformed event is not a failed run
+  it('records what it can read of a malformed event, and leaves the run its outcome', async () => {
+    const unified = { five_hour: { utilization: 'full' }, seven_day: { utilization: 0.86, resetsAt: 'soon' } }
+    const result = await recorded(streaming([event({ status: 7, unifiedWindows: unified })]))
+    expect(result.outcome).toBe('produced')
+    expect(observations()).toEqual([
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'week', percentUsed: 86,
+        source: 'stream', named: true, surpassedThreshold: 0.75, isUsingOverage: false, noSession: false,
+      },
+    ])
+  })
+
+  it('records nothing from an event with no rate_limit_info, and leaves the run its outcome', async () => {
+    const result = await recorded(streaming([{ type: 'rate_limit_event' }]))
+    expect(result.outcome).toBe('produced')
+    expect(observations()).toEqual([])
+  })
+
+  it('records no reading where the run has no seat', async () => {
+    const { item, result } = await run({}, { worker: streaming([event()]) })
+    await recordExecution('acme/lore', item, role(), result)
+    expect(observations()).toEqual([])
+  })
+
+  // @scenario seat-budget: A rejection that ended the run is a refusal
+  // @scenario seat-budget: One refusal, one row
+  it('records a rejection that ended the run once, from the stream, at 100% with the window\'s reset', async () => {
+    const unified = { five_hour: { utilization: 0.07, resetsAt: SESSION_RESET }, seven_day: { utilization: 0.99, resetsAt: WEEK_RESET } }
+    const result = await recorded(streaming([rejected({ unifiedWindows: unified })], new ExecutionError('exited 1', LIMIT)))
+
+    expect(result.outcome).toBe('budget')
+    expect(observations()).toEqual([
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'week', percentUsed: 100, resetsAt: iso(WEEK_RESET),
+        source: 'stream', named: true, status: 'rejected', surpassedThreshold: 0.75, isUsingOverage: false,
+        noSession: false,
+      },
+      expect.objectContaining({ window: 'session', percentUsed: 7, source: 'stream' }),
+    ])
+  })
+
+  it('takes the refused window\'s reset from the top of an event with no unifiedWindows', async () => {
+    const top = { rateLimitType: 'five_hour', resetsAt: SESSION_RESET, utilization: 0.97, unifiedWindows: undefined }
+    await recorded(streaming([rejected(top)], new ExecutionError('exited 1', LIMIT)))
+    expect(observations()).toEqual([
+      expect.objectContaining({ window: 'session', percentUsed: 100, resetsAt: iso(SESSION_RESET), source: 'stream', named: true }),
+    ])
+  })
+
+  it('reads a rejection as a refusal where the envelope says it errored and the worker exited zero', async () => {
+    await recorded(streaming([rejected({ unifiedWindows: { seven_day: { utilization: 0.99, resetsAt: WEEK_RESET } } })], LIMIT))
+    expect(observations()).toEqual([expect.objectContaining({ window: 'week', percentUsed: 100, source: 'stream' })])
+  })
+
+  // @scenario seat-budget: A rejection the run finished around is not a refusal
+  it('records a rejection the run finished around at the figures the event gives', async () => {
+    const unified = { five_hour: { utilization: 0.07, resetsAt: SESSION_RESET }, seven_day: { utilization: 0.99, resetsAt: WEEK_RESET } }
+    const result = await recorded(streaming([rejected({ unifiedWindows: unified })]))
+
+    expect(result.outcome).toBe('produced')
+    expect(result.reading).not.toHaveProperty('refusal')
+    expect(observations().map((o) => [o['window'], o['percentUsed'], o['status']])).toEqual([
+      ['session', 7, undefined],
+      ['week', 99, 'rejected'],
+    ])
+  })
+
+  // @scenario seat-budget: A worker run under way when the line is reached goes on
+  it('lets a run whose own event puts the seat past its line finish, and starts nothing after it', async () => {
+    const unified = { five_hour: { utilization: 0.07, resetsAt: SESSION_RESET }, seven_day: { utilization: 0.999, resetsAt: WEEK_RESET } }
+    const result = await recorded(streaming([event({ status: 'allowed', utilization: 0.999, unifiedWindows: unified })]))
+
+    expect(result.outcome).toBe('produced')
+    const seat = { id: 'fleet-1', reserve: 0.3, roles: ['dev'], tokenEnv: 'T' }
+    const rows = observations() as unknown as Observation[]
+    const next = chooseSeat({ seats: [seat], faults: [] }, [{ seat, unmeasured: true, error: 'no window' }], [],
+      { name: 'dev' }, boundsForSeats(rows, [], [seat], ARRIVED))
+    expect(next.seat).toBeUndefined()
+    expect(next.considered[0]).toMatchObject({ verdict: 'holding' })
+  })
+
+  it('records a rejection at its figures where the envelope states success and the worker then exited non-zero', async () => {
+    const unified = { seven_day: { utilization: 0.99, resetsAt: WEEK_RESET } }
+    const success: WorkerOutput = { is_error: false, result: 'Fixed it.', total_cost_usd: 0.02 }
+    const result = await recorded(streaming([rejected({ unifiedWindows: unified })], new ExecutionError('worker exited 1', success)))
+
+    expect(result.outcome).toBe('failed')
+    expect(observations()).toEqual([expect.objectContaining({ window: 'week', percentUsed: 99, source: 'stream' })])
+  })
+
+  it('names in the refusal capture the window the stream refusal was recorded against', async () => {
+    await recorded(streaming([rejected()], new ExecutionError('exited 1', LIMIT)))
+
+    const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+    expect(capture).toMatchObject({ outcome: 'budget', window: 'week' })
+    expect(observations().filter((o) => o['percentUsed'] === 100).map((o) => o['window'])).toEqual(['week'])
+  })
+
+  it('names the session in the capture where the run has no seat to record a reading against', async () => {
+    const { item, result } = await run({}, { worker: streaming([rejected()], new ExecutionError('exited 1', LIMIT)) })
+    await recordExecution('acme/lore', item, role(), result)
+
+    const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+    expect(capture).toMatchObject({ outcome: 'budget', window: 'session' })
+    expect(observations()).toEqual([])
+  })
+
+  it('writes the row that records a refusal ahead of the run\'s other rows, so a failed write loses it last', async () => {
+    // From the stream: the week's refusal goes before the session's figure.
+    await recorded(streaming([rejected()], new ExecutionError('exited 1', LIMIT)))
+    expect(observations().map((o) => [o['window'], o['percentUsed']])).toEqual([['week', 100], ['session', 7]])
+
+    // From the envelope: its row goes before the reading's.
+    ledger.records.length = 0
+    ledger.paths.length = 0
+    await recorded(streaming([event()], new ExecutionError('exited 1', LIMIT)))
+    expect(observations().map((o) => o['source'])).toEqual(['limit', 'stream', 'stream'])
+  })
+
+  // @scenario seat-budget: An unreadable rejected event leaves the envelope to record the refusal
+  // The field this event lacks is the reset of the window it names.
+  it('leaves the envelope to record a refusal whose rejected event gives no reset', async () => {
+    const unified = { seven_day: { utilization: 1 } }
+    await recorded(streaming([rejected({ resetsAt: 'tomorrow', unifiedWindows: unified })], new ExecutionError('exited 1', LIMIT)))
+
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+      expect.objectContaining({ window: 'week', percentUsed: 100, source: 'stream', at: ARRIVED }),
+    ])
+    expect(observations()[1]).not.toHaveProperty('resetsAt')
+  })
+
+  // @scenario seat-budget: A refusal of a window the stream does not record is recorded from the envelope
+  it('leaves the envelope to record a refusal of a window that is neither the session nor the week', async () => {
+    const other = { rateLimitType: 'seven_day_opus', unifiedWindows: { seven_day: { utilization: 0.5, resetsAt: WEEK_RESET } } }
+    await recorded(streaming([rejected(other)], new ExecutionError('exited 1', LIMIT)))
+
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+      expect.objectContaining({ window: 'week', percentUsed: 50, source: 'stream' }),
+    ])
+  })
+
+  // @scenario seat-budget: No event, the envelope still records
+  it('records a refusal from the envelope where the stream carried no event', async () => {
+    await recorded(streaming([], new ExecutionError('exited 1', LIMIT)))
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+    ])
+  })
+
+  /** The event and the envelope of the worker run refused on 2026-12-31, as captured. */
+  const refusedRun = () => {
+    const captures = join(import.meta.dirname, '..', 'openspec', 'changes', 'read-seat-windows-from-the-stream', 'captures')
+    const lines = readFileSync(join(captures, '2026-12-31-refused-worker-run.jsonl'), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map((line) => JSON.parse(line) as WorkerEvent)
+    const envelope = lines.find((line) => line.type === 'result')
+    if (envelope === undefined) throw new Error('the capture holds no envelope')
+    return { events: lines.filter((line) => line.type === 'rate_limit_event'), envelope }
+  }
+
+  // @scenario seat-budget: A rejection that ended the run is a refusal
+  // @scenario seat-budget: One refusal, one row
+  it('records the captured refusal once, from its event, with the session\'s reset', async () => {
+    const { events, envelope } = refusedRun()
+    const result = await recorded(streaming(events, new ExecutionError('exited 1', envelope)))
+
+    expect(result.outcome).toBe('budget')
+    expect(observations()).toEqual([
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'session', percentUsed: 100, resetsAt: iso(1798772400),
+        source: 'stream', named: true, status: 'rejected', surpassedThreshold: 1, isUsingOverage: false,
+      },
+      {
+        at: ARRIVED, seat: 'fleet-1', window: 'week', percentUsed: 13, resetsAt: iso(1799110800),
+        source: 'stream', isUsingOverage: false, noSession: false,
+      },
+    ])
+  })
+
+  /** Two minutes before the captured refusal, so its resets are still to come. */
+  const BEFORE_RESET = new Date('2026-12-31T22:55:00.000Z')
+  const SAYS_WHEN = 'the seat ran out of capacity; it returns at 2027-01-01T03:00:00.000Z'
+  const SAYS_NOT_REPORTED = 'the seat ran out of capacity, and the provider did not report when it returns'
+
+  /** The two endings that make a refused run a budget stop: the worker exits non-zero, or exits zero having changed nothing. */
+  const ENDINGS: [string, (envelope: WorkerOutput) => WorkerOutput | Error][] = [
+    ['threw', (envelope) => new ExecutionError('exited 1', envelope)],
+    ['changed nothing', (envelope) => envelope],
+  ]
+
+  describe.each(ENDINGS)('a refused run whose worker %s', (_, end) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: BEFORE_RESET })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const stopped = async (events: readonly unknown[], envelope: WorkerOutput) => {
+      const { t } = fakeTracker()
+      const item = candidate()
+      const result = await execute(fakeProvider([]).provider, t, fakeCodeHost().host, item, role(), {
+        worker: streaming(events, end(envelope)),
+      })
+      expect(result.outcome).toBe('budget')
+      await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+      return result
+    }
+
+    it('states the captured event\'s reset, which the envelope lacks, in its reason, ledger row and refusal capture', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, envelope)
+
+      expect(result).toMatchObject({ resetsAt: iso(1798772400), reason: SAYS_WHEN })
+      expect(ledger.records[ledger.paths.indexOf('executions.ndjson')]).toMatchObject({ reason: SAYS_WHEN })
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ resetsAt: iso(1798772400), window: 'session' })
+    })
+
+    it('states the refused window\'s reset over another one its envelope gives', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, { ...envelope, rate_limit_info: { resetsAt: 1798772400 - 3600 } })
+      expect(result.resetsAt).toBe(iso(1798772400))
+    })
+
+    /** The captured events, with `week` in place of the `seven_day` entry of `unifiedWindows`. */
+    const withWeek = (events: readonly WorkerEvent[], week: Record<string, unknown>): unknown[] =>
+      events.map((e) => {
+        const { rate_limit_info: info } = e as unknown as { rate_limit_info: { unifiedWindows: Record<string, unknown> } }
+        return { ...e, rate_limit_info: { ...info, unifiedWindows: { ...info.unifiedWindows, seven_day: week } } }
+      })
+
+    it('states the later reset where the event shows the other window used up too, and keeps the refused one\'s in the capture', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(withWeek(events, { utilization: 1, resetsAt: 1799110800 }), envelope)
+
+      expect(result.resetsAt).toBe(iso(1799110800))
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ resetsAt: iso(1798772400), window: 'session' })
+    })
+
+    it('states no reset where the other window is used up and gives none', async () => {
+      const { events, envelope } = refusedRun()
+      const result = await stopped(withWeek(events, { utilization: 1 }), envelope)
+      expect(result).not.toHaveProperty('resetsAt')
+    })
+
+    it('passes over a used-up window whose reset has gone by the time the run ends', async () => {
+      vi.setSystemTime(new Date(1798772400_000 + 5_000))
+      const { events, envelope } = refusedRun()
+      const week = withWeek(events, { utilization: 1, resetsAt: 1799110800 }).map((e) => {
+        const { rate_limit_info: info } = e as { rate_limit_info: Record<string, unknown> }
+        return { ...(e as object), rate_limit_info: { ...info, rateLimitType: 'seven_day', resetsAt: 1799110800 } }
+      })
+      const result = await stopped(week, envelope)
+      expect(result.resetsAt).toBe(iso(1799110800))
+    })
+
+    it('puts no reset of another window beside the capture\'s window where the run has no seat', async () => {
+      const { events, envelope } = refusedRun()
+      const item = candidate()
+      const result = await execute(fakeProvider([]).provider, fakeTracker().t, fakeCodeHost().host, item, role(), {
+        worker: streaming(withWeek(events, { utilization: 1, resetsAt: 1798772400 + 1800 }), end(envelope)),
+      })
+      await recordExecution('acme/lore', item, role(), result)
+      const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+      expect(capture).toMatchObject({ outcome: 'budget', window: 'session' })
+      expect(capture).not.toHaveProperty('resetsAt')
+    })
+
+    it('takes the reset from the envelope where the event is no refusal', async () => {
+      const { envelope } = refusedRun()
+      const result = await stopped([event()], { ...envelope, rate_limit_info: { resetsAt: 1798772400 } })
+      expect(result).toMatchObject({ resetsAt: iso(1798772400), reason: SAYS_WHEN })
+    })
+
+    it.each([
+      ['already gone', new Date(1798772400_000)],
+      ['further away than any window lasts', new Date('2026-12-24T02:58:59.000Z')],
+    ])('states no reset where the event\'s is %s', async (_name, now) => {
+      vi.setSystemTime(now)
+      const { events, envelope } = refusedRun()
+      const result = await stopped(events, envelope)
+      expect(result).not.toHaveProperty('resetsAt')
+      expect(result.reason).toBe(SAYS_NOT_REPORTED)
+    })
+  })
+
+  it('writes no reset or window in the capture of a refused run that published its work', async () => {
+    const { events, envelope } = refusedRun()
+    const result = await recorded(streaming(events, envelope))
+    expect(result.outcome).toBe('produced')
+    const capture = ledger.documents[ledger.files.findIndex((f) => f.startsWith('refusals/'))]
+    expect(capture).toMatchObject({ outcome: 'produced' })
+    expect(capture).not.toHaveProperty('resetsAt')
+    expect(capture).not.toHaveProperty('window')
+  })
+
+  // @scenario seat-budget: No event, the envelope still records
+  // @scenario seat-budget: A refusal with no readable reset is taken for the session's
+  it('records the captured refusal from its envelope, with no reset, where the event is missing', async () => {
+    await recorded(streaming([], new ExecutionError('exited 1', refusedRun().envelope)))
+    expect(observations()).toEqual([
+      { at: expect.any(String), seat: 'fleet-1', window: 'session', percentUsed: 100, source: 'limit' },
+    ])
+  })
+
+  it('records the event of a run that was killed', async () => {
+    const result = await recorded(streaming([event()], new ExecutionError('worker produced nothing for 5m and was killed')))
+    expect(result.outcome).toBe('failed')
+    expect(observations().map((o) => [o['window'], o['percentUsed'], o['at']])).toEqual([
+      ['session', 7, ARRIVED],
+      ['week', 86, ARRIVED],
+    ])
+  })
+
+  it('records the event of a run that a stop ended', async () => {
+    const { t } = fakeTracker()
+    const { provider } = fakeProvider(edited)
+    const { host } = fakeCodeHost()
+    const item = candidate()
+    const result = await execute(provider, t, host, item, role(), {
+      claimStatus: async () => 'stopped',
+      checkpointMs: 0,
+      worker: ({ onEvent, onRateLimit, signal }) =>
+        new Promise((_, reject) => {
+          signal?.addEventListener('abort', () => reject(new ExecutionError('worker was stopped')))
+          onRateLimit?.(rejected() as WorkerEvent, ARRIVED)
+          onEvent?.({ type: 'assistant' })
+        }),
+    })
+    await recordExecution('acme/lore', item, role(), result, 'fleet-1')
+    expect(observations()).toEqual([
+      expect.objectContaining({ window: 'week', percentUsed: 100, status: 'rejected' }),
+      expect.objectContaining({ window: 'session', percentUsed: 7 }),
+    ])
+  })
+
+  // @scenario seat-budget: A later session of an item's work is read too
+  it('records a later session\'s event against the seat whose token that session used', async () => {
+    await recorded(streaming([event()]))
+    const later = '2026-09-27T10:20:00.000Z'
+    const reading = runReading({ event: event({ unifiedWindows: { seven_day: { utilization: 0.9, resetsAt: WEEK_RESET } } }), at: later }, false)
+    await recordReading('acme/lore', reading!, 'fleet-2')
+
+    expect(observations().slice(2)).toEqual([
+      {
+        at: later, seat: 'fleet-2', window: 'week', percentUsed: 90, resetsAt: iso(WEEK_RESET),
+        source: 'stream', named: true, status: 'allowed_warning', surpassedThreshold: 0.75, isUsingOverage: false,
+        noSession: true,
+      },
+    ])
+  })
+
+  it('appends each row only once the one before it has landed', async () => {
+    const order: string[] = []
+    const write = async (_destination: string, _path: string, record: Record<string, unknown>) => {
+      order.push(`start ${String(record['window'])}`)
+      await new Promise((r) => setTimeout(r, 5))
+      order.push(`end ${String(record['window'])}`)
+    }
+    await recordReading('acme/lore', runReading({ event: event(), at: ARRIVED }, false)!, 'fleet-1', write as never)
+    expect(order).toEqual(['start session', 'end session', 'start week', 'end week'])
   })
 })

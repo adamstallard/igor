@@ -7,6 +7,7 @@ import type { Seat } from '../src/budget.js'
 import { EXECUTIONS_PATH } from '../src/budget.js'
 import { CAPACITY_PATH } from '../src/capacity.js'
 import { wire } from '../src/wiring.js'
+import { seatedConfig } from './seat-store.js'
 import { tempDir } from './tmp.js'
 
 /**
@@ -30,7 +31,7 @@ vi.mock('../src/state.js', async (actual) => ({
 /**
  * The #30 condition, without the subprocess that produces it: the seat's token resolves fine
  * and the provider still reports no window against it, because a `setup-token` credential
- * carries no subscription. That is the seat the derived bound exists for.
+ * carries no subscription. That is the seat the gate judges on the log's readings.
  */
 vi.mock('../src/budget.js', async (actual) => ({
   ...(await actual<typeof import('../src/budget.js')>()),
@@ -42,7 +43,6 @@ vi.mock('../src/budget.js', async (actual) => ({
     })),
 }))
 
-const config = { destination: '/nowhere', experts: [], budget: { seats: [], pools: [] } } as unknown as Config
 const role = { name: 'generalist' } as unknown as Role
 const item = { id: 'github:o/r#7', repo: 'o/r', url: 'https://example.test/7' } as unknown as Candidate
 
@@ -74,7 +74,7 @@ const denied = (command: string): Denial => ({ tool: 'Bash', command, cure: 'rol
 
 describe('a command the sandbox refused reaches the operator', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(seatedConfig(), role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
 
   it('says the command and the cure key', async () => {
     const { out, denials } = reporter()
@@ -122,7 +122,7 @@ describe('a command the sandbox refused reaches the operator', () => {
 
 describe('a run that could not be recorded is said out loud', () => {
   const wiring = async (out: ReturnType<typeof reporter>['out']) =>
-    await wire(config, role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
+    await wire(seatedConfig(), role, 'o/r', out, { root: tempDir('igor-wiring-test-') })
 
   it('names the item and what the state branch said', async () => {
     // The record is the numerator a seat's capacity is derived from, so one dropped in silence
@@ -142,17 +142,17 @@ describe('a run that could not be recorded is said out loud', () => {
 })
 
 describe('the gate both commands go through', () => {
-  // `run` and `serve` drifted once because each built this itself. A seat bounded by
-  // observation is only bounded if the rows reach the gate, and the rows only reach it here.
-  const unreadable: Seat = { id: 'adam', owner: 'adam@example.test', reserve: 0.25, tokenEnv: 'IGOR_SEAT_ABSENT' }
-  const budget = { seats: [unreadable], pools: [{ id: 'eng', seats: ['adam'] }] }
+  // `run` and `serve` drifted once because each built its gate itself. A seat is judged on the
+  // log's readings only if the rows reach the gate, and `wire` is the one place they do.
+  // The seat's variable is unset, so nothing can read its usage.
+  const unreadable = { id: 'adam', reserve: 0.25, roles: ['generalist'] }
 
   // `wire` reads the clock, so the rows are written around it: an observation an hour old
   // inside an instance that has not reset, and ten dollars of Igor spend it could have seen.
   const HOUR = 3_600_000
   const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
   const observation = (window: 'session' | 'week', percentUsed: number, resetsIn: number) =>
-    JSON.stringify({ at: iso(-HOUR), seat: 'adam', window, percentUsed, resetsAt: iso(resetsIn), source: 'usage' })
+    JSON.stringify({ at: iso(-HOUR), seat: 'adam', window, percentUsed, resetsAt: iso(resetsIn), source: 'stream' })
   const paid = (offsetMs: number, costUsd: number) => JSON.stringify({ seat: 'adam', costUsd, at: iso(offsetMs) })
 
   beforeEach(() => {
@@ -164,31 +164,35 @@ describe('the gate both commands go through', () => {
 
   const gateFor = async () => {
     const { out, warned } = reporter()
-    const wiring = await wire({ ...config, budget } as unknown as Config, role, 'o/r', out, {
+    const wiring = await wire(seatedConfig([unreadable]), role, 'o/r', out, {
       root: tempDir('igor-wiring-test-'),
     })
     return { gate: await wiring.gate(), warned }
   }
 
-  it('bounds a seat it could not read instead of reporting the pool empty', async () => {
+  it('judges a seat it could not read on the log\'s readings instead of holding the role', async () => {
     const { gate } = await gateFor()
     expect(gate.exhausted()).toBe(false)
     expect(gate.seat).toBe('adam')
-    expect(gate.token).toEqual({ tokenEnv: 'IGOR_SEAT_ABSENT' })
+    expect(gate.token).toEqual({ tokenEnv: 'IGOR_SEAT_ADAM' })
   })
 
   it('still says out loud that the credential could not be read', async () => {
-    // The seat is usable on its derived bound, which is exactly why nobody would notice the
-    // credential is broken unless this line says so.
+    // The mocked read reports no window for the seat, so the gate judges it on the log's
+    // readings and starts work on it. Nobody would notice that its usage could not be read
+    // unless the warning that starts `seat "adam":` says so.
     const { warned } = await gateFor()
     expect(warned.some((l) => l.startsWith('seat "adam":'))).toBe(true)
   })
 
-  it('reports the pool empty once the recorded spend reaches the bound', async () => {
-    // Capacity $20 from the observation, a quarter of it reserved, so $15 is the whole of it.
-    logs.rows[EXECUTIONS_PATH] += `${paid(-0.5 * HOUR, 6)}\n`
+  it('holds the role once a logged reading reaches the seat\'s line', async () => {
+    // Three of the session's five hours are left, so a reserve of a quarter puts its line at 85%.
+    logs.rows[CAPACITY_PATH] += `${JSON.stringify({
+      at: iso(-0.5 * HOUR), seat: 'adam', window: 'session', percentUsed: 86, resetsAt: iso(3 * HOUR), source: 'stream',
+    })}\n`
     const { gate } = await gateFor()
     expect(gate.exhausted()).toBe(true)
-    expect(gate.reason).toBe('no seat in "eng" has headroom')
+    expect(gate.blocked).toBe('holding')
+    expect(gate.reason).toBe('every seat serving role "generalist" is holding back at its reserve line')
   })
 })

@@ -45,6 +45,8 @@ describe('every gh call acts as the App', () => {
     expect(process.env['GH_TOKEN']).toBe('ghp_ambient')
   })
 
+  // spec-trace's check in CI reads each `@scenario` tag: it must name a scenario of that spec word for word, and removing a scenario's last tag fails the check.
+  // @scenario surface-adapter: A person's command is unchanged
   it("leaves a person's command on the person's own login", async () => {
     envPrintingGh()
     vi.stubEnv('GH_TOKEN', 'ghp_person')
@@ -105,6 +107,7 @@ describe('git authenticates as the App for one command, and keeps nothing', () =
     // same way: in GIT_CONFIG_* entries the clone's own are numbered after.
     const origin = tempDir('igor-origin-')
     execFileSync('git', ['-C', origin, 'init', '-q', '-b', 'main', '.'])
+    execFileSync('git', ['-C', origin, 'config', 'maintenance.auto', 'false'])
     execFileSync('git', ['-C', origin, '-c', 'user.email=t@e.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base'])
     const home = tempDir('igor-clone-home-')
     const global = join(home, 'gitconfig')
@@ -158,7 +161,9 @@ describe('the worker gets nothing of the App', () => {
       system: 's',
       prompt: 'p',
       model: 'm',
-      limits: { toolMs: 10_000, modelMs: 10_000, ceilingMs: 10_000 },
+      // Longer than the 120 s vitest gives this test, so the watchdog never kills a worker that
+      // is only slow to start.
+      limits: { toolMs: 600_000, modelMs: 600_000, ceilingMs: 600_000 },
       allowedTools: [],
       env,
     })

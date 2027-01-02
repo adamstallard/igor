@@ -15,11 +15,12 @@ import {
   scaffoldConfig,
   InitError,
   INIT_TARGETS,
+  SEAT_NOTICE_FILE,
   STUB_ROLE,
   WORKFLOW_FILE,
 } from '../src/init.js'
 import { loadRole, ORG_ROLE, ROLES_DIR } from '../src/role.js'
-import { tempDir } from './tmp.js'
+import { tempDir, templated } from './tmp.js'
 
 /**
  * A repository with nothing in it, which is what `init` is pointed at.
@@ -28,21 +29,30 @@ import { tempDir } from './tmp.js'
  * directory on a mac is reached through a symlink — compared unresolved, every assertion about
  * where a file landed fails for a reason that has nothing to do with `init`.
  */
-function repo(prefix = 'igor-init-'): string {
-  const dir = realpathSync(tempDir(prefix))
-  execFileSync('git', ['-C', dir, 'init', '-q'], { stdio: 'ignore' })
-  return dir
-}
+const empty = templated((dir) => execFileSync('git', ['-C', dir, 'init', '-q'], { stdio: 'ignore' }))
+const repo = (prefix = 'igor-init-'): string => realpathSync(empty(prefix))
 
 const paths = (root: string) => ({
   config: join(root, DEFAULT_CONFIG_FILENAME),
   org: join(root, ROLES_DIR, `${ORG_ROLE}.yaml`),
   stub: join(root, ROLES_DIR, `${STUB_ROLE}.yaml`),
   workflow: join(root, '.github', 'workflows', WORKFLOW_FILE),
+  seatNotice: join(root, '.github', 'workflows', SEAT_NOTICE_FILE),
 })
 
+/** Writes a seat file listing the role `init` writes, since a role loads only where a seat file lists it. */
+function withSeat(root: string): string {
+  mkdirSync(join(root, 'seats'))
+  writeFileSync(
+    join(root, 'seats', 'me.yaml'),
+    `reserve: 0\nroles: [${STUB_ROLE}]\ntoken_env: IGOR_SEAT_ME\n`,
+  )
+  return root
+}
+
 describe('what init writes', () => {
-  it('writes the configuration, the org role, a role stub and the workflow', () => {
+  // @scenario lore-store: The seat-notice workflow is written with the rest
+  it('writes the configuration, the org role, a role stub and both workflows', () => {
     const root = repo()
 
     const result = initialize(root)
@@ -50,6 +60,9 @@ describe('what init writes', () => {
     expect(result.outcomes.map((o) => o.target)).toEqual([...INIT_TARGETS])
     expect(result.outcomes.every((o) => o.wrote)).toBe(true)
     for (const path of Object.values(paths(root))) expect(existsSync(path), path).toBe(true)
+    expect(readFileSync(paths(root).seatNotice, 'utf8')).toBe(
+      readFileSync(join(igorRoot(), 'templates', SEAT_NOTICE_FILE), 'utf8'),
+    )
   })
 
   it('sets destination to the repository it wrote into', () => {
@@ -78,7 +91,7 @@ describe('what init writes', () => {
   })
 
   it('leaves a store whose role stub resolves through the org base it wrote beside it', () => {
-    const root = repo()
+    const root = withSeat(repo())
     initialize(root)
 
     const { role } = loadRole(loadConfig(paths(root).config), STUB_ROLE)
@@ -89,7 +102,7 @@ describe('what init writes', () => {
 
 describe('the action space the shipped org role gives a worker', () => {
   const shipped = () => {
-    const root = repo('igor-init-commands-')
+    const root = withSeat(repo('igor-init-commands-'))
     initialize(root)
     return loadRole(loadConfig(paths(root).config), STUB_ROLE).role
   }
@@ -143,18 +156,15 @@ describe('the values init leaves for the operator', () => {
     expect(config.experts).toEqual([])
   })
 
-  it('declares no seat, so no role is refused for naming a seat nobody chose', () => {
+  it('writes no budget, since a seat is a file of its own', () => {
     const root = repo()
     initialize(root)
 
-    const config = loadConfig(paths(root).config)
-
-    expect(config.budget.seats).toEqual([])
-    expect(readFileSync(paths(root).config, 'utf8')).not.toMatch(/^budget:/m)
+    expect(readFileSync(paths(root).config, 'utf8')).not.toMatch(/^#? ?budget:/m)
   })
 
   it('comments the role stub’s sources, since no tracker query is guessable', () => {
-    const root = repo()
+    const root = withSeat(repo())
     initialize(root)
 
     expect(readFileSync(paths(root).stub, 'utf8')).toContain('# sources:')
@@ -170,28 +180,47 @@ describe('the values init leaves for the operator', () => {
     expect(Object.keys(parseYaml(scaffoldConfig(example)) as object)).toEqual(['destination'])
   })
 
+  it('replaces each block whole, and leaves every line around it as it is', () => {
+    const example = 'a: 1\nreviewers:\n  - alice\n\n  - bob\n# next\nexperts:\n  - alice\n\n\nb: 2\n'
+
+    expect(scaffoldConfig(example)).toBe(
+      'a: 1\n# reviewers:\n#   - <a github login>\n# next\n# experts:\n#   - <a github login>\n\n\nb: 2\n',
+    )
+  })
+
   it('refuses rather than copying the example when a block it must blank is gone', () => {
     // The scaffold is derived from the example, so the example moving on is the way a config
     // with somebody else's reviewers live in it would reach a repository.
     expect(() => scaffoldConfig('destination: .\n')).toThrow(InitError)
-    expect(() => scaffoldConfig('destination: .\n')).toThrow(/reviewers or experts or budget/)
+    expect(() => scaffoldConfig('destination: .\n')).toThrow(/reviewers or experts block/)
+    expect(() => scaffoldConfig('experts:\n  - alice\n')).toThrow(/top-level reviewers block/)
   })
 })
 
 describe('what init says it has not done', () => {
+  // @scenario lore-store: What one command cannot finish is said out loud
   it('names the operator’s values, the settings that are not files, and no runnable Igor', () => {
     const root = repo()
 
     const said = renderInit(initialize(root))
 
-    expect(said).toContain('reviewers, experts')
-    expect(said).toContain('budget.seats')
-    expect(said).toContain('token_env, token_file or token_command')
-    expect(said).toContain('sources')
-    expect(said).toContain('seat')
+    const { config, stub } = paths(root)
+    const seats = join(root, 'seats')
+    for (const [value, where] of [
+      ['reviewers, experts', config],
+      ['seats/<id>.yaml', seats],
+      ['sources', stub],
+      ['seats/recipient.txt', seats],
+      ['seatKey', config],
+    ] as const) {
+      expect(said).toContain(`  ${value.padEnd(21)}${where}\n`)
+    }
+    expect(said).toContain('token_env or encrypted_token')
+    expect(said).not.toMatch(/budget\.seats|token_file|token_command|pool:/)
     expect(said).toContain('Branch protection')
     expect(said).toContain('bypass list')
     expect(said).toContain('not a runnable Igor')
+    expect(said).toContain('reviewers, experts, a seat file and sources are filled in')
   })
 
   it('names every file it skipped', () => {
@@ -239,9 +268,26 @@ describe('overwriting', () => {
     expect(readFileSync(paths(root).workflow, 'utf8')).toBe(
       readFileSync(join(igorRoot(), 'templates', WORKFLOW_FILE), 'utf8'),
     )
-    for (const path of [paths(root).config, paths(root).org, paths(root).stub]) {
+    const { workflow: _, ...others } = paths(root)
+    for (const path of Object.values(others)) {
       expect(readFileSync(path, 'utf8'), path).toContain('# mine')
     }
+  })
+
+  // @scenario lore-store: The seat-notice workflow alone is replaced
+  it('replaces the seat-notice workflow alone', () => {
+    const root = repo()
+    initialize(root)
+    for (const path of Object.values(paths(root))) writeFileSync(path, '# mine\n')
+
+    const result = initialize(root, { force: ['seat-notice'] })
+
+    expect(result.outcomes).toEqual([
+      { target: 'seat-notice', path: paths(root).seatNotice, wrote: true },
+    ])
+    const { seatNotice, ...others } = paths(root)
+    expect(readFileSync(seatNotice, 'utf8')).not.toBe('# mine\n')
+    for (const path of Object.values(others)) expect(readFileSync(path, 'utf8'), path).toBe('# mine\n')
   })
 
   it('touches no target it did not name, whether that target is there or not', () => {
@@ -279,7 +325,9 @@ describe('overwriting', () => {
   it('refuses when no target is named, and says which can be', () => {
     const root = repo()
 
-    expect(() => initialize(root, { force: true })).toThrow(/config, org-role, role-stub, workflow/)
+    expect(() => initialize(root, { force: true })).toThrow(
+      /config, org-role, role-stub, workflow, seat-notice\.\nOverwriting all of them at once/,
+    )
     expect(() => initialize(root, { force: [] })).toThrow(InitError)
     expect(existsSync(paths(root).config)).toBe(false)
   })
@@ -339,7 +387,7 @@ describe('where init refuses to write at all', () => {
   it('refuses a config path it cannot honour rather than writing somewhere else', () => {
     // `--config` points every other command at a store it is not standing in. init has no
     // config to read — it writes one, at the root of the repository it is in — so honouring the
-    // flag is impossible and ignoring it writes four files somewhere the caller did not name.
+    // flag is impossible and ignoring it writes files somewhere the caller did not name.
     const root = repo()
 
     expect(() => initialize(root, { config: join(root, DEFAULT_CONFIG_FILENAME) })).toThrow(

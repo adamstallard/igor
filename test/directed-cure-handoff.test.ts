@@ -18,6 +18,7 @@ const role = {
 } as unknown as Role
 
 describe('a directed item handed back with a cure', () => {
+  // @scenario seat-budget: An item handed over is told which variable to set
   it('names the cure and says how to hand it over again, since nothing brings it back', async () => {
     let labels = ['igor:frontend', 'backend-only']
     const posted: string[] = []
@@ -58,6 +59,7 @@ describe('a directed item handed back with a cure', () => {
     const second = await planCycle(deps, role, { identity: ME, preview: true })
     expect(second.toClaim).toEqual([])
     const handoff = posted.at(-1)!
+    expect(handoff).toContain('"team-seat" reads its token from IGOR_SEAT_UNSET_99, which is not set')
     expect(handoff).toContain('`seat:team-seat:token` is what would change it')
     expect(handoff).toContain('add the `igor:frontend` label again')
     expect(handoff).not.toMatch(/comes back to this/)

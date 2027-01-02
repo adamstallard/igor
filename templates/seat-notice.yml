@@ -1,0 +1,171 @@
+# Tells a seat's owner about a pull request that changes their seat file, by mentioning them
+# on it when it is opened, reopened, marked ready or given another base branch, and on every
+# push to it that changes that file. It doesn't mention an owner for what they do to their own
+# pull request. The owner is the seat's lender. Revoking the token is their veto over how the
+# seat is used, and this workflow is how they hear about a change before it lands. It posts
+# nothing after a change lands.
+# GitHub does not run this workflow for anything that another workflow does with that other
+# workflow's GITHUB_TOKEN. Before merging a seat-file change made that way, tell the seat's
+# owner yourself.
+#
+# It runs on pull_request_target, so it also runs for pull requests from forks, with a token
+# that can comment. That trigger runs with this repository's permissions, so this job takes
+# nothing from the pull request's head but the names of the paths it changes. To find those
+# names it fetches the head's commits and trees as git data, with no checkout and no file
+# contents, and runs nothing from them. Each name is matched against the seat-file pattern
+# before use. The owner comes from the default branch's copy of the file. Keep it that way:
+# don't read or run the head's files here. Code from a fork that runs here holds a token that
+# can write to this repository, and a file that is read can end up being run.
+#
+# The trigger has no paths filter, and must not get one: GitHub's filter misses a seat file
+# that sorts after a pull request's first 3,000 files, so a padded pull request could hide a
+# change from its lender. The cost is a runner job for every push to a pull request and every
+# edit of one, as well as for the other events above. The job makes two git fetches, three for a
+# push, and none for an edit such as a new title. Where the pull request changes no seat file, the
+# job then ends and posts nothing.
+#
+# It reads no earlier comment, not even to avoid mentioning an owner twice. Every workflow in
+# this repository posts as github-actions[bot], and a pull request from a branch here can
+# bring its own workflow, so no comment, whoever it seems to come from, proves an owner was
+# told.
+name: Notify seat owners
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mention the owner of each seat file this event changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SENDER: ${{ github.event.sender.login }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          BASE_CHANGED: ${{ github.event.changes.base.ref.from != '' }}
+        run: |
+          set -euo pipefail
+          # An edit that leaves the base branch alone, such as a new title, changes no file.
+          [[ "$ACTION" == edited && "$BASE_CHANGED" != true ]] && exit 0
+          export GIT_DIR="$RUNNER_TEMP/pr.git"
+          git init -q --bare "$GIT_DIR"
+          gh auth setup-git
+          url="https://github.com/$REPO"
+          git fetch -q --no-tags --filter=blob:none "$url" \
+            "+$BASE:refs/igor/base" "+refs/heads/$DEFAULT:refs/igor/default" \
+            "+refs/pull/$PR/head:refs/igor/head"
+          # The commit GitHub's event gives for the base branch can be an old one, which hides a
+          # change that undoes what the branch has gained since. So the pull request is compared
+          # with the branch as it stands now too. Keep both: after a merge commit the branch holds
+          # the pull request's commits, and only the event's commit still shows what they changed.
+          # `+refs/heads/` before BASE_REF and the colon after it make git read BASE_REF as one
+          # branch's name or refuse it. This fetch fails where the branch is gone, and the event's
+          # commit then has to do.
+          bases=(refs/igor/base)
+          if git fetch -q --no-tags --filter=blob:none "$url" \
+            "+refs/heads/$BASE_REF:refs/igor/base-now" 2>/dev/null; then
+            bases+=(refs/igor/base-now)
+          else
+            echo "::warning::Could not fetch the base branch, so the pull request was compared only with the commit GitHub gave for it."
+          fi
+          # The seat files that a pull request whose head is $2 changes, compared with the base $1:
+          # those that differ between $2 and at least one of the newest commits it shares with $1.
+          # Branches that merged each other can share several. git would pick one by date, and if
+          # that one held the same old copy that $2 puts back, the change would not show.
+          changes() {
+            local shared
+            # git exits with 1 where they share none, and with another status where it failed.
+            shared=$(git merge-base --all "$1" "$2") || {
+              local status=$?
+              [[ "$status" == 1 ]] || exit "$status"
+              shared=$1
+            }
+            for from in $shared; do
+              git diff --name-only --no-renames -z "$from" "$2" -- seats/
+            done | sort -zu
+          }
+          # Of those, a push counts as changing the ones that differ between the head before it and
+          # the head after it, and the ones the pull request did not change before it. Where the
+          # head before it cannot be fetched, as after some force-pushes, it counts as changing
+          # them all.
+          pushed=0
+          if [[ "$ACTION" == synchronize ]] &&
+            git fetch -q --no-tags --filter=blob:none "$url" "+$BEFORE:refs/igor/before" 2>/dev/null; then
+            pushed=1
+            git diff --name-only --no-renames -z refs/igor/before refs/igor/head -- seats/ \
+              > "$RUNNER_TEMP/edited"
+          fi
+          for n in "${!bases[@]}"; do
+            changes "${bases[n]}" refs/igor/head > "$RUNNER_TEMP/changed.$n"
+            [[ "$pushed" == 0 ]] || changes "${bases[n]}" refs/igor/before > "$RUNNER_TEMP/earlier.$n"
+          done
+          sort -zu "$RUNNER_TEMP"/changed.* > "$RUNNER_TEMP/changed"
+          # Whether the event changes the seat file $1, compared with either base. Each base is
+          # judged alone. An out-of-date base can show that the pull request already changed the
+          # file before the push, where the branch as it stands shows that the push changed it.
+          counts() {
+            for n in "${!bases[@]}"; do
+              grep -qxzF -- "$1" "$RUNNER_TEMP/changed.$n" || continue
+              if [[ "$pushed" == 1 ]] && ! grep -qxzF -- "$1" "$RUNNER_TEMP/edited" &&
+                grep -qxzF -- "$1" "$RUNNER_TEMP/earlier.$n"; then continue; fi
+              return 0
+            done
+            return 1
+          }
+          # The owner comes from the default branch, so only files that branch has are read.
+          # Reading every new file as well would let a pull request that adds enough of them
+          # use up the token's hourly API calls, leaving none to read and mention the owner of
+          # a file it changes.
+          git ls-tree -r --name-only -z refs/igor/default -- seats/ > "$RUNNER_TEMP/existing"
+          lines=()
+          failed=0
+          while IFS= read -r -d '' path; do
+            [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
+            grep -qxzF -- "$path" "$RUNNER_TEMP/existing" || continue
+            counts "$path" || continue
+            # This call names no branch, so GitHub returns the default branch's copy. The `raw` in the
+            # header asks for the file itself: GitHub's usual answer leaves out the contents of a file
+            # over 1 MB.
+            if ! gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/$path" \
+              > "$RUNNER_TEMP/copy" 2> "$RUNNER_TEMP/err"; then
+              # On a 404 the default branch has lost the file since the fetch above, so it
+              # names no owner to tell.
+              grep -qF '(HTTP 404)' "$RUNNER_TEMP/err" && continue
+              echo "::error::Could not read the default branch's $path, so its owner was not mentioned."
+              failed=1
+              continue
+            fi
+            if ! owner=$(yq -r '.owner // ""' < "$RUNNER_TEMP/copy" 2>/dev/null); then
+              echo "::error::The default branch's $path is not a seat file yq can read, so its owner was not mentioned."
+              failed=1
+              continue
+            fi
+            # Skip an owner not in a login's form, which `igor doctor` reports. A letter or digit must
+            # follow each underscore, or Markdown could turn part of the comment's mention into
+            # emphasis, as in `@bob-_x_`.
+            [[ "$owner" =~ ^[A-Za-z0-9](_?[A-Za-z0-9]|-)*$ ]] || continue
+            me=$(tr A-Z a-z <<<"$owner")
+            # An owner needs no notice of anything they do to their own pull request, but does
+            # of what anyone else does to it.
+            [[ "$me" == "$(tr A-Z a-z <<<"$AUTHOR")" && "$me" == "$(tr A-Z a-z <<<"$SENDER")" ]] && continue
+            lines+=("- @$owner: this pull request changes your seat file, \`$path\`.")
+          done < "$RUNNER_TEMP/changed"
+          [[ ${#lines[@]} -eq 0 ]] && exit "$failed"
+          body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
+          body+="Your seat serves the roles its file on the default branch states, and Igors try to leave you the reserve stated there, though runs already under way can go past it. "
+          body+="If you don't agree to this change, say so here. "
+          body+="To withdraw your seat, revoke its token at Anthropic: once Anthropic refuses it, Igor can run nothing new on your seat, whatever this change does."
+          gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          exit "$failed"
