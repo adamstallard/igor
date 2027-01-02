@@ -188,13 +188,12 @@ Four steps, once a colleague has sent you a token ([`seats.md`](seats.md) is wha
 3. **Pick it up.** Under systemd, `sudo systemctl restart igor@maintenance`. From a shell,
    open a new one — a token exported into one shell is invisible to every other.
 
-4. **Check `igor budget`.** The seat should print its windows — read live where the credential
-   answers with them, and otherwise the last reading recorded, by a worker run or by the small call
-   `igor serve` makes to read a seat. Until one is recorded, a seat with a reserve prints that
-   nothing has read it. A seat whose
-   variable is unset reports its credential unreadable and is skipped, never substituted with
-   whatever login is ambient. A seat no run or probe has read is reported as unread; `igor
-   serve` probes it. A seat that has run out is reported as spent, and needs only waiting.
+4. **Check `igor budget`.** Run it as yourself, with `gh` logged in, and not as the service user,
+   which has no `gh` login: the command reads the lore repository's records through `gh`. For a seat on a `setup-token` it prints the
+   last reading of each window that a worker run or a seat probe recorded. A new seat has none, so
+   its windows read `unread` until `igor serve` has probed it. A seat whose variable is unset in
+   your shell reports its credential unreadable, even if the service has the token. Igor
+   does not use your own `claude` login in its place. A seat that has run out is reported as spent, and needs only waiting.
 
 `igor budget` reading a seat is necessary and not sufficient. Reading inherits this process's
 environment, so an ambient login or a keychain can answer for a seat that names no token source
@@ -417,26 +416,38 @@ nothing loudly. Costs read as zero, limits go unnoticed, or a seat reads as unre
    ([igor#144](https://github.com/adamstallard/igor/issues/144)).
 2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`, and `claude`'s version in the
    table under [Pinned versions](#pinned-versions).
-3. Rebuild and run `igor budget` in the container, with `deploy/.env` holding a seat's token:
+3. Rebuild the image and run the code of Igor's seat probe in it once, by hand. The seat probe is
+   the small model call by which `igor serve` reads a seat. Here it prints its rows, which `igor
+   serve` would write to the lore repository. `deploy/.env` must hold the token of a seat with usage left, here as
+   `IGOR_SEAT_ADAM`:
 
    ```bash
-   GH_TOKEN=$(gh auth token) docker compose -f deploy/docker-compose.yml \
-     run --build --rm -e GH_TOKEN maintenance igor budget
+   docker build --target runtime -t igor-pin-check .
+   docker run --rm -i --env-file deploy/.env igor-pin-check node --input-type=module <<'EOF'
+   import { claudeProbe, probeSeat } from '/opt/igor/dist/seat-probe.js'
+   await probeSeat({ id: 'check', tokenEnv: 'IGOR_SEAT_ADAM' }, {
+     role: 'check', state: '/var/lib/igor', run: claudeProbe(),
+     write: async (_repo, _path, row) => console.log(row),
+     rows: async () => [], settings: {}, warn: console.error,
+   })
+   EOF
    ```
 
-   `igor budget` reads the lore repository's records through `gh`, as you rather than as the App,
-   so it needs your GitHub token. For each seat it runs `claude -p /usage` and, for a
-   `setup-token`, `claude auth status`. The step passes if every seat prints a row for its session
-   and one for its week. For a `setup-token`, each row shows the last reading in those records, or
-   `unread` if they hold none. The step fails if a seat prints `credential unreadable`: its token
-   did not reach the container, or Igor cannot read what this release prints. The step makes no
-   model call, so passing does not show that the provider accepts the token.
+   The step passes if the first row has `answer: 'event'` and a `costUsd` above zero, and a row
+   follows for the `week` and one for the `session`, each with a `percentUsed` and a `resetsAt`. A
+   seat with no session window has no `session` row, and its `week` row has `noSession: true`.
+
+   A used-up seat shows nothing either way: its answer is `limit`, or `event` with a `costUsd` of 0.
+   Repeat the step after its reset, or on another seat. Any other result is a failure. The answer
+   `auth` means that the provider refused the token, and `none` that the call failed or that Igor
+   cannot read what this release prints.
 4. Let one Igor work one small item, then read the `igor-state` branch of the lore repository.
    The item's record under `executions/` should show a non-zero cost and per-model usage, and
    its transcript should be under `transcripts/` on the same branch.
 
 CI runs the test suite against the new pin, but the tests run a stand-in script, not the real
-CLI. Only step 4 checks that Igor reads a real run's result, cost and usage correctly.
+CLI. Step 3 shows that Igor can still read a seat's usage and a call's cost from what `claude`
+prints, and step 4 that it can still read a whole worker run.
 
 ### Developing in the image
 

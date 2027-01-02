@@ -95,6 +95,7 @@
         (`pinned-skills`), which adds arguments to every call Igor makes, is built by then and its
         final arguments differ from the ones measured, measure with its final arguments.
       - What a call loads from the directories above the one it runs in, last measured on 2.1.303.
+        Task 1.10's call measures this and the `apiKeySource`.
       - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
         an Ultra seat (2026-12-25), so the seat probe is needed. The image pins 2.1.358, so this one
         needs no repeat. Only if the pin moves again before this change is archived, run the command
@@ -111,10 +112,14 @@
       reading is probed once an hour*, whether the usage drops and the window keeps its reset time.
       Nothing waits on this. If no early reset has been captured when this change is ready to
       archive, file an issue for it and tick this task with a pointer to the issue
-- [ ] 1.10 Before this change merges, the repository's owner runs step 3 of `docs/deployment.md`'s
-      *Upgrading the `claude` pin*, `igor budget` in the rebuilt container, because it needs a seat's
-      real token. Steps 1 and 2 are done: the image pins 2.1.358, the release the probe and the
-      refusal event were measured on. Step 4, one Igor working one small item, waits for the first
+- [ ] 1.10 Before this change merges, the repository's owner makes one call in the rebuilt image,
+      because it needs a seat's real token. It serves as step 3 of `docs/deployment.md`'s *Upgrading
+      the `claude` pin* and takes two of task 1.8's measurements. It is made by a script, given to the
+      owner, that differs from step 3's command in two ways. It runs the call in a directory whose
+      parent holds a skill in `.claude/skills`. A real probe refuses such a directory, so the script
+      leaves that check out. It also keeps the call's `init` line, which gives the `apiKeySource`,
+      and lists the skill if the call loaded it. Steps 1 and 2 are done: the image pins 2.1.358, the release the probe and
+      the refusal event were measured on. Step 4, one Igor working one small item, waits for the first
       Igor to be set up: [#299](https://github.com/adamstallard/igor/issues/299)
 
 ## 2. Parsing, in `src/execute.ts`
