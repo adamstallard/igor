@@ -114,6 +114,15 @@ describe("a run's records", () => {
     expect(rows.find((r) => r.row['kind'] === 'check')!.row).toMatchObject({ store: 'acme/lore', storeVisibility: store, visibility: 'private' })
   })
 
+  // @scenario task-execution: A run whose content is withheld writes no log
+  it('hold no action log where the store was made public during it', async () => {
+    const { record } = await wiring()
+    seen['acme/web'] = 'private'
+    await record(item(), ran({ actions: { leftOut: 0, calls: [{ id: 'a', tool: 'Bash', input: SECRET }] } }), 'fleet')
+    expect(ledger()).toEqual([withoutContent])
+    expect(files.size).toBe(0)
+  })
+
   // @scenario visibility-guard: A visibility read before the write fails
   // @scenario visibility-guard: An unanswered read before a write opens nothing
   it.each(['acme/lore', 'acme/web'])('hold none of its content where the read of %s is not answered', async (repo) => {

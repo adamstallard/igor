@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { ActionCollector, type ActionLog } from './actions.js'
 import { stillHeld } from './claiming.js'
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
 import {
@@ -116,6 +117,8 @@ export interface ExecutionResult {
    * a run can be refused an action *and* denied a command, and each is a separate thing to fix.
    */
   cures?: string[]
+  /** The tool calls of the run's worker and its subagents. Absent where there were none. */
+  actions?: ActionLog
   /** The worker's own log under `~/.claude/projects/`, which outlives the disposable clone. */
   session?: string
   /** Only on a budget stop or a failure: what `usageLimit` classified the envelope on. */
@@ -652,12 +655,15 @@ function duration(ms: number): string {
   return `${Math.round(ms / 1000)}s`
 }
 
-interface Block {
+/** One block of a message's content: some text, a tool call, or a call's result. */
+export interface Block {
   type?: string
   id?: string
   tool_use_id?: string
   name?: string
   input?: Record<string, unknown>
+  is_error?: unknown
+  content?: unknown
 }
 
 function isProse(block: Block): boolean {
@@ -680,9 +686,9 @@ function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
 function blocksOf(event: WorkerEvent): Block[] {
   const content = (event.message as { content?: unknown } | undefined)?.content
   if (!Array.isArray(content)) return []
-  // Non-objects are dropped because both readers, `watchWorker` and the progress counter in
-  // `execute`, read `block.type` straight off each block inside a stream listener, where a
-  // throw rejects nothing and abandons the rest of the chunk.
+  // Non-objects are dropped because every caller reads `block.type` straight off each block inside a
+  // stream listener. A throw there would reach nobody, and the events that arrived in the same chunk
+  // would be lost.
   return content.filter((block): block is Block => typeof block === 'object' && block !== null)
 }
 
@@ -1144,6 +1150,11 @@ export function transcriptPath(candidate: Candidate): string {
   return `transcripts/${candidate.tracker}/${candidate.repo}/${candidate.native}.md`
 }
 
+/** Where a run's action log is written: beside its item's transcript, with the time of the run's row in its name. */
+function actionLogPath(transcript: string, at: string): string {
+  return `${transcript.replace(/\.md$/, '')}.${at.replace(/[^A-Za-z0-9_-]+/g, '-')}.actions.json`
+}
+
 /**
  * The directory on the state branch, beside `capacity.ndjson`, that keeps the worker's final
  * envelope each time a seat refuses a run for an exhausted usage limit.
@@ -1269,6 +1280,11 @@ export interface ExecuteOptions {
    * caller's record of the run would say it changed nothing.
    */
   onChanges?: (changed: ChangedFile[]) => void
+  /**
+   * Called with the run's action log once its worker has ended, so that the caller has the log
+   * where `execute` then throws and returns no result.
+   */
+  onActions?: (actions: ActionLog) => void
   branchPrefix?: string
   /**
    * An artifact of the Igor's own to bring up to date, rather than an item to work.
@@ -1494,6 +1510,7 @@ export async function execute(
 
     const observed: WorkerUsage = { assistantTurns: 0, cacheReadTokensPeak: 0 }
     let session: string | undefined
+    const actions = new ActionCollector([tree.path, await realpath(tree.path).catch(() => tree.path)])
 
     // Counted on every event whether or not `onProgress` is set. The count is cheap, and one code
     // path means a watched run and an unwatched one cannot differ in what they count.
@@ -1551,10 +1568,10 @@ export async function execute(
     }
 
     /**
-     * The denials and the session id, kept whatever the outcome: both answer questions asked after
-     * a run, not during it.
+     * The denials, the session id and the action log, kept whatever the outcome: all three answer
+     * questions asked after a run, not during it.
      *
-     * `finished` is true where the worker exited zero, which the envelope cannot be asked for.
+     * `finished` is true where the worker exited zero. The envelope does not say whether it did.
      */
     const trace = (output: WorkerOutput | undefined, finished = false) => {
       const denials = denialsFrom(output?.permission_denials, role.name)
@@ -1573,7 +1590,10 @@ export async function execute(
         minted.add(credentialKey)
       }
       const id = typeof output?.session_id === 'string' && output.session_id !== '' ? output.session_id : session
+      const log = actions.log()
+      if (log !== undefined) options.onActions?.(log)
       return {
+        ...(log === undefined ? {} : { actions: log }),
         ...(denials.length === 0 ? {} : { denials }),
         ...(id === undefined ? {} : { session: id }),
       }
@@ -1597,6 +1617,7 @@ export async function execute(
     // read that fails is not a stop.
     const onEvent = (event: WorkerEvent) => {
       observe(event)
+      actions.note(event, blocksOf(event))
       watchProgress(event)
       if (stopped || checking || options.claimStatus === undefined) return
       const now = Date.now()
@@ -2115,10 +2136,12 @@ export async function complete(
 /**
  * Writes a run's records to the state branch, never to the default branch.
  *
- * - `executions.ndjson`, one row per run: what this Igor has been doing and what it cost. Kept
- *   small enough to read whole.
+ * - The execution log, one row per run, in a file for each day: what this Igor has been
+ *   doing and what it cost. Kept small enough to read whole.
  * - The transcript, one file per item: why the worker did what it did. Far larger, and only
  *   wanted for one item at a time.
+ * - The action log, one file for each run whose worker called a tool: the calls it made. Neither it
+ *   nor the transcript is written where the run's content is withheld.
  * - A refusal envelope in `refusals/`, where the run's envelope named a usage limit: kept whole
  *   but for credentials, because the patterns that detect a limit have not yet been checked
  *   against a real envelope.
@@ -2133,7 +2156,8 @@ export async function recordExecution(
   result: ExecutionResult,
   content: 'keep' | 'withhold',
   seat?: string,
-  notice: (error: unknown) => void = () => {},
+  /** Given what failed, returns the handler that reports it. Only the two caught writes use it. */
+  notice: (what: string) => (error: unknown) => void = () => () => {},
 ): Promise<void> {
   const keep = content === 'keep'
   const path = transcriptPath(candidate)
@@ -2145,21 +2169,23 @@ export async function recordExecution(
   const window = limitWindow(result.resetsAt, Date.parse(at))
   const writesTranscript = keep && result.transcript.trim() !== ''
 
-  // **The only write that is caught**: if it threw, the run's ledger row, transcript and capacity
-  // observation would be lost with it. The other writes are ordered instead, so the most valuable
-  // lands before one fails (see the comment on the capacity observation, written last).
+  // **This write and the action log's are caught**: if either threw, the run's ledger row,
+  // transcript and capacity observation would be lost with it. The other writes are not caught.
+  // They are ordered by how much a lost one would cost, with the capacity observation last (see
+  // its comment).
   //
-  // It goes first because nobody has yet seen what this provider returns when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
-  // the reset phrase sits are all guesses, and this envelope is the first chance to check them.
-  // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
-  // next exhausted window, hours or a week away.
+  // The envelope goes before them, so that none of them can fail and skip it. Nobody has yet seen
+  // what this provider returns when it refuses a run for a spent window: `usageLimit`'s patterns,
+  // `resetFrom`'s, and where the reset phrase sits are all guesses, and this envelope is the first
+  // chance to check them. A lost ledger row is one run nobody can account for; a lost envelope
+  // means waiting for the next exhausted window, hours or a week away.
   //
-  // Where content is kept, the envelope is written whole apart from credentials, which `writeState`
-  // redacts from every state-branch write. Where it is withheld, the envelope is left out.
-  // `envelope.result` is worker prose about an item
-  // and could say anything, but it is also where the reset phrase is believed to be, so nothing
-  // beyond credential redaction may cut it: that would remove the thing being captured. Where
-  // content is kept, that prose may stand on the branch, as it does in the transcript.
+  // Where content is kept, the envelope is written whole apart from credentials, which
+  // `writeState` redacts from every state-branch write. Where it is withheld, the file is written
+  // without the envelope. `envelope.result` is worker prose about an item and could say anything,
+  // but it is also where the reset phrase is believed to be, so nothing beyond credential
+  // redaction may cut it: that would remove the thing being captured. Where content is kept, that
+  // prose may stand on the branch, as it does in the transcript.
   //
   // This file is written for any run whose envelope named a limit in a field the provider fills,
   // not only a budget stop: a seat can refuse after the worker has edited files, and that run
@@ -2201,7 +2227,21 @@ export async function recordExecution(
         ...(keep ? { envelope: captured } : {}),
       },
       `Refusal envelope from ${candidate.id}`,
-    ).catch(notice)
+    ).catch(notice(`could not capture the refusal envelope from ${candidate.id}`))
+  }
+
+  // The log is written before the row, because the row names it only where this write succeeded.
+  let actions: string | undefined
+  if (keep && result.actions !== undefined) {
+    const log = actionLogPath(path, at)
+    await writeState(
+      destination,
+      log,
+      { item: candidate.id, url: candidate.url, role: role.name, at, ...result.actions },
+      `Action log of ${candidate.id}`,
+    ).then(() => {
+      actions = log
+    }, notice(`could not write the action log of ${candidate.id}`))
   }
 
   const denied = keep ? [] : (result.denials ?? []).flatMap((d) => (d.cure === undefined ? [] : [d.cure]))
@@ -2210,6 +2250,8 @@ export async function recordExecution(
     destination,
     'executions.ndjson',
     {
+      // The same time as in the action log's path, so that a reader can match the two.
+      at,
       item: candidate.id,
       role: role.name,
       ...(seat === undefined ? {} : { seat }),
@@ -2251,6 +2293,7 @@ export async function recordExecution(
       ...(result.workerless === true ? { workerless: true } : {}),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       ...(keep ? { transcript: path } : {}),
+      ...(actions === undefined ? {} : { actions }),
     },
     `Record ${role.name} on ${candidate.id}`,
   )
@@ -2283,11 +2326,11 @@ export async function recordExecution(
   if (result.outcome === 'budget' && seat !== undefined) {
     await recordObservation(destination, {
       // A fresh timestamp, not the hoisted `at`. The observation counts spend up to its own `at`,
-      // excluding that moment, and the ledger row above was stamped after the hoisted `at`. With
-      // that one, the observation would leave out the spend of the run that was refused; with
-      // no other spend, it yields no capacity figure, and the declared capacity that allowed
-      // the overspend stays in force. The window is the hoisted one: one refusal, one answer
-      // about which cap it hit.
+      // excluding that moment, and the ledger row above is stamped with the hoisted `at`. Given
+      // the hoisted one too, the observation would leave out the spend of the run that was
+      // refused; with no other spend, it yields no capacity figure. The seat would keep the
+      // capacity its operator declared, which let it run out. The window is the hoisted one: one
+      // refusal, one answer about which cap it hit.
       at: new Date().toISOString(),
       seat,
       window,

@@ -4,12 +4,12 @@
 - **Constraint: the action log keeps the text of each command, path and search pattern, under the requirements *An action log entry records one tool call and its result*, *An entry's input is its command, path or pattern* and *An entry's input is cut to 1,000 characters*; this stands whatever spec-check's consistency read of a change against the other specs finds about which fields are safe to keep, how they are redacted and cut, and private text or unknown secrets in them.**
   Because: a log of tool names alone would not show what a worker ran or which files it read, which is what the log is for.
   Evidence: nobody could see what a worker had run, only what it said it had run, https://github.com/adamstallard/igor/issues/183
-  Holds while: every problem that a consistency read finds with these requirements is of a kind that the title above names.
+  Holds while: no read finds a new kind of finding in it, that is, every problem a consistency read finds with these requirements is of a kind that the title above names.
   Paths: openspec/specs/task-execution/spec.md
 - **Constraint: the action log says whether a call failed and gives a failed command's exit code, under the requirements *An entry says whether its call failed* and *A shell call's exit code is read from its result's text*; this stands whatever spec-check's consistency read of a change against the other specs finds about successes that hide a failure, calls that go on in the background and results that differ by tool or by Claude Code version.**
   Because: a person checking a run needs to see which calls failed, and the exit code tells a command that ran and failed from one that Claude Code refused to run.
   Evidence: on 2027-01-01, of 3,974 failed `Bash` results in Claude Code session transcripts, 2,814 held an exit code, and most of the others were commands that Claude Code had refused or blocked, https://github.com/adamstallard/igor/pull/188#issuecomment-8278160026
-  Holds while: every problem that a consistency read finds with these requirements is of a kind that the title above names.
+  Holds while: no read finds a new kind of finding in it, that is, every problem a consistency read finds with these requirements is of a kind that the title above names.
   Paths: openspec/specs/task-execution/spec.md
 - **Constraint: a change that lets text a worker or an error wrote reach a chat post also adds credential redaction to that post.**
   Because: chat posts are sent as written, which is safe only while none holds such text.

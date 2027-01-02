@@ -31,7 +31,7 @@ import { tempDir } from './tmp.js'
 /** Records a run whose content nothing withholds. */
 const recordExecution = (
   store: string, item: Candidate, as: Role, result: ExecutionResult, seat?: string, notice?: (error: unknown) => void,
-): Promise<void> => recordRun(store, item, as, result, 'keep', seat, notice)
+): Promise<void> => recordRun(store, item, as, result, 'keep', seat, () => notice ?? (() => {}))
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
 const OUTBOX = '/tmp/igor-outbox-test'

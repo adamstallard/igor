@@ -1,3 +1,4 @@
+import type { ActionLog } from './actions.js'
 import type { Artifact, Candidate, ClaimVerdict, CodeHost, Comment, ReleaseHow, Tracker } from './adapter.js'
 import type { Gate, SeatVerdict } from './budget.js'
 import { cureFor, describeCondition, type Condition } from './conditions.js'
@@ -330,8 +331,8 @@ export async function runItem(
  * the worker would be paid again every cycle to meet the same failure.
  */
 function standIn(reached: Reached, role: Role, detail: string): ExecutionResult | undefined {
-  const { output, published, changed } = reached
-  if (output === undefined && published === undefined) return undefined
+  const { output, published, changed, actions } = reached
+  if (output === undefined && published === undefined && actions === undefined) return undefined
   const cost = output?.total_cost_usd
   const denials = denialsFrom(output?.permission_denials, role.name)
   return {
@@ -343,9 +344,11 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     ...(typeof output?.session_id === 'string' && output.session_id !== '' ? { session: output.session_id } : {}),
     ...(denials.length === 0 ? {} : { denials }),
     ...published,
-    // With no worker output, as after a clean merge, the run ran no command, so it is marked
-    // `workerless` exactly as `execute` marks such a run: it observed no condition.
-    ...(output === undefined ? { workerless: true as const } : {}),
+    ...(actions === undefined ? {} : { actions }),
+    // With no output and no tool call, as after a clean merge that needed no worker, nothing shows
+    // that a worker did anything. The run is marked `workerless`, as `execute` marks such a run, so
+    // that it does not count as evidence that a condition, such as a refused credential, has cleared.
+    ...(output === undefined && actions === undefined ? { workerless: true as const } : {}),
     reason: detail,
   }
 }
@@ -363,6 +366,8 @@ interface Reached {
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
   published?: { artifact: Artifact; caughtUp: boolean; namesTranscript?: true }
+  /** The worker's tool calls, which a killed worker has even where `output` is absent. */
+  actions?: ActionLog
   /** The last claim verdict the run read. */
   verdict?: ClaimVerdict
 }
@@ -442,6 +447,9 @@ async function runClaimedItem(
     onPublish: () => step('publishing'),
     onChanges: (changed) => {
       reached.changed = changed
+    },
+    onActions: (actions) => {
+      reached.actions = actions
     },
     // The whole verdict is kept, not just its status, because a stop the handler meets after a
     // throw needs a receipt naming who stopped it.
