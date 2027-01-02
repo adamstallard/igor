@@ -115,7 +115,8 @@ name. A role's cycles SHALL write no other role's file.
 A cycle SHALL save by applying its own changes to what its role's file holds at that moment, because
 another process of the role, such as `igor run` beside `igor serve`, may have saved since the cycle
 began. Its changes, for each source it searched, are the candidates it starts or stops carrying and the
-watermark it reached, even where that is below the stored one.
+watermark it reached, even where that is below the stored one. Where a first run's save
+finds a watermark, the new one SHALL stay below every newer item that was neither offered nor carried.
 
 #### Scenario: Two processes of one role save in turn
 
@@ -129,6 +130,18 @@ watermark it reached, even where that is below the stored one.
   which chose it and ran out of budget before claiming it, saves afterwards
 - **THEN** the stored watermark is below the item, and the role's next cycle considers it again
 
+#### Scenario: A cycle stops carrying what another process began to carry
+
+- **WHEN** a cycle has read the role's file, another process of the role then saves, starting to carry
+  a candidate, and the cycle skips that candidate and saves
+- **THEN** the file no longer carries that candidate
+
+#### Scenario: A first run finds another process's watermark when it saves
+
+- **WHEN** a cycle begins as a first run, and an item was last updated before its look-back window; and
+  another process of the role then stores a watermark that is older still, before the cycle saves
+- **THEN** the cycle's save leaves the watermark below that item, and the role's next cycle considers it
+
 #### Scenario: A source the role no longer lists keeps its watermark
 
 - **WHEN** a source is removed from a role's configuration, and a later cycle of the role saves
@@ -138,8 +151,9 @@ watermark it reached, even where that is below the stored one.
 
 Where another process writes the role's file after a save has read it and before the save's own write
 lands, the save SHALL write nothing and start over from the new content. After five tries the cycle
-SHALL stop trying and report the failure; it then moves no watermark, as an exception to
-*Watermarks reduce reconsideration without governing it*.
+SHALL stop trying and report the failure. It then stores no watermark, though *Watermarks reduce
+reconsideration without governing it* and *A first run does not face the whole backlog* say that a
+cycle does: this is an exception to both.
 
 #### Scenario: Another process saves while a save is under way
 
@@ -157,9 +171,9 @@ SHALL stop trying and report the failure; it then moves no watermark, as an exce
 
 A cycle that fails to read its role's file, when it begins or when it saves, SHALL write nothing to the
 file and report the failure, because its save could drop what the file holds, or move a watermark past
-items that the cycle did not consider. This is an exception to *Watermarks reduce reconsideration without governing it*. A file that does
-not exist, or whose content is not valid JSON, holds none, so it SHALL count as empty, not as a failed
-read.
+items that the cycle did not consider. Writing nothing is an exception to *Watermarks reduce
+reconsideration without governing it* and *A first run does not face the whole backlog*. A file that does not exist, or
+whose content is not valid JSON, SHALL count as empty, not as a failed read.
 
 #### Scenario: The read at the start of a cycle fails
 

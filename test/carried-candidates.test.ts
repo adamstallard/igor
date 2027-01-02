@@ -367,6 +367,7 @@ describe('when a carried candidate stops being carried', () => {
     expect(carriedOf()).toEqual([])
   })
 
+  // @scenario work-discovery: A first run finds another process's watermark when it saves
   it('is not passed by a cycle that began before the file existed, and so did not look back to the mark it finds', async () => {
     const days = 24 * 60
     const found = one(issue(1, 8 * days), issue(2, days))
@@ -398,6 +399,7 @@ describe('when a carried candidate stops being carried', () => {
     expect(carriedOf()).toEqual([id(7)])
   })
 
+  // @scenario work-discovery: A cycle stops carrying what another process began to carry
   it('clears where another process began to carry it during the cycle that skipped it', async () => {
     await cycle(one(issue(1, 50), issue(2, 40)), 'skip', {
       tracker: {
