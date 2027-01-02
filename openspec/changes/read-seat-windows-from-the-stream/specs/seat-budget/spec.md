@@ -1578,9 +1578,10 @@ week alone* for a seat that has no session.
 ### Requirement: Capacity is recorded spend divided by the fraction it consumed
 
 A seat's capacity for a window SHALL be derived as Igor's spend recorded for that seat within the
-window instance an observation belongs to, bounded by its reset and the window's length, divided by
-the fraction of the window it reported consumed, never from spend over all recorded history. An
-observation with no recorded spend in its instance SHALL yield none.
+window instance an observation belongs to (bounded by its reset and the window's length, never all
+recorded history), divided by the fraction of the window the observation reported consumed. Spend
+recorded after the fraction was read is left out, as the requirement *A capacity counts no spend
+after its observation* says. Where no spend remains, the observation SHALL yield no capacity.
 
 #### Scenario: Capacity derived from one observation
 
