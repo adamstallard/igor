@@ -12,7 +12,9 @@ import {
   recordObservation,
   resolveReset,
   spendInInstance,
+  sessionlessSince,
   spentFor,
+  standingReading,
   type Observation,
 } from '../src/capacity.js'
 import { parseOrgBudget, type SpendRecord } from '../src/budget.js'
@@ -31,6 +33,7 @@ function fakeWrite(): {
 }
 
 describe('recording an observation', () => {
+  // @scenario seat-budget: One record shape for every source
   it('records a usage reading and a limit error as the same shape', async () => {
     const sessionAt = '2026-09-13T12:00:00.000Z'
     const sessionPhrase = 'Sep 13 at 8pm (America/Los_Angeles)'
@@ -43,7 +46,7 @@ describe('recording an observation', () => {
       percentUsed: 17,
       resetsAt: sessionResolved,
       resetsPhrase: sessionPhrase,
-      source: 'usage',
+      source: 'stream',
     }
 
     const weekAt = '2026-09-13T20:05:00.000Z'
@@ -71,6 +74,7 @@ describe('recording an observation', () => {
     expect(calls[1]?.record).toEqual(limitObs)
   })
 
+  // @scenario seat-budget: A reset that cannot be resolved is not invented
   it('records an unresolvable reset with its phrase and no instant', async () => {
     const obs: Observation = {
       at: '2026-09-13T20:00:00.000Z',
@@ -78,7 +82,7 @@ describe('recording an observation', () => {
       window: 'week',
       percentUsed: 42,
       resetsPhrase: 'sometime next week, probably',
-      source: 'usage',
+      source: 'stream',
     }
     const { write, calls } = fakeWrite()
     await recordObservation('o/r', obs, write)
@@ -87,13 +91,15 @@ describe('recording an observation', () => {
     expect(calls[0]?.record['resetsPhrase']).toBe('sometime next week, probably')
   })
 
+  // Recorded as a per-model window: the row keeps its `model`.
+  // @scenario seat-budget: A per-model window is recorded as one
   it('keeps a per-model observation scoped to its model, not the all-models week', async () => {
     const obs: Observation = {
       at: '2026-09-13T00:00:00.000Z',
       seat: 'adam',
       window: 'week',
       percentUsed: 0,
-      source: 'usage',
+      source: 'stream',
       model: 'Fable',
     }
     const { write, calls } = fakeWrite()
@@ -110,12 +116,12 @@ describe('recording an observation', () => {
     }
     const read = async (path: string) => (path === CAPACITY_PATH ? log : undefined)
 
-    await recordObservation('o/r', { at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'usage' }, write)
-    await recordObservation('o/r', { at: 't2', seat: 'adam', window: 'session', percentUsed: 20, source: 'usage' }, write)
+    await recordObservation('o/r', { at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'stream' }, write)
+    await recordObservation('o/r', { at: 't2', seat: 'adam', window: 'session', percentUsed: 20, source: 'stream' }, write)
 
     const rows = await loadObservations(read)
     expect(rows.map((r) => r.percentUsed)).toEqual([10, 20])
-    expect(rows[0]).toEqual({ at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'usage' })
+    expect(rows[0]).toEqual({ at: 't1', seat: 'adam', window: 'session', percentUsed: 10, source: 'stream' })
   })
 })
 
@@ -206,8 +212,8 @@ describe('resolving a reset phrase', () => {
   })
 })
 
-// One session instance: 16:30 → 21:30 on 15 Sep, the reset measured in
-// `scheduled-observation/design.md`.
+// One session instance: 16:30 → 21:30 on 15 Sep. A session lasts five hours, as `seat-budget`'s
+// *A window's length and schedule are fixed in code* has it.
 const INSTANCE_START = '2026-09-15T16:30:00.000Z'
 const INSTANCE_END = '2026-09-15T21:30:00.000Z'
 
@@ -222,7 +228,7 @@ function observed(fields: Partial<Observation> = {}): Observation {
     window: 'session',
     percentUsed: 36,
     resetsAt: INSTANCE_END,
-    source: 'usage',
+    source: 'stream',
     ...fields,
   }
 }
@@ -290,6 +296,7 @@ describe('spend inside one instance', () => {
 })
 
 describe('the division', () => {
+  // @scenario seat-budget: Capacity derived from one observation
   it('divides spend in the instance by the fraction consumed', () => {
     expect(capacityFrom(18, 36)).toBeCloseTo(50, 10)
   })
@@ -306,6 +313,7 @@ describe('the division', () => {
 })
 
 describe('a seat capacity estimate', () => {
+  // @scenario seat-budget: Only the instance the observation belongs to counts
   it('divides only the spend inside the observation own instance', () => {
     const records = [
       spend('2026-09-15T14:00:00.000Z', 400), // the instance before
@@ -314,15 +322,17 @@ describe('a seat capacity estimate', () => {
     ]
     const estimate = capacityFor([observed()], records, 'adam', 'session')
     expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis).toBe('observed')
   })
 
+  // The figure carries its observation in `from`, and that observation's `at` is the reading's time.
+  // @scenario seat-budget: Age travels with the figure
   it('names the observation it derived from', () => {
     const observation = observed()
     const estimate = capacityFor([observation], [spend('2026-09-15T19:00:00.000Z', 18)], 'adam', 'session')
-    expect(estimate).toEqual({ capacityUsd: expect.closeTo(50, 10), basis: 'observed', from: observation })
+    expect(estimate).toEqual({ capacityUsd: expect.closeTo(50, 10), from: observation })
   })
 
+  // @scenario seat-budget: No spend in the instance derives nothing
   it('derives nothing when the instance holds no recorded spend', () => {
     const records = [spend('2026-09-15T14:00:00.000Z', 400)]
     expect(capacityFor([observed()], records, 'adam', 'session')).toBeUndefined()
@@ -342,8 +352,8 @@ describe('a seat capacity estimate', () => {
 
   it('counts only the spend the observation could have seen', () => {
     // A reading taken a third of the way into its instance says nothing about the two thirds
-    // after it. Counting those would make an estimate rise as Igor spends against it, and the
-    // bound derived from it grow faster than the spend it is there to stop.
+    // after it. Counting those would make the reported estimate rise with every dollar Igor
+    // spends after the reading.
     const records = [spend('2026-09-15T19:00:00.000Z', 18), spend('2026-09-15T21:00:00.000Z', 180)]
     expect(capacityFor([observed()], records, 'adam', 'session')?.capacityUsd).toBeCloseTo(50, 10)
   })
@@ -383,7 +393,7 @@ describe('a seat capacity estimate', () => {
     const perModel = observed({ at: '2026-09-15T21:00:00.000Z', percentUsed: 100, source: 'limit', model: 'opus' })
     const estimate = capacityFor([observed(), perModel], records, 'adam', 'session')
     expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis === 'observed' && estimate.from).toEqual(observed())
+    expect(estimate?.from).toEqual(observed())
   })
 })
 
@@ -404,12 +414,15 @@ describe('a limit error lowers the estimate that permitted it', () => {
     expect(capacityFor([observed()], records, 'adam', 'session')?.capacityUsd).toBeCloseTo(50, 10)
   })
 
+  // `capacityFor` reads the log each time it is asked, so the refusal's row alone corrects the figure. Nothing is run again or edited.
+  // @scenario seat-budget: The estimate falls after a refusal
+  // @scenario seat-budget: Correction requires no operator
   it('lowers the estimate to what the refusal implies', () => {
     const before = capacityFor([observed()], records, 'adam', 'session')
     const after = capacityFor([observed(), refusal], records, 'adam', 'session')
     expect(after?.capacityUsd).toBe(30)
     expect(after?.capacityUsd).toBeLessThan(before?.capacityUsd ?? 0)
-    expect(after?.basis === 'observed' && after.from).toEqual(refusal)
+    expect(after?.from).toEqual(refusal)
   })
 
   it('holds the figure the refusal implied when later spend lands in the same instance', () => {
@@ -432,6 +445,7 @@ describe('a limit error lowers the estimate that permitted it', () => {
 })
 
 describe('a co-consumer makes the estimate low, not high', () => {
+  // @scenario seat-budget: A co-consumer makes the estimate low, not high
   it('yields a smaller figure the more of the window somebody else moved', () => {
     // The same $18 of Igor spend in the same instance. At 18% consumed Igor moved the window
     // alone; at 36% the seat owner moved as much again, and the same spend now stands for half
@@ -445,93 +459,96 @@ describe('a co-consumer makes the estimate low, not high', () => {
   })
 })
 
-describe('a declared capacity', () => {
+describe('a seat with no observation that yields a figure', () => {
   const records = [spend('2026-09-15T19:00:00.000Z', 18)]
 
-  it('stands, reported as declared, while the seat has no observation', () => {
-    expect(capacityFor([], records, 'adam', 'session', 250)).toEqual({ capacityUsd: 250, basis: 'declared' })
-  })
-
-  it('is superseded outright by an observation rather than averaged with it', () => {
-    const estimate = capacityFor([observed()], records, 'adam', 'session', 250)
-    expect(estimate?.capacityUsd).toBeCloseTo(50, 10)
-    expect(estimate?.basis).toBe('observed')
-  })
-
-  it('survives an observation that yields no figure of its own', () => {
+  it('has no capacity figure at all', () => {
+    expect(capacityFor([], records, 'adam', 'session')).toBeUndefined()
     const unresolved = observed({ resetsPhrase: 'sometime next week, probably' })
     delete unresolved.resetsAt
-    expect(capacityFor([unresolved], records, 'adam', 'session', 250)).toEqual({
-      capacityUsd: 250,
-      basis: 'declared',
-    })
+    expect(capacityFor([unresolved], records, 'adam', 'session')).toBeUndefined()
   })
 
-  it('leaves a seat with neither an observation nor a declared figure with no capacity at all', () => {
-    expect(capacityFor([], records, 'adam', 'session')).toBeUndefined()
-  })
-
-  it('is superseded only for the window observed, leaving the other window as declared', () => {
-    const { seats } = parseOrgBudget({
-      seats: [{ id: 'adam', reserve: 0.5, capacity_estimate: { session: 12, week: 250 } }],
-    })
-    const declared = seats[0]?.capacityEstimate
+  it('has a figure only for the window observed', () => {
     const weekly = observed({ window: 'week' })
     // Six days before the reset: inside the weekly instance, nowhere near a five-hour one.
     const inWeek = [spend('2026-09-09T21:30:00.000Z', 18)]
-
-    expect(capacityFor([weekly], inWeek, 'adam', 'week', declared?.week)).toEqual({
-      capacityUsd: expect.closeTo(50, 10),
-      basis: 'observed',
-      from: weekly,
-    })
-    expect(capacityFor([weekly], inWeek, 'adam', 'session', declared?.session)).toEqual({
-      capacityUsd: 12,
-      basis: 'declared',
-    })
+    expect(capacityFor([weekly], inWeek, 'adam', 'week')).toEqual({ capacityUsd: expect.closeTo(50, 10), from: weekly })
+    expect(capacityFor([weekly], inWeek, 'adam', 'session')).toBeUndefined()
   })
 })
 
-describe('the instance containing now, stepped from an observed reset', () => {
-  const SESSION = WINDOW_LENGTH['session']
+describe('the instance containing now, placed from one stated reset', () => {
   const RESET = '2026-09-13T14:00:00.000Z'
+  const WEEK_MS = 7 * 24 * 60 * 60_000
 
-  it('gives the observation’s own instance while now is still inside it', () => {
-    expect(currentInstance(RESET, SESSION, '2026-09-13T13:00:00.000Z')).toEqual({
+  it('gives the reading\'s own instance while now is still inside it', () => {
+    expect(currentInstance(RESET, 'session', '2026-09-13T13:00:00.000Z')).toEqual({
       start: '2026-09-13T09:00:00.000Z',
+      end: '2026-09-13T14:00:00.000Z',
+    })
+    expect(currentInstance(RESET, 'week', '2026-09-13T13:00:00.000Z')).toEqual({
+      start: '2026-09-06T14:00:00.000Z',
       end: '2026-09-13T14:00:00.000Z',
     })
   })
 
-  it('steps whole lengths forward for an observation days behind', () => {
-    // Five hours does not divide a day, so the boundaries walk: three days on, the instance
-    // containing 13:30 runs 12:00 to 17:00 and not 09:00 to 14:00. Reading the observed reset
-    // as a time of day rather than stepping whole lengths gets this wrong every day but the
-    // first, and gets it wrong in the direction of counting spend that has already reset.
-    expect(currentInstance(RESET, SESSION, '2026-09-16T13:30:00.000Z')).toEqual({
-      start: '2026-09-16T12:00:00.000Z',
-      end: '2026-09-16T17:00:00.000Z',
-    })
+  // Each `@scenario` tag in this file names the OpenSpec scenario the test below it checks.
+  // @scenario seat-budget: One reset places every boundary on a fixed schedule
+  it('places every instance of the week from one reset, a whole number of weeks away', () => {
+    for (const [now, weeks] of [['2026-09-30T09:00:00.000Z', 3], ['2026-08-20T09:00:00.000Z', -3], ['2026-09-13T15:00:00.000Z', 1]] as const) {
+      const instance = currentInstance(RESET, 'week', now)!
+      expect(Date.parse(instance.end) - Date.parse(RESET)).toBe(weeks * WEEK_MS)
+      expect(Date.parse(instance.end) - Date.parse(instance.start)).toBe(WEEK_MS)
+      expect(Date.parse(instance.start) <= Date.parse(now) && Date.parse(now) < Date.parse(instance.end)).toBe(true)
+    }
+  })
+
+  // @scenario seat-budget: No instance is inferred across a gap at first use
+  // The gap is the stretch from one session's reset to the first use that starts the next.
+  it('places no other instance of the session from one reset', () => {
+    // A session starts at its first use. So nothing says where the session after this reset
+    // begins, nor where the session before the one this reset ends began.
+    expect(currentInstance(RESET, 'session', '2026-09-16T13:30:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T14:30:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T08:00:00.000Z')).toBeUndefined()
   })
 
   it('puts a moment on a boundary in the instance starting there, not the one ending', () => {
-    // Instances tile: no moment belongs to neither, and none to both.
-    expect(currentInstance(RESET, SESSION, RESET)).toEqual({
+    expect(currentInstance(RESET, 'week', RESET)).toEqual({
       start: '2026-09-13T14:00:00.000Z',
-      end: '2026-09-13T19:00:00.000Z',
+      end: '2026-09-20T14:00:00.000Z',
     })
-  })
-
-  it('steps backwards for an observation whose reset is still ahead', () => {
-    expect(currentInstance(RESET, SESSION, '2026-09-13T08:00:00.000Z')).toEqual({
-      start: '2026-09-13T04:00:00.000Z',
-      end: '2026-09-13T09:00:00.000Z',
-    })
+    expect(currentInstance(RESET, 'session', RESET)).toBeUndefined()
+    expect(currentInstance(RESET, 'session', '2026-09-13T09:00:00.000Z')?.start).toBe('2026-09-13T09:00:00.000Z')
   })
 
   it('names no instance for a reset or a moment that is not an instant', () => {
-    expect(currentInstance('Sep 13 at 8pm', SESSION, '2026-09-13T13:00:00.000Z')).toBeUndefined()
-    expect(currentInstance(RESET, SESSION, 'now-ish')).toBeUndefined()
+    expect(currentInstance('Sep 13 at 8pm', 'week', '2026-09-13T13:00:00.000Z')).toBeUndefined()
+    expect(currentInstance(RESET, 'week', 'now-ish')).toBeUndefined()
+  })
+})
+
+describe('a window\'s length is fixed in code', () => {
+  it('is five hours for the session and seven days for the week', () => {
+    expect(WINDOW_LENGTH.session.total('hours')).toBe(5)
+    expect(WINDOW_LENGTH.week.total('hours')).toBe(7 * 24)
+  })
+
+  // @scenario seat-budget: Readings do not change a window's length
+  it('stays five hours for a session whose stated resets are four hours apart', () => {
+    const first = '2026-09-13T14:00:00.000Z'
+    const second = '2026-09-13T18:00:00.000Z'
+    expect(instanceBounds(first, WINDOW_LENGTH.session)?.start).toBe('2026-09-13T09:00:00.000Z')
+    expect(instanceBounds(second, WINDOW_LENGTH.session)?.start).toBe('2026-09-13T13:00:00.000Z')
+    expect(currentInstance(second, 'session', '2026-09-13T13:30:00.000Z')).toEqual({ start: '2026-09-13T13:00:00.000Z', end: second })
+    expect(WINDOW_LENGTH.session.total('hours')).toBe(5)
+  })
+
+  // @scenario seat-budget: A window's length is not settable
+  it('refuses a window length in configuration', () => {
+    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops', session_hours: 4 }] })).toThrow(/session_hours/)
+    expect(() => parseOrgBudget({ seats: [{ id: 'fleet', owner: 'ops' }], window_length: { session: 4 } })).toThrow(/window_length/)
   })
 })
 
@@ -544,37 +561,28 @@ describe('the bounds the gate is handed', () => {
     window: 'session',
     percentUsed: 50,
     resetsAt: '2026-09-13T14:00:00.000Z',
-    source: 'usage',
+    source: 'stream',
   }
 
   it('reports the capacity and the current instance’s spend as separate figures', () => {
     const records = [spent('2026-09-13T11:00:00.000Z', 10), spent('2026-09-13T12:30:00.000Z', 6)]
     const bound = boundsForSeats([observation], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound).toEqual({
-      capacity: { capacityUsd: 20, basis: 'observed', spentUsd: 16, from: observation },
+      capacity: { capacityUsd: 20, spentUsd: 16, from: observation },
+      reading: { from: observation, asOf: NOW, expiresAt: '2026-09-13T14:00:00.000Z', estimated: false },
       resetsAt: '2026-09-13T14:00:00.000Z',
     })
   })
 
-  it('leaves out a window with neither an observation nor a declared figure', () => {
+  it('leaves out a window that has no observation', () => {
     const bounds = boundsForSeats([observation], [spent('2026-09-13T11:00:00.000Z', 10)], [{ id: 'adam' }], NOW)
     expect(bounds.get('adam')?.week).toBeUndefined()
   })
 
-  it('rolls a declared figure’s window back from now, having no observed reset to tile from', () => {
-    // The case a declared capacity exists for is a seat never observed at all, so there is no
-    // boundary to step from. A length back from now always covers the elapsed part of the real
-    // instance, which over-counts rather than under-counts.
-    const records = [spent('2026-09-13T10:00:00.000Z', 4), spent('2026-09-13T07:00:00.000Z', 99)]
-    const bound = boundsForSeats([], records, [{ id: 'adam', capacityEstimate: { session: 30 } }], NOW).get('adam')?.session
-    // No `resetsAt`: a declared figure's window rolls back from now and names no return.
-    expect(bound).toEqual({ capacity: { capacityUsd: 30, basis: 'declared', spentUsd: 4 } })
-  })
-
   it('derives nothing from an observation dated after now', () => {
-    // A row nothing but a person writes, with a mistyped `at`. `observedSpan` answers it with
-    // its whole instance, which would make the capacity's numerator and the bound's sum the
-    // same interval — capacity then tracks spend one for one and the bound never bites.
+    // A row nothing but a person writes, with a mistyped `at`. For such a row `observedSpan`
+    // returns the whole instance as the span the observation saw, so every dollar spent in the
+    // instance would be counted and the reported capacity would rise with each one.
     const ahead = { ...observation, at: '2026-10-13T12:00:00.000Z' }
     const records = [spent('2026-09-13T11:00:00.000Z', 10), spent('2026-09-13T12:30:00.000Z', 6)]
     expect(boundsForSeats([ahead], records, [{ id: 'adam' }], NOW).get('adam')?.session).toBeUndefined()
@@ -612,7 +620,7 @@ describe('the bounds the gate is handed', () => {
       expect(whyNoFigure([observation], [], 'adam', 'week')).toBeUndefined()
     })
 
-    it('carries the observation on the bound, so the gate and the report say the same thing', () => {
+    it('carries the observation on the bound, so the report can say what the window last read', () => {
       const bound = boundsForSeats([observation], [], [{ id: 'adam' }], NOW).get('adam')?.session
       expect(bound?.capacity).toBeUndefined()
       expect(bound?.noFigure?.from).toEqual(observation)
@@ -624,12 +632,10 @@ describe('the bounds the gate is handed', () => {
         .toBeUndefined()
     })
 
-    it('changes no decision: a window with only this is still a window with no figure', () => {
-      // The entry exists where it did not before. It must leave the gate deciding exactly what
-      // it decided when the seat had no entry at all, or it has quietly become a bound.
+    it('adds no capacity figure and no reset: the window is judged on its reading alone', () => {
       const bounds = boundsForSeats([observation], [], [{ id: 'adam' }], NOW)
       expect(bounds.get('adam')?.session?.capacity).toBeUndefined()
-      expect(bounds.get('adam')?.session?.spent).toBeUndefined()
+      expect(bounds.get('adam')?.session?.reading?.from).toEqual(observation)
       expect(bounds.get('adam')?.session?.resetsAt).toBeUndefined()
     })
   })
@@ -655,6 +661,7 @@ describe('a refusal shuts the window it names', () => {
     })
   })
 
+  // @scenario seat-budget: A seat recovers without intervention
   it('opens it on the reset itself, which belongs to the instance starting there', () => {
     // Half-open, as every other boundary in this module is. A moment on the boundary is in the
     // new instance, and the new instance has not been refused anything.
@@ -693,21 +700,21 @@ describe('a refusal shuts the window it names', () => {
     expect(spentFor([refusal({ at: '2026-10-13T12:00:00.000Z' })], 'adam', 'session', NOW)).toBeUndefined()
   })
 
-  it('takes the last of the unexpired rows to expire, not the first', () => {
+  it('takes the row taken last, whatever order the rows were recorded in', () => {
     const later = refusal({ at: '2026-09-13T12:30:00.000Z', resetsAt: '2026-09-13T16:00:00.000Z' })
     expect(spentFor([later, refusal()], 'adam', 'session', NOW)?.resetsAt).toBe('2026-09-13T16:00:00.000Z')
     expect(spentFor([refusal(), later], 'adam', 'session', NOW)?.resetsAt).toBe('2026-09-13T16:00:00.000Z')
   })
 
   it('shuts a window it derives no capacity for at all', () => {
-    // The refused run recorded no cost, so there is nothing in the instance to divide. This is
-    // the case the derived bound cannot reach, and the seat it would otherwise run uncalibrated.
+    // The refused run recorded no cost, so there is nothing in the instance to divide. The
+    // refusal is still the window's reading, and that is what shuts it.
     const bound = boundsForSeats([refusal()], [], [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.capacity).toBeUndefined()
-    expect(bound?.spent?.from).toEqual(refusal())
+    expect(bound?.reading?.from).toEqual(refusal())
     // Nothing was summed, so no instance ended; the refusal's own clock is the only one here.
     expect(bound?.resetsAt).toBeUndefined()
-    expect(bound?.spent?.resetsAt).toBe('2026-09-13T14:00:00.000Z')
+    expect(bound?.reading?.expiresAt).toBe('2026-09-13T14:00:00.000Z')
   })
 
   it('stops shutting the window without anything being deleted, and still divides', () => {
@@ -716,9 +723,9 @@ describe('a refusal shuts the window it names', () => {
     const records = [{ seat: 'adam', costUsd: 10, at: '2026-09-13T11:00:00.000Z' }]
     const before = boundsForSeats([refusal()], records, [{ id: 'adam' }], NOW).get('adam')?.session
     const after = boundsForSeats([refusal()], records, [{ id: 'adam' }], '2026-09-13T15:00:00.000Z').get('adam')?.session
-    expect(before?.spent).toBeDefined()
-    expect(after?.spent).toBeUndefined()
-    expect(after?.capacity).toEqual({ capacityUsd: 10, basis: 'observed', spentUsd: 0, from: refusal() })
+    expect(before?.reading).toBeDefined()
+    expect(after?.reading).toBeUndefined()
+    expect(after?.capacity).toEqual({ capacityUsd: 10, spentUsd: 0, from: refusal() })
   })
 
   it('tiles from the newest resolved reset, whichever row supplies the magnitude', () => {
@@ -747,13 +754,12 @@ describe('a refusal shuts the window it names', () => {
     const records = [{ seat: 'adam', costUsd: 10, at: '2026-09-13T08:45:00.000Z' }]
     const bound = boundsForSeats([placed, unplaced], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.resetsAt).toBe('2026-09-13T13:30:00.000Z')
-    expect(bound?.spent?.estimated).toBe(true)
+    expect(bound?.reading?.estimated).toBe(true)
   })
 
   it('names the end of the instance its spend was summed inside, not the refusal’s expiry', () => {
-    // Two clocks, and not the same clock: the sum clears when its instance does, the refusal
-    // clears when the provider said. A handoff states whichever of them is blocking, so the
-    // bound keeps them apart instead of handing over the later one.
+    // Two clocks, and not the same clock: the spend is summed inside an instance that ends at one
+    // hour, and the refusal expires at another. The bound keeps them apart.
     const placed = refusal({ at: '2026-09-13T09:00:00.000Z', resetsAt: '2026-09-13T13:30:00.000Z' })
     // The later refusal named no reset, so it places no boundary and the instance is tiled from
     // the one that did: 08:30 → 13:30. Its own hold runs a cadence past it, to 17:00.
@@ -762,6 +768,330 @@ describe('a refusal shuts the window it names', () => {
     const bound = boundsForSeats([placed, unplaced], records, [{ id: 'adam' }], NOW).get('adam')?.session
     expect(bound?.capacity?.spentUsd).toBe(10)
     expect(bound?.resetsAt).toBe('2026-09-13T13:30:00.000Z')
-    expect(bound?.spent?.resetsAt).toBe('2026-09-13T17:00:00.000Z')
+    expect(bound?.reading?.expiresAt).toBe('2026-09-13T17:00:00.000Z')
+  })
+})
+
+describe('the reading a window is judged on', () => {
+  const NOW = '2026-09-13T13:00:00.000Z'
+  const WEEK_RESET = '2026-09-18T00:00:00.000Z'
+  const week = (over: Partial<Observation> = {}): Observation => ({
+    at: '2026-09-13T09:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 60, resetsAt: WEEK_RESET, source: 'stream',
+    ...over,
+  })
+  const judged = (rows: Observation[], now = NOW) => standingReading(rows, 'adam', 'week', now)
+
+  // @scenario seat-budget: An old reading still bounds the present
+  it('is the newest reading, hours old or not, while its reset has not passed', () => {
+    expect(judged([week()])).toEqual({ from: week(), asOf: NOW, expiresAt: '2026-09-18T00:00:00.000Z', estimated: false })
+  })
+
+  // @scenario seat-budget: A reset ends what the reading says
+  it('is nothing once the reset the reading reported has passed', () => {
+    expect(judged([week()], '2026-09-17T23:59:59.999Z')).toBeDefined()
+    expect(judged([week()], WEEK_RESET)).toBeUndefined()
+  })
+
+  it('is replaced by a newer, lower reading of the same instance', () => {
+    const newer = week({ at: '2026-09-13T11:00:00.000Z', percentUsed: 40 })
+    expect(judged([week(), newer])?.from).toEqual(newer)
+    expect(judged([newer, week()])?.from).toEqual(newer)
+  })
+
+  // @scenario seat-budget: Readings recorded out of order are judged by their times
+  it('goes by when each reading was taken, whatever order they were recorded in', () => {
+    const refusal = week({ at: '2026-09-13T10:05:00.000Z', percentUsed: 100, source: 'limit' })
+    const lower = week({ at: '2026-09-13T11:00:00.000Z', percentUsed: 2 })
+    expect(judged([lower, refusal])?.from).toEqual(lower)
+    expect(spentFor([lower, refusal], 'adam', 'week', NOW)).toBeUndefined()
+  })
+
+  it('keeps a refusal over a lower reading taken before it and recorded after it', () => {
+    const before = week({ at: '2026-09-13T10:00:00.000Z', percentUsed: 95 })
+    const refusal = week({ at: '2026-09-13T10:05:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(spentFor([refusal, before], 'adam', 'week', NOW)?.from).toEqual(refusal)
+  })
+
+  // @scenario seat-budget: Two readings taken at once count as the higher
+  it('counts the higher of two readings taken at the same instant as the newer', () => {
+    const refusal = week({ percentUsed: 100, source: 'limit' })
+    const lower = week({ percentUsed: 40 })
+    expect(spentFor([refusal, lower], 'adam', 'week', NOW)?.from).toEqual(refusal)
+    expect(spentFor([lower, refusal], 'adam', 'week', NOW)?.from).toEqual(refusal)
+  })
+
+  it('counts, of two readings taken at once at the same figure, the one that bears for longer, in either order', () => {
+    const { resetsAt: _, ...open } = week({ percentUsed: 100, source: 'limit' })
+    const stated = week({ percentUsed: 100, source: 'limit', resetsAt: '2026-09-13T14:00:00.000Z' })
+    expect(judged([open, stated])?.from).toEqual(open)
+    expect(judged([stated, open])?.from).toEqual(open)
+    expect(judged([stated, open], '2026-09-13T16:30:00.000Z')?.expiresAt).toBe('2026-09-20T09:00:00.000Z')
+  })
+
+  it('counts a stated reset over an estimated one where two readings tie in every other way, in either order', () => {
+    const { resetsAt: _, ...open } = week()
+    const stated = week({ resetsAt: '2026-09-20T09:00:00.000Z' })
+    expect(judged([open, stated])?.estimated).toBe(false)
+    expect(judged([stated, open])?.estimated).toBe(false)
+  })
+
+  it('reads an instant written with an offset as the instant it is', () => {
+    const newer = week({ at: '2026-09-13T06:00:00.000-05:00', percentUsed: 40 })
+    expect(judged([newer, week()])?.from).toEqual(newer)
+  })
+
+  it('is never an older reading once the newest has reset', () => {
+    // The older row names no reset, so it would bear until 13:30, past the newer row's reset at
+    // 12:00. It was taken before the newer row, in the session that reset at 12:00 or an earlier one.
+    const { resetsAt: _, ...older } = week({ window: 'session', at: '2026-09-13T08:30:00.000Z', percentUsed: 100, source: 'limit' })
+    const newer = week({ window: 'session', at: '2026-09-13T09:00:00.000Z', percentUsed: 30, resetsAt: '2026-09-13T12:00:00.000Z' })
+    expect(standingReading([older, newer], 'adam', 'session', '2026-09-13T11:00:00.000Z')?.from).toEqual(newer)
+    expect(standingReading([older, newer], 'adam', 'session', '2026-09-13T12:30:00.000Z')).toBeUndefined()
+  })
+
+  it('bears for one window length where its reset did not resolve', () => {
+    const { resetsAt: _, ...unresolved } = week({ resetsPhrase: 'soon' })
+    expect(judged([unresolved])).toEqual({ from: unresolved, asOf: NOW, expiresAt: '2026-09-20T09:00:00.000Z', estimated: true })
+    expect(judged([unresolved], '2026-09-20T09:00:00.000Z')).toBeUndefined()
+  })
+
+  it('leaves out a row scoped to one model, a row of another seat or window, and a row dated after now', () => {
+    expect(judged([week({ model: 'opus' })])).toBeUndefined()
+    expect(judged([week({ seat: 'sam' })])).toBeUndefined()
+    expect(judged([week({ window: 'session' })])).toBeUndefined()
+    expect(judged([week({ at: '2026-09-13T13:00:00.001Z' })])).toBeUndefined()
+    expect(judged([week({ at: NOW })])).toBeDefined()
+  })
+
+  it('is handed to the gate for each window, whatever its source, with nothing else known of the seat', () => {
+    const refusal = week({ window: 'session', percentUsed: 100, resetsAt: '2026-09-13T14:00:00.000Z', source: 'limit' })
+    const bounds = boundsForSeats([week(), refusal], [], [{ id: 'adam' }], NOW).get('adam')
+    expect(bounds?.week?.reading?.from).toEqual(week())
+    expect(bounds?.session?.reading).toEqual({ from: refusal, asOf: NOW, expiresAt: '2026-09-13T14:00:00.000Z', estimated: false })
+  })
+
+  it('keeps a seat whose runs carry no events on its older readings until they reset, and on none after', () => {
+    const session = week({ window: 'session', resetsAt: '2026-09-13T14:00:00.000Z' })
+    const at = (now: string) => boundsForSeats([week(), session], [], [{ id: 'adam' }], now).get('adam')
+    expect(at(NOW)?.session?.reading?.from).toEqual(session)
+    expect(at('2026-09-13T14:00:00.000Z')?.session?.reading).toBeUndefined()
+    expect(at('2026-09-13T14:00:00.000Z')?.week?.reading?.from).toEqual(week())
+    expect(at(WEEK_RESET)?.week?.reading).toBeUndefined()
+  })
+
+  // @scenario seat-budget: The run's own spend is not in the numerator
+  it('leaves spend recorded after a stream reading out of the capacity derived from it', () => {
+    const before: SpendRecord = { seat: 'adam', costUsd: 12, at: '2026-09-13T08:00:00.000Z' }
+    const own: SpendRecord = { seat: 'adam', costUsd: 5, at: '2026-09-13T09:20:00.000Z' }
+    expect(capacityFor([week()], [before, own], 'adam', 'week')).toMatchObject({ capacityUsd: 20 })
+  })
+})
+
+describe('a seat with no session window', () => {
+  const NOW = '2026-09-13T13:00:00.000Z'
+  const SESSION_RESET = '2026-09-13T14:00:00.000Z'
+  const row = (over: Partial<Observation> = {}): Observation => ({
+    at: '2026-09-13T11:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 2, resetsAt: '2026-09-18T00:00:00.000Z',
+    source: 'stream', ...over,
+  })
+  /** A week row of an event that showed no session window. */
+  const weekOnly = (over: Partial<Observation> = {}) => row({ noSession: true, ...over })
+  const session = (over: Partial<Observation> = {}) => row({ window: 'session', resetsAt: SESSION_RESET, percentUsed: 30, ...over })
+  const bounds = (rows: Observation[], now = NOW) => boundsForSeats(rows, [], [{ id: 'adam' }], now).get('adam')
+
+  it('is known from the newest event that says anything of the session', () => {
+    expect(sessionlessSince([weekOnly()], 'adam', NOW)).toBe('2026-09-13T11:00:00.000Z')
+    expect(bounds([weekOnly()])?.session).toEqual({ noSession: true })
+    expect(bounds([weekOnly()])?.week).not.toHaveProperty('noSession')
+  })
+
+  // @scenario seat-budget: An older session refusal no longer holds the seat
+  it('reads no session row taken before the event that showed it, a refusal included', () => {
+    const refusal = session({ at: '2026-09-13T10:00:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(spentFor([refusal], 'adam', 'session', NOW)).toBeDefined()
+    expect(spentFor([refusal, weekOnly()], 'adam', 'session', NOW)).toBeUndefined()
+    expect(bounds([refusal, weekOnly()])?.session).toMatchObject({ noSession: true })
+    expect(bounds([refusal, weekOnly()])?.session).not.toHaveProperty('reading')
+  })
+
+  it('reads a session refusal recorded from an envelope after the event', () => {
+    const refusal = session({ at: '2026-09-13T12:00:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(bounds([weekOnly(), refusal])?.session).toMatchObject({ noSession: true, reading: { from: refusal } })
+  })
+
+  // @scenario seat-budget: A session window that appears is judged again
+  it('has a session window again once a newer event reports one', () => {
+    const appeared = [weekOnly(), session({ at: '2026-09-13T12:00:00.000Z', percentUsed: 90 }), row({ at: '2026-09-13T12:00:00.000Z', noSession: false })]
+    expect(sessionlessSince(appeared, 'adam', NOW)).toBeUndefined()
+    expect(bounds(appeared)?.session?.reading?.from.percentUsed).toBe(90)
+    expect(bounds(appeared)?.session).not.toHaveProperty('noSession')
+  })
+
+  it('keeps a refusal from before the event lapsed once a later event names a session window with no figure', () => {
+    const refusal = session({ at: '2026-09-13T10:00:00.000Z', percentUsed: 100, source: 'limit' })
+    const named = row({ at: '2026-09-13T12:00:00.000Z', noSession: false })
+    expect(spentFor([refusal, weekOnly(), named], 'adam', 'session', NOW)).toBeUndefined()
+    expect(bounds([refusal, weekOnly(), named])?.session).not.toHaveProperty('reading')
+    expect(bounds([refusal, weekOnly(), named])?.session).not.toHaveProperty('noSession')
+  })
+
+  it('has a session window again where the newer event names one with no figure', () => {
+    const named = [weekOnly(), row({ at: '2026-09-13T12:00:00.000Z', noSession: false })]
+    expect(sessionlessSince(named, 'adam', NOW)).toBeUndefined()
+  })
+
+  // @scenario seat-budget: An observation without the record shows nothing
+  it('is not shown by a week row that carries no record of it', () => {
+    const refusal = row({ percentUsed: 100, source: 'limit' })
+    expect(sessionlessSince([refusal], 'adam', NOW)).toBeUndefined()
+    expect(sessionlessSince([weekOnly({ source: 'limit' })], 'adam', NOW)).toBeUndefined()
+  })
+
+  // @scenario seat-budget: An unreadable event does not remove the session window
+  it('is not shown by a newer event that left nothing to say which windows the seat has', () => {
+    // Both windows were read at 10:00. An event with no readable week and no five-hour window
+    // records no row, and one that names only its week records a week row with no `noSession`.
+    const read = [session({ at: '2026-09-13T10:00:00.000Z' }), row({ at: '2026-09-13T10:00:00.000Z', noSession: false })]
+    expect(sessionlessSince(read, 'adam', NOW)).toBeUndefined()
+    expect(sessionlessSince([...read, row()], 'adam', NOW)).toBeUndefined()
+    expect(bounds([...read, row()])?.session?.reading?.from.percentUsed).toBe(30)
+  })
+
+  it('is not undone by a later week row that carries no record of it', () => {
+    const later = row({ at: '2026-09-13T12:00:00.000Z', percentUsed: 100, source: 'limit' })
+    expect(sessionlessSince([weekOnly(), later], 'adam', NOW)).toBe('2026-09-13T11:00:00.000Z')
+  })
+
+  it('goes by when the events were taken, and by the week row where two were taken at once', () => {
+    const older = session({ at: '2026-09-13T10:00:00.000Z' })
+    expect(sessionlessSince([weekOnly(), older], 'adam', NOW)).toBeDefined()
+    expect(sessionlessSince([weekOnly(), session()], 'adam', NOW)).toBeDefined()
+    expect(sessionlessSince([weekOnly({ at: '2026-09-13T13:00:00.001Z' })], 'adam', NOW)).toBeUndefined()
+    expect(sessionlessSince([weekOnly({ seat: 'sam' })], 'adam', NOW)).toBeUndefined()
+  })
+
+  it('has a session window again once a later session row alone reports one, and not on a later week row with no record', () => {
+    expect(sessionlessSince([weekOnly(), session({ at: '2026-09-13T12:00:00.000Z' })], 'adam', NOW)).toBeUndefined()
+    expect(sessionlessSince([weekOnly(), row({ at: '2026-09-13T12:00:00.000Z' })], 'adam', NOW)).toBe('2026-09-13T11:00:00.000Z')
+  })
+
+  it('counts an event taken at this very instant', () => {
+    expect(sessionlessSince([weekOnly({ at: NOW })], 'adam', NOW)).toBe(NOW)
+  })
+
+  it('goes by the week row where a session row was taken at the same instant, whichever was recorded first', () => {
+    expect(sessionlessSince([session(), weekOnly()], 'adam', NOW)).toBe('2026-09-13T11:00:00.000Z')
+  })
+
+  it('still reads a session row taken at the instant of the event that showed no session window', () => {
+    const refusal = session({ percentUsed: 100, source: 'limit' })
+    expect(spentFor([weekOnly(), refusal], 'adam', 'session', NOW)?.from).toEqual(refusal)
+  })
+
+  // @scenario seat-budget: The record outlives the week's reset
+  it('still has none after the reset of the week row that says so', () => {
+    const after = '2026-09-18T00:00:01.000Z'
+    expect(bounds([weekOnly()], after)?.week).not.toHaveProperty('reading')
+    expect(bounds([weekOnly()], after)?.session).toEqual({ noSession: true })
+  })
+
+  // @scenario seat-budget: A restarted Igor still judges the seat on its week
+  it('is read back from the log, as a restarted Igor reads it', async () => {
+    const { write, calls } = fakeWrite()
+    await recordObservation('acme/lore', weekOnly(), write)
+    const log = calls.map((c) => JSON.stringify(c.record)).join('\n')
+    const rows = await loadObservations(async () => log)
+    expect(bounds(rows)?.session).toEqual({ noSession: true })
+    expect(bounds(rows)?.week?.reading?.from.percentUsed).toBe(2)
+  })
+})
+
+describe('a row of the log that is no observation', () => {
+  const stream = { at: '2026-09-13T11:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 20, resetsAt: '2026-09-18T00:00:00.000Z', source: 'stream' }
+  const load = (rows: unknown[]) => loadObservations(async () => rows.map((r) => JSON.stringify(r)).join('\n'))
+
+  // @scenario seat-budget: A row from an unknown source changes nothing
+  it('skips a row whose source it does not know, and raises nothing', async () => {
+    const rows = await load([stream, { ...stream, at: '2026-09-13T12:00:00.000Z', percentUsed: 100, source: 'oracle' }])
+    expect(rows).toEqual([stream])
+    expect(standingReading(rows, 'adam', 'week', '2026-09-13T13:00:00.000Z')?.from.percentUsed).toBe(20)
+  })
+
+  it('skips a row whose figure is not a finite number, and a row that is no object', async () => {
+    const rows = await load([{ ...stream, percentUsed: null }, { ...stream, percentUsed: '20' }, { ...stream, source: undefined }, 7, null, stream])
+    expect(rows).toEqual([stream])
+  })
+
+  it('keeps a row of each source it knows, and skips one read from `/usage`, which no code writes', async () => {
+    const rows = [stream, { ...stream, source: 'limit' }]
+    expect(await load([...rows, { ...stream, source: 'usage' }])).toEqual(rows)
+  })
+})
+
+describe('a window\'s spend is counted in the instance its schedule places', () => {
+  const seat = [{ id: 'adam' }]
+  const reading = (over: Partial<Observation>): Observation => ({
+    at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'session', percentUsed: 50, source: 'stream',
+    resetsAt: '2026-09-13T14:00:00.000Z', ...over,
+  })
+  const spent = (at: string, costUsd: number): SpendRecord => ({ at, seat: 'adam', role: 'web', costUsd })
+  const session = (records: SpendRecord[], now: string) =>
+    boundsForSeats([reading({})], records, seat, now).get('adam')?.session
+
+  it('counts a session from five hours before its own reset, and names that reset', () => {
+    const bound = session([spent('2026-09-13T08:30:00.000Z', 3), spent('2026-09-13T11:00:00.000Z', 4)], '2026-09-13T13:00:00.000Z')
+    expect(bound?.capacity?.spentUsd).toBe(4)
+    expect(bound?.resetsAt).toBe('2026-09-13T14:00:00.000Z')
+  })
+
+  // @scenario seat-budget: No instance is inferred across a gap at first use
+  // The gap is the stretch from one session's reset to the first use that starts the next.
+  it('names no reset for the session after the one a reading placed, and counts no spend from before that reset', () => {
+    const records = [spent('2026-09-13T11:00:00.000Z', 4), spent('2026-09-13T15:30:00.000Z', 2)]
+    const bound = session(records, '2026-09-13T16:00:00.000Z')
+    expect(bound?.resetsAt).toBeUndefined()
+    expect(bound?.capacity?.spentUsd).toBe(2)
+    // With no spend inside the reading's own instance, no capacity figure is derived. The window
+    // then reports the same spend since the reset, on `noFigure`.
+    const bare = boundsForSeats([reading({})], [spent('2026-09-13T15:30:00.000Z', 2)], seat, '2026-09-13T16:00:00.000Z').get('adam')?.session
+    expect(bare?.capacity).toBeUndefined()
+    expect(bare?.noFigure?.spentUsd).toBe(2)
+    expect(bare?.noFigure?.resetsAt).toBeUndefined()
+    // At the very moment of the reset nothing has been spent since it.
+    expect(session(records, '2026-09-13T14:00:00.000Z')?.capacity?.spentUsd).toBe(0)
+    // Days later the last five hours are all that can be the session now running.
+    const later = session([...records, spent('2026-09-16T08:00:00.000Z', 1), spent('2026-09-16T12:00:00.000Z', 6)], '2026-09-16T13:30:00.000Z')
+    expect(later?.resetsAt).toBeUndefined()
+    expect(later?.capacity?.spentUsd).toBe(6)
+  })
+
+  // @scenario seat-budget: One reset places every boundary on a fixed schedule
+  it('counts the week from its boundary a whole number of weeks after the one reset read', () => {
+    const week = reading({ window: 'week', resetsAt: '2026-09-14T00:00:00.000Z' })
+    const records = [spent('2026-09-13T11:00:00.000Z', 4), spent('2026-09-27T23:00:00.000Z', 5), spent('2026-09-28T01:00:00.000Z', 2)]
+    const bound = boundsForSeats([week], records, seat, '2026-09-30T00:00:00.000Z').get('adam')?.week
+    expect(bound?.resetsAt).toBe('2026-10-05T00:00:00.000Z')
+    expect(bound?.capacity?.spentUsd).toBe(2)
+  })
+})
+
+describe('a gap between readings is waiting, not a fault', () => {
+  const seat = [{ id: 'adam', reserve: 0.5 }]
+  const old: Observation = {
+    at: '2026-09-13T12:00:00.000Z', seat: 'adam', window: 'week', percentUsed: 20, source: 'stream',
+    resetsAt: '2026-09-14T00:00:00.000Z',
+  }
+
+  // @scenario seat-budget: A gap is not a fault
+  // @scenario seat-budget: A gap is not filled in
+  it('raises nothing after days with no reading, repeats no reading, and keeps the last one with its own time', () => {
+    const observations = [old]
+    const copy = JSON.stringify(observations)
+    const bound = boundsForSeats(observations, [], seat, '2026-09-20T12:00:00.000Z').get('adam')?.week
+    // The reading expired at its reset, so nothing stands in for the days since.
+    expect(bound?.reading).toBeUndefined()
+    expect(bound?.noFigure?.from).toEqual(old)
+    expect(bound?.noFigure?.from?.at).toBe('2026-09-13T12:00:00.000Z')
+    expect(JSON.stringify(observations)).toBe(copy)
   })
 })

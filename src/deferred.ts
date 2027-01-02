@@ -124,8 +124,9 @@ export async function saveDeferrals(repo: string, state: DeferralState): Promise
  * Suppression follows from the item having produced the outcome, so a handoff carrying any
  * cure key is exempt: each key names a configuration, the next item meets it identically, and
  * no comment on this one would cure one. Money running out is the same case arriving without
- * a key. A handoff naming none is the item's, and an Igor would hand it back again on the
- * same text.
+ * a key, and so is a run ended by a condition's stop or by a log its Igor could not read. Every
+ * other handoff that carries no key is the item's, and an Igor would hand it back again on the same
+ * text.
  *
  * Carrying a key rather than having been caused by it, because a refusal rides in the trace
  * of whatever the run went on to do and the two are indistinguishable from the item's side: a
@@ -134,7 +135,7 @@ export async function saveDeferrals(repo: string, state: DeferralState): Promise
  * every item it touched behind a cure nobody has been told to make.
  */
 export function shouldDefer(outcome: string, kind?: string, cures: readonly string[] = []): boolean {
-  return outcome === 'handed-off' && kind !== 'budget' && cures.length === 0
+  return outcome === 'handed-off' && kind !== 'budget' && kind !== 'stopped' && cures.length === 0
 }
 
 export async function noteHandoff(

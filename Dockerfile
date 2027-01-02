@@ -27,7 +27,7 @@ ARG JQ_VERSION=1.7.1-6+deb13u4
 ARG GH_VERSION=2.94.0
 ARG GH_SHA256_AMD64=a757f1ba6db18f4de8cbadb244843a5f89bc75b5e7c6fc127d2bd77fbd12ed62
 ARG GH_SHA256_ARM64=705a23b70b0f1b7ba4c302fdcef392ce3edaacfa7ce8e85e4d93d72ea800a538
-ARG CLAUDE_CODE_VERSION=2.1.296
+ARG CLAUDE_CODE_VERSION=2.1.358
 
 # --- gh, the release binary checked against its published checksum ---------------------------
 FROM node:${NODE_VERSION}-trixie-slim AS gh
@@ -142,5 +142,9 @@ RUN ln -s /opt/igor/dist/cli.js /usr/local/bin/igor
 # deploy/docker-compose.yml mounts the lore repository here. A host directory keeps its host
 # owner, and git refuses a repository it does not own without this.
 RUN git config --system --add safe.directory /srv/lore
+# Igor's state directory, which deploy/docker-compose.yml names in STATE_DIRECTORY. Seat probes run
+# from directories under it. As under deploy/igor.service, the user Igor runs as owns it, and
+# its mode keeps other users from listing it: a probe's directories are named there.
+RUN install -d -o node -g node -m 0711 /var/lib/igor
 WORKDIR /srv/lore
 USER node

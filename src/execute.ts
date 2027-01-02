@@ -3,11 +3,13 @@ import { stillHeld } from './claiming.js'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } from './adapter.js'
+import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Publishing, Tracker } from './adapter.js'
 import {
   AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
 } from './budget.js'
-import { recordObservation, WINDOW_LENGTH } from './capacity.js'
+import { recordObservation, WINDOW_LENGTH, type Observation } from './capacity.js'
+import { describeCondition, type Condition } from './conditions.js'
+import type { RunWatch } from './probe.js'
 import type { Action, Role } from './role.js'
 import {
   carried,
@@ -65,7 +67,10 @@ export interface Refusal {
  * reported 429. Only `cache_read_input_tokens` grows monotonically, so its peak is what is kept.
  */
 export interface WorkerUsage {
-  /** Assistant turns seen. Each is at least one billed call, so any count above zero is spend. */
+  /**
+   * Turns in which the model answered. Each is at least one billed call, so any count above zero is
+   * spend. A message `claude` wrote itself, as on a network error, is no turn.
+   */
   assistantTurns: number
   /** The largest cached prefix any one turn read — a lower bound on how far the run got. */
   cacheReadTokensPeak: number
@@ -105,6 +110,8 @@ export interface ExecutionResult {
   stopReason?: string
   /** Only on a budget stop, and only where the provider named one. */
   resetsAt?: string
+  /** What the worker's last `rate_limit_event` said of the seat. Absent where it got none, or where the last one could not be read. */
+  reading?: SeatReading
   /** What the sandbox stopped the worker doing, whatever the run went on to produce. */
   denials?: Denial[]
   /**
@@ -127,16 +134,35 @@ export interface ExecutionResult {
    * run is an outcome only of a condition it meets, never evidence that one has cleared.
    */
   workerless?: true
+  /**
+   * Set where a worker was started and ended before the model answered it once: killed for its
+   * silence or for running too long, or giving up by itself. Like a `workerless` run, such a run is
+   * an outcome only of a condition it meets, never evidence that one has cleared.
+   */
+  unanswered?: true
+  /** The probe rows by which the Igor took the item, each of which the run's row ends. */
+  probes?: readonly string[]
   /** Only on a budget stop or a failure. */
   terminalReason?: string
   /**
+   * Set where the run was ended by a condition's stop, by a person's, or because the log could not
+   * be read just before a write that publishes. Such a run says nothing about any condition,
+   * whatever it met.
+   */
+  stopped?: true
+  /** What ended the run, where that was not a person: the condition's key, or the unread log. */
+  stoppedBy?: { condition: string } | 'unread'
+  /** Set where the run ended before any worker started, having published nothing: no run to record. */
+  unstarted?: true
+  /**
    * The whole terminal envelope, for `recordExecution` to write to `refusals/`. Set on a budget
-   * stop, and on any run not reported as a success whose envelope names a limit in a field the
+   * stop, and on any run whose envelope does not state success and names a limit in a field the
    * provider fills, whatever the run then did.
    *
-   * Kept whole rather than as more fields beside `apiErrorStatus` and `terminalReason`: nobody
-   * has yet captured a live limit refusal, so which fields matter is unknown, and whatever is
-   * not carried here is lost when the worker process exits.
+   * Kept whole rather than as more fields beside `apiErrorStatus` and `terminalReason`: the only
+   * refusal captured is of a call turned away at its start because the five-hour window was used
+   * up, so which fields matter in any other refusal is unknown, and whatever is not carried here
+   * is lost when the worker process exits.
    */
   limitEnvelope?: WorkerOutput
   reason: string
@@ -304,6 +330,9 @@ export function conflictPrompt(
   ].join('\n')
 }
 
+/** The fields of `ExecutionResult` that `execute` knows once the worker returns: what the run spent, whether the model answered, and why it stopped. */
+export type RunSpend = Pick<ExecutionResult, 'costUsd' | 'usage' | 'models' | 'unanswered' | 'stopReason'>
+
 export interface WorkerOutput {
   result?: string
   /** Null, not merely absent, on a run the envelope declines to price. */
@@ -338,6 +367,26 @@ export interface ModelSpend {
   cacheReadTokens: number
   cacheCreationTokens: number
   costUsd: number
+}
+
+/** Whether the envelope reports a cost above zero or any tokens. An envelope that Claude Code sends after a crash may report both as zero. */
+const reportsSpend = (output: WorkerOutput): boolean =>
+  Number(output.total_cost_usd) > 0 ||
+  spendByModel(output.modelUsage).some((m) => m.inputTokens + m.outputTokens + m.cacheReadTokens + m.cacheCreationTokens > 0)
+
+/**
+ * The newest `result` event. Where its cost and token counts are zero or missing, it gets the cost and
+ * per-model usage of `before`, the result kept so far. A cost and a usage are running totals, so a
+ * newer result where both are zero or missing has lost them.
+ */
+function withSpendKept(before: WorkerOutput | undefined, newest: WorkerOutput): WorkerOutput {
+  if (before === undefined || reportsSpend(newest) || !reportsSpend(before)) return newest
+  const { total_cost_usd, modelUsage } = before
+  return {
+    ...newest,
+    ...(total_cost_usd === undefined ? {} : { total_cost_usd }),
+    ...(modelUsage === undefined ? {} : { modelUsage }),
+  }
 }
 
 /** Tolerant by design: an unfamiliar shape records nothing rather than failing a finished run. */
@@ -468,12 +517,16 @@ function asIso(value: unknown): string | undefined {
 /**
  * The reset time a limit envelope names, from `rate_limit_info` or from the envelope's text.
  *
- * Don't use `resolveReset` from `reset.ts` here, though it reads the very phrase the provider
- * is believed to print. It answers with the first occurrence at or after the moment it is
+ * Don't use `resolveReset` from `reset.ts` here, though it reads a dated phrase such as
+ * `Sep 18 at 4pm (America/Los_Angeles)`. It answers with the first occurrence at or after the moment it is
  * given, so a reset already gone comes back a year out, straight past the staleness check in
  * `usageLimit`, which compares against that same moment. And cutting the phrase out of
  * `envelope.result` also takes any date the worker quoted from the item. `resolveRecentReset`
  * avoids the first problem; using it still needs a pattern anchored on the reset wording.
+ *
+ * The captured refusal of a session has no `rate_limit_info` in its envelope, and its text says
+ * `You've hit your 5-hour limit · resets 7pm (<time zone>)`, with no date. Nothing here reads that
+ * form, so such an envelope gives no reset. A worker run's reset then comes from its stream's event.
  */
 function resetFrom(envelope: WorkerOutput, info: Record<string, unknown> | undefined): string | undefined {
   for (const key of ['resetsAt', 'resets_at', 'resetAt', 'reset_at']) {
@@ -481,7 +534,7 @@ function resetFrom(envelope: WorkerOutput, info: Record<string, unknown> | undef
     if (iso !== undefined) return iso
   }
   const text = envelope.result ?? ''
-  // The shape the CLI is believed to print: `Claude AI usage limit reached|1780000000`.
+  // A form no captured refusal has: `Claude AI usage limit reached|1780000000`.
   const piped = /usage limit reached\s*\|\s*(\d{10,13})/i.exec(text)
   if (piped?.[1] !== undefined) return fromEpoch(Number(piped[1]))
   const stamped = /(?:resets?|until|again)\D{0,12}(\d{4}-\d{2}-\d{2}T[\d:]{5,8}(?:\.\d+)?Z?)/i.exec(text)
@@ -517,21 +570,26 @@ export function limitSignals(envelope: WorkerOutput): string[] {
 
 /**
  * Whether a limit is named in a field the provider fills, rather than only in the worker's
- * prose. This decides whether an envelope is captured whatever the run went on to do. Prose
- * alone does not count: a crash on an item that discusses rate limits uses the same words, and
- * `refusals/` filled with those buries the first real refusal, the capture anyone is waiting for.
+ * prose. On a run that was not a budget stop, this decides whether the envelope is captured. There,
+ * prose alone does not count: a crash on an item that discusses rate limits uses the same words, and
+ * `refusals/` filled with those buries the real refusals.
  */
 export function structuralLimit(envelope: WorkerOutput): boolean {
   return limitSignals(envelope).some((signal) => signal !== PROSE_SIGNAL)
 }
 
+/** The longest window, plus a minute in case this host's clock runs behind the provider's. */
+const FURTHEST_RESET_MS = WINDOW_LENGTH.week.total({ unit: 'millisecond' }) + 60_000
+
 /**
- * Whether the terminal envelope is a seat with no capacity left, and when capacity returns.
+ * Whether the terminal envelope shows that the seat has no capacity left, and when capacity returns.
  *
- * **These patterns are unverified against a live usage-limit error.** Nobody has captured one
- * from this provider, so they guess across every field that might carry it. Correct them here
- * and nowhere else once one is seen: every envelope this fires on is written whole to
- * `refusals/` on the state branch.
+ * **Of the patterns in `limitSignals`, only the 429 in `api_error_status` has matched a captured
+ * refusal.** The refusal was a session's, met at the start of a call. Its `terminal_reason` was
+ * `api_error`, and none of the text patterns matches its text. The other patterns are guesses for
+ * envelopes not yet captured, such as a week's. Correct them in `limitSignals` and nowhere else,
+ * from the envelopes in `refusals/` on the state branch: each one that `usageLimit` recognises is
+ * written there whole.
  *
  * It errs toward calling an ambiguous envelope an ordinary failure. A crash reported as "out of
  * budget" hides a bug behind a reason nobody questions, while a budget stop reported as a
@@ -546,11 +604,34 @@ export function usageLimit(
   // retried past and finished around is history rather than the reason it stopped.
   if (envelope === undefined || envelope.is_error === false) return undefined
   if (limitSignals(envelope).length === 0) return undefined
-  const info = asRecord(envelope.rate_limit_info)
-  // A time already gone reads as "capacity is back" on a message releasing the item, which is
-  // worse than naming no time at all: the envelope can be repeating a limit from hours ago.
-  const resetsAt = resetFrom(envelope, info)
-  return resetsAt === undefined || Date.parse(resetsAt) <= now ? {} : { resetsAt }
+  const resetsAt = resetToCome(resetFrom(envelope, asRecord(envelope.rate_limit_info)), now)
+  return resetsAt === undefined ? {} : { resetsAt }
+}
+
+/**
+ * `resetsAt`, or undefined where it is already gone or further away than any window lasts.
+ *
+ * The time goes into the handoff, the message Igor posts when it gives an item back. There, a time
+ * already gone would tell the reader that the seat has capacity when it may have none, so no time is
+ * named instead. Such times do arrive: an envelope can repeat a limit from hours ago. No window lasts
+ * past `FURTHEST_RESET_MS`, so a later time is no reset. In an envelope it is likely a date that the
+ * result text quotes from the item.
+ */
+export function resetToCome(resetsAt: string | undefined, now: number): string | undefined {
+  if (resetsAt === undefined) return undefined
+  const away = Date.parse(resetsAt) - now
+  return away <= 0 || away > FURTHEST_RESET_MS ? undefined : resetsAt
+}
+
+/**
+ * The latest reset among the windows that a reading shows used up and that have not reset since.
+ * Undefined where there is no such window, or where one has a reset that is missing or too far away.
+ */
+function latestReset(reading: SeatReading, now: number): string | undefined {
+  const resets = Object.values(reading.windows)
+    .filter(({ percentUsed, resetsAt }) => percentUsed >= 100 && !(resetsAt !== undefined && Date.parse(resetsAt) <= now))
+    .map((window) => resetToCome(window.resetsAt, now))
+  return resets.includes(undefined) ? undefined : resets.sort().at(-1)
 }
 
 /** Recorded verbatim in the ledger, so it has to explain itself with nothing beside it. */
@@ -561,8 +642,30 @@ function outOfCapacity(resetsAt: string | undefined): string {
 }
 
 /**
- * Which window a refusal exhausted, session or week. The envelope does not say, and the two are
- * separate caps.
+ * The reason, and the reset where one is known, to record for a run that `usageLimit` finds stopped
+ * by a limit. Undefined for any other run.
+ *
+ * `reading` is made from the run's last `rate_limit_event`. Where the reading is a refusal, any reset
+ * comes from the reading and none from the envelope, even where the reading has none that
+ * `latestReset` can give. The event gives resets as numbers. The envelope of the
+ * refusal captured on 2026-12-31 gives one only in its text, as "resets 7pm", which `resetFrom`
+ * cannot read. A seat can work again only once every used-up window has reset, so the reset is the
+ * latest of theirs.
+ */
+function budgetStop(
+  envelope: WorkerOutput | undefined,
+  reading: SeatReading | undefined,
+): { resetsAt?: string; reason: string } | undefined {
+  const now = Date.now()
+  const limit = usageLimit(envelope, now)
+  if (limit === undefined) return undefined
+  const resetsAt = reading?.refusal === true ? latestReset(reading, now) : limit.resetsAt
+  return { ...(resetsAt === undefined ? {} : { resetsAt }), reason: outOfCapacity(resetsAt) }
+}
+
+/**
+ * Which window a refusal exhausted, session or week, which are separate caps. Only the envelope's
+ * text says which, and it is not read for that, as the last paragraph here explains.
  *
  * Only one case is deduced: a reset further off than a session lasts cannot be a session reset,
  * so it is `week`. Everything else reads as `session`, including a reset within a session's
@@ -572,15 +675,195 @@ function outOfCapacity(resetsAt: string | undefined): string {
  * of the seat ("A co-consumer makes the estimate low, not high").
  *
  * Don't read the window from the worker's prose. A failed run's `result` is model output, and
- * an item about a weekly report would match "weekly": the reason `LIMIT_TEXT` leaves out bare
- * "rate limit". Add a pattern here, and nowhere else, once a live refusal has been captured and
- * its wording is known rather than guessed.
+ * an item about a weekly report would match "weekly". `LIMIT_TEXT` leaves out bare "rate limit"
+ * for the same reason: an item can hold those words.
  */
 export function limitWindow(resetsAt: string | undefined, now: number = Date.now()): Window {
   if (resetsAt === undefined) return 'session'
   const at = Date.parse(resetsAt)
   if (!Number.isFinite(at)) return 'session'
   return at - now > WINDOW_LENGTH.session.total({ unit: 'millisecond' }) ? 'week' : 'session'
+}
+
+/** The provider's names for the two windows Igor judges a seat on. Any other name is not mapped. */
+const STREAM_WINDOWS: ReadonlyMap<string, Window> = new Map([['five_hour', 'session'], ['seven_day', 'week']])
+
+/** One window of a `rate_limit_event`. */
+export interface WindowReading {
+  percentUsed: number
+  /** ISO instant. Absent where the event gives no time that can be read. */
+  resetsAt?: string
+}
+
+/** What one `rate_limit_event` says about the seat whose token paid for the model session that sent it. */
+export interface SeatReading {
+  /** ISO instant the event arrived, which is when the reading was taken. */
+  at: string
+  /** Only the windows whose figure could be read. */
+  windows: { [W in Window]?: WindowReading }
+  /** The window `rateLimitType` names, where that is the session or the week. */
+  named?: Window
+  /** The reset the event's top level states. Where the event names a window, it is that window's. */
+  namedResetsAt?: string
+  status?: string
+  surpassedThreshold?: number
+  isUsingOverage?: boolean
+  /**
+   * Whether the event shows that the seat has no session window. True where `unifiedWindows` holds
+   * a week whose figure can be read, and neither `unifiedWindows` nor `rateLimitType` names
+   * `five_hour`. False where either names `five_hour`, even with no figure that can be read.
+   * Absent for any other event, which does not show whether the seat has one.
+   */
+  noSession?: boolean
+  /**
+   * Set by `runReading` where it reads the event as a refusal, by the rule stated there. The named
+   * window then stands at 100%, and the run's envelope records no row of its own.
+   */
+  refusal?: true
+}
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+/** A window's fullness in percent, or undefined where `utilization` is not a finite number of 0 or more. */
+function percentOf(utilization: unknown): number | undefined {
+  if (!isFiniteNumber(utilization) || utilization < 0) return undefined
+  // Rounded, so 0.07 is recorded as 7 and not as 7.000000000000001.
+  return Math.round(utilization * 1e6) / 1e4
+}
+
+/** As `asRecord`, but undefined for an array, which `asRecord` returns: a list is no event and no window. */
+function asMapping(value: unknown): Record<string, unknown> | undefined {
+  return Array.isArray(value) ? undefined : asRecord(value)
+}
+
+function windowReading(entry: Record<string, unknown> | undefined): WindowReading | undefined {
+  const percentUsed = percentOf(entry?.['utilization'])
+  if (percentUsed === undefined) return undefined
+  const raw = entry?.['resetsAt']
+  const resetsAt = typeof raw === 'number' ? fromEpoch(raw) : undefined
+  return { percentUsed, ...(resetsAt === undefined ? {} : { resetsAt }) }
+}
+
+/**
+ * Reads a `rate_limit_event` that arrived at `arrivedAt`. Never throws: a field that is missing or
+ * of the wrong type is left out, and an event with no `rate_limit_info` object gives undefined.
+ *
+ * Per-window figures come from `unifiedWindows`. Where the event has no `unifiedWindows` mapping,
+ * and only there, the top-level `utilization` and `resetsAt` stand in, for the window
+ * `rateLimitType` names. `surpassedThreshold` is read from the top level, or where that gives
+ * none, from the entry in `unifiedWindows` of the window `rateLimitType` names.
+ *
+ * `usageScopes`, which holds limits on single models, is not read. The requirement *Limits Igor
+ * records but the loop does not enforce are still shown*, in seat-budget's spec, says that Igor does
+ * not read it.
+ */
+export function readingFrom(event: unknown, arrivedAt: string): SeatReading | undefined {
+  const info = asMapping(asMapping(event)?.['rate_limit_info'])
+  if (info === undefined) return undefined
+  const type = typeof info['rateLimitType'] === 'string' ? info['rateLimitType'] : undefined
+  const named = type === undefined ? undefined : STREAM_WINDOWS.get(type)
+  const topReset = typeof info['resetsAt'] === 'number' ? fromEpoch(info['resetsAt']) : undefined
+
+  const unified = asMapping(info['unifiedWindows'])
+  const windows: SeatReading['windows'] = {}
+  if (unified !== undefined) {
+    for (const [name, window] of STREAM_WINDOWS) {
+      const read = windowReading(asMapping(unified[name]))
+      if (read !== undefined) windows[window] = read
+    }
+  } else if (named !== undefined) {
+    const read = windowReading(info)
+    if (read !== undefined) windows[named] = read
+  }
+
+  const namesSession = type === 'five_hour' || (unified !== undefined && Object.hasOwn(unified, 'five_hour'))
+  const noSession = namesSession ? false : unified !== undefined && windows.week !== undefined ? true : undefined
+
+  const { status, isUsingOverage } = info
+  const entry = named === undefined || type === undefined ? undefined : asMapping(unified?.[type])
+  const surpassedThreshold = [info, entry].map((from) => from?.['surpassedThreshold']).find(isFiniteNumber)
+  return {
+    at: arrivedAt,
+    windows,
+    ...(named === undefined ? {} : { named }),
+    ...(topReset === undefined ? {} : { namedResetsAt: topReset }),
+    ...(typeof status === 'string' ? { status } : {}),
+    ...(surpassedThreshold === undefined ? {} : { surpassedThreshold }),
+    ...(typeof isUsingOverage === 'boolean' ? { isUsingOverage } : {}),
+    ...(noSession === undefined ? {} : { noSession }),
+  }
+}
+
+/** What `onRateLimit` was called with: a `rate_limit_event`, and the ISO instant it arrived. */
+export interface ArrivedEvent {
+  event: unknown
+  at: string
+}
+
+/**
+ * A model session's reading of its seat: the last `rate_limit_event` of its stream, read by
+ * `readingFrom`. Undefined where the session got none, or one with no `rate_limit_info`.
+ *
+ * `errored` says whether the session ended in error, which it did unless its envelope states
+ * success. Only there is a `rejected` event a refusal, since a run can meet one, retry and finish. A refusal needs the window the event names to be the
+ * session or the week, and a reset for it. A `rejected` event of an errored session that lacks
+ * either is read as it stands, and the run's envelope is left to record the refusal.
+ */
+export function runReading(last: ArrivedEvent | undefined, errored: boolean): SeatReading | undefined {
+  if (last === undefined) return undefined
+  const reading = readingFrom(last.event, last.at)
+  if (reading === undefined || !errored || reading.status !== 'rejected' || reading.named === undefined) return reading
+  const resetsAt = reading.windows[reading.named]?.resetsAt ?? reading.namedResetsAt
+  if (resetsAt === undefined) return reading
+  return { ...reading, windows: { ...reading.windows, [reading.named]: { percentUsed: 100, resetsAt } }, refusal: true }
+}
+
+/**
+ * The rows a reading is recorded as, one per window it holds. Each is timed when the event arrived.
+ *
+ * The session's row comes first, unless the reading is a refusal of the week: then the week's
+ * does. The rows are appended in this order and the first append to fail skips the rest, so the
+ * row that holds the seat shut is the last one lost.
+ */
+export function streamObservations(reading: SeatReading, seat: string): Observation[] {
+  const rows: Observation[] = []
+  const order: Window[] = reading.refusal === true && reading.named === 'week' ? ['week', 'session'] : ['session', 'week']
+  for (const window of order) {
+    const read = reading.windows[window]
+    if (read === undefined) continue
+    rows.push({
+      at: reading.at,
+      seat,
+      window,
+      percentUsed: read.percentUsed,
+      ...(read.resetsAt === undefined ? {} : { resetsAt: read.resetsAt }),
+      source: 'stream',
+      ...(reading.named !== window
+        ? {}
+        : {
+            named: true as const,
+            ...(reading.status === undefined ? {} : { status: reading.status }),
+            ...(reading.surpassedThreshold === undefined ? {} : { surpassedThreshold: reading.surpassedThreshold }),
+          }),
+      ...(reading.isUsingOverage === undefined ? {} : { isUsingOverage: reading.isUsingOverage }),
+      ...(window === 'week' && reading.noSession !== undefined ? { noSession: reading.noSession } : {}),
+    })
+  }
+  return rows
+}
+
+/**
+ * Records a model session's reading against the seat whose token the session used. Each row is
+ * appended only once the one before it has landed: `appendRecord` can lose one of two appends made
+ * at once to the same day's file.
+ */
+export async function recordReading(
+  destination: string,
+  reading: SeatReading,
+  seat: string,
+  write: typeof appendRecord = appendRecord,
+): Promise<void> {
+  for (const row of streamObservations(reading, seat)) await recordObservation(destination, row, write)
 }
 
 /**
@@ -670,6 +953,14 @@ function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
   if (typeof message !== 'object' || message === null) return undefined
   const usage = (message as { usage?: unknown }).usage
   return typeof usage === 'object' && usage !== null ? (usage as Record<string, unknown>) : undefined
+}
+
+/**
+ * Whether an event carries an answer from the model. Where `claude` cannot get one, it prints an
+ * assistant message of its own, which gives the error and names its model `<synthetic>`.
+ */
+function answers(event: WorkerEvent): boolean {
+  return event.type === 'assistant' && (event['message'] as { model?: unknown } | undefined)?.model !== '<synthetic>'
 }
 
 function blocksOf(event: WorkerEvent): Block[] {
@@ -896,6 +1187,11 @@ export interface WorkerInput {
   allowedTools?: readonly string[]
   /** Called as each event arrives, so the caller can act on a run while it is still running. */
   onEvent?: (event: WorkerEvent) => void
+  /**
+   * Called with each `rate_limit_event` and the ISO instant it arrived. The last event handed over
+   * in a run is the run's reading of its seat, whether the run then finishes, fails or is killed.
+   */
+  onRateLimit?: (event: WorkerEvent, arrivedAt: string) => void
   /** Aborting kills the worker; the run settles with whatever it had rather than failing. */
   signal?: AbortSignal
 }
@@ -968,7 +1264,7 @@ function forwardTermination(): void {
 
 /** The command is a parameter so a test can drive a real stream without the real CLI. */
 export function claudeWorker(command = 'claude'): WorkerRunner {
-  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, signal }) =>
+  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, onRateLimit, signal }) =>
     new Promise<WorkerOutput>((resolve, reject) => {
       if (signal?.aborted) return resolve({})
       const child = spawn(
@@ -1058,7 +1354,8 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         if (typeof event !== 'object' || event === null) return
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
-        if (event.type === 'result') final = event
+        if (event.type === 'result') final = withSpendKept(final, event)
+        if (event.type === 'rate_limit_event') onRateLimit?.(event, new Date().toISOString())
         onEvent?.(event)
       }
 
@@ -1137,8 +1434,8 @@ export const REFUSALS_DIR = 'refusals'
  *
  * - The item and the random tail keep names apart: two seats can refuse in the same
  *   millisecond, and on a collision the later file replaces the earlier one. Losing one
- *   matters most for the first: no real refusal has been captured yet, and the limit patterns
- *   in `usageLimit` are guesses until one is.
+ *   matters most for a kind whose envelope has not been captured, such as a week's: most of the
+ *   limit patterns in `limitSignals` are guesses, and such a file is what they would be corrected from.
  * - The time leads, so sorting by name sorts by when.
  * - Each is a whole JSON document, for a person to open and quote, not a line cut out of a log.
  * - Every run of characters outside `[A-Za-z0-9_-]` becomes `-`, the timestamp's `:` included:
@@ -1192,6 +1489,47 @@ export function prBody(
   return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
 }
 
+/** Thrown in place of a write that publishes, once a condition's stop or an unread log ends the run. */
+class RunEnded extends Error {
+  constructor(readonly by: { condition: string } | 'unread', message: string) {
+    super(message)
+  }
+}
+
+const endedBy = (condition: Condition): RunEnded =>
+  new RunEnded({ condition: condition.key }, `stopped partway through: ${describeCondition(condition)}`)
+
+/** Throws where a condition has stopped the run, or where the log cannot be read to tell. */
+export async function mayPublish(watch: RunWatch | undefined): Promise<void> {
+  const condition = await watch?.stop().catch((error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error)
+    throw new RunEnded('unread', `could not read the log to tell whether a condition stops this run: ${why}`)
+  })
+  if (condition !== undefined) throw endedBy(condition)
+}
+
+/** Thrown in place of publishing, once a person has told the Igor to stop work on this item. */
+class ClaimStopped extends Error {}
+
+/**
+ * The result of a run that `error` ended, or undefined where `error` is some other failure.
+ * `run` is what the run had come to by then.
+ */
+export function asStopped(
+  error: unknown,
+  run: Omit<ExecutionResult, 'outcome' | 'reason'>,
+): ExecutionResult | undefined {
+  if (!(error instanceof RunEnded)) return undefined
+  return {
+    ...run,
+    outcome: 'refused',
+    stopped: true,
+    stoppedBy: error.by,
+    ...(run.workerless === true && run.artifact === undefined ? { unstarted: true as const } : {}),
+    reason: error.message,
+  }
+}
+
 export interface ExecuteOptions {
   /** Defaults to headless Claude. */
   worker?: WorkerRunner
@@ -1236,9 +1574,21 @@ export interface ExecuteOptions {
    * still publishes its work.
    */
   claimStatus?: () => Promise<ClaimVerdict['status']>
+  /**
+   * Tells the run whether a condition has stopped its role or seat, in which case the run ends. The
+   * run asks before its worker starts, every few minutes while the worker runs, and just before each
+   * write that publishes its work. Absent, no condition ends the run.
+   */
+  watch?: RunWatch
   /** How long between mid-run claim re-reads; zero checks on every worker event. */
   checkpointMs?: number
   onPublish?: () => void
+  /**
+   * Called as soon as the worker returns, with what the run spent. The worker's output
+   * alone does not show it, because part of it is counted from the stream of events. If `execute` then throws,
+   * it returns no `ExecutionResult` to carry the spend.
+   */
+  onSpend?: (spend: RunSpend) => void
   /**
    * Called with what the worker left in the tree as soon as it is read, before anything is
    * published. A publish that throws leaves `execute` with no result, so without this the
@@ -1465,6 +1815,7 @@ export async function execute(
     const stop = new AbortController()
     const checkpointMs = options.checkpointMs ?? CHECKPOINT_INTERVAL_MS
     let stopped = false
+    let ended = undefined as RunEnded | undefined
     let checking = false
     let lastCheck = Date.now()
 
@@ -1500,7 +1851,7 @@ export async function execute(
       // Read from every event, not only the terminal envelope: a worker killed mid-run never
       // sends that envelope, and its session log is the one somebody will most want to read.
       if (typeof event.session_id === 'string' && event.session_id !== '') session = event.session_id
-      if (event.type !== 'assistant') return
+      if (!answers(event)) return
       observed.assistantTurns++
       const read = usageOf(event)?.['cache_read_input_tokens']
       if (typeof read === 'number' && read > observed.cacheReadTokensPeak) {
@@ -1508,22 +1859,44 @@ export async function execute(
       }
     }
     /**
-     * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
-     * counted from the stream stands in.
+     * Whether neither the stream nor the envelope shows an answer from the model: no turn in the one,
+     * and no model and no cost in the other.
      */
-    const spend = (output: WorkerOutput = {}) => {
-      const models = spendByModel(output.modelUsage)
+    const unanswered = (output: WorkerOutput): boolean =>
+      observed.assistantTurns === 0 && spendByModel(output.modelUsage).length === 0 && !(Number(output.total_cost_usd) > 0)
+    /**
+     * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and `usage` holds
+     * the turns and tokens counted from the stream. A cost of zero counts as not reported where the
+     * model answered and the envelope's token counts are zero too: Claude Code may send such an
+     * envelope after a crash.
+     */
+    const spend = (output: WorkerOutput = {}): RunSpend => {
       // Anything but a finite number counts as no cost reported. The envelope arrives
       // unvalidated, and a cost the record's arithmetic does not expect loses the whole record.
       const raw = output.total_cost_usd
-      const cost = typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
+      const zeroed = raw === 0 && observed.assistantTurns > 0 && !reportsSpend(output)
+      const cost = typeof raw === 'number' && Number.isFinite(raw) && !zeroed ? raw : undefined
+      const models = zeroed ? [] : spendByModel(output.modelUsage)
       return {
         ...(cost === undefined
           ? { costUsd: undefined, usage: { ...observed } }
           : { costUsd: cost }),
         ...(models.length === 0 ? {} : { models }),
+        ...(asked && unanswered(output) ? { unanswered: true as const } : {}),
         ...(output.stop_reason === undefined ? {} : { stopReason: output.stop_reason }),
       }
+    }
+
+    /** The worker's last `rate_limit_event` so far. It is the run's last only after the worker has returned or thrown. */
+    let rateLimit: ArrivedEvent | undefined
+    /**
+     * The worker's reading of its seat, where its stream gave one. The run ended in error unless
+     * its envelope states success, the test `usageLimit` applies to an envelope. So a worker that
+     * threw without an envelope, or that a stop killed, ended in error.
+     */
+    const seatReading = (output: WorkerOutput | undefined): { reading?: SeatReading } => {
+      const reading = runReading(rateLimit, output?.is_error !== false)
+      return reading === undefined ? {} : { reading }
     }
 
     /**
@@ -1556,8 +1929,8 @@ export async function execute(
     }
 
     /**
-     * The two envelope fields `usageLimit` reads, kept only where it fired or the worker threw.
-     * Its patterns are unverified against a live limit error, and a misclassification can only
+     * Two of the envelope fields that `usageLimit` reads, kept only where it fired or the worker threw.
+     * Most of its patterns have matched no captured refusal, and a misclassification can only
      * be diagnosed where the fields it judged on were written down; on a healthy run they are
      * noise.
      */
@@ -1633,11 +2006,22 @@ export async function execute(
      */
     const asksAWorker = merge === undefined || merge.conflicts.length > 0
     let worker: WorkerOutput = {}
+    let unwatch = () => {}
     try {
       if (asksAWorker) {
+        // A log that cannot be read ends nothing here: the run may still do its work, and reads the
+        // log again before it publishes any.
+        const condition = await options.watch?.stop().catch(() => undefined)
+        if (condition !== undefined) {
+          return asStopped(endedBy(condition), { changed: [], refusals, transcript: '', ...spend(), ...cured() })!
+        }
         const env = await workerEnv(options.seatToken, process.env, options.seat)
         credential = credentialFingerprint(env)
         asked = true
+        unwatch = options.watch?.during((found) => {
+          ended = endedBy(found)
+          stop.abort()
+        }) ?? unwatch
         worker = await (options.worker ?? headlessClaude)({
           cwd: tree.path,
           outbox: tree.outbox,
@@ -1651,12 +2035,16 @@ export async function execute(
           env,
           allowedTools: role.commands.map((c) => `Bash(${c})`),
           onEvent,
+          onRateLimit: (event, at) => {
+            rateLimit = { event, at }
+          },
           signal: stop.signal,
         })
+        options.onSpend?.(spend(worker))
       }
     } catch (error) {
-      // A worker killed at a checkpoint is a stop however it exited, not a failure.
-      if (!stopped) {
+      // A worker killed by a stop, whether a person's or a condition's, has not failed.
+      if (!stopped && ended === undefined) {
         // The tree is read even here. A worker can be killed hours into real editing, and the
         // record of a failure that says it changed nothing is a record of the wrong failure.
         const changed = await tree.changes().catch(() => [])
@@ -1666,7 +2054,8 @@ export async function execute(
         // is handed back to return when capacity does.
         const envelope = error instanceof ExecutionError ? error.output : undefined
         if (error instanceof ExecutionError && error.cure !== undefined) minted.add(error.cure)
-        const limit = usageLimit(envelope)
+        const read = seatReading(envelope)
+        const limit = budgetStop(envelope, read.reading)
         if (limit !== undefined) {
           return {
             outcome: 'budget' as const,
@@ -1674,12 +2063,12 @@ export async function execute(
             refusals,
             transcript: '',
             ...spend(envelope),
+            ...read,
             ...trace(envelope),
             ...evidence(envelope),
             ...cured(),
             ...(envelope === undefined ? {} : { limitEnvelope: envelope }),
-            ...(limit.resetsAt === undefined ? {} : { resetsAt: limit.resetsAt }),
-            reason: outOfCapacity(limit.resetsAt),
+            ...limit,
           }
         }
         return {
@@ -1688,18 +2077,21 @@ export async function execute(
           refusals,
           transcript: '',
           ...spend(envelope),
+          ...read,
           ...trace(envelope),
           ...evidence(envelope),
           ...cured(),
           // A failure, because `usageLimit` declined the envelope, and an ambiguous one is read
           // as an ordinary fault. The envelope is still kept whole where a provider field named a
-          // limit: a run that names one and dies is where `usageLimit`'s unverified patterns are
+          // limit: a run that names one and dies is where `usageLimit`'s guessed patterns are
           // most likely wrong, and the capture is what they get corrected from.
           ...(envelope !== undefined && structuralLimit(envelope) ? { limitEnvelope: envelope } : {}),
           reason: error instanceof Error ? error.message : String(error),
         }
       }
       worker = {}
+    } finally {
+      unwatch()
     }
 
     // Anything but a string counts as no transcript. Every reader downstream splits, trims or
@@ -1709,6 +2101,7 @@ export async function execute(
     // to a reader whatever the run went on to do.
     const kept = {
       ...spend(worker),
+      ...seatReading(worker),
       ...trace(worker, true),
       // On the same argument, where a provider field named a limit on a run the envelope does
       // not report as a success: a seat that refuses after the worker has already edited files
@@ -1726,7 +2119,10 @@ export async function execute(
     // Every change in the tree belongs to the artifact, with nothing filtered out: the worker
     // writes its declarations to the outbox, a directory outside the tree, so none of Igor's own
     // files are among the changes.
-    const changed = await tree.changes()
+    //
+    // A run a condition ended publishes none of them, so it does not count as failed where the tree
+    // cannot be read.
+    const changed = await (ended === undefined ? tree.changes() : tree.changes().catch(() => []))
     options.onChanges?.(changed)
     // The outbox is a directory Igor empties for each run and grants to the worker alone, so a
     // declarations file there was written by this run's worker, not found in the clone, and git
@@ -1736,25 +2132,56 @@ export async function execute(
 
     // Read before anything is decided, not merely before publishing: a stop during a run that
     // changed nothing is still a stop, and owes a receipt rather than a handoff.
-    const status = stopped ? 'stopped' : options.claimStatus === undefined ? 'held' : await options.claimStatus()
-    if (status === 'stopped') {
-      return {
-        outcome: 'refused' as const,
-        changed,
-        refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
-        transcript,
-        ...kept,
-        ...cured(),
-        reason: 'stopped mid-execution; nothing was published',
-      }
+    //
+    // The claim is read for a run a condition ended too, since a person may have stopped it as well
+    // and is then owed a receipt. Where that read fails, the run ends as the condition's stop alone.
+    const status = stopped
+      ? 'stopped'
+      : options.claimStatus === undefined
+        ? 'held'
+        : await options.claimStatus().catch((error: unknown) => {
+            if (ended === undefined) throw error
+            return 'held' as const
+          })
+    const stoppedRun = () => ({
+      outcome: 'refused' as const,
+      changed,
+      refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
+      transcript,
+      ...kept,
+      ...cured(),
+      reason: 'stopped mid-execution; nothing was published',
+    })
+    if (status === 'stopped') return stoppedRun()
+
+    /** What the run left where others can open it, for a run that ends before it published all. */
+    let made = undefined as { artifact: Artifact; caughtUp?: true } | undefined
+    let lost = status === 'lost'
+    const publishing: Publishing = {
+      before: () => mayPublish(options.watch),
+      waited: async () => {
+        const now = await options.claimStatus?.()
+        if (now === 'stopped') throw new ClaimStopped()
+        if (now === 'lost') lost = true
+        return lost
+      },
+      made: (published) => {
+        made = { artifact: published }
+      },
     }
+    const endedRun = (error: unknown): ExecutionResult => {
+      const run = asStopped(error, { changed, refusals, transcript, ...kept, ...cured(), ...made })
+      if (run === undefined) throw error
+      return run
+    }
+    if (ended !== undefined) return endedRun(ended)
 
     if (changed.length === 0) {
       // An exhausted seat leaves the same empty tree as a worker that looked and found nothing,
       // and the two owe opposite messages. Asked only of a run that produced nothing: an
       // envelope can carry a limit the run then retried past, and work that reached the tree
       // must be published rather than thrown away over it.
-      const limit = usageLimit(worker)
+      const limit = budgetStop(worker, kept.reading)
       if (limit !== undefined) {
         return {
           outcome: 'budget' as const,
@@ -1765,8 +2192,7 @@ export async function execute(
           ...cured(),
           ...evidence(worker),
           limitEnvelope: worker,
-          ...(limit.resetsAt === undefined ? {} : { resetsAt: limit.resetsAt }),
-          reason: outOfCapacity(limit.resetsAt),
+          ...limit,
         }
       }
       if (artifact !== undefined) {
@@ -1938,18 +2364,24 @@ export async function execute(
       const declaredAs = reverts.map(undoneAs)
       const undoneRecord = declaredAs.length === 0 ? {} : { reverts: declaredAs }
       options.onPublish?.()
-      await codeHost.resolve({
-        repo: candidate.repo,
-        branch: artifact.branch,
-        parents: [merge.head, merge.broughtIn],
-        files,
-        deletions,
-        message:
-          `Merge ${artifact.base} into ${artifact.branch}` +
-          (declaredAs.length === 0
-            ? ''
-            : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
-      })
+      try {
+        await codeHost.resolve({
+          publishing,
+          repo: candidate.repo,
+          branch: artifact.branch,
+          parents: [merge.head, merge.broughtIn],
+          files,
+          deletions,
+          message:
+            `Merge ${artifact.base} into ${artifact.branch}` +
+            (declaredAs.length === 0
+              ? ''
+              : `\n\nDeclared undo of ${artifact.base}: ${declaredAs.join(', ')}`),
+        })
+      } catch (error) {
+        return endedRun(error)
+      }
+      made = { artifact: { kind: 'pull-request', ref: artifact.ref, url: artifact.url }, caughtUp: true }
       // After publishing, the host is asked once whether the branch now merges (`catchUp`, past
       // the lost-claim return below). Without it, a resolution that did not resolve would run a
       // worker at the same artifact every cycle forever; reported as a failure, it becomes one
@@ -1972,6 +2404,12 @@ export async function execute(
           ...undoneRecord,
           reason: `lost mid-execution; brought ${artifact.ref} up to date and left it`,
         }
+      }
+      // Asking the host to catch the branch up is itself a write: where the branch merges, it merges it.
+      try {
+        await publishing.before()
+      } catch (error) {
+        return { ...endedRun(error), ...undoneRecord }
       }
       const after = await codeHost.catchUp({
         repo: candidate.repo,
@@ -2016,8 +2454,6 @@ export async function execute(
     // Where somebody took the item over while the worker ran, the work is still published: the
     // tree is released after this run, so not publishing destroys the diff for nobody's benefit.
     // It is offered rather than submitted: a draft, with no reviewers requested.
-    const lost = status === 'lost'
-
     options.onPublish?.()
     // Published over the commit the tree was cloned at, not the base branch's head now: where
     // the base deleted a path during the run, removing it again is refused by the host, and the
@@ -2025,18 +2461,25 @@ export async function execute(
     // `artifact` is undefined here (a catch-up took the resolution path above), so the tree was
     // cloned at no ref, the default branch.
     const baseSha = await tree.head?.()
-    const opened = await codeHost.produce({
-      repo: candidate.repo,
-      branch: branchFor(role, candidate, options.branchPrefix),
-      ...(baseSha === undefined ? {} : { baseSha }),
-      title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
-      files,
-      deletions,
-      reviewers: lost ? [] : role.reviewers,
-      // Reversible by default: a draft asks for review rather than announcing completion.
-      draft: lost || wanted === 'draft-pr',
-    })
+    let opened: Artifact
+    try {
+      opened = await codeHost.produce({
+        publishing,
+        repo: candidate.repo,
+        branch: branchFor(role, candidate, options.branchPrefix),
+        ...(baseSha === undefined ? {} : { baseSha }),
+        title: candidate.title,
+        body: prBody(linkage, transcript, candidate, options.store),
+        files,
+        deletions,
+        reviewers: lost ? [] : role.reviewers,
+        // Reversible by default: a draft asks for review rather than announcing completion.
+        draft: lost || wanted === 'draft-pr',
+      })
+    } catch (error) {
+      if (error instanceof ClaimStopped) return stoppedRun()
+      return endedRun(error)
+    }
 
       if (lost) {
         return {
@@ -2090,8 +2533,10 @@ export async function complete(
  * - The transcript, one file per item: why the worker did what it did. Far larger, and only
  *   wanted for one item at a time.
  * - A refusal envelope in `refusals/`, where the run's envelope named a usage limit: kept whole,
- *   because no pattern has yet been fitted to a real one.
- * - A capacity observation, on a budget stop that has a seat.
+ *   because most of the patterns that recognise one have matched no captured refusal.
+ * - The run's reading of its seat, where its stream gave one: a capacity observation per window.
+ * - A capacity observation at 100%, on a budget stop that has a seat, unless the run's reading
+ *   already records the refusal.
  */
 export async function recordExecution(
   destination: string,
@@ -2103,24 +2548,38 @@ export async function recordExecution(
 ): Promise<void> {
   const path = transcriptPath(candidate)
   const at = new Date().toISOString()
-  // Read once for both the refusal capture and the capacity observation. Each write below is a
+  // The window is read once for both the refusal capture and the capacity observation. Each write below is a
   // round trip to the state branch, so a reset just over a session length away when this is
   // read can be under it by the last write. Read twice, the capture would say `week` and the
   // observation `session` about the same refusal.
-  const window = limitWindow(result.resetsAt, Date.parse(at))
+  //
+  // Where the run's stream reading is a refusal, that reading's row in the capacity log records it,
+  // and no separate observation is written. The capture has to agree with that row, so it takes the
+  // window the reading names, and that window's own reset: `result.resetsAt` can be the other
+  // window's, where the event shows both used up.
+  //
+  // A run with no seat records no reading, and the window in its capture is worked out from how far
+  // off the reset is. A reset from the event could be the week's and still be close enough to be
+  // taken for the session's, so the capture leaves it out.
+  const reading = seat === undefined ? undefined : result.reading
+  const refused = reading?.refusal === true ? reading.named : undefined
+  const fromEvent = result.outcome === 'budget' && result.reading?.refusal === true
+  const resetsAt = !fromEvent ? result.resetsAt : refused === undefined ? undefined : reading?.windows[refused]?.resetsAt
+  const window = refused ?? limitWindow(resetsAt, Date.parse(at))
   const wroteTranscript = result.transcript.trim() !== ''
 
   // **The only write that is caught**, and it goes first. The other writes are ordered so the
   // most valuable lands before one fails (see the observation at the end); this one is caught
   // instead, because if it threw it would take the run's ledger row, transcript and capacity
-  // observation with it. It goes first because nobody has yet seen what this provider returns
-  // when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
-  // the reset phrase sits are all guesses, and this envelope is the first chance to check them.
+  // observation with it. It goes first because its envelope is the hardest to replace. The only
+  // envelopes captured are of a session's refusal at the start of a call. For any other, such as
+  // a week's, `usageLimit`'s patterns, `resetFrom`'s, and where the reset phrase sits are guesses, and this
+  // envelope is a chance to check them.
   // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
   // next exhausted window, hours or a week away.
   //
   // Nothing is redacted. `envelope.result` is worker prose about an item and could say
-  // anything, but it is also where the reset phrase is believed to be, so redacting it removes
+  // anything, but it is also where the captured refusal has its reset phrase, so redacting it removes
   // the thing being captured. The transcript below writes the same text to the same branch,
   // except on the path where the worker threw, which has no transcript.
   //
@@ -2128,8 +2587,8 @@ export async function recordExecution(
   // budget stop: a seat can refuse after the worker has edited files, and that run publishes as
   // `produced`. A limit named only in the worker's prose is captured only on a budget stop,
   // where the run's outcome already says it was refused. On any other run that prose is as
-  // likely a crash on an item about rate limits, and those would bury the refusals this
-  // directory is for.
+  // likely a crash on an item about rate limits, and captures of such crashes would bury
+  // the refusals this directory is for.
   const captured = result.limitEnvelope
   if (captured !== undefined && (result.outcome === 'budget' || structuralLimit(captured))) {
     await writeState(
@@ -2144,17 +2603,18 @@ export async function recordExecution(
         // Not every capture stopped its run. A refusal that ended the run is read very differently
         // from one the run met and then published past.
         outcome: result.outcome,
-        // The reset this run concluded, beside the envelope it was concluded from, so a pattern
-        // fitted later can be checked against it. A reset phrase resolves only against a moment
-        // (`resolveReset` takes the first occurrence at or after the one it is given), and `at`
-        // is the moment to re-read it against.
-        ...(result.resetsAt === undefined ? {} : { resetsAt: result.resetsAt }),
+        // The reset of the window named below. On a budget stop with a seat whose stream reading is
+        // a refusal, this reset comes from the event, and the envelope may give one only in its
+        // text. A pattern written later for that text can be checked against this reset. Text such
+        // as "resets 7pm" names a time only relative to a moment, and here that moment is `at`:
+        // `resolveReset` takes a moment, and gives the first such time at or after it.
+        ...(resetsAt === undefined ? {} : { resetsAt }),
         // Written only where something was read to decide it: on a budget stop, which always gets
         // a window, and where a reset was read. A capture from a run nothing stopped has no reset,
         // and `session` written there would look like a real refusal that named no reset. On a
         // budget stop the window must be written, and match the capacity observation below:
         // two records disagreeing about one refusal make the capture impossible to check.
-        ...(result.outcome === 'budget' || result.resetsAt !== undefined ? { window } : {}),
+        ...(result.outcome === 'budget' || resetsAt !== undefined ? { window } : {}),
         // Which patterns fired, not just the verdict. `result` alone also fires on a crash on an
         // item about rate limits, and the reader has to tell those apart from refusals here.
         matched: limitSignals(captured),
@@ -2207,6 +2667,9 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.unanswered === true ? { unanswered: true } : {}),
+      ...(result.stopped === true ? { stopped: true } : {}),
+      ...(result.probes === undefined || result.probes.length === 0 ? {} : { probes: result.probes }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
       transcript: path,
     },
@@ -2228,33 +2691,45 @@ export async function recordExecution(
     )
   }
 
-  // A budget stop is written as a capacity observation at 100%. On a seat bought for a fleet it
-  // is the only observation available: every other way to read usage needs a person signed in
-  // on that seat, and nobody signs in as this one. It is written here because this runs once
-  // per run and only for runs that reached the provider. Igor's own budget check, which stops a
-  // run before it spends, produces no execution, so Igor's bound is never recorded as the
-  // provider's refusal. A run with no seat is skipped: an observation needs one.
+  // **Keep the observations after every other write in this function.** The writes are separate calls to the state branch
+  // over the network, and the first one to throw skips the rest. A later reading supersedes these
+  // rows; nothing replaces the transcript written before them, which is the run's only account.
+  // Of the observations, the row that records a refusal goes first: it is what holds the seat shut.
   //
-  // **Keep this the last write.** The writes are separate calls to the state branch over the
-  // network, and the first one to throw skips the rest. The next refusal supersedes this row;
-  // nothing replaces the transcript written before it, which is the run's only account.
-  if (result.outcome === 'budget' && seat !== undefined) {
-    await recordObservation(destination, {
-      // A fresh timestamp, not the hoisted `at`. The observation counts spend up to its own `at`,
-      // excluding that moment, and the ledger row above was stamped after the hoisted `at`. With
-      // that one, the observation would leave out the spend of the run that was refused; with
-      // no other spend, it yields no capacity figure, and the declared capacity that allowed
-      // the overspend stays in force. The window is the hoisted one: one refusal, one answer
-      // about which cap it hit.
-      at: new Date().toISOString(),
-      seat,
-      window,
-      percentUsed: 100,
-      // Absent where the provider named no reset, or one already past. The refusal is still worth
-      // recording: `capacity-from-observation` §1 has such a row derive nothing rather than
-      // invent a position in a window.
-      ...(result.resetsAt === undefined ? {} : { resetsAt: result.resetsAt }),
-      source: 'limit',
-    })
-  }
+  // A run with no seat is skipped: an observation needs one.
+  //
+  // A run that the provider refused is written as a capacity observation at 100%, unless the run's
+  // reading already records the refusal: one refusal is one row. It is written here because this runs once per run
+  // and only for runs that reached the provider. Igor's own budget check, which stops a run before
+  // it spends, produces no execution, so a seat that Igor held back is never recorded as one the provider refused.
+  //
+  // A fresh timestamp, not the `at` taken at the top of this function. A capacity figure
+  // counts the spend recorded before its observation's `at`, and the ledger row above was
+  // stamped after the earlier `at`. Stamped with the earlier `at`, the observation would
+  // leave out the spend of the run that was refused, and with no other spend it would yield
+  // no capacity figure. `window` is the one worked out at the top from the earlier `at`, so
+  // the ledger row and this row name the same window for the one refusal.
+  if (seat === undefined) return
+  for (const row of runObservations(result, seat, new Date().toISOString(), window)) await recordObservation(destination, row)
+}
+
+/**
+ * The capacity rows a run leaves for the seat it ran on, in the order they are appended. They are the
+ * rows of the run's reading, where it has one. A run that the provider refused also gets a row at
+ * 100%, ahead of those, unless its reading is itself the refusal.
+ */
+export function runObservations(
+  result: ExecutionResult,
+  seat: string,
+  at: string,
+  window: Window = limitWindow(result.resetsAt, Date.parse(at)),
+): Observation[] {
+  const { reading } = result
+  const rows = reading === undefined ? [] : streamObservations(reading, seat)
+  if (result.outcome !== 'budget' || reading?.refusal === true) return rows
+  // `resetsAt` is absent where the provider named no reset, or one already past. The row is still
+  // worth recording, because it holds the seat shut. No capacity figure is derived from such a row
+  // (`capacity-from-observation` §1), since nothing says where in its window the seat was.
+  const reset = result.resetsAt === undefined ? {} : { resetsAt: result.resetsAt }
+  return [{ at, seat, window, percentUsed: 100, ...reset, source: 'limit' }, ...rows]
 }

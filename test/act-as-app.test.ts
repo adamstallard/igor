@@ -45,6 +45,8 @@ describe('every gh call acts as the App', () => {
     expect(process.env['GH_TOKEN']).toBe('ghp_ambient')
   })
 
+  // spec-trace's check in CI reads each `@scenario` tag: it must name a scenario of that spec word for word, and removing a scenario's last tag fails the check.
+  // @scenario surface-adapter: A person's command is unchanged
   it("leaves a person's command on the person's own login", async () => {
     envPrintingGh()
     vi.stubEnv('GH_TOKEN', 'ghp_person')

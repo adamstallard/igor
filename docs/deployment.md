@@ -188,12 +188,12 @@ Four steps, once a colleague has sent you a token ([`seats.md`](seats.md) is wha
 3. **Pick it up.** Under systemd, `sudo systemctl restart igor@maintenance`. From a shell,
    open a new one — a token exported into one shell is invisible to every other.
 
-4. **Check `igor budget`.** The seat should print its windows — read live where the credential
-   answers with them, derived from observation and record where it does not. A seat whose
-   variable is unset reports its credential unreadable and is skipped, never substituted with
-   whatever login is ambient. That is a different row from a seat nobody has observed, which
-   wants `igor observe` run on the owner's machine, and from a seat that has run out, which
-   wants waiting.
+4. **Check `igor budget`.** Run it as yourself, with `gh` logged in, and not as the service user,
+   which has no `gh` login: the command reads the lore repository's records through `gh`. For a seat on a `setup-token` it prints the
+   last reading of each window that a worker run or a seat probe recorded. A new seat has none, so
+   its windows read `unread` until `igor serve` has probed it. A seat whose variable is unset in
+   your shell reports its credential unreadable, even if the service has the token. Igor
+   does not use your own `claude` login in its place. A seat that has run out is reported as spent, and needs only waiting.
 
 `igor budget` reading a seat is necessary and not sufficient. Reading inherits this process's
 environment, so an ambient login or a keychain can answer for a seat that names no token source
@@ -245,9 +245,8 @@ laptop. Under a service the variable comes from the unit rather than a shell, an
 earns its place there.
 
 Whichever source names it, **do not set `CLAUDE_CODE_OAUTH_TOKEN` yourself.** That is the
-variable `claude` itself reads, so it authenticates everything igor spawns rather than the seat
-you named — and `igor observe`, which has to read a window under your own login, gets the seat's
-credential instead and reports that it carries no subscription.
+variable `claude` itself reads, so every `claude` that igor spawns would run on that token instead
+of the token of the seat you named.
 
 This does not remove the token from the `igor` process or the worker it spawns, which is where
 it has to be. It removes it from everything else you run.
@@ -284,12 +283,26 @@ nothing else is what stands in for the isolation there.
 A `claude setup-token` credential lasts **one year**, and the lifetime cannot be configured.
 Nothing warns beforehand.
 
-What you get instead is a clear failure. The provider refuses each run on the seat, and after
-three refusals of one credential in a row the seat stops on `seat:<id>:credential`: no role
-draws on it, and `igor budget` says so on the seat's own line, distinctly from a credential
-this machine could not read. While it is stopped, one item is let through after a cooldown to
-test whether the provider still refuses that credential, and `igor budget --credentials` prints
-which credential resolves and when that item is due.
+What you get instead is a clear failure. The provider refuses each run on the seat. After three
+refusals of one credential in a row, Igor stops the seat on `seat:<id>:credential`: it starts no
+work on the seat, and ends each run under way there, whose item goes back to the queue with a
+handoff. `igor budget` gives a stopped seat a line that says the provider refused its credential.
+A token this machine could not read gets a different line, which says the seat is unreadable.
+
+An expired token is refused until you rotate it, as below, and the seat stays stopped until the
+provider accepts its credential. While `igor serve` runs, it tests for that in two ways:
+
+- **One item.** After a cooldown, which starts at 15 minutes and doubles up to 6 hours, Igor
+  lets one item run on the seat. If the provider refuses that run too, the next cooldown starts.
+- **One call an hour.** `igor serve` makes one minimal model call with the seat's token, unless
+  the seat's last reading shows it spending extra usage, the paid use past the subscription's
+  limit, where the call could cost money. If the
+  answer holds the seat's usage figures, the provider accepted the credential, and the stop
+  clears at once, without waiting for the item. Any other answer leaves the seat stopped.
+
+`igor budget --credentials` prints a fingerprint of the credential each seat's token source
+gives now, and when a stopped seat is next tested: the time the item is due, or the time of the
+hourly call when that is sooner.
 
 To rotate, the seat's owner runs `claude setup-token` again, signed in as that seat, and you
 store the new token as in step 2 of *Before it can run*. You do not wait for the test item: the
@@ -355,7 +368,7 @@ shows the current values:
 | python3 | 3.13.5 | Debian trixie's packages `python3.13` at `3.13.5-2+deb13u5`, which is the interpreter, and `python3` at `3.13.5-1`, which depends on it |
 | `jq` | 1.7.1 | Debian trixie's package `1.7.1-6+deb13u4`, in the `development` target only |
 | `gh` | 2.94.0 | the release tarball, checked against its SHA-256 for each architecture |
-| `claude` | 2.1.296 | `npm install -g @anthropic-ai/claude-code@2.1.296` |
+| `claude` | 2.1.358 | `npm install -g @anthropic-ai/claude-code@2.1.358` |
 
 The build checks the installed version of git, python3, `gh` and `claude`, and of `jq` in the
 `development` target. It fails if any differs from its pin; node's version is fixed by the base image's tag. The image sets
@@ -403,15 +416,38 @@ nothing loudly. Costs read as zero, limits go unnoticed, or a seat reads as unre
    ([igor#144](https://github.com/adamstallard/igor/issues/144)).
 2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`, and `claude`'s version in the
    table under [Pinned versions](#pinned-versions).
-3. Rebuild and run `igor budget` in the container, with `deploy/.env` holding a seat's token:
-   `docker compose -f deploy/docker-compose.yml run --build --rm maintenance igor budget`.
-   Every seat should print its windows.
+3. Rebuild the image and run the code of Igor's seat probe in it once, by hand. The seat probe is
+   the small model call by which `igor serve` reads a seat. Here it prints its rows, which `igor
+   serve` would write to the lore repository. `deploy/.env` must hold the token of a seat with usage left, here as
+   `IGOR_SEAT_ADAM`:
+
+   ```bash
+   docker build --target runtime -t igor-pin-check .
+   docker run --rm -i --env-file deploy/.env igor-pin-check node --input-type=module <<'EOF'
+   import { claudeProbe, probeSeat } from '/opt/igor/dist/seat-probe.js'
+   await probeSeat({ id: 'check', tokenEnv: 'IGOR_SEAT_ADAM' }, {
+     role: 'check', state: '/var/lib/igor', run: claudeProbe(),
+     write: async (_repo, _path, row) => console.log(row),
+     rows: async () => [], settings: {}, warn: console.error,
+   })
+   EOF
+   ```
+
+   The step passes if the first row has `answer: 'event'` and a `costUsd` above zero, and a row
+   follows for the `week` and one for the `session`, each with a `percentUsed` and a `resetsAt`. A
+   seat with no session window has no `session` row, and its `week` row has `noSession: true`.
+
+   A used-up seat shows nothing either way: its answer is `limit`, or `event` with a `costUsd` of 0.
+   Repeat the step after its reset, or on another seat. Any other result is a failure. The answer
+   `auth` means that the provider refused the token, and `none` that the call failed or that Igor
+   cannot read what this release prints.
 4. Let one Igor work one small item, then read the `igor-state` branch of the lore repository.
    The item's record under `executions/` should show a non-zero cost and per-model usage, and
    its transcript should be under `transcripts/` on the same branch.
 
 CI runs the test suite against the new pin, but the tests run a stand-in script, not the real
-CLI. Steps 3 and 4 are what check the format.
+CLI. Step 3 shows that Igor can still read a seat's usage and a call's cost from what `claude`
+prints, and step 4 that it can still read a whole worker run.
 
 ### Developing in the image
 
@@ -427,8 +463,8 @@ same events, it builds the `runtime` target and runs `igor --help` in it.
 
 ## macOS
 
-`launchd` works and the shape is the same, with two traps worth knowing because both fail
-quietly:
+`launchd` can run `igor serve` much as systemd does, from a job you write yourself. Three traps are
+easy to miss:
 
 **A launchd job does not follow the code.** `ProgramArguments` and `WorkingDirectory` are
 absolute paths, and moving or renaming the repository leaves them pointing at nothing. The
@@ -443,6 +479,16 @@ lsof -a -p $(lsof -ti :PORT) -d cwd -Fn | grep ^n
 **A launchd job inherits no shell**, so `PATH` must be spelled out. If `node` came from a
 version manager, that path may contain a per-shell directory with a process id in its name,
 which disappears when the manager cleans up. Point at a stable interpreter.
+
+**A launchd job has no state directory outside your home.** Without `STATE_DIRECTORY`, Igor keeps
+its state in `~/.local/state/igor`. Igor probes a seat from a directory in there, and makes no
+probe where a directory above it holds a `.claude`, as your home does once you have used Claude
+Code. Until a run reads it, a seat with a reserve then stays unused. Create a directory outside
+your home, and set `STATE_DIRECTORY` to it under the job's `EnvironmentVariables`:
+
+```bash
+sudo install -d -o "$(id -un)" -m 0755 /var/db/igor
+```
 
 ## Checking on it
 
@@ -487,7 +533,9 @@ checkout needed.
 | `the tracker did not record <account> as holding <item>` | the claim label did not stick: read back after it was added, the issue does not carry it |
 | nothing is ever claimed | run `igor run <role> --plan`; the funnel prints where every candidate was dropped |
 | `9 left untriaged — the budget is used up, back at …` | every seat the role may use is held. Nothing is wrong with the host: triage is a spend, so it does not run where the gate names no seat, and those nine items wait rather than being decided about. It keeps discovering and keeps reading comments, so a **stop** still lands |
-| `9 left untriaged — no seat's usage could be read …` | the same stop, for a reason a clock will not clear: the sentence names what to go and look at, and only "used up" means spend |
+| `9 left untriaged — the budget is holding back its reserve, back around …` | the same stop, where no seat has used up its limit: every seat's reading is at or past its reserve line. A reserve line rises as its window runs out, and the hour is the earliest at which one seat's line rises past that seat's reading |
+| `9 left untriaged — no seat in the pool can take work — …` | the same stop, where the seats are held for different reasons. The message names each seat with that seat's reason, and ends with the hour one of them is back, or says that is not known. A seat that "has run out" or "is holding back its reserve" comes back on a clock. Any other reason, such as "nothing has read" a seat or its "usage could not be read", names what to go and look at |
+| `9 left untriaged — no seat's usage could be read …` | the same stop, for a reason a clock will not clear: the sentence names what to go and look at. Only "used up" and "has run out" mean spend |
 | an item was claimed and nothing happened | there is no such case; every path that holds a claim posts before releasing. If you find one, it is a bug |
 
 An Igor that is quiet is not necessarily an Igor that is broken, and the cycle line says

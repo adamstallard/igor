@@ -12,8 +12,8 @@ and that case is specified on #143, beside the code that builds it.
 - **Derived path:** the same hour, worked out from what Igor recorded, for a seat it can't read
   live (`derivedReset`).
 - **Reserve line** (decided 2026-09-28 in
-  [`docs/architecture.md` §6.3.4](../../../docs/architecture.md#634-a-seats-reserve-is-a-line-that-moves-toward-the-reset--decided-2026-09-28-specified-on-143-not-built),
-  specified on [#143](https://github.com/adamstallard/igor/pull/143), not built): Igor starts work
+  [`docs/architecture.md` §6.3.4](../../../../docs/architecture.md#634-a-seats-reserve-is-a-line-that-moves-toward-the-reset--built),
+  built by [#143](https://github.com/adamstallard/igor/pull/143)): Igor starts work
   on a seat only while its latest reading of each window is below `1 − r × remaining`, where
   `remaining = (resetsAt − now) ÷ window length` and `r` is the larger of the seat's and the role's
   reserve. It replaces the dollar bound `(1 − reserve) × capacity` for every seat.
@@ -58,15 +58,15 @@ carries the requirement and its scenario, beside the code that builds it. It fit
 rule as it stands: *An hour is marked approximate where a stated reset does not fix it* already
 marks any hour that no stated reset fixes, and the crossing is one.
 
-### When #143's gate two lands
+### What #143's code changes
 
-- **The crossing is built there, not here.** No code on this branch reaches it until then. This
-  branch's code and tests stay as they are, and its gate two stays passed.
-- **"Shut" will mean at or above the line.** The `live` candidate builder in `budgetGate` will
-  state the crossing for a window shut below 100%. The ordering this change adds, the later of two
+- **The crossing is built there, not here.** No code of this change states the crossing. This
+  change's code and tests stay as they are.
+- **"Shut" means at or above the line.** In #143's code, the part of `budgetGate` that
+  lists the hours a live-read seat may return at states the crossing for a window shut below 100%. The ordering this change adds, the later of two
   compared as instants, carries over unchanged.
-- **The live and derived paths become one comparison:** a reading against a line. The proposal's
-  wording about two paths then describes code that no longer exists. It is the rationale, not a
+- **The live and derived paths each make the same comparison:** a reading against a line. This
+  change's proposal describes the two paths as differing. That text is rationale, not a
   requirement, so it is left as it is.
 - ***A seat shut in both windows returns on the later of the two* still holds.** It is written
   about the seat's returns, "however the figure was arrived at", so what changes is each window's
@@ -78,7 +78,7 @@ marks any hour that no stated reset fixes, and the crossing is one.
 Measured 2026-09-27 (`docs/architecture.md` §6.3.3): a worker run under a `setup-token`, with
 `claude -p … --output-format stream-json --verbose` as workers already run, emits a
 `rate_limit_event`. It carries both windows, each with a `utilization` from 0 to 1 and a
-`resetsAt` in epoch seconds. `src/execute.ts` ignores it, and #143 specifies reading it.
+`resetsAt` in epoch seconds. This change's code ignores it, and #143 reads it.
 
 - **The requirement covers a stream reading with no amendment**, because it applies "however the
   figure was arrived at". #143 should satisfy it, not restate it.
