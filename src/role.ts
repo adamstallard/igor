@@ -142,7 +142,13 @@ export function readRoleFile(dir: string, name: string): Record<string, unknown>
         (available.length > 0 ? `\nRoles here: ${available.map(printable).join(', ')}` : ''),
     )
   }
-  const raw = parseYaml(readFileSync(file, 'utf8')) as unknown
+  const text = readFileSync(file, 'utf8')
+  let raw: unknown
+  try {
+    raw = parseYaml(text)
+  } catch (error) {
+    throw new RoleError(`${file} is not valid YAML: ${(error as Error).message.split('\n')[0]}`)
+  }
   if (raw === null) return {}
   if (!isRecord(raw)) throw new RoleError(`${file} must be a mapping`)
   // Here rather than where each key is read: every path into a role file comes through this

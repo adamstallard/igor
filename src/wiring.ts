@@ -5,15 +5,16 @@ import type { Gate } from './budget.js'
 import type { Entry } from './entry.js'
 import type { ExecutionResult, TranscriptStore } from './execute.js'
 import {
-  credentialCure, EXECUTIONS_PATH, fingerprintToken, loadLog, readAllSeats, seatCredential, seatsServing, WORKER_USERS,
+  concernsRole, credentialCure, EXECUTIONS_PATH, fingerprintToken, loadLog, loadLogForReport, readAllSeats, seatCredential, seatsServing, WORKER_USERS,
   type SpendRecord,
 } from './budget.js'
 import {
-  APPEND_DEADLINE_MS, appCredentialKey, conditionOf, conditionsFrom, decryptKey, describeCondition, dueAnItem,
-  fileUnusable, roleConditions, scopeOf, stops,
-  type Circumstances, type Condition,
+  APPEND_DEADLINE_MS, appCredentialKey, conditionsFrom, decryptKey, describeCondition, dueAnItem,
+  fileUnusable, recordedConditions, reportedConditions, roleConditions, scopeOf, stops,
+  type Circumstances, type Condition, type ReportedCondition,
 } from './conditions.js'
 import { loadObservations } from './capacity.js'
+import type { Minting } from './app.js'
 import { evaluate, notRead, seatProbes, type Evaluation } from './evaluate.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution, resetToCome, runObservations } from './execute.js'
@@ -76,12 +77,15 @@ export interface Wiring {
   probeSeats: () => Promise<void>
   seatProbes: () => Promise<void>
   /**
-   * `serve`'s check of the App credential. The answer of the mint attempt decides the stop; the
-   * check also records it in the execution log as the Igor-scoped condition
-   * `app:<identity>:credential`, when the state branch can be written. `key` is the App's private
-   * key, which is hashed here and goes no further.
+   * `serve`'s check of the App credential, by trying to mint a token. The Igor takes work only where
+   * GitHub mints one. A refusal is recorded in the execution log as the Igor-scoped condition
+   * `app:<identity>:credential`, and a later mint is recorded as clearing it, each where the state
+   * branch can be written. Where GitHub gives no answer, nothing is recorded, since that says nothing
+   * of the credential. `key` is the App's private key, which is hashed here and goes no further.
    */
-  appCredential: (key: string, check: () => Promise<true | string>) => () => Promise<true | string>
+  appCredential: (key: string, check: () => Promise<Minting>) => () => Promise<true | string>
+  /** What the cycle report says of the open conditions. It never throws. */
+  openConditions: () => Promise<OpenConditions>
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
@@ -94,6 +98,13 @@ export interface Wiring {
    * own call of `record` still records the run.
    */
   returnAfterRefusal: (item: Candidate, execution: ExecutionResult, seat: string) => Promise<SeatReturn | undefined>
+}
+
+/** The open conditions that concern one Igor: on its role, on its App, and on the seats and seat files that serve its role or may turn out to serve it. */
+export interface OpenConditions {
+  conditions: ReportedCondition[]
+  /** Why the report cannot say which conditions are open, where the log could not be read. */
+  unknown?: string
 }
 
 export interface Reporter {
@@ -161,6 +172,8 @@ export async function wire(
   }
   const append = (row: Record<string, unknown>, message: string) =>
     inTurn(() => appendRecord(destination, EXECUTIONS_PATH, row, message))
+  /** The condition that the last check of the App credential met, where it met one. */
+  let refusedApp: ReportedCondition | undefined
   /** A hash of the App's private key, once `appCredential` has been given it. */
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
@@ -436,13 +449,22 @@ export async function wire(
       const name = appCredentialKey(role.name)
       return async () => {
         const answer = await check()
+        if (typeof answer === 'object') return answer.unanswered
+        const at = new Date(clock.now()).toISOString()
+        refusedApp = answer === true ? undefined : {
+          key: name, scope: { kind: 'igor', name: role.name }, discriminator, count: 1, first: refusedApp?.first ?? at, last: at,
+          state: 'open', next: { by: 'check' },
+        }
         await settled()
         // The stop holds whether or not the row lands. A refused App frequently cannot write to
         // the state branch at all, since that write goes through the App's own token.
         try {
-          const open = conditionOf(await loadLog(read), name, settings, clock.now(), discriminator)
           const met = answer !== true
-          const stopped = open !== undefined && open.state !== 'counting'
+          // A mint clears a refusal of any of the App's keys. If it cleared only this key's, the refusal of a
+          // key that a person has since replaced would stay open in the log for good.
+          const stopped = recordedConditions(await loadLog(read), settings, clock.now(), {}).some(
+            (c) => c.key === name && c.state !== 'counting' && (!met || c.discriminator === discriminator),
+          )
           // If the current check doesn't match what's already in the log, append it.
           if (met !== stopped) {
             await append(
@@ -454,6 +476,28 @@ export async function wire(
           warnOnly(`could not record the App credential check for ${role.name}`)(error)
         }
         return answer
+      }
+    },
+
+    openConditions: async () => {
+      await settled()
+      // Where GitHub refuses the App, it refuses the write that would record that, and the reads too.
+      const app = refusedApp === undefined ? [] : [refusedApp]
+      try {
+        const rows = await loadLogForReport(read)
+        const budget = reader.budget()
+        const credentialOf = (key: string): string | undefined => {
+          const seat = budget.seats.find((s) => key === credentialCure(s.id))
+          return seat === undefined ? appKeyFor(key) : seatCredential(seat)
+        }
+        const look = (here: Circumstances): ReportedCondition[] =>
+          reportedConditions(rows, settings, clock.now(), credentialOf, here).filter(
+            (c) => c.state !== 'counting' && c.otherCredential !== 'replaced' && concernsRole(budget, role, c.key),
+          )
+        const conditions = look(await byTheClock(look))
+        return { conditions: [...app.filter((a) => !conditions.some((c) => c.key === a.key)), ...conditions] }
+      } catch (error) {
+        return { conditions: app, unknown: error instanceof Error ? error.message : String(error) }
       }
     },
 

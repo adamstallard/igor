@@ -2,8 +2,8 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Command } from 'commander'
-import { configFindings, loadConfig, localConfig, ConfigError, type Config } from './config.js'
-import { initialize, renderInit, InitError, INIT_TARGETS } from './init.js'
+import { configFindings, loadConfig, localConfig, type Config } from './config.js'
+import { initialize, renderInit, INIT_TARGETS } from './init.js'
 import { uniqueId } from './id.js'
 import { scoreEntry } from './scoring.js'
 import {
@@ -13,19 +13,18 @@ import {
   writeEntry,
   serialize,
   createTarget,
-  StoreError,
   ENTRIES_DIR,
 } from './store.js'
 import { eligibleToPropose, idsOnDefaultBranch, propose, upstreamHoldsTheName, ProposeError } from './propose.js'
 import { reconcile, promoteInPlace, renderReconciliation } from './reconcile.js'
-import { actAs, GhError } from './gh.js'
-import { AppError, canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
+import { actAs } from './gh.js'
+import { canMint, canWriteWorkflows, startApp, type AppSession } from './app.js'
 import { claimRequested, contradictoryRunFlags } from './flags.js'
 import { explainRole, loadRole, rolesFrom, RoleError, runnableRoles, type Role } from './role.js'
 import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem, UNTRIAGED_NO_SEAT, type CycleCandidate, type CycleReport, type ItemRun } from './loop.js'
 import { LastResort, working } from './probe.js'
 import { waitingNotice } from './claiming.js'
-import { addSeat, SeatAddError } from './seat-add.js'
+import { addSeat } from './seat-add.js'
 import { terminalOn } from './terminal.js'
 import { renderProgress } from './execute.js'
 import { serve, untilSignalled } from './serve.js'
@@ -36,21 +35,18 @@ import { laneVerdict, staleOwnArtifact, universalSkip } from './predicate.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
 import { noCapacity } from './handoff.js'
 import { CloneProvider } from './worktree.js'
-import { TriageError } from './triage.js'
-import {
-  BudgetError, loadLog, roleReserves, renderBudget, renderCredentials, usableSeats,
-} from './budget.js'
-import { describeCondition } from './conditions.js'
+import { BudgetError, loadLogForReport, roleReserves, renderBudget, renderCredentials, usableSeats } from './budget.js'
+import { describeCondition, describeForCycle, describeForListing } from './conditions.js'
 import { loadObservations } from './capacity.js'
-import { SeatFileError } from './seat-file.js'
 import { readForAPerson } from './lore-read.js'
 import { RUN_TOKEN } from './seat-token.js'
-import { evaluate } from './evaluate.js'
+import { evaluate, notRead } from './evaluate.js'
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
 import { staleBuildWarning } from './staleness.js'
-import { provenanceFromCitations, ProvenanceInputError } from './entry.js'
+import { endFailedStart, FailedStart, isReported, startChecks } from './start.js'
+import { provenanceFromCitations } from './entry.js'
 import type { Entry, Status } from './entry.js'
 
 function today(): string {
@@ -432,24 +428,25 @@ program
   .option('--since <days>', 'look back this far instead of using the stored watermark')
   .option('--claim <id>', 'work only this item, which a previous run reported it would claim')
   .action(async (name: string, opts) => {
-    // First, so a contradiction costs no network call and no model call.
-    const contradiction = contradictoryRunFlags(opts)
-    if (contradiction !== undefined) throw new RoleError(contradiction)
-    const config = localConfig(loadConfig(program.opts()['config']), process.env)
-    const role = loadRole(config, name).role
-    process.stdout.write(
-      `igor run spends the token in ${RUN_TOKEN}, as seat "${config.budget.seats[0]!.id}". It draws on no seat under seats/.\n`,
-    )
-    const destination = await repoFromCheckout(config.destination)
-    const out = {
-      say: (line: string) => process.stdout.write(`  ${line}\n`),
-      warn: (line: string) => process.stderr.write(`  ! ${line}\n`),
-    }
-    const { identity, deps } = await actAsApp(role, destination, out.warn)
+    const { role, destination, identity, deps, wiring } = await startChecks(async () => {
+      // Checked first, so that a contradiction costs no network call and no model call.
+      const contradiction = contradictoryRunFlags(opts)
+      if (contradiction !== undefined) throw new RoleError(contradiction)
+      const config = localConfig(loadConfig(program.opts()['config']), process.env)
+      const role = loadRole(config, name).role
+      process.stdout.write(
+        `igor run spends the token in ${RUN_TOKEN}, as seat "${config.budget.seats[0]!.id}". It draws on no seat under seats/.\n`,
+      )
+      const destination = await repoFromCheckout(config.destination)
+      const out = {
+        say: (line: string) => process.stdout.write(`  ${line}\n`),
+        warn: (line: string) => process.stderr.write(`  ! ${line}\n`),
+      }
+      const app = await actAsApp(role, destination, out.warn)
+      return { ...app, role, destination, wiring: await wire(config, role, destination, out) }
+    })
     const { tracker } = deps
-    const { gate: gateFor, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, settleProbes } = await wire(
-      config, role, destination, out,
-    )
+    const { gate: gateFor, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, settleProbes } = wiring
 
     /**
      * Works one item. Returns `passed over` or `opened` where it did not and the next item may still be
@@ -678,19 +675,19 @@ program
   .option('--poll <minutes>', "override the role's poll interval")
   .option('--cycles <n>', 'stop after this many cycles')
   .action(async (name: string, opts) => {
-    const loaded = loadConfig(program.opts()['config'])
-    for (const finding of configFindings(loaded)) process.stderr.write(`! ${finding}\n`)
-    const config = { ...loaded, budget: usableSeats(loaded.budget) }
-    const role = loadRole(config, name).role
-    const destination = await repoFromCheckout(config.destination)
-
     const stamp = () => new Date().toISOString().slice(11, 19)
     const say = (line: string) => process.stdout.write(`${stamp()} ${line}\n`)
-    const { session, identity, deps } = await actAsApp(role, destination, (line) => say(`! ${line}`))
-    const { gate, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, appCredential, probeSeats } = await wire(config, role, destination, {
-      say: (line) => say(`  ${line}`),
-      warn: (line) => say(`  ! ${line}`),
+    const { role, session, identity, deps, wiring } = await startChecks(async () => {
+      const loaded = loadConfig(program.opts()['config'])
+      for (const finding of configFindings(loaded)) process.stderr.write(`! ${finding}\n`)
+      const config = { ...loaded, budget: usableSeats(loaded.budget) }
+      const role = loadRole(config, name).role
+      const destination = await repoFromCheckout(config.destination)
+      const app = await actAsApp(role, destination, (line) => say(`! ${line}`))
+      const out = { say: (line: string) => say(`  ${line}`), warn: (line: string) => say(`  ! ${line}`) }
+      return { ...app, role, wiring: await wire(config, role, destination, out) }
     })
+    const { gate, loreFor, record, returnAfterRefusal, store, stopped, take, watchFor, tend, appCredential, openConditions, probeSeats } = wiring
     const summary = await serve(deps, role, identity, {
       limit: Number(opts.limit),
       ...(opts.poll === undefined ? {} : { pollMinutes: Number(opts.poll) }),
@@ -702,6 +699,7 @@ program
       take,
       watchFor,
       tend,
+      openConditions,
       probeSeats,
       loreFor,
       returnAfterRefusal,
@@ -713,10 +711,14 @@ program
               `cycle ${e.cycle}: ${e.report.fresh} fresh, ${e.report.triaged} triaged, ` +
                 `${e.report.toClaim.length} to claim (${triageSpend(e.report)})`,
             )
-            for (const line of [...conditionLines(e.report), ...untriagedLines(e.report)]) say(`  ${line}`)
+            for (const line of untriagedLines(e.report)) say(`  ${line}`)
             for (const f of e.report.failures) say(`  ! ${f}`)
             break
           }
+          case 'conditions':
+            for (const c of e.open.conditions) say(`cycle ${e.cycle}: open condition ${printable(describeForCycle(c))}`)
+            if (e.open.unknown !== undefined) say(`cycle ${e.cycle}: ! ${printable(e.open.unknown)}`)
+            break
           case 'working':
             say(`  working ${e.item.native} "${e.item.title.slice(0, 50)}" on ${e.seat ?? '(no seat)'}`)
             break
@@ -760,9 +762,11 @@ program
     const loaded = loadConfig(program.opts()['config'])
     const config = { ...loaded, budget: usableSeats(loaded.budget) }
     const repo = await repoFromCheckout(config.destination)
-    const [readings, rows, observations] = await Promise.all([
+    // Read before the capacity log, so that where neither can be read, the error says that the command
+    // could not tell which conditions are open.
+    const rows = await loadLogForReport((path) => readLog(repo, path))
+    const [readings, observations] = await Promise.all([
       readForAPerson(config.budget.seats, config.seatKey),
-      loadLog((path) => readLog(repo, path)),
       loadObservations((path) => readLog(repo, path)),
     ])
     // The same figures the loop gets, so the table and the lines on roles below cannot disagree —
@@ -770,16 +774,17 @@ program
     // than as one broken line.
     const seen = evaluate({ budget: config.budget, readings, rows, observations, settings: config.conditions, now: Date.now() })
     const conditions = seen.conditions()
+    const reported = seen.reported().filter((c) => c.otherCredential !== 'replaced')
     const roles = runnableRoles(config)
     process.stdout.write(
       renderBudget(
-        readings, seen.bounds, observations, conditions, seen.at, rows,
+        readings, seen.bounds, observations, reported, seen.at, rows,
         roleReserves(config.budget, roles),
         config.budget,
       ),
     )
     if (options.credentials === true) {
-      process.stdout.write(`\n${renderCredentials(readings, conditions, config.conditions.threshold, config.budget)}`)
+      process.stdout.write(`\n${renderCredentials(readings, reported, config.conditions.threshold, config.budget)}`)
     }
     for (const role of roles) {
       const gate = seen.gate(role, conditions)
@@ -787,6 +792,33 @@ program
       const named = printable(role.name)
       process.stdout.write(`\nrole ${named}: ${gate.reason.replaceAll(role.name, () => named)}\n`)
     }
+  })
+
+program
+  .command('conditions')
+  .description('Every open condition: what it stops, how to cure it, and what clears it')
+  // Commander ignores extra words by default, so a role given here would seem to limit the list.
+  .allowExcessArguments(false)
+  .action(async () => {
+    const config = loadConfig(program.opts()['config'])
+    const repo = await repoFromCheckout(config.destination)
+    const budget = usableSeats(config.budget)
+    // Read before the capacity log, so that where neither can be read, the error says that the command
+    // could not tell which conditions are open.
+    const rows = await loadLogForReport((path) => readLog(repo, path))
+    // The listing needs only the hash of each seat's credential, so this skips reading the seats' usage,
+    // which would cost a call for each.
+    const [readings, observations] = await Promise.all([
+      readForAPerson(budget.seats, config.seatKey, async (opened) => notRead(opened)),
+      loadObservations((path) => readLog(repo, path)).catch((error: unknown) => {
+        throw new BudgetError(
+          `the capacity log, which says when a refused credential is next tested, could not be read, so no condition is listed: ${(error as Error).message}`,
+        )
+      }),
+    ])
+    const seen = evaluate({ budget, readings, rows, observations, settings: config.conditions, now: Date.now() })
+    const open = seen.reported().filter((c) => c.state !== 'counting')
+    process.stdout.write(open.length === 0 ? 'no condition is open\n' : open.map((c) => `${printable(describeForListing(c))}\n`).join(''))
   })
 
 const seat = program.command('seat').description('Lend a Claude subscription to the Igors')
@@ -815,22 +847,8 @@ if (stale !== undefined) process.stderr.write(`! ${stale}\n`)
 try {
   await program.parseAsync()
 } catch (error) {
-  if (
-    error instanceof ConfigError ||
-    error instanceof StoreError ||
-    error instanceof ProposeError ||
-    error instanceof InitError ||
-    // The superclass of GitHubError and StateError both: every one of these carries a sentence
-    // written to be read, and a host where `gh` is missing prints it rather than a stack trace.
-    error instanceof GhError ||
-    error instanceof AppError ||
-    error instanceof RoleError ||
-    error instanceof TriageError ||
-    error instanceof BudgetError ||
-    error instanceof SeatFileError ||
-    error instanceof ProvenanceInputError ||
-    error instanceof SeatAddError
-  ) {
+  if (error instanceof FailedStart) process.exit(await endFailedStart(error, (text) => process.stderr.write(text)))
+  if (isReported(error)) {
     process.stderr.write(`${error.message}\n`)
     process.exit(1)
   }

@@ -149,6 +149,18 @@ journalctl -u igor@maintenance -f
 The unit is a template, so the role name is the instance: `igor@maintenance`, `igor@backend`.
 Several Igors run from one unit file.
 
+**A unit that shows `failed` is one that refused to start.** systemd leaves it down, because
+starting again cannot help until a person has fixed what Igor found wrong. `journalctl -u
+igor@<role>` gives the reason. Any other failure is retried after 60 seconds, since starting again may
+help: a crash, a start that GitHub did not answer, or one where GitHub refused the App's credential.
+
+**What `igor serve` reads only as it starts takes a restart to change:**
+
+- A change to `/etc/igor/env` or `/etc/igor/<role>.env` takes effect when you run
+  `sudo systemctl restart igor@<role>`.
+- A change merged to the lore repository reaches the server once you pull it into `/srv/igor/lore`.
+  `igor.config.yaml`, the role files and the seat files are read at the next restart after that.
+
 ### The server keypair
 
 **The private key is the whole protection for every lent token.** Lenders encrypt their tokens to
@@ -395,6 +407,15 @@ Nothing secret is in the image. Seat tokens and the App's key reach the containe
 through `env_file` and `secrets`, and `.dockerignore` keeps `.env` and `.pem` files out of the
 build context.
 
+**A container that restarts about every 60 seconds is probably failing its start.** Compose restarts
+it each time Igor exits by itself. To space those restarts, Igor waits 60 seconds after a failed start
+before it exits, and `docker compose ps` shows the container as running
+meanwhile. `docker compose logs` gives the reason.
+
+**A change to `.env` takes effect when `docker compose up -d` recreates the container.** A restart by
+compose, `docker compose restart`, and `docker compose stop` followed by `docker compose start` all
+keep the old values.
+
 `stop_grace_period: 15m` is the same consideration as the systemd timeout, for the same reason.
 
 ### Pinned versions
@@ -515,8 +536,17 @@ sudo install -d -o "$(id -un)" -m 0755 /var/db/igor
 ```bash
 igor budget                 # what each seat has left, and what state each one is in
 igor budget --credentials   # which credential each seat resolves, and any refusals of it
+igor conditions             # what is stopped, for every role and seat, and how to cure it
 igor run <role> --plan      # what it would claim right now, claiming nothing
 ```
+
+A *condition* is a fault in the setup that Igor has met and that a person has to fix, such as a
+refused credential or a command that a role's `commands` does not allow. Run `igor conditions` under
+your own `gh` login, from a checkout of the lore repository, where it finds its configuration. It
+lists each open condition with what it stops, what would cure it, and what then clears it. Where
+GitHub refuses an Igor's App, the list can lack the condition on that App's credential, because
+GitHub may also refuse the write that records it. The log of the Igor that uses the App names the
+refusal at each cycle, with the other conditions that affect that Igor.
 
 `--plan` persists nothing: no watermark, no cycle record. Looking at the backlog does not
 consume it, so this is safe to run when something is already wrong. `--claim` is not a preview

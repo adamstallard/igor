@@ -15,7 +15,7 @@
 - **THEN** the service goes on running its cycles, and the only new items it takes for the role are
   the condition's probes
 
-#### Scenario: Every seat under a condition leaves the service running
+#### Scenario: The service runs on while all of the role's seats are under conditions
 
 - **WHEN** an open condition keeps out of use each seat the role this process serves could spend
   from
@@ -41,6 +41,8 @@ out of use, or that it does neither, and what would cure it.
 - **WHEN** GitHub refuses the Igor's App credential, and so also refuses the write that would have
   recorded the condition in the execution log
 - **THEN** each cycle's report names the condition's cure key and what would cure it
+- **AND** where the execution log cannot be read either, the report also says that it could not tell
+  which other conditions are open
 
 #### Scenario: A seat out of use is named while the role works on another
 
@@ -123,8 +125,8 @@ failure exits with status 1. Nothing else SHALL exit with status 78.
 Where a start check fails because GitHub or the model provider did not answer, or because GitHub
 refused the App's credential, the process SHALL log the reason and exit with status 1, so that its
 supervisor starts it again. A server error (a 5xx), a request timeout (a 408) or a rate limit SHALL
-count as no answer. GitHub refuses the credential where it does not accept the App's key or will not
-mint it a token.
+count as no answer. GitHub refuses the credential where it does not accept the App's key, or where it
+has confirmed that the App is installed and then will not mint a token for it.
 
 #### Scenario: A refused App credential at start exits 1
 
@@ -190,7 +192,7 @@ exits. An exit on an uncaught error SHALL NOT wait.
 - **AND** compose restarts it after each exit, and `docker compose logs` holds every attempt's
   reason
 
-#### Scenario: Compose retries a start GitHub refused slowly
+#### Scenario: Compose waits between retries after GitHub refuses the App's credential
 
 - **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at each start
   because GitHub refuses the App's credential

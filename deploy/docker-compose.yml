@@ -26,10 +26,15 @@ services:
       # Igor's state directory, which the image creates for the user Igor runs as. It holds only
       # the directories of seat probes, which Igor removes, so it needs no volume.
       STATE_DIRECTORY: /var/lib/igor
+      # Under this setting, a start that fails a check waits 60 seconds before it exits. Compose then
+      # restarts it, as it restarts a crash, so a bad setup is retried about every 60 seconds until you
+      # fix what `docker compose logs` names. Docker's own delay would not slow every retry: it drops to a
+      # tenth of a second after any run of 10 seconds, and a check can take that long to fail.
+      IGOR_REFUSAL_WAIT: "1"
+    restart: unless-stopped
     secrets:
       - source: maintenance-key
         target: maintenance.pem
-    restart: unless-stopped
     # How long shutdown waits, not a promise the item in hand finishes. A container killed
     # mid-item leaves a claim with no explanation. See docs/deployment.md.
     stop_grace_period: 15m

@@ -14,6 +14,7 @@ import type {
   Tracker,
 } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
+import type { Condition } from '../src/conditions.js'
 import type { CycleDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
@@ -140,6 +141,9 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
 
 const open: Gate = { exhausted: () => false, seat: 'igor-1', reason: 'room' }
 const shut: Gate = { exhausted: () => true, reason: 'the budget is spent' }
+
+const condition = (key: string, kind: 'role' | 'seat' | 'igor', name: string): Condition =>
+  ({ key, scope: { kind, name }, count: 3, first: ago(30), last: ago(10), state: 'open', probeAt: ago(-5), next: { by: 'item', at: ago(-5) } })
 
 /** Approves everything, so the loop's own behaviour is what is under test. */
 const approveAll = async (candidates: readonly Candidate[]) => ({
@@ -608,6 +612,7 @@ describe('a published artifact that stopped merging', () => {
 })
 
 describe('a surface credential refused while serving', () => {
+  // @scenario stuck-conditions: A condition on the Igor's own credential leaves the service running
   it('takes no new item, says which identity was refused, and resumes once a token mints', async () => {
     const { d, searches } = deps([issue(1)])
     const { events, onEvent } = collect()
@@ -625,6 +630,37 @@ describe('a surface credential refused while serving', () => {
     // The refused cycle searched nothing and worked nothing; the next one did both.
     expect(searches()).toBe(1)
     expect(s.worked).toBe(1)
+  })
+
+  it("gives each cycle's open conditions, once `tend` has judged the probes, in a cycle that takes no work too", async () => {
+    const { d } = deps([])
+    const { events, onEvent } = collect()
+    const order: string[] = []
+    const answers: (true | string)[] = ['refused', true]
+    await serve(d, role(), 'igor-bot', {
+      ...base, maxCycles: 2, onEvent,
+      credential: async () => answers.shift() ?? true,
+      tend: async () => void order.push('tend'),
+      openConditions: async () => {
+        order.push('conditions')
+        return { conditions: [], unknown: 'HTTP 502' }
+      },
+    })
+    expect(order).toEqual(['conditions', 'tend', 'conditions'])
+    expect(events.filter((e) => e.kind === 'conditions').map((e) => e.cycle)).toEqual([1, 2])
+  })
+
+  it("gives the cycle's open conditions again once GitHub refuses the credential before an item", async () => {
+    const { d } = deps([issue(1), issue(2)])
+    const { events, onEvent } = collect()
+    let asked = 0
+    await serve(d, role(), 'igor-bot', {
+      ...base, maxCycles: 1, onEvent,
+      credential: async () => (++asked === 1 ? true : 'refused'),
+      openConditions: async () => ({ conditions: asked === 1 ? [] : [condition('app:triage:credential', 'igor', 'triage')] }),
+    })
+    const said = events.flatMap((e) => (e.kind === 'conditions' ? [e.open.conditions.map((c) => c.key)] : []))
+    expect(said).toEqual([[], ['app:triage:credential']])
   })
 
   it('stops between items when the credential is refused mid-cycle', async () => {
@@ -965,5 +1001,40 @@ describe('iteration 3: a probe that never reached its run', () => {
       },
     })
     expect(said).toEqual([])
+  })
+})
+
+describe('a condition that is open while serving', () => {
+  // @scenario stuck-conditions: A stopped role leaves the service running
+  it('leaves the loop running on a stopped role, which takes only the probe', async () => {
+    const { d, searches } = deps([issue(1), issue(2)])
+    const { events, onEvent } = collect()
+    /** The condition stops the role in the first two cycles, and in the third it is due a probe. */
+    const stops = [condition('role:triage:commands', 'role', 'triage'), condition('role:triage:commands', 'role', 'triage'), undefined, undefined]
+    let bids = 0
+    const s = await serve(d, role(), 'igor-bot', {
+      ...base, maxCycles: 4, onEvent,
+      stopped: async () => stops.shift(),
+      gate: async () => ({ ...open, probes: ['role:triage:commands'] }),
+      take: async () => (bids++ === 0 ? { probes: ['p'], release: async () => {} } : undefined),
+    })
+    expect(s.cycles).toBe(4)
+    expect(searches()).toBe(4)
+    expect(events.filter((e) => e.kind === 'working').map((e) => e.item.native)).toEqual(['1'])
+  })
+
+  // @scenario stuck-conditions: The service runs on while all of the role's seats are under conditions
+  it('leaves the loop running where every seat of the role is under one', async () => {
+    const { d, searches } = deps([issue(1)])
+    const { events, onEvent } = collect()
+    const held = condition('seat:fleet:credential', 'seat', 'fleet')
+    const s = await serve(d, role(), 'igor-bot', {
+      ...base, maxCycles: 3, onEvent,
+      gate: async () => ({ exhausted: () => true, condition: held, open: [held], reason: 'every seat serving it is under a condition' }),
+    })
+    expect(s.cycles).toBe(3)
+    expect(searches()).toBe(3)
+    expect(s.failures).toBe(0)
+    expect(events.filter((e) => e.kind === 'working')).toEqual([])
   })
 })

@@ -2,7 +2,9 @@ import { boundsForSeats, type Observation, type SeatBounds } from './capacity.js
 import {
   budgetGate, runsOf, seatCredential, spendOf, type Gate, type OrgBudget, type Seat, type SeatUsage, type SpendRecord,
 } from './budget.js'
-import { conditionsFrom, scopeOf, type Circumstances, type Condition, type ConditionSettings } from './conditions.js'
+import {
+  conditionsFrom, reportedConditions, scopeOf, type Circumstances, type Condition, type ConditionSettings, type ReportedCondition,
+} from './conditions.js'
 import { nextCredentialProbe } from './seat-probe.js'
 
 /** What the seats are judged on, at one moment: their files, a reading of each, and every row of the execution log (`rows`) and the capacity log (`observations`). */
@@ -23,6 +25,11 @@ export interface Evaluation {
   bounds: SeatBounds
   /** Every condition the log holds, each with its next test. `here` adds what the evidence does not show. */
   conditions: (here?: Circumstances) => Condition[]
+  /**
+   * What `conditions` returns, for a report, and also the conditions it drops because this machine cannot
+   * read their credential or now resolves another.
+   */
+  reported: () => ReportedCondition[]
   /** The gate's answer for a role under these conditions. With `only`, that seat is the one seat considered, and the role must still be allowed it. */
   gate: (role: Parameters<typeof budgetGate>[1], conditions: readonly Condition[], only?: string) => Gate
 }
@@ -52,6 +59,7 @@ export function evaluate({ budget, readings, rows, observations, settings, now, 
     at,
     bounds,
     conditions: (here) => conditionsFrom(rows, settings, now, current, { ...evidence, ...here }),
+    reported: () => reportedConditions(rows, settings, now, current, evidence),
     gate: (role, conditions, only) => {
       const org = only === undefined ? budget : {
         seats: budget.seats.filter((s) => s.id === only),
