@@ -34,6 +34,15 @@
   record the branch edits. So a run asks the script again after the archive, or its pull request fails
   spec-check's CI check.
   Evidence: `SKILL.md` says, "A decision record the branch edits, for a capability no open change touches, is due on its own", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#2-the-consistency-read-by-a-fresh-subagent)
+- **Rationale: The read opens no web page.**
+  Anybody may have written a page that a decision record links, and the read decides what a run must still
+  fix, so text on a page could turn it against the change or make it silent.
+  Rejected: the loop running spec-check's evidence check and giving the read its report. That check requests
+  each address that a decision record links, and a worker may have chosen the address. It could be one that
+  only the Igor's machine reaches, or carry private text out. A repository that has spec-check's workflow
+  gets its links checked anyway, once a week on the default branch.
+  Evidence: the check's `http_get` requests any address it is given and follows redirects, [spec_check.py](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/scripts/spec_check.py)
+  Evidence: the `evidence` job of the workflow runs on a weekly schedule, [spec-check.yml](../../../.github/workflows/spec-check.yml)
 - **Rationale: The loop archives a change whose requirements are met.**
   The archive belongs in the pull request that completes the implementation, and it follows the read
   because the script reads only open changes. An unticked task keeps the change open, because nothing
