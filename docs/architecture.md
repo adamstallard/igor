@@ -658,6 +658,12 @@ They are linked by convention, and the convention varies: Linear reads branch na
 `adam/ENG-123-…`; GitHub Issues reads `Closes #123` in a pull request body. GitHub Issues plus
 GitHub is the degenerate case where one surface plays both roles.
 
+`Closes #123` closes the issue when the pull request merges, which is wrong for a pull request
+whose merge leaves work to do, such as one that holds only a specification. So each tracker adapter
+also supplies a reference that closes nothing. On GitHub it is `Answers #123`. GitHub links any
+pull request that mentions an issue to that issue, so the adapter still finds the pull request
+there as work in flight.
+
 The adapter interface therefore separates them even while only GitHub ships, because the
 linkage is exactly the part that would otherwise get hardcoded.
 
@@ -937,6 +943,27 @@ flight" is never an org preference, so it is tool behaviour rather than config. 
 see it differs: a linked pull request on GitHub, a linked branch on Linear. The adapter answers
 "does this item have work in flight?" and the loop skips.
 
+**While an item is in flight, an Igor works on it again only for a reason on its own pull
+request.** For every role, a conflict with the base is a reason, and the Igor resolves it. For a
+role whose `workflow` is `two-phase` there are two more, which come after a conflict, in this order:
+
+- a person with write access requests changes in a review, and the Igor revises the pull request;
+- a person with write access approves the specification in a review, and the Igor implements it on
+  the same pull request.
+
+A comment starts none of these. Once a two-phase pull request has merged, the Igor starts more work
+on the item only after a person hands it over again, by adding the Igor's label on GitHub or by
+naming the item to `igor run --claim`.
+
+**The commits say whether a two-phase pull request is past its specification.** Each commit that a
+two-phase run pushes ends with the line `Igor-Phase: one` or `Igor-Phase: two`. The line arrives
+with the code it describes, so a process killed at any moment leaves the two in agreement. The
+pull request's title could not do this job: a run killed after its push and before its edit of the
+title would leave code that still counted as a specification, and the next approval would build it
+again. A person who squashes the branch does not undo the phase, because GitHub's history of the
+pull request still names the commits that a force push replaced, and the Igor reads those too.
+[The decision record](../openspec/specs/two-phase-workflow/decisions.md) has the evidence.
+
 ### 5.1 Adapters, not integrations — **built** (GitHub only)
 
 Slack, ClickUp, GitHub, Linear, and Discord are *examples* of surfaces, not the
@@ -1050,8 +1077,10 @@ harmless: a draft PR that exfiltrates a secret is closable, and the secret is st
 **Authority to instruct never exceeds authority over the artifact.** If someone cannot merge
 to a repository, their instruction to an Igor working in it carries no weight. Injection by an
 outsider therefore gains them nothing they could not already do directly. In practice
-"authorized" means the store-level `reviewers` — per-role lists once roles exist — plus anyone
-with write access to the repository in question.
+"authorized" means a person with write access to the repository in question, as the code host
+reports it. A place in a `reviewers` list gives no authority: it says whom to ask for a review.
+Nor does a review by an account whose type is `Bot` start anything, even where that account, such
+as another Igor's, has write access.
 
 **Stop is the deliberate exception: unauthenticated, open to anyone.** A stop fails in the
 safe direction — worst case an Igor stands down and a human does the work. Everything that

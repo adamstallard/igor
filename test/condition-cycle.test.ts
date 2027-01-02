@@ -35,7 +35,7 @@ const candidate = (n: number): Candidate =>
 const role = (name: string): Role =>
   ({
     name, sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
-    instructions: [], reviewers: [], allow: ['comment'], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10,
+    instructions: [], reviewers: [], allow: ['comment'], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, workflow: 'one-phase',
   }) as unknown as Role
 
 function deps(items: Candidate[]) {

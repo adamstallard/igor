@@ -22,8 +22,38 @@ The floor is 26 rather than something older because Igor resolves provider reset
 `Temporal`, which 26 is the first release to ship unflagged.
 
 The image in [Docker](#docker) below carries all four at exact versions, which are the ones CI
-tests against. On a host you install them yourself; matching those versions gets you what CI
-tested.
+tests against, and what a two-phase role needs besides. On a host you install them yourself;
+matching those versions gets you what CI tested.
+
+### For a two-phase role
+
+A role with `workflow: two-phase` has its specifications checked by
+[spec-check](https://github.com/adamstallard/shared-skills/tree/main/.agents/skills/spec-check),
+a skill. The Igor refuses to start, naming what is missing, without these two:
+
+- the skill, at `/opt/igor/skills/skills/spec-check`;
+- `openspec` 1.16.1 or later, on the same path as `gh` and `claude`.
+
+The skill's script also needs `python3` 3.11 or later on that path, which the startup check does not
+look for.
+
+To install the versions the image has, take `<commit>` from `SHARED_SKILLS_COMMIT` in the
+`Dockerfile`:
+
+```bash
+sudo npm install -g @fission-ai/openspec@2.0.0
+git clone https://github.com/adamstallard/shared-skills
+git -C shared-skills checkout <commit>
+sudo mkdir -p /opt/igor/skills/skills
+sudo cp -R shared-skills/.agents/skills/spec-check /opt/igor/skills/skills/
+```
+
+Leave the skill owned by root, so that a worker cannot change the script that checks its work. To
+keep it elsewhere, such as at `/srv/tools/skills/spec-check`, set `IGOR_SKILLS_DIR` to the directory
+that holds `skills`, here `/srv/tools`. Where that directory has no spec-check, `igor run` uses the
+one in your own `~/.claude/skills`, and `igor serve` refuses to start.
+
+### The service's path
 
 **"On the path" means the service's path, not your shell's.** A service inherits no shell
 profile, and systemd's default `PATH` doesn't include `~/.local/bin`, which is where `claude`'s
@@ -148,6 +178,12 @@ journalctl -u igor@maintenance -f
 
 The unit is a template, so the role name is the instance: `igor@maintenance`, `igor@backend`.
 Several Igors run from one unit file.
+
+**Run one `igor serve` per role, on one host, and no `igor run` of that role beside it.** Two
+processes of one role claim with the same App and the same label, so neither can tell the other's
+claim from its own. Both could then work the same item, and build it twice. Nothing refuses the
+second process. `igor run <role> --plan` claims nothing,
+so it is safe beside a running Igor.
 
 ### Adding a seat somebody has given you
 
@@ -310,9 +346,10 @@ prompt shutdown, and do not lower it.
 
 The `Dockerfile` at the repository root has two targets on one base:
 
-- `runtime` is what `deploy/docker-compose.yml` runs: node, git, `gh` and `claude`, with `igor`
-  on the path, running as the image's `node` user.
-- `development` has the same tools, `jq` for the tests, and no Igor. The devcontainer and CI are both built from it.
+- `runtime` is what `deploy/docker-compose.yml` runs: node, git, `gh`, `claude`, and `openspec` and
+  the spec-check skill for a [two-phase role](#for-a-two-phase-role), with `igor` on the path,
+  running as the image's `node` user.
+- `development` has node, git, `gh` and `claude`, `jq` for the tests, and no Igor. The devcontainer and CI are both built from it.
 
 ```bash
 cp deploy/env.example deploy/.env       # then fill it in
@@ -356,17 +393,21 @@ shows the current values:
 | `jq` | 1.7.1 | Debian trixie's package `1.7.1-6+deb13u4`, in the `development` target only |
 | `gh` | 2.94.0 | the release tarball, checked against its SHA-256 for each architecture |
 | `claude` | 2.1.296 | `npm install -g @anthropic-ai/claude-code@2.1.296` |
+| `openspec` | 2.0.0 | `npm install -g @fission-ai/openspec@2.0.0`, in the `runtime` target only |
+| spec-check | commit `5574a456` | that commit of [shared-skills](https://github.com/adamstallard/shared-skills), in the `runtime` target only |
 
-The build checks the installed version of git, python3, `gh` and `claude`, and of `jq` in the
-`development` target. It fails if any differs from its pin; node's version is fixed by the base image's tag. The image sets
+The build checks the installed version of git, python3, `gh` and `claude`, of `jq` in the
+`development` target and of `openspec` in the `runtime` one. It fails if any differs from its pin;
+node's version is fixed by the base image's tag. The `runtime` build also runs Igor's startup check
+for a two-phase role. The image sets
 `DISABLE_AUTOUPDATER=1`, so `claude` changes only when the image is rebuilt with a new pin.
 
 To move `gh`, change the version and its checksums together; each `gh` release publishes a
 `checksums.txt`.
 
 Igor's own code is not Python, but the image needs python3. A worker runs the shared skills,
-whose scripts are Python (`prose`, `bug-hunter`, `spec-trace`). Igor itself runs `prose.py` to
-check the signature on text a worker wants to publish
+whose scripts are Python (`prose`, `bug-hunter`, `spec-trace`). Igor itself runs spec-check's script
+for a two-phase role, and `prose.py` to check the signature on text a worker wants to publish
 ([#153](https://github.com/adamstallard/igor/issues/153),
 [#174](https://github.com/adamstallard/igor/issues/174)). The image has no pip and no virtual
 environment, so those scripts can use only Python's standard library.
@@ -473,6 +514,7 @@ checkout needed.
 | `seat "x" reads its token from Y, which is not set` | the seat has no token; it is skipped rather than substituted |
 | `role "x" names seat "y", which is not declared` | the role spends a seat or `pool:` no `budget` block declares; every command refuses until the name matches one, since a default would charge the wrong seat |
 | `role "x" names no seat` | seats are declared but this role names none; set `seat:` on it or on a level it inherits from. Omitting it used to fall through to the first pool declared, which may be a person's |
+| `role "x" has workflow two-phase, and this machine lacks what that needs` | the message goes on to name each thing missing; [For a two-phase role](#for-a-two-phase-role) says how to install them |
 | `the GitHub App "x" is missing GITHUB_APP_ID …` | `/etc/igor/<role>.env` lacks that variable; the Igor reads its App only from its environment |
 | `… is set for "default", since GITHUB_APP_IDENTITY is unset, and this Igor acts as "x"` | `GITHUB_APP_IDENTITY` is missing, or names another role; it must be the role's name |
 | `both GITHUB_APP_PRIVATE_KEY_FILE and GITHUB_APP_PRIVATE_KEY are set` | keep one of them |

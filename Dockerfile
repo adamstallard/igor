@@ -1,13 +1,14 @@
 # syntax=docker/dockerfile:1
 #
 # One image for running Igor, developing it and testing it in CI. Igor runs on node and shells
-# out to git, gh and the claude CLI. Each of the four versions is pinned here and nowhere else.
+# out to git, gh and the claude CLI, and for a two-phase role to openspec and the spec-check skill.
+# Each version is pinned here and nowhere else.
 #
 #   docker build --target runtime     .   # the igor CLI on PATH; deploy/docker-compose.yml
-#   docker build --target development .   # the tools without Igor; .devcontainer and CI
+#   docker build --target development .   # node, git, gh and claude, no Igor; .devcontainer and CI
 #
-# Upgrading a pin is a one-line change to an ARG below, and docs/deployment.md says what to
-# check first. The claude pin matters most: Igor parses that CLI's stream output for results,
+# To upgrade a pin, change its ARG below; gh's two checksums change with its version.
+# docs/deployment.md says what to check first. The claude pin matters most: Igor parses that CLI's stream output for results,
 # cost and usage, so a new release can change what Igor reads without anything failing loudly.
 #
 # Nothing secret is baked in. The claude subscription tokens and the GitHub App key arrive at
@@ -28,6 +29,10 @@ ARG GH_VERSION=2.94.0
 ARG GH_SHA256_AMD64=a757f1ba6db18f4de8cbadb244843a5f89bc75b5e7c6fc127d2bd77fbd12ed62
 ARG GH_SHA256_ARM64=705a23b70b0f1b7ba4c302fdcef392ce3edaacfa7ce8e85e4d93d72ea800a538
 ARG CLAUDE_CODE_VERSION=2.1.296
+ARG OPENSPEC_VERSION=2.0.0
+# A commit on the main branch of https://github.com/adamstallard/shared-skills. OPENSPEC_VERSION
+# must be at least the OPENSPEC_SINCE that this commit's spec_check.py sets.
+ARG SHARED_SKILLS_COMMIT=5574a456d538b537c3cf6097bd98bcd820b51509
 
 # --- gh, the release binary checked against its published checksum ---------------------------
 FROM node:${NODE_VERSION}-trixie-slim AS gh
@@ -119,6 +124,15 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
+# --- skills: spec-check at the pinned commit --------------------------------------------------
+FROM base AS skills
+ARG SHARED_SKILLS_COMMIT
+WORKDIR /build
+# git checks what it fetches against the commit's hash, so no other content can arrive under it.
+RUN git init -q . \
+ && git fetch -q --depth 1 https://github.com/adamstallard/shared-skills "${SHARED_SKILLS_COMMIT}" \
+ && git checkout -q FETCH_HEAD -- .agents/skills/spec-check
+
 # --- runtime: the built igor CLI on PATH -----------------------------------------------------
 # Laid out the way the published package is: dist, templates and the example config beside
 # package.json. igor reads templates and the example config from the directory above dist.
@@ -139,8 +153,21 @@ COPY --from=build /build/dist ./dist
 COPY templates ./templates
 COPY igor.config.example.yaml ./
 RUN ln -s /opt/igor/dist/cli.js /usr/local/bin/igor
+# A two-phase role needs openspec and the spec-check skill. Root owns both, so a worker, which runs
+# as node, cannot change the tools that check its work.
+ARG OPENSPEC_VERSION
+RUN npm install -g "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+ && npm cache clean --force \
+ && [ "$(openspec --version)" = "${OPENSPEC_VERSION}" ]
+COPY --from=skills /build/.agents/skills/spec-check ./skills/skills/spec-check
 # deploy/docker-compose.yml mounts the lore repository here. A host directory keeps its host
 # owner, and git refuses a repository it does not own without this.
 RUN git config --system --add safe.directory /srv/lore
 WORKDIR /srv/lore
 USER node
+# The build fails here in three cases: the spec-check skill is not where Igor looks for it, openspec
+# is older than that skill needs, or the skill's script, spec_check.py, does not start. The first
+# command is the check that Igor makes at the start of a two-phase role.
+RUN node --input-type=module -e "import { findSpecCheck } from '/opt/igor/dist/spec-check.js'; \
+      await findSpecCheck({ name: 'any', workflow: 'two-phase' }, 'serve')" \
+ && python3 -I /opt/igor/skills/skills/spec-check/scripts/spec_check.py --help > /dev/null

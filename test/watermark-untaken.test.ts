@@ -37,7 +37,7 @@ const issue = (n: number, minutes: number): Candidate =>
 const role = {
   name: 'triage', sources: [{ tracker: 'github', repo: 'o/r', query: 'is:issue' } as Source], lane: {},
   instructions: [], reviewers: [], allow: ['comment', 'draft-pr'], commands: [], settleSeconds: 0,
-  cooldownMinutes: 60, pollMinutes: 10,
+  cooldownMinutes: 60, pollMinutes: 10, workflow: 'one-phase',
 } as unknown as Role
 
 function deps(found: Candidate[], claim: (c: Candidate) => Promise<boolean> = async () => true) {
