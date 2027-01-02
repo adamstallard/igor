@@ -119,6 +119,19 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       Answers #<n>
       ```
 
+- [ ] 4.12 *A conflict left undecided stops the run*: take the conflicted paths from git's own list, and read
+      the `keeps` list from the worker's declaration file, which is outside the repository. The prompt of
+      each catch-up holds this text, word for word, after the lines that name that file, which is the one
+      it means by "the same file":
+
+      ```text
+      If you leave a conflicted file exactly as you found it, the run stops, because nothing shows that you decided. Where that version is the one to keep, say so in the same file, in a list beside "reverts": {"reverts": [], "keeps": ["<path>"]}.
+      ```
+
+- [ ] 4.13 *A change that the worker took away is put back*: after the worker, and again after the fix round,
+      put it back in the loop's own tree, never in the worker's directory. The body names the change and
+      the specs that went back. Where nothing is then left to publish, the handoff names that change and
+      those specs
 
 ## 5. The worker's steps
 

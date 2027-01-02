@@ -97,6 +97,18 @@ the run SHALL publish nothing and hand the item off, naming that path.
   with the base
 - **THEN** nothing is pushed, and the handoff names the file
 
+### Requirement: A conflict left undecided stops the run
+
+Where a catch-up's worker leaves a path that git reports as conflicted just as the merge left it, and
+does not declare that it keeps it so, the run SHALL publish nothing and hand the item off, naming the
+path. A worker declares this by listing the path, as one whose merged version is to stay, in the file
+where it also lists what it drops of the base's changes.
+
+#### Scenario: A binary file that the worker did not touch
+
+- **WHEN** a binary file conflicts in a catch-up, and the worker neither changes nor declares it
+- **THEN** nothing is pushed, and the handoff names the file
+
 ### Requirement: The specification path
 
 The specification path SHALL be `openspec/changes/**` and each decision record, which is
@@ -959,6 +971,32 @@ apart from the worker's work. The loop SHALL NOT judge the requirements itself.
 
 - **WHEN** the worker says every requirement is met, and the fix round's worker then says one is not
 - **THEN** the change is not archived
+
+### Requirement: A change that the worker took away is put back
+
+In a run, archiving a change is the loop's work and not the worker's. Where a run's worker archived or
+deleted one of the item's changes, the loop SHALL put the change back before it checks the worker's
+files. Where the worker had archived it, the change SHALL keep the tasks that the worker ticked, and each
+spec in force that the change edits SHALL go back to what it was before the worker started. The body SHALL name
+the change and those specs.
+
+#### Scenario: A change that the worker archived is put back
+
+- **WHEN** phase two's worker ticks the last task of the item's change, and archives the change itself
+- **THEN** the change is open again with that task ticked, the specs it edits are as they were before the
+  worker started, and the body names both as put back
+
+#### Scenario: A change that the worker deleted is put back
+
+- **WHEN** a change request asks to drop the specification, and the revision's worker only deletes the
+  change
+- **THEN** the change is put back, which leaves the run nothing to publish, so it pushes nothing and
+  hands the item off, and the handoff says that the change was put back
+
+#### Scenario: A change that the base archived stays archived
+
+- **WHEN** a catch-up merges a base that archived the item's change
+- **THEN** the merge carries the archive, and nothing is put back
 
 ### Requirement: A change left open says why
 
