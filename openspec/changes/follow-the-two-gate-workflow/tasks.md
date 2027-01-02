@@ -136,5 +136,8 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       the list of role keys
 - [ ] 6.2 `docs/architecture.md` §5.0.4 (what resumes an item in flight, and why commits give the phase), the
       passage on `Closes #123`, and §5.4 (a `reviewers` entry and a `Bot` give no authority)
-- [ ] 6.3 `docs/deployment.md`: `openspec` and the spec-check skill among what the machine needs, and that
-      `igor run` beside `igor serve` for one role can take the same item twice
+- [ ] 6.3 `docs/deployment.md`: `openspec` and the spec-check skill among what the machine needs. Also a
+      warning to run one `igor serve` per role, and no `igor run` beside it: any two processes of one
+      role can take the same item, and so build twice from one hand-over. Where the code on `main`
+      refuses a second `igor serve`, on the same host (#175) or also on another (#242), have the guide say
+      so, and keep the warning only for the processes it does not refuse

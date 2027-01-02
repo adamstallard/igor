@@ -587,14 +587,16 @@ worded on the base, and open its own pull request.
 
 A hand-over after a merge, made through the holder field, SHALL let the Igor start runs until one of
 them opens its pull request or hands the item back *deferred* (`work-triage`). After that, the hand-over
-starts nothing more. A hand-over by `igor run --claim` SHALL start one run only, even where that run
+starts nothing more. The Igor does not detect that a run died: a hand-over that still stands is enough
+to start the next one. A hand-over by `igor run --claim` SHALL start one run only, even where that run
 dies.
 
 #### Scenario: A build that dies is started again
 
 - **WHEN** a person adds the Igor's label after the merge, and the process dies while phase two's worker
   runs
-- **THEN** a later cycle starts that phase two again, on the same hand-over
+- **THEN** the hand-over still stands, and a later cycle starts that phase two again on the same
+  hand-over
 
 #### Scenario: A build handed back waits for a new hand-over
 
