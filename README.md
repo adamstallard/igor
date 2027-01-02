@@ -381,16 +381,25 @@ worker can widen is not one.
 
 The list is also stated in the worker's system prompt, so it knows what it may run instead of
 discovering it by being refused. Patterns it cannot state plainly are shown as written.
+Where there are commands, the prompt also tells the worker to run those that test or lint the
+code before it finishes, to fix what its change broke, and to say what it ran and what still
+fails. Igor does not run them itself.
+
+A command can run in the foreground, where the worker waits for it, for 25 minutes. After that it
+moves to the background. The worker can ask for less time in the foreground but not for more,
+whatever the worked repository's own settings say, because Igor kills a worker that is silent for 30
+minutes while a command runs.
 
 A role may drop a command it inherits and not add one, the same rule `allow` follows. Narrowing
 means an entry its parents already list, spelled the same way: whether `npm test` is narrower
 than an inherited `npm *` is a question only a matcher can answer, and a role that can argue
 its way to one command can argue its way to all of them.
 
-The worker is spawned with an environment written out rather than inherited — a search path, a
-home directory, the host's proxy settings, and the token of the seat it spends. Nothing of the
-Igor's GitHub App and no other seat's token, because the worker has no use for either: it edits files in a
-disposable clone, and claiming, commenting and publishing all happen afterwards in the loop.
+The worker is spawned with an environment written out rather than inherited — a search path, a home
+directory, the host's proxy settings, and the token of the seat it spends. It holds no credential of
+the Igor's GitHub App and no other seat's token, because the worker has no use for either: it edits
+files in a disposable clone, and claiming, commenting and publishing all happen afterwards in the
+loop.
 
 **Point a role only at work that is text.** A file the worker changed is read back out of the
 tree as UTF-8 and published as UTF-8, and a byte that is not valid UTF-8 is substituted rather

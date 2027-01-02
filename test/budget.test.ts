@@ -160,6 +160,7 @@ describe('a seat is read through its own credential', () => {
     await expect(readUsage(seat({ tokenCommand: 'true' }), {}, async () => REAL)).rejects.toThrow(/printed nothing/)
   })
 
+  // @scenario task-execution: A seat whose file or command yields no token fails loudly
   it('refuses a token_command that hangs, rather than waiting on it forever', async () => {
     // A short timeout stands in for the real one, so the test does not wait 10s on a command
     // that is never going to answer — `pass`/`op` blocked on an interactive prompt is exactly

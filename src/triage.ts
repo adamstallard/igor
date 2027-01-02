@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { Candidate } from './adapter.js'
 import type { Verdict } from './predicate.js'
+import { redactedStart } from './redact.js'
 
 /**
  * Stage three: a model call for the residue predicates could not decide.
@@ -108,10 +109,10 @@ export function parseEnvelope(out: string): TriageResponse {
   try {
     raw = JSON.parse(out)
   } catch {
-    throw new TriageError(`claude returned unparseable output: ${out.slice(0, 200)}`)
+    throw new TriageError(`claude returned unparseable output: ${redactedStart(out, 200)}`)
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new TriageError(`claude returned no envelope object: ${out.slice(0, 200)}`)
+    throw new TriageError(`claude returned no envelope object: ${redactedStart(out, 200)}`)
   }
   const envelope = raw as Record<string, unknown>
   const cost = envelope['total_cost_usd']
@@ -202,10 +203,17 @@ function runClaude(
 /** Tolerates a model that wraps its JSON in prose or a fence, rather than failing the cycle. */
 export function parseVerdict(text: string): { inLane: boolean; reason: string } {
   const match = text.match(/\{[\s\S]*\}/)
-  if (!match) throw new TriageError(`no JSON object in verdict: ${text.slice(0, 200)}`)
-  const raw = JSON.parse(match[0]) as Record<string, unknown>
+  if (!match) throw new TriageError(`no JSON object in verdict: ${redactedStart(text, 200)}`)
+  let raw: Record<string, unknown>
+  try {
+    raw = JSON.parse(match[0]) as Record<string, unknown>
+  } catch {
+    // Don't quote `match[0]`, or the parser's own message, which quotes a few characters around the
+    // fault: both hold a piece of the text taken before redaction, which can hold part of a secret.
+    throw new TriageError(`verdict is not JSON: ${redactedStart(text, 200)}`)
+  }
   if (typeof raw['in_lane'] !== 'boolean') {
-    throw new TriageError(`verdict has no boolean in_lane: ${match[0].slice(0, 200)}`)
+    throw new TriageError(`verdict has no boolean in_lane: ${redactedStart(text, 200)}`)
   }
   const reason = typeof raw['reason'] === 'string' ? raw['reason'].trim() : ''
   return { inLane: raw['in_lane'], reason: reason === '' ? '(no reason given)' : reason }
