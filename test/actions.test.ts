@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActionCall, ActionLog } from '../src/actions.js'
 import type { ArtifactRequest, Candidate, CodeHost, Tracker } from '../src/adapter.js'
-import type { ExecuteOptions, ExecutionResult, WorkerEvent, WorkerRun } from '../src/execute.js'
+import type { ExecuteOptions, ExecutionResult, WorkerEvent, WorkerInput } from '../src/execute.js'
 import type { ItemDeps } from '../src/loop.js'
 import type { Role } from '../src/role.js'
 import type { ChangedFile, TreeProvider, WorkingTree } from '../src/worktree.js'
@@ -66,7 +66,7 @@ const ok = (id: string, content = 'done'): WorkerEvent => result(id, { is_error:
 
 /** A worker that sends `events`, then ends as `end` says. */
 const sends = (events: readonly WorkerEvent[], end: () => object = () => ({ result: 'Done.' })) =>
-  (async (input: WorkerRun) => {
+  (async (input: WorkerInput) => {
     for (const event of events) input.onEvent?.(event)
     return end()
   }) as NonNullable<ExecuteOptions['worker']>
