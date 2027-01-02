@@ -188,6 +188,15 @@ export function workerSystemPrompt(role: Role, allowed: readonly Action[], lore 
           // Indented like the standing instructions, so an entry carrying a newline stays inside
           // the list rather than reading as a directive of its own.
           ...role.commands.map((c) => `  ${describeCommand(c).replace(/\n/g, '\n  ')}`),
+          '',
+          'Once you have made your change and all your other work is done, run those of the commands',
+          'above that test or lint the code, if any do. Run them in the foreground, and set no time limit',
+          'on them shorter than the default. Where the whole test suite is slow and the commands let you',
+          'pick tests, run only those your change affects. Fix what your change broke and run those',
+          'commands again, but do not fix a failure that was there before your change, or edit a file you',
+          'were told not to touch. Do not keep trying a command that is refused or does not finish in time.',
+          'Near the start of your final message, say what you ran, what still fails and whether your',
+          'change caused it, and what you could not run or finish.',
         ]
       : [
           'You may run no commands, so you cannot build, test or type-check your change. Say so',
@@ -307,6 +316,15 @@ export function conflictPrompt(
 
 export interface WorkerOutput {
   result?: string
+  /**
+   * The text of each `result` event before the last, oldest first. Every other field but
+   * `permission_denials` is the last event's. Claude Code emits more than one `result` event when
+   * a command is still in the background as the worker's turn ends: once the command ends, the
+   * worker takes another turn, which has a result of its own. `result` is where the reason for a
+   * failure is read, so an earlier result's words must not be added to it. To read all the worker
+   * said, use `reportOf`.
+   */
+  earlierResults?: string[]
   /** Null, not merely absent, on a run the envelope declines to price. */
   total_cost_usd?: number | null
   is_error?: boolean
@@ -321,8 +339,23 @@ export interface WorkerOutput {
   rate_limit_info?: unknown
   /** Names the worker's own log under `~/.claude/projects/`, which outlives the temp clone. */
   session_id?: string
-  /** One entry per tool call the sandbox stopped. Read by `denialsFrom`, never kept raw. */
+  /**
+   * One entry per tool call the sandbox stopped. Each `result` event lists only the calls refused
+   * in its own turn, so `claudeWorker` joins the lists of all the events. `denialsFrom` reads the
+   * entries, and only what it makes of them goes into the run's record.
+   */
   permission_denials?: unknown
+}
+
+/**
+ * Everything the worker reported: the text of every `result` event, in order. A result that isn't a
+ * string is left out, because a reader that splits or trims it would throw. A blank one is left out
+ * because it says nothing.
+ */
+export function reportOf(output: WorkerOutput | undefined): string {
+  return [...(output?.earlierResults ?? []), output?.result]
+    .filter((text): text is string => typeof text === 'string' && text.trim() !== '')
+    .join('\n\n')
 }
 
 /**
@@ -610,13 +643,27 @@ export interface Limits {
 }
 
 /**
- * Silence allowed while a tool runs: three times the longest a shell command may be given (ten
- * minutes), which also leaves room for a subagent or a fetch that nothing here bounds.
+ * How long a worker may emit no event while a tool it called is running, before it is killed. The
+ * tool may be a shell command, a subagent or a fetch.
  *
- * Provisional: no real task on a real item has been timed, so this is reasoned from the tool's
- * own bound rather than from how long work actually takes.
+ * Provisional: no real task on a real item has been timed, so this is a guess at how long work
+ * takes.
  */
 export const TOOL_SILENCE_MS = 30 * 60 * 1000
+
+/**
+ * How long a worker's command may run in the foreground, 25 minutes. It is both the default limit,
+ * which Claude Code reads from `BASH_DEFAULT_TIMEOUT_MS`, and the longest one a worker can ask for,
+ * which it reads from `BASH_MAX_TIMEOUT_MS`. Claude Code allows a worker the larger of the
+ * two. Both are passed, because the worked repository's settings could otherwise raise the second
+ * past `TOOL_SILENCE_MS`.
+ *
+ * **Keep it below `TOOL_SILENCE_MS`**, which it is derived from. Otherwise the worker of a silent
+ * command is killed before the command reaches this limit. A command that reaches it moves to the
+ * background and its call returns. No tool is then running, so the shorter `MODEL_SILENCE_MS`
+ * applies, and a worker that stays silent that long is killed.
+ */
+export const COMMAND_TIMEOUT_MS = TOOL_SILENCE_MS - 5 * 60 * 1000
 
 /**
  * Silence waiting on the model. Measured gaps between a tool result and the next turn run under
@@ -836,11 +883,12 @@ const PROXIES = new Set<string>(['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'htt
 
 /**
  * The worker's whole environment, built from a list rather than inherited: `PATH`, `HOME`, the
- * network settings in `FORWARDED`, and one login.
+ * network settings in `FORWARDED`, and a login: the chosen seat's token, or the host's own login
+ * where the seat names no token.
  *
- * **Don't inherit `process.env`.** An item's text can steer the worker, and every token in this
- * environment would be one shell command from being read out. The worker needs no credential
- * beyond the seat it spends: it edits files in a disposable tree, and claiming, commenting,
+ * **Don't inherit `process.env`.** An item's text can steer the worker, and every token it
+ * inherited from Igor would be one shell command from being read out. The worker needs no other
+ * credential than that login: it edits files in a disposable tree, and claiming, commenting,
  * branching and publishing all happen afterwards in the loop, with the loop's own tokens.
  *
  * `PATH` is required: without it nothing in the tree resolves `node`. `HOME` is not, strictly,
@@ -1003,6 +1051,16 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           '--verbose',
           '--system-prompt',
           system,
+          // Passed here and not in the worker's environment, because a settings file's `env` entry
+          // overrides an environment variable. `--settings` overrides the settings files of the
+          // worked repository and of the home directory.
+          '--settings',
+          JSON.stringify({
+            env: {
+              BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS),
+              BASH_MAX_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS),
+            },
+          }),
           // One argv element per specification, since a specification may contain a space —
           // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
           ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
@@ -1039,13 +1097,20 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
       let pending = ''
       let err = ''
       let final: WorkerOutput | undefined
+      const earlierResults: string[] = []
+      const denials: unknown[] = []
+      const withEarlier = (last: WorkerOutput): WorkerOutput => ({
+        ...last,
+        ...(earlierResults.length === 0 ? {} : { earlierResults: [...earlierResults] }),
+        ...(denials.length === 0 ? {} : { permission_denials: [...denials] }),
+      })
       let killed = false
 
       const watch = watchWorker(limits, (why) => {
         killTree(child)
         // A run that already produced its result is finished, whatever its process is doing.
         // Killing a lingering one must not also throw away the work and the cost it reported.
-        if (final !== undefined) return resolve(final)
+        if (final !== undefined) return resolve(withEarlier(final))
         reject(why)
       })
       signal?.addEventListener(
@@ -1054,7 +1119,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           killed = true
           killTree(child)
           watch.cancel()
-          resolve(final ?? {})
+          resolve(withEarlier(final ?? {}))
         },
         { once: true },
       )
@@ -1075,7 +1140,17 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         if (typeof event !== 'object' || event === null) return
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
-        if (event.type === 'result') final = event
+        if (event.type === 'result') {
+          if (typeof final?.result === 'string') earlierResults.push(final.result)
+          final = event
+          if (Array.isArray(event.permission_denials)) {
+            for (const denial of event.permission_denials) {
+              const id = asRecord(denial)?.['tool_use_id']
+              const listed = typeof id === 'string' && denials.some((d) => asRecord(d)?.['tool_use_id'] === id)
+              if (!listed) denials.push(denial)
+            }
+          }
+        }
         onEvent?.(event)
       }
 
@@ -1113,12 +1188,14 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           // off or record.
           const said =
             final?.is_error === true && typeof final.result === 'string' ? final.result.trim() : undefined
-          return reject(new ExecutionError(said || err.trim() || `worker exited ${code}`, final))
+          return reject(
+            new ExecutionError(said || err.trim() || `worker exited ${code}`, final && withEarlier(final)),
+          )
         }
         if (final === undefined) {
           return reject(new ExecutionError(`worker produced no result: ${redactedStart(err.trim() || pending, 200)}`))
         }
-        resolve(final)
+        resolve(withEarlier(final))
       })
     })
 }
@@ -1684,13 +1761,18 @@ export async function execute(
         // is handed back to return when capacity does.
         const envelope = error instanceof ExecutionError ? error.output : undefined
         if (error instanceof ExecutionError && error.cure !== undefined) minted.add(error.cure)
+        // A worker that failed with only a result stating an error leaves no transcript. `reason`
+        // or the refusal capture already holds that text, and writing it as the transcript would
+        // replace the item's transcript from an earlier run, which a pull request can link.
+        const onlyAnError = envelope?.earlierResults === undefined && envelope?.is_error !== false
+        const transcript = onlyAnError ? '' : reportOf(envelope)
         const limit = usageLimit(envelope)
         if (limit !== undefined) {
           return {
             outcome: 'budget' as const,
             changed,
             refusals,
-            transcript: '',
+            transcript,
             ...spend(envelope),
             ...trace(envelope),
             ...evidence(envelope),
@@ -1704,7 +1786,7 @@ export async function execute(
           outcome: 'failed' as const,
           changed,
           refusals,
-          transcript: '',
+          transcript,
           ...spend(envelope),
           ...trace(envelope),
           ...evidence(envelope),
@@ -1720,9 +1802,7 @@ export async function execute(
       worker = {}
     }
 
-    // Anything but a string counts as no transcript. Every reader downstream splits, trims or
-    // replaces it, and a non-string would throw there and escape the run with the item claimed.
-    const transcript = typeof worker.result === 'string' ? worker.result : ''
+    const transcript = reportOf(worker)
     // Spread into every outcome below: the cost, the denied commands and the session log matter
     // to a reader whatever the run went on to do.
     const kept = {
@@ -2179,8 +2259,9 @@ export async function recordExecution(
         // Which patterns fired, not just the verdict. `result` alone also fires on a crash on an
         // item about rate limits, and the reader has to tell those apart from refusals here.
         matched: limitSignals(captured),
-        // Named only where there is one to open. The throw path writes none, and a refusal is
-        // exactly where a reader follows the pointer.
+        // The transcript is named only where there is one to open. A worker that failed with only a
+        // result stating an error leaves none, and a refusal is exactly where a reader follows the
+        // pointer.
         ...(wroteTranscript ? { transcript: path } : {}),
         envelope: captured,
       },

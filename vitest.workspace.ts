@@ -6,10 +6,11 @@ import { defineWorkspace } from 'vitest/config'
  * file at a time, under a timeout far above their healthy duration. The timeout is still there so
  * a process that hangs fails only its own test, rather than leaving the whole run waiting.
  *
- * The `spawning` project below runs them one file at a time because no project can ask for a few
- * files at once: Vitest 2 sizes its pool for the whole run, and `singleFork` is the only limit a
- * project can set. Vitest runs `singleFork` files after the files that run in parallel, so these
- * start once the unit project is done.
+ * Running two or three of these files in parallel would be faster, but Vitest 2 has no setting for
+ * how many files one project runs in parallel: its worker count applies to the whole run. A project
+ * can only ask, with `singleFork`, for its files to run one at a time, as `spawning` below does.
+ * Vitest runs `singleFork` files after the files that run in parallel, so these start once the
+ * unit project is done.
  *
  * Add each new test file that spawns a process to this list. Until it is listed it runs in the
  * `unit` project, where test/support/no-spawning.ts makes any test that starts a process fail.
@@ -32,14 +33,15 @@ const SPAWNING = [
   'test/worktree.test.ts',
 ]
 
-/** Measured healthy: no test in these files takes more than about 3s. */
+/** On a Mac with other work running, the slowest test in these files took 0.4 s. */
 const SPAWNING_TIMEOUT_MS = 120_000
 
 export default defineWorkspace([
   {
     extends: './vitest.config.ts',
-    // `exclude` and `setupFiles` add to those in vitest.config.ts, which keep worktrees out of
-    // every project and every test away from GitHub.
+    // `exclude` and `setupFiles` add to the ones in vitest.config.ts, which both projects get.
+    // There, `exclude` skips the copies of the test files inside `.claude/worktrees/`, and
+    // `setupFiles` stops tests from reaching GitHub.
     test: { name: 'unit', exclude: SPAWNING, setupFiles: ['test/support/no-spawning.ts'] },
   },
   {

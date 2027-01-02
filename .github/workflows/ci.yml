@@ -66,3 +66,36 @@ jobs:
               npm run typecheck
               npm test
             '
+
+  # Builds the image that runs Igor, then starts Igor in it. A change that breaks the build or the
+  # start then fails in CI, before anyone deploys it. This is a separate job so that `test` does
+  # not wait for it.
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Both targets build on the Dockerfile's base stage. So where the runtime target has no cache
+      # of its own yet, the base stage comes from the development target's cache.
+      - name: Build the runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          tags: igor-runtime
+          load: true
+          cache-from: |
+            type=gha,scope=runtime
+            type=gha,scope=development
+          cache-to: type=gha,mode=max,scope=runtime
+
+      # `--help` needs no network and no credentials. src/cli.ts imports the modules of every
+      # command before it reads its arguments, so this step fails if the image lacks a package
+      # that any of them imports.
+      - name: Start Igor in it
+        run: docker run --rm --network none igor-runtime igor --help
