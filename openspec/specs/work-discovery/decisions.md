@@ -69,11 +69,13 @@
   A cycle reads the file when it begins, and again when it saves. If the second read failed and the save
   took the file for empty, it would replace the stored watermark with one that can be past an item that
   another process had left waiting. No cycle would then offer that item until something updates it.
-  Where only the read at the start fails, refusing to save is a second safeguard. Such a cycle runs as a
-  first run does, offering only recent items, and *A save applies only its own cycle's changes* already
-  keeps its watermark below each item that it did not offer and that is newer than the stored watermark.
-  The alternative is to let that cycle save. No item is known to be lost that way, so what would settle the
-  choice is the cost of refusing: for as long as the read at the start keeps failing, every cycle triages
-  the same recent items again. How often that read fails where Igor runs is not yet known.
+  Where only the read at the start fails, the alternative is to let the cycle save. Such a cycle works as a
+  first run does, so it offers again recent items that the stored watermark has already passed. If it saved,
+  those whose triage calls fail would start to be carried. They could push out, under *The number of carried
+  candidates is bounded*, a candidate that no cycle has decided about, which would then wait until something
+  updates it. Refusing to save has a small cost: where the save could have read the file, the items
+  above the stored watermark that this cycle decided about are triaged again by the next. Where the file
+  cannot be read at all, no cycle could save anyway.
   Evidence: in a model of the file, TLC, the TLA+ model checker, found that one save which takes a file it failed to read for an empty one is enough to leave an item that no later cycle offers to triage, measured on 2027-01-01 with [UnreadAsEmpty.cfg](model/negative/UnreadAsEmpty.cfg)
-  Evidence: where only reads at the start of a cycle failed and those cycles saved, TLC found no item lost in any state of two processes that run two cycles each, measured on 2027-01-01 in two runs with `RefuseUnreadFirst` set to `FALSE`: one of [RoleFile.cfg](model/RoleFile.cfg), which has three items and no edits, and one of [RoleFileEdits.cfg](model/RoleFileEdits.cfg), which has two items and two edits in all
+  Evidence: with the code changed on 2027-01-01 to let a cycle save after a failed read at its start, three failed calls about items already decided pushed out a carried candidate that was still waiting, and the test "keeps a waiting candidate that failed calls about decided items would push out" failed, in [test/role-file.test.ts](../../../test/role-file.test.ts)
+  Evidence: a check of the same alternative in the model found no lost item, but that is no reason to choose it: the model counts a candidate that the bound drops as no loss, so it cannot show the one in the test. Measured on 2027-01-01 with two processes that run two cycles each, in two runs of TLC with `RefuseUnreadFirst` set to `FALSE`: one of [RoleFile.cfg](model/RoleFile.cfg), and one of [RoleFileEdits.cfg](model/RoleFileEdits.cfg)

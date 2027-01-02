@@ -996,8 +996,9 @@ export async function planCycle(
       : { holder: deps.tracker.holder, distinctFromAssignee: deps.tracker.holderField.distinctFromAssignee }
 
   // True where this read of the role's file fails. The cycle then works as a first run does, and does not
-  // write the file. That is a second safeguard against a mark that passes an item nobody considered: `settle`
-  // already keeps a first run's mark below each item that it did not offer and that is above the file's mark.
+  // write the file. A first run offers again items that the file's mark has passed. If this cycle saved,
+  // the ones whose triage calls fail would start to be carried, and the bound on carried candidates could
+  // then drop one that is still waiting for a decision.
   let unread = false
   const stored = options.sinceDays !== undefined
     ? EMPTY_STATE

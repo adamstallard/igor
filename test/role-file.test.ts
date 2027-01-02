@@ -297,6 +297,16 @@ describe("a cycle whose first read of its role's file fails", () => {
     expect(fileOf('backend')).toEqual(BEFORE)
   })
 
+  // @scenario work-discovery: A failed first read pushes out no carried candidate
+  it('keeps a waiting candidate that failed calls about decided items would push out', async () => {
+    const found = [issue(1, 8 * DAY), issue(2, 50), issue(3, 45), issue(4, 40), issue(5, 30)]
+    failFirstRead(502)
+    const { asked } = await cycle(role('backend'), found, { 2: 'fail', 3: 'fail', 4: 'fail' })
+    expect(asked).toEqual([2, 3, 4, 5])
+    expect(fileOf('backend')).toEqual(BEFORE)
+    expect((await cycle(role('backend'), found)).asked).toEqual([1])
+  })
+
   it('leaves the next cycle to go on from the file', async () => {
     failFirstRead(502)
     await cycle(role('backend'), FOUND, { 3: 'fail' })

@@ -169,11 +169,11 @@ cycle does: this is an exception to both.
 
 ### Requirement: A cycle that fails to read its file saves nothing
 
-A cycle that fails to read its role's file, when it begins or when it saves, SHALL write nothing to the
-file and report the failure, because its save could drop what the file holds, or move a watermark past
-items that the cycle did not consider. Writing nothing is an exception to *Watermarks reduce
-reconsideration without governing it* and *A first run does not face the whole backlog*. A file that does not exist, or
-whose content is not valid JSON, SHALL count as empty, not as a failed read.
+A cycle that fails to read its role's file, at its start or when it saves, SHALL write nothing to the
+file and report the failure, because its save could drop what the file holds or, after a failed first
+read, let decided items whose triage fails push out waiting ones. Writing nothing is an exception to
+*Watermarks reduce reconsideration without governing it* and *A first run does not face the whole
+backlog*. A missing file, or one that is not valid JSON, SHALL count as empty, not as unread.
 
 #### Scenario: The read at the start of a cycle fails
 
@@ -181,6 +181,15 @@ whose content is not valid JSON, SHALL count as empty, not as a failed read.
 - **THEN** the cycle reports the failure, and otherwise runs as a first run does: it offers recent items to
   triage, and claims and works what triage chooses
 - **AND** when the cycle ends, the file's watermarks and carried candidates are as they were
+
+#### Scenario: A failed first read pushes out no carried candidate
+
+- **WHEN** a role's file carries a candidate of a source, and a cycle's first read of that file fails; the
+  cycle then offers triage items that the file's watermark has already passed; and the triage calls about
+  them that fail are as many as the candidates that a source may carry
+- **THEN** the file still carries the candidate, and the role's next cycle offers it to triage
+- **AND** the items whose calls failed are not kept for a later cycle, which is an exception to *A failed
+  triage call leaves the candidate in the pool*
 
 #### Scenario: The read for a save fails
 
