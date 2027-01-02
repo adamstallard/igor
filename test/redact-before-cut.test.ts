@@ -62,7 +62,7 @@ describe('text is redacted before it is cut', () => {
   // @scenario task-execution: A secret that straddles a cut does not leak its first part
   it("a worker's summary in a pull request's body", () => {
     const item = { tracker: 'github', repo: 'o/r', native: '7' } as Candidate
-    const body = prBody('Closes #7', across(PR_BODY_LIMIT), item)
+    const body = prBody('Closes #7', across(PR_BODY_LIMIT), item, [])
     expect(body).toContain(`\n\n${kept(PR_BODY_LIMIT).trimEnd()}\n\n_Full transcript`)
   })
 

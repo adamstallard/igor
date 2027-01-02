@@ -404,7 +404,7 @@ export function spendByModel(modelUsage: Record<string, unknown> | undefined): M
 export interface Denial {
   /** As the provider names it: `Bash`, `WebFetch`, and so on. */
   tool: string
-  /** Where the tool was Bash: the command, on one line and bounded. */
+  /** Where the call's input held a command: that command, on one line and bounded. */
   command?: string
   /**
    * Of the shape `role:<name>:commands`, naming the role that was running — the only scope a
@@ -1269,22 +1269,66 @@ function transcriptPointer(candidate: Candidate, store?: TranscriptStore): strin
   )
 }
 
+/** Claude Code's tools that run a shell command, which is in their input's `command`. */
+const SHELL_TOOLS = new Set(['Bash', 'Monitor'])
+
+/** How many commands the line naming refused commands shows; it only counts the others. */
+const REFUSED_LISTED = 10
+
+/**
+ * The line of a pull request's body that names the shell commands the sandbox refused the
+ * worker, or `''` where it refused none. `denialsFrom` has already redacted each command, put it on
+ * one line and cut it.
+ *
+ * Anyone who can write an item can steer what a worker runs, so each command is shown as inline
+ * code, where GitHub reads no mention, closing keyword or HTML. Inline code ends only at a run of
+ * backticks as long as the one that opened it, so a command is quoted with the shortest run that
+ * is not the length of any run in it. Don't quote it with one backtick more than its longest run:
+ * GitHub reads an opening run of more than 80 backticks as text, so the command would show as live
+ * Markdown.
+ * Where a command starts or ends with a backtick, a space at each end keeps it apart from the
+ * quotes, and GitHub does not show those two spaces.
+ */
+function refusedLine(denials: Denial[]): string {
+  const commands = new Set<string>()
+  for (const { tool, command } of denials) {
+    if (SHELL_TOOLS.has(tool) && command !== undefined) commands.add(command)
+  }
+  if (commands.size === 0) return ''
+  const listed = [...commands].slice(0, REFUSED_LISTED).map((command) => {
+    const runs: string[] = command.match(/`+/g) ?? []
+    let quote = '`'
+    while (runs.includes(quote)) quote += '`'
+    const pad = command.startsWith('`') || command.endsWith('`') ? ' ' : ''
+    return `${quote}${pad}${command}${pad}${quote}`
+  })
+  const more = commands.size > REFUSED_LISTED ? `, and ${commands.size - REFUSED_LISTED} more` : ''
+  return `**Recorded by Igor:** commands that the sandbox refused the worker (${commands.size}): ${listed.join(', ')}${more}`
+}
+
+/**
+ * The body of a pull request that a run opens: the text linking its item (`linkage`), the line
+ * naming what the sandbox refused the run's worker, then the worker's summary. Igor's own line
+ * stands above the summary, because markup the summary leaves open can hide whatever follows it.
+ */
 export function prBody(
   linkage: string,
   transcript: string,
   candidate: Candidate,
+  denials: Denial[],
   store?: TranscriptStore,
 ): string {
+  const opening = [linkage, refusedLine(denials)].filter((part) => part !== '')
   // The transcript is redacted before the summary is cut from it: `redactedStart` says why.
   const summary = redact(stripLinkage(transcript, linkage))
   if (summary.length <= PR_BODY_LIMIT) {
-    return summary === '' ? linkage : `${linkage}\n\n${summary}`
+    return [...opening, ...(summary === '' ? [] : [summary])].join('\n\n')
   }
   // Keep the opening, which is where a summary puts its point, and say where the rest lives.
   const cut = summary.slice(0, PR_BODY_LIMIT)
   const atSentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'))
   const kept = atSentence > PR_BODY_LIMIT / 2 ? cut.slice(0, atSentence + 1) : cut.trimEnd()
-  return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
+  return [...opening, kept, transcriptPointer(candidate, store)].join('\n\n')
 }
 
 export interface ExecuteOptions {
@@ -2128,7 +2172,7 @@ export async function execute(
       branch: branchFor(role, candidate, options.branchPrefix),
       ...(baseSha === undefined ? {} : { baseSha }),
       title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
+      body: prBody(linkage, transcript, candidate, kept.denials ?? [], options.store),
       files,
       deletions,
       reviewers: lost ? [] : role.reviewers,
