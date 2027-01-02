@@ -1,4 +1,5 @@
 import { gh, GhError } from './gh.js'
+import { redact, stringifyRedacted } from './redact.js'
 
 /**
  * Machine output gets a machine venue. State lives on an orphan branch so `main` stays
@@ -128,6 +129,9 @@ const asText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`
  * Writes only when the content actually differs. Discovery runs on an interval and most
  * cycles change nothing; writing regardless would fill the branch with empty commits.
  *
+ * Every string in `value`, and the commit message, passes through credential redaction
+ * (`redact.ts`) on the way out: the state branch is as visible as its repository.
+ *
  * A caller that worked `value` out from the file's content passes that content as `madeFrom`. If the
  * file holds neither that nor `value` by now, another process has written it since the caller read it,
  * and this throws a 409 rather than undo that. GitHub answers a write with an outdated sha the same way.
@@ -141,7 +145,7 @@ export async function writeState(
   madeFrom?: { content: unknown },
 ): Promise<boolean> {
   await ensureStateBranch(repo, branch)
-  const next = asText(value)
+  const next = `${stringifyRedacted(value, 2)}\n`
   const existing = await readWithSha(repo, path, branch).catch((error: unknown) => {
     if (madeFrom !== undefined) throw error
     return undefined
@@ -154,7 +158,7 @@ export async function writeState(
   await ghJson(
     ['api', `repos/${repo}/contents/${path}`, '--method', 'PUT', '--input', '-'],
     JSON.stringify({
-      message,
+      message: redact(message),
       branch,
       content: Buffer.from(next, 'utf8').toString('base64'),
       ...(existing === undefined ? {} : { sha: existing.sha }),
@@ -244,6 +248,9 @@ export async function readLog(
  * The Contents API has no append, so the day's partition is downloaded and re-uploaded with
  * the line on the end. Partitioning is what bounds that: the file being rewritten is one
  * day's, not the log's whole history. Read the log back with `readLog`, never by path.
+ *
+ * Every string in `record`, and the commit message, passes through credential redaction
+ * (`redact.ts`), as in `writeState`.
  */
 export async function appendRecord(
   repo: string,
@@ -255,7 +262,7 @@ export async function appendRecord(
   await ensureStateBranch(repo, branch)
   // One clock read: a write straddling midnight must not stamp a record outside its partition.
   const at = new Date().toISOString()
-  const line = `${JSON.stringify({ at, ...record })}\n`
+  const line = `${stringifyRedacted({ at, ...record })}\n`
   const target = partitionPath(path, at)
 
   let existing = ''
@@ -276,7 +283,7 @@ export async function appendRecord(
   await ghJson(
     ['api', `repos/${repo}/contents/${target}`, '--method', 'PUT', '--input', '-'],
     JSON.stringify({
-      message,
+      message: redact(message),
       branch,
       content: Buffer.from(existing + line, 'utf8').toString('base64'),
       ...(sha === undefined ? {} : { sha }),

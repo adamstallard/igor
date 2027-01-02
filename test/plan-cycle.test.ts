@@ -33,6 +33,7 @@ const { sourceKey, STATE_PATH } = await import('../src/discovery.js')
 const { defer, NO_DEFERRALS, STATE_PATH: DEFERRALS_PATH } = await import('../src/deferred.js')
 const { triageBatch } = await import('../src/triage.js')
 const { claimMessage, inFlightNotice } = await import('../src/claiming.js')
+const { rememberSecret } = await import('../src/redact.js')
 
 const NOW = Date.parse('2026-09-14T12:00:00Z')
 const ago = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
@@ -178,6 +179,23 @@ describe('one comment fetch per candidate', () => {
     expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
   })
 
+  // @scenario task-execution: A deferral is found for an item whose id was redacted
+  // The item keeps its own id. Only the id its deferral is stored under is redacted.
+  it('reads such an item once where its id holds a registered value', async () => {
+    // The deferral is kept under the id as redacted, and the one read of the item's comments
+    // must reach back to the time the deferral was stored.
+    stored.clear()
+    rememberSecret('acme-quiet-org')
+    const c = { ...candidate(7, 40), id: 'github:acme-quiet-org/r#7' }
+    stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 3 * 24 * 60 * 60000))
+    const { d, reads } = watching([c])
+
+    const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
+    expect(report.skippedDeferred).toBe(1)
+    expect(reads).toHaveLength(1)
+    expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
+  })
+
   it('lifts a deferral on a reply older than the stop window', async () => {
     // The windows do not contain each other. Reading the deferral over the cooldown window
     // would hide the answer, and the Igor would ignore an answered question for good.
@@ -264,6 +282,25 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
       },
     })
     expect(calls).toBe(0)
+  })
+})
+
+describe("a failed triage call's entry in the cycle's record", () => {
+  it("holds nothing of the error's text, which can hold a secret", async () => {
+    stored.clear()
+    const secret = 'Zk4registered-value-in-a-triage-error'
+    rememberSecret(secret)
+    const failing: typeof triageBatch = async (cs) => ({
+      results: [],
+      failures: cs.map((candidate) => ({ candidate, error: new Error(`overloaded ${secret}`) })),
+      costUsd: 0,
+      costUnreported: 0,
+    })
+    const report = await planCycle(deps([candidate(7, 40)], none), role(), {
+      now: NOW, identity: 'igor-bot', triage: failing,
+    })
+    expect(report.failures).toHaveLength(1)
+    expect(JSON.stringify(report.failures.map((f) => f.entry))).not.toMatch(/overloaded|Zk4/)
   })
 })
 
