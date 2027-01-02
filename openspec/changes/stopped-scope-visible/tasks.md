@@ -6,8 +6,11 @@
       the read-cleared kind, the seat's line in `igor budget`, seat probes and probe rows. Nothing
       here waits for #174, #175, #208 or #242. Any of them that adds a start check sends it through
       the exit path that task 1.3 builds, and tests it itself
-- [ ] 0.3 Archive this change after #143, #171 and #228, and before #208 (`lore-pull`), which
-      modifies *A fix the process does not reread takes effect at a start*
+- [ ] 0.3 Archive this change after #171, whose text of *A command that takes no role is a
+      person's* it builds on, and so after the changes #171 builds on: #113, #143, #175 and #228.
+      That orders the archiving only; 0.2 says whose code to wait for. Archive it before #208
+      (`lore-pull`), which modifies *A fix the process does not reread takes effect at a start*, a
+      requirement this change adds
 
 ## 1. Running on through every condition
 
@@ -76,15 +79,14 @@
       line leave that one out. Where the machine cannot read the token, it keeps the condition only
       if one on the seat's file is open too. Make it keep the condition whether or not one on the
       file is open, since the cycle report and the budget line name it
-- [ ] 2.2 `igor conditions [role]` prints one line per open condition of every role, holding what
-      *The listing shows each condition as its kind defines it* and *The listing shows a probe's
-      time as when its cooldown passes* require, and says what *The listing says when it cannot tell
-      a next test's time* requires. A refused credential's next test comes from
+- [ ] 2.2 `igor conditions` takes no role and prints one line per open condition of every role,
+      holding what *The listing shows each condition as its kind defines it* and *The listing shows
+      a probe's time as when its cooldown passes* require, and says what *The listing says when it
+      cannot tell a next test's time* requires. A refused credential's next test comes from
       `nextCredentialProbe` in `src/seat-probe.ts`, which needs the capacity log
-- [ ] 2.3 Given no role, the command reads both logs with the person's own `gh` login; given a
-      role, as that role's GitHub App, with the credentials `igor run` uses for the role. A test for
-      each scenario of the `surface-adapter` requirement, tagged `@scenario surface-adapter:
-      <Scenario name>`
+- [ ] 2.3 The command reads the execution log and the capacity log with the `gh` login of the person
+      who runs it, as `igor budget` does. Test it with
+      `@scenario surface-adapter: Listing conditions acts as the person who runs it`
 
 ## 3. The seat's line in `igor budget`
 
@@ -107,8 +109,9 @@
 - [ ] 4.1 `docs/deployment.md`'s "Checking on it" says what `igor conditions` lists, beside what it says
       of `igor budget`. It says that a condition on a refused App credential may be missing from the
       listing, since GitHub can refuse the write that records it, and that the Igor's cycle report
-      names it. It gives the command that runs `igor conditions <role>` as the service's user with
-      `/etc/igor/<role>.env` loaded, as the page does for the `github-app` check
+      names it. The page says to run `igor conditions` under
+      your own login, from a checkout of the lore repository, where the command finds its
+      configuration
 - [ ] 4.2 `docs/deployment.md` says:
       - under systemd, a unit that shows `failed` is one that refused to start, and `journalctl -u igor@<role>` gives the
         reason; a change to the unit's environment file takes effect when the operator restarts the

@@ -79,3 +79,6 @@
   believes they fixed the credential and has not, and the seat would go straight back to failing
   items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: Every open condition is listed.**
+  The rejected alternative is an optional role that has the command read the logs as that role's GitHub App, so that a server's service user, who has no `gh` login, could run it. That role would change only who reads the logs and never which conditions are listed, so `igor conditions backend` would look like a filter to `backend`'s conditions and still list every role's. Without it, a service user can list no conditions, just as it cannot run `igor budget`, which reads the same execution log and takes no role either. Little is lost: under *Each cycle's report names this Igor's open conditions*, each Igor's own log names the conditions on its role, its App credential and its seats.
+  Evidence: `igor budget` is defined with no role argument and reads the execution log, https://github.com/adamstallard/igor/blob/236c85aec967fc3538e6747c2119ac35545f7de9/src/cli.ts#L694-L709

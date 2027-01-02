@@ -206,26 +206,15 @@ status.
 - **THEN** the process exits at once, without waiting out the 60 seconds, and its exit status is
   the one a running `igor serve` ends with when the same command stops it, not 78
 
-### Requirement: Every open condition is listed, role given or not
+### Requirement: Every open condition is listed
 
-`igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever scope
-it stops, whether or not a role is given. The role SHALL NOT change which conditions are listed. It
-sets the identity the command reads the execution log under, as `surface-adapter`'s *`igor
-conditions` acts as a role's App only when given the role* says.
+`igor conditions` SHALL take no role, and SHALL list every open condition, whatever scope it stops.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
-- **WHEN** a condition stops one role of several, and a person runs `igor conditions` with no
-  argument
+- **WHEN** a condition stops one role of several, and a person runs `igor conditions`
 - **THEN** the listing holds that condition, with its cure key, the role it stops, and what a
   person would fix to cure it
-
-#### Scenario: Given a role, the command still lists every role's conditions
-
-- **WHEN** one condition stops the role `backend` and another stops a second role, and a user with
-  no `gh` login runs `igor conditions backend` on the host of `backend`'s Igor, with that Igor's App
-  credentials in the command's environment
-- **THEN** the command lists both conditions
 
 ### Requirement: The listing holds a refused credential this machine lacks
 
