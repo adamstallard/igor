@@ -279,7 +279,7 @@ export async function wire(
           execution,
           content,
           seat,
-          warnOnly(`could not capture the refusal envelope from ${item.id}`),
+          warnOnly,
         ).catch(warnOnly(`could not record the run of ${item.id}`))
         const { artifact, namesTranscript } = execution
         if (content === 'keep' || artifact === undefined || namesTranscript !== true) return

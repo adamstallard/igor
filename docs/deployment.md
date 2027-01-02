@@ -468,6 +468,12 @@ worker's own prose, which also mentions a limit when a worker crashes on an item
 limits. Readable with `git show`, no
 checkout needed.
 
+`transcripts/` also holds each run's action log, `<item number>.<time>.actions.json`, which lists
+the last 1,000 tool calls of its worker and the worker's subagents. For a command, a file or a
+search it gives the command, the path or the pattern, and it says which calls failed. It leaves
+out what a tool returned and the text of an edit, but text typed inside a command is logged with
+the command.
+
 Igor replaces credentials with `[redacted]` in every file and commit message before writing it
 to the branch, and in every comment, issue, pull request and commit message it posts. It
 matches by value every secret it holds or hands a worker: seat tokens, the App's private key,
