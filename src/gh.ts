@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { redactedStart } from './redact.js'
 
 /**
  * One wrapper around the `gh` CLI, so every call goes through one place.
@@ -105,6 +106,10 @@ export async function ghRaw(args: readonly string[], input?: string): Promise<st
           ),
         )
     })
+    // A gh that exits without reading its input closes the pipe, and the write then fails with
+    // EPIPE. That is not the call's outcome, which the exit code on 'close' reports; unhandled,
+    // it is an uncaught exception that ends the process.
+    child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
   })
 }
@@ -115,7 +120,7 @@ export async function gh<T = unknown>(args: readonly string[], input?: string): 
   try {
     return JSON.parse(stdout) as T
   } catch {
-    throw new GhError(`gh returned unparseable output: ${stdout.slice(0, 200)}`)
+    throw new GhError(`gh returned unparseable output: ${redactedStart(stdout, 200)}`)
   }
 }
 

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Config } from '../src/config.js'
 import type { Entry } from '../src/entry.js'
 import { ENTRIES_DIR, REJECTED_DIR, serialize } from '../src/store.js'
-import { tempDir } from './tmp.js'
+import { templated } from './tmp.js'
+import { githubToken } from './tokens.js'
 
 /**
  * `propose` over the real `github.ts`, with only the `gh` process faked.
@@ -92,12 +93,11 @@ function entry(id: string): Entry {
 }
 
 /** A checkout whose origin is the destination, which is where `repoFromCheckout` reads it. */
-function store(): string {
-  const dir = tempDir('igor-propose-gh-')
+const checkout = templated((dir) => {
   execFileSync('git', ['-C', dir, 'init', '-q'])
   execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/org/lore.git'])
-  return dir
-}
+})
+const store = (): string => checkout('igor-propose-gh-')
 
 function config(destination: string): Config {
   return { destination, reviewers: ['abram'], experts: [], budget: { seats: [], pools: [] }, conditions: { threshold: 3, cooldownMs: 900_000, maxCooldownMs: 21_600_000 } }
@@ -119,6 +119,23 @@ beforeEach(() => {
   notADirectory = new Set()
   requests.length = 0
   posts.length = 0
+})
+
+describe('the text a proposal sends', () => {
+  // @scenario task-execution: A pull request `igor propose` opens for a person is redacted
+  it('is redacted in the title, the body and the commit message', async () => {
+    const token = githubToken('ghp_')
+    // The title and the commit message name the entry's author, and the body quotes its claim.
+    const leaky = { ...entry('lint-first'), claim: `Never print ${token}.`, provenance: [{ author: token, at: '2026-03-14' }] }
+
+    await propose(config(store()), [leaky], serialize)
+
+    const body = (end: string) => posts.find((p) => p.endpoint.endsWith(end))?.body
+    expect(body('/pulls')?.['title']).toBe("Lore: 1 entry from [redacted]'s reviews")
+    expect(body('/pulls')?.['body']).toContain('Never print [redacted].')
+    expect(body('/pulls')?.['body']).not.toContain(token)
+    expect(body('/git/commits')?.['message']).toBe("Propose 1 lore entry from [redacted]'s reviews")
+  })
 })
 
 describe('an id the checkout does not know is taken', () => {

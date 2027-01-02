@@ -255,7 +255,7 @@ describe('the wiring both commands build from', () => {
     const abandoned = tree(dir, 'igor-tree-eeeeee')
     const { out, said } = recorder()
 
-    const wiring = await wire(config, role, 'o/r', out, { root: dir, now: Date.now() + SWEEP_AFTER_MS + HOUR })
+    const wiring = await wire(config, role, 'o/r', { dropLines: async () => {} }, out, { root: dir, now: Date.now() + SWEEP_AFTER_MS + HOUR })
 
     expect(existsSync(abandoned)).toBe(false)
     expect(said.some((l) => l.includes('swept 1 abandoned tree'))).toBe(true)

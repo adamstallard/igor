@@ -3,6 +3,7 @@ import type { Candidate, Source, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
 import type { TreeProvider, WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+import { stubGuard } from './support/guard.js'
 
 vi.mock('../src/state.js', () => ({
   readState: async () => undefined, writeState: async () => true, appendRecord: async () => {},
@@ -42,7 +43,7 @@ describe('a directed item handed back with a cure', () => {
     const trees = { name: 'x', provision: async (): Promise<WorkingTree> => ({
       path: tempDir('igor-cure-'), outbox: tempDir('igor-cure-outbox-'), repo: 'o/r', changes: async () => [], release: async () => {},
     }) } as unknown as TreeProvider
-    const deps = { tracker, codeHost: { name: 'github' }, trees, destination: 'o/state' } as never
+    const deps = { tracker, codeHost: { name: 'github' }, trees, destination: 'o/state', guard: stubGuard() } as never
 
     const first = await planCycle(deps, role, { identity: ME, preview: true })
     expect(first.toClaim.map((c) => [c.candidate.native, c.directed])).toEqual([['1', true]])

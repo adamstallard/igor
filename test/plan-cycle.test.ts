@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, InFlight, Source, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
+import { stubGuard } from './support/guard.js'
 
 /**
  * The state branch, in memory. `planCycle` reads and writes the watermark through these, and
@@ -30,6 +31,7 @@ const { planCycle, recordDecisions } = await import('../src/loop.js')
 const { sourceKey, STATE_PATH } = await import('../src/discovery.js')
 const { defer, NO_DEFERRALS, STATE_PATH: DEFERRALS_PATH } = await import('../src/deferred.js')
 const { triageBatch } = await import('../src/triage.js')
+const { rememberSecret } = await import('../src/redact.js')
 
 const NOW = Date.parse('2026-09-14T12:00:00Z')
 const ago = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
@@ -62,7 +64,7 @@ function deps(items: Candidate[], unreadable: (c: Candidate) => boolean) {
       return []
     },
   } as unknown as Tracker
-  return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+  return { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
 }
 
 const none = () => false
@@ -146,7 +148,7 @@ describe('one comment fetch per candidate', () => {
         return (spoken[c.id] ?? []).filter((m) => Date.parse(m.at) >= Date.parse(since))
       },
     } as unknown as Tracker
-    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, reads }
+    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never, reads }
   }
 
   it('reads an item that is both awake and deferred once', async () => {
@@ -160,6 +162,23 @@ describe('one comment fetch per candidate', () => {
     expect(report.skippedDeferred).toBe(1)
     expect(reads).toHaveLength(1)
     // At the deferral, which is older than the cooldown window, not at both in turn.
+    expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
+  })
+
+  // @scenario task-execution: A deferral is found for an item whose id was redacted
+  // The item keeps its own id. Only the id its deferral is stored under is redacted.
+  it('reads such an item once where its id holds a registered value', async () => {
+    // The deferral is kept under the id as redacted, and the one read of the item's comments
+    // must reach back to the time the deferral was stored.
+    stored.clear()
+    rememberSecret('acme-quiet-org')
+    const c = { ...candidate(7, 40), id: 'github:acme-quiet-org/r#7' }
+    stored.set(DEFERRALS_PATH, defer(NO_DEFERRALS, c, 'could not reproduce', NOW - 3 * 24 * 60 * 60000))
+    const { d, reads } = watching([c])
+
+    const report = await planCycle(d, role(), { now: NOW, identity: 'igor-bot', triage })
+    expect(report.skippedDeferred).toBe(1)
+    expect(reads).toHaveLength(1)
     expect(reads[0]?.since).toBe(ago(3 * 24 * 60))
   })
 
@@ -252,6 +271,26 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
   })
 })
 
+describe("a failed triage call's message in the cycle's record", () => {
+  // @scenario task-execution: A secret that straddles a cut does not leak its first part
+  it('is redacted before it is cut to the length a failure keeps', async () => {
+    stored.clear()
+    const secret = 'Zk4registered-value-in-a-triage-error'
+    rememberSecret(secret)
+    const message = `${'x'.repeat(65)} ${secret} and more`
+    const failing: typeof triageBatch = async (cs) => ({
+      results: [],
+      failures: cs.map((candidate) => ({ candidate, error: new Error(message) })),
+      costUsd: 0,
+      costUnreported: 0,
+    })
+    const report = await planCycle(deps([candidate(7, 40)], none), role(), {
+      now: NOW, identity: 'igor-bot', triage: failing,
+    })
+    expect(report.failures).toEqual([`7: ${'x'.repeat(65)} [redacted] and`])
+  })
+})
+
 describe('an item nobody examined holds the mark below it', () => {
   const source = (repo: string): Source => ({ tracker: 'github', repo, query: 'is:issue' }) as Source
   const stop = (minutes: number) => ({ author: 'alice', at: ago(minutes), body: 'stop' })
@@ -275,7 +314,7 @@ describe('an item nobody examined holds the mark below it', () => {
       holderField: { holds: 'list', distinctFromAssignee: true },
       directed: async () => [],
     } as unknown as Tracker
-    return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+    return { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
   }
 
   const mark = (repo = 'o/r') =>
@@ -404,7 +443,7 @@ describe('a cycle with no seat to pay for triage', () => {
       calls.triaged += 1
       return triage(cs, system, model)
     }
-    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, calls, counted }
+    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never, calls, counted }
   }
 
   const mark = () =>
@@ -775,7 +814,7 @@ describe('a tie the cap falls on in another source', () => {
       holderField: { holds: 'list', distinctFromAssignee: true },
       directed: async () => [],
     } as unknown as Tracker
-    const d = { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+    const d = { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
     const asked: string[] = []
     const watch: typeof triageBatch = async (cs, system, model) => {
       asked.push(...cs.map((c) => c.id))
@@ -947,7 +986,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
     } as unknown as Tracker
 
     const report = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -977,7 +1016,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
       directed: async () => [],
     } as unknown as Tracker
     const answered = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -1026,7 +1065,7 @@ describe('a catch-up must not move the watermark', () => {
       directed: async () => [],
     } as unknown as Tracker
     const report = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -1043,7 +1082,7 @@ describe('a catch-up must not move the watermark', () => {
     const report = await planCycle(deps([withArtifact(7, 40)], none), role(), {
       now: NOW, identity: 'igor-bot', triage,
     })
-    await recordDecisions('o/state', role(), report, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), report, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     const decisions = (written[0] as { decisions: { item: string; stage: string }[] }).decisions
@@ -1060,7 +1099,7 @@ describe('a catch-up must not move the watermark', () => {
     const written: unknown[] = []
     const second = await planCycle(deps([item], none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(second.fresh).toBe(0)
-    await recordDecisions('o/state', role(), second, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), second, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     expect(written).toHaveLength(1)

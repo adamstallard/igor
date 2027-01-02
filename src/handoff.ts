@@ -407,6 +407,31 @@ export async function handOff(
   return { posted, released, text, ...(error === undefined ? {} : { error }) }
 }
 
+/** The hidden line the mismatch handoff ends with. A later cycle that finds it does not post the handoff again. */
+export const MISMATCH_MARKER = '<!-- igor:visibility-mismatch -->'
+
+/**
+ * Said on an item whose repository is less visible than the lore store. It names the
+ * item's repository and never the store: somebody who can read the item may not know the store exists.
+ */
+export function mismatchHandoff(role: Role, candidate: Candidate, identity: string): string {
+  const name = `**${role.name}**`
+  const own = candidate.inFlight !== undefined && candidate.inFlight.author === identity ? candidate.inFlight.url : undefined
+  return [
+    `${name} released this — \`${candidate.repo}\` is less visible than the repository where ${name} keeps its ` +
+      `records, so ${name} does not work here.`,
+    '',
+    '**Done:** nothing beyond what this item already shows.',
+    '**Left:** whatever this item still asks for. Anyone else can pick it up.',
+    ...(own === undefined ? [] : [`**Partial work:** ${own} — continue from it rather than starting over.`]),
+    '',
+    `Once \`${candidate.repo}\` is at least as visible as that repository, add the \`igor:${role.name}\` label again ` +
+      `to have ${name} try again.`,
+    '',
+    MISMATCH_MARKER,
+  ].join('\n')
+}
+
 /**
  * The whole self-directed path in one call: derive the steps, name who could continue, post,
  * release. Takes no worker and makes no model call, which is the property that matters.

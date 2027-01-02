@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import type { NoFigure, Observation, SeatBound, SeatBounds } from './capacity.js'
 import type { Condition } from './conditions.js'
 import { keyCheck } from './keys.js'
+import { rememberSecret, storedForm } from './redact.js'
 import { resolveRecentReset } from './reset.js'
+import type { Visibility } from './visibility.js'
 
 /**
  * Seats, pools, and what an Igor is allowed to spend.
@@ -128,6 +130,17 @@ export async function resolveToken(
   env: NodeJS.ProcessEnv,
   commandTimeoutMs = TOKEN_COMMAND_TIMEOUT_MS,
 ): Promise<string | undefined> {
+  const token = await readToken(source, env, commandTimeoutMs)
+  // Remembered before any text can hold it, so credential redaction knows it by value.
+  if (token !== undefined) rememberSecret(token)
+  return token
+}
+
+async function readToken(
+  source: TokenSource,
+  env: NodeJS.ProcessEnv,
+  commandTimeoutMs: number,
+): Promise<string | undefined> {
   if (source.tokenEnv !== undefined) {
     const token = env[source.tokenEnv]
     if (token === undefined || token === '') {
@@ -245,8 +258,9 @@ export interface SpendRecord {
   /**
    * - `probe`: an Igor is taking the one item a condition's cooldown lets through, so no other
    *   Igor takes one too. `void` marks a probe that ended with no outcome.
-   * - `check`: an observation of one condition that spent no item, such as `serve`'s mint
-   *   attempt for its App. `met` says whether it met the condition.
+   * - `check`: one condition was looked at without taking an item, such as by `serve`'s mint
+   *   attempt for its App or by a cycle's read of a repository's visibility. `met` says whether
+   *   the condition held.
    */
   kind?: 'probe' | 'check'
   seat?: string
@@ -272,6 +286,12 @@ export interface SpendRecord {
   met?: boolean
   /** On a check: what it was observed against, where the key does not say. */
   discriminator?: string
+  // The next four are on a check that found a repository less visible than the lore store, and
+  // mean what they mean in `Opened`.
+  source?: string
+  store?: string
+  storeVisibility?: Visibility
+  visibility?: Visibility
   /** On a probe: it ended with no outcome. */
   void?: boolean
 }
@@ -520,8 +540,9 @@ export function spendByRole(
 ): { total: number; byRole: Map<string, number> } {
   const byRole = new Map<string, number>()
   let total = 0
+  const stored = storedForm(seat)
   for (const r of records) {
-    if (r.seat !== seat) continue
+    if (r.seat !== stored) continue
     const cost = r.costUsd ?? 0
     const role = r.role ?? '(unknown)'
     total += cost
@@ -546,7 +567,7 @@ export function roleSharePercent(
 ): number {
   const { total, byRole } = spendByRole(records, seat)
   if (total <= 0) return 0
-  return ((byRole.get(role) ?? 0) / total) * percentUsed
+  return ((byRole.get(storedForm(role)) ?? 0) / total) * percentUsed
 }
 
 /**
@@ -749,7 +770,7 @@ export function chooseSeat(
     // revoked credential from a working one, since `/usage` and `claude auth status` answer the
     // same for either, so only the record of runs the provider refused shows a revoked
     // credential, and a seat chosen on its reading alone claims an item and burns it.
-    const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === id)
+    const own = conditions.filter((c) => c.scope.kind === 'seat' && c.scope.name === storedForm(id))
     const stopping = own.find((c) => c.state === 'open' || c.state === 'probing')
     if (stopping !== undefined) {
       considered.push({
@@ -1404,7 +1425,7 @@ export function renderBudget(
    */
   const conditionLines = (id: string, readable: boolean): string[] =>
     conditions
-      .filter((c) => c.scope.kind === 'seat' && c.scope.name === id && c.state !== 'counting')
+      .filter((c) => c.scope.kind === 'seat' && c.scope.name === storedForm(id) && c.state !== 'counting')
       .map((c) =>
         c.state !== 'due'
           ? `${''.padEnd(WIDTH.seat)} !  stopped on \`${c.key}\`: ${describeStop(c)}`
@@ -1415,7 +1436,9 @@ export function renderBudget(
               "until the seat's usage can be read",
       )
   const stops = (id: string): boolean =>
-    conditions.some((c) => c.scope.kind === 'seat' && c.scope.name === id && (c.state === 'open' || c.state === 'probing'))
+    conditions.some(
+      (c) => c.scope.kind === 'seat' && c.scope.name === storedForm(id) && (c.state === 'open' || c.state === 'probing'),
+    )
 
   for (const r of readings) {
     if (r.usage === undefined) {
@@ -1455,8 +1478,9 @@ export function renderBudget(
       // machines disagree about the clock — in which case the row written last is the reading
       // taken last, and the `at` beside it lets a reader judge either way.
       const latest = new Map<string, Observation>()
+      const stored = storedForm(r.seat.id)
       for (const o of observations) {
-        if (o.seat === r.seat.id && o.model !== undefined) latest.set(o.model, o)
+        if (o.seat === stored && o.model !== undefined) latest.set(o.model, o)
       }
       for (const [model, o] of latest) {
         lines.push(
@@ -1528,7 +1552,7 @@ export function renderCredentials(
       'not refused',
   ]
   for (const r of readings) {
-    const c = conditions.find((x) => x.key === credentialCure(r.seat.id))
+    const c = conditions.find((x) => x.key === storedForm(credentialCure(r.seat.id)))
     const state =
       r.fingerprint === undefined
         ? 'no credential resolved, so no refusal can be held against one'

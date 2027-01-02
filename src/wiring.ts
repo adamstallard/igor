@@ -1,4 +1,4 @@
-import type { Candidate } from './adapter.js'
+import type { Candidate, CodeHost } from './adapter.js'
 import type { Config } from './config.js'
 import type { Role } from './role.js'
 import type { Gate } from './budget.js'
@@ -11,7 +11,10 @@ import {
 } from './conditions.js'
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
-import { recordExecution } from './execute.js'
+import { recordExecution, transcriptPath } from './execute.js'
+import { visibilityOf } from './github.js'
+import { mayNameTranscript, withheld, type Guard } from './guard.js'
+import { storedForm } from './redact.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -54,6 +57,8 @@ export interface Wiring {
    * key, which is hashed here and goes no further.
    */
   appCredential: (key: string, check: () => Promise<true | string>) => () => Promise<true | string>
+  /** Compares each repository's visibility with the lore store's, and keeps the conditions it opens. */
+  guard: Guard
   /** Passed to every run, so a pull request can point at the transcript it will write. */
   store: TranscriptStore
   loreFor: (item: Candidate) => string
@@ -73,6 +78,7 @@ export async function wire(
   config: Config,
   role: Role,
   destination: string,
+  codeHost: Pick<CodeHost, 'dropLines'>,
   out: Reporter = QUIET,
   sweep: SweepOptions = {},
 ): Promise<Wiring> {
@@ -107,17 +113,40 @@ export async function wire(
   /** A hash of the App's private key, once `appCredential` has been given it. */
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
-    scopeOf(key)?.kind === 'igor' && key === appCredentialKey(role.name) ? appKey : undefined
+    scopeOf(key)?.kind === 'igor' && key === storedForm(appCredentialKey(role.name)) ? appKey : undefined
   /** The first condition on the role that keeps it from taking an item, and every one now due. */
   const ownStop = (conditions: readonly Condition[]) => {
     const own = roleConditions(conditions, role.name)
     return { stop: own.find(stops), due: own.filter((c) => c.state === 'due').map((c) => c.key) }
   }
 
+  const repoConditions = async (): Promise<Condition[]> =>
+    conditionsFrom(await loadLog(read), settings, Date.now()).filter((c) => c.scope.kind === 'repo')
+  const guard: Guard = {
+    store: destination,
+    role: role.name,
+    read: visibilityOf,
+    append,
+    warn: warnOnly,
+    conditions: async () => {
+      await settled()
+      return repoConditions()
+    },
+  }
+  // For recording a run. `settled` waits for every record under way, this run's too, so a record that
+  // waited for `settled` would wait for itself.
+  const whileRecording: Guard = { ...guard, conditions: repoConditions }
+
   return {
+    guard,
+
     // Named in a pull request only where the store is public. Unknown visibility discloses
     // nothing, which is the side to be wrong on.
-    store: { destination, isPublic: config.publicStore === true },
+    store: {
+      destination,
+      isPublic: config.publicStore === true,
+      mayHold: (repos) => mayNameTranscript(guard, repos),
+    },
 
     gate: async () => {
       await settled()
@@ -138,7 +167,7 @@ export async function wire(
       const now = Date.now()
       const conditions = conditionsFrom(rows, settings, now, (key) => {
         const scope = scopeOf(key)
-        if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
+        if (scope?.kind === 'seat') return readings.find((r) => storedForm(r.seat.id) === scope.name)?.fingerprint
         return appKeyFor(key)
       })
       const { stop, due } = ownStop(conditions)
@@ -241,14 +270,24 @@ export async function wire(
       // Said out loud rather than swallowed: the refusal envelope is what three deferred
       // decisions are waiting on, and a capture that failed in silence leaves someone waiting
       // on evidence that is not coming until the next exhausted window.
-      const written = recordExecution(
-        destination,
-        item,
-        role,
-        execution,
-        seat,
-        warnOnly(`could not capture the refusal envelope from ${item.id}`),
-      ).catch(warnOnly(`could not record the run of ${item.id}`))
+      const write = async (): Promise<void> => {
+        const content = (await withheld(whileRecording, [item])).size === 0 ? 'keep' : 'withhold'
+        await recordExecution(
+          destination,
+          item,
+          role,
+          execution,
+          content,
+          seat,
+          warnOnly(`could not capture the refusal envelope from ${item.id}`),
+        ).catch(warnOnly(`could not record the run of ${item.id}`))
+        const { artifact, namesTranscript } = execution
+        if (content === 'keep' || artifact === undefined || namesTranscript !== true) return
+        await codeHost
+          .dropLines(item.repo, artifact, transcriptPath(item))
+          .catch(warnOnly(`${artifact.url} names a transcript that was not written, and it could not be edited`))
+      }
+      const written = write()
       pending.add(written)
       await written
       pending.delete(written)

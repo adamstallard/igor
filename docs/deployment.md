@@ -21,6 +21,10 @@ Igor shells out rather than reimplementing, so four things must be on the path:
 The floor is 26 rather than something older because Igor resolves provider reset phrases with
 `Temporal`, which 26 is the first release to ship unflagged.
 
+The image in [Docker](#docker) below carries all four at exact versions, which are the ones CI
+tests against. On a host you install them yourself; matching those versions gets you what CI
+tested.
+
 **"On the path" means the service's path, not your shell's.** A service inherits no shell
 profile, and systemd's default `PATH` doesn't include `~/.local/bin`, which is where `claude`'s
 native installer puts it for whoever ran the installer. `deploy/igor.service` sets
@@ -304,12 +308,121 @@ prompt shutdown, and do not lower it.
 
 ## Docker
 
+The `Dockerfile` at the repository root has two targets on one base:
+
+- `runtime` is what `deploy/docker-compose.yml` runs: node, git, `gh` and `claude`, with `igor`
+  on the path, running as the image's `node` user.
+- `development` has the same tools, `jq` for the tests, and no Igor. The devcontainer and CI are both built from it.
+
 ```bash
-cp deploy/env.example .env      # then fill it in
+cp deploy/env.example deploy/.env       # then fill it in
+cp <the App's key> deploy/maintenance.pem && chmod 600 deploy/maintenance.pem
+sudo chown 1000:1000 deploy/maintenance.pem   # Linux hosts only; skip on macOS
+git clone <your lore repository> deploy/lore
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
+Compose reads `.env`, `lore` and `maintenance.pem` from `deploy/`, beside the compose file, not
+from the directory you run it in. Compose mounts the key at `/run/secrets/maintenance.pem`, so
+set `GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/maintenance.pem` in `deploy/.env`, replacing the
+systemd path `env.example` ships with.
+
+The container runs as uid 1000, and outside swarm, compose mounts the key and the lore
+checkout with their host owner and mode. So on a Linux host the key must be owned by uid 1000,
+which is what the `chown` above does. The lore checkout only needs to be readable by uid 1000,
+because Igor writes its state to the `igor-state` branch through the GitHub API, not into the
+checkout. Without the `chown`, the Igor refuses to start, saying the private key cannot be read.
+
+Docker Desktop on macOS opens mounted files as your own user, so there the key must stay
+yours. Chowned to uid 1000 and `0600`, your user can no longer read it, and compose fails to
+mount it.
+
+Nothing secret is in the image. Seat tokens and the App's key reach the container at run time,
+through `env_file` and `secrets`, and `.dockerignore` keeps `.env` and `.pem` files out of the
+build context.
+
 `stop_grace_period: 15m` is the same consideration as the systemd timeout, for the same reason.
+
+### Pinned versions
+
+Each tool's version is set in one place, an `ARG` at the top of the `Dockerfile`. The table
+shows the current values:
+
+| tool | version | how the image gets it |
+|---|---|---|
+| node | 26.15.1 | the `node:26.15.1-trixie-slim` base image |
+| git | 2.47.3 | Debian trixie's package, pinned to its full version `1:2.47.3-0+deb13u1` |
+| python3 | 3.13.5 | Debian trixie's packages `python3.13` at `3.13.5-2+deb13u5`, which is the interpreter, and `python3` at `3.13.5-1`, which depends on it |
+| `jq` | 1.7.1 | Debian trixie's package `1.7.1-6+deb13u4`, in the `development` target only |
+| `gh` | 2.94.0 | the release tarball, checked against its SHA-256 for each architecture |
+| `claude` | 2.1.296 | `npm install -g @anthropic-ai/claude-code@2.1.296` |
+
+The build checks the installed version of git, python3, `gh` and `claude`, and of `jq` in the
+`development` target. It fails if any differs from its pin; node's version is fixed by the base image's tag. The image sets
+`DISABLE_AUTOUPDATER=1`, so `claude` changes only when the image is rebuilt with a new pin.
+
+To move `gh`, change the version and its checksums together; each `gh` release publishes a
+`checksums.txt`.
+
+Igor's own code is not Python, but the image needs python3. A worker runs the shared skills,
+whose scripts are Python (`prose`, `bug-hunter`, `spec-trace`). Igor itself runs `prose.py` to
+check the signature on text a worker wants to publish
+([#153](https://github.com/adamstallard/igor/issues/153),
+[#174](https://github.com/adamstallard/igor/issues/174)). The image has no pip and no virtual
+environment, so those scripts can use only Python's standard library.
+
+**A Debian pin holds back security fixes until you move it.** A fix first appears in
+`trixie-security` beside the pinned revision. The image keeps building, still with the pinned,
+unfixed revision. At Debian's next point release, `trixie` itself carries only the new revision,
+apt cannot find the pinned one, and the image stops building. Move a pin when a security fix
+for git, python or jq lands, rather than waiting for the build to break. To see what the archive
+carries, ask the base image:
+
+```bash
+docker run --rm node:26.15.1-trixie-slim sh -c \
+  'apt-get update -qq && apt-cache madison git python3 python3.13 jq'
+```
+
+`madison` lists each version the archive holds, newest first. Set `GIT_VERSION` to git's newest,
+`PYTHON3_VERSION` to python3's, `PYTHON3_13_VERSION` to python3.13's and `JQ_VERSION` to jq's,
+epoch and revision included, and let CI run the suite on the rebuilt image. You don't need to
+look up any other package: each python variable, and `JQ_VERSION`, also pins the packages that
+Debian publishes at the same version. The `Dockerfile` comment above `GIT_VERSION` names them.
+
+### Upgrading the `claude` pin
+
+`claude` is the pin that matters. Igor reads the CLI's output rather than an API with a
+contract: the result envelope's `result`, `is_error`, `total_cost_usd`, `modelUsage`,
+`terminal_reason`, `rate_limit_info`, `session_id` and `permission_denials`, and the text
+`/usage` prints for `igor budget`. A release that renames or reshapes any of these breaks
+nothing loudly. Costs read as zero, limits go unnoticed, or a seat reads as unreadable.
+
+1. Read the release notes for every version between the pin and the target. Look for changes
+   to `-p`, to `--output-format json` and `stream-json`, to `/usage`, and to authentication:
+   a seat's `setup-token` must still be honoured
+   ([igor#144](https://github.com/adamstallard/igor/issues/144)).
+2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`, and `claude`'s version in the
+   table under [Pinned versions](#pinned-versions).
+3. Rebuild and run `igor budget` in the container, with `deploy/.env` holding a seat's token:
+   `docker compose -f deploy/docker-compose.yml run --build --rm maintenance igor budget`.
+   Every seat should print its windows.
+4. Let one Igor work one small item, then read the `igor-state` branch of the lore repository.
+   The item's record under `executions/` should show a non-zero cost and per-model usage, and
+   its transcript should be under `transcripts/` on the same branch.
+
+CI runs the test suite against the new pin, but the tests run a stand-in script, not the real
+CLI. Steps 3 and 4 are what check the format.
+
+### Developing in the image
+
+`.devcontainer/devcontainer.json` opens a clone in the `development` target and runs `npm ci`
+when the container is created. That `npm ci` writes Linux builds into the checkout's
+`node_modules`, so run `npm ci` again before running anything from the same checkout on a
+macOS host. To commit from the container, git needs your identity: VS Code copies it in; with
+the `devcontainer` CLI, set `user.name` and `user.email` with `git config` inside the container.
+
+CI (`.github/workflows/ci.yml`) builds the same target on every pull request and every push to
+`main`, then runs `npm run typecheck` and `npm test` inside it.
 
 ## macOS
 
@@ -342,15 +455,35 @@ igor run <role> --plan      # what it would claim right now, claiming nothing
 consume it, so this is safe to run when something is already wrong. `--claim` is not a preview
 and the two are refused together, so the claim lines a preview prints are run without `--plan`.
 
-Everything an Igor did is on the `igor-state` branch of the lore repository:
+Everything an Igor did is on the `igor-state` branch of the lore repository, the repository
+holding the Igor's lore and state:
 `executions/` for what it worked and what that cost, one `.ndjson` file per UTC day,
 `discovery.json` for the watermarks, `transcripts/` for why it did what it did, and
 `refusals/` for the whole envelope behind a limit — one JSON file each, which is what a reset
-phrase can be read off later. Most are seats that ran out; the rest are runs that met a limit
-the provider named in a field of its own and did not stop for it. Each file's `outcome` says
-which it was, and `matched` which fields named the limit — `result` alone is the worker's own
-prose, which a crash on an item about rate limits trips too. Readable with `git show`, no
+phrase can be read off later. Most are runs the provider stopped because their seat's usage
+ran out; the rest are runs that met a limit named in one of the provider's own response fields
+and did not stop for it. Each file's `outcome` says which it was, and `matched` which fields
+named the limit. A file matched on `result` alone may be no refusal at all: `result` is the
+worker's own prose, which also mentions a limit when a worker crashes on an item about rate
+limits. Readable with `git show`, no
 checkout needed.
+
+Igor replaces credentials with `[redacted]` in every file and commit message before writing it
+to the branch, and in every comment, issue, pull request and commit message it posts. It
+matches by value every secret it holds or hands a worker: seat tokens, the App's private key,
+its JWT and installation tokens, a proxy's password, and a proxy's user name where the proxy's
+host follows it. It also matches by value the values of variables in Igor's own environment
+whose names hold `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, in capitals. It leaves out
+names ending in `_FILE` or `_PATH`, and the variable named `CREDENTIALS_DIRECTORY`: each holds a
+path, which is no secret, though a token read from the file it names is still matched. It also
+matches GitHub and Anthropic tokens by their exact shape, such as a GitHub token whose checksum
+is right, so text that only starts like a token is kept. A secret that none of these rules
+matches is written as it is, and on a public repository anyone can read it, so keep such secrets
+out of what Igor's runs print. A secret Igor matches is not matched in base64, the form an HTTP
+`Basic` authorization header carries a password or token in. So a worker that runs `curl -v`, or
+git with `GIT_TRACE_CURL=1` and `GIT_TRACE_REDACT=0` set, can leak such a password or token: the
+header it prints goes unreplaced into a file on the branch or a post. The full rule is the
+comment at the top of `src/redact.ts`.
 
 ## When something is wrong
 

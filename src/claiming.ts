@@ -157,12 +157,15 @@ export function handingBack(role: Role): string {
   return `**${role.name}** was beaten to this and is handing it back. Nothing was done.`
 }
 
+/** What the hidden line of every waiting notice begins with. */
+export const WAITING_MARKER = '<!-- igor:waiting '
+
 /**
  * The hidden line a waiting notice carries, naming the holders it was posted about, so the
  * notice is posted once while the issue's labels stay as they are.
  */
 export function waitingMarker(holders: readonly string[]): string {
-  return `<!-- igor:waiting ${[...holders].sort().join(' ')} -->`
+  return `${WAITING_MARKER}${[...holders].sort().join(' ')} -->`
 }
 
 /**
@@ -232,7 +235,7 @@ const why = (error: unknown): string => (error instanceof Error ? error.message 
  * status alone cannot tell a limit from a permission refusal. Read as a refusal, a limit would let
  * the discovery watermark move past an item a later cycle could have claimed.
  */
-function unanswered(error: unknown): boolean {
+export function unanswered(error: unknown): boolean {
   const status = (error as { status?: unknown } | undefined)?.status
   if (typeof status !== 'number') return true
   if (status === 403) return /rate limit/i.test(why(error))

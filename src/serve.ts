@@ -1,6 +1,6 @@
 import type { Candidate } from './adapter.js'
 import type { CycleDeps, CycleOptions, CycleReport, ItemRun } from './loop.js'
-import { catchUpItem, honourIdleStop, passesMark, planCycle, runItem } from './loop.js'
+import { catchUpItem, honourIdleStop, letGo, passesMark, planCycle, runItem } from './loop.js'
 import type { Gate } from './budget.js'
 import { windsDownOnSignal } from './execute.js'
 import { noteHandoff, shouldDefer } from './deferred.js'
@@ -156,6 +156,12 @@ export async function serve(
       summary.costUsd += report.triageCostUsd
       emit({ kind: 'planned', cycle, report })
 
+      // First, because the work below can take hours, and the person who handed an item over is waiting for a reply.
+      for (const { candidate } of report.letGo) {
+        if (winding) break
+        await letGo(deps.tracker, candidate, role, identity).catch(() => undefined)
+      }
+
       // Before new work. An artifact already published and no longer merging is the closest
       // thing this Igor has to unfinished business, and the ordinary case of it is one request.
       for (const { candidate } of report.toCatchUp) {
@@ -184,7 +190,7 @@ export async function serve(
         summary.worked += 1
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, deps.guard).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break
@@ -247,7 +253,7 @@ export async function serve(
         // ledger records the absence rather than a zero.
         summary.costUsd += run.costUsd ?? 0
         if (shouldDefer(run.outcome, run.handoff, run.cures)) {
-          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason).catch(() => undefined)
+          await (options.note ?? noteHandoff)(deps.destination, candidate, run.reason, deps.guard).catch(() => undefined)
         }
         emit({ kind: 'worked', item: candidate, run, ...(gate.seat === undefined ? {} : { seat: gate.seat }) })
         if (abandon(run)) break

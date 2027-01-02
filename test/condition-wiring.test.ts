@@ -33,6 +33,13 @@ vi.mock('../src/budget.js', async (actual) => ({
     })),
 }))
 
+// One test below records a run with `record`, which first asks GitHub how visible the item's
+// repository is and would start `gh`. That test doesn't depend on the answer.
+vi.mock('../src/github.js', async (actual) => ({
+  ...(await actual<typeof import('../src/github.js')>()),
+  visibilityOf: async () => 'public' as const,
+}))
+
 const { wire } = await import('../src/wiring.js')
 const { credentialFingerprint, fingerprintToken } = await import('../src/budget.js')
 
@@ -47,7 +54,7 @@ const config = {
 } as unknown as Config
 const role = { name: 'web', seat: 'pool:eng' } as unknown as Role
 const quiet = { say: () => {}, warn: () => {} }
-const wiring = () => wire(config, role, 'o/state', quiet, { root: tempDir('igor-condition-wiring-') })
+const wiring = () => wire(config, role, 'o/state', { dropLines: async () => {} }, quiet, { root: tempDir('igor-condition-wiring-') })
 
 /** A row as old as `minutes`, stamped from the real clock, since the gate reads the real clock. */
 const row = (minutes: number, over: Partial<SpendRecord>): Record<string, unknown> => ({

@@ -95,6 +95,11 @@ npm link          # puts `igor` on your PATH
 it installs. Without linking, `npm run igor -- <command>` from the clone does the same thing
 and needs no build.
 
+The steps above are all you need to try Igor. For working on Igor itself, `.devcontainer/`
+opens the clone in a container with node, git, `gh` and `claude` at the versions CI tests
+against. [Docker](docs/deployment.md#docker) in the deployment guide covers that image, and
+running an Igor in it.
+
 Every command below assumes `igor` is on your path, and that you are running it inside the
 lore repository it works from. Igor finds its configuration by walking up from the working
 directory, so a command run anywhere else reports no config rather than guessing at one.
@@ -113,8 +118,12 @@ The state branch lives here too, so it has to be a repository the Igor can push 
    declares — `scope: project:web` — so splitting the store by project would fragment the
    `global` entries across repositories and leave anything spanning two with nowhere to live.
 
-   Public or private both work. Public means the `publicStore` guard refuses entries whose
-   provenance cites a private repository, which is the point of it.
+   It must not be more visible than any repository your roles work on: Igor refuses to start
+   when it is. Private ranks below internal, and internal below public. So a team
+   with one private repository needs a private lore repository.
+
+   A team whose private repositories no role works on may keep a public one. There the
+   `publicStore` guard, on by default, refuses entries whose provenance cites a private repository.
 
 2. **Run `igor init` inside it**, the way you would `git init`.
 

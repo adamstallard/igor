@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Comment } from './adapter.js'
+import { withheld, type Guard } from './guard.js'
+import { redact } from './redact.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -23,7 +25,8 @@ export interface Deferral {
   fingerprint: string
   /** When it was handed back, which bounds the scan for a reply. */
   at: string
-  reason: string
+  /** Absent where text from the item's repository may not be written to the state branch: see `withheld`. */
+  reason?: string
 }
 
 export interface DeferralState {
@@ -97,14 +100,30 @@ export function prune(state: DeferralState, now: number = Date.now()): DeferralS
   return { items: newest(state.items, floor) }
 }
 
+/**
+ * The key an item's deferral is kept under: its id as the state branch holds it. `writeState`
+ * redacts every key it writes, so an id that holds a registered value is stored redacted.
+ *
+ * **Look a deferral up by this, never by `candidate.id`.** For an id that holds a registered
+ * value, a lookup by the id as written misses the stored key, and that item is then worked
+ * again every poll.
+ */
+export function deferralKey(candidate: Candidate): string {
+  return redact(candidate.id)
+}
+
 export function defer(
   state: DeferralState,
   candidate: Candidate,
-  reason: string,
+  reason: string | undefined,
   now: number = Date.now(),
 ): DeferralState {
-  const entry: Deferral = { fingerprint: fingerprint(candidate), at: new Date(now).toISOString(), reason }
-  return prune({ ...state, items: { ...state.items, [candidate.id]: entry } }, now)
+  const entry: Deferral = {
+    fingerprint: fingerprint(candidate),
+    at: new Date(now).toISOString(),
+    ...(reason === undefined ? {} : { reason }),
+  }
+  return prune({ ...state, items: { ...state.items, [deferralKey(candidate)]: entry } }, now)
 }
 
 export async function loadDeferrals(repo: string): Promise<DeferralState> {
@@ -141,8 +160,12 @@ export async function noteHandoff(
   destination: string,
   candidate: Candidate,
   reason: string,
+  guard: Guard,
   now: number = Date.now(),
 ): Promise<void> {
+  const hide = (await withheld(guard, [candidate])).size > 0
+  // The save writes the whole file, so it drops an entry that another process saved since this load.
+  // Load after the visibility reads, not before them, to keep that time short.
   const state = await loadDeferrals(destination)
-  await saveDeferrals(destination, defer(state, candidate, reason, now))
+  await saveDeferrals(destination, defer(state, candidate, hide ? undefined : reason, now))
 }

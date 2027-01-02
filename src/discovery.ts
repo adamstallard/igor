@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
+import { redact } from './redact.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -28,10 +29,16 @@ export interface DiscoveryState {
 
 export const STATE_PATH = 'discovery.json'
 
-/** Stable across runs and independent of declaration order, so a reordered config keeps its place. */
+/**
+ * Stable across runs and independent of declaration order, so a reordered config keeps its place.
+ *
+ * Redacted, because `writeState` redacts every key it writes: a repository name that holds a
+ * registered value is stored redacted, and a lookup under the name as written would miss it,
+ * so every cycle would start cold.
+ */
 export function sourceKey(source: Source): string {
   const digest = createHash('sha256').update(source.query).digest('hex').slice(0, 8)
-  return `${source.tracker}:${source.repo}:${digest}`
+  return redact(`${source.tracker}:${source.repo}:${digest}`)
 }
 
 /**
@@ -105,7 +112,7 @@ export async function discoverSource(
 ): Promise<SourceResult> {
   const key = sourceKey(source)
   const previous = state.watermarks[key]
-  const candidates = await tracker.search(source)
+  const candidates = (await tracker.search(source)).map((c) => ({ ...c, source: key }))
   return {
     source,
     key,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate, CodeHost, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
-import { catchUpItem, findDirected } from '../src/loop.js'
+import { catchUpItem } from '../src/loop.js'
 import { blobSha, type TreeProvider } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+import { sortHandedOver } from './support/guard.js'
 
 const role = { name: 'triage', reviewers: [], allow: ['comment', 'draft-pr'], commands: [],
   instructions: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10, lane: {},
@@ -50,7 +51,7 @@ describe('a stop during a catch-up', () => {
       directed: async () => [{ ...item(), inFlight: undefined }],
       commentsSince: async () => [{ author: 'bob', at: '2026-10-11T01:00:00Z', body: 'stop', accounts: {} }],
     })
-    const r = await findDirected(t, role, 'igor-bot', { holder: 'igor:triage', distinctFromAssignee: true } as any, { failures: [] })
+    const r = await sortHandedOver(t, role, 'igor-bot', { holder: 'igor:triage', distinctFromAssignee: true } as any, { failures: [] })
     expect([...labels]).toEqual([])
     expect(r.directed).toHaveLength(0)
   })

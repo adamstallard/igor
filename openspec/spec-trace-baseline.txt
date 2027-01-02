@@ -317,7 +317,6 @@ task-execution: An interrupted process takes the worker with it
 task-execution: An unresolvable conflict is handed off
 task-execution: Another Igor's approval is not enough
 task-execution: Artifact linked by adapter convention
-task-execution: Cost recorded per invocation
 task-execution: Disallowed artifact refused
 task-execution: Enforcement is at the loop, not the prompt
 task-execution: Igor does not merge its own pull request
@@ -343,7 +342,6 @@ task-execution: The run still says what it changed
 task-execution: The surface credential is absent
 task-execution: The threshold follows the ceiling
 task-execution: The tree is released on failure as well as success
-task-execution: Transcript persisted off the main line
 task-execution: Winding down leaves the item in hand running
 task-execution: Worker invoked with role context
 task-execution: Working tree provisioned for a task that needs one
