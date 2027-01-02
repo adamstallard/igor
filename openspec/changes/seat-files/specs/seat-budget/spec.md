@@ -970,11 +970,11 @@ SHALL say that a token pasted there must be revoked.
 
 ### Requirement: A refusal prints no Claude token and no control character from a seat file
 
-Wherever Igor prints a value from a seat file, in the file's refusal or as a listed name with no role
-file, it SHALL hide everything in the value from `sk-ant-`, which begins every `claude setup-token` token,
-to the next double quote or backtick, or to the end where there is neither, and say to revoke the hidden
-text if it is a token. It SHALL show control characters as escapes, so that no
-value can forge a line of output. This is an exception to every rule that the value is shown.
+Wherever Igor prints a value from a seat file (to refuse it, or as a listed role with no role file), or a
+file's name under `seats/` that is not a seat id, it SHALL hide everything from `sk-ant-`, which begins
+every `claude setup-token` token, to the next quote mark (`"` or a backtick) or the value's or name's end,
+and say to revoke the hidden text if it is a token. It SHALL show control characters as escapes, so none
+can forge an output line. This overrides every rule to show the value or name.
 
 #### Scenario: A token pasted as a role is not printed
 

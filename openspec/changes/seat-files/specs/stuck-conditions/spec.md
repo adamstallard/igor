@@ -78,11 +78,11 @@ A read SHALL append a condition row only where it opens or clears a read-cleared
 
 ### Requirement: A seat's condition spares a role with another seat
 
-As an exception to *A condition's scope is its cure's scope*, a condition on a seat SHALL take that
-seat out of use for every Igor until the condition clears or is due a probe (its cooldown has
-passed), and SHALL NOT stop a role that another eligible seat serves. Whether a role with no
-eligible seat stops SHALL be as `seat-budget`'s *A role with no eligible seat stops only on
-conditions no read clears* says.
+As an exception to *A condition's scope is its cure's scope*, a condition on a seat SHALL take the
+seat, not its roles, out of use for every Igor until the condition clears or is due a probe (see *A
+probe is due once its cooldown has passed and no probe row holds the scope*). A role that another
+eligible seat serves SHALL NOT stop. Whether a role with no eligible seat stops SHALL be as
+`seat-budget`'s *A role with no eligible seat stops only on conditions no read clears* says.
 
 #### Scenario: A seat-scoped condition passes the seat over for a role with another seat
 
