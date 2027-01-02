@@ -848,10 +848,11 @@ row may clear a stopped condition at once* has it clear the condition.
 
 ### Requirement: A row may clear a stopped condition at once
 
-While a condition that clears by a probe item stops its scope, a row not marked as ended by a stop
-SHALL clear it at once where its discriminator differs from the one the condition was observed
-against, or where any other requirement names it as clearing the condition at once. A clear
-made in either way is a *clear without a probe*: no judgement of probe runs made it.
+While a condition that clears by a probe item stops its scope, a row of that scope SHALL clear it at
+once where the row's discriminator, such as a credential's hash, differs from the one the condition
+was observed against, or where another requirement says the row does so. Both are a *clear without a
+probe*: no judgement of probe runs made it. A run row marked as ended by a stop, or counted as
+nothing by *A run the model never answered counts as nothing*, SHALL NOT clear it either way.
 
 #### Scenario: A token check inside a stop clears at once or counts as nothing
 
