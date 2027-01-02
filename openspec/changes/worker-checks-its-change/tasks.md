@@ -16,8 +16,9 @@
       ```
 
 - [x] 1.2 In `src/execute.ts`, have `claudeWorker` pass `--settings` with an `env` entry that sets
-      `BASH_DEFAULT_TIMEOUT_MS` to 1500000 (25 minutes), derived from `TOOL_SILENCE_MS`, the longest
-      a worker may be silent while a tool runs, so that the limit stays below it.
+      `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` to 1500000 (25 minutes), derived from
+      `TOOL_SILENCE_MS`, the longest a worker may be silent while a tool runs, so that the limit
+      stays below it.
 - [x] 1.3 In `src/execute.ts`, have `claudeWorker` keep the text of every `result` event, and have
       `execute`, and the loop's record of a run that threw, use all of it as the transcript. A
       worker that exits non-zero, and whose only result states an error, leaves no transcript: the
@@ -62,5 +63,6 @@
       code before it finishes, to fix what its change broke, and to say what it ran and what still
       fails. Igor does not run them itself.
       ```
-- [x] 3.2 In `README.md`, after the text of 3.1, say that each command gets a default time limit of 25
-      minutes, which the worked repository's own settings cannot change.
+- [x] 3.2 In `README.md`, after the text of 3.1, say that a command can run in the foreground for 25
+      minutes, and that the worker can ask for less time there but not for more, whatever the worked
+      repository's own settings say.

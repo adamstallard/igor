@@ -385,8 +385,10 @@ Where there are commands, the prompt also tells the worker to run those that tes
 code before it finishes, to fix what its change broke, and to say what it ran and what still
 fails. Igor does not run them itself.
 
-A command for which the worker sets no time limit gets one of 25 minutes, whatever default the
-worked repository's own settings give.
+A command can run in the foreground, where the worker waits for it, for 25 minutes. After that it
+moves to the background. The worker can ask for less time in the foreground but not for more,
+whatever the worked repository's own settings say, because Igor kills a worker that is silent for 30
+minutes while a command runs.
 
 A role may drop a command it inherits and not add one, the same rule `allow` follows. Narrowing
 means an entry its parents already list, spelled the same way: whether `npm test` is narrower

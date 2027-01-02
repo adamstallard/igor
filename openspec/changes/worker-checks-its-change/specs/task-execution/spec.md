@@ -52,15 +52,24 @@ the role marks them.
 
 ### Requirement: A worker's command has time to finish in the foreground
 
-Execution SHALL give each worker's commands a default time limit of 25 minutes. The limit SHALL stay
-shorter than the time a worker may be silent while one of its tool calls is running, because
-execution kills a worker that is silent for longer.
+Execution SHALL set 25 minutes as the default time limit of a command that a worker runs in the
+foreground, and as the longest limit the worker can ask for there. The limit SHALL stay shorter than
+the time a worker may be silent while one of its tool calls is running, because execution kills a
+worker that is silent for longer.
 
 #### Scenario: A worker starts with a 25-minute limit
 
 - **WHEN** a worker is started
 - **THEN** Claude Code's default time limit for a command is set to 25 minutes, in a way that overrides
   the settings files of the worked repository and of the home directory
+
+#### Scenario: A worker asks for a longer limit than 25 minutes
+
+- **WHEN** a worker asks for a limit of an hour on a foreground command, in a repository whose settings
+  allow an hour
+- **THEN** the command leaves the foreground after 25 minutes, because execution sets Claude Code's
+  maximum to 25 minutes, in a way that overrides the settings files of the worked repository and of the
+  home directory
 
 #### Scenario: A silent command reaches its limit before its worker is killed
 
@@ -88,7 +97,7 @@ and per-model usage are running totals.
 #### Scenario: The last of two results states an error
 
 - **WHEN** a worker emits a result that states no error, and then one that states an error
-- **THEN** the run's stated error, its reason and its cost are the last result's
+- **THEN** the run's stated error, its reason, its cost and its per-model usage are the last result's
 
 #### Scenario: The last of two results states no error
 
@@ -106,3 +115,9 @@ events both list one call, with the same `tool_use_id`, execution SHALL record i
 - **WHEN** a worker emits a result that lists a refused command, and then one that lists none
 - **THEN** the run's record holds the refused command, and names the role's `commands` as what would
   permit it
+
+#### Scenario: Two results list one refused call
+
+- **WHEN** a worker emits two results that both list a refused call with the same `tool_use_id`, and
+  the second also lists a later call
+- **THEN** the run's record holds the first call once, and then the later one

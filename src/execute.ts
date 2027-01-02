@@ -649,11 +649,11 @@ export interface Limits {
 export const TOOL_SILENCE_MS = 30 * 60 * 1000
 
 /**
- * The default time limit for each of a worker's commands, 25 minutes, which Claude Code reads from
- * `BASH_DEFAULT_TIMEOUT_MS`. Claude Code's own default is two minutes. Claude Code also caps the
- * limit a worker can set on a foreground command. The cap is ten minutes, or the default limit
- * where that is longer, so a worker's cap is 25 minutes, unless the worked repository's or the home
- * directory's settings raise it with `BASH_MAX_TIMEOUT_MS`.
+ * How long a worker's command may run in the foreground, 25 minutes. It is both the default limit,
+ * which Claude Code reads from `BASH_DEFAULT_TIMEOUT_MS`, and the longest one a worker can ask for,
+ * which it reads from `BASH_MAX_TIMEOUT_MS`. Claude Code allows a worker the larger of the
+ * two. Both are passed, because the worked repository's settings could otherwise raise the second
+ * past `TOOL_SILENCE_MS`.
  *
  * **Keep it below `TOOL_SILENCE_MS`**, which it is derived from. Otherwise the worker of a silent
  * command is killed before the command reaches this limit. A command that reaches it moves to the
@@ -1038,7 +1038,12 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           // overrides an environment variable. `--settings` overrides the settings files of the
           // worked repository and of the home directory.
           '--settings',
-          JSON.stringify({ env: { BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS) } }),
+          JSON.stringify({
+            env: {
+              BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS),
+              BASH_MAX_TIMEOUT_MS: String(COMMAND_TIMEOUT_MS),
+            },
+          }),
           // One argv element per specification, since a specification may contain a space —
           // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
           ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),

@@ -1639,7 +1639,14 @@ describe('the worker is given an environment rather than inheriting one', () => 
   it('gives commands 25 minutes, as a setting that no settings file overrides', async () => {
     const run = await reportingWorker(REPORT_ARGV)
     const argv = JSON.parse(run.transcript) as string[]
-    expect(JSON.parse(argv[argv.indexOf('--settings') + 1]!)).toEqual({ env: { BASH_DEFAULT_TIMEOUT_MS: '1500000' } })
+    expect(JSON.parse(argv[argv.indexOf('--settings') + 1]!)).toMatchObject({ env: { BASH_DEFAULT_TIMEOUT_MS: '1500000' } })
+  })
+
+  // @scenario task-execution: A worker asks for a longer limit than 25 minutes
+  it('allows a worker no longer limit than 25 minutes, in the same setting', async () => {
+    const run = await reportingWorker(REPORT_ARGV)
+    const argv = JSON.parse(run.transcript) as string[]
+    expect(JSON.parse(argv[argv.indexOf('--settings') + 1]!)).toMatchObject({ env: { BASH_MAX_TIMEOUT_MS: '1500000' } })
   })
 
   // @scenario task-execution: A silent command reaches its limit before its worker is killed
@@ -1755,10 +1762,13 @@ describe('a run that gives more than one result', () => {
 
   // @scenario task-execution: The last of two results states an error
   it('fails a run whose last result states an error, for that error and at its cost', async () => {
-    const { result } = await runGiving(`${emits(ok(REPORT, 0.01), failed('Not logged in', 0.03))}\nprocess.exitCode = 1`)
+    const first = { ...ok(REPORT, 0.01), modelUsage: { haiku: { outputTokens: 10 } } }
+    const last = { ...failed('Not logged in', 0.03), modelUsage: { haiku: { outputTokens: 30 } } }
+    const { result } = await runGiving(`${emits(first, last)}\nprocess.exitCode = 1`)
     expect(result.outcome).toBe('failed')
     expect(result.reason).toBe('Not logged in')
     expect(result.costUsd).toBe(0.03)
+    expect(result.models).toMatchObject([{ model: 'haiku', outputTokens: 30 }])
     expect(result.transcript).toBe(`${REPORT}\n\nNot logged in`)
   })
 
@@ -1796,6 +1806,7 @@ describe('a run that gives more than one result', () => {
     expect(result.cures).toEqual(['role:triage:commands'])
   })
 
+  // @scenario task-execution: Two results list one refused call
   it('joins the refused calls of every result in order, and drops only one listed twice', async () => {
     // The `null` is an entry of an unknown shape, which must not stop the others being read.
     const first = { ...ok(REPORT), permission_denials: [null, refusing('one', 'a'), refusing('same')] }
