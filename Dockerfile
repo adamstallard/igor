@@ -27,7 +27,7 @@ ARG JQ_VERSION=1.7.1-6+deb13u4
 ARG GH_VERSION=2.94.0
 ARG GH_SHA256_AMD64=a757f1ba6db18f4de8cbadb244843a5f89bc75b5e7c6fc127d2bd77fbd12ed62
 ARG GH_SHA256_ARM64=705a23b70b0f1b7ba4c302fdcef392ce3edaacfa7ce8e85e4d93d72ea800a538
-ARG CLAUDE_CODE_VERSION=2.1.296
+ARG CLAUDE_CODE_VERSION=2.1.358
 
 # --- gh, the release binary checked against its published checksum ---------------------------
 FROM node:${NODE_VERSION}-trixie-slim AS gh

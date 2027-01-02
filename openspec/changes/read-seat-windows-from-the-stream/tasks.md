@@ -28,8 +28,9 @@
       capture on it, and add to seat-budget's decision record, under *A seat nothing has read is
       probed on the Igor server with its own token*, whether a seat with no current week gets an
       event. A seat with no current session does: on 2026-12-25 the call that started a Pro seat's
-      session got one, with `five_hour` at 0 and the week at 1%. If a never-used seat gets no
-      event, a reserved one stays unread and is not drawn on, and `igor budget` says that nothing
+      session got one, with `five_hour` at 0 and the week at 1%. A seat whose
+      week has just reset gets one too: see `2027-01-02-first-call-of-a-week.jsonl`. If a never-used seat gets no
+      event, one with a reserve stays unread and is not drawn on, and `igor budget` says that nothing
       has read it
 - [x] 1.2 Test the parser against the events captured in `captures/`, and against the 2026-09-27
       event that `docs/architecture.md` §6.3.3 quotes, so that it is tested against what the
@@ -61,8 +62,9 @@
         holds no event, and the row then has no reset. Igor does not record a triage call's refusal:
         that is #75's work.
 
-      Both calls were refused at their start. No refusal of a week, and none midway through a run,
-      has been captured. The captures are `2026-12-31-refused-worker-run.jsonl` and
+      Both calls were refused at their start. No refusal midway through a run has been captured. A
+      week's refusal has been captured only as its event, in `2027-01-02-refused-week.jsonl`. The captures
+      of these two calls are `2026-12-31-refused-worker-run.jsonl` and
       `2026-12-31-refused-triage-call.jsonl` in `captures/`, and tests run on both
 - [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be
       before the line distrusts it, with this change's reasoning. A reading needs no age limit. A
@@ -93,9 +95,11 @@
         (`pinned-skills`), which adds arguments to every call Igor makes, is built by then and its
         final arguments differ from the ones measured, measure with its final arguments.
       - What a call loads from the directories above the one it runs in, last measured on 2.1.303.
+        Task 1.10's call measures this and the `apiKeySource`.
       - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
-        an Ultra seat (2026-12-25), so the seat probe is needed. If the image then pins 2.1.358, this
-        one needs no repeat. If it pins a later release, run the command again on both seats. If that release reports a seat's windows, tell the repository's owner,
+        an Ultra seat (2026-12-25), so the seat probe is needed. The image pins 2.1.358, so this one
+        needs no repeat. Only if the pin moves again before this change is archived, run the command
+        on both seats. If the newer release reports a seat's windows, tell the repository's owner,
         since Igor may then need no seat probe.
 - [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
       whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
@@ -108,11 +112,15 @@
       reading is probed once an hour*, whether the usage drops and the window keeps its reset time.
       Nothing waits on this. If no early reset has been captured when this change is ready to
       archive, file an issue for it and tick this task with a pointer to the issue
-- [ ] 1.10 Move the image's `claude` pin, `CLAUDE_CODE_VERSION` in the `Dockerfile`, from 2.1.296 to
-      2.1.358 or later, by the steps in `docs/deployment.md`'s *Upgrading the `claude` pin*. The
-      probe and the refusal event were measured on 2.1.358, so an image on an older release runs what
-      nobody measured. Steps 3 and 4 there need a seat's real
-      token and a real model call, so the repository's owner runs them
+- [ ] 1.10 Before this change merges, the repository's owner makes one call in the rebuilt image,
+      because it needs a seat's real token. It serves as step 3 of `docs/deployment.md`'s *Upgrading
+      the `claude` pin* and takes two of task 1.8's measurements. It is made by a script, given to the
+      owner, that differs from step 3's command in two ways. It runs the call in a directory whose
+      parent holds a skill in `.claude/skills`. A real probe refuses such a directory, so the script
+      leaves that check out. It also keeps the call's `init` line, which gives the `apiKeySource`,
+      and lists the skill if the call loaded it. Steps 1 and 2 are done: the image pins 2.1.358, the release the probe and
+      the refusal event were measured on. Step 4, one Igor working one small item, waits for the first
+      Igor to be set up: [#299](https://github.com/adamstallard/igor/issues/299)
 
 ## 2. Parsing, in `src/execute.ts`
 

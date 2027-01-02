@@ -409,7 +409,7 @@ shows the current values:
 | python3 | 3.13.5 | Debian trixie's packages `python3.13` at `3.13.5-2+deb13u5`, which is the interpreter, and `python3` at `3.13.5-1`, which depends on it |
 | `jq` | 1.7.1 | Debian trixie's package `1.7.1-6+deb13u4`, in the `development` target only |
 | `gh` | 2.94.0 | the release tarball, checked against its SHA-256 for each architecture |
-| `claude` | 2.1.296 | `npm install -g @anthropic-ai/claude-code@2.1.296` |
+| `claude` | 2.1.358 | `npm install -g @anthropic-ai/claude-code@2.1.358` |
 
 The build checks the installed version of git, python3, `gh` and `claude`, and of `jq` in the
 `development` target. It fails if any differs from its pin; node's version is fixed by the base image's tag. The image sets
@@ -457,15 +457,38 @@ nothing loudly. Costs read as zero, limits go unnoticed, or a seat reads as unre
    ([igor#144](https://github.com/adamstallard/igor/issues/144)).
 2. Change `CLAUDE_CODE_VERSION` in the `Dockerfile`, and `claude`'s version in the
    table under [Pinned versions](#pinned-versions).
-3. Rebuild and run `igor budget` in the container, with `deploy/.env` holding a seat's token:
-   `docker compose -f deploy/docker-compose.yml run --build --rm maintenance igor budget`.
-   Every seat should print its windows.
+3. Rebuild the image and run the code of Igor's seat probe in it once, by hand. The seat probe is
+   the small model call by which `igor serve` reads a seat. Here it prints its rows, which `igor
+   serve` would write to the lore repository. `deploy/.env` must hold the token of a seat with usage left, here as
+   `IGOR_SEAT_ADAM`:
+
+   ```bash
+   docker build --target runtime -t igor-pin-check .
+   docker run --rm -i --env-file deploy/.env igor-pin-check node --input-type=module <<'EOF'
+   import { claudeProbe, probeSeat } from '/opt/igor/dist/seat-probe.js'
+   await probeSeat({ id: 'check', tokenEnv: 'IGOR_SEAT_ADAM' }, {
+     role: 'check', state: '/var/lib/igor', run: claudeProbe(),
+     write: async (_repo, _path, row) => console.log(row),
+     rows: async () => [], settings: {}, warn: console.error,
+   })
+   EOF
+   ```
+
+   The step passes if the first row has `answer: 'event'` and a `costUsd` above zero, and a row
+   follows for the `week` and one for the `session`, each with a `percentUsed` and a `resetsAt`. A
+   seat with no session window has no `session` row, and its `week` row has `noSession: true`.
+
+   A used-up seat shows nothing either way: its answer is `limit`, or `event` with a `costUsd` of 0.
+   Repeat the step after its reset, or on another seat. Any other result is a failure. The answer
+   `auth` means that the provider refused the token, and `none` that the call failed or that Igor
+   cannot read what this release prints.
 4. Let one Igor work one small item, then read the `igor-state` branch of the lore repository.
    The item's record under `executions/` should show a non-zero cost and per-model usage, and
    its transcript should be under `transcripts/` on the same branch.
 
 CI runs the test suite against the new pin, but the tests run a stand-in script, not the real
-CLI. Steps 3 and 4 are what check the format.
+CLI. Step 3 shows that Igor can still read a seat's usage and a call's cost from what `claude`
+prints, and step 4 that it can still read a whole worker run.
 
 ### Developing in the image
 

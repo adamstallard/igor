@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { claudeWorker, ExecutionError, limitSignals, readingFrom, runReading, usageLimit, type WorkerEvent, type WorkerOutput } from '../src/execute.js'
+import { budgetGate, type Seat, type SeatUsage } from '../src/budget.js'
+import { boundsForSeats } from '../src/capacity.js'
+import { claudeWorker, ExecutionError, limitSignals, readingFrom, runReading, streamObservations, usageLimit, type WorkerEvent, type WorkerOutput } from '../src/execute.js'
 import { tempDir } from './tmp.js'
 
 const CAPTURES = join(import.meta.dirname, '..', 'openspec', 'changes', 'read-seat-windows-from-the-stream', 'captures')
@@ -268,6 +270,43 @@ describe('the refusal captured on 2026-12-31, of a seat whose session was used u
       expect(usageLimit(envelope)).toEqual({})
     },
   )
+})
+
+describe('the events captured on 2027-01-02, either side of a seat\'s weekly reset', () => {
+  const RESET = '2027-01-02T09:00:00.000Z'
+  /** The gate's answer at `now` for a seat with this reserve, whose only readings are the rows of one capture. */
+  const gate = (file: string, at: string, errored: boolean, reserve: number, now: string) => {
+    const seat: Seat = { id: 'ultra', owner: 'o', reserve, roles: ['web'], tokenEnv: 'T' }
+    const usage: SeatUsage = { seat, error: 'its credential carries no subscription', unmeasured: true }
+    const rows = streamObservations(runReading({ event: captured(file), at }, errored)!, 'ultra')
+    return {
+      rows,
+      ...budgetGate({ seats: [seat], faults: [] }, { name: 'web' }, [usage], [], boundsForSeats(rows, [], [seat], now), now),
+    }
+  }
+
+  // @scenario seat-budget: A rejection that ended the run is a refusal
+  // @scenario seat-budget: A refused window still returns at its reset
+  it('hold the seat on its week until the reset, and record no refusal of a session', () => {
+    const refused = (now: string) => gate('2027-01-02-refused-week.jsonl', '2027-01-02T08:56:59.000Z', true, 0, now)
+    const held = refused('2027-01-02T08:59:59.000Z')
+    expect(held.rows).toEqual([{
+      at: '2027-01-02T08:56:59.000Z', seat: 'ultra', window: 'week', percentUsed: 100, resetsAt: RESET,
+      source: 'stream', named: true, status: 'rejected', surpassedThreshold: 1, isUsingOverage: false, noSession: true,
+    }])
+    expect(held.exhausted()).toBe(true)
+    expect(held).toMatchObject({ blocked: 'spent', resetAt: RESET })
+    expect(held.resetApproximate).not.toBe(true)
+    expect(refused(RESET).seat).toBe('ultra')
+  })
+
+  it('leave a seat with a reserve of 0.5 usable once the new week has been read at 0', () => {
+    const at = '2027-01-02T09:06:31.000Z'
+    const fresh = gate('2027-01-02-first-call-of-a-week.jsonl', at, false, 0.5, at)
+    expect(fresh.rows).toMatchObject([{ window: 'week', percentUsed: 0, resetsAt: '2027-01-09T09:00:00.000Z', noSession: true }])
+    expect(fresh.exhausted()).toBe(false)
+    expect(fresh.seat).toBe('ultra')
+  })
 })
 
 /** Stands in for the CLI: a script that writes `lines` to its stdout and exits. */
