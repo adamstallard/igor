@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// Stands in for `openspec archive`. A change whose proposal holds the line REFUSE is refused.
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+const name = process.argv[process.argv.length - 1]
+const from = `openspec/changes/${name}`
+const proposal = `${from}/proposal.md`
+if (!existsSync(proposal) || readFileSync(proposal, 'utf8').split('\n').includes('REFUSE')) {
+  console.log(JSON.stringify({ archive: null, status: [{ severity: 'error', message: `${name} cannot be archived` }] }))
+  process.exit(1)
+}
+for (const capability of existsSync(`${from}/specs`) ? readdirSync(`${from}/specs`) : []) {
+  mkdirSync(`openspec/specs/${capability}`, { recursive: true })
+  writeFileSync(`openspec/specs/${capability}/spec.md`, readFileSync(`${from}/specs/${capability}/spec.md`))
+}
+mkdirSync('openspec/changes/archive', { recursive: true })
+renameSync(from, `openspec/changes/archive/2027-01-01-${name}`)
+console.log(JSON.stringify({ archive: { change: name } }))

@@ -1574,6 +1574,40 @@ describe('a worker may run only the commands its role declares', () => {
   })
 })
 
+describe('a reader', () => {
+  const read = async (body: string): Promise<unknown> => {
+    const cwd = tempDir('igor-test-cwd-')
+    const out = await claudeWorker(stubCommand(body))({
+      cwd,
+      reader: '/inputs',
+      system: 'read',
+      prompt: 'the brief',
+      model: 'claude-sonnet-5',
+      limits: busy,
+      env: stubPath(),
+      // Neither may reach a reader: one lets it write, the other lets it run a command.
+      outbox: '/outbox',
+      allowedTools: ['Bash(npm test)'],
+    })
+    return JSON.parse(out.result as string)
+  }
+
+  it('gets no way to edit, and no configuration from the directory it reads', async () => {
+    const argv = (await read(REPORT_ARGV)) as string[]
+    for (const flag of ['--restricted', '--safe-mode', '--strict-mcp-config']) expect(argv).toContain(flag)
+    expect(argv[argv.indexOf('--tools') + 1]).toBe('Read,Grep,Glob,Bash')
+    expect(argv[argv.indexOf('--permission-mode') + 1]).toBe('dontAsk')
+    expect(argv[argv.indexOf('--add-dir') + 2]).toBe('/inputs')
+    for (const absent of ['acceptEdits', '--allowed-tools', 'Bash(npm test)', '/outbox']) expect(argv).not.toContain(absent)
+  })
+
+  it('keeps the login from its commands', async () => {
+    expect(await read(REPORT_ENV)).toMatchObject({
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    })
+  })
+})
+
 /**
  * Driven through the real worker rather than a hand-built `ExecutionResult`, because the gap
  * this closes is between what the stream is parsed as and what the record assumes it holds.

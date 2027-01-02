@@ -813,7 +813,7 @@ export function watchWorker(limits: Limits, kill: (why: ExecutionError) => void)
  * variable. Measured: a worker given a proxy address nothing listens on reports
  * `API Error: Connection refused`, naming no proxy.
  */
-const FORWARDED = [
+export const FORWARDED = [
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'NO_PROXY',
@@ -895,6 +895,12 @@ export interface WorkerInput {
   env: NodeJS.ProcessEnv
   /** `--allowed-tools` specifications; empty leaves the worker unable to run commands. */
   allowedTools?: readonly string[]
+  /**
+   * Makes the session a reader, which changes nothing and takes no configuration from `cwd`. The
+   * value is a directory outside `cwd` that it may read too. `outbox` and `allowedTools` then have
+   * no effect.
+   */
+  reader?: string
   /** Called as each event arrives, so the caller can act on a run while it is still running. */
   onEvent?: (event: WorkerEvent) => void
   /** Aborting kills the worker; the run settles with whatever it had rather than failing. */
@@ -967,9 +973,41 @@ function forwardTermination(): void {
   }
 }
 
+/**
+ * The flags of a reader. What it reads may have been written to mislead it, so each of these holds
+ * whatever the session is talked into:
+ * - `--restricted` and `--tools` leave it only Read, Grep, Glob and Bash, and keep the file tools to the
+ *   directories given;
+ * - `dontAsk` refuses every call that would need an approval, and nothing approves one. Bash then
+ *   runs only what Claude Code itself takes for read-only, such as `git show` and `git log`.
+ *   **Don't add `Bash(git diff *)` to the allowed tools:** it would also allow `git diff --output=<file>`,
+ *   which writes a file anywhere;
+ * - `--safe-mode`, `--restricted` and `--strict-mcp-config` load no CLAUDE.md, settings, hook, plugin,
+ *   skill or MCP server, and so none that a worker left in `cwd`.
+ */
+const readerFlags = (cwd: string, inputs: string): string[] => [
+  '--restricted',
+  '--safe-mode',
+  '--strict-mcp-config',
+  '--tools',
+  'Read,Grep,Glob,Bash',
+  '--permission-mode',
+  'dontAsk',
+  '--add-dir',
+  cwd,
+  inputs,
+]
+
+/** Keeps the login from the commands a reader runs, and makes its git ignore personal and system settings. */
+const READER_ENV = {
+  CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+}
+
 /** The command is a parameter so a test can drive a real stream without the real CLI. */
 export function claudeWorker(command = 'claude'): WorkerRunner {
-  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, signal }) =>
+  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], reader, onEvent, signal }) =>
     new Promise<WorkerOutput>((resolve, reject) => {
       if (signal?.aborted) return resolve({})
       const child = spawn(
@@ -987,29 +1025,38 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           '--verbose',
           '--system-prompt',
           system,
-          // One argv element per specification, since a specification may contain a space —
-          // `Bash(git commit -m *)` — and the flag is variadic, so it ends at the next one.
-          ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
-          // `acceptEdits` lets the worker edit under the directories added below without
-          // asking, rather than bypassing permission checks wholesale. The tree is disposable and
-          // holds only the repository, so editing it is the point. Don't drop the mode: it is
-          // what grants editing at all, since `--allowed-tools` adds to the mode rather than
-          // replacing it, and without it Write is refused however the tools are listed.
-          '--permission-mode',
-          'acceptEdits',
-          '--add-dir',
-          cwd,
-          // The outbox is outside `cwd`, and `acceptEdits` alone does not reach outside it: the
-          // write is refused unless the directory is named here. One directory, made empty for
-          // this run and swept with the tree, rather than the checks lifted.
-          ...(outbox === undefined ? [] : ['--add-dir', outbox]),
+          ...(reader !== undefined
+            ? readerFlags(cwd, reader)
+            : [
+                // One argv element per specification, since a specification may contain a space —
+                // `Bash(git commit -m *)` — and the flag takes every argument up to the next flag.
+                ...(allowedTools.length > 0 ? ['--allowed-tools', ...allowedTools] : []),
+                // `acceptEdits` lets the worker edit under the directories added below without
+                // asking, rather than bypassing permission checks wholesale. The tree is disposable and
+                // holds only the repository, so editing it is the point. Don't drop the mode: it is
+                // what grants editing at all, since `--allowed-tools` adds to the mode rather than
+                // replacing it, and without it Write is refused however the tools are listed.
+                '--permission-mode',
+                'acceptEdits',
+                '--add-dir',
+                cwd,
+                // The outbox is outside `cwd`, and `acceptEdits` alone does not reach outside it: the
+                // write is refused unless the directory is named here. Naming it opens one directory,
+                // made empty for this run and swept with the tree, and leaves the checks on.
+                ...(outbox === undefined ? [] : ['--add-dir', outbox]),
+              ]),
         ],
         // Its own process group, so one kill reaches the tool subprocesses too. They outlive a
         // kill on the pid alone, still building and still writing to a tree about to be swept.
         //
         // The environment is given, never inherited. Passing none here hands the worker every
         // credential this process holds, and the worker needs none of them.
-        { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+        {
+          cwd,
+          env: reader === undefined ? env : { ...env, ...READER_ENV },
+          stdio: ['ignore', 'pipe', 'pipe'],
+          detached: true,
+        },
       )
       forwardTermination()
       if (child.pid !== undefined) liveWorkers.add(child.pid)
@@ -1261,14 +1308,14 @@ export interface ExecuteOptions {
  * The markers that carry a label — the two ends of a hunk, and diff3's base. Each is followed
  * by a ref name, so it does not occur in ordinary source, and every file is read for it.
  */
-const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
+export const CONFLICT_MARKER = /^(?:<{7} |\|{7} |>{7} )/m
 
 /**
  * The separator, which is the one marker that is also prose: seven equals signs alone on a
  * line is a heading rule. Read only in files git itself reported unmerged, where it cannot
  * plausibly be anything else.
  */
-const SEPARATOR_MARKER = /^={7}$/m
+export const SEPARATOR_MARKER = /^={7}$/m
 
 /**
  * The file a worker writes its revert declarations to, in the run's outbox: a directory outside
@@ -1393,7 +1440,7 @@ export function undone(
  * How one undone path is named in a refusal, in the resolution's commit message and in the
  * run's record.
  */
-const undoneAs = (u: Undone): string =>
+export const undoneAs = (u: Undone): string =>
   u.discards === 'deleted' ? `${u.path}, which the base deleted` : `${u.path} (base blob ${u.discards})`
 
 /**

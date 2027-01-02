@@ -288,18 +288,18 @@ export function gitEnv(
 }
 
 /** Where a repository is cloned from. */
-const repositoryUrl = (repo: string): string => `https://github.com/${repo}.git`
+export const repositoryUrl = (repo: string): string => `https://github.com/${repo}.git`
 
 /** Asks whether the code host answers; see `hostAnswers`. */
 export type HostCheck = (repository: string, env?: NodeJS.ProcessEnv) => Promise<boolean>
 
 /**
- * A token for one networked git command, or none. Minting one is itself a call to the code host, so
+ * A token for one networked git command. Minting one is itself a call to the code host, so
  * where that fails its own error says whether the host answered.
  */
-async function minted(token: GitToken | undefined): Promise<string | undefined> {
+export async function minted(token: GitToken): Promise<string> {
   try {
-    return await token?.()
+    return await token()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     throw new TreeError(message, { cause: error, unanswered: unanswered(error) })
@@ -310,7 +310,7 @@ async function minted(token: GitToken | undefined): Promise<string | undefined> 
  * Runs one git command that reaches the code host, and where it fails asks the host whether it is
  * answering, since git's exit code is the same either way.
  */
-async function overNetwork(
+export async function overNetwork(
   args: readonly string[],
   repo: string,
   env: NodeJS.ProcessEnv | undefined,
@@ -339,7 +339,7 @@ export interface StatusRecord {
 }
 
 /** Splits `-z` output into its entries, dropping the empty one every trailing NUL leaves. */
-function nulSeparated(out: Buffer): Buffer[] {
+export function nulSeparated(out: Buffer): Buffer[] {
   const entries: Buffer[] = []
   for (let at = 0; at < out.length; ) {
     const nul = out.indexOf(0, at)
@@ -656,7 +656,7 @@ export class ClonedTree implements WorkingTree {
   async merge(ref: string): Promise<MergeState> {
     const git = (...args: string[]): Promise<string> => run('git', ['-C', this.path, ...args])
     const fetch = async (...args: string[]): Promise<void> => {
-      const token = await minted(this.token)
+      const token = this.token === undefined ? undefined : await minted(this.token)
       const env = token === undefined ? undefined : gitEnv(process.env, token)
       await overNetwork(['-C', this.path, 'fetch', '--quiet', ...args], this.repo, env, this.answers)
     }
@@ -784,7 +784,7 @@ export class CloneProvider implements TreeProvider {
     const outbox = `${dir}${OUTBOX_SUFFIX}`
     try {
       // One token for both commands: the checkout follows the clone at once.
-      const token = await minted(this.token)
+      const token = this.token === undefined ? undefined : await minted(this.token)
       await overNetwork(args, repo, token === undefined ? undefined : gitEnv(process.env, token), this.answers)
       // Checked out apart from the clone, so the checkout reads the config files the clone
       // must not; see `gitEnv`. An empty repository has no HEAD and nothing to check out.
