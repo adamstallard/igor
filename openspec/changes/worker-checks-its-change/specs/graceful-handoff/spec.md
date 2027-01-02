@@ -2,10 +2,10 @@
 
 ### Requirement: A handoff with nothing changed quotes the worker's report
 
-Where a worker that was not resolving a conflict changed nothing and its run did not fail, the handoff SHALL quote
-everything the worker reported, up to the limit in *A very long report is cut, and the handoff says so*.
-It SHALL leave out a result that states an error, because that text is the provider's and explains
-nothing about the item. The quotation SHALL follow all that Igor itself writes in the handoff.
+Where a worker changed nothing, the handoff SHALL quote the text of all its `result` events, cut as
+*A very long report is cut, and the handoff says so* requires, except where *A failed run quotes
+only an abandoned conflict* says not to. It SHALL leave out a `result` that states an error, because that
+text is the provider's. The quotation SHALL follow all that Igor itself writes in the handoff.
 
 #### Scenario: A short answer comes before a longer paragraph
 
@@ -24,9 +24,28 @@ nothing about the item. The quotation SHALL follow all that Igor itself writes i
 
 #### Scenario: Nothing is left to post
 
-- **WHEN** a worker that changed nothing reported no text, or only results that state an error
+- **WHEN** a worker with no conflict to resolve changed nothing, and reported no text or only results
+  that state an error
 - **THEN** the handoff says that the Igor read the item and found nothing it could usefully change
 - **AND** it quotes nothing
+
+### Requirement: A failed run quotes only an abandoned conflict
+
+Where a run failed, or its seat had no usage left to spend, the handoff SHALL quote the worker only if the
+worker abandoned a merge conflict. The handoff SHALL give Igor's own reason first.
+
+#### Scenario: A worker abandons a merge conflict
+
+- **WHEN** a worker sent to resolve a merge conflict throws the merge away, leaves no change, and
+  reports why
+- **THEN** the handoff first gives Igor's reason, that the conflict was abandoned
+- **AND** it then quotes the worker's report after Igor's own lines
+
+#### Scenario: Another failed run quotes nothing
+
+- **WHEN** a worker sent to resolve a merge conflict leaves conflict markers in a file, and reports
+  something
+- **THEN** the handoff gives Igor's reason and quotes nothing
 
 ### Requirement: A very long report is cut, and the handoff says so
 
@@ -47,12 +66,19 @@ line ends, or else between two words, or else at 4,000 characters.
   characters with no empty line in it
 - **THEN** the quoted start ends with the last whole line of the list that fits in 4,000 characters
 
+#### Scenario: The report is one very long paragraph
+
+- **WHEN** a worker that changed nothing reports 10,000 characters of words on one line
+- **THEN** the quoted start ends with the last whole word that fits in 4,000 characters
+
 ### Requirement: Igor never obeys or recognizes quoted words
 
-Nothing in the report that a handoff quotes SHALL count as a request to stop an Igor, or as one of the
-hidden markers by which an Igor recognizes its own comments.
+Nothing in the report that a handoff quotes SHALL count as a stop, a go-ahead, or one of the hidden
+markers by which an Igor recognizes its own comments. This is an exception to *A stop is directed at the
+Igors it names, or at every Igor if it names none*.
 
-#### Scenario: The report holds a marker and a stop
+#### Scenario: The report holds a marker, a stop and a go-ahead
 
-- **WHEN** a worker's report holds Igor's claim marker, and a line that mentions the Igor and says "stop"
-- **THEN** the handoff that quotes it stops no Igor, and does not count as a claim
+- **WHEN** a worker's report holds Igor's claim marker, a line that mentions the Igor and says "stop", and
+  one that mentions it and says "go ahead"
+- **THEN** the handoff that quotes it stops no Igor, lifts no stop, and does not count as a claim

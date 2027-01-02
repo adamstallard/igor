@@ -91,7 +91,8 @@ ends only after the worker's turn.
 ### Requirement: A failed worker's errors are no transcript
 
 A worker that exits non-zero SHALL leave no transcript where every result with text states an error, so
-that the item's transcript from an earlier run is not replaced.
+that the item's transcript from an earlier run is not replaced. This is the one exception to
+*Transcripts and outcomes are captured to the state branch*.
 
 #### Scenario: A failed worker reported nothing but errors
 

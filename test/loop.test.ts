@@ -21,7 +21,7 @@ import {
   type CommentSource, type CycleReport, type ItemDeps,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
-import { DECLARATION_FILE, ExecutionError } from '../src/execute.js'
+import { DECLARATION_FILE, ExecutionError, type EarlierResult } from '../src/execute.js'
 import { budgetGate } from '../src/budget.js'
 import { tempDir } from './tmp.js'
 
@@ -1449,6 +1449,44 @@ describe('what a resolution is allowed to publish', () => {
     expect(resolved).toEqual([])
     expect(run.outcome).toBe('handed-off')
     expect(run.reason).toContain('#21')
+  })
+
+  /** The handoff after a worker sent to resolve a conflict left `changes` and gave these results. */
+  const handoffAfter = async (changes: ChangedFile[], ...results: EarlierResult[]) => {
+    const { d, posts } = deps({ caughtUp: [{ outcome: 'conflict' }], merge: conflicted, changes })
+    const last = results.pop()!
+    const run = await catchUpItem(d, stale(), role(), 'igor-bot', {
+      ...noWait,
+      worker: async () => ({
+        earlierResults: results, result: last.text, is_error: last.isError, total_cost_usd: 0.02,
+      }),
+    })
+    expect(run.outcome).toBe('handed-off')
+    return posts.at(-1)!
+  }
+  const gaveUp = { text: 'I ran `git merge --abort`.\n\nBoth sides rewrote the parser.', isError: false }
+  const providerError = { text: 'API Error: 500', isError: true }
+
+  // @scenario graceful-handoff: A worker abandons a merge conflict
+  it("quotes the worker's report after its own reason where the conflict was abandoned", async () => {
+    const text = await handoffAfter([], providerError, gaveUp)
+    expect(text).toMatch(/^\*\*triage\*\* released this — it hit something it could not get past: the conflict on #21 was abandoned/)
+    expect(text).toMatch(/\n\nIts report:\n\n> I ran `git merge --abort`\.\n>\n> Both sides rewrote the parser\.$/)
+    expect(text).not.toContain('API Error')
+  })
+
+  it('quotes nothing where a worker that abandoned the conflict reported only an error', async () => {
+    const text = await handoffAfter([], providerError)
+    expect(text).toContain('was abandoned')
+    expect(text).not.toMatch(/API Error|report:/)
+  })
+
+  // @scenario graceful-handoff: Another failed run quotes nothing
+  it('quotes no report where the resolution failed for another reason', async () => {
+    const marked = { path: 'src/a.ts', content: '<<<<<<< ours\n', kind: 'modified' as const }
+    const text = await handoffAfter([marked], gaveUp)
+    expect(text).toContain('left conflict markers')
+    expect(text).not.toMatch(/git merge --abort|report:/)
   })
 })
 

@@ -93,9 +93,10 @@ export interface ExecutionResult {
   refusals: Refusal[]
   transcript: string
   /**
-   * Set where the worker changed nothing: all it reported, without the results that state an
-   * error. Empty where that leaves nothing. It is uncut, so that `composeHandoff`, which
-   * quotes it in the handoff, makes the only cut.
+   * Set where the run did not fail and the worker changed nothing, or where the worker abandoned a
+   * merge conflict: all it reported, without the results that state an error. Empty where that
+   * leaves nothing. It is uncut, so that `composeHandoff`, which quotes it in the handoff, makes the
+   * only cut.
    */
   explanation?: string
   /**
@@ -1886,6 +1887,7 @@ export async function execute(
             transcript,
             ...kept,
             ...cured(),
+            explanation: explanationOf(worker),
             reason: `the conflict on ${artifact.ref} was abandoned rather than resolved, and the tree came back empty`,
           }
         }

@@ -58,6 +58,12 @@ export type HandoffReason =
   | {
       kind: 'failure'
       detail: string
+      /**
+       * What the worker reported, without the results that state an error, for the handoff to quote
+       * after Igor's own lines. Given only where the worker abandoned a merge conflict: the
+       * `detail` of other failures says what went wrong, but of this one only that the worker gave up.
+       */
+      report?: string
       cures?: readonly string[]
       /**
        * What happens to the item next, where that is not "nothing until somebody answers". Absent
@@ -373,9 +379,10 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
           // the seat's "export it." among them, which the reader then meets as "export it.."
           `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
 
-  const report = reason.kind === 'nothing-to-do' && reason.detail.trim() !== '' ? quoted(reason.detail) : []
+  const said = reason.kind === 'nothing-to-do' ? reason.detail : reason.kind === 'failure' ? reason.report : undefined
+  const report = said === undefined || said.trim() === '' ? [] : quoted(said)
   const opening =
-    report.length === 0
+    report.length === 0 || reason.kind === 'failure'
       ? `**${role.name}** released this — ${why}.`
       : `**${role.name}** looked into this and released it.` + (directed ? ` ${relabel}.` : '')
   // Igor's own lines come first, so that a long report never pushes them out of view.

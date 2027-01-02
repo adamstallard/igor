@@ -535,7 +535,12 @@ async function runClaimedItem(
       const reason: HandoffReason =
         execution.outcome === 'nothing-to-do'
           ? { kind: 'nothing-to-do', detail: execution.explanation ?? '' }
-          : { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }
+          : {
+              kind: 'failure',
+              detail: execution.reason,
+              ...(execution.explanation === undefined ? {} : { report: execution.explanation }),
+              ...(cures.length === 0 ? {} : { cures }),
+            }
       const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
       return {
         outcome: 'handed-off', candidate, reason: execution.reason, execution,

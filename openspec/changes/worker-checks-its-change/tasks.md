@@ -47,6 +47,9 @@
       Its report:
       The start of its report, which is too long to post whole:
       ```
+- [x] 1.7 In `src/execute.ts`, give a run whose worker abandoned a merge conflict an `explanation` too,
+      and have its handoff quote that after Igor's own lines, which still open with Igor's reason. The
+      handoff for any other failed run quotes nothing.
 
 ## 2. Tests
 
@@ -75,8 +78,9 @@
       then echo PASS; else echo "FAIL: see $PWD/run.ndjson"; fi
       ```
 - [x] 2.4 In `test/handoff.test.ts` and `test/loop.test.ts`, write a test for each scenario of *A
-      handoff with nothing changed quotes the worker's report*, *A very long report is cut, and the
-      handoff says so* and *Igor never obeys or recognizes quoted words*, tagged with that scenario.
+      handoff with nothing changed quotes the worker's report*, *A failed run quotes only an abandoned
+      conflict*, *A very long report is cut, and the handoff says so* and *Igor never obeys or
+      recognizes quoted words*, tagged with that scenario.
 
 ## 3. Docs
 
